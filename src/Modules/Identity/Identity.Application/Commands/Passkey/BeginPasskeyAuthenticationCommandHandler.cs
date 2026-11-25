@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
@@ -27,6 +28,7 @@ public sealed class BeginPasskeyAuthenticationHandler
     private readonly IMemoryCache? _cache;
     private readonly IDistributedCache? _distributedCache;
     private readonly IIdEncryptionService? _idEncryption;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BeginPasskeyAuthenticationHandler"/> class.
@@ -40,6 +42,7 @@ public sealed class BeginPasskeyAuthenticationHandler
     /// <param name="cache">Optional memory cache fallback for challenge storage.</param>
     /// <param name="distributedCache">Optional distributed cache for challenge storage.</param>
     /// <param name="idEncryption">Optional ID encryption service for passkey hints.</param>
+    /// <param name="localizer">Optional localizer for user-facing error responses.</param>
     public BeginPasskeyAuthenticationHandler(
         IAdminRepository adminRepository,
         IAdminPasskeyRepository passkeyRepository,
@@ -49,7 +52,8 @@ public sealed class BeginPasskeyAuthenticationHandler
         ILogger<BeginPasskeyAuthenticationHandler> logger,
         IMemoryCache? cache = null,
         IDistributedCache? distributedCache = null,
-        IIdEncryptionService? idEncryption = null
+        IIdEncryptionService? idEncryption = null,
+        ILocalizer? localizer = null
     )
     {
         _adminRepository = adminRepository;
@@ -61,6 +65,7 @@ public sealed class BeginPasskeyAuthenticationHandler
         _cache = cache;
         _distributedCache = distributedCache;
         _idEncryption = idEncryption;
+        _l = localizer;
     }
 
     /// <summary>
@@ -82,17 +87,26 @@ public sealed class BeginPasskeyAuthenticationHandler
             Guid? tenantId = null;
             if (!string.IsNullOrWhiteSpace(request.TenantId))
             {
-                if (Guid.TryParse(request.TenantId, out var parsed))
+                if (_idEncryption is null)
                 {
-                    tenantId = parsed;
+                    return Error.Validation(
+                        ErrorCodes.InvalidId,
+                        IdentityLocalizationFallback.Get(_l, "auth.invalidTenantId", "Invalid tenant ID.")
+                    );
                 }
-                else if (_idEncryption is not null)
+
+                tenantId = _idEncryption.TryDecrypt(request.TenantId);
+                if (tenantId is null)
                 {
-                    tenantId = _idEncryption.TryDecrypt(request.TenantId);
-                    if (tenantId is null)
-                    {
-                        return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
-                    }
+                    return Error.Validation(
+                        ErrorCodes.InvalidId,
+                        IdentityLocalizationFallback.Get(_l, "auth.invalidTenantId", "Invalid tenant ID.")
+                    );
+                }
+
+                if (tenantId == Guid.Empty)
+                {
+                    tenantId = null;
                 }
             }
 
@@ -231,7 +245,8 @@ public sealed class BeginPasskeyAuthenticationHandler
             attachmentMode: null,
             _distributedCache,
             _cache,
-            ct
+            ct,
+            _webAuthnService.ChallengeTtl
         );
 
         _logger.LogInformation(

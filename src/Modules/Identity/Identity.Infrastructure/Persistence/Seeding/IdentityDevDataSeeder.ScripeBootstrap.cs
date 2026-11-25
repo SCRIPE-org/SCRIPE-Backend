@@ -41,12 +41,34 @@ public partial class IdentityDevDataSeeder
                 IsTenantSuperAdmin = true,
                 IsSystem = true,
                 IsDeletable = false,
+                IsPermissionLocked = true,
                 IsActive = true,
                 IsDeleted = false,
                 Priority = 0,
+                DefaultLandingTarget = "overview",
+                IsLandingEnforced = false,
                 CreatedAt = utcNow.AddMonths(-12),
             };
             await context.Roles.AddAsync(role, ct);
+            await context.SaveChangesAsync(ct);
+            return role.Id;
+        }
+
+        var changed = false;
+        if (role.NameEn != "Super Admin - SCRIPE") { role.NameEn = "Super Admin - SCRIPE"; changed = true; }
+        if (role.NameAr != "المدير الأعلى - SCRIPE") { role.NameAr = "المدير الأعلى - SCRIPE"; changed = true; }
+        if (!role.IsTenantSuperAdmin) { role.IsTenantSuperAdmin = true; changed = true; }
+        if (!role.IsSystem) { role.IsSystem = true; changed = true; }
+        if (role.IsDeletable) { role.IsDeletable = false; changed = true; }
+        if (!role.IsPermissionLocked) { role.IsPermissionLocked = true; changed = true; }
+        if (!role.IsActive) { role.IsActive = true; changed = true; }
+        if (role.IsDeleted) { role.IsDeleted = false; role.DeletedAt = null; changed = true; }
+        if (role.Priority != 0) { role.Priority = 0; changed = true; }
+        if (role.DefaultLandingTarget != "overview") { role.DefaultLandingTarget = "overview"; changed = true; }
+        if (role.IsLandingEnforced) { role.IsLandingEnforced = false; changed = true; }
+        if (changed)
+        {
+            role.AdvanceRowVersion();
             await context.SaveChangesAsync(ct);
         }
 
@@ -147,75 +169,6 @@ public partial class IdentityDevDataSeeder
         }
 
         return admin.Id;
-    }
-
-    private static async Task SyncScripeTenantPermissionsAndSuperRoleAsync(
-        IdentityDbContext context,
-        Guid scripeTenantId,
-        Guid superRoleId,
-        Guid assignedByAdminId,
-        List<Permission> tenantEligiblePerms,
-        DateTime utcNow,
-        CancellationToken ct
-    )
-    {
-        if (tenantEligiblePerms.Count == 0)
-            return;
-
-        var existingTenantPermIds = (
-            await context
-                .TenantPermissions.IgnoreQueryFilters()
-                .Where(tp => tp.TenantId == scripeTenantId && !tp.IsDeleted)
-                .Select(tp => tp.PermissionId)
-                .ToListAsync(ct)
-        ).ToHashSet();
-
-        var missingTenantPerms = tenantEligiblePerms
-            .Where(p => !existingTenantPermIds.Contains(p.Id))
-            .Select(p => new TenantPermission
-            {
-                Id = Guid.NewGuid(),
-                TenantId = scripeTenantId,
-                PermissionId = p.Id,
-                AssignedBy = assignedByAdminId,
-                AssignedAt = utcNow,
-                CreatedAt = utcNow,
-            })
-            .ToList();
-
-        if (missingTenantPerms.Count > 0)
-        {
-            await context.TenantPermissions.AddRangeAsync(missingTenantPerms, ct);
-            await context.SaveChangesAsync(ct);
-        }
-
-        var existingRolePermIds = (
-            await context
-                .RolePermissions.IgnoreQueryFilters()
-                .Where(rp => rp.RoleId == superRoleId && !rp.IsDeleted)
-                .Select(rp => rp.PermissionId)
-                .ToListAsync(ct)
-        ).ToHashSet();
-
-        var missingRolePerms = tenantEligiblePerms
-            .Where(p => !existingRolePermIds.Contains(p.Id))
-            .Select(p => new RolePermission
-            {
-                Id = Guid.NewGuid(),
-                RoleId = superRoleId,
-                PermissionId = p.Id,
-                ScopeOverride = "own_tenant",
-                RestrictedFieldsJson = "[]",
-                IsActive = true,
-                CreatedAt = utcNow,
-            })
-            .ToList();
-
-        if (missingRolePerms.Count > 0)
-        {
-            await context.RolePermissions.AddRangeAsync(missingRolePerms, ct);
-            await context.SaveChangesAsync(ct);
-        }
     }
 
     private static async Task UnlockScripeBootstrapAdminInDevAsync(

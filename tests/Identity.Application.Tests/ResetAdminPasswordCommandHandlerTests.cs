@@ -6,7 +6,9 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Identity.Infrastructure.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 
@@ -48,19 +50,33 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         _dataScopeService
             .GetAccessibleTenantIdsAsync("admins.reset_password", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Guid>?>(null));
+        var policyService = Substitute.For<ISecurityPolicyService>();
+        policyService
+            .GetPasswordPolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, true));
+        var mutationService = new PasswordMutationService(
+            _passwordHasher,
+            _passwordValidator,
+            policyService,
+            Substitute.For<IPasswordHistoryRepository>(),
+            _adminRepository,
+            Substitute.For<IUserRepository>(),
+            _refreshTokenRepository,
+            _unitOfWork,
+            _revocationCache,
+            _auditHubSubscriptions,
+            _auditService,
+            _emailSender,
+            Substitute.For<ICurrentUser>(),
+            _localizer,
+            NullLogger<PasswordMutationService>.Instance
+        );
         _handler = new ResetAdminPasswordCommandHandler(
             _adminRepository,
             _idEncryption,
-            _passwordHasher,
-            _passwordValidator,
+            mutationService,
             _unitOfWork,
             _dataScopeService,
-            _auditService,
-            _refreshTokenRepository,
-            _revocationCache,
-            _auditHubSubscriptions,
-            _emailSender,
-            _logger,
             _localizer
         );
     }
@@ -171,7 +187,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
         _passwordHasher.Hash("NewPassword@123").Returns("new-hash");
         _revocationCache
             .MarkRevokedAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new InvalidOperationException("Cache unavailable")));
+            .Returns(Task.FromException<DateTimeOffset>(new InvalidOperationException("Cache unavailable")));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _handler.Handle(
@@ -209,5 +225,62 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             .DidNotReceiveWithAnyArgs()
             .RevokeAllForAdminAsync(default, default, default);
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldForwardPrincipalAndTenantIdentifiersToPasswordValidationContext()
+    {
+        var tenantId = Guid.NewGuid();
+        var admin = new Admin
+        {
+            Id = _adminId,
+            TenantId = tenantId,
+            Username = "nileadmin",
+            Email = "nileadmin@nileclub.test",
+            FirstName = "Omar",
+            LastName = "Hassan",
+            PasswordHash = "old-hash",
+            IsAccountActivated = true,
+            Tenant = new Tenant
+            {
+                Id = tenantId,
+                Name = "Nile Sporting Club",
+                Code = "nileclub",
+            },
+        };
+        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _passwordValidator
+            .ValidateAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Success());
+        _passwordHasher.Hash("StrongReset#99").Returns("new-hash");
+
+        var result = await _handler.Handle(
+            new ResetAdminPasswordCommand(EncryptedId, "StrongReset#99"),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        await _passwordValidator
+            .Received(1)
+            .ValidateAsync(
+                "StrongReset#99",
+                tenantId,
+                Arg.Is<PasswordValidationContext?>(ctx =>
+                    ctx != null
+                    && ctx.TenantId == tenantId
+                    && ctx.Username == "nileadmin"
+                    && ctx.Email == "nileadmin@nileclub.test"
+                    && ctx.FirstName == "Omar"
+                    && ctx.LastName == "Hassan"
+                    && ctx.TenantName == "Nile Sporting Club"
+                    && ctx.TenantCode == "nileclub"
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

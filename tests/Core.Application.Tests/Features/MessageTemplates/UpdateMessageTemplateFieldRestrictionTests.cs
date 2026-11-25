@@ -12,22 +12,13 @@ using NSubstitute;
 namespace Core.Application.Tests.Features.MessageTemplates;
 
 /// <summary>
-/// FLS write-path Tier 2, Wave 5 (the final handler in the rollout): <see cref="UpdateMessageTemplateCommand"/>
-/// implements <see cref="IBlanketRestrictedWrite"/> rather than the precise per-property check --
-/// Subject/Body/IsActive/Description/PlaceholderSchema/DesignVariables/Category/Tags are all
-/// assigned unconditionally by the handler, with no "leave unchanged" option, same reasoning as
-/// <c>UpdateEditionCommand</c> in Wave 2. See the command's own remarks.
-///
-/// Wires the real <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> in front of
-/// the real <see cref="UpdateMessageTemplateCommandHandler"/> -- only <see cref="IRestrictedFieldsResolver"/>
-/// and the handler's own repository/unit-of-work dependencies are mocked, so a rejection here means
-/// the handler genuinely never ran.
+/// Verifies blanket field-level security restriction enforcement in front of
+/// <see cref="UpdateMessageTemplateCommandHandler"/> and <see cref="IMessageTemplateRepository.SaveChangesAsync"/>.
 /// </summary>
 public sealed class UpdateMessageTemplateFieldRestrictionTests
 {
     private readonly IMessageTemplateRepository _repo =
         Substitute.For<IMessageTemplateRepository>();
-    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -51,14 +42,11 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
         };
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(_template);
 
-        // No ambient tenant, and IsSuperAdmin is irrelevant to this test's own P0 tenant-ownership
-        // fix -- set it true so the ownership guard never interferes with the FLS assertions below.
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
 
         _handler = new UpdateMessageTemplateCommandHandler(
             _repo,
-            _unitOfWork,
             _idEncryption,
             _currentUser
         );
@@ -93,9 +81,7 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
     [Fact]
     public async Task Handle_NothingRestrictedOnMessageTemplates_BehavesExactlyAsBefore()
     {
-        var resolver =
-            BuildResolver( /* nothing restricted */
-            );
+        var resolver = BuildResolver();
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand();
 
@@ -107,14 +93,12 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
         result.IsSuccess.Should().BeTrue();
         _template.Subject.Should().Be("New Subject");
         _template.Body.Should().Be("New body");
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _repo.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_AnyFieldRestrictedOnMessageTemplates_ReturnsForbidden_AndTemplateIsUnchanged()
     {
-        // Blanket means ANY restriction on the resolved resource refuses the whole write -- the
-        // restricted field doesn't even need to be one this command carries.
         var resolver = BuildResolver("SomeUnrelatedRestrictedField");
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand();
@@ -135,7 +119,7 @@ public sealed class UpdateMessageTemplateFieldRestrictionTests
         handlerWasCalled.Should().BeFalse();
         _template.Subject.Should().Be("Welcome");
         _template.Body.Should().Be("Hello");
-        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _repo.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

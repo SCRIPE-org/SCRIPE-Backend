@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/commission-ledger")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("commissions")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

@@ -23,6 +23,7 @@ public sealed class Enable2FACommandHandler
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly ICurrentUser? _currentUser;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Enable2FACommandHandler"/> class.
@@ -33,7 +34,8 @@ public sealed class Enable2FACommandHandler
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
         ILocalizer localizer,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        ICurrentUser? currentUser = null
     )
     {
         _adminRepository = adminRepository;
@@ -42,6 +44,7 @@ public sealed class Enable2FACommandHandler
         _auditService = auditService;
         _l = localizer;
         _featureChecker = featureChecker;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -52,10 +55,30 @@ public sealed class Enable2FACommandHandler
         CancellationToken ct
     )
     {
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null)
+        if (_currentUser?.IsImpersonating == true)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
+
+        if (_currentUser?.Id is { } callerId && callerId != Guid.Empty && callerId != request.AdminId)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        if (admin == null || admin.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (!admin.IsActive)
+        {
+            return Error.Forbidden(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         if (
@@ -84,8 +107,13 @@ public sealed class Enable2FACommandHandler
         var backupCodes = _tfaService.GenerateBackupCodes(10);
         var hashedBackupCodes = backupCodes.Select(_tfaService.HashBackupCode).ToList();
 
+        // Protect TOTP secret at rest while returning plaintext setup key/QR once for enrollment.
+        var persistedSecret = _tfaService.ProtectSecret(setupInfo.Secret);
+        if (string.IsNullOrEmpty(persistedSecret))
+            persistedSecret = setupInfo.Secret;
+
         // Store secret and hashed backup codes (NOT enabled yet - user must verify first)
-        admin.EnableTwoFactor(setupInfo.Secret, hashedBackupCodes);
+        admin.EnableTwoFactor(persistedSecret, hashedBackupCodes);
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);

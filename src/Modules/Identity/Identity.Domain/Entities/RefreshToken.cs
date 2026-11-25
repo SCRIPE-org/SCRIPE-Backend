@@ -27,8 +27,14 @@ public class RefreshToken : AuditableEntity<Guid>
     [MaxLength(500)]
     public string Token { get; set; } = null!;
 
-    /// <summary>UTC expiration timestamp of the refresh token.</summary>
+    /// <summary>UTC expiration timestamp of the refresh token (idle/sliding deadline).</summary>
     public DateTime ExpiresAt { get; set; }
+
+    /// <summary>
+    /// Immutable UTC maximum lifetime ceiling across sliding refresh rotations.
+    /// Null on legacy rows minted prior to absolute-ceiling enforcement.
+    /// </summary>
+    public DateTime? AbsoluteExpiresAt { get; set; }
 
     /// <summary>UTC timestamp when the token was revoked, or null if active.</summary>
     public DateTime? RevokedAt { get; set; }
@@ -65,8 +71,11 @@ public class RefreshToken : AuditableEntity<Guid>
     /// <summary>Whether the user selected persistent sign-in for extended session lifetime.</summary>
     public bool StaySignedIn { get; set; }
 
-    /// <summary>Indicates whether the refresh token has not been revoked and has not expired.</summary>
-    public new bool IsActive => RevokedAt == null && ExpiresAt > DateTime.UtcNow;
+    /// <summary>Indicates whether the refresh token has not been revoked and has not exceeded its rolling or absolute expiry.</summary>
+    public new bool IsActive =>
+        RevokedAt == null
+        && ExpiresAt > DateTime.UtcNow
+        && (!AbsoluteExpiresAt.HasValue || AbsoluteExpiresAt.Value > DateTime.UtcNow);
 
     /// <summary>Revokes the refresh token with an optional client IP and replacement token reference.</summary>
     public void Revoke(string reason, string? ipAddress = null, string? replacedByToken = null)

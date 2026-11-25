@@ -32,6 +32,7 @@ public sealed class RevokeSubscriptionCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IEditionRepository? _editionRepo;
     private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureRepository? _featureRepo;
 
     public RevokeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -43,7 +44,8 @@ public sealed class RevokeSubscriptionCommandHandler
         IFeatureOverrideRepository overrideRepo,
         ICurrentUser currentUser,
         IEditionRepository? editionRepo = null,
-        ITenantInfoResolver? tenantInfoResolver = null
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureRepository? featureRepo = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -56,6 +58,7 @@ public sealed class RevokeSubscriptionCommandHandler
         _currentUser = currentUser;
         _editionRepo = editionRepo;
         _tenantInfoResolver = tenantInfoResolver;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Result> Handle(RevokeSubscriptionCommand request, CancellationToken ct)
@@ -107,7 +110,62 @@ public sealed class RevokeSubscriptionCommandHandler
         subscription.RefundReason = "Admin revocation";
         subscription.RefundAmount = subscription.TotalAmount;
 
-        // â”€â”€ Soft-delete all tenant overrides AND their cost adjustments â”€â”€
+        // Add-on revocation keeps the tenant's active Base subscription, overrides, and admins intact.
+        if (subscription.Type == SubscriptionType.AddOn)
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+            _featureCache.InvalidateTenant(subscription.TenantId);
+
+            if (_editionRepo is not null)
+            {
+                var snapshot =
+                    await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                        subscription.TenantId,
+                        _subscriptionRepo,
+                        _editionRepo,
+                        _overrideRepo,
+                        _featureRepo,
+                        ct: ct
+                    );
+                if (snapshot.BaseEditionId.HasValue)
+                {
+                    await _publisher.Publish(
+                        new DomainEventNotification<SubscriptionChangedEvent>(
+                            new SubscriptionChangedEvent(
+                                TenantId: subscription.TenantId,
+                                EditionId: snapshot.BaseEditionId,
+                                EditionName: snapshot.BaseEditionName,
+                                EndDate: snapshot.BaseEndDate,
+                                EffectiveFeatures: snapshot.EffectiveFeatures,
+                                SubscriptionStatus: snapshot.SubscriptionStatus,
+                                BundleExpansions: null
+                            )
+                        ),
+                        ct
+                    );
+                    return Result.Success();
+                }
+            }
+
+            await _publisher.Publish(
+                new DomainEventNotification<SubscriptionChangedEvent>(
+                    new SubscriptionChangedEvent(
+                        TenantId: subscription.TenantId,
+                        EditionId: null,
+                        EditionName: null,
+                        EndDate: null,
+                        EffectiveFeatures: new Dictionary<string, string>(),
+                        SubscriptionStatus: "Revoked",
+                        BundleExpansions: null
+                    )
+                ),
+                ct
+            );
+
+            return Result.Success();
+        }
+
+        // Soft-delete all tenant overrides AND their cost adjustments on Base revocation
         await _overrideRepo.SoftDeleteByTenantAsync(subscription.TenantId, ct);
 
         await _unitOfWork.SaveChangesAsync(ct);
@@ -123,7 +181,7 @@ public sealed class RevokeSubscriptionCommandHandler
             ct
         );
 
-        // Publish event to clear permissions
+        // Publish fail-closed revocation status to clear tenant permissions
         await _publisher.Publish(
             new DomainEventNotification<SubscriptionChangedEvent>(
                 new SubscriptionChangedEvent(
@@ -132,6 +190,7 @@ public sealed class RevokeSubscriptionCommandHandler
                     EditionName: null,
                     EndDate: null,
                     EffectiveFeatures: new Dictionary<string, string>(),
+                    SubscriptionStatus: "Revoked",
                     BundleExpansions: null
                 )
             ),

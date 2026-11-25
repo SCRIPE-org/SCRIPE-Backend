@@ -5,6 +5,6 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record OidcChallengeResultDto(
     string AuthorizationUrl,
-    string CodeVerifier,
+    string? CodeVerifier,
     string State
 );

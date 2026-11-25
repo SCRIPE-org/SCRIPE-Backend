@@ -195,7 +195,6 @@ public sealed class RequestMagicLinkLoginCommandHandler
                     "MagicLinkLogin",
                     new Dictionary<string, string>
                     {
-                        { "Token", rawToken },
                         { "MagicLinkUrl", magicLinkUrl },
                         { "UserName", displayAdmin.FirstName ?? displayAdmin.Username },
                         { "ExpiryMinutes", TokenTtl.TotalMinutes.ToString("0") },

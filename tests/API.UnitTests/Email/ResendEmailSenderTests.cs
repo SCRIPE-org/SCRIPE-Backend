@@ -336,13 +336,13 @@ public sealed class ResendEmailSenderTests
     }
 
     /// <summary>
-    /// Ensures <see cref="ResendEmailSender.SendTemplatedEmailAsync"/> logs the sanitized template
-    /// verification code on HTTP 401 fallback in Development while throwing cleanly and never
-    /// logging verification codes outside Development.
+    /// Ensures <see cref="ResendEmailSender.SendTemplatedEmailAsync"/> redacts verification codes
+    /// and reset secrets on HTTP 401 fallback in Development (while sanitizing CR/LF) and throws
+    /// cleanly without leaking credentials outside Development.
     /// </summary>
     /// <returns>A task representing the asynchronous regression verification.</returns>
     [Fact]
-    public async Task SendTemplatedEmailAsync_On401Unauthorized_LogsSanitizedVerificationCodeInDevelopment_AndNeverInProduction()
+    public async Task SendTemplatedEmailAsync_On401Unauthorized_RedactsVerificationCodeInDevelopment_AndNeverLogsSecretsInProduction()
     {
         static HttpResponseMessage BuildUnauthorizedResponse() =>
             new(HttpStatusCode.Unauthorized)
@@ -392,7 +392,9 @@ public sealed class ResendEmailSenderTests
                 && e.Message.Contains("[DEV EMAIL FALLBACK]", StringComparison.Ordinal)
             )
             .Subject;
-        fallbackEntry.Message.Should().Contain("Verification Code: 482913 InjectedHeader: evil");
+        fallbackEntry.Message.Should().Contain("Credential: [REDACTED]");
+        fallbackEntry.Message.Should().NotContain("482913");
+        fallbackEntry.Message.Should().NotContain("InjectedHeader");
         fallbackEntry.Message.Should().NotContain("\r");
         fallbackEntry.Message.Should().NotContain("\n");
         devLogger
@@ -437,5 +439,29 @@ public sealed class ResendEmailSenderTests
                 || e.Message.Contains("Verification Code", StringComparison.Ordinal)
                 || e.Message.Contains("482913", StringComparison.Ordinal)
             );
+    }
+
+    [Fact]
+    public void DevEmailSender_SendTemplatedEmailAsync_RedactsCodesAndResetLinks()
+    {
+        var logger = new CapturingLogger<DevEmailSender>();
+        var sender = new DevEmailSender(logger);
+
+        sender.SendTemplatedEmailAsync(
+            "admin@scripe.org\r\n",
+            "PasswordResetMagicLink",
+            new Dictionary<string, string>
+            {
+                ["ResetLink"] = "https://portal.scripe.org/reset-password#token=super-secret-token",
+                ["Code"] = "654321",
+            }
+        );
+
+        var entry = logger.Entries.Should().ContainSingle().Subject;
+        entry.Message.Should().Contain("Credential: [REDACTED]");
+        entry.Message.Should().NotContain("super-secret-token");
+        entry.Message.Should().NotContain("654321");
+        entry.Message.Should().NotContain("\r");
+        entry.Message.Should().NotContain("\n");
     }
 }

@@ -35,16 +35,19 @@ public partial class CrmLead
     /// <summary>
     /// Contact person first name (B2C or contact person).
     /// </summary>
+    [AuditRedacted]
     public string? FirstName { get; set; }
 
     /// <summary>
     /// Contact person last name.
     /// </summary>
+    [AuditRedacted]
     public string? LastName { get; set; }
 
     /// <summary>
     /// Direct contact name (D1=B submissionContactName).
     /// </summary>
+    [AuditRedacted]
     public string? ContactName
     {
         get =>
@@ -72,6 +75,7 @@ public partial class CrmLead
     /// <summary>
     /// Raw intake contact label (alias for ContactName).
     /// </summary>
+    [AuditRedacted]
     public string? SubmissionContactName
     {
         get => ContactName;
@@ -81,8 +85,10 @@ public partial class CrmLead
     /// <summary>
     /// Business email address.
     /// </summary>
+    [AuditRedacted]
     public string? Email { get; set; }
 
+    [AuditRedacted]
     public string? SubmissionEmail
     {
         get => Email;
@@ -92,8 +98,10 @@ public partial class CrmLead
     /// <summary>
     /// Contact phone number.
     /// </summary>
+    [AuditRedacted]
     public string? Phone { get; set; }
 
+    [AuditRedacted]
     public string? SubmissionPhone
     {
         get => Phone;
@@ -103,8 +111,10 @@ public partial class CrmLead
     /// <summary>
     /// Free-form intake notes or message from prospective customer.
     /// </summary>
+    [AuditRedacted]
     public new string? Notes { get; set; }
 
+    [AuditRedacted]
     public string? SubmissionMessage
     {
         get => Notes;
@@ -155,6 +165,7 @@ public partial class CrmLead
     /// <summary>
     /// Detailed notes taken during lead qualification.
     /// </summary>
+    [AuditRedacted]
     public string? QualificationNotes { get; set; }
 
     /// <summary>

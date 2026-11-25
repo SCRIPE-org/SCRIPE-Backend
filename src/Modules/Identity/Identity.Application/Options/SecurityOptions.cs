@@ -16,14 +16,4 @@ public class SecurityOptions
     /// Duration of account lockout in minutes.
     /// </summary>
     public int LockoutMinutes { get; set; } = 15;
-
-    /// <summary>
-    /// OTP expiration time in minutes.
-    /// </summary>
-    public int OtpExpirationMinutes { get; set; } = 5;
-
-    /// <summary>
-    /// Session timeout in minutes.
-    /// </summary>
-    public int SessionTimeoutMinutes { get; set; } = 60;
 }

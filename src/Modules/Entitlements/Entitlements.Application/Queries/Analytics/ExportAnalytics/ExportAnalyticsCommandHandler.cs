@@ -6,6 +6,7 @@ using Core.Application.DTOs;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Analytics.ExportAnalytics;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Analytics.ExportAnalytics;
@@ -22,13 +23,15 @@ public sealed class ExportAnalyticsCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public ExportAnalyticsCommandHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
         IAnalyticsExportService exportService,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        IPermissionChecker permissionChecker
+        IPermissionChecker permissionChecker,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _snapshotRepo = snapshotRepo;
@@ -36,6 +39,7 @@ public sealed class ExportAnalyticsCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _permissionChecker = permissionChecker;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<byte[]>> Handle(ExportAnalyticsCommand request, CancellationToken ct)
@@ -158,6 +162,13 @@ public sealed class ExportAnalyticsCommandHandler
                 })
                 .ToList();
         }
+
+        var restrictedFields = await AnalyticsExportRedactionHelper.ResolveRestrictedFieldsAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            ct
+        );
+        exportData = AnalyticsExportRedactionHelper.Scrub(exportData, restrictedFields);
 
         return format switch
         {

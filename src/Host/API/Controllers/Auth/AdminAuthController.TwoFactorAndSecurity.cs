@@ -23,6 +23,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpPost("2fa/enable")]
     [AdminOnly]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -43,6 +44,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpPost("2fa/confirm")]
     [AdminOnly]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
@@ -59,7 +61,10 @@ public sealed partial class AdminAuthController
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        return this.ToIdempotentOkResult(result, new { message = "2FA enabled successfully" });
+        return this.ToIdempotentOkResult(
+            result,
+            new { message = "2FA enabled successfully", refreshRequired = true }
+        );
     }
 
     /// <summary>
@@ -74,15 +79,21 @@ public sealed partial class AdminAuthController
     public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
     {
         var command = new Verify2FACommand(
-            request.Identifier,
+            request.Identifier ?? string.Empty,
             request.Password,
             request.Code,
             request.TenantId,
             request.TwoFactorPendingToken,
-            request.StaySignedIn
+            request.StaySignedIn,
+            request.ReturnOrigin,
+            request.ReturnPath
         );
 
         var result = await _mediator.Send(command);
+        if (result.IsSuccess && result.Value.IsExternalSsoFlow && HttpContext is not null)
+        {
+            HttpContext.Items[API.Security.AuthLogoutScopeHelper.PreserveOidcSessionItemKey] = true;
+        }
 
         return this.ToIdempotentOkResult(result);
     }
@@ -92,6 +103,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpPost("2fa/disable")]
     [AdminOnly]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -116,6 +128,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpPost("2fa/backup-codes/regenerate")]
     [AdminOnly]
+    [EnableRateLimiting("Login")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -145,6 +158,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpGet("security-log")]
     [AdminOnly]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<SecurityLogEntry>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSecurityLog(
         [FromQuery] int page = 1,
@@ -177,11 +191,18 @@ public sealed partial class AdminAuthController
     [PermissionRequired("admins.impersonate")]
     [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Impersonate(string id)
+    public async Task<IActionResult> Impersonate(
+        string id,
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken = null
+    )
     {
-        var command = new global::Identity.Application.Commands.Admin.ImpersonateAdminCommand(id);
+        var command = new global::Identity.Application.Commands.Admin.ImpersonateAdminCommand(
+            id,
+            sudoToken
+        );
         var result = await _mediator.Send(command);
 
         return this.ToIdempotentOkResult(result);

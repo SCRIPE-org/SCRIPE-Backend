@@ -43,6 +43,12 @@ public static class ErrorCodes
     /// <summary>Write operation is forbidden during an administrator impersonation session</summary>
     public const string ImpersonationWriteForbidden = "AUTH_IMPERSONATION_WRITE_FORBIDDEN";
 
+    /// <summary>Account must change its temporary or expired password before accessing general resources</summary>
+    public const string MustChangePassword = "MUST_CHANGE_PASSWORD";
+
+    /// <summary>Account must enroll in two-factor authentication or passkeys before accessing general resources</summary>
+    public const string MfaEnrollmentRequired = "MFA_ENROLLMENT_REQUIRED";
+
     // ──────────────────────────────────────────────
     //  Entity Operations
     // ──────────────────────────────────────────────
@@ -132,6 +138,18 @@ public static class ErrorCodes
 
     /// <summary>Current password is incorrect</summary>
     public const string PasswordIncorrect = "PASSWORD_INCORRECT";
+
+    /// <summary>Password exceeds maximum permitted length</summary>
+    public const string PasswordMaxLength = "PASSWORD_MAX_LENGTH";
+
+    /// <summary>Password matches a known breached or common password</summary>
+    public const string PasswordBreached = "PASSWORD_BREACHED";
+
+    /// <summary>Password matches a recently used password within history policy</summary>
+    public const string PasswordHistoryReuse = "PASSWORD_HISTORY_REUSE";
+
+    /// <summary>Password contains personal or workspace identifiers</summary>
+    public const string PasswordContainsPersonalInfo = "PASSWORD_CONTAINS_PERSONAL_INFO";
 
     // ──────────────────────────────────────────────
     //  Quota / Limits

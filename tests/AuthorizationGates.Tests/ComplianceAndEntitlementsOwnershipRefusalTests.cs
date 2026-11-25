@@ -206,6 +206,22 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
         result.Value.Id.Should().Be("enc-" + DsrId);
     }
 
+    [Fact]
+    public async Task GetDsrById_ShouldReturnNotFound_WhenCallerIsTenantScopedSuperAdminRequestingNullTenantScope()
+    {
+        var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
+        var enc = Substitute.For<IIdEncryptionService>();
+        var tenantASuperAdmin = FakeCurrentUser.SuperAdmin().ForTenant(Guid.NewGuid());
+        var dsr = BuildDsr(tenantId: Guid.NewGuid());
+        dsrRepo.GetWithHistoryAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
+
+        var handler = new GetDsrByIdQueryHandler(dsrRepo, enc, tenantASuperAdmin);
+        var result = await handler.Handle(new GetDsrByIdQuery(DsrId, null), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.NotFound);
+    }
+
     // ── GetDsrExportDownloadQueryHandler (NotFound surface -- scope-only) ──────────
 
     [Fact]
@@ -247,6 +263,25 @@ public sealed class ComplianceAndEntitlementsOwnershipRefusalTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ContentType.Should().Be("application/json");
+    }
+
+    [Fact]
+    public async Task GetDsrExportDownload_ShouldReturnNotFound_WhenCallerIsTenantScopedSuperAdminRequestingNullTenantScope()
+    {
+        var dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
+        var tenantASuperAdmin = FakeCurrentUser.SuperAdmin().ForTenant(Guid.NewGuid());
+        var dsr = BuildDsr(tenantId: Guid.NewGuid());
+        dsr.ExportDataJson = "{\"exported\":true}";
+        dsrRepo.GetByIdAsync(DsrId, Arg.Any<CancellationToken>()).Returns(dsr);
+
+        var handler = new GetDsrExportDownloadQueryHandler(dsrRepo, tenantASuperAdmin);
+        var result = await handler.Handle(
+            new GetDsrExportDownloadQuery(DsrId, null),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Type.Should().Be(ErrorType.NotFound);
     }
 
     private static DataSubjectRequest BuildDsr(Guid? tenantId) =>

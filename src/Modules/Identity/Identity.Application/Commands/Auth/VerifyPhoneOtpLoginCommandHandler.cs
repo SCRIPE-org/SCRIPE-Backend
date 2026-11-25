@@ -68,7 +68,8 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
         ILocalizer localizer,
         ILogger<VerifyPhoneOtpLoginCommandHandler> logger,
         IIdEncryptionService idEncryption,
-        ITwoFactorPendingTicketService twoFactorTickets
+        ITwoFactorPendingTicketService twoFactorTickets,
+        ISessionIssuerService? sessionIssuerService = null
     )
     {
         _adminRepository = adminRepository;
@@ -88,7 +89,8 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             mapper,
             twoFactorTickets,
             localizer,
-            subscriptionStatusProvider
+            subscriptionStatusProvider,
+            sessionIssuerService
         );
     }
 
@@ -217,7 +219,9 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
                     IsPlatformAdmin: a.TenantId == null,
                     IsActivated: a.IsAccountActivated,
                     IsDisabled: isLocked,
-                    DisabledReason: isLocked ? _l["auth.accountLocked"] : null,
+                    DisabledReason: isLocked
+                        ? AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, a.LockoutEnd)
+                        : null,
                     IsPasswordVerified: true, // phone OTP = credentials verified
                     IsLocked: isLocked,
                     LockedUntil: isLocked ? a.LockoutEnd : null
@@ -232,7 +236,7 @@ public sealed partial class VerifyPhoneOtpLoginCommandHandler
             StaySignedIn: request.StaySignedIn,
             RequiresWorkspaceSelection: true,
             AvailableWorkspaces: workspaces,
-            DefaultRedirectPath: "/hub"
+            DefaultRedirectPath: "/"
         );
     }
 

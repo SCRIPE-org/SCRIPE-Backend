@@ -97,10 +97,17 @@ public sealed partial class AdminLoginCommandHandler
             );
         }
 
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc();
+        if (expiresAt == default)
+        {
+            var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+            expiresAt = DateTime.UtcNow.AddMinutes(minutes);
+        }
+
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            ExpiresAt: expiresAt,
             StaySignedIn: request.StaySignedIn,
             MustChangePassword: admin.MustChangePassword,
             SubscriptionStatus: subscriptionStatus,
@@ -111,12 +118,40 @@ public sealed partial class AdminLoginCommandHandler
         );
     }
 
+    private async Task<(int MaxFailedAttempts, int LockoutMinutes)> ResolveEffectiveLockoutAsync(
+        Guid? tenantId,
+        CancellationToken ct
+    )
+    {
+        if (_securityPolicyService is not null)
+        {
+            var policy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId, ct);
+            return (
+                policy.Lockout.MaxAttempts > 0
+                    ? policy.Lockout.MaxAttempts
+                    : Math.Max(1, _securityOptions.MaxFailedAttempts),
+                policy.Lockout.LockoutMinutes > 0
+                    ? policy.Lockout.LockoutMinutes
+                    : Math.Max(1, _securityOptions.LockoutMinutes)
+            );
+        }
+
+        return (
+            Math.Max(1, _securityOptions.MaxFailedAttempts),
+            Math.Max(1, _securityOptions.LockoutMinutes)
+        );
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // EmailSenderRole.Auth documents "account lockout alerts" as part of its role —
     // this is that alert. Best-effort: a failed send must never fail the login
     // response the caller is waiting on, so errors are caught and logged, not thrown.
     // ─────────────────────────────────────────────────────────────────────────
-    private async Task SendLockoutAlertAsync(AdminEntity admin, CancellationToken ct)
+    private async Task SendLockoutAlertAsync(
+        AdminEntity admin,
+        int lockoutMinutes,
+        CancellationToken ct
+    )
     {
         try
         {
@@ -131,7 +166,7 @@ public sealed partial class AdminLoginCommandHandler
                         {
                             "AlertReason",
                             $"Your account was temporarily locked after several failed sign-in attempts. "
-                                + $"It will unlock automatically in {_securityOptions.LockoutMinutes} minutes, at {admin.LockoutEnd:f} UTC."
+                                + $"It will unlock automatically in {lockoutMinutes} minutes, at {admin.LockoutEnd:f} UTC."
                         },
                     },
                     ct

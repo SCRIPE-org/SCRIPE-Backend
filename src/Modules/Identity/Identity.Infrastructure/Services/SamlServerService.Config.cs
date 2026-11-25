@@ -13,12 +13,45 @@ namespace Identity.Infrastructure.Services;
 /// </summary>
 public partial class SamlServerService
 {
-    private string ResolveIdpEntityId(HttpRequest request)
+    private Result<string> ResolveIdpEntityId(HttpRequest request)
     {
         var configured = _configuration[IdpEntityIdConfigKey]?.Trim();
-        return string.IsNullOrEmpty(configured)
-            ? $"{request.Scheme}://{request.Host}{MetadataRoute}"
-            : configured;
+        if (!string.IsNullOrEmpty(configured))
+            return Result.Success(configured);
+
+        if (_environment.IsDevelopment() || _environment.IsEnvironment("Testing"))
+            return Result.Success($"{request.Scheme}://{request.Host}{MetadataRoute}");
+
+        return Result.Failure<string>(
+            Error.Problem(
+                "Auth.SamlIdpEntityIdMissing",
+                "SAML IdP EntityId (Saml:IdpEntityId) must be configured outside Development/Testing."
+            )
+        );
+    }
+
+    private Result<string> ResolveIdpBaseUrl(HttpRequest request)
+    {
+        var spBase = _configuration["Saml:SpBaseUrl"]?.Trim().TrimEnd('/');
+        if (!string.IsNullOrEmpty(spBase))
+            return Result.Success(spBase);
+
+        var entityId = _configuration[IdpEntityIdConfigKey]?.Trim();
+        if (!string.IsNullOrEmpty(entityId) && Uri.TryCreate(entityId, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+        {
+            return Result.Success(uri.GetLeftPart(UriPartial.Authority));
+        }
+
+        if (_environment.IsDevelopment() || _environment.IsEnvironment("Testing"))
+            return Result.Success($"{request.Scheme}://{request.Host}");
+
+        return Result.Failure<string>(
+            Error.Problem(
+                "Auth.SamlIdpBaseUrlMissing",
+                "SAML IdP base URL (Saml:SpBaseUrl or HTTP(S) Saml:IdpEntityId) must be configured outside Development/Testing."
+            )
+        );
     }
 
     /// <summary>Reads the AuthnRequest with the binding that matches the HTTP method (GET = Redirect, POST = POST).</summary>
@@ -64,9 +97,13 @@ public partial class SamlServerService
         bool enforceSpSignatureIfConfigured
     )
     {
+        var idpEntityIdResult = ResolveIdpEntityId(request);
+        if (idpEntityIdResult.IsFailure)
+            return Result.Failure<Saml2Configuration>(idpEntityIdResult.Error);
+
         var config = new Saml2Configuration
         {
-            Issuer = ResolveIdpEntityId(request),
+            Issuer = idpEntityIdResult.Value,
             AllowedIssuer = application.SamlSpEntityId,
             SingleSignOnDestination = new Uri(application.SamlAcsUrl!),
             SignatureValidationCertificates = new List<X509Certificate2>(),

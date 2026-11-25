@@ -373,10 +373,6 @@ public sealed class AuthorizationRefusalCoverageTests
             "Refuses a non-Super-Admin pinning a workspace outside its own set. Its suite exists "
             + "and asserts no refusal.",
 
-        [typeof(Identity.Application.Commands.Role.BulkDeleteAllRolesCommandHandler)] =
-            "System-protected-admin-only bulk role deletion. No suite at all -- and a bulk role "
-            + "delete is the single most destructive permission operation in Identity.",
-
         [typeof(Identity.Application.Queries.Tenant.GetTenantHierarchyQueryHandler)] =
             "Restricts the visible hierarchy to the caller's own subtree unless it is the system "
             + "protected admin, and refuses otherwise. Untested.",
@@ -403,38 +399,6 @@ public sealed class AuthorizationRefusalCoverageTests
 
         [typeof(CustomFields.Application.Commands.StartClusterRewrapMigrationCommandHandler)] =
             "Platform super admin only rewrap migration command.",
-
-        [typeof(API.Controllers.PartiesController)] =
-            "Dispatches to person or organization create permission based on party type and returns Forbid if caller lacks it.",
-
-        [typeof(CRM.Application.Commands.Leads.ConvertLeadToOpportunityCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Opportunities.AssignOpportunityOwnerCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Opportunities.CloseOpportunityCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Opportunities.CreateOpportunityCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Opportunities.MoveOpportunityStageCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Opportunities.ReopenOpportunityCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Opportunities.UpdateOpportunityCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Leads.MoveLeadStageCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Opportunities.AddDealContactRoleCommandHandler)] =
-            "IsSystemProtectedAdmin check in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Opportunities.RemoveDealContactRoleCommandHandler)] =
-            "IsSystemProtectedAdmin check in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Commands.Settings.UpdateCrmTenantSettingsCommandHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Queries.Opportunities.GetDealContactRolesQueryHandler)] =
-            "IsSystemProtectedAdmin check in handler, awaiting dedicated refusal test.",
-        [typeof(CRM.Application.Queries.Pipelines.GetAllPipelinesQueryHandler)] =
-            "HasPermission and IsSystemProtectedAdmin checks in handler, awaiting dedicated refusal test.",
-        [typeof(Identity.Application.Commands.Role.BulkDeleteRolesCommandHandler)] =
-            "HasPermissionForTenant check in handler, awaiting dedicated refusal test.",
     };
 
     /// <summary>
@@ -638,8 +602,6 @@ public sealed class AuthorizationRefusalCoverageTests
         // ── "Platform admin sees all tenants, tenant admin sees its own" ────────
         [typeof(API.Controllers.ComplianceDashboardController)] =
             "IsSuperAdmin picks null (all tenants) or the caller's tenant as the query filter.",
-        [typeof(API.Controllers.ComplianceDsrController)] =
-            "IsSuperAdmin picks null (all tenants) or the caller's tenant as the query filter.",
         [typeof(API.Controllers.ComplianceReportsController)] =
             "IsSuperAdmin picks null (all tenants) or the caller's tenant as the query filter.",
         [typeof(CustomFields.Application.Queries.GetFieldUsageQueryHandler)] =
@@ -819,6 +781,12 @@ public sealed class AuthorizationRefusalCoverageTests
             "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
             + "Covered by tests/Core.Application.Tests/Features/MessageTemplates/MessageTemplateOwnershipGuardTests.cs"
             + "::ResetDesign_ShouldRefuse_WhenCallerHasNoTenantClaimAndIsNotSuperAdmin.",
+        [
+            typeof(Core.Application.Features.MessageTemplates.Commands.CloneMessageTemplateCommandHandler)
+        ] =
+            "IsSuperAdmin gates a real refusal (NotFound, not Forbidden) for a platform-context caller. "
+            + "Covered by tests/Communication.Application.Tests/MessageTemplateCloneAndLifecycleOwnershipTests.cs"
+            + "::Handle_BlocksClone_WhenNullTenantCallerIsNotSuperAdmin.",
 
         [typeof(CustomFields.Application.Commands.StartTenantRewrapMigrationCommandHandler)] =
             "IsSuperAdmin decides whether cross-tenant migration is allowed without error.",

@@ -14,81 +14,131 @@ public partial class AdminRepository
     public async Task<Admin?> GetWithRolesAsync(Guid id, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
+        var context = (IdentityDbContext)Context;
 
-        var projection = await DbSet
+        // Execute flat AsNoTracking queries sequentially rather than multiple nested collection
+        // projections in one Select(...) so EF Core never emits SQL APPLY (unsupported on SQLite).
+        var adminRow = await DbSet
             .IgnoreQueryFilters()
-            .Where(a => a.Id == id && !a.IsDeleted)
-            .Select(a => new
-            {
-                Admin = a,
-                Tenant = a.Tenant,
-                TenantPermissions = a.Tenant != null
-                    ? a
-                        .Tenant.TenantPermissions.Where(tp => !tp.IsDeleted && tp.IsActive)
-                        .Select(tp => new
-                        {
-                            tp.Id,
-                            tp.TenantId,
-                            tp.PermissionId,
-                            tp.IsActive,
-                            tp.IsDeleted,
-                            Resource = tp.Permission.Resource,
-                            Action = tp.Permission.Action,
-                            PlatformOnly = tp.Permission.PlatformOnly,
-                        })
-                        .ToList()
-                    : null,
-                ActiveRoles = a
-                    .AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                    )
-                    .Select(ar => new
-                    {
-                        AdminRole = ar,
-                        Role = ar.Role,
-                        Tenant = ar.Tenant,
-                        Permissions = ar
-                            .Role.RolePermissions.Where(rp => !rp.IsDeleted)
-                            .Select(rp => new { RolePermission = rp, Permission = rp.Permission })
-                            .ToList(),
-                    })
-                    .ToList(),
-                GroupRoles = a
-                    .AdminUserGroups.Where(aug =>
-                        !aug.IsDeleted && aug.UserGroup.IsActive && !aug.UserGroup.IsDeleted
-                    )
-                    .SelectMany(aug => aug.UserGroup.UserGroupRoles.Where(ugr => !ugr.IsDeleted))
-                    .Select(ugr => new
-                    {
-                        Role = ugr.Role,
-                        Permissions = ugr
-                            .Role.RolePermissions.Where(rp => !rp.IsDeleted)
-                            .Select(rp => new { RolePermission = rp, Permission = rp.Permission })
-                            .ToList(),
-                    })
-                    .ToList(),
-                GroupRestrictions = a
-                    .AdminUserGroups.Where(aug =>
-                        !aug.IsDeleted && aug.UserGroup.IsActive && !aug.UserGroup.IsDeleted
-                    )
-                    .SelectMany(aug => aug.UserGroup.UserGroupRestrictions.Where(r => !r.IsDeleted))
-                    .Select(r => new { r.PermissionCode, r.RestrictedFieldsJson })
-                    .ToList(),
-            })
             .AsNoTracking()
+            .Where(a => a.Id == id && !a.IsDeleted)
+            .Select(a => new { Admin = a, Tenant = a.Tenant })
             .FirstOrDefaultAsync(ct);
 
-        if (projection == null)
+        if (adminRow == null)
             return null;
 
-        var admin = projection.Admin;
+        var admin = adminRow.Admin;
+        var homeTenantId = admin.TenantId;
+
+        var tenantPermissions = homeTenantId.HasValue
+            ? await context
+                .TenantPermissions.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(tp => tp.TenantId == homeTenantId.Value && !tp.IsDeleted && tp.IsActive)
+                .Select(tp => new
+                {
+                    tp.Id,
+                    tp.TenantId,
+                    tp.PermissionId,
+                    tp.IsActive,
+                    tp.IsDeleted,
+                    Resource = tp.Permission.Resource,
+                    Action = tp.Permission.Action,
+                    PlatformOnly = tp.Permission.PlatformOnly,
+                })
+                .ToListAsync(ct)
+            : null;
+
+        var activeRoles = await context
+            .AdminRoles.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(ar =>
+                ar.AdminId == id
+                && ar.IsActive
+                && !ar.IsDeleted
+                && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
+                && ar.Role != null
+                && !ar.Role.IsDeleted
+                && ar.Role.IsActive
+            )
+            .Select(ar => new
+            {
+                AdminRole = ar,
+                Role = ar.Role,
+                Tenant = ar.Tenant,
+            })
+            .ToListAsync(ct);
+
+        var groupRoles = await context
+            .AdminUserGroups.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(aug =>
+                aug.AdminId == id
+                && !aug.IsDeleted
+                && aug.UserGroup.IsActive
+                && !aug.UserGroup.IsDeleted
+                && (aug.UserGroup.TenantId == null || aug.UserGroup.TenantId == homeTenantId)
+            )
+            .SelectMany(aug =>
+                aug.UserGroup.UserGroupRoles.Where(ugr =>
+                    !ugr.IsDeleted
+                    && ugr.Role != null
+                    && !ugr.Role.IsDeleted
+                    && ugr.Role.IsActive
+                )
+            )
+            .Select(ugr => ugr.Role!)
+            .ToListAsync(ct);
+
+        var roleIds = activeRoles
+            .Select(r => r.Role!.Id)
+            .Concat(groupRoles.Select(r => r.Id))
+            .Distinct()
+            .ToList();
+
+        var rolePermsByRoleId =
+            roleIds.Count > 0
+                ? (
+                    await context
+                        .RolePermissions.IgnoreQueryFilters()
+                        .AsNoTracking()
+                        .Where(rp =>
+                            roleIds.Contains(rp.RoleId)
+                            && !rp.IsDeleted
+                            && rp.Permission != null
+                            && !rp.Permission.IsDeleted
+                            && rp.Permission.IsActive
+                        )
+                        .Select(rp => new
+                        {
+                            rp.RoleId,
+                            RolePermission = rp,
+                            Permission = rp.Permission!,
+                        })
+                        .ToListAsync(ct)
+                ).ToLookup(x => x.RoleId, x => (x.RolePermission, x.Permission))
+                : null;
+
+        var groupRestrictions = await context
+            .AdminUserGroups.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(aug =>
+                aug.AdminId == id
+                && !aug.IsDeleted
+                && aug.UserGroup.IsActive
+                && !aug.UserGroup.IsDeleted
+                && (aug.UserGroup.TenantId == null || aug.UserGroup.TenantId == homeTenantId)
+            )
+            .SelectMany(aug => aug.UserGroup.UserGroupRestrictions.Where(r => !r.IsDeleted))
+            .Select(r => new { r.PermissionCode, r.RestrictedFieldsJson })
+            .ToListAsync(ct);
+
         var tenantsById = new Dictionary<Guid, Tenant>();
         var rolesById = new Dictionary<Guid, Role>();
         var permissionsById = new Dictionary<Guid, Permission>();
 
-        admin.Tenant = projection.Tenant;
+        admin.Tenant = adminRow.Tenant;
         if (admin.Tenant != null)
         {
             tenantsById[admin.Tenant.Id] = admin.Tenant;
@@ -96,41 +146,37 @@ public partial class AdminRepository
 
         var adminRoles = new List<AdminRole>();
 
-        foreach (var roleData in projection.ActiveRoles)
+        foreach (var roleData in activeRoles)
         {
             var ar = roleData.AdminRole;
-            ar.Role = ResolveRole(
-                rolesById,
-                roleData.Role,
-                roleData.Permissions.Select(p => (p.RolePermission, p.Permission)),
-                permissionsById
-            );
+            var rolePerms =
+                rolePermsByRoleId?[roleData.Role!.Id]
+                ?? Enumerable.Empty<(RolePermission, Permission)>();
+            ar.Role = ResolveRole(rolesById, roleData.Role!, rolePerms, permissionsById);
             ar.Tenant = ResolveTenant(tenantsById, roleData.Tenant);
             adminRoles.Add(ar);
         }
 
         var directRoleIds = adminRoles.Select(ar => ar.RoleId).ToHashSet();
-        foreach (var groupRole in projection.GroupRoles)
+        foreach (var groupRole in groupRoles)
         {
-            if (directRoleIds.Contains(groupRole.Role.Id))
+            if (directRoleIds.Contains(groupRole.Id))
                 continue;
 
-            directRoleIds.Add(groupRole.Role.Id);
+            directRoleIds.Add(groupRole.Id);
 
+            var rolePerms =
+                rolePermsByRoleId?[groupRole.Id]
+                ?? Enumerable.Empty<(RolePermission, Permission)>();
             var syntheticAr = new AdminRole
             {
                 Id = Guid.Empty,
                 AdminId = admin.Id,
-                RoleId = groupRole.Role.Id,
+                RoleId = groupRole.Id,
                 TenantId = admin.TenantId,
                 IsActive = true,
                 InheritToChildren = false,
-                Role = ResolveRole(
-                    rolesById,
-                    groupRole.Role,
-                    groupRole.Permissions.Select(p => (p.RolePermission, p.Permission)),
-                    permissionsById
-                ),
+                Role = ResolveRole(rolesById, groupRole, rolePerms, permissionsById),
             };
             adminRoles.Add(syntheticAr);
         }
@@ -138,9 +184,9 @@ public partial class AdminRepository
         if (admin.Tenant != null)
         {
             admin.Tenant.TenantPermissions =
-                projection.TenantPermissions != null
-                    ? projection
-                        .TenantPermissions.Select(tp =>
+                tenantPermissions != null
+                    ? tenantPermissions
+                        .Select(tp =>
                         {
                             if (!permissionsById.TryGetValue(tp.PermissionId, out var permission))
                             {
@@ -169,15 +215,15 @@ public partial class AdminRepository
         }
 
         admin.AdminRoles = adminRoles;
-        admin.GroupRestrictions = projection
-            .GroupRestrictions.Select(r => (r.PermissionCode, r.RestrictedFieldsJson))
+        admin.GroupRestrictions = groupRestrictions
+            .Select(r => (r.PermissionCode, r.RestrictedFieldsJson))
             .ToList();
 
         await PopulateActiveDelegationsAsync(
             admin,
             id,
             now,
-            projection.TenantPermissions?.Select(tp => (tp.Resource, tp.Action, tp.PlatformOnly)),
+            tenantPermissions?.Select(tp => (tp.Resource, tp.Action, tp.PlatformOnly)),
             ct
         );
 

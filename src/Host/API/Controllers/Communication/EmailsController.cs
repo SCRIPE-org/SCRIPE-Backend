@@ -4,11 +4,13 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Emails;
 using Core.Application.Features.Email.Commands;
 using Core.Application.Features.Email.Queries;
 using Core.Infrastructure.Architecture;
 using global::Communication.Application.Commands;
 using global::Identity.Application.Features.Email.Queries;
+using global::Media.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -47,9 +49,45 @@ public sealed partial class EmailsController : ControllerBase
     [PermissionRequired("emails.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> SendEmail([FromBody] SendManualEmailCommand command)
+    public async Task<IActionResult> SendEmail(
+        [FromBody] SendManualEmailCommand command,
+        CancellationToken cancellationToken = default
+    )
     {
-        var result = await _mediator.Send(command);
+        if (command.Attachments is { Count: > 0 })
+        {
+            if (command.Attachments.Count > EmailAttachmentPathPolicy.MaxAttachmentsPerEmail)
+            {
+                return this.BadRequestError(
+                    $"Maximum {EmailAttachmentPathPolicy.MaxAttachmentsPerEmail} attachments allowed per email."
+                );
+            }
+
+            foreach (var rawAttachment in command.Attachments)
+            {
+                if (
+                    !EmailAttachmentPathPolicy.TryNormalizeAttachmentUrl(
+                        rawAttachment,
+                        out var normalizedUrl,
+                        out _
+                    )
+                )
+                {
+                    return this.BadRequestError("Invalid email attachment path.");
+                }
+
+                var canAccess = await _mediator.Send(
+                    new CanAccessFileQuery(normalizedUrl),
+                    cancellationToken
+                );
+                if (!canAccess)
+                {
+                    return this.BadRequestError("Attachment not found or access denied.");
+                }
+            }
+        }
+
+        var result = await _mediator.Send(command, cancellationToken);
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
@@ -65,7 +103,7 @@ public sealed partial class EmailsController : ControllerBase
     /// </summary>
     /// <param name="command">The bulk email send payload.</param>
     /// <returns>The queued email identifiers and confirmation message.</returns>
-    [HttpPost("send-bulk")]
+    [HttpPost("send-bulk"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("emails.create")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

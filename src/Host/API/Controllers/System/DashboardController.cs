@@ -3,6 +3,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Queries.Subscriptions.GetSubscriptionDashboard;
 using global::Identity.Application.Queries.Dashboard;
@@ -42,7 +43,7 @@ public sealed class DashboardController : ControllerBase
     [HttpGet("summary")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(DashboardSummaryResponse), StatusCodes.Status200OK)]
-    [ResponseCache(Duration = 30, VaryByHeader = "Authorization,X-Tenant-Context")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetSummary(CancellationToken ct)
     {
         var result = await _mediator.Send(new GetDashboardSummaryQuery(), ct);
@@ -58,11 +59,7 @@ public sealed class DashboardController : ControllerBase
     [HttpGet("login-activity")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(IReadOnlyList<LoginActivityPoint>), StatusCodes.Status200OK)]
-    [ResponseCache(
-        Duration = 60,
-        VaryByHeader = "Authorization,X-Tenant-Context",
-        VaryByQueryKeys = ["days"]
-    )]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetLoginActivity(
         [FromQuery] int days = 30,
         CancellationToken ct = default
@@ -101,11 +98,7 @@ public sealed class DashboardController : ControllerBase
     [HttpGet("event-distribution")]
     [PermissionRequired("dashboard.view")]
     [ProducesResponseType(typeof(IReadOnlyList<EventTypeCount>), StatusCodes.Status200OK)]
-    [ResponseCache(
-        Duration = 60,
-        VaryByHeader = "Authorization,X-Tenant-Context",
-        VaryByQueryKeys = ["days"]
-    )]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetEventDistribution(
         [FromQuery] int days = 30,
         CancellationToken ct = default
@@ -125,11 +118,7 @@ public sealed class DashboardController : ControllerBase
     [HttpGet("security-events")]
     [PermissionRequired("security.view")]
     [ProducesResponseType(typeof(IReadOnlyList<SecurityEventSummary>), StatusCodes.Status200OK)]
-    [ResponseCache(
-        Duration = 30,
-        VaryByHeader = "Authorization,X-Tenant-Context",
-        VaryByQueryKeys = ["days"]
-    )]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetSecurityEvents(
         [FromQuery] int days = 7,
         CancellationToken ct = default
@@ -150,11 +139,7 @@ public sealed class DashboardController : ControllerBase
     [HttpGet("top-blocked-ips")]
     [PermissionRequired("security.view")]
     [ProducesResponseType(typeof(IReadOnlyList<BlockedIPSummary>), StatusCodes.Status200OK)]
-    [ResponseCache(
-        Duration = 60,
-        VaryByHeader = "Authorization,X-Tenant-Context",
-        VaryByQueryKeys = ["days", "limit"]
-    )]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetTopBlockedIPs(
         [FromQuery] int days = 30,
         [FromQuery] int limit = 10,
@@ -179,8 +164,10 @@ public sealed class DashboardController : ControllerBase
     /// <param name="dateTo">Optional UTC end date filter.</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>The generated overview export file.</returns>
-    [HttpGet("export/overview")]
+    [HttpGet("export/overview"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("dashboard.view")]
+    [PermissionRequired("audit.export")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportOverview(
@@ -197,6 +184,7 @@ public sealed class DashboardController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 
@@ -208,8 +196,10 @@ public sealed class DashboardController : ControllerBase
     /// <param name="dateTo">Optional UTC end date filter.</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>The generated analytics export file.</returns>
-    [HttpGet("export/analytics")]
+    [HttpGet("export/analytics"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("dashboard.view")]
+    [PermissionRequired("audit.export")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportAnalytics(
@@ -226,6 +216,7 @@ public sealed class DashboardController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 
@@ -237,8 +228,10 @@ public sealed class DashboardController : ControllerBase
     /// <param name="dateTo">Optional UTC end date filter.</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>The generated security export file.</returns>
-    [HttpGet("export/security")]
+    [HttpGet("export/security"), EnableRateLimiting("export-heavy")]
     [PermissionRequired("security.view")]
+    [PermissionRequired("audit.export")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ExportSecurity(
@@ -255,6 +248,7 @@ public sealed class DashboardController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 
@@ -273,7 +267,7 @@ public sealed class DashboardController : ControllerBase
         typeof(Entitlements.Application.DTOs.SubscriptionDashboardResponse),
         StatusCodes.Status200OK
     )]
-    [ResponseCache(Duration = 60, VaryByHeader = "Authorization,X-Tenant-Context")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetSubscriptionDashboard(CancellationToken ct = default)
     {
         var query = new GetSubscriptionDashboardQuery();

@@ -1,7 +1,12 @@
+using API.Controllers;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
+using PartyKernel.Application.DTOs;
 using PartyKernel.Application.Queries;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
@@ -101,5 +106,36 @@ public sealed class PartyProfileAuthorizationRefusalTests
             restrictions,
             new PassthroughLocalizer()
         );
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(PartiesController),
+        "PartiesController.Create dispatches to typed party-people.create / party-organizations.create permission and returns Forbid when missing"
+    )]
+    public async Task PartiesController_Create_ShouldForbid_WhenTypedPartyCreatePermissionIsMissing()
+    {
+        var sender = Substitute.For<ISender>();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(Guid.NewGuid())
+            .WithPermissions("parties.create");
+        var controller = new PartiesController(sender, new FakeIdEncryptionService(), caller)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+
+        var personForbid = await controller.Create(
+            new CreatePartyRequest { Type = PartyType.Person, DisplayName = "Jane Doe" },
+            CancellationToken.None
+        );
+        var orgForbid = await controller.Create(
+            new CreatePartyRequest { Type = PartyType.Organization, DisplayName = "Acme Corp" },
+            CancellationToken.None
+        );
+
+        personForbid.Should().BeOfType<ForbidResult>();
+        orgForbid.Should().BeOfType<ForbidResult>();
+        sender.ReceivedCalls().Should().BeEmpty();
     }
 }

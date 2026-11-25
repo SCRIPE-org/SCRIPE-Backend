@@ -1,10 +1,11 @@
+using System.Globalization;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Emails;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -13,8 +14,8 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Handler for <see cref="SendEmailVerificationCommand"/>.
-/// Always returns a uniform <see cref="OtpSendResponse"/> (<c>Sent = true</c>) across unknown,
-/// already-verified, cooldown-suppressed, and eligible addresses to prevent account enumeration.
+/// Scopes lookups to the active tenant (or prioritizes unverified accounts across tenants when unscoped)
+/// and returns a uniform <see cref="OtpSendResponse"/> (<c>Sent = true</c>) to prevent enumeration.
 /// </summary>
 public sealed class SendEmailVerificationCommandHandler
     : IRequestHandler<SendEmailVerificationCommand, Result<OtpSendResponse>>
@@ -22,7 +23,11 @@ public sealed class SendEmailVerificationCommandHandler
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly IUserRepository _userRepository;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<SendEmailVerificationCommandHandler>? _logger;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SendEmailVerificationCommandHandler"/> class.
@@ -32,14 +37,22 @@ public sealed class SendEmailVerificationCommandHandler
         IEmailSender emailSender,
         IUserRepository userRepository,
         ILocalizer localizer,
-        ILogger<SendEmailVerificationCommandHandler>? logger = null
+        ISecurityPolicyService securityPolicyService,
+        ILogger<SendEmailVerificationCommandHandler>? logger = null,
+        ICurrentUser? currentUser = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _userRepository = userRepository;
         _ = localizer;
+        _securityPolicyService = securityPolicyService;
         _logger = logger;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -50,20 +63,40 @@ public sealed class SendEmailVerificationCommandHandler
         CancellationToken ct
     )
     {
-        // Uniform anti-enumeration response across missing, inactive, or already-verified accounts
-        var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
-        if (user is null || user.IsDeleted || !user.IsActive || user.IsEmailVerified)
+        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+            request.TenantId,
+            request.TenantCode,
+            _currentUser,
+            _idEncryption,
+            _tenantRepository,
+            ct
+        );
+        if (invalidScope)
         {
             return new OtpSendResponse(true, null, null);
         }
 
-        // Enforce per-recipient OTP cooldown silently (IP rate limiter handles 429 uniformly)
+        var user =
+            await _userRepository.GetByEmailForVerificationAsync(request.Email, activeTenantId, ct)
+            ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
+
+        if (
+            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+                user,
+                _tenantRepository,
+                ct
+            )
+            || user.IsEmailVerified
+        )
+        {
+            return new OtpSendResponse(true, null, null);
+        }
+
         var canSend = await _otpService.CanSendOtpAsync(
             request.Email,
             OtpPurpose.EmailVerification,
             ct
         );
-
         if (!canSend.CanSend)
         {
             return new OtpSendResponse(true, null, null);
@@ -78,6 +111,10 @@ public sealed class SendEmailVerificationCommandHandler
             ct
         );
 
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
+        var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
+        var expiryText = expiryMinutes.ToString(CultureInfo.InvariantCulture);
+
         try
         {
             await _emailSender
@@ -89,6 +126,8 @@ public sealed class SendEmailVerificationCommandHandler
                     {
                         { "Code", code },
                         { "UserName", user.FirstName ?? user.Username },
+                        { "ExpiresInMinutes", expiryText },
+                        { "ExpiryMinutes", expiryText },
                     },
                     ct
                 );

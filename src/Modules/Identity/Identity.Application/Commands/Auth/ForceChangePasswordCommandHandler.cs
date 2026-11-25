@@ -35,6 +35,10 @@ public sealed partial class ForceChangePasswordCommandHandler
     private readonly ILocalizer _l;
     private readonly ILogger<ForceChangePasswordCommandHandler> _logger;
     private readonly IAccountRevocationCache? _accountRevocationCache;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IAdminPasskeyRepository? _adminPasskeyRepository;
+    private readonly IPasswordMutationService? _passwordMutationService;
+    private readonly ISessionIssuerService? _sessionIssuerService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ForceChangePasswordCommandHandler"/> class.
@@ -54,7 +58,11 @@ public sealed partial class ForceChangePasswordCommandHandler
         IMapper mapper,
         ILocalizer l,
         ILogger<ForceChangePasswordCommandHandler> logger,
-        IAccountRevocationCache? accountRevocationCache = null
+        IAccountRevocationCache? accountRevocationCache = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        IAdminPasskeyRepository? adminPasskeyRepository = null,
+        IPasswordMutationService? passwordMutationService = null,
+        ISessionIssuerService? sessionIssuerService = null
     )
     {
         _currentUser = currentUser;
@@ -72,6 +80,10 @@ public sealed partial class ForceChangePasswordCommandHandler
         _l = l;
         _logger = logger;
         _accountRevocationCache = accountRevocationCache;
+        _securityPolicyService = securityPolicyService;
+        _adminPasskeyRepository = adminPasskeyRepository;
+        _passwordMutationService = passwordMutationService;
+        _sessionIssuerService = sessionIssuerService;
     }
 
     /// <summary>
@@ -88,7 +100,17 @@ public sealed partial class ForceChangePasswordCommandHandler
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, _l["auth.notAuthenticated"]);
         }
 
-        var admin = await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
+
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(_currentUser.Id.Value, ct)
+            ?? await _adminRepository.GetByIdAsync(_currentUser.Id.Value, ct);
         if (admin is null || admin.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -109,7 +131,10 @@ public sealed partial class ForceChangePasswordCommandHandler
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
         }
 
         if (!admin.MustChangePassword)
@@ -163,22 +188,31 @@ public sealed partial class ForceChangePasswordCommandHandler
             admin.TenantId
             ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
-        var passwordResult = await _passwordValidator.ValidateAsync(
-            request.NewPassword,
-            policyTenantId,
-            ct
-        );
-        if (passwordResult.IsFailure)
+        if (_passwordMutationService is null)
         {
-            return passwordResult.Error;
+            var passwordResult = await _passwordValidator.ValidateAsync(
+                request.NewPassword,
+                policyTenantId,
+                ct
+            );
+            if (passwordResult.IsFailure)
+            {
+                return passwordResult.Error;
+            }
+
+            admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+            admin.PasswordLastChanged = DateTime.UtcNow;
+            admin.MustChangePassword = false;
+            admin.FailedLoginAttempts = 0;
+            admin.LockoutEnd = null;
         }
 
-        admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
-        admin.PasswordLastChanged = DateTime.UtcNow;
-        admin.MustChangePassword = false;
-        admin.FailedLoginAttempts = 0;
-        admin.LockoutEnd = null;
-
-        return await RotateSessionAndIssueTokensAsync(admin, adminWithRoles, request, ct);
+        return await RotateSessionAndIssueTokensAsync(
+            admin,
+            adminWithRoles,
+            policyTenantId,
+            request,
+            ct
+        );
     }
 }

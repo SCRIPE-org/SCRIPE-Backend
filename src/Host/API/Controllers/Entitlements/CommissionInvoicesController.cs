@@ -22,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/commission-invoices")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("commissions")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class CommissionInvoicesController : ControllerBase

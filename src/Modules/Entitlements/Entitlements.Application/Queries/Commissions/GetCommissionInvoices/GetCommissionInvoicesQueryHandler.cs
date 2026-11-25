@@ -1,9 +1,11 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Commissions.GetCommissionInvoices;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -18,14 +20,20 @@ public sealed class GetCommissionInvoicesQueryHandler
 {
     private readonly ICommissionInvoiceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IPermissionChecker? _permissionChecker;
+    private readonly ICurrentUser? _currentUser;
 
     public GetCommissionInvoicesQueryHandler(
         ICommissionInvoiceRepository repository,
-        IIdEncryptionService idEncryption
+        IIdEncryptionService idEncryption,
+        IPermissionChecker? permissionChecker = null,
+        ICurrentUser? currentUser = null
     )
     {
         _repository = repository;
         _idEncryption = idEncryption;
+        _permissionChecker = permissionChecker;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<CommissionInvoiceResponse>>> Handle(
@@ -33,7 +41,18 @@ public sealed class GetCommissionInvoicesQueryHandler
         CancellationToken ct
     )
     {
-        Guid? tenantId = Guid.TryParse(request.TenantId, out var parsedId) ? parsedId : null;
+        var scopedTenant = await EntitlementsTenantAccessGuard.ResolveScopedTenantIdAsync(
+            request.TenantId,
+            _idEncryption,
+            _permissionChecker,
+            _currentUser,
+            forceCallerTenantWhenOmitted: true,
+            ct
+        );
+        if (scopedTenant.IsFailure)
+            return scopedTenant.Error;
+
+        var tenantId = scopedTenant.Value;
         CommissionInvoiceStatus? status = Enum.TryParse<CommissionInvoiceStatus>(
             request.Status,
             true,

@@ -60,6 +60,13 @@ public interface ISudoService
     Task<Result<SudoLockResponseDto>> LockAsync(Guid adminId, CancellationToken ct = default);
 
     /// <summary>
+    /// Immediately revokes any active Sudo elevation ticket bound to an explicit session identifier
+    /// (used by anonymous/relay logout flows where <c>HttpContext.User</c> claims are absent).
+    /// </summary>
+    Task LockSessionAsync(Guid adminId, string sessionId, CancellationToken ct = default) =>
+        LockAsync(adminId, ct);
+
+    /// <summary>
     /// Prevents passkey deletion when doing so would leave a policy-mandated account without any active passkey.
     /// </summary>
     Task<Result> CanRemovePasskeyAsync(

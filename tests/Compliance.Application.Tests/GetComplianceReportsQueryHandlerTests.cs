@@ -25,6 +25,7 @@ public sealed class GetComplianceReportsQueryHandlerTests
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly ITenantInfoResolver _tenantInfoResolver =
         Substitute.For<ITenantInfoResolver>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetComplianceReportsQueryHandler _handler;
 
     private static readonly Guid TenantId = Guid.NewGuid();
@@ -33,7 +34,16 @@ public sealed class GetComplianceReportsQueryHandlerTests
 
     public GetComplianceReportsQueryHandlerTests()
     {
-        _handler = new GetComplianceReportsQueryHandler(_reportRepo, _enc, _tenantInfoResolver);
+        _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        _handler = new GetComplianceReportsQueryHandler(
+            _reportRepo,
+            _enc,
+            _tenantInfoResolver,
+            _currentUser
+        );
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => "enc-" + ci.Arg<Guid>());
     }
 

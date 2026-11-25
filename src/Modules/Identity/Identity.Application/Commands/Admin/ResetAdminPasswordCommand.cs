@@ -3,19 +3,26 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Behaviors;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Reset admin password (by super admin).
+/// Reset admin password (by super admin). Protected by strict Sudo step-up elevation (<see cref="ISovereignSudoProtectedCommand"/>).
 /// </summary>
 public sealed record ResetAdminPasswordCommand(string AdminId, string NewPassword)
     : ICommand,
         IRequireFeature,
         IWebhookEmitter,
         IInvalidatesCache,
-        IIdempotentCommand
+        IIdempotentCommand,
+        ISovereignSudoProtectedCommand
 {
+    /// <inheritdoc />
+    public string? StepUpToken { get; init; }
+
+    /// <inheritdoc />
+    public bool EnforceStrictStepUp => true;
     /// <summary>Gets or sets the optimistic concurrency token for the administrator record.</summary>
     public byte[]? RowVersion { get; set; }
 

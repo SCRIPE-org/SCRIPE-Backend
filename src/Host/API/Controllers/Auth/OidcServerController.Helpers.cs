@@ -66,4 +66,30 @@ public sealed partial class OidcServerController
 
         return string.Join("&", parts);
     }
+
+    private static bool IsConsentDenied(IFormCollection form)
+    {
+        if (
+            string.Equals(form["decision"].ToString(), "deny", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(
+                form["consent_action"].ToString(),
+                "deny",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
+        {
+            return true;
+        }
+
+        var denyFlag = form["deny"].ToString();
+        if (
+            string.Equals(denyFlag, "true", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(denyFlag, "1", StringComparison.Ordinal)
+        )
+        {
+            return true;
+        }
+
+        return form.ContainsKey("submit.Deny");
+    }
 }

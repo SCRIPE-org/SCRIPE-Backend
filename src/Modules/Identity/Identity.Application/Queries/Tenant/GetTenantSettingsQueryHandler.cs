@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
 
@@ -15,6 +16,7 @@ public sealed class GetTenantSettingsQueryHandler
     : IRequestHandler<GetTenantSettingsQuery, Result<TenantSettingsResponse>>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
@@ -24,12 +26,14 @@ public sealed class GetTenantSettingsQueryHandler
     /// Initializes a new instance of <see cref="GetTenantSettingsQueryHandler"/>.
     /// </summary>
     /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
+    /// <param name="securityPolicyService">Service for resolving inherited tenant settings and effective policies.</param>
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
     public GetTenantSettingsQueryHandler(
         ITenantRepository tenantRepository,
+        ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
@@ -37,6 +41,7 @@ public sealed class GetTenantSettingsQueryHandler
     )
     {
         _tenantRepository = tenantRepository;
+        _securityPolicyService = securityPolicyService;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
@@ -86,8 +91,11 @@ public sealed class GetTenantSettingsQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
-        // Return settings (or defaults if none exist)
-        var settings = tenant.Settings;
+        // Return inherited settings + reconciled policy (or defaults if none exist)
+        var settings =
+            tenant.Settings
+            ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId, ct);
+        var effectivePolicy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId, ct);
         return new TenantSettingsResponse
         {
             VenueOperatorScopeMode =
@@ -96,14 +104,17 @@ public sealed class GetTenantSettingsQueryHandler
             MaxAdmins = settings?.MaxAdmins ?? -1,
             MaxRoles = settings?.MaxRoles ?? -1,
             MaxSubTenants = settings?.MaxSubTenants ?? -1,
-            PasswordMinLength = settings?.PasswordMinLength ?? 8,
-            PasswordRequireUppercase = settings?.PasswordRequireUppercase ?? true,
-            PasswordRequireNumber = settings?.PasswordRequireNumber ?? true,
-            PasswordRequireSpecial = settings?.PasswordRequireSpecial ?? false,
-            PasswordExpiryDays = settings?.PasswordExpiryDays,
-            LoginLockoutThreshold = settings?.LoginLockoutThreshold ?? 5,
-            LoginLockoutMinutes = settings?.LoginLockoutMinutes ?? 15,
-            Require2FA = settings?.Require2FA ?? false,
+            PasswordMinLength = effectivePolicy.Password.MinLength,
+            PasswordRequireUppercase = effectivePolicy.Password.RequireUppercase,
+            PasswordRequireLowercase = effectivePolicy.Password.RequireLowercase,
+            PasswordRequireNumber = effectivePolicy.Password.RequireDigit,
+            PasswordRequireSpecial = effectivePolicy.Password.RequireSpecial,
+            PasswordHistoryCount = effectivePolicy.Password.HistoryCount,
+            CheckBreachedPasswords = effectivePolicy.Password.CheckBreachedPasswords,
+            PasswordExpiryDays = effectivePolicy.Password.ExpiryDays,
+            LoginLockoutThreshold = effectivePolicy.Lockout.MaxAttempts,
+            LoginLockoutMinutes = effectivePolicy.Lockout.LockoutMinutes,
+            Require2FA = effectivePolicy.Mfa.Require2FA,
             AuditRetentionDays = settings?.AuditRetentionDays ?? 90,
             AuditEnabled = settings?.AuditEnabled ?? true,
             LogoUrl = settings?.LogoUrl,

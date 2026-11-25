@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Core.Application.Abstractions;
@@ -5,6 +6,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Distributed;
@@ -54,9 +56,15 @@ public sealed partial class SudoService : ISudoService
     private readonly byte[] _signingKey;
     private readonly ILogger<SudoService> _logger;
     private readonly IHttpContextAccessor? _httpContextAccessor;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IDistributedLock? _distributedLock;
+    private readonly ILocalizer? _l;
+    private readonly IAccountRevocationCache? _accountRevocationCache;
+    private readonly TimeSpan _challengeTtl;
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> FailureLockByAdmin = new();
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="SudoService"/> class.
+    /// Initializes a new instance of <see cref="SudoService"/> class.
     /// </summary>
     public SudoService(
         IDistributedCache distributedCache,
@@ -73,7 +81,12 @@ public sealed partial class SudoService : ISudoService
         IOptions<JwtOptions> jwtOptions,
         ILogger<SudoService> logger,
         IHttpContextAccessor? httpContextAccessor = null,
-        IConfiguration? configuration = null
+        IConfiguration? configuration = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        IDistributedLock? distributedLock = null,
+        ILocalizer? localizer = null,
+        IOptions<WebAuthnOptions>? webAuthnOptions = null,
+        IAccountRevocationCache? accountRevocationCache = null
     )
     {
         _distributedCache = distributedCache;
@@ -89,6 +102,18 @@ public sealed partial class SudoService : ISudoService
         _auditService = auditService;
         _logger = logger;
         _httpContextAccessor = httpContextAccessor;
+        _securityPolicyService = securityPolicyService;
+        _distributedLock = distributedLock;
+        _l = localizer;
+        _accountRevocationCache = accountRevocationCache;
+        var configuredTtl = webAuthnOptions?.Value?.ChallengeTtlSeconds ?? 0;
+        _challengeTtl = configuredTtl > 0
+            ? TimeSpan.FromSeconds(configuredTtl)
+            : (
+                webAuthnService.ChallengeTtl > TimeSpan.Zero
+                    ? webAuthnService.ChallengeTtl
+                    : TimeSpan.FromMinutes(5)
+            );
 
         var rawSecret = configuration?["Security:SudoSigningKey"] ?? jwtOptions.Value.Secret;
 
@@ -108,7 +133,7 @@ public sealed partial class SudoService : ISudoService
     public async Task<SudoStatusDto> GetStatusAsync(Guid adminId, CancellationToken ct = default)
     {
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
-        if (admin is null || admin.IsDeleted || !admin.IsActive)
+        if (IsAdminUnavailableForSudo(admin))
         {
             return new SudoStatusDto(
                 IsActive: false,
@@ -121,8 +146,11 @@ public sealed partial class SudoService : ISudoService
             );
         }
 
-        var policyEval = await EvaluateFactorPolicyAsync(admin, ct);
-        var sessionHash = ResolveCurrentSessionHash();
+        var policyEval = await EvaluateFactorPolicyAsync(admin!, ct);
+        var rawSessionId = ResolveCurrentSessionId();
+        var sessionHash = string.IsNullOrEmpty(rawSessionId)
+            ? null
+            : ComputeSha256Hex(rawSessionId);
         if (string.IsNullOrEmpty(sessionHash))
         {
             return new SudoStatusDto(
@@ -142,6 +170,12 @@ public sealed partial class SudoService : ISudoService
             || activeRecord.AdminId != adminId
             || !string.Equals(activeRecord.SessionHash, sessionHash, StringComparison.Ordinal)
             || activeRecord.ExpiresAtUtc <= DateTime.UtcNow
+            || await IsSessionOrAccountRevokedAsync(
+                adminId,
+                rawSessionId!,
+                activeRecord.IssuedAtUtc,
+                ct
+            )
         )
         {
             return new SudoStatusDto(
@@ -209,7 +243,10 @@ public sealed partial class SudoService : ISudoService
         var admin = await _adminRepository.GetWithRolesAsync(adminId, ct);
         if (admin is null || admin.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, "Administrator not found.");
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                IdentityLocalizationFallback.NotFound(_l, "admin", "Administrator not found.")
+            );
         }
 
         var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId, ct);
@@ -227,10 +264,28 @@ public sealed partial class SudoService : ISudoService
         {
             return Error.Validation(
                 "Identity.LastCredentialLocked",
-                "Cannot remove the sole enrolled passkey while multi-factor authentication is mandated or no password fallback protects your account."
+                L(
+                    "sudo.lastCredentialLocked",
+                    "Cannot remove the sole enrolled passkey while multi-factor authentication is mandated or no password fallback protects your account."
+                )
             );
         }
 
         return Result.Success();
     }
+
+    private string L(string key, string fallback) =>
+        IdentityLocalizationFallback.Get(_l, key, fallback);
+
+    private string L(string key, object args, string fallback) =>
+        IdentityLocalizationFallback.Get(_l, key, args, fallback);
+
+    private static SudoValidationOutcome InvalidSudoOutcome(string code, string message) =>
+        new(
+            IsValid: false,
+            FailureCode: code,
+            FailureMessage: message,
+            MethodUsed: null,
+            ExpiresAtUtc: null
+        );
 }

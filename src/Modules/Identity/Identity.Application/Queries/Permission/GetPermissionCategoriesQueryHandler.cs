@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Domain.Interfaces;
 
@@ -11,14 +12,28 @@ public sealed class GetPermissionCategoriesQueryHandler
     : IRequestHandler<GetPermissionCategoriesQuery, Result<List<string>>>
 {
     private readonly IPermissionRepository _permissionRepository;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetPermissionCategoriesQueryHandler"/>.
     /// </summary>
     /// <param name="permissionRepository">Repository for querying permission definitions.</param>
-    public GetPermissionCategoriesQueryHandler(IPermissionRepository permissionRepository)
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="featureChecker">Live tenant feature flag evaluator.</param>
+    /// <param name="permissionCatalog">In-memory permission definition catalog for multi-feature gates.</param>
+    public GetPermissionCategoriesQueryHandler(
+        IPermissionRepository permissionRepository,
+        ICurrentUser? currentUser = null,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
+    )
     {
         _permissionRepository = permissionRepository;
+        _currentUser = currentUser;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -32,7 +47,14 @@ public sealed class GetPermissionCategoriesQueryHandler
         CancellationToken ct
     )
     {
-        var permissions = await _permissionRepository.GetAllAsync(ct);
+        var allPermissions = await _permissionRepository.GetAllAsync(ct);
+        var permissions = await PermissionCatalogTenantScopeHelper.FilterCatalogForCallerAsync(
+            allPermissions,
+            _currentUser,
+            _featureChecker,
+            _permissionCatalog,
+            ct
+        );
 
         var categories = permissions
             .Where(p => !string.IsNullOrEmpty(p.Category))

@@ -205,7 +205,7 @@ public sealed class OwaspZeroTrustAuditRegressionTests
         var idpId = Guid.NewGuid();
 
         await cache.SetAsync(
-            "sso-login-selection:tok-123",
+            $"auth:ext-ws-select:{Identity.Application.Abstractions.ExternalAuthTokenHash.Hash("tok-123")}",
             new SsoTempLoginData
             {
                 Email = "admin@scripe.org",

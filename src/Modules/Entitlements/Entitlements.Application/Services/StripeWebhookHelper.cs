@@ -46,6 +46,8 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
     private readonly IDunningNotificationRepository _dunningRepo;
     private readonly BrandingSettings _branding;
     private readonly ILogger<StripeWebhookHelper> _logger;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly IFeatureRepository? _featureRepo;
 
     public StripeWebhookHelper(
         ISubscriptionRepository subscriptionRepo,
@@ -63,7 +65,9 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
         IOptions<BrandingSettings> branding,
-        ILogger<StripeWebhookHelper> logger
+        ILogger<StripeWebhookHelper> logger,
+        IFeatureOverrideRepository? overrideRepo = null,
+        IFeatureRepository? featureRepo = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -82,6 +86,8 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         _dunningRepo = dunningRepo;
         _branding = branding.Value;
         _logger = logger;
+        _overrideRepo = overrideRepo;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Invoice> CreateInvoiceAsync(
@@ -300,37 +306,75 @@ public sealed class StripeWebhookHelper : IStripeWebhookHelper
         CancellationToken ct
     )
     {
-        var effectiveFeatures = new Dictionary<string, string>();
-
-        if (status is not ("Canceled" or "Expired"))
+        if (status is "Canceled" or "Expired")
         {
-            var editionWithFeatures = await _editionRepo.GetWithFeaturesAsync(
-                subscription.EditionId,
-                ct
-            );
-            if (editionWithFeatures?.Features != null)
+            var remainingSnapshot =
+                await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                    subscription.TenantId,
+                    _subscriptionRepo,
+                    _editionRepo,
+                    _overrideRepo,
+                    _featureRepo,
+                    ct: ct
+                );
+            if (remainingSnapshot.BaseEditionId.HasValue)
             {
-                foreach (var ef in editionWithFeatures.Features)
-                {
-                    if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                        effectiveFeatures[ef.Feature.Name] = ef.Value;
-                }
+                await _publisher.Publish(
+                    new DomainEventNotification<SubscriptionChangedEvent>(
+                        new SubscriptionChangedEvent(
+                            TenantId: subscription.TenantId,
+                            EditionId: remainingSnapshot.BaseEditionId,
+                            EditionName: remainingSnapshot.BaseEditionName,
+                            EndDate: remainingSnapshot.BaseEndDate,
+                            EffectiveFeatures: remainingSnapshot.EffectiveFeatures,
+                            SubscriptionStatus: remainingSnapshot.SubscriptionStatus
+                        )
+                    ),
+                    ct
+                );
+            }
+            else
+            {
+                await _publisher.Publish(
+                    new DomainEventNotification<SubscriptionChangedEvent>(
+                        new SubscriptionChangedEvent(
+                            TenantId: subscription.TenantId,
+                            EditionId: subscription.EditionId,
+                            EditionName: null,
+                            EndDate: subscription.EndDate,
+                            EffectiveFeatures: new Dictionary<string, string>(),
+                            SubscriptionStatus: status
+                        )
+                    ),
+                    ct
+                );
             }
         }
-
-        await _publisher.Publish(
-            new DomainEventNotification<SubscriptionChangedEvent>(
-                new SubscriptionChangedEvent(
-                    TenantId: subscription.TenantId,
-                    EditionId: subscription.EditionId,
-                    EditionName: null,
-                    EndDate: subscription.EndDate,
-                    EffectiveFeatures: effectiveFeatures,
-                    SubscriptionStatus: status
-                )
-            ),
-            ct
-        );
+        else
+        {
+            var snapshot = await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                subscription.TenantId,
+                _subscriptionRepo,
+                _editionRepo,
+                _overrideRepo,
+                _featureRepo,
+                fallbackSubscription: subscription,
+                ct: ct
+            );
+            await _publisher.Publish(
+                new DomainEventNotification<SubscriptionChangedEvent>(
+                    new SubscriptionChangedEvent(
+                        TenantId: subscription.TenantId,
+                        EditionId: snapshot.BaseEditionId ?? subscription.EditionId,
+                        EditionName: snapshot.BaseEditionName,
+                        EndDate: snapshot.BaseEndDate ?? subscription.EndDate,
+                        EffectiveFeatures: snapshot.EffectiveFeatures,
+                        SubscriptionStatus: status
+                    )
+                ),
+                ct
+            );
+        }
 
         _logger.LogInformation(
             "Published SubscriptionChangedEvent for Tenant {TenantId} with status {Status}",

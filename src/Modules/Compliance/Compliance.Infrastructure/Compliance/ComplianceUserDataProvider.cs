@@ -20,6 +20,7 @@ public class ComplianceUserDataProvider(
     public async Task<UserDataExportSection> ExportUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
+        Guid? tenantId,
         CancellationToken ct = default
     )
     {
@@ -29,7 +30,11 @@ public class ComplianceUserDataProvider(
         var dsrs = await context
             .DataSubjectRequests.AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(d => d.SubjectId == subjectId && d.SubjectType == domainSubjectType)
+            .Where(d =>
+                d.SubjectId == subjectId
+                && d.SubjectType == domainSubjectType
+                && (!tenantId.HasValue || d.TenantId == tenantId.Value)
+            )
             .Select(d => new
             {
                 d.Id,
@@ -51,7 +56,11 @@ public class ComplianceUserDataProvider(
             .ConsentRecords.AsNoTracking()
             .IgnoreQueryFilters()
             .Include(c => c.Purpose)
-            .Where(c => c.SubjectId == subjectId && c.SubjectType == domainSubjectType)
+            .Where(c =>
+                c.SubjectId == subjectId
+                && c.SubjectType == domainSubjectType
+                && (!tenantId.HasValue || c.TenantId == tenantId.Value)
+            )
             .Select(c => new
             {
                 c.Id,
@@ -75,7 +84,11 @@ public class ComplianceUserDataProvider(
             .ConsentSnapshots.AsNoTracking()
             .IgnoreQueryFilters()
             .Include(c => c.Purpose)
-            .Where(c => c.SubjectId == subjectId && c.SubjectType == domainSubjectType)
+            .Where(c =>
+                c.SubjectId == subjectId
+                && c.SubjectType == domainSubjectType
+                && (!tenantId.HasValue || c.TenantId == tenantId.Value)
+            )
             .Select(c => new
             {
                 Purpose = c.Purpose.Name,

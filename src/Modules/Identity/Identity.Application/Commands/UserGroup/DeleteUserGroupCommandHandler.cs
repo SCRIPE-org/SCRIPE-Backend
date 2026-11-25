@@ -27,6 +27,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
     private readonly ILocalizer _l;
     private readonly IAdminRepository? _adminRepository;
     private readonly IAdminPermissionCache? _permissionCache;
+    private readonly IRoleRepository? _roleRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteUserGroupCommandHandler"/> class.
@@ -39,7 +40,8 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         ITenantQuotaService quotaService,
         ILocalizer localizer,
         IAdminRepository? adminRepository = null,
-        IAdminPermissionCache? permissionCache = null
+        IAdminPermissionCache? permissionCache = null,
+        IRoleRepository? roleRepository = null
     )
     {
         _repo = repo;
@@ -50,6 +52,7 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         _l = localizer;
         _adminRepository = adminRepository;
         _permissionCache = permissionCache;
+        _roleRepository = roleRepository;
     }
 
     /// <summary>
@@ -96,6 +99,11 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
         }
 
         var details = await _repo.GetByIdWithDetailsAsync(id, ct);
+        if (UserGroupSelfEvasionGuard.IsSelfRestrictingGroup(details, _currentUser))
+        {
+            return AccountScopePolicyHelper.Forbidden(_l);
+        }
+
         var affectedAdminIds =
             details?.AdminUserGroups.Select(m => m.AdminId).Distinct().ToList() ?? [];
 
@@ -103,46 +111,27 @@ public sealed class DeleteUserGroupCommandHandler : IRequestHandler<DeleteUserGr
             request.CascadeAdmins
             && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
             && details != null
+            && affectedAdminIds.Count > 0
         )
         {
-            if (details.AdminUserGroups.Any(m => m.Admin != null && m.Admin.IsProtected))
-            {
-                return AccountScopePolicyHelper.Forbidden(_l);
-            }
+            var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                _currentUser,
+                _adminRepository,
+                _roleRepository,
+                ct,
+                failClosedWhenCallerMissing: true
+            );
 
-            if (_adminRepository != null && _currentUser.Id.HasValue)
-            {
-                var caller = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-                var callerMinPriority =
-                    caller
-                        ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
-                        .Select(ar => ar.Role!.Priority)
-                        .DefaultIfEmpty(int.MaxValue)
-                        .Min()
-                    ?? int.MaxValue;
-
-                foreach (var memberId in affectedAdminIds)
-                {
-                    var memberWithRoles = await _adminRepository.GetWithRolesAsync(memberId, ct);
-                    var memberBestPriority =
-                        memberWithRoles
-                            ?.AdminRoles.Where(ar =>
-                                ar.IsActive && !ar.IsDeleted && ar.Role != null
-                            )
-                            .Select(ar => ar.Role!.Priority)
-                            .DefaultIfEmpty(int.MaxValue)
-                            .Min()
-                        ?? int.MaxValue;
-                    if (memberBestPriority <= callerMinPriority)
-                    {
-                        return AccountScopePolicyHelper.Forbidden(
-                            _l,
-                            ErrorCodes.RoleInsufficientPriority,
-                            "role.insufficientPriority"
-                        );
-                    }
-                }
-            }
+            var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
+                details.AdminUserGroups,
+                callerMinPriority,
+                _adminRepository,
+                _l,
+                checkedAdminIds: null,
+                ct
+            );
+            if (cascadeCheck.IsFailure)
+                return cascadeCheck.Error;
         }
 
         var count = await _repo.BulkDeleteAsync(new[] { id }, request.CascadeAdmins, ct);

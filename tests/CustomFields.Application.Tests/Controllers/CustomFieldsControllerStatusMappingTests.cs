@@ -1,6 +1,8 @@
 using API.Controllers;
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.DataExchange;
+using Core.Application.DTOs;
 using Core.Application.Localization;
 using CustomFields.Application.Commands;
 using CustomFields.Application.DTOs;
@@ -222,5 +224,38 @@ public sealed class CustomFieldsControllerStatusMappingTests
 
         var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task ExportCustomFieldDefinitions_ShouldSetFieldLevelSecuritySelfEnforcedKey()
+    {
+        _mediator
+            .Send(Arg.Any<ExportCustomFieldDefinitionsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<ExportResult>(ForbiddenError()));
+
+        var httpContext = new DefaultHttpContext();
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+        await _controller.ExportCustomFieldDefinitions("crm.lead", CancellationToken.None);
+
+        httpContext.Items[FieldLevelSecurityKeys.SelfEnforced].Should().Be(true);
+    }
+
+    [Fact]
+    public async Task ExportValues_ShouldSetFieldLevelSecuritySelfEnforcedKey()
+    {
+        _mediator
+            .Send(Arg.Any<ExportCustomFieldValuesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<ExportResult>(ForbiddenError()));
+
+        var httpContext = new DefaultHttpContext();
+        var valuesController = new CustomFieldValuesController(_mediator)
+        {
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
+        };
+
+        await valuesController.ExportValues("crm.lead", CancellationToken.None);
+
+        httpContext.Items[FieldLevelSecurityKeys.SelfEnforced].Should().Be(true);
     }
 }

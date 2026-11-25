@@ -36,6 +36,8 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ITwoFactorPendingTicketService _twoFactorTickets =
         Substitute.For<ITwoFactorPendingTicketService>();
+    private readonly ISecurityPolicyService _securityPolicyService =
+        Substitute.For<ISecurityPolicyService>();
 
     private readonly RequestPhoneOtpLoginCommandHandler _requestHandler;
     private readonly VerifyPhoneOtpLoginCommandHandler _verifyHandler;
@@ -43,12 +45,23 @@ public sealed class PhoneOtpLoginCommandHandlerTests
     public PhoneOtpLoginCommandHandlerTests()
     {
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
+        _securityPolicyService
+            .GetEffectivePolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new EffectiveSecurityPolicyDto(
+                ci.Arg<Guid?>(),
+                new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, true),
+                new LockoutPolicyDto(5, 15),
+                new MfaPolicyDto(false),
+                new SessionPolicyDto(30, 7, 60, null),
+                new VerificationPolicyDto(12, 10, 3, 30, 5, 60)
+            ));
 
         _requestHandler = new RequestPhoneOtpLoginCommandHandler(
             _adminRepository,
             _otpService,
             _smsSender,
             _idEncryption,
+            _securityPolicyService,
             Substitute.For<ILogger<RequestPhoneOtpLoginCommandHandler>>()
         );
 
@@ -157,7 +170,7 @@ public sealed class PhoneOtpLoginCommandHandlerTests
             .Received(1)
             .SendSmsAsync(
                 "+15551234567",
-                Arg.Is<string>(m => m.Contains("123456")),
+                Arg.Is<string>(m => m.Contains("123456") && m.Contains("12 minutes")),
                 Arg.Any<CancellationToken>()
             );
     }

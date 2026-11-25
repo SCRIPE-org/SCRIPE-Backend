@@ -31,35 +31,43 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
         var addedCount = requestedPermissionIds.Except(existingPermissionIds).Count();
         var removedPermissionIds = existingPermissionIds.Except(requestedPermissionIds).ToList();
 
-        var (cascadedFromRoles, cascadedFromDescendants) = await CascadeRevocationsAsync(
-            tenantId,
-            removedPermissionIds,
-            ct
-        );
-
-        // Hard-delete all existing tenant permissions (including soft-deleted ghosts) and re-insert.
-        await _tenantPermissionRepository.RemoveAllDirectAsync(tenantId, ct);
-
-        if (requestedPermissionIds.Count > 0)
-        {
-            var assignedAt = DateTime.UtcNow;
-            var newTenantPermissions = requestedPermissionIds
-                .Select(permId => new TenantPermission
-                {
-                    TenantId = tenantId,
-                    PermissionId = permId,
-                    AssignedBy = _currentUser.Id ?? Guid.Empty,
-                    AssignedAt = assignedAt,
-                })
-                .ToList();
-
-            await _tenantPermissionRepository.AddRangeAsync(newTenantPermissions, ct);
-        }
-
-        tenant.AdvanceRowVersion();
+        int cascadedFromRoles = 0;
+        int cascadedFromDescendants = 0;
         try
         {
-            await _unitOfWork.SaveChangesAsync(ct);
+            await _unitOfWork.ExecuteInTransactionAsync(
+                async txCt =>
+                {
+                    (cascadedFromRoles, cascadedFromDescendants) = await CascadeRevocationsAsync(
+                        tenantId,
+                        removedPermissionIds,
+                        txCt
+                    );
+
+                    // Hard-delete all existing tenant permissions (including soft-deleted ghosts) and re-insert.
+                    await _tenantPermissionRepository.RemoveAllDirectAsync(tenantId, txCt);
+
+                    if (requestedPermissionIds.Count > 0)
+                    {
+                        var assignedAt = DateTime.UtcNow;
+                        var newTenantPermissions = requestedPermissionIds
+                            .Select(permId => new TenantPermission
+                            {
+                                TenantId = tenantId,
+                                PermissionId = permId,
+                                AssignedBy = _currentUser.Id ?? Guid.Empty,
+                                AssignedAt = assignedAt,
+                            })
+                            .ToList();
+
+                        await _tenantPermissionRepository.AddRangeAsync(newTenantPermissions, txCt);
+                    }
+
+                    tenant.AdvanceRowVersion();
+                    await _unitOfWork.SaveChangesAsync(txCt);
+                },
+                ct
+            );
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {

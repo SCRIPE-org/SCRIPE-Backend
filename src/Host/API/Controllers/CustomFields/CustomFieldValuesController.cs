@@ -86,7 +86,7 @@ public class CustomFieldValuesController : ControllerBase
     /// exceed a comfortable query-string length, not because this mutates
     /// anything.
     /// </summary>
-    [HttpPost("{entityTypeKey}/bulk")]
+    [HttpPost("{entityTypeKey}/bulk"), EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(BulkEntityCustomFieldValuesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -115,7 +115,7 @@ public class CustomFieldValuesController : ControllerBase
     /// response in this product gets field-level security from the response-projection middleware.
     /// </para>
     /// </summary>
-    [HttpGet("{entityTypeKey}/export")]
+    [HttpGet("{entityTypeKey}/export"), EnableRateLimiting("export-heavy")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -124,6 +124,7 @@ public class CustomFieldValuesController : ControllerBase
         CancellationToken ct = default
     )
     {
+        HttpContext.Items[Core.Application.DataExchange.FieldLevelSecurityKeys.SelfEnforced] = true;
         var result = await _mediator.Send(new ExportCustomFieldValuesQuery(entityTypeKey), ct);
 
         return result.IsSuccess

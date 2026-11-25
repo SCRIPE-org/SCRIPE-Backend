@@ -11,7 +11,6 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record Enable2FACommand(Guid AdminId)
     : ICommand<Enable2FAResult>,
-        IRequireFeature,
         IInvalidatesCache,
         IIdempotentCommand,
         IContainsSecretsInResponse
@@ -21,7 +20,4 @@ public sealed record Enable2FACommand(Guid AdminId)
 
     /// <summary>Gets the cache key prefixes invalidated when admin 2FA setup is initiated.</summary>
     public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
-
-    /// <summary>Gets the required feature gate name.</summary>
-    public string RequiredFeatureName => "Identity.2FA.Enabled";
 }

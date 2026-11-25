@@ -14,7 +14,7 @@ public class AdminSecurityProfileConfiguration : IEntityTypeConfiguration<AdminS
     /// </summary>
     public void Configure(EntityTypeBuilder<AdminSecurityProfile> builder)
     {
-        builder.ToTable("admin_security_profiles", "identity");
+        builder.ToTable("admin_security_profiles");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.AllowedCidrsJson).HasMaxLength(2000);

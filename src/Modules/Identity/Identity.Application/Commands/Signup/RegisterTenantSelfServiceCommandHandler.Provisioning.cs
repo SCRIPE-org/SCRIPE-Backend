@@ -106,7 +106,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                         NameEn = $"{request.WorkspaceName.Trim()} Super Admin",
                         NameAr = $"مدير {request.WorkspaceName.Trim()} الأعلى",
                         TenantId = tenantId,
-                        Priority = 1,
+                        Priority = 0,
                         IsSystem = true,
                         IsDeletable = false,
                         IsActive = true,
@@ -171,6 +171,13 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                     );
 
                     await _adminRepository.AddAsync(superAdminUser, cancellationToken);
+                    await _passwordMutationService.RecordInitialPasswordHistoryAsync(
+                        PasswordPrincipalType.Admin,
+                        adminId,
+                        passwordHash,
+                        tenantId,
+                        cancellationToken
+                    );
 
                     // Save initial Identity entities (tenant, admin, and roles without permissions yet)
                     await _unitOfWork.SaveChangesAsync(cancellationToken);

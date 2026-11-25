@@ -22,6 +22,8 @@ namespace API.Controllers;
 [BelongsToModule("Finance")]
 [Authorize]
 [AdminOnly]
+[PermissionRequired("finance.receivables.view")]
+[PermissionRequired("finance.payments.view")]
 [EnableRateLimiting("per-user")]
 public sealed class FinanceAnalyticsController : ControllerBase
 {

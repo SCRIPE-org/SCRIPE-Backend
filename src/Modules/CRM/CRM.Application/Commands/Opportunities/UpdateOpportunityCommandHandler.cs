@@ -159,6 +159,15 @@ public sealed partial class UpdateOpportunityCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
+        var (flsError, isTargetCloseDateRestricted) = await ValidateWriteFieldRestrictionsAsync(
+            request,
+            ct
+        );
+        if (flsError is not null)
+        {
+            return flsError;
+        }
+
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
         {
             var expectedVersion = request.ExpectedRowVersion.Trim();
@@ -183,16 +192,24 @@ public sealed partial class UpdateOpportunityCommandHandler
             );
         }
 
-        if (string.IsNullOrWhiteSpace(request.Title))
+        if (request.Title is not null && string.IsNullOrWhiteSpace(request.Title))
         {
             return Error.Validation("CRM_VALIDATION_FAILED", "Title is required.");
         }
 
-        if (request.EstimatedAmount < 0m)
+        if (request.EstimatedAmount is < 0m)
         {
             return Error.Validation(
                 "CRM_VALIDATION_FAILED",
                 "Estimated amount cannot be negative."
+            );
+        }
+
+        if (request.CurrencyCode is not null && request.CurrencyCode.Trim().Length != 3)
+        {
+            return Error.Validation(
+                "CRM_VALIDATION_FAILED",
+                "Currency code must be a 3-character ISO code."
             );
         }
 
@@ -203,6 +220,18 @@ public sealed partial class UpdateOpportunityCommandHandler
                 "Target close date must be a valid calendar date."
             );
         }
+
+        var effectiveTitle = request.Title is not null
+            ? request.Title.Trim()
+            : opportunity.Title;
+        var effectiveEstimatedAmount = request.EstimatedAmount ?? opportunity.EstimatedAmount;
+        var effectiveCurrencyCode = request.CurrencyCode is not null
+            ? request.CurrencyCode.Trim().ToUpperInvariant()
+            : opportunity.CurrencyCode;
+        var effectiveTargetCloseDate = isTargetCloseDateRestricted
+            ? opportunity.TargetCloseDate
+            : request.TargetCloseDate;
+        var effectiveDealKind = request.DealKind ?? opportunity.DealKind;
 
         var pipeline =
             await _pipelineRepository.GetByIdWithStagesAsync(opportunity.PipelineId, ct)
@@ -237,14 +266,15 @@ public sealed partial class UpdateOpportunityCommandHandler
             currentStage,
             request,
             newAccountId,
-            newPartyId
+            newPartyId,
+            isTargetCloseDateRestricted
         );
         if (lockError is not null)
         {
             return lockError;
         }
 
-        if (traversedExitFields.Contains("estimatedAmount") && request.EstimatedAmount <= 0m)
+        if (traversedExitFields.Contains("estimatedAmount") && effectiveEstimatedAmount <= 0m)
         {
             return Error.Validation(
                 "CRM_STAGE_EXIT_FIELD_REQUIRED",
@@ -252,7 +282,7 @@ public sealed partial class UpdateOpportunityCommandHandler
             );
         }
 
-        if (traversedExitFields.Contains("targetCloseDate") && !request.TargetCloseDate.HasValue)
+        if (traversedExitFields.Contains("targetCloseDate") && !effectiveTargetCloseDate.HasValue)
         {
             return Error.Validation(
                 "CRM_STAGE_EXIT_FIELD_REQUIRED",
@@ -260,40 +290,21 @@ public sealed partial class UpdateOpportunityCommandHandler
             );
         }
 
-        opportunity.Title = request.Title.Trim();
-        opportunity.EstimatedAmount = request.EstimatedAmount;
-        opportunity.CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant();
-        opportunity.TargetCloseDate = request.TargetCloseDate;
-        opportunity.DealKind = request.DealKind;
+        opportunity.Title = effectiveTitle;
+        opportunity.EstimatedAmount = effectiveEstimatedAmount;
+        opportunity.CurrencyCode = effectiveCurrencyCode;
+        opportunity.TargetCloseDate = effectiveTargetCloseDate;
+        opportunity.DealKind = effectiveDealKind;
         opportunity.AccountId = newAccountId;
         opportunity.PartyId = newPartyId;
         opportunity.AdvanceRowVersion();
 
-        if (newPartyId.HasValue)
-        {
-            var hasOppCorrelation = await _correlationRepository.ExistsAsync(
-                "crm.opportunity",
-                opportunity.Id,
-                newPartyId.Value,
-                "OpportunityPartyLink",
-                ct
-            );
-
-            if (!hasOppCorrelation)
-            {
-                var oppCorrelation = new CrmPartyOperationCorrelation
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId.Value,
-                    CrmEntityType = "crm.opportunity",
-                    CrmEntityId = opportunity.Id,
-                    PartyId = newPartyId.Value,
-                    CorrelationKind = "OpportunityPartyLink",
-                    CorrelatedAtUtc = DateTime.UtcNow,
-                };
-                await _correlationRepository.AddAsync(oppCorrelation, ct);
-            }
-        }
+        await EnsureOpportunityPartyCorrelationIfMissingAsync(
+            tenantId.Value,
+            opportunity.Id,
+            newPartyId,
+            ct
+        );
 
         return await FinalizeUpdateResponseAsync(
             opportunity,

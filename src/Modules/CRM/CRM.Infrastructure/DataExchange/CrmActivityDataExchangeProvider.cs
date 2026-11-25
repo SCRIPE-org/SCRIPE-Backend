@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
 using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 
@@ -13,7 +14,9 @@ namespace CRM.Infrastructure.DataExchange;
 public sealed partial class CrmActivityDataExchangeProvider(
     CRMDbContext db,
     ICrmPartyReadService? partyReadService = null,
-    IFeatureChecker? featureChecker = null
+    IFeatureChecker? featureChecker = null,
+    ICurrentUser? currentUser = null,
+    ICrmRecordVisibilityPolicy? visibilityPolicy = null
 ) : IEntityDataExchangeProvider
 {
     private static readonly HashSet<SalesActivityKind> AllowedImportKinds =

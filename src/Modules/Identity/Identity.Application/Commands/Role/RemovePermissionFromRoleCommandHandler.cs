@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Services;
+using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
@@ -24,6 +25,9 @@ public sealed class RemovePermissionFromRoleCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ITenantGuardianService? _guardianService;
     private readonly IAdminRepository? _adminRepository;
+    private readonly IRoleAuditService? _roleAuditService;
+    private readonly ICacheService? _cacheService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemovePermissionFromRoleCommandHandler"/> class.
@@ -37,7 +41,10 @@ public sealed class RemovePermissionFromRoleCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         ITenantGuardianService? guardianService = null,
-        IAdminRepository? adminRepository = null
+        IAdminRepository? adminRepository = null,
+        IRoleAuditService? roleAuditService = null,
+        ICacheService? cacheService = null,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _roleRepository = roleRepository;
@@ -49,6 +56,9 @@ public sealed class RemovePermissionFromRoleCommandHandler
         _currentUser = currentUser;
         _guardianService = guardianService;
         _adminRepository = adminRepository;
+        _roleAuditService = roleAuditService;
+        _cacheService = cacheService;
+        _navCacheStampService = navCacheStampService;
     }
 
     /// <summary>
@@ -56,8 +66,8 @@ public sealed class RemovePermissionFromRoleCommandHandler
     /// </summary>
     public async Task<Result> Handle(RemovePermissionFromRoleCommand request, CancellationToken ct)
     {
-        var roleIdDecrypted = _idEncryption.TryDecrypt(request.RoleId);
-        var permissionIdDecrypted = _idEncryption.TryDecrypt(request.PermissionId);
+        var roleIdDecrypted = ResolveGuid(request.RoleId);
+        var permissionIdDecrypted = ResolveGuid(request.PermissionId);
 
         if (
             roleIdDecrypted is null
@@ -116,35 +126,21 @@ public sealed class RemovePermissionFromRoleCommandHandler
             }
         }
 
-        if (
-            !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
-            && _adminRepository != null
-            && _currentUser.Id.HasValue
-        )
+        if (!AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser))
         {
-            var now = DateTime.UtcNow;
-            var caller = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-            if (caller != null)
+            var callerBestPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                _currentUser,
+                _adminRepository,
+                _roleRepository,
+                ct
+            );
+            if (callerBestPriority.HasValue && role.Priority <= callerBestPriority.Value)
             {
-                var callerBestPriority = caller
-                    .AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                        && ar.Role != null
-                        && !ar.Role.IsDeleted
-                    )
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-                if (role.Priority <= callerBestPriority)
-                {
-                    return AccountScopePolicyHelper.Forbidden(
-                        _l,
-                        ErrorCodes.RoleInsufficientPriority,
-                        "role.insufficientPriority"
-                    );
-                }
+                return AccountScopePolicyHelper.Forbidden(
+                    _l,
+                    ErrorCodes.RoleInsufficientPriority,
+                    "role.insufficientPriority"
+                );
             }
         }
 
@@ -159,9 +155,47 @@ public sealed class RemovePermissionFromRoleCommandHandler
         role.RolePermissions.Remove(rolePermission);
         await _unitOfWork.SaveChangesAsync(ct);
 
+        if (_roleAuditService is not null)
+        {
+            await _roleAuditService.LogPermissionsChangeAsync(
+                new RolePermissionsAuditEvent(
+                    RoleId: roleId,
+                    AddedPermissionIds: Array.Empty<Guid>(),
+                    RemovedPermissionIds: [permissionId],
+                    ModifiedBy: _currentUser.Id,
+                    OccurredAt: DateTime.UtcNow
+                ),
+                ct
+            );
+        }
+
         // Invalidate cache for all admins with this role
         _permissionCache.InvalidateByRole(roleId);
 
+        if (_cacheService is not null)
+        {
+            await _cacheService.RemoveByPrefixAsync("Roles:", ct);
+            await _cacheService.RemoveByPrefixAsync("Permissions:", ct);
+        }
+
+        await WorkspaceEntryPolicySecurityHelper.BumpRoleNavigationCacheAsync(
+            _navCacheStampService,
+            role.TenantId,
+            ct
+        );
+
         return Result.Success();
+    }
+
+    private Guid? ResolveGuid(string rawId)
+    {
+        if (string.IsNullOrWhiteSpace(rawId))
+            return null;
+
+        var decrypted = _idEncryption.TryDecrypt(rawId);
+        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
+            return decrypted;
+
+        return Guid.TryParse(rawId, out var parsed) && parsed != Guid.Empty ? parsed : null;
     }
 }

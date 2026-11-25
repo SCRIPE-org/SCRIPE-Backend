@@ -64,6 +64,10 @@ namespace Venue.Infrastructure
                 FacilityResourceProfileRepository
             >();
             services.AddScoped<IFacilityResourceProfileReader, FacilityResourceProfileReader>();
+            services.AddScoped<
+                IOperationalScopeTargetOwnershipVerifier,
+                VenueOperationalScopeOwnershipVerifier
+            >();
 
             // Repositories — Scheduling & resources
             services.AddScoped<ISchedulableResourceRepository, SchedulableResourceRepository>();

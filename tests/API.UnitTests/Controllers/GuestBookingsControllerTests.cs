@@ -53,20 +53,9 @@ public sealed class GuestBookingsControllerTests
         };
 
         var reservationView = new GuestReservationResponse(
-            ReservationNumber: "RES-100",
-            VenueName: "Main Arena",
-            FacilityName: "Hall 1",
-            ResourceName: "Court 1",
-            StartUtc: DateTime.UtcNow.AddDays(1),
-            EndUtc: DateTime.UtcNow.AddDays(1).AddHours(2),
-            TimeZoneId: "UTC",
-            Status: "Confirmed",
-            Quantity: 1,
-            CustomerName: "John",
-            FinancialSummary: null,
-            AllowedActions: ["View", "Cancel"],
-            CanCancel: true,
-            Instructions: null
+            "RES-100", "Main Arena", "Hall 1", "Court 1",
+            DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(1).AddHours(2),
+            "UTC", "Confirmed", 1, "John", null, ["View", "Cancel"], true, null
         );
 
         var rawSessionToken = "secret-session-token-12345";
@@ -74,32 +63,23 @@ public sealed class GuestBookingsControllerTests
 
         _mediator
             .Send(Arg.Any<ExchangeGuestSessionCommand>(), Arg.Any<CancellationToken>())
-            .Returns(
-                Result.Success(
-                    new ExchangeGuestSessionResponse(rawSessionToken, expiry, reservationView)
-                )
-            );
+            .Returns(Result.Success(new ExchangeGuestSessionResponse(rawSessionToken, expiry, reservationView)));
 
-        var result = await controller.ExchangeSession(
-            new ExchangeGuestSessionApiRequest("opaque-token-abc")
-        );
+        var result = await controller.ExchangeSession(new ExchangeGuestSessionApiRequest("opaque-token-abc"));
 
         // Response must be 200 OK
         var okResult = result.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
-        var responsePayload = okResult
-            .Value.Should()
-            .BeOfTypeAndWhich<ExchangeGuestSessionResponse>()
-            .Subject;
+        var responsePayload = okResult.Value.Should().BeOfTypeAndWhich<ExchangeGuestSessionResponse>().Subject;
 
         // CRITICAL REQUIREMENT 3: Token must NOT be exposed in JSON to browser JavaScript
         responsePayload.GuestSessionToken.Should().BeEmpty();
         responsePayload.Reservation.ReservationNumber.Should().Be("RES-100");
 
-        // Set-Cookie must be HttpOnly and Secure
-        var setCookieHeaders = httpContext.Response.Headers.SetCookie.ToString();
+        // Set-Cookie must follow AuthCookiePolicy (HttpOnly; Secure; SameSite=None in Production for custom domains)
+        var setCookieHeaders = httpContext.Response.Headers.SetCookie.ToString().ToLowerInvariant();
         setCookieHeaders.Should().Contain("scr_guest_session=");
         setCookieHeaders.Should().Contain("httponly");
-        setCookieHeaders.Should().Contain("samesite=lax");
+        setCookieHeaders.Should().Contain("samesite=none");
         setCookieHeaders.Should().Contain("secure");
     }
 

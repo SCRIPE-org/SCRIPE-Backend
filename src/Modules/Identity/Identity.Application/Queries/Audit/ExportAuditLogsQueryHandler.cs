@@ -2,6 +2,8 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
+using Core.Application.Localization;
+using Identity.Application.Services;
 
 namespace Identity.Application.Queries.Audit;
 
@@ -15,6 +17,7 @@ public sealed class ExportAuditLogsQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly IExportService _exportService;
     private readonly ICurrentUser _currentUser;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     private const int MaxExportRows = 10_000;
 
@@ -25,17 +28,20 @@ public sealed class ExportAuditLogsQueryHandler
     /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     /// <param name="exportService">Service for rendering exported datasets into CSV, Excel, or PDF files.</param>
     /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="restrictedFieldsResolver">Optional field-level security restricted fields resolver.</param>
     public ExportAuditLogsQueryHandler(
         IAuditLogRepository auditLogRepository,
         IDataScopeService dataScopeService,
         IExportService exportService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _auditLogRepository = auditLogRepository;
         _dataScopeService = dataScopeService;
         _exportService = exportService;
         _currentUser = currentUser;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     /// <summary>
@@ -49,6 +55,19 @@ public sealed class ExportAuditLogsQueryHandler
         CancellationToken ct
     )
     {
+        if (!_currentUser.IsAuthenticated)
+            return Result.Failure<ExportResult>(
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.")
+            );
+
+        if (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("audit.export"))
+            return Result.Failure<ExportResult>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Missing required permission: audit.export."
+                )
+            );
+
         // Validate format
         var format = (request.Format ?? "csv").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "pdf"))
@@ -210,6 +229,15 @@ public sealed class ExportAuditLogsQueryHandler
             TopIPs = topIPs,
             SecurityEvents = securityEvents,
         };
+
+        // Scrub restricted audit fields across all export formats (CSV, Excel, PDF)
+        var restrictedFields = await AuditExportRedactionHelper.ResolveRestrictedFieldsAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            ct,
+            "audit"
+        );
+        exportData = AuditExportRedactionHelper.Scrub(exportData, restrictedFields);
 
         // ── Generate Export ────────────────────────────────
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");

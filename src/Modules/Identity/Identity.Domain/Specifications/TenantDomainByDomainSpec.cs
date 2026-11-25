@@ -16,7 +16,7 @@ public sealed class TenantDomainByDomainSpec : Specification<TenantDomain>
     /// </summary>
     /// <param name="domain">The domain hostname to normalize and match.</param>
     public TenantDomainByDomainSpec(string domain) =>
-        _normalized = domain.Trim().ToLowerInvariant();
+        _normalized = (domain ?? string.Empty).Trim().ToLowerInvariant();
 
     /// <summary>
     /// Builds the predicate expression matching non-deleted tenant domains by normalized hostname.

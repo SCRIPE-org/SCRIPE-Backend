@@ -38,6 +38,9 @@ public static partial class AdminRoleMaps
             TenantName = entity.Tenant?.Name,
             InheritToChildren = entity.InheritToChildren,
             ExpiresAt = entity.ExpiresAt,
+            IsTenantSuperAdmin = entity.Role?.IsTenantSuperAdmin ?? false,
+            Priority = entity.Role?.Priority ?? 0,
+            IsPermissionLocked = entity.Role?.IsPermissionLocked ?? false,
         };
     }
 
@@ -55,7 +58,10 @@ public static partial class AdminRoleMaps
             dto.TenantId,
             dto.TenantName,
             dto.InheritToChildren,
-            dto.ExpiresAt
+            dto.ExpiresAt,
+            dto.IsTenantSuperAdmin,
+            dto.Priority,
+            dto.IsPermissionLocked
         );
     }
 }

@@ -39,4 +39,7 @@ public sealed class PermissionMapDto
 
     /// <summary>Gets or sets the UI sort display order.</summary>
     public int DisplayOrder { get; set; }
+
+    /// <summary>Gets or sets whether this permission is restricted to platform-host operations.</summary>
+    public bool PlatformOnly { get; set; }
 }

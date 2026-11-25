@@ -62,6 +62,53 @@ public sealed partial class DataExchangeOrchestrator
 
         try
         {
+            if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Access", runCt))
+            {
+                await SaveFailedJobSafeAsync(
+                    job,
+                    "Data Transfer feature is disabled for this tenant.",
+                    CancellationToken.None
+                );
+                return;
+            }
+
+            if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.Export", runCt))
+            {
+                await SaveFailedJobSafeAsync(
+                    job,
+                    "Export Studio feature is disabled for this tenant.",
+                    CancellationToken.None
+                );
+                return;
+            }
+
+            var rawDesc = await provider.GetDescriptorAsync(tenantId, runCt);
+            if (
+                !string.IsNullOrWhiteSpace(rawDesc.RequiredFeatureKey)
+                && !await IsFeatureEnabledAsync(tenantId, rawDesc.RequiredFeatureKey, runCt)
+            )
+            {
+                await SaveFailedJobSafeAsync(
+                    job,
+                    $"Feature '{rawDesc.RequiredFeatureKey}' is disabled for this tenant.",
+                    CancellationToken.None
+                );
+                return;
+            }
+
+            if (
+                !HasPerm(rawDesc.RequiredViewPermission)
+                || !HasPerm(rawDesc.RequiredExportPermission)
+            )
+            {
+                await SaveFailedJobSafeAsync(
+                    job,
+                    $"Actor lacks required view or export permission for '{rawDesc.EntityKey}'.",
+                    CancellationToken.None
+                );
+                return;
+            }
+
             var (effectiveDesc, restrictedFields) = await BuildEffectiveDescriptorAsync(
                 tenantId,
                 provider,

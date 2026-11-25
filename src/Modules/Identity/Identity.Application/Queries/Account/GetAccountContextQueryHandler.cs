@@ -31,6 +31,7 @@ public sealed class GetAccountContextQueryHandler
     private readonly IIdEncryptionService? _idEncryption;
     private readonly ISubscriptionStatusProvider? _subscriptionStatusProvider;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly ISecurityPolicyService? _securityPolicyService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetAccountContextQueryHandler"/>.
@@ -47,7 +48,8 @@ public sealed class GetAccountContextQueryHandler
         IAccountPrincipalContextResolver? principalResolver = null,
         IIdEncryptionService? idEncryption = null,
         ISubscriptionStatusProvider? subscriptionStatusProvider = null,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        ISecurityPolicyService? securityPolicyService = null
     )
     {
         _currentUser = currentUser;
@@ -62,6 +64,7 @@ public sealed class GetAccountContextQueryHandler
         _idEncryption = idEncryption;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _featureChecker = featureChecker;
+        _securityPolicyService = securityPolicyService;
     }
 
     /// <summary>
@@ -99,7 +102,33 @@ public sealed class GetAccountContextQueryHandler
             }
         }
 
-        var score = ComputeSecurityScore(admin, passkeys.Count, backupCodesRemaining);
+        var passwordPolicy = _securityPolicyService is not null
+            ? await _securityPolicyService.GetPasswordPolicyAsync(admin.TenantId, ct)
+            : null;
+        var effectiveExpiryDays = passwordPolicy?.ExpiryDays;
+        if (effectiveExpiryDays is > 0 && admin.PasswordLastChanged.HasValue)
+        {
+            var elapsedDays = (DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays;
+            mapped = mapped with
+            {
+                IsPasswordExpired = elapsedDays > effectiveExpiryDays.Value,
+                DaysUntilPasswordExpiry = Math.Max(
+                    0,
+                    effectiveExpiryDays.Value - (int)elapsedDays
+                ),
+            };
+        }
+        else if (passwordPolicy is not null && effectiveExpiryDays is null or <= 0)
+        {
+            mapped = mapped with { IsPasswordExpired = false, DaysUntilPasswordExpiry = null };
+        }
+
+        var score = ComputeSecurityScore(
+            admin,
+            passkeys.Count,
+            backupCodesRemaining,
+            effectiveExpiryDays
+        );
         var tierLabel =
             score >= 90 ? "Zero-Trust Sovereign"
             : score >= 75 ? "Hardened Enterprise"
@@ -220,7 +249,8 @@ public sealed class GetAccountContextQueryHandler
     internal static int ComputeSecurityScore(
         Identity.Domain.Entities.Admin admin,
         int passkeysCount,
-        int? backupCodesRemaining
+        int? backupCodesRemaining,
+        int? passwordExpiryDays = null
     )
     {
         var score = 30;
@@ -230,9 +260,10 @@ public sealed class GetAccountContextQueryHandler
             score += 25;
         if ((backupCodesRemaining ?? 0) >= 4)
             score += 10;
+        var effectiveWindowDays = passwordExpiryDays is > 0 ? passwordExpiryDays.Value : 90;
         if (
             admin.PasswordLastChanged.HasValue
-            && (DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays <= 90
+            && (DateTime.UtcNow - admin.PasswordLastChanged.Value).TotalDays <= effectiveWindowDays
         )
         {
             score += 5;

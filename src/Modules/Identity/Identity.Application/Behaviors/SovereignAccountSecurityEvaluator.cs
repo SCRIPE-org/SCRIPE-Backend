@@ -30,12 +30,6 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
         CancellationToken ct = default
     )
     {
-        if (!CidrAllowlistMatcher.TryParseClientIp(clientIpAddress, out var clientIp))
-            return (true, null);
-
-        if (IPAddress.IsLoopback(clientIp))
-            return (true, null);
-
         var profile = await _repository.GetSecurityProfileReadOnlyAsync(adminId, ct);
         if (profile is null)
             return (true, null);
@@ -43,6 +37,14 @@ public sealed class SovereignAccountSecurityEvaluator : ISovereignAccountSecurit
         var cidrs = CidrAllowlistMatcher.ParseJson(profile.AllowedCidrsJson);
         if (CidrAllowlistMatcher.IsUnrestricted(cidrs))
             return (true, null);
+
+        if (!CidrAllowlistMatcher.TryParseClientIp(clientIpAddress, out var clientIp))
+        {
+            return (
+                false,
+                "Client IP address could not be determined for configured CIDR allowlist enforcement."
+            );
+        }
 
         if (CidrAllowlistMatcher.MatchesAny(clientIp, cidrs))
             return (true, null);

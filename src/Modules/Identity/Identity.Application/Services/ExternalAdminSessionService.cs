@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -21,6 +22,8 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ITwoFactorPendingTicketService _pendingTickets;
     private readonly ILocalizer _l;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IAuditService? _auditService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="ExternalAdminSessionService"/>.
@@ -34,7 +37,9 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
         IIdentityUnitOfWork unitOfWork,
         ISubscriptionStatusProvider subscriptionStatusProvider,
         ITwoFactorPendingTicketService pendingTickets,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null
     )
     {
         _adminRepository = adminRepository;
@@ -46,6 +51,8 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _pendingTickets = pendingTickets;
         _l = localizer;
+        _sessionIssuerService = sessionIssuerService;
+        _auditService = auditService;
     }
 
     /// <inheritdoc />
@@ -80,7 +87,55 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
         }
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+        {
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
+        }
+
+        if (_sessionIssuerService is not null)
+        {
+            var issued = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    PreloadedAdminWithRoles: admin,
+                    StaySignedIn: staySignedIn,
+                    IpAddress: ipAddress,
+                    EnforceMfaChallenge: true,
+                    TrustIdpMfa: trustIdpMfa,
+                    MfaSatisfied: mfaSatisfied,
+                    TwoFactorSource: source,
+                    CheckPasswordExpiry: true,
+                    RecordLoginActivity: true
+                ),
+                ct
+            );
+            if (issued.IsFailure)
+            {
+                return Result.Failure<ExternalAdminLoginOutcome>(issued.Error);
+            }
+
+            var tokens = issued.Value.Tokens;
+            if (!tokens.Requires2FA)
+            {
+                await TryLogExternalSuccessAsync(admin.Username, source);
+            }
+
+            return new ExternalAdminLoginOutcome(
+                Requires2FA: tokens.Requires2FA,
+                TwoFactorPendingToken: tokens.TwoFactorPendingToken,
+                AccessToken: tokens.AccessToken ?? string.Empty,
+                RefreshToken: tokens.RefreshToken ?? string.Empty,
+                ExpiresAt: tokens.Requires2FA ? DateTime.MinValue : tokens.ExpiresAt,
+                MustChangePassword: tokens.MustChangePassword,
+                StaySignedIn: tokens.StaySignedIn,
+                SubscriptionStatus: tokens.SubscriptionStatus,
+                GracePhase: tokens.GracePhase,
+                EditionName: tokens.EditionName,
+                RequireMfaEnrollment: tokens.RequireMfaEnrollment
+            );
+        }
 
         if (HybridMfaPolicy.RequiresSecondFactor(admin, trustIdpMfa, mfaSatisfied))
         {
@@ -119,6 +174,7 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var now = DateTime.UtcNow;
+        var refreshExpiry = staySignedIn ? now.AddDays(7) : now.AddHours(24);
         await _refreshTokenRepository.AddAsync(
             new RefreshToken
             {
@@ -126,7 +182,8 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
                 AdminId = admin.Id,
                 Token = refreshTokenValue,
                 CreatedAt = now,
-                ExpiresAt = staySignedIn ? now.AddDays(7) : now.AddHours(24),
+                ExpiresAt = refreshExpiry,
+                AbsoluteExpiresAt = refreshExpiry,
                 StaySignedIn = staySignedIn,
                 IpAddress = ipAddress,
             },
@@ -136,6 +193,7 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
 
         // Set-based stamp: Update(admin) would attach the synthetic Guid.Empty AdminRole graph.
         await _adminRepository.UpdateLastLoginAtAsync(admin.Id, now, ct);
+        await TryLogExternalSuccessAsync(admin.Username, source);
 
         string? subscriptionStatus = null;
         string? gracePhase = null;
@@ -159,12 +217,35 @@ public sealed class ExternalAdminSessionService : IExternalAdminSessionService
             TwoFactorPendingToken: null,
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: now.AddHours(1),
+            ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
             MustChangePassword: admin.MustChangePassword,
             StaySignedIn: staySignedIn,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
             EditionName: editionName
         );
+    }
+
+    private async Task TryLogExternalSuccessAsync(string identifier, string source)
+    {
+        if (_auditService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _auditService.LogLoginAttemptAsync(
+                identifier,
+                true,
+                true,
+                $"External SSO ({source})",
+                CancellationToken.None
+            );
+        }
+        catch
+        {
+            // Non-fatal telemetry: login succeeds even if audit logging degrades.
+        }
     }
 }

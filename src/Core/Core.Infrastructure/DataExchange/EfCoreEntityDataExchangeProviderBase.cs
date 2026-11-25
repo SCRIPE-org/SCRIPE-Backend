@@ -15,7 +15,9 @@ namespace Core.Infrastructure.DataExchange;
 /// </summary>
 /// <typeparam name="TEntity">Domain entity inheriting <see cref="AuditableEntity{Guid}"/>.</typeparam>
 /// <typeparam name="TDbContext">Owning module EF Core <see cref="DbContext"/>.</typeparam>
-public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(TDbContext db)
+public abstract partial class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
+    TDbContext db
+)
     : IEntityDataExchangeProvider
     where TEntity : AuditableEntity<Guid>
     where TDbContext : DbContext
@@ -52,14 +54,10 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
         CancellationToken ct = default
     )
     {
-        IQueryable<TEntity> q = EntitySet
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(x => !x.IsDeleted);
-        if (typeof(ITenantAwareEntity).IsAssignableFrom(typeof(TEntity)))
-        {
-            q = q.Where(x => ((ITenantAwareEntity)x).TenantId == tenantId);
-        }
+        IQueryable<TEntity> q = ApplyStrictTenantScope(
+            EntitySet.IgnoreQueryFilters().AsNoTracking().Where(x => !x.IsDeleted),
+            tenantId
+        );
 
         return await q.CountAsync(ct);
     }
@@ -309,18 +307,14 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
         if (idByRowNumber.Count == 0)
             return EmptyExistingEntities;
 
-        var isTenantAware = typeof(ITenantAwareEntity).IsAssignableFrom(typeof(TEntity));
         var byId = new Dictionary<Guid, TEntity>(idByRowNumber.Count);
 
         foreach (var idBatch in idByRowNumber.Values.Distinct().Chunk(500))
         {
-            IQueryable<TEntity> q = EntitySet
-                .IgnoreQueryFilters()
-                .Where(x => !x.IsDeleted && idBatch.Contains(x.Id));
-            if (isTenantAware)
-            {
-                q = q.Where(x => ((ITenantAwareEntity)x).TenantId == context.TenantId);
-            }
+            IQueryable<TEntity> q = ApplyStrictTenantScope(
+                EntitySet.IgnoreQueryFilters().Where(x => !x.IsDeleted && idBatch.Contains(x.Id)),
+                context.TenantId
+            );
 
             var entities = await q.ToListAsync(context.CancellationToken);
             foreach (var entity in entities)
@@ -355,13 +349,10 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
         if (!Guid.TryParse(GetValue(row.Values, "Id"), out var entityId))
             return null;
 
-        IQueryable<TEntity> q = EntitySet
-            .IgnoreQueryFilters()
-            .Where(x => !x.IsDeleted && x.Id == entityId);
-        if (typeof(ITenantAwareEntity).IsAssignableFrom(typeof(TEntity)))
-        {
-            q = q.Where(x => ((ITenantAwareEntity)x).TenantId == context.TenantId);
-        }
+        IQueryable<TEntity> q = ApplyStrictTenantScope(
+            EntitySet.IgnoreQueryFilters().Where(x => !x.IsDeleted && x.Id == entityId),
+            context.TenantId
+        );
 
         return await q.FirstOrDefaultAsync(context.CancellationToken);
     }
@@ -509,14 +500,10 @@ public abstract class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
         var descriptor = BuildDescriptor(query.TenantId);
         var selected = NormalizeSelectedColumns(query.SelectedColumns);
 
-        IQueryable<TEntity> q = EntitySet
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(x => !x.IsDeleted);
-        if (typeof(ITenantAwareEntity).IsAssignableFrom(typeof(TEntity)))
-        {
-            q = q.Where(x => ((ITenantAwareEntity)x).TenantId == query.TenantId);
-        }
+        IQueryable<TEntity> q = ApplyStrictTenantScope(
+            EntitySet.IgnoreQueryFilters().AsNoTracking().Where(x => !x.IsDeleted),
+            query.TenantId
+        );
 
         q = ApplyExportFilters(q, query);
 

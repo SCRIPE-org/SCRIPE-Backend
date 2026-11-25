@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.UserGroup;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
@@ -20,7 +21,8 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
     ILocalizer localizer,
     IAdminRepository? adminRepository = null,
     IAdminPermissionCache? permissionCache = null,
-    IDataScopeService? dataScopeService = null
+    IDataScopeService? dataScopeService = null,
+    IRoleRepository? roleRepository = null
 ) : IRequestHandler<BulkDeleteUserGroupsCommand, Result<int>>
 {
     /// <summary>
@@ -57,11 +59,19 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
         if (request.Ids.Count == 0)
             return 0;
 
-        var decryptedIds = request
-            .Ids.Select(idEncryption.Decrypt)
-            .Where(id => id != Guid.Empty)
-            .Distinct()
-            .ToList();
+        if (
+            !EncryptedIdListResolver.TryResolveAll(
+                request.Ids,
+                idEncryption,
+                out var decryptedIds
+            )
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                localizer["entity.invalidId", new { entity = localizer.Entity("userGroup") }]
+            );
+        }
 
         if (decryptedIds.Count == 0)
             return 0;
@@ -75,23 +85,17 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
                 : null;
 
         var affectedAdminIds = new HashSet<Guid>();
+        var checkedCascadeAdmins = new HashSet<Guid>();
         int? callerMinPriority = null;
-        if (
-            request.CascadeAdmins
-            && !currentUser.IsSystemProtectedAdmin
-            && adminRepository != null
-            && currentUser.Id.HasValue
-        )
+        if (request.CascadeAdmins && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
         {
-            var caller = await adminRepository.GetWithRolesAsync(
-                currentUser.Id.Value,
-                cancellationToken
+            callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                currentUser,
+                adminRepository,
+                roleRepository,
+                cancellationToken,
+                failClosedWhenCallerMissing: true
             );
-            callerMinPriority = caller
-                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted && ar.Role != null)
-                .Select(ar => ar.Role!.Priority)
-                .DefaultIfEmpty(int.MaxValue)
-                .Min();
         }
 
         foreach (var gid in decryptedIds)
@@ -107,30 +111,24 @@ public sealed class BulkDeleteUserGroupsCommandHandler(
             )
                 return Error.NotFound(ErrorCodes.NotFound, localizer.NotFound("userGroup"));
 
+            if (UserGroupSelfEvasionGuard.IsSelfRestrictingGroup(grp, currentUser))
+                return AccountScopePolicyHelper.Forbidden(localizer);
+
             foreach (var member in grp.AdminUserGroups)
-            {
                 affectedAdminIds.Add(member.AdminId);
-                if (request.CascadeAdmins && !currentUser.IsSystemProtectedAdmin)
-                {
-                    if (member.Admin?.IsProtected == true)
-                        return Error.Forbidden(localizer["authorization.forbidden"]);
-                    if (callerMinPriority.HasValue && adminRepository != null)
-                    {
-                        var memberWithRoles = await adminRepository.GetWithRolesAsync(
-                            member.AdminId,
-                            cancellationToken
-                        );
-                        var memberBestPriority = memberWithRoles
-                            ?.AdminRoles.Where(ar =>
-                                ar.IsActive && !ar.IsDeleted && ar.Role != null
-                            )
-                            .Select(ar => ar.Role!.Priority)
-                            .DefaultIfEmpty(int.MaxValue)
-                            .Min();
-                        if (memberBestPriority <= callerMinPriority.Value)
-                            return Error.Forbidden(localizer["authorization.forbidden"]);
-                    }
-                }
+
+            if (request.CascadeAdmins && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+            {
+                var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
+                    grp.AdminUserGroups,
+                    callerMinPriority,
+                    adminRepository,
+                    localizer,
+                    checkedCascadeAdmins,
+                    cancellationToken
+                );
+                if (cascadeCheck.IsFailure)
+                    return cascadeCheck.Error;
             }
         }
 

@@ -188,6 +188,14 @@ public sealed partial class CloseOpportunityCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
+        if (
+            await CrmWriteFlsGuard.EnsureAllowedAsync(_restrictedFieldsResolver, _currentUser, request, ct)
+            is { } flsErr
+        )
+        {
+            return flsErr;
+        }
+
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
         {
             var expectedVersion = request.ExpectedRowVersion.Trim();

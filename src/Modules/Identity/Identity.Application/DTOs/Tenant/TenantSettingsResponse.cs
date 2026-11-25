@@ -28,11 +28,20 @@ public record TenantSettingsResponse
     /// <summary>Gets a value indicating whether passwords must contain at least one uppercase letter.</summary>
     public bool PasswordRequireUppercase { get; init; } = true;
 
+    /// <summary>Gets a value indicating whether passwords must contain at least one lowercase letter.</summary>
+    public bool PasswordRequireLowercase { get; init; } = false;
+
     /// <summary>Gets a value indicating whether passwords must contain at least one numeric digit.</summary>
     public bool PasswordRequireNumber { get; init; } = true;
 
     /// <summary>Gets a value indicating whether passwords must contain at least one special character.</summary>
     public bool PasswordRequireSpecial { get; init; } = false;
+
+    /// <summary>Gets the number of previous passwords remembered to prevent reuse (0..24).</summary>
+    public int PasswordHistoryCount { get; init; } = 5;
+
+    /// <summary>Gets a value indicating whether breached/common password screening is enabled.</summary>
+    public bool CheckBreachedPasswords { get; init; } = true;
 
     /// <summary>Gets the number of days after which passwords expire, or null for no expiration.</summary>
     public int? PasswordExpiryDays { get; init; }

@@ -26,7 +26,7 @@ namespace Identity.Application.Commands.Signup;
 /// Orchestrates self-service signup registration (Identity-only transaction):
 ///   1. Validate email verification token (HMAC-signed, 15-min TTL)
 ///   2. Validate subdomain (format + reserved + uniqueness)
-///   3. Hash password (Argon2id)
+///   3. Hash password (SHA-256 pre-hash + BCrypt)
 ///   4. Create Tenant + TenantSettings (eager — GAP-C3)
 ///   5. Create Super Admin role (0 permissions — populated by edition bridge)
 ///   6. Create Default role (0 permissions)
@@ -52,6 +52,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly ISignupSessionRepository _signupSessionRepository;
     private readonly IJwtService _jwtService;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly ITenantPasswordValidator _passwordValidator;
+    private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
@@ -65,6 +67,9 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
     private readonly TenancySettings _tenancySettings;
     private readonly ICacheService? _cache;
     private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IEmailQueue? _emailQueue;
+    private readonly ITenantUrlResolver? _urlResolver;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RegisterTenantSelfServiceCommandHandler"/> class.
@@ -77,6 +82,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         ISignupSessionRepository signupSessionRepository,
         IJwtService jwtService,
         IPasswordHasher passwordHasher,
+        ITenantPasswordValidator passwordValidator,
+        IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
@@ -89,7 +96,10 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         ILogger<RegisterTenantSelfServiceCommandHandler> logger,
         IOptions<TenancySettings> tenancySettings,
         ICacheService? cache = null,
-        ITenantDomainRepository? tenantDomainRepository = null
+        ITenantDomainRepository? tenantDomainRepository = null,
+        ISessionIssuerService? sessionIssuerService = null,
+        IEmailQueue? emailQueue = null,
+        ITenantUrlResolver? urlResolver = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -99,6 +109,8 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         _signupSessionRepository = signupSessionRepository;
         _jwtService = jwtService;
         _passwordHasher = passwordHasher;
+        _passwordValidator = passwordValidator;
+        _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
@@ -112,6 +124,9 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         _tenancySettings = tenancySettings.Value;
         _cache = cache;
         _tenantDomainRepository = tenantDomainRepository;
+        _sessionIssuerService = sessionIssuerService;
+        _emailQueue = emailQueue;
+        _urlResolver = urlResolver;
     }
 
     /// <summary>
@@ -128,17 +143,21 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         // ═══════════════════════════════════════════════════════════════════
         // Step 1: Validate email verification token
         // ═══════════════════════════════════════════════════════════════════
-        var jwtSecret = _configuration["Jwt:Secret"];
-        if (string.IsNullOrEmpty(jwtSecret))
+        var hmacSecret =
+            _configuration["SignupSecurity:HmacKey"] ?? _configuration["Jwt:Secret"];
+        if (string.IsNullOrEmpty(hmacSecret))
         {
-            return Error.Problem("jwt_not_configured", "Jwt:Secret not configured");
+            return Error.Problem(
+                "signup_hmac_not_configured",
+                "SignupSecurity:HmacKey or Jwt:Secret not configured"
+            );
         }
 
         if (
             !VerifySignupOtpCommandHandler.TryValidateAndExtractNonce(
                 request.EmailVerificationToken,
                 email,
-                jwtSecret,
+                hmacSecret,
                 out var verificationNonce
             )
         )
@@ -152,6 +171,24 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
                 "Email verification token is invalid or expired. Please verify your email again."
             );
         }
+
+        var passwordValidation = await _passwordValidator.ValidateAsync(
+            request.Password,
+            tenantId: null,
+            new PasswordValidationContext(
+                Email: email,
+                Username: request.Username,
+                TenantName: request.WorkspaceName,
+                TenantCode: subdomain
+            ),
+            ct
+        );
+        if (passwordValidation.IsFailure)
+        {
+            return passwordValidation.Error;
+        }
+
+        var jwtSecret = _configuration["Jwt:Secret"] ?? hmacSecret;
 
         if (_cache is not null)
         {
@@ -177,56 +214,19 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         // ═══════════════════════════════════════════════════════════════════
         // Step 2: Validate subdomain (format + reserved + uniqueness)
         // ═══════════════════════════════════════════════════════════════════
-        if (!ReservedSubdomainPolicy.IsValidFormat(subdomain))
+        var subdomainResult = await ValidateSubdomainAvailabilityAsync(subdomain, ct);
+        if (subdomainResult.IsFailure)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["signup.subdomainInvalidFormat"]);
+            return subdomainResult.Error;
         }
 
-        if (ReservedSubdomainPolicy.IsReserved(subdomain, _configuration))
-        {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["signup.subdomainReserved", new { subdomain }]
-            );
-        }
-
-        if (await _tenantRepository.CodeExistsAsync(subdomain.ToUpperInvariant(), null, ct))
-        {
-            return Error.Conflict(
-                ErrorCodes.AlreadyExists,
-                "This subdomain is already taken. Please choose another."
-            );
-        }
-
-        if (
-            _tenantDomainRepository is not null
-            && await _tenantDomainRepository.DomainExistsAsync(
-                $"{subdomain}.{_tenancySettings.PlatformDomain}",
-                ct: ct
-            )
-        )
-        {
-            return Error.Conflict(
-                ErrorCodes.AlreadyExists,
-                "This subdomain is already taken. Please choose another."
-            );
-        }
-
-        // ═══════════════════════════════════════════════════════════════════
-        // Step 3: Hash password (Argon2id)
-        // ═══════════════════════════════════════════════════════════════════
+        // Step 3-4: Hash password & parse name
         var passwordHash = _passwordHasher.Hash(request.Password);
-
-        // ═══════════════════════════════════════════════════════════════════
-        // Step 4: Parse full name
-        // ═══════════════════════════════════════════════════════════════════
         var nameParts = request
             .FullName.Trim()
             .Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         var firstName = nameParts.Length > 0 ? nameParts[0] : "Admin";
         var lastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
-
-        // ═══════════════════════════════════════════════════════════════════
         var provisionResult = await ProvisionTenantWorkspaceAsync(
             request,
             email,

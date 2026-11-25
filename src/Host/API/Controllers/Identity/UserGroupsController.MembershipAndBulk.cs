@@ -64,7 +64,10 @@ public sealed partial class UserGroupsController
         [FromBody] SetGroupRolesRequest request
     )
     {
-        var command = new SetGroupRolesCommand(groupId, request.RoleIds);
+        var command = new SetGroupRolesCommand(groupId, request.RoleIds)
+        {
+            RowVersion = request.RowVersion,
+        };
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -92,7 +95,10 @@ public sealed partial class UserGroupsController
             restrictions.Add(new GroupRestrictionInput(r.PermissionCode, r.RestrictedFields));
         }
 
-        var command = new SetGroupRestrictionsCommand(groupId, restrictions);
+        var command = new SetGroupRestrictionsCommand(groupId, restrictions)
+        {
+            RowVersion = request.RowVersion,
+        };
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

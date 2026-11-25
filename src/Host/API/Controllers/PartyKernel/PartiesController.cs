@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("PartyKernel")]
+[API.Filters.Resource("parties")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class PartiesController : ControllerBase
@@ -29,16 +30,22 @@ public class PartiesController : ControllerBase
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     public PartiesController(
         ISender mediator,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -69,6 +76,7 @@ public class PartiesController : ControllerBase
     /// authorization is enforced by the command handler; repeat until complete is true.
     /// </summary>
     [HttpPost("search-index/backfill")]
+    [AdminOnly]
     public async Task<IActionResult> BackfillSearchIndex(
         [FromQuery] int batchSize = 200,
         CancellationToken ct = default
@@ -182,6 +190,7 @@ public class PartiesController : ControllerBase
     /// Create an Organization and its Party identity atomically.
     /// </summary>
     [HttpPost("organizations")]
+    [API.Filters.Resource("party-organizations")]
     [PermissionRequired("parties.create")]
     [PermissionRequired("party-organizations.create")]
     public async Task<IActionResult> CreateOrganization(
@@ -250,6 +259,7 @@ public class PartiesController : ControllerBase
     /// encrypted Party identifier after a lost response; omitting it creates an independent identity.
     /// </summary>
     [HttpPost("people")]
+    [API.Filters.Resource("party-people")]
     [PermissionRequired("parties.create")]
     [PermissionRequired("party-people.create")]
     public async Task<IActionResult> CreatePerson(
@@ -367,6 +377,22 @@ public class PartiesController : ControllerBase
             partyType == PartyKernel.Domain.Enums.PartyType.Person
                 ? "party-people.create"
                 : "party-organizations.create";
+
+        if (
+            _featureChecker is not null
+            && _permissionCatalog is not null
+            && _currentUser.EffectiveTenantId is { } effectiveTenantId
+            && effectiveTenantId != Guid.Empty
+            && !await _permissionCatalog.IsPermissionFeatureEnabledAsync(
+                createPermission,
+                _featureChecker,
+                effectiveTenantId,
+                ct
+            )
+        )
+        {
+            return Forbid();
+        }
 
         if (!_currentUser.HasPermission(createPermission))
         {

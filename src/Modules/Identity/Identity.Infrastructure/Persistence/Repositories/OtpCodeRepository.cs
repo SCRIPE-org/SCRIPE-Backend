@@ -41,12 +41,13 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        var normalizedEmail = expectedEmail.Trim().ToLowerInvariant();
         var changed = await Context
             .Set<OtpCode>()
             .Where(otp =>
                 otp.Id == otpId
                 && otp.Code == expectedCode
-                && otp.Email == expectedEmail
+                && otp.Email.ToLower() == normalizedEmail
                 && otp.Purpose == purpose
                 && !otp.IsDeleted
                 && !otp.IsUsed
@@ -83,12 +84,13 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        var normalizedEmail = expectedEmail.Trim().ToLowerInvariant();
         var changed = await Context
             .Set<OtpCode>()
             .Where(otp =>
                 otp.Id == otpId
                 && otp.Code == expectedCode
-                && otp.Email == expectedEmail
+                && otp.Email.ToLower() == normalizedEmail
                 && otp.Purpose == purpose
                 && !otp.IsDeleted
                 && !otp.IsUsed
@@ -108,6 +110,44 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         entry.Property(entity => entity.IsUsed).OriginalValue = false;
         entry.Property(entity => entity.IsUsed).IsModified = true;
         otp.ModifiedAt = at;
+        return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> TryConsumeByIdAsync(
+        Guid otpId,
+        string expectedEmail,
+        int purpose,
+        DateTime at,
+        CancellationToken ct = default
+    )
+    {
+        var normalizedEmail = expectedEmail.Trim().ToLowerInvariant();
+        var changed = await Context
+            .Set<OtpCode>()
+            .Where(otp =>
+                otp.Id == otpId
+                && otp.Email.ToLower() == normalizedEmail
+                && otp.Purpose == purpose
+                && !otp.IsDeleted
+                && !otp.IsUsed
+                && otp.ExpiresAt > at
+                && otp.Attempts < otp.MaxAttempts
+            )
+            .ExecuteUpdateAsync(setters => setters.SetProperty(otp => otp.IsUsed, true), ct);
+
+        if (changed != 1)
+            return false;
+
+        var otp = await LoadForAuditAsync(otpId, ct);
+        if (otp is not null)
+        {
+            var entry = Context.Entry(otp);
+            entry.Property(entity => entity.IsUsed).OriginalValue = false;
+            entry.Property(entity => entity.IsUsed).IsModified = true;
+            otp.ModifiedAt = at;
+        }
+
         return true;
     }
 
@@ -136,9 +176,10 @@ public class OtpCodeRepository : Repository<OtpCode, Guid>, IOtpCodeRepository
         CancellationToken ct = default
     )
     {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
         return await AsNoTracking()
-            .Where(o => o.Email == email && o.Purpose == purpose)
-            .Where(o => o.ExpiresAt > since)
+            .Where(o => o.Email.ToLower() == normalizedEmail && o.Purpose == purpose)
+            .Where(o => o.CreatedAt >= since)
             .CountAsync(ct);
     }
 

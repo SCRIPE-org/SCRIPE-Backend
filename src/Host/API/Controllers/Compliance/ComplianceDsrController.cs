@@ -2,6 +2,7 @@ using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Compliance.Application.Commands.Dsr;
+using Compliance.Application.Common;
 using Compliance.Application.DTOs;
 using Compliance.Application.Queries.Dsr;
 using Compliance.Domain.Enums;
@@ -22,6 +23,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/dsr")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_dsr")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class ComplianceDsrController(
@@ -44,7 +46,7 @@ public class ComplianceDsrController(
     )
     {
         pageSize = Math.Min(pageSize, 100);
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(
             new GetDsrListQuery(tenantId, status, requestType, page, pageSize, search),
             ct
@@ -63,10 +65,8 @@ public class ComplianceDsrController(
         CancellationToken ct = default
     )
     {
-        // No coalescing to Guid.Empty: a genuine platform-level caller (no TenantId) submits a
-        // real global DSR (see DataSubjectRequest.TenantId), not a fake Guid.Empty-tenant one.
         var command = new SubmitDsrCommand(
-            TenantId: currentUser.TenantId,
+            TenantId: ResolveScopedTenantId(),
             SubjectType: request.SubjectType ?? SubjectType.Admin,
             SubjectId: request.SubjectId ?? currentUser.Id ?? Guid.Empty,
             SubjectEmail: request.SubjectEmail ?? currentUser.GetClaim("email") ?? string.Empty,
@@ -96,9 +96,9 @@ public class ComplianceDsrController(
         // end users (client-facing JWT) have SubjectType.User.
         var subjectType = currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User;
 
-        // No coalescing to Guid.Empty: see SubmitDsr above.
+        var selfServiceTenantId = ResolveSelfServiceTenantId();
         var command = new SubmitDsrCommand(
-            TenantId: currentUser.TenantId,
+            TenantId: selfServiceTenantId,
             SubjectType: subjectType,
             SubjectId: currentUser.Id ?? Guid.Empty,
             SubjectEmail: currentUser.GetClaim("email") ?? currentUser.Username ?? string.Empty,
@@ -123,7 +123,7 @@ public class ComplianceDsrController(
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
             return this.BadRequestError("Invalid DSR ID format.");
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(new GetDsrByIdQuery(dsrId, tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -181,7 +181,7 @@ public class ComplianceDsrController(
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
             return this.BadRequestError("Invalid DSR ID format.");
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(new GetDsrExportDownloadQuery(dsrId, tenantId), ct);
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -208,5 +208,23 @@ public class ComplianceDsrController(
             ct
         );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    private Guid? ResolveScopedTenantId() =>
+        ComplianceTenantScopeHelper.ResolveScopedTenantId(currentUser);
+
+    private Guid? ResolveSelfServiceTenantId()
+    {
+        if (currentUser.ClaimTenantId.HasValue)
+        {
+            return currentUser.ClaimTenantId;
+        }
+
+        if (ComplianceTenantScopeHelper.IsPlatformCaller(currentUser))
+        {
+            return null;
+        }
+
+        return currentUser.TenantId ?? Guid.Empty;
     }
 }

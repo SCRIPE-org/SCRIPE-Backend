@@ -15,7 +15,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Reservations",
                 NameAr: "عرض الحجوزات",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "reservations",
@@ -25,7 +26,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Reservation Draft",
                 NameAr: "إنشاء مسودة حجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "reservations",
@@ -35,7 +37,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Update Reservation",
                 NameAr: "تعديل الحجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "reservations",
@@ -45,7 +48,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Confirm Reservation",
                 NameAr: "تأكيد الحجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "reservations",
@@ -55,7 +59,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Check In Reservation",
                 NameAr: "تسجيل الوصول للحجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "reservations",
@@ -65,7 +70,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Complete Reservation",
                 NameAr: "إكمال الحجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "reservations",
@@ -75,7 +81,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Cancel Reservation",
                 NameAr: "إلغاء الحجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "reservations",
@@ -85,7 +92,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Reschedule Reservation",
                 NameAr: "إعادة جدولة الحجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "reservations",
@@ -95,7 +103,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Mark Reservation No-show",
                 NameAr: "تسجيل عدم الحضور",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "reservations",
@@ -105,7 +114,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Change Reservation Resource",
                 NameAr: "تغيير ملعب الحجز",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "booking-holds",
@@ -115,7 +125,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Booking Hold",
                 NameAr: "إنشاء حجز مؤقت",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "booking-holds",
@@ -125,7 +136,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Booking Holds",
                 NameAr: "عرض الحجوزات المؤقتة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             // ── Operational Maintenance & Blackouts ──
         ];

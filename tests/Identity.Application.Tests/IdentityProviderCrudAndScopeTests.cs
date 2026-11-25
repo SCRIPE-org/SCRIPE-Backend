@@ -486,6 +486,7 @@ public sealed class IdentityProviderCrudAndScopeTests
             tenantRepo,
             domainRepo,
             custRepo,
+            Substitute.For<ISecurityPolicyService>(),
             enc,
             loc
         );

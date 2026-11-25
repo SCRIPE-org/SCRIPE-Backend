@@ -74,9 +74,7 @@ public partial class Admin
         }
 
         var backupCodes = ValueObjects.BackupCodes.Deserialize(BackupCodesJson);
-        var inputHash = hashBackupCode(rawCode);
-
-        if (backupCodes.Consume(inputHash))
+        if (backupCodes.VerifyAndConsume(rawCode, hashBackupCode))
         {
             BackupCodesJson = backupCodes.Serialize();
             return true;
@@ -90,14 +88,14 @@ public partial class Admin
     /// </summary>
     /// <param name="code">The submitted TOTP code.</param>
     /// <param name="hashCode">A delegate to hash the code.</param>
-    /// <returns>True if the code was not replayed within the 60-second window; otherwise false.</returns>
+    /// <returns>True if the code was not replayed within the 180-second window; otherwise false.</returns>
     public bool CheckAndTrackTotpReplay(string code, Func<string, string> hashCode)
     {
         var hashedCode = hashCode(code);
         if (LastTwoFactorCodeUsedAt.HasValue)
         {
             var timeSinceLastUse = DateTime.UtcNow - LastTwoFactorCodeUsedAt.Value;
-            if (timeSinceLastUse.TotalSeconds < 60 && LastTwoFactorCodeUsed == hashedCode)
+            if (timeSinceLastUse.TotalSeconds < 180 && LastTwoFactorCodeUsed == hashedCode)
             {
                 return false; // Code was replayed within 60 seconds
             }

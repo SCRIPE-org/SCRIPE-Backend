@@ -1,6 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.GetOidcIdentity;
@@ -18,6 +20,8 @@ public sealed class GetOidcIdentityQueryHandler
     private readonly IUserRepository _userRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ILocalizer _l;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IAdminPasskeyRepository? _adminPasskeyRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetOidcIdentityQueryHandler"/>.
@@ -27,12 +31,16 @@ public sealed class GetOidcIdentityQueryHandler
     /// <param name="userRepository">Repository for retrieving user account details.</param>
     /// <param name="tenantRepository">Repository for verifying owning tenant active and suspension state.</param>
     /// <param name="localizer">Service for resolving localized messages.</param>
+    /// <param name="securityPolicyService">Optional security policy service to enforce mandatory 2FA enrollment walls.</param>
+    /// <param name="adminPasskeyRepository">Optional passkey repository used to verify MFA enrollment.</param>
     public GetOidcIdentityQueryHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IAdminRepository adminRepository,
         IUserRepository userRepository,
         ITenantRepository tenantRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISecurityPolicyService? securityPolicyService = null,
+        IAdminPasskeyRepository? adminPasskeyRepository = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -40,6 +48,8 @@ public sealed class GetOidcIdentityQueryHandler
         _userRepository = userRepository;
         _tenantRepository = tenantRepository;
         _l = localizer;
+        _securityPolicyService = securityPolicyService;
+        _adminPasskeyRepository = adminPasskeyRepository;
     }
 
     /// <summary>
@@ -63,6 +73,15 @@ public sealed class GetOidcIdentityQueryHandler
             return Error.Problem(_l["auth.invalidRefreshToken"] ?? "Invalid refresh token");
         }
 
+        if (refreshToken.ImpersonatorAdminId.HasValue)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+                    ?? "Impersonated sessions cannot be exchanged for OIDC identity sessions."
+            );
+        }
+
         var now = DateTime.UtcNow;
 
         if (refreshToken.AdminId.HasValue)
@@ -83,8 +102,43 @@ public sealed class GetOidcIdentityQueryHandler
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    _l["auth.accountLocked"] ?? "Account is locked"
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
                 );
+            }
+
+            if (admin.MustChangePassword)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.MustChangePassword,
+                    "Password change required before establishing an OIDC session."
+                );
+            }
+
+            if (!admin.IsTwoFactorEnabled && _securityPolicyService is not null)
+            {
+                var policy = await _securityPolicyService.GetEffectivePolicyAsync(
+                    admin.TenantId,
+                    cancellationToken
+                );
+                if (policy.Mfa.Require2FA)
+                {
+                    var hasPasskey =
+                        _adminPasskeyRepository is not null
+                        && (
+                            await _adminPasskeyRepository.GetByAdminIdAsync(
+                                admin.Id,
+                                cancellationToken
+                            )
+                        ).Any(p => !p.IsDeleted);
+                    if (!hasPasskey)
+                    {
+                        return Error.Forbidden(
+                            ErrorCodes.MfaEnrollmentRequired,
+                            _l["auth.mfaEnrollmentRequired"]
+                                ?? "Multi-factor authentication enrollment is required before establishing an OIDC session."
+                        );
+                    }
+                }
             }
 
             if (admin.TenantId.HasValue)
@@ -133,8 +187,32 @@ public sealed class GetOidcIdentityQueryHandler
             {
                 return Error.Unauthorized(
                     ErrorCodes.AccountLocked,
-                    _l["auth.accountLocked"] ?? "Account is locked"
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
                 );
+            }
+
+            if (user.MustChangePassword)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.MustChangePassword,
+                    "Password change required before establishing an OIDC session."
+                );
+            }
+
+            if (!user.IsTwoFactorEnabled && _securityPolicyService is not null)
+            {
+                var policy = await _securityPolicyService.GetEffectivePolicyAsync(
+                    user.TenantId,
+                    cancellationToken
+                );
+                if (policy.Mfa.Require2FA)
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.MfaEnrollmentRequired,
+                        _l["auth.mfaEnrollmentRequired"]
+                            ?? "Multi-factor authentication enrollment is required before establishing an OIDC session."
+                    );
+                }
             }
 
             if (

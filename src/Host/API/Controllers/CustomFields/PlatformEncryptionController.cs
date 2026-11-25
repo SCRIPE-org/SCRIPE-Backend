@@ -19,6 +19,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/system/security/crypto")]
 [BelongsToModule("CustomFields")]
+[API.Filters.Resource("system.security")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

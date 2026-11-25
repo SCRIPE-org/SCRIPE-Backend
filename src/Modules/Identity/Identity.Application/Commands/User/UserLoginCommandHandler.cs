@@ -1,8 +1,11 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
+using Core.Domain.Entities;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
@@ -13,7 +16,8 @@ namespace Identity.Application.Commands.User;
 
 /// <summary>
 /// Executes the business operations for processing the <see cref="UserLoginCommand"/> command.
-/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
+/// Enforces tenant suspension/lockout policy, user-bound 2FA pending tickets, password expiry,
+/// and authoritative session issuance.
 /// </summary>
 public sealed class UserLoginCommandHandler
     : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
@@ -25,6 +29,11 @@ public sealed class UserLoginCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly SecurityOptions _securityOptions;
     private readonly ILocalizer _l;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
+    private readonly IAuditService? _auditService;
+    private readonly ITenantPasswordValidator? _tenantPasswordValidator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UserLoginCommandHandler"/> class.
@@ -36,7 +45,12 @@ public sealed class UserLoginCommandHandler
         IJwtService jwtService,
         IIdentityUnitOfWork unitOfWork,
         IOptions<SecurityOptions> securityOptions,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISessionIssuerService? sessionIssuerService = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        ITwoFactorPendingTicketService? twoFactorTickets = null,
+        IAuditService? auditService = null,
+        ITenantPasswordValidator? tenantPasswordValidator = null
     )
     {
         _userRepository = userRepository;
@@ -46,6 +60,11 @@ public sealed class UserLoginCommandHandler
         _unitOfWork = unitOfWork;
         _securityOptions = securityOptions.Value;
         _l = localizer;
+        _sessionIssuerService = sessionIssuerService;
+        _securityPolicyService = securityPolicyService;
+        _twoFactorTickets = twoFactorTickets;
+        _auditService = auditService;
+        _tenantPasswordValidator = tenantPasswordValidator;
     }
 
     /// <summary>
@@ -56,24 +75,24 @@ public sealed class UserLoginCommandHandler
         var user = await _userRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         if (user == null)
         {
+            await LogAttemptAsync(request.Username, false, "User not found", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         // Check if locked out
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
+            await LogAttemptAsync(request.Username, false, $"Account locked until {user.LockoutEnd:g}", ct);
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                _l[
-                    "auth.accountLocked",
-                    new { minutes = (int)(user.LockoutEnd.Value - DateTime.UtcNow).TotalMinutes }
-                ]
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
             );
         }
 
         // Check tenant deactivation, soft-delete, and suspension FIRST (before IsActive)
         if (user.Tenant != null && (!user.Tenant.IsActive || user.Tenant.IsDeleted))
         {
+            await LogAttemptAsync(request.Username, false, "Tenant deactivated", ct);
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
         }
 
@@ -85,45 +104,128 @@ public sealed class UserLoginCommandHandler
             var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
             var message = string.IsNullOrEmpty(reason) ? _l[locKey] : $"{_l[locKey]} — {reason}";
 
+            await LogAttemptAsync(request.Username, false, $"Tenant is {user.Tenant.SuspensionType}", ct);
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, message);
         }
 
-        if (!user.IsActive)
+        if (!user.IsActive || !user.IsAccountActivated)
         {
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
-        }
-
-        if (!user.IsAccountActivated)
-        {
+            await LogAttemptAsync(
+                request.Username,
+                false,
+                user.IsActive ? "Account not activated" : "Account deactivated",
+                ct
+            );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
         // Verify password
         if (!user.VerifyPassword(request.Password, _passwordHasher.Verify))
         {
-            // Record failed attempt
-            user.RecordFailedAttempt(
-                _securityOptions.MaxFailedAttempts,
-                _securityOptions.LockoutMinutes
-            );
+            var maxAttempts = Math.Max(1, _securityOptions.MaxFailedAttempts);
+            var lockoutMinutes = Math.Max(1, _securityOptions.LockoutMinutes);
+            if (_securityPolicyService is not null)
+            {
+                var policy = await _securityPolicyService.GetEffectivePolicyAsync(
+                    user.TenantId != Guid.Empty ? user.TenantId : null,
+                    ct
+                );
+                if (policy.Lockout.MaxAttempts > 0)
+                    maxAttempts = policy.Lockout.MaxAttempts;
+                if (policy.Lockout.LockoutMinutes > 0)
+                    lockoutMinutes = policy.Lockout.LockoutMinutes;
+            }
+
+            user.RecordFailedAttempt(maxAttempts, lockoutMinutes);
             await _unitOfWork.SaveChangesAsync(ct);
 
+            var locked = user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow;
+            await LogAttemptAsync(request.Username, false, locked ? "Account locked" : "Invalid password", ct);
+
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
+
+        if (_sessionIssuerService is not null)
+        {
+            var session = await _sessionIssuerService.IssueUserSessionAsync(
+                new UserSessionIssueRequest(
+                    User: user,
+                    StaySignedIn: request.StaySignedIn,
+                    DeviceInfo: request.DeviceInfo,
+                    IpAddress: request.IpAddress,
+                    EnforceMfaChallenge: true,
+                    TwoFactorSource: "user:login",
+                    CheckPasswordExpiry: true,
+                    EnforceConcurrentSessionLimit: true,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true
+                ),
+                ct
+            );
+            if (session.IsFailure)
+                return session.Error;
+
+            if (!session.Value.UsedPendingTicketChallenge)
+            {
+                await LogAttemptAsync(request.Username, true, null, ct);
+            }
+
+            return session.Value.Tokens;
         }
 
         // 2FA Challenge
         if (user.IsTwoFactorEnabled)
         {
-            // Return response indicating 2FA is required, without tokens
+            var pendingToken = _twoFactorTickets is not null
+                ? await _twoFactorTickets.IssueForUserAsync(
+                    user.Id,
+                    "user:login",
+                    request.StaySignedIn,
+                    ct
+                )
+                : null;
             return new TokenResponse(
                 AccessToken: string.Empty,
                 RefreshToken: string.Empty,
-                ExpiresAt: DateTime.UtcNow,
-                Requires2FA: true
+                ExpiresAt: DateTime.MinValue,
+                Requires2FA: true,
+                StaySignedIn: request.StaySignedIn,
+                TwoFactorPendingToken: pendingToken
             );
         }
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
+        if (
+            !user.MustChangePassword
+            && _tenantPasswordValidator is not null
+            && user.TenantId != Guid.Empty
+        )
+        {
+            var expired = await _tenantPasswordValidator.IsPasswordExpiredAsync(
+                user.PasswordLastChanged,
+                user.TenantId,
+                ct
+            );
+            if (expired)
+            {
+                user.MustChangePassword = true;
+                if (_auditService is not null)
+                {
+                    await _auditService.LogSecurityEventAsync(
+                        AuditEventTypes.PasswordExpired,
+                        $"Password expired for user '{user.Username}' — forcing change",
+                        ct
+                    );
+                }
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        var accessToken = _jwtService.GenerateUserToken(
+            user.Id,
+            user.Username,
+            user.TenantId,
+            mustChangePassword: user.MustChangePassword
+        );
         var refreshTokenValue = _jwtService.GenerateRefreshToken();
 
         var refreshToken = new RefreshToken
@@ -131,10 +233,9 @@ public sealed class UserLoginCommandHandler
             Id = Guid.NewGuid(),
             UserId = user.Id,
             Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = request.StaySignedIn
-                ? DateTime.UtcNow.AddDays(7)
-                : DateTime.UtcNow.AddHours(24),
+            CreatedAt = now,
+            ExpiresAt = request.StaySignedIn ? now.AddDays(7) : now.AddHours(24),
+            AbsoluteExpiresAt = request.StaySignedIn ? now.AddDays(30) : now.AddHours(24),
             StaySignedIn = request.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
@@ -143,15 +244,29 @@ public sealed class UserLoginCommandHandler
         await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
         // Reset failed attempts on successful login
-        user.LastLoginAt = DateTime.UtcNow;
+        user.LastLoginAt = now;
         user.ResetFailedAttempts();
         await _unitOfWork.SaveChangesAsync(ct);
+        await LogAttemptAsync(request.Username, true, null, ct);
+
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+        if (expiresAt == default)
+        {
+            var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+            expiresAt = now.AddMinutes(minutes);
+        }
 
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
-            StaySignedIn: request.StaySignedIn
+            ExpiresAt: expiresAt,
+            StaySignedIn: request.StaySignedIn,
+            MustChangePassword: user.MustChangePassword
         );
     }
+
+    private Task LogAttemptAsync(string identifier, bool succeeded, string? reason, CancellationToken ct) =>
+        _auditService is null
+            ? Task.CompletedTask
+            : _auditService.LogLoginAttemptAsync(identifier, succeeded, isAdmin: false, reason, ct);
 }

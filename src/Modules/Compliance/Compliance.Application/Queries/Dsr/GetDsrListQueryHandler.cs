@@ -2,6 +2,7 @@ using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Compliance.Application.Queries.Dsr;
 
@@ -12,7 +13,8 @@ namespace Compliance.Application.Queries.Dsr;
 public sealed class GetDsrListQueryHandler(
     IDataSubjectRequestRepository dsrRepo,
     IIdEncryptionService enc,
-    ITenantInfoResolver tenantInfoResolver
+    ITenantInfoResolver tenantInfoResolver,
+    ICurrentUser? currentUser = null
 ) : IRequestHandler<GetDsrListQuery, Result<PagedResult<DsrListResponse>>>
 {
     public async Task<Result<PagedResult<DsrListResponse>>> Handle(
@@ -20,9 +22,52 @@ public sealed class GetDsrListQueryHandler(
         CancellationToken ct
     )
     {
+        if (currentUser is null || !currentUser.IsAuthenticated)
+        {
+            return Result.Failure<PagedResult<DsrListResponse>>(
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.")
+            );
+        }
+
+        if (
+            !currentUser.IsSystemProtectedAdmin
+            && !currentUser.HasPermission("compliance_dsr.view")
+        )
+        {
+            return Result.Failure<PagedResult<DsrListResponse>>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Missing required permission: compliance_dsr.view."
+                )
+            );
+        }
+
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+
+        var callerTenantId =
+            currentUser.EffectiveTenantId
+            ?? currentUser.ClaimTenantId
+            ?? currentUser.TenantId
+            ?? Guid.Empty;
+        if (!isPlatformCaller && request.TenantId.HasValue && request.TenantId.Value != callerTenantId)
+        {
+            return Result.Failure<PagedResult<DsrListResponse>>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Cross-tenant DSR listing requires platform administrator access."
+                )
+            );
+        }
+
+        var scopedTenantId = isPlatformCaller ? request.TenantId : callerTenantId;
+
         var allItems = await dsrRepo.FindAsync(
             dsr =>
-                (!request.TenantId.HasValue || dsr.TenantId == request.TenantId)
+                (!scopedTenantId.HasValue || dsr.TenantId == scopedTenantId)
                 && (!request.Status.HasValue || dsr.Status == request.Status)
                 && (!request.RequestType.HasValue || dsr.RequestType == request.RequestType)
                 && (

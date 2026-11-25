@@ -7,9 +7,11 @@ namespace Identity.Application.Abstractions;
 /// <param name="NewSignCount">Updated monotonic signature counter reported by the authenticator.</param>
 /// <param name="UserHandle">Optional WebAuthn <c>userHandle</c> bytes returned by discoverable credentials.</param>
 /// <param name="IsBackedUp">Updated backup flag from authenticator data flags.</param>
+/// <param name="UserVerified">Whether the authenticator proved WebAuthn User Verification (UV) + User Presence (UP).</param>
 public sealed record PasskeyAssertionVerificationResult(
     byte[] CredentialId,
     uint NewSignCount,
     byte[]? UserHandle,
-    bool IsBackedUp
+    bool IsBackedUp,
+    bool UserVerified = true
 );

@@ -1,6 +1,9 @@
 using System.Runtime.CompilerServices;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Crm;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
+using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,9 +18,19 @@ internal static class CrmAccountExportHelper
         CRMDbContext db,
         ICrmPartyReadService partyReadService,
         DataExchangeExportQuery query,
+        ICurrentUser? currentUser = null,
+        ICrmRecordVisibilityPolicy? visibilityPolicy = null,
         [EnumeratorCancellation] CancellationToken ct = default
     )
     {
+        query = query with
+        {
+            RestrictedFields = CrmExportVisibilityHelper.ExpandRestrictedFields(
+                query.RestrictedFields,
+                CrmExportVisibilityHelper.AccountAliases
+            ),
+        };
+
         var selected = CrmDataExchangeHelpers.NormalizeSelectedColumns(query.SelectedColumns);
         var needle = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim();
         var canSearchOrgNameEn = !query.RestrictedFields.Contains("OrganizationNameEn");
@@ -28,9 +41,19 @@ internal static class CrmAccountExportHelper
         var canSearchTier = !query.RestrictedFields.Contains("CommercialTierCode");
         var canSearchNotes = !query.RestrictedFields.Contains("CommercialNotes");
 
-        var baseQuery = db
-            .AccountPartyRefs.AsNoTracking()
-            .Where(x => !x.IsDeleted && x.TenantId == query.TenantId);
+        var scopedQuery = await CrmExportVisibilityHelper.TryApplyRecordVisibilityAsync(
+            db.AccountPartyRefs.AsNoTracking()
+                .Where(x => !x.IsDeleted && x.TenantId == query.TenantId),
+            query.TenantId,
+            CrmGrantEntityType.Account,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
+        if (scopedQuery is null)
+            yield break;
+
+        var baseQuery = scopedQuery;
         IReadOnlyCollection<Guid>? postFilterFallbackPartyIds = null;
 
         if (needle is not null)

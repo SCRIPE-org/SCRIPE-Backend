@@ -7,6 +7,7 @@ using Core.Application.Settings;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.TenantDomain;
@@ -30,6 +31,8 @@ public sealed partial class AddTenantDomainCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly TenancySettings _tenancySettings;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
+    private readonly IConfiguration? _configuration;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AddTenantDomainCommandHandler"/> class.
@@ -42,7 +45,9 @@ public sealed partial class AddTenantDomainCommandHandler
         IFeatureChecker featureChecker,
         ICurrentUser currentUser,
         ILocalizer l,
-        IOptions<TenancySettings> tenancySettings
+        IOptions<TenancySettings> tenancySettings,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
+        IConfiguration? configuration = null
     )
     {
         _tenantRepo = tenantRepo;
@@ -53,6 +58,8 @@ public sealed partial class AddTenantDomainCommandHandler
         _currentUser = currentUser;
         _l = l;
         _tenancySettings = tenancySettings.Value;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
+        _configuration = configuration;
     }
 
     /// <summary>
@@ -106,6 +113,7 @@ public sealed partial class AddTenantDomainCommandHandler
             request.RedirectTo,
             request.RedirectStatusCode,
             domain,
+            tenantId,
             ct
         );
         if (redirectResult.IsFailure)
@@ -144,6 +152,7 @@ public sealed partial class AddTenantDomainCommandHandler
             existingDomain.Type = "custom";
             existingDomain.IsPrimary = false;
             existingDomain.IsVerified = false;
+            existingDomain.IsActive = true;
             existingDomain.VerifiedAt = null;
             existingDomain.VerificationToken = verificationToken;
             existingDomain.CreatedBy = _currentUser.Id != Guid.Empty ? _currentUser.Id : null;
@@ -181,6 +190,10 @@ public sealed partial class AddTenantDomainCommandHandler
         try
         {
             await _unitOfWork.SaveChangesAsync(ct); // Persist changes to DB
+            if (_verifiedOriginEvaluator is not null)
+            {
+                await _verifiedOriginEvaluator.EvictDomainAsync(targetDomain.Domain, ct);
+            }
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateException")
         {

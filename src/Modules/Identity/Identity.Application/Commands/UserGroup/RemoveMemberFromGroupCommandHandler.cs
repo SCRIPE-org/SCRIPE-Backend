@@ -105,7 +105,7 @@ public sealed class RemoveMemberFromGroupCommandHandler
         )
         {
             var groupDetails = await _repo.GetByIdWithDetailsAsync(groupId, ct);
-            if (groupDetails?.UserGroupRestrictions is { Count: > 0 })
+            if (UserGroupSelfEvasionGuard.HasActiveRestrictions(groupDetails))
             {
                 return AccountScopePolicyHelper.Forbidden(_l);
             }

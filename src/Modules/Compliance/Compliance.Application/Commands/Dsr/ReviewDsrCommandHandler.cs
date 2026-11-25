@@ -1,3 +1,4 @@
+using Compliance.Application.Common;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
@@ -24,7 +25,7 @@ public sealed class ReviewDsrCommandHandler(
         // request path instead, so it must re-check ownership itself — the repository method
         // gives it no such guarantee.
         var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
-        if (dsr is null || dsr.TenantId != currentUser.TenantId)
+        if (dsr is null || !ComplianceTenantScopeHelper.CanAccessDsr(currentUser, dsr.TenantId))
             return Result.Failure(Error.NotFound("DSR not found"));
         if (dsr.Status != DsrStatus.Pending && dsr.Status != DsrStatus.InReview)
             return Result.Failure(Error.Validation("DSR cannot be reviewed in its current status"));

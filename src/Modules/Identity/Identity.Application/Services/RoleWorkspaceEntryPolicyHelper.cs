@@ -70,33 +70,22 @@ internal static class RoleWorkspaceEntryPolicyHelper
 
     internal static async Task<bool> ExceedsCallerPriorityAsync(
         Role role,
-        Guid? callerId,
-        bool isSystemProtectedAdmin,
+        ICurrentUser currentUser,
         IAdminRepository adminRepository,
+        IRoleRepository? roleRepository,
         CancellationToken ct
     )
     {
-        if (isSystemProtectedAdmin || !callerId.HasValue)
+        if (AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
             return false;
 
-        var now = DateTime.UtcNow;
-        var admin = await adminRepository.GetWithRolesAsync(callerId.Value, ct);
-        if (admin is null)
-            return false;
-
-        var userMinPriority = admin
-            .AdminRoles.Where(ar =>
-                ar.IsActive
-                && !ar.IsDeleted
-                && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                && ar.Role is not null
-                && !ar.Role.IsDeleted
-            )
-            .Select(ar => ar.Role!.Priority)
-            .DefaultIfEmpty(int.MaxValue)
-            .Min();
-
-        return role.Priority <= userMinPriority;
+        var callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+            currentUser,
+            adminRepository,
+            roleRepository,
+            ct
+        );
+        return callerMinPriority.HasValue && role.Priority <= callerMinPriority.Value;
     }
 
     internal static HashSet<string> ExtractPermissionCodes(Role role) =>

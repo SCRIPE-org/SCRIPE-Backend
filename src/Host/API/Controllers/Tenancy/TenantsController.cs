@@ -213,7 +213,10 @@ public sealed partial class TenantsController : ControllerBase
             request.IsActive ?? true,
             request.CountryCode,
             request.TimeZone
-        );
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
 
         var result = await _mediator.Send(command);
 
@@ -254,7 +257,7 @@ public sealed partial class TenantsController : ControllerBase
     /// <param name="id">The encrypted tenant identifier.</param>
     /// <param name="file">The uploaded logo image file.</param>
     /// <returns>An object containing the stored logo URL.</returns>
-    [HttpPost("{id}/logo")]
+    [HttpPost("{id}/logo"), EnableRateLimiting("mutation-api")]
     [Consumes("multipart/form-data")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]

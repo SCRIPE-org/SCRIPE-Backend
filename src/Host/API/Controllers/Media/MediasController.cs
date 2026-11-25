@@ -155,7 +155,7 @@ public class MediasController : ControllerBase
     /// when the last chunk lands.
     /// </para>
     /// </summary>
-    [HttpPost("upload/session")]
+    [HttpPost("upload/session"), EnableRateLimiting("mutation-api")]
     [PermissionRequired("medias.create")]
     [ProducesResponseType(typeof(StartUploadSessionResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -186,7 +186,7 @@ public class MediasController : ControllerBase
     /// <summary>
     /// Upload a chunk of a file in an upload session
     /// </summary>
-    [HttpPost("upload/chunk")]
+    [HttpPost("upload/chunk"), EnableRateLimiting("mutation-api")]
     [PermissionRequired("medias.create")]
     [RequestSizeLimit(10_000_000)] // 10MB chunk limit
     [ProducesResponseType(typeof(UploadChunkResult), StatusCodes.Status200OK)]

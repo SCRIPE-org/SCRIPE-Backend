@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Role;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -21,7 +22,8 @@ public sealed class BulkDeleteAllRolesCommandHandler(
     IDataScopeService dataScopeService,
     ITenantGuardianService? guardianService = null,
     IAdminRepository? adminRepository = null,
-    IAdminPermissionCache? permissionCache = null
+    IAdminPermissionCache? permissionCache = null,
+    IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<BulkDeleteAllRolesCommand, Result<int>>
 {
     /// <summary>
@@ -46,12 +48,15 @@ public sealed class BulkDeleteAllRolesCommandHandler(
 
         ArgumentNullException.ThrowIfNull(request.Filter);
 
-        Guid? tenantId = null;
-        if (!string.IsNullOrEmpty(request.Filter.TenantId))
+        if (
+            !EncryptedIdListResolver.TryResolveOptional(
+                request.Filter.TenantId,
+                idEncryption,
+                out var tenantId
+            )
+        )
         {
-            if (!Guid.TryParse(request.Filter.TenantId, out var parsedTenantId))
-                return Error.Validation("Invalid TenantId format.");
-            tenantId = parsedTenantId;
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid TenantId format.");
         }
 
         if (!currentUser.HasPermissionForTenant("roles.delete", tenantId ?? currentUser.TenantId))
@@ -72,31 +77,14 @@ public sealed class BulkDeleteAllRolesCommandHandler(
             return Error.NotFound(ErrorCodes.NotFound, "Tenant or role not found");
 
         int? callerMinPriority = null;
-        if (
-            !currentUser.IsSystemProtectedAdmin
-            && adminRepository != null
-            && currentUser.Id.HasValue
-        )
+        if (!currentUser.IsSystemProtectedAdmin)
         {
-            var now = DateTime.UtcNow;
-            var caller = await adminRepository.GetWithRolesAsync(
-                currentUser.Id.Value,
+            callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                currentUser,
+                adminRepository,
+                repository,
                 cancellationToken
             );
-            if (caller != null)
-            {
-                callerMinPriority = caller
-                    .AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                        && ar.Role != null
-                        && !ar.Role.IsDeleted
-                    )
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-            }
         }
 
         var ids = new List<Guid>();

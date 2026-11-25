@@ -1,6 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 // Identity.Application.Commands.Role (the CreateRoleCommandHandler folder/namespace) is a
 // sibling namespace of this file's own -- from inside Identity.Application.Commands, a bare
@@ -145,35 +146,95 @@ public static class RoleAssignabilityGuard
         CancellationToken ct
     )
     {
-        if (roles.Count == 0 || currentUser.IsSystemProtectedAdmin)
+        if (roles.Count == 0 || AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
             return Result.Success();
 
-        var callerAdminId = currentUser.Id;
-        var currentAdminWithRoles = callerAdminId.HasValue
-            ? await adminRepository.GetWithRolesAsync(callerAdminId.Value, ct)
-            : null;
-
-        // Priority-based check: Can't link roles with equal or higher priority than the
-        // caller's own best (lowest-number) active role priority.
-        // Lower Priority number = higher privilege (0 is highest)
         var now = DateTime.UtcNow;
-        var activeAssignments =
-            currentAdminWithRoles
-                ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-                .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                .ToList()
-            ?? [];
+        int assignerBestPriority;
+        HashSet<string> currentPermissions;
 
-        var assignerBestPriority = activeAssignments
-            .Select(ar => ar.Role.Priority)
-            .DefaultIfEmpty(int.MaxValue)
-            .Min();
+        if (currentUser.IsMembershipContext)
+        {
+            var scopedRoles = await RolePriorityPolicyHelper.ResolveMembershipScopedRolesAsync(
+                currentUser,
+                roleRepository,
+                ct
+            );
+            assignerBestPriority = scopedRoles
+                .Select(static r => r.Priority)
+                .DefaultIfEmpty(int.MaxValue)
+                .Min();
 
-        // Permission-based check: Can't link a role granting a permission the caller
-        // doesn't already hold.
-        var currentPermissions = activeAssignments
-            .SelectMany(ar => ar.Role.RolePermissions.Select(rp => rp.Permission.PermissionCode))
-            .ToHashSet();
+            var membershipPermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var scopedRole in scopedRoles)
+            {
+                var hydrated =
+                    await roleRepository.GetWithPermissionsAsync(scopedRole.Id, ct) ?? scopedRole;
+                foreach (var rp in hydrated.RolePermissions)
+                {
+                    if (
+                        !rp.IsDeleted
+                        && rp.Permission is { IsDeleted: false, IsActive: true, PlatformOnly: false }
+                    )
+                    {
+                        membershipPermissions.Add(rp.Permission.PermissionCode);
+                    }
+                }
+            }
+
+            var actorPermissions = currentUser
+                .Permissions.Where(static p => !string.IsNullOrWhiteSpace(p))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            membershipPermissions.IntersectWith(actorPermissions);
+            currentPermissions = membershipPermissions;
+        }
+        else
+        {
+            var callerAdminId = currentUser.Id;
+            var currentAdminWithRoles = callerAdminId.HasValue
+                ? await adminRepository.GetWithRolesAsync(callerAdminId.Value, ct)
+                : null;
+
+            // Priority-based check: Can't link roles with equal or higher priority than the
+            // caller's own best (lowest-number) active role priority within the active tenant scope.
+            // Lower Priority number = higher privilege (0 is highest)
+            var activeTenantId = currentUser.EffectiveTenantId ?? currentUser.TenantId;
+            var activeAssignments =
+                currentAdminWithRoles is not null
+                    ? RolePriorityPolicyHelper
+                        .FilterScopedActiveAdminRoles(
+                            currentAdminWithRoles,
+                            now,
+                            activeTenantId,
+                            isSystemProtectedAdmin: false
+                        )
+                        .ToList()
+                    : [];
+
+            assignerBestPriority = activeAssignments
+                .Select(static ar => ar.Role!.Priority)
+                .DefaultIfEmpty(int.MaxValue)
+                .Min();
+
+            // Permission-based check: Can't link a role granting a permission the caller
+            // doesn't already hold.
+            currentPermissions = activeAssignments
+                .SelectMany(static ar =>
+                    ar.Role!.RolePermissions.Where(static rp =>
+                            !rp.IsDeleted && rp.Permission is { IsDeleted: false }
+                        )
+                        .Select(static rp => rp.Permission!.PermissionCode)
+                )
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            if (currentUser.IsPersonalAccessToken)
+            {
+                var patPermissions = currentUser
+                    .Permissions.Where(static p => !string.IsNullOrWhiteSpace(p))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                currentPermissions.IntersectWith(patPermissions);
+            }
+        }
 
         foreach (var role in roles)
         {
@@ -190,7 +251,11 @@ public static class RoleAssignabilityGuard
 
             var roleWithPermissions = await roleRepository.GetWithPermissionsAsync(role.Id, ct);
             var rolePermissions =
-                roleWithPermissions?.RolePermissions.Select(rp => rp.Permission.PermissionCode)
+                roleWithPermissions
+                    ?.RolePermissions.Where(rp =>
+                        !rp.IsDeleted && rp.Permission is { IsDeleted: false }
+                    )
+                    .Select(rp => rp.Permission!.PermissionCode)
                 ?? [];
 
             foreach (var permission in rolePermissions)

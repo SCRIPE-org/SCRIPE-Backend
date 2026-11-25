@@ -132,7 +132,7 @@ public sealed partial class CreateTenantCommandHandler
             NameEn = $"{tenant.Name} Super Admin",
             NameAr = $"مدير {tenant.Name} الأعلى",
             TenantId = tenant.Id,
-            Priority = 1,
+            Priority = 0,
             IsSystem = true,
             IsDeletable = false,
             IsActive = true,

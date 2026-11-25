@@ -75,4 +75,14 @@ public sealed class AdminInfoResolver : IAdminInfoResolver
         var admin = await _adminRepository.GetProtectedAdminAsync(null, ct);
         return admin is { IsSuperAdmin: true, IsDeleted: false } ? admin.Id : null;
     }
+
+    /// <inheritdoc />
+    public async Task<bool> IsActiveAdminAsync(Guid adminId, CancellationToken ct = default)
+    {
+        if (adminId == Guid.Empty)
+            return false;
+
+        var admin = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+        return admin is { IsDeleted: false, IsActive: true };
+    }
 }

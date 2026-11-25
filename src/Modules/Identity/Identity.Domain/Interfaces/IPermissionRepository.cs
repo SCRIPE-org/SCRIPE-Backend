@@ -57,6 +57,22 @@ public interface IPermissionRepository : IRepository<Permission, Guid>
         IReadOnlyList<(Guid Id, string? RequiredFeature, bool PlatformOnly)>
     > GetByModulesWithFeaturesAsync(IEnumerable<string> modules, CancellationToken ct = default);
 
+    /// <summary>
+    /// Get active non-deleted permission tuples including canonical <c>resource.action</c> code
+    /// for all permissions in the specified modules. Used to evaluate multi-feature
+    /// (<c>RequiredAnyFeatures</c>) and <c>IsGloballyAvailable</c> metadata via
+    /// <see cref="Core.Application.Abstractions.IPermissionCatalogCache"/>.
+    /// </summary>
+    Task<
+        IReadOnlyList<(Guid Id, string Code, string? RequiredFeature, bool PlatformOnly)>
+    > GetByModulesWithCodesAndFeaturesAsync(
+        IEnumerable<string> modules,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult<
+            IReadOnlyList<(Guid Id, string Code, string? RequiredFeature, bool PlatformOnly)>
+        >(Array.Empty<(Guid Id, string Code, string? RequiredFeature, bool PlatformOnly)>());
+
     /// <summary>Get all permission IDs that have a non-null RequiredModule.</summary>
     Task<IReadOnlyList<Guid>> GetAllModuleTaggedIdsAsync(CancellationToken ct = default);
 

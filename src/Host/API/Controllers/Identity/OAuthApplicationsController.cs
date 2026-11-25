@@ -21,6 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/oauth-applications")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[API.Filters.Resource("oauth_apps")]
 [EnableRateLimiting("per-user")]
 public sealed class OAuthApplicationsController : ControllerBase
 {

@@ -31,23 +31,31 @@ public class SignupSessionRepository : ISignupSessionRepository
 
     /// <inheritdoc />
     public async Task<SignupSession?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-        await _db.SignupSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
+        await _db
+            .SignupSessions.IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => !s.IsDeleted && s.Id == id, ct);
 
     /// <inheritdoc />
     public async Task<SignupSession?> GetByRefAsync(
         string sessionRef,
         CancellationToken ct = default
-    ) => await _db.SignupSessions.FirstOrDefaultAsync(s => s.Ref == sessionRef, ct);
+    ) =>
+        await _db
+            .SignupSessions.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(s => !s.IsDeleted && s.Ref == sessionRef, ct);
 
     /// <inheritdoc />
     public async Task<SignupSession?> GetByCheckoutSessionIdAsync(
         string stripeCheckoutSessionId,
         CancellationToken ct = default
     ) =>
-        await _db.SignupSessions.FirstOrDefaultAsync(
-            s => s.ActiveCheckoutSessionId == stripeCheckoutSessionId,
-            ct
-        );
+        await _db
+            .SignupSessions.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                s => !s.IsDeleted && s.ActiveCheckoutSessionId == stripeCheckoutSessionId,
+                ct
+            );
 
     // IgnoreQueryFilters: these three queries back hourly reaper/cleanup jobs that run in a
     // background DI scope with no HttpContext. ICurrentUser.TenantId always resolves to null

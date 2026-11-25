@@ -12,7 +12,7 @@ public class PersonalAccessTokenConfiguration : IEntityTypeConfiguration<Persona
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<PersonalAccessToken> builder)
     {
-        builder.ToTable("personal_access_tokens", "identity");
+        builder.ToTable("personal_access_tokens");
         builder.HasKey(p => p.Id);
 
         builder.Property(p => p.Name).IsRequired().HasMaxLength(100);

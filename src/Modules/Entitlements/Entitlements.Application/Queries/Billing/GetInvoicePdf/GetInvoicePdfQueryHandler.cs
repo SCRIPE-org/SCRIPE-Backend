@@ -5,6 +5,7 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Entitlements.Application.Queries.Billing.GetInvoicePdf;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using QuestPDF.Fluent;
@@ -35,6 +36,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     static GetInvoicePdfQueryHandler()
     {
@@ -45,13 +47,15 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
         IInvoiceRepository invoiceRepo,
         ITenantInfoResolver tenantInfoResolver,
         IIdEncryptionService idEncryption,
-        IPermissionChecker permissionChecker
+        IPermissionChecker permissionChecker,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _invoiceRepo = invoiceRepo;
         _tenantInfoResolver = tenantInfoResolver;
         _idEncryption = idEncryption;
         _permissionChecker = permissionChecker;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<byte[]>> Handle(GetInvoicePdfQuery request, CancellationToken ct)
@@ -75,6 +79,17 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
         var tenantName = tenantInfo?.Name ?? "Customer";
         var tenantDomain = tenantInfo?.Code ?? "";
 
+        var restrictedFields = await InvoicePdfRedactionHelper.ResolveRestrictedFieldsAsync(
+            _restrictedFieldsResolver,
+            ct
+        );
+        var model = InvoicePdfRedactionHelper.BuildModel(
+            invoice,
+            tenantName,
+            tenantDomain,
+            restrictedFields
+        );
+
         var pdfBytes = Document
             .Create(container =>
             {
@@ -85,9 +100,8 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                     page.PageColor(Colors.White);
                     page.DefaultTextStyle(x => x.FontSize(10).FontColor(TextPrimary));
 
-                    page.Header().Element(c => ComposeHeader(c, invoice, tenantName));
-                    page.Content()
-                        .Element(c => ComposeContent(c, invoice, tenantName, tenantDomain));
+                    page.Header().Element(c => ComposeHeader(c, model));
+                    page.Content().Element(c => ComposeContent(c, model));
                     page.Footer().Element(ComposeFooter);
                 });
             })
@@ -99,7 +113,10 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
     // ═══════════════════════════════════════════════════════════════
     //  HEADER — Gradient banner with invoice title & status badge
     // ═══════════════════════════════════════════════════════════════
-    private static void ComposeHeader(IContainer container, Invoice invoice, string tenantName)
+    private static void ComposeHeader(
+        IContainer container,
+        InvoicePdfRedactionHelper.RedactedInvoicePdfModel model
+    )
     {
         container
             .Background(BrandDark)
@@ -120,14 +137,14 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                         column
                             .Item()
                             .PaddingTop(16)
-                            .Text($"Invoice #{invoice.InvoiceNumber}")
+                            .Text($"Invoice #{model.InvoiceNumber}")
                             .FontSize(16)
                             .SemiBold()
                             .FontColor(Colors.White);
                         column
                             .Item()
                             .PaddingTop(4)
-                            .Text($"Issued to {tenantName}")
+                            .Text($"Issued to {model.TenantName}")
                             .FontSize(10)
                             .FontColor(TextMuted);
                     });
@@ -139,9 +156,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                     .Column(column =>
                     {
                         // Status badge
-                        var (statusColor, statusBgColor) = GetStatusColors(
-                            invoice.Status.ToString()
-                        );
+                        var (statusColor, statusBgColor) = GetStatusColors(model.Status);
                         column
                             .Item()
                             .Background(statusBgColor)
@@ -149,7 +164,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                             .Padding(6)
                             .PaddingHorizontal(14)
                             .AlignCenter()
-                            .Text(invoice.Status.ToString().ToUpperInvariant())
+                            .Text(model.Status.ToUpperInvariant())
                             .FontSize(11)
                             .Bold()
                             .FontColor(statusColor);
@@ -161,7 +176,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                             .Text(text =>
                             {
                                 text.Span("Date: ").FontColor(TextMuted).FontSize(9);
-                                text.Span($"{invoice.CreatedAt:MMM dd, yyyy}")
+                                text.Span(model.CreatedAtDisplay)
                                     .FontColor(Colors.White)
                                     .FontSize(9);
                             });
@@ -172,11 +187,11 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                             .Text(text =>
                             {
                                 text.Span("Due: ").FontColor(TextMuted).FontSize(9);
-                                text.Span($"{invoice.DueDate:MMM dd, yyyy}")
+                                text.Span(model.DueDateDisplay)
                                     .FontColor(Colors.White)
                                     .FontSize(9);
                             });
-                        if (invoice.PaidAt.HasValue)
+                        if (!string.IsNullOrEmpty(model.PaidAtDisplay))
                         {
                             column
                                 .Item()
@@ -185,7 +200,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                                 .Text(text =>
                                 {
                                     text.Span("Paid: ").FontColor(TextMuted).FontSize(9);
-                                    text.Span($"{invoice.PaidAt.Value:MMM dd, yyyy}")
+                                    text.Span(model.PaidAtDisplay)
                                         .FontColor(SuccessGreen)
                                         .FontSize(9);
                                 });
@@ -199,9 +214,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
     // ═══════════════════════════════════════════════════════════════
     private static void ComposeContent(
         IContainer container,
-        Invoice invoice,
-        string tenantName,
-        string tenantDomain
+        InvoicePdfRedactionHelper.RedactedInvoicePdfModel model
     )
     {
         container
@@ -229,11 +242,15 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                                     .Bold()
                                     .FontColor(BrandPrimary)
                                     .LetterSpacing(1);
-                                col.Item().PaddingTop(6).Text(tenantName).FontSize(12).SemiBold();
-                                if (!string.IsNullOrWhiteSpace(tenantDomain))
+                                col.Item()
+                                    .PaddingTop(6)
+                                    .Text(model.TenantName)
+                                    .FontSize(12)
+                                    .SemiBold();
+                                if (!string.IsNullOrWhiteSpace(model.TenantDomain))
                                     col.Item()
                                         .PaddingTop(2)
-                                        .Text(tenantDomain)
+                                        .Text(model.TenantDomain)
                                         .FontSize(9)
                                         .FontColor(TextSecondary);
                             });
@@ -264,7 +281,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                                             .FontColor(TextSecondary);
                                         r.RelativeItem()
                                             .AlignRight()
-                                            .Text(invoice.InvoiceNumber)
+                                            .Text(model.InvoiceNumber)
                                             .FontSize(9)
                                             .SemiBold();
                                     });
@@ -278,7 +295,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                                             .FontColor(TextSecondary);
                                         r.RelativeItem()
                                             .AlignRight()
-                                            .Text(invoice.BillingCycle.ToString())
+                                            .Text(model.BillingCycle)
                                             .FontSize(9)
                                             .SemiBold();
                                     });
@@ -292,7 +309,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                                             .FontColor(TextSecondary);
                                         r.RelativeItem()
                                             .AlignRight()
-                                            .Text(invoice.Currency.ToString())
+                                            .Text(model.Currency)
                                             .FontSize(9)
                                             .SemiBold();
                                     });
@@ -364,28 +381,16 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                         });
 
                         // Table Body
-                        if (invoice.LineItems is { Count: > 0 })
+                        var idx = 1;
+                        foreach (var item in model.LineItems)
                         {
-                            var idx = 1;
-                            foreach (var item in invoice.LineItems)
-                            {
-                                var isEven = idx % 2 == 0;
-                                BodyCell(table, $"{idx}", isEven);
-                                BodyCell(table, item.Description, isEven);
-                                BodyCellRight(table, item.Quantity.ToString(), isEven);
-                                BodyCellRight(table, $"{item.UnitPrice:N2}", isEven);
-                                BodyCellRight(table, $"{item.Total:N2}", isEven, true);
-                                idx++;
-                            }
-                        }
-                        else
-                        {
-                            // Fallback single row
-                            BodyCell(table, "1", false);
-                            BodyCell(table, "Subscription", false);
-                            BodyCellRight(table, "1", false);
-                            BodyCellRight(table, $"{invoice.Total:N2}", false);
-                            BodyCellRight(table, $"{invoice.Total:N2}", false, true);
+                            var isEven = idx % 2 == 0;
+                            BodyCell(table, item.Index, isEven);
+                            BodyCell(table, item.Description, isEven);
+                            BodyCellRight(table, item.Quantity, isEven);
+                            BodyCellRight(table, item.UnitPrice, isEven);
+                            BodyCellRight(table, item.Total, isEven, true);
+                            idx++;
                         }
                     });
 
@@ -399,19 +404,19 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                     .Column(totalsCol =>
                     {
                         // Subtotal
-                        TotalRow(totalsCol, "Subtotal", $"{invoice.SubTotal:N2}", false);
+                        TotalRow(totalsCol, "Subtotal", model.SubTotalDisplay, false);
 
-                        if (invoice.DiscountAmount > 0)
+                        if (model.ShowDiscount)
                             TotalRow(
                                 totalsCol,
                                 "Discount",
-                                $"-{invoice.DiscountAmount:N2}",
+                                model.DiscountDisplay,
                                 false,
                                 DangerRed
                             );
 
-                        if (invoice.TaxAmount > 0)
-                            TotalRow(totalsCol, "Tax", $"{invoice.TaxAmount:N2}", false);
+                        if (model.ShowTax)
+                            TotalRow(totalsCol, "Tax", model.TaxDisplay, false);
 
                         // Divider
                         totalsCol
@@ -428,13 +433,13 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                             .Row(r =>
                             {
                                 r.RelativeItem()
-                                    .Text($"TOTAL ({invoice.Currency})")
+                                    .Text($"TOTAL ({model.Currency})")
                                     .FontSize(11)
                                     .Bold()
                                     .FontColor(Colors.White);
                                 r.ConstantItem(100)
                                     .AlignRight()
-                                    .Text($"{invoice.Total:N2}")
+                                    .Text(model.TotalDisplay)
                                     .FontSize(14)
                                     .Bold()
                                     .FontColor(Colors.White);
@@ -442,7 +447,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                     });
 
                 // ── Notes ──
-                if (!string.IsNullOrWhiteSpace(invoice.Notes))
+                if (!string.IsNullOrWhiteSpace(model.Notes))
                 {
                     column
                         .Item()
@@ -463,14 +468,14 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                             notesCol
                                 .Item()
                                 .PaddingTop(5)
-                                .Text(invoice.Notes)
+                                .Text(model.Notes)
                                 .FontSize(9)
                                 .FontColor(TextSecondary);
                         });
                 }
 
                 // ── Payment confirmation banner (if paid) ──
-                if (invoice.Status == Entitlements.Domain.Entities.InvoiceStatus.Paid)
+                if (model.ShowPaidBanner)
                 {
                     column
                         .Item()
@@ -498,9 +503,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                                         .FontColor("#065F46");
                                     c.Item()
                                         .PaddingTop(2)
-                                        .Text(
-                                            $"Paid on {invoice.PaidAt:MMM dd, yyyy}. Thank you for your business."
-                                        )
+                                        .Text(model.PaidConfirmationText)
                                         .FontSize(9)
                                         .FontColor("#166534");
                                 });

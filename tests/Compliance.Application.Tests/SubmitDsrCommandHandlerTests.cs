@@ -8,9 +8,12 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Compliance;
 using Core.Application.Common;
 using NSubstitute;
 using Xunit;
+using CoreSubjectType = Core.Application.Abstractions.Compliance.SubjectType;
+using SubjectType = Compliance.Domain.Enums.SubjectType;
 
 namespace Compliance.Application.Tests;
 
@@ -23,8 +26,10 @@ public sealed class SubmitDsrCommandHandlerTests
     private readonly IComplianceUnitOfWork _uow = Substitute.For<IComplianceUnitOfWork>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
+    private readonly IDsrSubjectOwnershipVerifier _ownershipVerifier =
+        Substitute.For<IDsrSubjectOwnershipVerifier>();
 
-    private SubmitDsrCommandHandler CreateHandler()
+    private SubmitDsrCommandHandler CreateHandler(Guid? homeTenantId = null)
     {
         _featureChecker
             .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -32,8 +37,22 @@ public sealed class SubmitDsrCommandHandlerTests
         _featureChecker
             .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
+        _ownershipVerifier
+            .VerifySubjectAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<CoreSubjectType>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new DsrSubjectOwnershipResult(true, homeTenantId, false));
 
-        return new SubmitDsrCommandHandler(_dsrRepo, _regulationRepo, _uow, _enc, _featureChecker);
+        return new SubmitDsrCommandHandler(
+            _dsrRepo,
+            _regulationRepo,
+            _uow,
+            _enc,
+            _featureChecker,
+            _ownershipVerifier
+        );
     }
 
     [Fact]
@@ -58,7 +77,7 @@ public sealed class SubmitDsrCommandHandlerTests
 
         _enc.Encrypt(Arg.Any<Guid>()).Returns("encrypted-dsr-id");
 
-        var handler = CreateHandler();
+        var handler = CreateHandler(tenantId);
         var command = new SubmitDsrCommand(
             TenantId: tenantId,
             SubjectType: SubjectType.User,
@@ -94,7 +113,7 @@ public sealed class SubmitDsrCommandHandlerTests
             .GetByCodeAsync(regulationCode, Arg.Any<CancellationToken>())
             .Returns((RegulationProfile?)null);
 
-        var handler = CreateHandler();
+        var handler = CreateHandler(tenantId);
         var command = new SubmitDsrCommand(
             TenantId: tenantId,
             SubjectType: SubjectType.User,

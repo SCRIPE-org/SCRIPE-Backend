@@ -8,6 +8,7 @@ using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 
 namespace Identity.Application.Commands.Auth;
@@ -34,6 +35,15 @@ public sealed partial class Verify2FACommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ITwoFactorPendingTicketService _pendingTickets;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IEmailSender? _emailSender;
+    private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
+    private readonly IExternalAuthHandoffStore? _handoffStore;
+    private readonly IExternalRedirectUriValidator? _redirectUriValidator;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Verify2FACommandHandler"/> class.
@@ -53,7 +63,16 @@ public sealed partial class Verify2FACommandHandler
         IMapper mapper,
         IIdEncryptionService idEncryption,
         ISubscriptionStatusProvider subscriptionStatusProvider,
-        ITwoFactorPendingTicketService pendingTickets
+        ITwoFactorPendingTicketService pendingTickets,
+        ISessionIssuerService? sessionIssuerService = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        IEmailSender? emailSender = null,
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null,
+        IExternalAuthHandoffStore? handoffStore = null,
+        IExternalRedirectUriValidator? redirectUriValidator = null,
+        ITenantDomainRepository? tenantDomainRepository = null,
+        IOptions<CentralFederationOptions>? federationOptions = null
     )
     {
         _adminRepository = adminRepository;
@@ -71,6 +90,15 @@ public sealed partial class Verify2FACommandHandler
         _idEncryption = idEncryption;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _pendingTickets = pendingTickets;
+        _sessionIssuerService = sessionIssuerService;
+        _securityPolicyService = securityPolicyService;
+        _emailSender = emailSender;
+        _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
+        _handoffStore = handoffStore;
+        _redirectUriValidator = redirectUriValidator;
+        _tenantDomainRepository = tenantDomainRepository;
+        _federationOptions = federationOptions;
     }
 
     /// <summary>
@@ -81,6 +109,20 @@ public sealed partial class Verify2FACommandHandler
         CancellationToken ct
     )
     {
+        if (
+            string.IsNullOrWhiteSpace(request.TwoFactorPendingToken)
+            && (
+                !string.IsNullOrWhiteSpace(request.ReturnOrigin)
+                || !string.IsNullOrWhiteSpace(request.ReturnPath)
+            )
+        )
+        {
+            return Error.Forbidden(
+                "HANDOFF_REQUIRES_PENDING_TICKET",
+                "Cross-origin post-MFA handoff requires a pending external authentication ticket."
+            );
+        }
+
         var resolved = await ResolveAdminForVerificationAsync(request, ct);
         if (resolved.Failure is not null)
             return resolved.Failure;
@@ -89,20 +131,45 @@ public sealed partial class Verify2FACommandHandler
         if (admin is null)
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
 
-        var eligibilityError = ValidateAdminEligibility(admin);
+        await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
+            "admin",
+            admin.Id,
+            _distributedLock,
+            ct
+        );
+        var freshAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(admin.Id, ct);
+        if (freshAdmin is not null && !ReferenceEquals(freshAdmin, admin))
+        {
+            admin.IsTwoFactorEnabled = freshAdmin.IsTwoFactorEnabled;
+            admin.TwoFactorSecret = freshAdmin.TwoFactorSecret;
+            admin.BackupCodesJson = freshAdmin.BackupCodesJson;
+            admin.LastTwoFactorCodeUsed = freshAdmin.LastTwoFactorCodeUsed;
+            admin.LastTwoFactorCodeUsedAt = freshAdmin.LastTwoFactorCodeUsedAt;
+            admin.FailedLoginAttempts = freshAdmin.FailedLoginAttempts;
+            admin.LockoutEnd = freshAdmin.LockoutEnd;
+        }
+
+        var eligibilityError = await ValidateAdminEligibilityAsync(admin, ct);
         if (eligibilityError is not null)
             return eligibilityError;
+
+        var handoffOriginResult = await ValidateHandoffOriginAsync(
+            request,
+            resolved.IsPendingPath,
+            resolved.Ticket,
+            admin,
+            ct
+        );
+        if (handoffOriginResult.IsFailure)
+            return handoffOriginResult.Error;
+        var handoffOrigin = handoffOriginResult.Value;
 
         if (
             !resolved.IsPendingPath
             && !_passwordHasher.Verify(request.Password!, admin.PasswordHash)
         )
         {
-            admin.RecordFailedAttempt(
-                _securityOptions.MaxFailedAttempts,
-                _securityOptions.LockoutMinutes
-            );
-            await _unitOfWork.SaveChangesAsync(ct);
+            await RecordFailed2FAAttemptAsync(admin, "Invalid password during 2FA", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
@@ -127,81 +194,66 @@ public sealed partial class Verify2FACommandHandler
         var staySignedIn = resolved.IsPendingPath
             ? resolved.Ticket!.StaySignedIn
             : request.StaySignedIn;
+        var isExternalSsoFlow =
+            resolved.IsPendingPath
+            && Identity.Application.Services.PostMfaHandoffHelper.IsFederatedSsoSource(
+                resolved.Ticket?.Source
+            );
 
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles is null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
-
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-        _permissionCache.PrimeCache(
-            admin.Id,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
-        );
-
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
-            admin.MustChangePassword
-        );
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-        var now = DateTime.UtcNow;
-
-        await _refreshTokenRepository.AddAsync(
-            new RefreshToken
-            {
-                Id = Guid.NewGuid(),
-                AdminId = admin.Id,
-                Token = refreshTokenValue,
-                CreatedAt = now,
-                ExpiresAt = staySignedIn ? now.AddDays(7) : now.AddHours(24),
-                StaySignedIn = staySignedIn,
-            },
-            ct
-        );
-
-        admin.LastLoginAt = now;
-        admin.ResetFailedAttempts();
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
-
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
-            adminWithRoles
-        );
-
-        string? subscriptionStatus = null;
-        string? gracePhase = null;
-        string? editionName = null;
-        if (admin.TenantId.HasValue)
+        if (_sessionIssuerService is not null)
         {
-            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value,
+            var session = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    StaySignedIn: staySignedIn,
+                    EnforceMfaChallenge: false,
+                    TrustIdpMfa: true,
+                    MfaSatisfied: true,
+                    CheckPasswordExpiry: true,
+                    EnforceConcurrentSessionLimit: true,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true
+                ),
                 ct
             );
-            if (subInfo is not null)
-            {
-                subscriptionStatus = subInfo.Status;
-                gracePhase = subInfo.GracePhase;
-                editionName = subInfo.EditionName;
-            }
+            if (session.IsFailure)
+                return session.Error;
+
+            await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
+            var issued = session.Value.Tokens;
+            var issuedResult = new Verify2FAResult(
+                AccessToken: issued.AccessToken,
+                RefreshToken: issued.RefreshToken,
+                ExpiresAt: issued.ExpiresAt,
+                UserProfile: issued.UserProfile,
+                MustChangePassword: issued.MustChangePassword,
+                SubscriptionStatus: issued.SubscriptionStatus,
+                GracePhase: issued.GracePhase,
+                EditionName: issued.EditionName,
+                StaySignedIn: issued.StaySignedIn,
+                RequireMfaEnrollment: issued.RequireMfaEnrollment,
+                IsExternalSsoFlow: isExternalSsoFlow
+            );
+            return await FinalizeVerify2FAResultAsync(
+                issuedResult,
+                admin,
+                resolved.Ticket,
+                handoffOrigin,
+                ct
+            );
         }
 
-        return new Verify2FAResult(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: now.AddHours(1),
-            UserProfile: userProfile,
-            MustChangePassword: admin.MustChangePassword,
-            SubscriptionStatus: subscriptionStatus,
-            GracePhase: gracePhase,
-            EditionName: editionName,
-            StaySignedIn: staySignedIn
+        var fallbackResult = await IssueFallbackAdmin2FASessionAsync(
+            admin,
+            staySignedIn,
+            resolved.Ticket,
+            handoffOrigin,
+            ct
         );
+        return fallbackResult.IsSuccess && isExternalSsoFlow
+            ? Result<Verify2FAResult>.Success(
+                fallbackResult.Value with { IsExternalSsoFlow = true }
+            )
+            : fallbackResult;
     }
 }

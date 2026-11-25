@@ -56,6 +56,12 @@ public sealed class UpdateTenantSettingsCommandValidator
         RuleFor(v => v.PasswordMinLength)
             .InclusiveBetween(8, 128)
             .When(v => v.PasswordMinLength.HasValue);
+        RuleFor(v => v.PasswordHistoryCount)
+            .InclusiveBetween(0, 24)
+            .When(v => v.PasswordHistoryCount.HasValue);
+        RuleFor(v => v.PasswordExpiryDays)
+            .InclusiveBetween(0, 3650)
+            .When(v => v.PasswordExpiryDays.HasValue);
         RuleFor(v => v.LoginLockoutThreshold)
             .InclusiveBetween(3, 20)
             .When(v => v.LoginLockoutThreshold.HasValue);

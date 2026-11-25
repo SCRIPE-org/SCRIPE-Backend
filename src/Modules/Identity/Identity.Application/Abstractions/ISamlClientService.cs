@@ -58,4 +58,28 @@ public interface ISamlClientService
         HttpRequest request,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Creates a SAML login AuthnRequest while persisting initiation metadata (<c>returnOrigin</c>,
+    /// sanitized <c>returnPath</c>, target tenant, and <c>staySignedIn</c>) inside the state ticket.
+    /// </summary>
+    Task<Result<string>> CreateLoginRequestUrlWithContextAsync(
+        Guid providerId,
+        string? redirectUri = null,
+        ExternalLoginInitiationContext? context = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Creates a SAML link AuthnRequest while persisting initiation metadata (<c>returnOrigin</c>,
+    /// sanitized <c>returnPath</c>) inside the server-side state ticket.
+    /// </summary>
+    Task<Result<string>> CreateLinkRequestUrlWithContextAsync(
+        Guid providerId,
+        Guid linkAdminId,
+        Guid? linkTenantId,
+        string? redirectUri = null,
+        ExternalLoginInitiationContext? context = null,
+        CancellationToken ct = default
+    );
 }

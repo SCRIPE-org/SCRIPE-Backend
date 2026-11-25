@@ -75,5 +75,8 @@ public record TenantBasicInfo(
     string? SecondaryColor = null,
     string? CompanyName = null,
     bool IsInternal = false,
-    string? CountryCode = null
+    string? CountryCode = null,
+    bool IsActive = true,
+    bool IsSuspended = false,
+    bool IsDeleted = false
 );

@@ -66,6 +66,14 @@ public class CurrentUserService : ICurrentUser
         string.Equals(User?.FindFirst("mcp")?.Value, "true", StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc />
+    public bool RequireMfaEnrollment =>
+        string.Equals(
+            User?.FindFirst("mfa_enroll")?.Value,
+            "true",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+    /// <inheritdoc />
     public string? PatScopeKey
     {
         get
@@ -388,7 +396,22 @@ public class CurrentUserService : ICurrentUser
                 return [];
 
             if (IsPersonalAccessToken)
-                return _cachedPermissions ??= GetPatScopes();
+            {
+                var patScopes = _cachedPermissions ??= GetPatScopes();
+                if (IsMembershipContext)
+                {
+                    return
+                        _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                            TenantContextRequestItemKeys.EffectivePermissions,
+                            out var membershipPermsObj
+                        ) == true
+                        && membershipPermsObj is HashSet<string> membershipPermissions
+                        ? patScopes.Where(membershipPermissions.Contains).ToArray()
+                        : [];
+                }
+
+                return patScopes;
+            }
 
             if (
                 _httpContextAccessor.HttpContext?.Items.TryGetValue(
@@ -429,7 +452,24 @@ public class CurrentUserService : ICurrentUser
             return false;
 
         if (IsPersonalAccessToken)
-            return (_cachedPermissions ??= GetPatScopes()).Contains(permission);
+        {
+            var patHasScope = (_cachedPermissions ??= GetPatScopes()).Contains(permission);
+            if (!patHasScope)
+                return false;
+
+            if (IsMembershipContext)
+            {
+                return
+                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectivePermissions,
+                        out var membershipPermsObj
+                    ) == true
+                    && membershipPermsObj is HashSet<string> membershipPermissions
+                    && membershipPermissions.Contains(permission);
+            }
+
+            return true;
+        }
 
         if (
             _httpContextAccessor.HttpContext?.Items.TryGetValue(
@@ -453,7 +493,24 @@ public class CurrentUserService : ICurrentUser
         if (!Id.HasValue)
             return false;
         if (IsPersonalAccessToken)
-            return (_cachedPermissions ??= GetPatScopes()).Contains(permission);
+        {
+            var patHasScope = (_cachedPermissions ??= GetPatScopes()).Contains(permission);
+            if (!patHasScope)
+                return false;
+
+            if (IsMembershipContext)
+            {
+                return
+                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectivePermissions,
+                        out var membershipPermsObj
+                    ) == true
+                    && membershipPermsObj is HashSet<string> membershipPermissions
+                    && membershipPermissions.Contains(permission);
+            }
+
+            return true;
+        }
         if (_cachedPermissions != null)
             return _cachedPermissions.Contains(permission);
 
@@ -592,10 +649,37 @@ public class CurrentUserService : ICurrentUser
                 return _cachedRestrictedFields;
             }
 
+            if (
+                _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                    TenantContextRequestItemKeys.ValidatedContextMode,
+                    out var modeObj
+                ) == true
+                && string.Equals(
+                    modeObj as string,
+                    TenantContextRequestItemKeys.MembershipMode,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                if (
+                    _httpContextAccessor.HttpContext.Items.TryGetValue(
+                        TenantContextRequestItemKeys.EffectiveRestrictedFields,
+                        out var effectiveRestrictedObj
+                    )
+                    && effectiveRestrictedObj
+                        is IReadOnlyDictionary<string, List<string>> effectiveRestricted
+                )
+                {
+                    return effectiveRestricted;
+                }
+
+                return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            }
+
             if (!Id.HasValue || Id.Value == Guid.Empty)
-                return new Dictionary<string, List<string>>();
+                return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             if (_isResolvingPermissions)
-                return new Dictionary<string, List<string>>();
+                return new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             _isResolvingPermissions = true;
             try
             {

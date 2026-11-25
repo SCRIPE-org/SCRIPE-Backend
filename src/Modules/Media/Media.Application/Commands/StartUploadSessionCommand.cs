@@ -67,7 +67,8 @@ public sealed partial class StartUploadSessionCommandHandler(
     IEntityTypeRegistry entityTypes,
     IEntityExistenceRegistry existence,
     IIdEncryptionService idEncryption,
-    ILocalizer l
+    ILocalizer l,
+    IPermissionCatalogCache? permissionCatalog = null
 ) : IRequestHandler<StartUploadSessionCommand, Result<StartUploadSessionResult>>
 {
     private const long BytesPerMegabyte = 1024L * 1024L;

@@ -10,5 +10,6 @@ public sealed record VerifyPasskeyAuthenticationRequest(
     string? TenantId,
     string? DeviceInfo,
     object? ClientExtensionResults = null,
-    string? ChallengeToken = null
+    string? ChallengeToken = null,
+    bool StaySignedIn = false
 );

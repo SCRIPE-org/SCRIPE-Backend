@@ -30,10 +30,22 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
-        // Tracked intentionally so login handlers can record FailedLoginAttempts.
+        // Tracked intentionally so login handlers can record FailedLoginAttempts;
+        // bypasses ambient tenant filter during pre-auth lookups while excluding soft-deleted rows.
+        var trimmed = identifier.Trim();
+        var normalized = trimmed.ToLowerInvariant();
         return await AsQueryable()
+            .IgnoreQueryFilters()
             .Include(a => a.Tenant)
-            .FirstOrDefaultAsync(a => a.Username == identifier || a.Email == identifier, ct);
+            .FirstOrDefaultAsync(
+                a =>
+                    !a.IsDeleted
+                    && (
+                        a.Username.ToLower() == normalized
+                        || a.Email.ToLower() == normalized
+                    ),
+                ct
+            );
     }
 
     /// <summary>
@@ -46,6 +58,7 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
     )
     {
         // Bypasses global filter during unauthenticated login and applies explicit domain isolation.
+        var normalized = identifier.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
             .Include(a => a.Tenant)
@@ -56,7 +69,10 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             : query.Where(a => a.TenantId == null);
 
         return await query
-            .Where(a => a.Username == identifier || a.Email == identifier)
+            .Where(a =>
+                a.Username.ToLower() == normalized
+                || a.Email.ToLower() == normalized
+            )
             .FirstOrDefaultAsync(ct);
     }
 
@@ -71,10 +87,11 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
         CancellationToken ct = default
     )
     {
+        var normalized = email.Trim().ToLowerInvariant();
         var query = AsQueryable()
             .IgnoreQueryFilters()
             .Include(a => a.Tenant)
-            .Where(a => !a.IsDeleted && a.Email == email);
+            .Where(a => !a.IsDeleted && a.Email.ToLower() == normalized);
 
         query = tenantId.HasValue
             ? query.Where(a => a.TenantId == tenantId.Value)

@@ -343,9 +343,14 @@ public class PluginApiKeyRepository(PluginsDbContext context)
         Guid installationId,
         CancellationToken cancellationToken = default
     ) =>
-        await AsNoTracking()
+        await context
+            .PluginApiKeys.Include(x => x.PluginInstallation)
             .FirstOrDefaultAsync(
-                x => x.KeyHash == keyHash && x.PluginInstallationId == installationId && x.IsActive,
+                x =>
+                    x.KeyHash == keyHash
+                    && x.PluginInstallationId == installationId
+                    && x.IsActive
+                    && !x.IsDeleted,
                 cancellationToken
             );
 

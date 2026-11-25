@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v1/payment-gateways")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("payment_gateways")]
 [Authorize]
 [AdminOnly]
 [PermissionRequired("payment_gateways.manage")]
@@ -100,7 +101,7 @@ public class PaymentGatewaySettingsController : ControllerBase
     /// Calls the actual gateway API using the configured credentials —
     /// returns a real success/failure based on credential validity.
     /// </summary>
-    [HttpPost("{gateway}/test-connection")]
+    [HttpPost("{gateway}/test-connection"), EnableRateLimiting("export-heavy")]
     public async Task<IActionResult> TestConnection(string gateway, CancellationToken ct)
     {
         if (!Enum.TryParse<PaymentGatewayType>(gateway, true, out var gatewayType))
@@ -121,16 +122,7 @@ public class PaymentGatewaySettingsController : ControllerBase
             var isConnected = await gatewayImpl.VerifyConnectionAsync(ct);
 
             if (isConnected)
-            {
-                return Ok(
-                    new
-                    {
-                        success = true,
-                        gateway,
-                        message = $"Successfully connected to {gateway} API. Credentials are valid.",
-                    }
-                );
-            }
+                return Ok(new { success = true, gateway, message = $"Successfully connected to {gateway} API. Credentials are valid." });
 
             return StatusCode(
                 StatusCodes.Status502BadGateway,
@@ -141,31 +133,32 @@ public class PaymentGatewaySettingsController : ControllerBase
                 )
             );
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException)
         {
-            // Gateway is not configured or missing credentials
-            return this.BadRequestError(ex.Message, "GATEWAY_NOT_CONFIGURED");
+            return this.BadRequestError(
+                $"Gateway '{gateway}' is not configured or is missing required credentials.",
+                "GATEWAY_NOT_CONFIGURED"
+            );
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            // Network or API error
             return StatusCode(
                 StatusCodes.Status502BadGateway,
                 new ErrorResponse(
                     StatusCodes.Status502BadGateway,
                     "GATEWAY_NETWORK_ERROR",
-                    $"Network error while contacting {gateway} API: {ex.Message}"
+                    $"Network error while contacting {gateway} API."
                 )
             );
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
                 new ErrorResponse(
                     StatusCodes.Status500InternalServerError,
                     ErrorCodes.InternalError,
-                    $"Unexpected error testing {gateway} connection: {ex.Message}"
+                    $"Unexpected error testing {gateway} connection."
                 )
             );
         }

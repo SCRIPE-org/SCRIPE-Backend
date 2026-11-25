@@ -21,6 +21,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/identity-providers")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[API.Filters.Resource("identity_providers")]
 [EnableRateLimiting("per-user")]
 public sealed class IdentityProvidersController : ControllerBase
 {

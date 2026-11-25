@@ -3,6 +3,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Application.Localization;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
@@ -38,8 +39,9 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("subscriptions")]
 [Authorize]
-[AdminOnly]
+[PlatformAdminOnly]
 [EnableRateLimiting("per-user")]
 public class SubscriptionsController : ControllerBase
 {
@@ -295,6 +297,7 @@ public class SubscriptionsController : ControllerBase
 
     /// <summary>Preview the impact of changing to a different edition — shows which resources would overflow.</summary>
     [HttpGet("tenants/{tenantId}/subscription/downgrade-impact")]
+    [API.Filters.Resource("editions")]
     [PermissionRequired("editions.view")]
     [ProducesResponseType(typeof(DowngradeImpactReport), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -387,6 +390,7 @@ public class SubscriptionsController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 
@@ -461,6 +465,7 @@ public class SubscriptionsController : ControllerBase
         if (result.IsFailure)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 }

@@ -14,5 +14,7 @@ public sealed record CreateCurrentTenantRoleRequest(
     [MaxLength(500)] string? DescriptionAr,
     int Priority = 0,
     [MaxLength(128)] string? DefaultLandingTarget = null,
-    bool IsLandingEnforced = false
+    bool IsLandingEnforced = false,
+    IReadOnlyList<string>? PermissionIds = null,
+    IReadOnlyList<PermissionAssignment>? Permissions = null
 );

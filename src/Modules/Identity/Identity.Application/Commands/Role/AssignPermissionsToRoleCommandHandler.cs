@@ -120,37 +120,23 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
             return Result.Failure<bool>(guardianResult.Error);
         }
 
-        if (
-            !_currentUser.IsSystemProtectedAdmin
-            && _adminRepository != null
-            && _currentUser.Id.HasValue
-        )
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
-            var now = DateTime.UtcNow;
-            var caller = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-            if (caller != null)
+            var callerBestPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                _currentUser,
+                _adminRepository,
+                _roleRepository,
+                ct
+            );
+            if (callerBestPriority.HasValue && role.Priority <= callerBestPriority.Value)
             {
-                var callerBestPriority = caller
-                    .AdminRoles.Where(ar =>
-                        ar.IsActive
-                        && !ar.IsDeleted
-                        && (!ar.ExpiresAt.HasValue || ar.ExpiresAt > now)
-                        && ar.Role != null
-                        && !ar.Role.IsDeleted
-                    )
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-                if (role.Priority <= callerBestPriority)
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.RoleInsufficientPriority,
-                        _l[
-                            "role.insufficientPriority",
-                            new { priority = role.Priority, minPriority = callerBestPriority }
-                        ]
-                    );
-                }
+                return Error.Forbidden(
+                    ErrorCodes.RoleInsufficientPriority,
+                    _l[
+                        "role.insufficientPriority",
+                        new { priority = role.Priority, minPriority = callerBestPriority.Value }
+                    ]
+                );
             }
         }
 
@@ -202,51 +188,63 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
 
         await AuditStaleWorkspaceEntryPoliciesAsync(role, newPermissionCodes, ct);
 
-        // 3. Fetch existing permissions for Audit (AsNoTracking - purely for diffing)
-        var oldPermissionIds = (await _rolePermissionRepository.GetByRoleIdAsync(role.Id, ct))
-            .Select(rp => rp.PermissionId)
-            .ToList();
-
-        // 4. "Nuke and Pave" Strategy using Direct DB Operations
-        // This avoids Concurrency/GlobalFilter issues entirely.
-
-        // Step 4a: Hard Delete ALL permissions for this role (ignoring filters)
-        await _roleRepository.RemoveAllPermissionsDirectAsync(role.Id, ct);
-
-        // Step 4b: Prepare new RolePermission entities
-        var newRolePermissions = new List<RolePermission>();
-        foreach (var (permId, scope, restrictions) in validAssignments)
-        {
-            newRolePermissions.Add(
-                new RolePermission
-                {
-                    Id = Guid.NewGuid(),
-                    RoleId = role.Id,
-                    PermissionId = permId,
-                    ScopeOverride = scope,
-                    RestrictedFieldsJson =
-                        restrictions != null
-                            ? System.Text.Json.JsonSerializer.Serialize(restrictions)
-                            : null,
-                }
+        // 3. Snapshot existing permissions BEFORE transactional deletion (AsNoTracking - for diffing & audit)
+        var existingPermissions = await _rolePermissionRepository.GetByRoleIdAsync(role.Id, ct);
+        var existingSnapshotByPermId = existingPermissions
+            .Where(rp => !rp.IsDeleted && rp.IsActive)
+            .GroupBy(rp => rp.PermissionId)
+            .ToDictionary(
+                g => g.Key,
+                g => (
+                    Scope: string.IsNullOrWhiteSpace(g.First().ScopeOverride)
+                        ? null
+                        : g.First().ScopeOverride!.Trim(),
+                    RestrictionsJson: RolePermissionAssignmentValidator.NormalizeSerializedRestrictions(
+                        g.First().RestrictedFieldsJson
+                    )
+                )
             );
-        }
+        var oldPermissionIds = existingSnapshotByPermId.Keys.ToList();
 
-        // Step 4c: Bulk Insert directly to DbSet
-        if (newRolePermissions.Count > 0)
-        {
-            await _roleRepository.AddPermissionsDirectAsync(newRolePermissions, ct);
-        }
+        // 4. Transactional replacement ("Nuke and Pave") — failure rolls back cleanly on DB
+        var newRolePermissions = RolePermissionAssignmentValidator.BuildRolePermissionEntities(
+            role.Id,
+            validAssignments
+        );
 
-        // We don't need _unitOfWork.SaveChangesAsync() here because AddPermissionsDirectAsync does it internally.
-        // However, if we were in a transaction, we'd commit here. The repo method calls SaveChangesAsync.
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<bool>>(
+            async cancellationToken =>
+            {
+                await _roleRepository.RemoveAllPermissionsDirectAsync(role.Id, cancellationToken);
+                if (newRolePermissions.Count > 0)
+                {
+                    await _roleRepository.AddPermissionsDirectAsync(
+                        newRolePermissions,
+                        cancellationToken
+                    );
+                }
 
-        // Audit log
+                return true;
+            },
+            ct
+        );
+        if (txResult.IsFailure)
+            return txResult;
+
+        // Audit log (additions, removals, AND scope/FLS modifications on retained permissions)
         var newActiveIds = validAssignments.Select(x => x.PermissionId).ToList();
         var addedPermissions = newActiveIds.Except(oldPermissionIds).ToList();
         var removedPermissions = oldPermissionIds.Except(newActiveIds).ToList();
+        var modifiedPermissions = RolePermissionAssignmentValidator.FindModifiedPermissionIds(
+            existingSnapshotByPermId,
+            newRolePermissions
+        );
 
-        if (addedPermissions.Count > 0 || removedPermissions.Count > 0)
+        if (
+            addedPermissions.Count > 0
+            || removedPermissions.Count > 0
+            || modifiedPermissions.Count > 0
+        )
         {
             await _roleAuditService.LogPermissionsChangeAsync(
                 new RolePermissionsAuditEvent(
@@ -254,10 +252,20 @@ public sealed partial class AssignPermissionsToRoleCommandHandler
                     AddedPermissionIds: addedPermissions,
                     RemovedPermissionIds: removedPermissions,
                     ModifiedBy: _currentUser.Id,
-                    OccurredAt: DateTime.UtcNow
+                    OccurredAt: DateTime.UtcNow,
+                    ModifiedPermissionIds: modifiedPermissions
                 ),
                 ct
             );
+
+            if (modifiedPermissions.Count > 0 && _auditService is not null)
+            {
+                await _auditService.LogSecurityEventAsync(
+                    "role.permissions_scope_or_fls_modified",
+                    $"Role={role.Code};RoleId={role.Id};ModifiedPermissions={modifiedPermissions.Count}",
+                    ct
+                );
+            }
         }
 
         // Invalidate permission cache for all admins with this role

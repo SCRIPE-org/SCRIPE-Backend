@@ -71,10 +71,13 @@ public sealed class VerifySignupOtpCommandHandler
             );
         }
 
-        var secret = _configuration["Jwt:Secret"];
+        var secret = _configuration["SignupSecurity:HmacKey"] ?? _configuration["Jwt:Secret"];
         if (string.IsNullOrEmpty(secret))
         {
-            return Error.Problem("jwt_not_configured", "Jwt:Secret not configured");
+            return Error.Problem(
+                "signup_hmac_not_configured",
+                "SignupSecurity:HmacKey or Jwt:Secret not configured"
+            );
         }
 
         // Generate a signed verification token proving email ownership

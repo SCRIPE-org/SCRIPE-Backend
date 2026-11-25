@@ -1,4 +1,5 @@
 using System.Security;
+using System.Text.RegularExpressions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Settings;
 using Microsoft.Extensions.Hosting;
@@ -11,7 +12,7 @@ namespace Core.Infrastructure.Storage;
 /// Local filesystem blob storage provider.
 /// Files are stored under {ContentRoot}/{BasePath}/{container}/{relativePath}.
 /// </summary>
-public sealed class LocalBlobStorage : IBlobStorage
+public sealed partial class LocalBlobStorage : IBlobStorage
 {
     private readonly BlobStorageSettings _settings;
     private readonly string _rootPath;
@@ -115,7 +116,7 @@ public sealed class LocalBlobStorage : IBlobStorage
     )
     {
         var resolvedContainer = ResolveContainer(container);
-        var containerDir = Path.Combine(_rootPath, resolvedContainer);
+        var containerDir = SafeResolvePath(_rootPath, resolvedContainer);
         var (physicalSubPath, urlRelativePath) = NormalizeRelativePath(fileName);
         var filePath = SafeResolvePath(containerDir, physicalSubPath);
         return (resolvedContainer, filePath, urlRelativePath);
@@ -172,8 +173,7 @@ public sealed class LocalBlobStorage : IBlobStorage
     }
 
     /// <summary>
-    /// Validates that the resolved file path stays within the allowed directory.
-    /// Prevents path traversal attacks (e.g., "../../etc/passwd").
+    /// Validates that the resolved file or container path stays strictly within the base directory.
     /// </summary>
     private static string SafeResolvePath(string baseDir, string relativeSubPath)
     {
@@ -182,14 +182,35 @@ public sealed class LocalBlobStorage : IBlobStorage
 
         if (!fullPath.StartsWith(normalizedBase, StringComparison.OrdinalIgnoreCase))
             throw new SecurityException(
-                $"Path traversal detected. File name '{relativeSubPath}' resolves outside the allowed directory."
+                $"Path traversal detected. Path '{relativeSubPath}' resolves outside the allowed directory."
             );
 
         return fullPath;
     }
 
-    private string ResolveContainer(string container) =>
-        string.IsNullOrEmpty(_settings.ContainerPrefix)
+    private string ResolveContainer(string container)
+    {
+        if (string.IsNullOrWhiteSpace(container) || !SafeContainerNameRegex().IsMatch(container))
+        {
+            throw new SecurityException(
+                $"Invalid or unsafe blob container name: '{container}'."
+            );
+        }
+
+        var prefixed = string.IsNullOrEmpty(_settings.ContainerPrefix)
             ? container
             : $"{_settings.ContainerPrefix}{container}";
+
+        if (!SafeContainerNameRegex().IsMatch(prefixed))
+        {
+            throw new SecurityException(
+                $"Invalid or unsafe prefixed blob container name: '{prefixed}'."
+            );
+        }
+
+        return prefixed;
+    }
+
+    [GeneratedRegex(@"^[a-zA-Z0-9][a-zA-Z0-9_-]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex SafeContainerNameRegex();
 }

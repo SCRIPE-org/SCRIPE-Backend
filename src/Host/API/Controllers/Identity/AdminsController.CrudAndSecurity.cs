@@ -3,6 +3,7 @@ using Core.Application.Authorization;
 using global::Identity.Application.Commands.Admin;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Admin;
+using global::Identity.Application.DTOs.Auth;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -110,7 +111,10 @@ public sealed partial class AdminsController
             request.Email,
             request.Notes,
             request.IsActive
-        );
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
 
         var result = await _mediator.Send(command);
 
@@ -149,10 +153,12 @@ public sealed partial class AdminsController
     }
 
     /// <summary>
-    /// Change admin's own password
+    /// Change admin's own password and rotate the active session tokens in-place.
     /// </summary>
     [HttpPost("{id}/change-password")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ChangePassword(
@@ -160,20 +166,25 @@ public sealed partial class AdminsController
         [FromBody] ChangePasswordRequest request
     )
     {
+        var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+        var refreshToken = !string.IsNullOrWhiteSpace(request.RefreshToken)
+            ? request.RefreshToken
+            : Request?.Headers["X-Refresh-Token"].FirstOrDefault()
+                ?? Request?.Cookies[refreshCookieName]
+                ?? Request?.Cookies["scr_refresh_token"];
+
         var command = new ChangeAdminPasswordCommand(
             id,
             request.CurrentPassword,
             request.NewPassword,
-            request.TwoFactorCode
+            request.TwoFactorCode,
+            refreshToken,
+            Request?.Headers.UserAgent.ToString(),
+            HttpContext?.Connection.RemoteIpAddress?.ToString()
         );
         var result = await _mediator.Send(command);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>

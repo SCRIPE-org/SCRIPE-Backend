@@ -12,7 +12,9 @@ public sealed record AdminResetPasswordWithOtpCommand(
     string Email,
     string Code,
     string NewPassword,
-    string[]? TenantIds = null
+    string[]? TenantIds = null,
+    string? Method = null,
+    string? ResetGrantToken = null
 ) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>

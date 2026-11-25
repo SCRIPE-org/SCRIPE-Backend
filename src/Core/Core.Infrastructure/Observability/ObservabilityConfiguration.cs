@@ -124,7 +124,8 @@ public static class ObservabilityConfiguration
                         .AddEntityFrameworkCoreInstrumentation(opts =>
                         {
                             opts.SetDbStatementForText = true;
-                        });
+                        })
+                        .AddProcessor<SpanUrlQueryRedactionProcessor>();
 
                     ConfigureTraceExporter(tracing, options);
                 });

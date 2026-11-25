@@ -6,6 +6,7 @@ using Core.Application.Localization;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
@@ -31,6 +32,7 @@ public sealed class BiometricSudoVerifyHandler
     private readonly ILogger<BiometricSudoVerifyHandler> _logger;
     private readonly IMemoryCache? _cache;
     private readonly IDistributedCache? _distributedCache;
+    private readonly ILocalizer? _l;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BiometricSudoVerifyHandler"/> class.
@@ -45,7 +47,8 @@ public sealed class BiometricSudoVerifyHandler
         IAuditService auditService,
         ILogger<BiometricSudoVerifyHandler> logger,
         IMemoryCache? cache = null,
-        IDistributedCache? distributedCache = null
+        IDistributedCache? distributedCache = null,
+        ILocalizer? localizer = null
     )
     {
         _currentUser = currentUser;
@@ -58,6 +61,7 @@ public sealed class BiometricSudoVerifyHandler
         _logger = logger;
         _cache = cache;
         _distributedCache = distributedCache;
+        _l = localizer;
     }
 
     /// <summary>
@@ -70,7 +74,13 @@ public sealed class BiometricSudoVerifyHandler
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
-            return Error.Unauthorized(ErrorCodes.Unauthorized, "Authentication required");
+            return Error.Unauthorized(ErrorCodes.Unauthorized, L("auth.notAuthenticated", "Authentication required"));
+
+        if (!_currentUser.IsAdmin)
+            return Error.Forbidden(ErrorCodes.Forbidden, L("sudo.biometricAdminAuthRequired", "Administrator authentication is required for biometric Sudo verification."));
+
+        if (_currentUser.IsImpersonating)
+            return Error.Forbidden(ErrorCodes.ImpersonationWriteForbidden, L("sudo.biometricImpersonationForbidden", "Biometric Sudo verification is forbidden while impersonating another administrator."));
 
         var lockoutResult = await _sudoService.EnsureNotLockedOutAsync(adminId.Value, ct);
         if (lockoutResult.IsFailure)
@@ -89,12 +99,7 @@ public sealed class BiometricSudoVerifyHandler
         );
 
         if (consumedChallenge is null)
-        {
-            return Error.Unauthorized(
-                ErrorCodes.InvalidCredentials,
-                "No valid Sudo passkey challenge found. Please restart verification."
-            );
-        }
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, L("sudo.passkeyChallengeInvalid", "No valid Sudo passkey challenge found. Please restart verification."));
 
         if (
             !string.IsNullOrWhiteSpace(consumedChallenge.ChallengeToken)
@@ -105,19 +110,11 @@ public sealed class BiometricSudoVerifyHandler
             )
         )
         {
-            return Error.Unauthorized(
-                ErrorCodes.InvalidCredentials,
-                "Challenge token verification failed. Please restart verification."
-            );
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, L("sudo.challengeTokenMismatch", "Challenge token verification failed. Please restart verification."));
         }
 
         if (string.IsNullOrWhiteSpace(consumedChallenge.OptionsJson))
-        {
-            return Error.Unauthorized(
-                ErrorCodes.InvalidCredentials,
-                "No valid Sudo passkey challenge found. Please restart verification."
-            );
-        }
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, L("sudo.passkeyChallengeInvalid", "No valid Sudo passkey challenge found. Please restart verification."));
 
         var passkey = await FindOwnedPasskeyAsync(request.CredentialIdBase64, ct);
         if (passkey is null || passkey.IsDeleted || passkey.AdminId != adminId.Value)
@@ -137,12 +134,7 @@ public sealed class BiometricSudoVerifyHandler
         var credentialIdBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.CredentialId);
         var publicKeyBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.PublicKey);
         if (credentialIdBytes.Length == 0 || publicKeyBytes.Length == 0)
-        {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                "Invalid passkey credential format in storage."
-            );
-        }
+            return Error.Validation(ErrorCodes.ValidationFailed, L("passkey.invalidStoredCredential", "Invalid passkey credential format in storage."));
 
         uint newSignCount;
         bool isBackedUp;
@@ -210,7 +202,7 @@ public sealed class BiometricSudoVerifyHandler
             );
             return Error.Unauthorized(
                 "Identity.SessionContextMissing",
-                "Current authentication session lacks a valid 'sid' or 'jti' claim required to bind a Sudo ticket."
+                L("sudo.sessionContextMissing", "Current authentication session lacks a valid 'sid' or 'jti' claim required to bind a Sudo ticket.")
             );
         }
 
@@ -269,4 +261,6 @@ public sealed class BiometricSudoVerifyHandler
 
         return await _passkeyRepository.GetByCredentialIdAsync(credentialIdInput.Trim(), ct);
     }
+
+    private string L(string key, string fallback) => IdentityLocalizationFallback.Get(_l, key, fallback);
 }

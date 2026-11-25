@@ -81,6 +81,8 @@ public static partial class RoleListMaps
                 .ToList(),
             DefaultLandingTarget = entity.DefaultLandingTarget,
             IsLandingEnforced = entity.IsLandingEnforced,
+            IsTenantSuperAdmin = entity.IsTenantSuperAdmin,
+            IsPermissionLocked = entity.IsPermissionLocked,
         };
     }
 
@@ -127,7 +129,9 @@ public static partial class RoleListMaps
             dto.GroupNamesEn,
             dto.GroupNamesAr,
             dto.DefaultLandingTarget,
-            dto.IsLandingEnforced
+            dto.IsLandingEnforced,
+            dto.IsTenantSuperAdmin,
+            dto.IsPermissionLocked
         );
     }
 }

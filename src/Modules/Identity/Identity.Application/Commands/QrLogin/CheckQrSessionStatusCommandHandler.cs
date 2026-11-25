@@ -46,6 +46,7 @@ public sealed class CheckQrSessionStatusCommandHandler
     private readonly IIdEncryptionService _idEncryptionService;
     private readonly ILocalizer _l;
     private readonly ILogger<CheckQrSessionStatusCommandHandler> _logger;
+    private readonly IAuditService? _auditService;
     private readonly PasswordlessSessionIssuer _sessionIssuer;
 
     /// <summary>
@@ -64,7 +65,9 @@ public sealed class CheckQrSessionStatusCommandHandler
         IMapper mapper,
         ILocalizer localizer,
         ILogger<CheckQrSessionStatusCommandHandler> logger,
-        ISubscriptionStatusProvider? subscriptionStatusProvider = null
+        ISubscriptionStatusProvider? subscriptionStatusProvider = null,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null
     )
     {
         _sessionRepository = sessionRepository;
@@ -72,6 +75,7 @@ public sealed class CheckQrSessionStatusCommandHandler
         _idEncryptionService = idEncryptionService;
         _l = localizer;
         _logger = logger;
+        _auditService = auditService;
         _sessionIssuer = new PasswordlessSessionIssuer(
             adminRepository,
             refreshTokenRepository,
@@ -82,7 +86,8 @@ public sealed class CheckQrSessionStatusCommandHandler
             mapper,
             twoFactorTickets,
             localizer,
-            subscriptionStatusProvider
+            subscriptionStatusProvider,
+            sessionIssuerService
         );
     }
 
@@ -152,7 +157,12 @@ public sealed class CheckQrSessionStatusCommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
+        {
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
+        }
 
         if (session.TenantId != admin.TenantId)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["qrLogin.tenantMismatch"]);
@@ -177,6 +187,24 @@ public sealed class CheckQrSessionStatusCommandHandler
 
         var tokens = issued.Value;
 
+        if (_auditService is not null)
+        {
+            try
+            {
+                await _auditService.LogLoginAttemptAsync(
+                    admin.Username,
+                    true,
+                    true,
+                    "QR login",
+                    CancellationToken.None
+                );
+            }
+            catch
+            {
+                // Non-fatal telemetry: session already minted.
+            }
+        }
+
         _logger.LogInformation("QR session {SessionId} tokens delivered", session.Id);
 
         return new QrSessionStatusResponse(
@@ -191,7 +219,8 @@ public sealed class CheckQrSessionStatusCommandHandler
             SubscriptionStatus: tokens.SubscriptionStatus,
             GracePhase: tokens.GracePhase,
             EditionName: tokens.EditionName,
-            MustChangePassword: tokens.MustChangePassword
+            MustChangePassword: tokens.MustChangePassword,
+            RequireMfaEnrollment: tokens.RequireMfaEnrollment
         );
     }
 

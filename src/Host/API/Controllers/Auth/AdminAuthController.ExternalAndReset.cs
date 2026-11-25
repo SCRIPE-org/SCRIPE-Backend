@@ -3,6 +3,7 @@ using API.Extensions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
+using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Auth;
 using global::Identity.Application.Queries.Auth;
@@ -24,6 +25,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpGet("external-logins")]
     [AdminOnly]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<ExternalLoginItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetExternalLogins(CancellationToken ct = default)
     {
@@ -61,7 +63,9 @@ public sealed partial class AdminAuthController
             new InitiateAdminExternalLoginLinkCommand(
                 request.IdentityProviderId,
                 request.RedirectUri,
-                defaultCallback
+                defaultCallback,
+                request.ReturnOrigin,
+                request.ReturnPath
             ),
             ct
         );
@@ -93,6 +97,7 @@ public sealed partial class AdminAuthController
     /// </summary>
     [HttpDelete("external-logins/{externalLoginId}")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UnlinkExternalAccount(
@@ -116,7 +121,29 @@ public sealed partial class AdminAuthController
     #region Admin Password Reset
 
     /// <summary>
-    /// Request password reset for an Admin account via email OTP.
+    /// Resolve effective password policy rules for pre-authentication admin recovery/setup flows.
+    /// Returns system default policy when tenant hints are absent, invalid, or inactive.
+    /// </summary>
+    [HttpGet("password-policy")]
+    [AllowAnonymous]
+    [EnableRateLimiting("read-api")]
+    [ProducesResponseType(typeof(PasswordPolicyDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPasswordPolicy(
+        [FromQuery] string? tenantId = null,
+        [FromQuery] string? tenantCode = null,
+        CancellationToken ct = default
+    )
+    {
+        var result = await _mediator.Send(
+            new GetPublicPasswordPolicyQuery(tenantId, tenantCode),
+            ct
+        );
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    /// <summary>
+    /// Request password reset via email OTP or magic link.
+    /// Always returns a uniform 202 Accepted response to prevent account or cooldown enumeration.
     /// Targets the Admins table — separate from /auth/user/request-password-reset.
     /// </summary>
     [HttpPost("request-password-reset")]
@@ -139,65 +166,55 @@ public sealed partial class AdminAuthController
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
-        var response = result.Value;
-        if (!response.Sent)
-        {
-            Response.Headers.RetryAfter = response.RetryAfterSeconds?.ToString();
-            return StatusCode(
-                StatusCodes.Status429TooManyRequests,
-                new ErrorResponse(
-                    StatusCodes.Status429TooManyRequests,
-                    ErrorCodes.RateLimitExceeded,
-                    $"Too many requests. Retry after {response.RetryAfterSeconds}s"
-                )
-            );
-        }
-
-        return Accepted(response);
+        return Accepted(new OtpSendResponse(true, null, null));
     }
 
     /// <summary>
-    /// Verify OTP code during admin password reset (step 2 of 3).
-    /// Returns the workspaces associated with the email so the user can pick which one to reset.
-    /// Does NOT consume the OTP — the final reset step does that.
+    /// Verify OTP code or magic-link reset token during admin password reset (step 2 of 3).
+    /// Returns authorized workspaces, strict effective password policy, and a single-use reset grant token.
+    /// Does NOT consume the OTP — the final reset step does that atomically after password validation.
     /// </summary>
     [HttpPost("verify-reset-otp")]
     [AllowAnonymous]
-    [EnableRateLimiting("Login")]
+    [EnableRateLimiting("password-reset")]
     [ProducesResponseType(typeof(AdminVerifyOtpResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyResetOtp([FromBody] AdminVerifyResetOtpRequest request)
     {
-        var command = new AdminVerifyResetOtpCommand(request.Email, request.Code);
+        var command = new AdminVerifyResetOtpCommand(request.Email, request.Code, request.Method);
         var result = await _mediator.Send(command);
 
         return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
-    /// Reset Admin password using OTP code.
+    /// Reset Admin password using a verified OTP code, magic-link token, or single-use reset grant token.
     /// Targets the Admins table — separate from /auth/user/reset-password.
     /// </summary>
     [HttpPost("reset-password")]
     [AllowAnonymous]
-    [EnableRateLimiting("Login")]
+    [EnableRateLimiting("password-reset")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ResetPassword([FromBody] AdminResetPasswordRequest request)
     {
         var code = !string.IsNullOrEmpty(request.Code) ? request.Code : request.Otp;
-        if (string.IsNullOrEmpty(code))
+        if (string.IsNullOrEmpty(code) && string.IsNullOrWhiteSpace(request.ResetGrantToken))
         {
-            ModelState.AddModelError("Code", "The Code or Otp field is required.");
+            ModelState.AddModelError("Code", "A verification code, token, or resetGrantToken is required.");
             return ValidationProblem(ModelState);
         }
 
         var command = new AdminResetPasswordWithOtpCommand(
             request.Email,
-            code,
+            code ?? string.Empty,
             request.NewPassword,
-            request.TenantIds
+            request.TenantIds,
+            request.Method,
+            request.ResetGrantToken
         );
         var result = await _mediator.Send(command);
 

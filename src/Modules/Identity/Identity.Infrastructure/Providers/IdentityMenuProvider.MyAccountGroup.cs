@@ -37,6 +37,7 @@ public sealed partial class IdentityMenuProvider
                     Icon: "Landmark",
                     SortOrder: 5,
                     Resource: "tenant_stripe_connect",
+                    FeatureFlag: "Entitlements.TenantStripeConnect.Enabled",
                     RequiresTenantContext: true
                 ),
                 new(
@@ -47,6 +48,7 @@ public sealed partial class IdentityMenuProvider
                     Icon: "Wallet",
                     SortOrder: 6,
                     Resource: "tenant_payment_gateways",
+                    FeatureFlag: "Entitlements.TenantGateways.Enabled",
                     RequiresTenantContext: true
                 ),
                 new(
@@ -57,6 +59,7 @@ public sealed partial class IdentityMenuProvider
                     Icon: "LayoutList",
                     SortOrder: 7,
                     Resource: "tenant_plans",
+                    FeatureFlag: "Entitlements.TenantPlans.Enabled",
                     RequiresTenantContext: true
                 ),
                 new(
@@ -67,6 +70,7 @@ public sealed partial class IdentityMenuProvider
                     Icon: "UserCheck",
                     SortOrder: 8,
                     Resource: "user_subscriptions",
+                    FeatureFlag: "Entitlements.UserSubscriptions.Enabled",
                     RequiresTenantContext: true
                 ),
                 new(
@@ -77,6 +81,7 @@ public sealed partial class IdentityMenuProvider
                     Icon: "ToggleRight",
                     SortOrder: 9,
                     Resource: "tenant_feature_definitions",
+                    FeatureFlag: "Entitlements.TenantPlans.Enabled",
                     RequiresTenantContext: true
                 ),
                 new(
@@ -86,7 +91,8 @@ public sealed partial class IdentityMenuProvider
                     Route: "/entitlements/payouts",
                     Icon: "Landmark",
                     SortOrder: 10,
-                    Resource: "billing.manage",
+                    Resource: "tenant_stripe_connect.view",
+                    FeatureFlag: "Entitlements.TenantStripeConnect.Enabled",
                     RequiresTenantContext: true
                 ),
                 new(
@@ -97,6 +103,7 @@ public sealed partial class IdentityMenuProvider
                     Icon: "Building",
                     SortOrder: 11,
                     Resource: "tenant_settings",
+                    FeatureFlag: "Tenancy.Settings.Enabled",
                     RequiresTenantContext: true
                 ),
                 new(

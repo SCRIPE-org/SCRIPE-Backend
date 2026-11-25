@@ -112,8 +112,11 @@ public sealed class EnableUser2FACommandHandler
         // 3. Hash Backup Codes for storage
         var hashedBackupCodes = backupCodes.Select(c => _tfaService.HashBackupCode(c)).ToList();
 
-        // 4. Store temp secret and hashed backup codes (don't enable yet)
-        user.TwoFactorSecret = setupInfo.Secret; // Ensure ITfaService.GenerateSetupInfo returns .Secret
+        // 4. Store protected secret and hashed backup codes (don't enable yet)
+        var persistedSecret = _tfaService.ProtectSecret(setupInfo.Secret);
+        if (string.IsNullOrEmpty(persistedSecret))
+            persistedSecret = setupInfo.Secret;
+        user.TwoFactorSecret = persistedSecret; // Plaintext QR/ManualEntryKey returned below
         user.BackupCodesJson = JsonSerializer.Serialize(hashedBackupCodes);
         // Note: IsTwoFactorEnabled remains false until user confirms with ConfirmUser2FACommand
 

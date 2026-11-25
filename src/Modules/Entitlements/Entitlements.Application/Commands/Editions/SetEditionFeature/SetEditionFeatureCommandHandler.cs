@@ -24,6 +24,10 @@ public sealed class SetEditionFeatureCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _l;
+    private readonly ISubscriptionRepository? _subscriptionRepo;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly IPublisher? _publisher;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public SetEditionFeatureCommandHandler(
         IEditionRepository editionRepo,
@@ -31,7 +35,11 @@ public sealed class SetEditionFeatureCommandHandler
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionRepository? subscriptionRepo = null,
+        IFeatureOverrideRepository? overrideRepo = null,
+        IPublisher? publisher = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _editionRepo = editionRepo;
@@ -40,6 +48,10 @@ public sealed class SetEditionFeatureCommandHandler
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
         _l = localizer;
+        _subscriptionRepo = subscriptionRepo;
+        _overrideRepo = overrideRepo;
+        _publisher = publisher;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(SetEditionFeatureCommand request, CancellationToken ct)
@@ -80,8 +92,27 @@ public sealed class SetEditionFeatureCommandHandler
         );
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Invalidate feature cache for all tenants on this edition
+        // Invalidate feature cache and recompute/sync effective features + tenant permissions for affected subscribers
         _featureCache.InvalidateAll();
+
+        if (_subscriptionRepo is not null && _publisher is not null)
+        {
+            var updatedEdition = await _editionRepo.GetWithFeaturesAsync(editionId, ct);
+            if (updatedEdition is not null)
+            {
+                await EffectiveFeatureMapBuilder.SyncEditionTenantsAsync(
+                    updatedEdition,
+                    _subscriptionRepo,
+                    _editionRepo,
+                    _overrideRepo,
+                    _featureRepo,
+                    _featureCache,
+                    _publisher,
+                    _tenantInfoResolver,
+                    ct: ct
+                );
+            }
+        }
 
         return Result.Success();
     }

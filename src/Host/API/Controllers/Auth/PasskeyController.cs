@@ -51,6 +51,7 @@ public sealed class PasskeyController : ControllerBase
     /// </summary>
     [HttpPost("registration/begin")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(PasskeyRegistrationOptions), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> BeginRegistration(
@@ -72,6 +73,7 @@ public sealed class PasskeyController : ControllerBase
     /// </summary>
     [HttpPost("registration/complete")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(PasskeyRegistrationResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -151,7 +153,8 @@ public sealed class PasskeyController : ControllerBase
                 body.DeviceInfo,
                 ip,
                 body.ClientExtensionResults,
-                body.ChallengeToken
+                body.ChallengeToken,
+                body.StaySignedIn
             ),
             ct
         );
@@ -227,6 +230,7 @@ public sealed class PasskeyController : ControllerBase
     /// </summary>
     [HttpGet]
     [AdminOnly]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<PasskeyListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> ListPasskeys(CancellationToken ct)
     {
@@ -243,6 +247,7 @@ public sealed class PasskeyController : ControllerBase
     /// </summary>
     [HttpDelete("{id}")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -263,6 +268,7 @@ public sealed class PasskeyController : ControllerBase
     /// </summary>
     [HttpPatch("{id}/name")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

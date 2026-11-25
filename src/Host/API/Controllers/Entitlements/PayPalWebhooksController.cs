@@ -4,6 +4,7 @@ using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -43,6 +44,7 @@ public class PayPalWebhooksController : ControllerBase
     /// Receives and processes PayPal webhook events.
     /// </summary>
     [HttpPost]
+    [AllowAnonymous]
     [RequestSizeLimit(1_048_576)]
     public async Task<IActionResult> HandleWebhook()
     {

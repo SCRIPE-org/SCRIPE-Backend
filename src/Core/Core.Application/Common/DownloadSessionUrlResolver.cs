@@ -41,11 +41,14 @@ public static class DownloadSessionUrlResolver
 
         try
         {
-            var sessionId = await downloadService.CreateDownloadSessionAsync(
-                filePath,
-                expiration,
-                ct
-            );
+            var sessionId =
+                downloadService is IPublicDownloadSessionService publicSessionService
+                    ? await publicSessionService.GetOrCreatePublicSessionAsync(
+                        filePath,
+                        expiration,
+                        ct
+                    )
+                    : await downloadService.CreateDownloadSessionAsync(filePath, expiration, ct);
             return $"/api/v1/downloads/session/{sessionId}";
         }
         catch (Exception ex)

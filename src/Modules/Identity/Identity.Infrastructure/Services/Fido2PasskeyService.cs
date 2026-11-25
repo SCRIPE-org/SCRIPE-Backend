@@ -20,6 +20,11 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<Fido2PasskeyService> _logger;
     private readonly bool _allowHttpLocalhost;
+    private readonly bool _allowLocalhostFallbackOrigin;
+
+    /// <inheritdoc />
+    public TimeSpan ChallengeTtl =>
+        TimeSpan.FromSeconds(_options.ChallengeTtlSeconds > 0 ? _options.ChallengeTtlSeconds : 300);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Fido2PasskeyService"/> class.
@@ -50,6 +55,26 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
         _httpContextAccessor = httpContextAccessor;
         _logger = logger;
         _allowHttpLocalhost = hostEnvironment?.IsDevelopment() ?? IsDevelopmentEnvironment();
+        _allowLocalhostFallbackOrigin = IsDevelopmentOrTestingEnvironment(hostEnvironment);
+    }
+
+    private static bool IsDevelopmentOrTestingEnvironment(IHostEnvironment? hostEnvironment)
+    {
+        if (hostEnvironment is not null)
+        {
+            return hostEnvironment.IsDevelopment()
+                || string.Equals(
+                    hostEnvironment.EnvironmentName,
+                    "Testing",
+                    StringComparison.OrdinalIgnoreCase
+                );
+        }
+
+        var env =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+        return string.Equals(env, Environments.Development, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(env, "Testing", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

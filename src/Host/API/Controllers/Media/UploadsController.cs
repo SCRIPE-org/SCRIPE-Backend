@@ -78,6 +78,7 @@ public class UploadsController : ControllerBase
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
     private readonly IMediaStorageUsageReader? _storageUsageReader;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     private static readonly HashSet<string> AllowedImageExtensions = new(
         StringComparer.OrdinalIgnoreCase
@@ -115,7 +116,8 @@ public class UploadsController : ControllerBase
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         IFeatureChecker? featureChecker = null,
-        IMediaStorageUsageReader? storageUsageReader = null
+        IMediaStorageUsageReader? storageUsageReader = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _uploadService = uploadService;
@@ -128,6 +130,7 @@ public class UploadsController : ControllerBase
         _l = localizer;
         _featureChecker = featureChecker;
         _storageUsageReader = storageUsageReader;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -142,7 +145,7 @@ public class UploadsController : ControllerBase
     /// Sending neither is the pre-existing behaviour and is unchanged.
     /// </para>
     /// </summary>
-    [HttpPost("image")]
+    [HttpPost("image"), EnableRateLimiting("mutation-api")]
     [AdminOnly]
     [PermissionRequired("medias.create")]
     [Consumes("multipart/form-data")]
@@ -230,7 +233,7 @@ public class UploadsController : ControllerBase
     /// the Image value type narrows by content type.)
     /// </para>
     /// </summary>
-    [HttpPost("video")]
+    [HttpPost("video"), EnableRateLimiting("mutation-api")]
     [AdminOnly]
     [PermissionRequired("medias.create")]
     [Consumes("multipart/form-data")]
@@ -385,7 +388,24 @@ public class UploadsController : ControllerBase
             );
         }
 
-        if (!_currentUser.HasPermission($"{entityType.PermissionResource}.update"))
+        var ownerUpdatePermission = $"{entityType.PermissionResource}.update";
+        if (
+            _featureChecker is not null
+            && _permissionCatalog is not null
+            && _currentUser.EffectiveTenantId is { } effectiveTenantId
+            && effectiveTenantId != Guid.Empty
+            && !await _permissionCatalog.IsPermissionFeatureEnabledAsync(
+                ownerUpdatePermission,
+                _featureChecker,
+                effectiveTenantId,
+                ct
+            )
+        )
+        {
+            return Refuse(Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]));
+        }
+
+        if (!_currentUser.HasPermission(ownerUpdatePermission))
         {
             return Refuse(Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]));
         }
@@ -488,7 +508,7 @@ public class UploadsController : ControllerBase
     /// <summary>
     /// Initialize a new file upload session
     /// </summary>
-    [HttpPost("init")]
+    [HttpPost("init"), EnableRateLimiting("mutation-api")]
     [AdminOnly]
     [PermissionRequired("medias.create")]
     [RequestSizeLimit(10_000_000)]
@@ -506,20 +526,20 @@ public class UploadsController : ControllerBase
 
             return Ok(new { uploadId });
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException)
         {
-            return this.BadRequestError(ex.Message);
+            return this.BadRequestError("Invalid upload initialization request.");
         }
-        catch (ArgumentException ex)
+        catch (ArgumentException)
         {
-            return this.BadRequestError(ex.Message);
+            return this.BadRequestError("Invalid upload initialization request.");
         }
     }
 
     /// <summary>
     /// Upload a file chunk
     /// </summary>
-    [HttpPost("{uploadId}/chunk")]
+    [HttpPost("{uploadId}/chunk"), EnableRateLimiting("mutation-api")]
     [AdminOnly]
     [PermissionRequired("medias.create")]
     [Consumes("multipart/form-data")]
@@ -538,9 +558,9 @@ public class UploadsController : ControllerBase
             await _uploadService.UploadChunkAsync(uploadId, stream, request.Offset);
             return Ok();
         }
-        catch (InvalidOperationException ex)
+        catch (InvalidOperationException)
         {
-            return this.BadRequestError(ex.Message);
+            return this.BadRequestError("Invalid upload chunk request.");
         }
     }
 

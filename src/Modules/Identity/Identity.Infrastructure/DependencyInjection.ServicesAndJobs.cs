@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Compliance;
 using Core.Infrastructure.BackgroundJobs;
@@ -20,7 +18,7 @@ namespace Identity.Infrastructure;
 /// </summary>
 public static partial class DependencyInjection
 {
-    private static void AddIdentityServicesAndJobs(
+    internal static void AddIdentityServicesAndJobs(
         this IServiceCollection services,
         IConfiguration configuration
     )
@@ -31,12 +29,17 @@ public static partial class DependencyInjection
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<SecurityOptions>(configuration.GetSection(SecurityOptions.SectionName));
+        services.Configure<CentralFederationOptions>(
+            configuration.GetSection(CentralFederationOptions.SectionName)
+        );
         services.AddSingleton<IJwtService, JwtService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
-        services.Configure<VerificationSettings>(
-            configuration.GetSection(VerificationSettings.SectionName)
-        );
+        services
+            .AddOptions<VerificationSettings>()
+            .Bind(configuration.GetSection(VerificationSettings.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.Configure<ExternalAuthSettings>(
             configuration.GetSection(ExternalAuthSettings.SectionName)
         );
@@ -47,6 +50,11 @@ public static partial class DependencyInjection
         services.AddScoped<IWebAuthnService, Fido2PasskeyService>();
         services.AddScoped<ISudoService, SudoService>();
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
+        services.AddScoped<IVerifiedOriginEvaluator, VerifiedOriginEvaluator>();
+        services.AddScoped<
+            ITenantOriginOwnershipValidator,
+            TenantOriginOwnershipValidator
+        >();
 
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();
         services
@@ -63,6 +71,9 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantMembershipContextResolver, TenantMembershipContextResolver>();
 
         services.AddScoped<ITenantPasswordValidator, TenantPasswordValidator>();
+        services.AddScoped<ISecurityPolicyService, SecurityPolicyService>();
+        services.AddScoped<IPasswordMutationService, PasswordMutationService>();
+        services.AddScoped<ISessionIssuerService, SessionIssuerService>();
         services.AddScoped<IPlatformHealthService, PlatformHealthService>();
         services.AddScoped<ITenantQuotaService, TenantQuotaService>();
 
@@ -79,7 +90,6 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantProvisioner, TenantProvisioner>();
 
         services.AddScoped<IAdminSecurityService, AdminSecurityService>();
-        services.AddMemoryCache();
         services.AddSingleton<IAdminPermissionCache, AdminPermissionCache>();
         services.AddSingleton<IAccountRevocationCache, AccountRevocationCache>();
         services.AddScoped<ITenantGuardianService, TenantGuardianService>();
@@ -91,7 +101,7 @@ public static partial class DependencyInjection
         services.AddScoped<IUserDataRestrictor, IdentityUserDataRestrictor>();
     }
 
-    private static void AddIdentityWebhooks(this IServiceCollection services)
+    internal static void AddIdentityWebhooks(this IServiceCollection services)
     {
         services.AddScoped<IWebhookDeliveryEngine, WebhookDeliveryEngine>();
         services.AddScoped<IWebhookService, WebhookService>();
@@ -105,47 +115,11 @@ public static partial class DependencyInjection
                 }
             )
             .ConfigurePrimaryHttpMessageHandler(() =>
-                new SocketsHttpHandler
-                {
-                    // Connect-time SSRF validation prevents DNS rebinding TOCTOU attacks.
-                    UseProxy = false,
-                    ConnectCallback = ConnectWithSsrfGuardAsync,
-                    PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-                }
+                SsrfSafeHttpClientHandlerFactory.Create(
+                    pooledConnectionLifetime: TimeSpan.FromMinutes(5),
+                    allowPrivateNetworks: false
+                )
             );
-    }
-
-    private static async ValueTask<Stream> ConnectWithSsrfGuardAsync(
-        SocketsHttpConnectionContext context,
-        CancellationToken ct
-    )
-    {
-        var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, ct);
-
-        foreach (var addr in addresses)
-        {
-            if (WebhookDeliveryEngine.IsPrivateOrReservedIp(addr))
-                throw new InvalidOperationException(
-                    $"SSRF blocked: connection to private IP {addr} via {context.DnsEndPoint.Host}"
-                );
-        }
-
-        if (addresses.Length == 0)
-            throw new InvalidOperationException(
-                $"SSRF blocked: no valid addresses for {context.DnsEndPoint.Host}"
-            );
-
-        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
-        try
-        {
-            await socket.ConnectAsync(addresses[0], context.DnsEndPoint.Port, ct);
-            return new NetworkStream(socket, ownsSocket: true);
-        }
-        catch
-        {
-            socket.Dispose();
-            throw;
-        }
     }
 
     private static void AddIdentityBackgroundJobs(this IServiceCollection services)

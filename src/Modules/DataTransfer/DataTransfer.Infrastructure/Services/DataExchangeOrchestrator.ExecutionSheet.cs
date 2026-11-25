@@ -97,6 +97,7 @@ public sealed partial class DataExchangeOrchestrator
             var isSensitiveCol =
                 rawCol.Key.StartsWith("cf:", StringComparison.OrdinalIgnoreCase)
                 || flsRestricted.Contains(rawCol.Key)
+                || (rawCol.Aliases is not null && rawCol.Aliases.Any(flsRestricted.Contains))
                 || DataExchangeSecurityPolicy.IsHardDeniedField(rawCol.Key);
 
             if (!isSensitiveCol)

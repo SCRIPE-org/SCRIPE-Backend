@@ -7,6 +7,7 @@ using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
@@ -25,6 +26,11 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     private readonly INotificationService? _notificationService;
     private readonly IFeatureChecker? _featureChecker;
     private readonly ILogger<Confirm2FACommandHandler>? _logger;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly ISudoService? _sudoService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Confirm2FACommandHandler"/> class.
@@ -37,7 +43,12 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         ILocalizer localizer,
         INotificationService? notificationService = null,
         IFeatureChecker? featureChecker = null,
-        ILogger<Confirm2FACommandHandler>? logger = null
+        ILogger<Confirm2FACommandHandler>? logger = null,
+        ICurrentUser? currentUser = null,
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        ISudoService? sudoService = null
     )
     {
         _adminRepository = adminRepository;
@@ -48,6 +59,11 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
         _notificationService = notificationService;
         _featureChecker = featureChecker;
         _logger = logger;
+        _currentUser = currentUser;
+        _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
+        _securityPolicyService = securityPolicyService;
+        _sudoService = sudoService;
     }
 
     /// <summary>
@@ -55,10 +71,45 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
     /// </summary>
     public async Task<Result<bool>> Handle(Confirm2FACommand request, CancellationToken ct)
     {
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        if (_currentUser?.IsImpersonating == true)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
+
+        if (_currentUser?.Id is { } callerId && callerId != Guid.Empty && callerId != request.AdminId)
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
+        await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
+            "admin",
+            request.AdminId,
+            _distributedLock,
+            ct
+        );
+
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
         if (admin == null)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (admin.IsDeleted || !admin.IsActive)
+        {
+            return Error.Forbidden(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        {
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
         }
 
         if (
@@ -84,17 +135,47 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
             return Error.Validation(ErrorCodes.TwoFactorNotInitiated, _l["twoFactor.notInitiated"]);
         }
 
-        // Verify the code
-        if (!_tfaService.VerifyCode(admin.TwoFactorSecret, request.Code))
+        // Verify code with monotonic time-step & replay tracking + lockout recording
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(
+            admin,
+            request.Code,
+            _tfaService,
+            _distributedCache,
+            ct,
+            requireEnabled: false
+        );
+        if (totpStatus == TotpVerificationStatus.Replayed)
         {
+            return Error.Validation(
+                ErrorCodes.TwoFactorCodeAlreadyUsed,
+                _l["twoFactor.codeAlreadyUsed"]
+            );
+        }
+
+        if (totpStatus != TotpVerificationStatus.Valid)
+        {
+            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
+                admin,
+                admin.TenantId,
+                "Invalid TOTP code during 2FA confirmation",
+                _securityPolicyService,
+                _unitOfWork,
+                _auditService,
+                ct: ct
+            );
             return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
-        // Enable 2FA
+        // Enable 2FA and reset failed-attempt counters
         admin.ConfirmTwoFactor();
+        admin.ResetFailedAttempts();
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        // SUDO-01: Clear prior weak-factor Sudo tickets after enrolling a stronger factor.
+        if (_sudoService is not null)
+            await _sudoService.LockAsync(admin.Id, ct);
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.TwoFactorEnabled,

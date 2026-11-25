@@ -180,6 +180,17 @@ public sealed partial class MoveOpportunityStageCommandHandler
             return Error.NotFound("NotFound", "Opportunity was not found.");
         }
 
+        var flsErr = await CrmWriteFlsGuard.EnsureAllowedAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            request,
+            ct
+        );
+        if (flsErr is not null)
+        {
+            return flsErr;
+        }
+
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion))
         {
             var expectedVersion = request.ExpectedRowVersion.Trim();

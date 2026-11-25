@@ -9,5 +9,7 @@ public sealed record AdminResetPasswordRequest(
     string? Code,
     string NewPassword,
     string[]? TenantIds = null,
-    string? Otp = null
+    string? Otp = null,
+    string? Method = null,
+    string? ResetGrantToken = null
 );

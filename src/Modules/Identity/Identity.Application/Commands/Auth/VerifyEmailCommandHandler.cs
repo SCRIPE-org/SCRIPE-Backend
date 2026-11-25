@@ -1,8 +1,9 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 
@@ -10,8 +11,8 @@ namespace Identity.Application.Commands.Auth;
 
 /// <summary>
 /// Handler for <see cref="VerifyEmailCommand"/>.
-/// Returns a uniform <c>OTP_INVALID_OR_EXPIRED</c> validation error for both invalid OTP codes
-/// and missing/deleted accounts so email existence cannot be enumerated.
+/// Scopes verification to the active tenant, enforces principal and tenant health, mutates tracked
+/// entities without clobbering navigation concurrency tokens, and returns uniform errors on failure.
 /// </summary>
 public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailCommand, Result>
 {
@@ -19,6 +20,9 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
     private readonly IUserRepository _userRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VerifyEmailCommandHandler"/> class.
@@ -27,13 +31,19 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
         IOtpService otpService,
         IUserRepository userRepository,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -41,13 +51,27 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
     /// </summary>
     public async Task<Result> Handle(VerifyEmailCommand request, CancellationToken ct)
     {
+        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+            request.TenantId,
+            request.TenantCode,
+            _currentUser,
+            _idEncryption,
+            _tenantRepository,
+            ct
+        );
+        if (invalidScope)
+        {
+            return Result.Failure(
+                Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+            );
+        }
+
         var result = await _otpService.VerifyOtpAsync(
             request.Email,
             request.Code,
             OtpPurpose.EmailVerification,
             ct
         );
-
         if (!result.IsValid)
         {
             return Result.Failure(
@@ -55,17 +79,32 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
             );
         }
 
-        var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
-        if (user is null || user.IsDeleted)
+        var trackedUser = await _userRepository.GetByEmailForVerificationAsync(
+            request.Email,
+            activeTenantId,
+            ct
+        );
+        var user =
+            trackedUser ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
+
+        if (
+            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+                user,
+                _tenantRepository,
+                ct
+            )
+        )
         {
-            // Return the exact same error as an invalid OTP to prevent account enumeration (no 404 vs 422 oracle).
             return Result.Failure(
                 Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
             );
         }
 
         user.IsEmailVerified = true;
-        _userRepository.Update(user);
+        if (trackedUser is null)
+        {
+            _userRepository.Update(user);
+        }
 
         await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.EmailVerification, ct);
         await _unitOfWork.SaveChangesAsync(ct);

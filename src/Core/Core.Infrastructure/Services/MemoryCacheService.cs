@@ -17,8 +17,11 @@ public sealed class MemoryCacheService : ICacheService
     private readonly ILogger<MemoryCacheService> _logger;
     private readonly ConcurrentDictionary<string, byte> _keys = new();
 
-    // P0.5: Per-key lock to prevent cache stampede
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
+    // P0.5: Striped async lock pool to prevent cache stampede without eviction-dispose races
+    private static readonly SemaphoreSlim[] GetOrCreateLockStripes = Enumerable
+        .Range(0, 256)
+        .Select(static _ => new SemaphoreSlim(1, 1))
+        .ToArray();
 
     // Keep the atomic-add lock set bounded while allowing unrelated keys to proceed concurrently.
     private static readonly object[] AtomicAddLockStripes = Enumerable
@@ -128,11 +131,6 @@ public sealed class MemoryCacheService : ICacheService
             {
                 var keyStr = k.ToString()!;
                 _keys.TryRemove(keyStr, out _);
-                // Clean up lock when entry is evicted
-                if (_locks.TryRemove(keyStr, out var semaphore))
-                {
-                    semaphore.Dispose();
-                }
             }
         );
 
@@ -202,8 +200,10 @@ public sealed class MemoryCacheService : ICacheService
             return cached;
         }
 
-        // Slow path: acquire per-key lock to prevent stampede
-        var semaphore = _locks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        // Slow path: acquire striped lock to prevent stampede without eviction-dispose races
+        var semaphore = GetOrCreateLockStripes[
+            (StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % GetOrCreateLockStripes.Length
+        ];
         await semaphore.WaitAsync(ct);
         try
         {

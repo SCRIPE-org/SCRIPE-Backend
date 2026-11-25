@@ -14,10 +14,11 @@ using Microsoft.Extensions.Logging;
 namespace Communication.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Represents the MessageRetryJob type.
+/// Retries failed non-auth, non-token emails with atomic claim leases and fast-fail on permanent rejections.
 /// </summary>
 public class MessageRetryJob : IAutoRegisteredJob
 {
+    private const int MaxRetryAttempts = 3;
     private static readonly TimeSpan RetryClaimLease = TimeSpan.FromMinutes(15);
 
     private readonly ICommunicationEmailRetryRepository _retryRepository;
@@ -45,34 +46,20 @@ public class MessageRetryJob : IAutoRegisteredJob
     }
 
     public string JobId => "communication-message-retry";
-    public string CronExpression => "*/5 * * * *"; // Every 5 minutes
+    public string CronExpression => "*/5 * * * *";
     public bool Enabled => true;
 
     /// <summary>
-    /// Template keys whose body carries a single-use credential (reset link, OTP, magic link,
-    /// verification link). Re-sending one is unsafe: the token may already have been consumed or
-    /// rotated, so the retry either delivers a dead link or re-circulates a live credential that
-    /// the original delivery failure was supposed to contain. These are never retried — a failed
-    /// token email must be re-triggered by the user asking for a fresh token.
+    /// Template keys whose body carries a single-use credential across PascalCase, kebab-case,
+    /// and snake_case conventions. Delegated to <see cref="EmailSecurityPolicies.OneTimeTokenTemplateKeys"/>.
     /// </summary>
-    private static readonly HashSet<string> OneTimeTokenTemplateKeys = new(
-        StringComparer.OrdinalIgnoreCase
-    )
-    {
-        "password-reset",
-        "email-verification",
-        "two-factor-code",
-        "magic-link",
-    };
+    public static IReadOnlyCollection<string> OneTimeTokenTemplateKeys =>
+        EmailSecurityPolicies.OneTimeTokenTemplateKeys;
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         _logger.LogInformation("Starting MessageRetryJob...");
 
-        // Fetch failed logs
-        // Cross-tenant retry selection is explicit and bounded. The tenant-scoped admin listing
-        // is intentionally not used by background workers and cannot starve eligible rows behind
-        // non-retryable messages.
         var claimExpiresBefore = DateTime.UtcNow.Subtract(RetryClaimLease);
         var retriableLogs = await _retryRepository.GetRetryableFailedEmailsAsync(
             50,
@@ -91,6 +78,14 @@ public class MessageRetryJob : IAutoRegisteredJob
 
         foreach (var candidate in retriableLogs)
         {
+            if (
+                candidate.SenderRole == EmailSenderRole.Auth
+                || EmailSecurityPolicies.IsOneTimeTokenTemplate(candidate.TemplateKey)
+            )
+            {
+                continue;
+            }
+
             var claimedAt = DateTime.UtcNow;
             var log = await _retryRepository.TryClaimFailedEmailRetryAsync(
                 candidate.Id,
@@ -153,21 +148,28 @@ public class MessageRetryJob : IAutoRegisteredJob
                     HashRecipient(log.To)
                 );
                 log.Status = EmailDeliveryStatus.Failed;
-                log.ErrorMessage = ex.Message;
+                log.ErrorMessage = ex.Message.Length > 2000 ? ex.Message[..2000] : ex.Message;
+
+                // Fast-fail permanent credential/payload rejections so they are not retried again.
+                if (
+                    ex is PermanentEmailDeliveryException
+                    || ex is EmailDeliveryException { IsTransient: false }
+                )
+                {
+                    log.RetryCount = Math.Max(log.RetryCount, MaxRetryAttempts);
+                }
+
                 attempt.IsSuccessful = false;
                 attempt.ResultCode =
                     ex is EmailDeliveryException emailEx && emailEx.StatusCode.HasValue
                         ? ((int)emailEx.StatusCode.Value).ToString()
                         : "500";
-                attempt.ResultMessage = ex.Message;
+                attempt.ResultMessage = log.ErrorMessage;
             }
 
             await _deliveryAttemptRepository.AddAsync(attempt, ct);
             _retryRepository.ReleaseFailedEmailRetryClaim(log);
             await _logRepository.UpdateAsync(log, ct);
-            // Persist each delivery outcome before attempting the next provider side effect. If a
-            // later send or database operation fails, completed attempt records are not lost as a
-            // batch. A provider-accepted send followed by a process crash remains at-least-once.
             await _unitOfWork.SaveChangesAsync(ct);
         }
 
@@ -182,10 +184,6 @@ public class MessageRetryJob : IAutoRegisteredJob
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
             );
 
-    /// <summary>
-    /// Recipient addresses are PII and must not reach the logs in clear text. This emits a stable
-    /// truncated digest so retries of the same message can still be correlated across log lines.
-    /// </summary>
     private static string HashRecipient(string? recipient)
     {
         if (string.IsNullOrWhiteSpace(recipient))

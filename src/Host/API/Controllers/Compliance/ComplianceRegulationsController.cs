@@ -22,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/regulations")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_regulations")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

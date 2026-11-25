@@ -22,7 +22,7 @@ public sealed record DeleteRoleCommand(string Id, string? FallbackRoleId = null)
 
     /// <summary>Gets the cache key prefixes invalidated when a role is deleted.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Roles:", "Permissions:", "AuthorizedNavigation:"];
+        ["Roles:", "Permissions:", "AuthorizedNavigation:", "Admin:", "UserGroup:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "role.deleted";

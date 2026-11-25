@@ -41,6 +41,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
     private readonly IOtpService _otpService;
     private readonly ISmsSender _smsSender;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<RequestPhoneOtpLoginCommandHandler> _logger;
 
     /// <summary>
@@ -51,6 +52,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
         IOtpService otpService,
         ISmsSender smsSender,
         IIdEncryptionService idEncryption,
+        ISecurityPolicyService securityPolicyService,
         ILogger<RequestPhoneOtpLoginCommandHandler> logger
     )
     {
@@ -58,6 +60,7 @@ public sealed class RequestPhoneOtpLoginCommandHandler
         _otpService = otpService;
         _smsSender = smsSender;
         _idEncryption = idEncryption;
+        _securityPolicyService = securityPolicyService;
         _logger = logger;
     }
 
@@ -101,12 +104,14 @@ public sealed class RequestPhoneOtpLoginCommandHandler
             cancellationToken: ct
         );
 
-        // Send SMS
+        // Send SMS using effective OTP expiration minutes
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(admin.TenantId, ct);
+        var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
         try
         {
             await _smsSender.SendSmsAsync(
                 admin.PhoneNumber!,
-                $"Your Scripe login code is: {code}. It expires in 5 minutes.",
+                $"Your Scripe login code is: {code}. It expires in {expiryMinutes} minute{(expiryMinutes == 1 ? string.Empty : "s")}.",
                 ct
             );
         }

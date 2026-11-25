@@ -26,7 +26,8 @@ public sealed record UpdateAdminCommand(
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the cache key prefixes invalidated when an administrator is updated.</summary>
-    public string[] CachePrefixesToInvalidate => ["Admin:", "AccountDossier:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Admin:", "AccountDossier:", "AuthorizedNavigation:", "Permissions:"];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "admin.updated";

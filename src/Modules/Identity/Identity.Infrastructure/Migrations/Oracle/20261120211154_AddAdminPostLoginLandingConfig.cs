@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -31,7 +31,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.AlterColumn<int>(
                 name: "SCHEMA_VERSION",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_PREFERENCES",
                 type: "NUMBER(10)",
                 nullable: false,
@@ -42,7 +42,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.AddColumn<string>(
                 name: "STARTUP_PREFERENCES_JSON",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_PREFERENCES",
                 type: "VARCHAR2(4000)",
                 unicode: false,
@@ -69,13 +69,13 @@ namespace Identity.Infrastructure.Migrations.Oracle
 
             migrationBuilder.DropColumn(
                 name: "STARTUP_PREFERENCES_JSON",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_PREFERENCES"
             );
 
             migrationBuilder.AlterColumn<int>(
                 name: "SCHEMA_VERSION",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "ADMIN_PREFERENCES",
                 type: "NUMBER(10)",
                 nullable: false,

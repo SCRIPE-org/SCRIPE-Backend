@@ -19,6 +19,7 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/identity-context")]
 [AdminOnly]
 [BelongsToModule("Identity")]
+[API.Filters.Resource("identity_context")]
 [EnableRateLimiting("per-user")]
 public sealed class IdentityContextController : ControllerBase
 {

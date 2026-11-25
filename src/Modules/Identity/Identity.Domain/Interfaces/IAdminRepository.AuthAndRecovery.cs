@@ -135,4 +135,31 @@ public partial interface IAdminRepository
         DateTime expiry,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Atomically increments <see cref="Admin.AccountSetupTokenFailedAttempts"/> while below
+    /// <paramref name="maxAttempts"/> and returns true when incremented.
+    /// </summary>
+    Task<bool> TryIncrementSetupTokenFailedAttemptsAsync(
+        Guid adminId,
+        int maxAttempts = 5,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Atomically consumes a valid unactivated <see cref="Admin.AccountSetupTokenHash"/> in SQL,
+    /// clearing the hash, expiry, and attempt counter. Returns false if already consumed, expired, or locked.
+    /// </summary>
+    Task<bool> TryConsumeSetupTokenAsync(
+        Guid adminId,
+        string expectedTokenHash,
+        DateTime utcNow,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Safely attaches a detached <see cref="Admin"/> without clearing tracked navigations or colliding with tracked
+    /// related entities, marking only mutated password/lockout scalar fields as modified.
+    /// </summary>
+    void MarkPasswordCredentialsUpdated(Admin admin);
 }

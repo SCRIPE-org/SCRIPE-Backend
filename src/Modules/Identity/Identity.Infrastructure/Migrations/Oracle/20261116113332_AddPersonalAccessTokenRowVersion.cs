@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
@@ -12,7 +12,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
         {
             migrationBuilder.AddColumn<byte[]>(
                 name: "ROW_VERSION",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "PERSONAL_ACCESS_TOKENS",
                 type: "RAW(16)",
                 maxLength: 16,
@@ -25,7 +25,7 @@ namespace Identity.Infrastructure.Migrations.Oracle
         {
             migrationBuilder.DropColumn(
                 name: "ROW_VERSION",
-                schema: "identity",
+                schema: "IDENTITY",
                 table: "PERSONAL_ACCESS_TOKENS"
             );
         }

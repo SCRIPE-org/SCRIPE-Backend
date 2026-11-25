@@ -376,13 +376,16 @@ public sealed class PasskeyHandlersTests
                 )
             );
 
+        _idEncryptionService.TryDecrypt("tenant-1").Returns(Guid.Empty);
+
         var handler = new BeginPasskeyAuthenticationHandler(
             _adminRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
             _webAuthnService,
-            Substitute.For<ILogger<BeginPasskeyAuthenticationHandler>>()
+            Substitute.For<ILogger<BeginPasskeyAuthenticationHandler>>(),
+            idEncryption: _idEncryptionService
         );
 
         var result = await handler.Handle(
@@ -405,6 +408,30 @@ public sealed class PasskeyHandlersTests
                 Arg.Any<CancellationToken>()
             );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task BeginAuthentication_ShouldRejectMalformedTenantId_FailClosed()
+    {
+        _idEncryptionService.TryDecrypt("bad-tenant-id").Returns((Guid?)null);
+
+        var handler = new BeginPasskeyAuthenticationHandler(
+            _adminRepository,
+            _passkeyRepository,
+            _challengeRepository,
+            _unitOfWork,
+            _webAuthnService,
+            Substitute.For<ILogger<BeginPasskeyAuthenticationHandler>>(),
+            idEncryption: _idEncryptionService
+        );
+
+        var result = await handler.Handle(
+            new BeginPasskeyAuthenticationCommand("testadmin", "bad-tenant-id"),
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }
 
     [Fact]
@@ -648,7 +675,15 @@ public sealed class PasskeyHandlersTests
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new PasskeyAssertionVerificationResult(credIdBytes, 1u, null, false));
+            .Returns(
+                new PasskeyAssertionVerificationResult(
+                    credIdBytes,
+                    1u,
+                    null,
+                    false,
+                    UserVerified: false
+                )
+            );
 
         var tokenData = new TokenGenerationModel(
             Roles: new List<string>(),
@@ -705,14 +740,11 @@ public sealed class PasskeyHandlersTests
     }
 
     /// <summary>
-    /// Regression test for SF-2: passkey login must not issue a session for an admin who has
-    /// 2FA enabled — the assertion only proves user presence (not user verification), so it
-    /// cannot stand in for the account's own second factor. Should return the same Requires2FA
-    /// challenge password/phone-OTP login return, while still persisting the signature-counter
-    /// and challenge-consumed updates (replay/clone protection).
+    /// Ensures a non-UV WebAuthn assertion still triggers a 2FA challenge for TOTP-enrolled admins,
+    /// whereas a WebAuthn AAL2+ assertion with UP+UV satisfies MFA directly (HIGH-11).
     /// </summary>
     [Fact]
-    public async Task VerifyAuthentication_ShouldReturnRequires2FA_AndNotIssueTokens_WhenAdminHasTwoFactorEnabled()
+    public async Task VerifyAuthentication_ShouldReturnRequires2FA_WhenAdminHasTwoFactor_AndNotUserVerified()
     {
         var adminId = Guid.NewGuid();
         var admin = new Admin
@@ -779,7 +811,15 @@ public sealed class PasskeyHandlersTests
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new PasskeyAssertionVerificationResult(credIdBytes, 1u, null, false));
+            .Returns(
+                new PasskeyAssertionVerificationResult(
+                    credIdBytes,
+                    1u,
+                    null,
+                    false,
+                    UserVerified: false
+                )
+            );
 
         var handler = new VerifyPasskeyAuthenticationHandler(
             _adminRepository,
@@ -834,6 +874,121 @@ public sealed class PasskeyHandlersTests
 
         await _refreshTokenRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
+    }
+
+    [Fact]
+    public async Task VerifyAuthentication_ShouldSatisfyMfaAndIssueTokens_WhenAdminHasTwoFactor_AndUserVerified()
+    {
+        var adminId = Guid.NewGuid();
+        var admin = new Admin
+        {
+            Id = adminId,
+            Username = "mfa-uv-admin",
+            IsActive = true,
+            IsAccountActivated = true,
+            IsTwoFactorEnabled = true,
+        };
+        var passkey = new AdminPasskey
+        {
+            Id = Guid.NewGuid(),
+            AdminId = adminId,
+            CredentialId = Convert.ToBase64String(new byte[] { 31, 32, 33 }),
+            PublicKey = Convert.ToBase64String(new byte[] { 34, 35, 36 }),
+            SignatureCounter = 0,
+            DeviceName = "Biometric Passkey",
+        };
+        _passkeyRepository.GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>()).Returns(passkey);
+        _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+
+        var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 37, 38, 39 });
+        var challenge = new WebAuthnChallenge
+        {
+            Id = Guid.NewGuid(),
+            Challenge = challengeB64Url,
+            CeremonyType = "authentication",
+            OptionsJson = "{\"rpId\":\"localhost\"}",
+        };
+        var clientDataJsonBase64 = Convert.ToBase64String(
+            Encoding.UTF8.GetBytes($"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}")
+        );
+        _challengeRepository
+            .ConsumeAtomicallyAsync(
+                challengeB64Url,
+                "authentication",
+                null,
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(challenge);
+
+        var credIdBytes = Convert.FromBase64String(passkey.CredentialId);
+        _webAuthnService
+            .VerifyAssertionWithOptionsAsync(
+                challenge.OptionsJson,
+                Arg.Any<byte[]>(),
+                Arg.Any<byte[]>(),
+                0,
+                "YXV0aC1kYXRh",
+                clientDataJsonBase64,
+                "c2lnLTEyMw==",
+                Arg.Any<byte[]?>(),
+                Arg.Any<Func<byte[], byte[]?, CancellationToken, Task<bool>>>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(new PasskeyAssertionVerificationResult(credIdBytes, 1u, null, false, UserVerified: true));
+
+        _adminSecurityService
+            .ExtractTokenData(admin)
+            .Returns(
+                new TokenGenerationModel([], [], null, "", new Dictionary<string, List<string>>(), new Dictionary<string, string>(), false)
+            );
+        _jwtService
+            .GenerateAdminToken(adminId, "mfa-uv-admin", null, "", false, null, false, Arg.Any<DateTimeOffset?>(), Arg.Any<int?>())
+            .Returns("aal2-uv-jwt");
+        _jwtService.GenerateRefreshToken().Returns("aal2-uv-refresh");
+        _jwtService.ExpiryMinutes.Returns(60);
+
+        var handler = new VerifyPasskeyAuthenticationHandler(
+            _adminRepository,
+            _refreshTokenRepository,
+            _passkeyRepository,
+            _challengeRepository,
+            _unitOfWork,
+            _webAuthnService,
+            _jwtService,
+            _adminSecurityService,
+            _permissionCache,
+            _subscriptionStatusProvider,
+            _auditService,
+            _mapper,
+            _localizer,
+            Substitute.For<ILogger<VerifyPasskeyAuthenticationHandler>>(),
+            _securityOptions
+        );
+
+        var result = await handler.Handle(
+            new VerifyPasskeyAuthenticationCommand(
+                passkey.CredentialId,
+                "YXV0aC1kYXRh",
+                clientDataJsonBase64,
+                "c2lnLTEyMw==",
+                null,
+                null,
+                "Laptop",
+                "127.0.0.1",
+                StaySignedIn: true
+            ),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Requires2FA.Should().BeFalse();
+        result.Value.AccessToken.Should().Be("aal2-uv-jwt");
+        result.Value.RefreshToken.Should().Be("aal2-uv-refresh");
+        result.Value.StaySignedIn.Should().BeTrue();
     }
 
     [Fact]
@@ -1075,6 +1230,7 @@ public sealed class PasskeyHandlersTests
         var adminId = Guid.NewGuid();
         var passkeyId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.IsAdmin.Returns(true);
 
         var credentialIdBytes = new byte[] { 1, 2, 3 };
         var publicKeyBytes = new byte[] { 4, 5, 6 };
@@ -1372,6 +1528,7 @@ public sealed class PasskeyHandlersTests
     {
         var adminId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.IsAdmin.Returns(true);
 
         var sudoService = Substitute.For<ISudoService>();
         sudoService
@@ -1566,13 +1723,16 @@ public sealed class PasskeyHandlersTests
                 )
             );
 
+        _idEncryptionService.TryDecrypt("tenant-1").Returns(Guid.Empty);
+
         var handler = new BeginPasskeyAuthenticationHandler(
             _adminRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
             _webAuthnService,
-            Substitute.For<ILogger<BeginPasskeyAuthenticationHandler>>()
+            Substitute.For<ILogger<BeginPasskeyAuthenticationHandler>>(),
+            idEncryption: _idEncryptionService
         );
 
         var result = await handler.Handle(
@@ -1639,13 +1799,16 @@ public sealed class PasskeyHandlersTests
                 )
             );
 
+        _idEncryptionService.TryDecrypt("tenant-1").Returns(Guid.Empty);
+
         var handler = new BeginPasskeyAuthenticationHandler(
             _adminRepository,
             _passkeyRepository,
             _challengeRepository,
             _unitOfWork,
             _webAuthnService,
-            Substitute.For<ILogger<BeginPasskeyAuthenticationHandler>>()
+            Substitute.For<ILogger<BeginPasskeyAuthenticationHandler>>(),
+            idEncryption: _idEncryptionService
         );
 
         var result = await handler.Handle(
@@ -1673,6 +1836,7 @@ public sealed class PasskeyHandlersTests
     {
         var adminId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.IsAdmin.Returns(true);
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 15, 25, 35, 45 });
         var clientDataJsonBase64 = Convert.ToBase64String(
@@ -1738,6 +1902,7 @@ public sealed class PasskeyHandlersTests
     {
         var adminId = Guid.NewGuid();
         _currentUser.Id.Returns(adminId);
+        _currentUser.IsAdmin.Returns(true);
 
         var credentialIdBytes = new byte[] { 21, 22, 23 };
         var credentialIdB64Url = WebAuthnChallengeHelper.ToBase64Url(credentialIdBytes);

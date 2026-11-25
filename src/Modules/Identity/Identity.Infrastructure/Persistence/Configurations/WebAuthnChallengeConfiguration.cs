@@ -17,6 +17,7 @@ public class WebAuthnChallengeConfiguration : IEntityTypeConfiguration<WebAuthnC
         builder.Property(c => c.Challenge).IsRequired().HasMaxLength(200);
         builder.Property(c => c.CeremonyType).IsRequired().HasMaxLength(20);
         builder.Property(c => c.Origin).HasMaxLength(300);
+        builder.Property(c => c.RpId).HasMaxLength(253);
         builder.Property(c => c.ChallengeToken).HasMaxLength(128);
         builder.Property(c => c.OptionsJson).HasMaxLength(50000);
 

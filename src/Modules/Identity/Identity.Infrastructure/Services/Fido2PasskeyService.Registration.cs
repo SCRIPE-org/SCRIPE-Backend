@@ -92,7 +92,7 @@ public sealed partial class Fido2PasskeyService
                 ResidentKey: residentKey.ToString().ToLowerInvariant(),
                 UserVerification: (
                     cco.AuthenticatorSelection?.UserVerification
-                    ?? UserVerificationRequirement.Preferred
+                    ?? UserVerificationRequirement.Required
                 )
                     .ToString()
                     .ToLowerInvariant(),

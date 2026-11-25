@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Behaviors;
 
 namespace Identity.Application.Commands.IdentityProvider;
 
@@ -13,8 +14,15 @@ public sealed record DeleteIdentityProviderCommand(string Id)
     : ICommand,
         IWebhookEmitter,
         IInvalidatesCache,
-        IIdempotentCommand
+        IIdempotentCommand,
+        ISovereignSudoProtectedCommand
 {
+    /// <inheritdoc />
+    public string? StepUpToken { get; init; }
+
+    /// <inheritdoc />
+    public bool EnforceStrictStepUp => true;
+
     /// <summary>Explicit tenant scope (platform admin tenant-scoped endpoints only); null = caller's own scope.</summary>
     public Guid? TargetTenantId { get; init; }
 

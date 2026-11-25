@@ -12,7 +12,7 @@ public sealed record ConvertLeadToOpportunityCommand(
     string LeadId,
     string OpportunityTitle,
     decimal EstimatedAmount,
-    string CurrencyCode = "SAR",
+    string? CurrencyCode = null,
     string? TargetStageKey = null,
     DateTime? TargetCloseDate = null,
     DealKind DealKind = DealKind.NewBusiness,

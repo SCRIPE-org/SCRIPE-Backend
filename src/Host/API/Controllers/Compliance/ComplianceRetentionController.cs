@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/retention")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_retention")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

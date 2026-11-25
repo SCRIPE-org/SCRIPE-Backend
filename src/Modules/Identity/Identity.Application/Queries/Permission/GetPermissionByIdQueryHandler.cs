@@ -18,6 +18,9 @@ public sealed class GetPermissionByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetPermissionByIdQueryHandler"/>.
@@ -26,17 +29,26 @@ public sealed class GetPermissionByIdQueryHandler
     /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
     /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
     /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="featureChecker">Live tenant feature flag evaluator.</param>
+    /// <param name="permissionCatalog">In-memory permission definition catalog for multi-feature gates.</param>
     public GetPermissionByIdQueryHandler(
         IPermissionRepository permissionRepository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _permissionRepository = permissionRepository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _currentUser = currentUser;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -66,6 +78,18 @@ public sealed class GetPermissionByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("permission"));
         }
 
-        return _mapper.Map<PermissionResponse>(permission);
+        var scoped = await PermissionCatalogTenantScopeHelper.FilterCatalogForCallerAsync(
+            [permission],
+            _currentUser,
+            _featureChecker,
+            _permissionCatalog,
+            ct
+        );
+        if (scoped.Count == 0)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("permission"));
+        }
+
+        return _mapper.Map<PermissionResponse>(scoped[0]);
     }
 }

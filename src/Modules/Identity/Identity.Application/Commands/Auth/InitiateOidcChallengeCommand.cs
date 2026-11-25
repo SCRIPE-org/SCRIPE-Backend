@@ -10,7 +10,14 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed record InitiateOidcChallengeCommand(
     string ProviderId, // Encrypted
-    string CallbackUrl
+    string CallbackUrl,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null,
+    string? TargetTenantId = null,
+    string? TargetTenantCode = null,
+    bool StaySignedIn = false,
+    string? BrowserBindingHash = null,
+    string? ApiTxNonceHash = null
 )
     : ICommand<OidcChallengeResultDto>,
         IInvalidatesCache,

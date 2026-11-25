@@ -16,4 +16,11 @@ public interface IExternalAuthStateStore
     /// Unknown, expired or already-consumed handles return <c>null</c>.
     /// </summary>
     Task<ExternalAuthStateTicket?> ConsumeAsync(string state, CancellationToken ct = default);
+
+    /// <summary>
+    /// Consumes the non-sensitive fallback <c>ReturnOrigin</c> recorded alongside a central state
+    /// handle so post-ticket callback failures can still redirect the user back to their validated origin.
+    /// </summary>
+    Task<string?> ConsumeFallbackOriginAsync(string state, CancellationToken ct = default) =>
+        Task.FromResult<string?>(null);
 }

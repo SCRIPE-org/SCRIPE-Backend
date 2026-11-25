@@ -22,6 +22,10 @@ public sealed class RemoveEditionFeatureCommandHandler
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly IFeatureCache _featureCache;
     private readonly ILocalizer _localizer;
+    private readonly ISubscriptionRepository? _subscriptionRepo;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly IPublisher? _publisher;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     /// <summary>
     /// Creates a handler for removing edition feature overrides.
@@ -32,7 +36,11 @@ public sealed class RemoveEditionFeatureCommandHandler
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
         IFeatureCache featureCache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISubscriptionRepository? subscriptionRepo = null,
+        IFeatureOverrideRepository? overrideRepo = null,
+        IPublisher? publisher = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _editionRepo = editionRepo;
@@ -41,6 +49,10 @@ public sealed class RemoveEditionFeatureCommandHandler
         _unitOfWork = unitOfWork;
         _featureCache = featureCache;
         _localizer = localizer;
+        _subscriptionRepo = subscriptionRepo;
+        _overrideRepo = overrideRepo;
+        _publisher = publisher;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     /// <summary>
@@ -85,10 +97,28 @@ public sealed class RemoveEditionFeatureCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("edition feature"));
 
         editionFeature.IsDeleted = true;
+        editionFeature.DeletedAt = DateTime.UtcNow;
         editionFeature.IsActive = false;
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         _featureCache.InvalidateAll();
+
+        if (_subscriptionRepo is not null && _publisher is not null)
+        {
+            var updatedEdition =
+                await _editionRepo.GetWithFeaturesAsync(editionId, cancellationToken) ?? edition;
+            await EffectiveFeatureMapBuilder.SyncEditionTenantsAsync(
+                updatedEdition,
+                _subscriptionRepo,
+                _editionRepo,
+                _overrideRepo,
+                _featureRepo,
+                _featureCache,
+                _publisher,
+                _tenantInfoResolver,
+                ct: cancellationToken
+            );
+        }
 
         return Result.Success();
     }

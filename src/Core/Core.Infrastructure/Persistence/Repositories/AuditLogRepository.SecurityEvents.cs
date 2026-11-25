@@ -15,6 +15,7 @@ public sealed partial class AuditLogRepository
         AuditEventTypes.LoginFailed,
         AuditEventTypes.Logout,
         AuditEventTypes.PasswordChanged,
+        AuditEventTypes.PasswordExpired,
         AuditEventTypes.PasswordReset,
         AuditEventTypes.TwoFactorEnabled,
         AuditEventTypes.TwoFactorDisabled,

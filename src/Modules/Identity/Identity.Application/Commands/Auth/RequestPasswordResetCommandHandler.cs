@@ -3,6 +3,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -10,15 +11,23 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for RequestPasswordResetCommand.
+/// Initiates a user password reset via email OTP using normalized email lookups, active/activated
+/// eligibility filtering, tenant-scoped resolution, dynamic <see cref="ISecurityPolicyService"/>
+/// expiration metadata, and a uniform 202 Accepted response to prevent enumeration or status oracles.
 /// </summary>
 public sealed class RequestPasswordResetCommandHandler
     : IRequestHandler<RequestPasswordResetCommand, Result<OtpSendResponse>>
 {
+    private static readonly OtpSendResponse UniformAcceptedResponse = new(true, null, null);
+
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly IUserRepository _userRepository;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILogger<RequestPasswordResetCommandHandler> _logger;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RequestPasswordResetCommandHandler"/> class.
@@ -27,49 +36,80 @@ public sealed class RequestPasswordResetCommandHandler
         IOtpService otpService,
         IEmailSender emailSender,
         IUserRepository userRepository,
-        ILogger<RequestPasswordResetCommandHandler> logger
+        ISecurityPolicyService securityPolicyService,
+        ILogger<RequestPasswordResetCommandHandler> logger,
+        ICurrentUser? currentUser = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _userRepository = userRepository;
+        _securityPolicyService = securityPolicyService;
         _logger = logger;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
-    /// Handles the request password reset operation.
+    /// Handles <see cref="RequestPasswordResetCommand"/>.
     /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         RequestPasswordResetCommand request,
         CancellationToken ct
     )
     {
-        // Check if user exists (but don't reveal this to prevent enumeration)
-        var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
-        if (user is null)
+        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+            request.TenantId,
+            request.TenantCode,
+            _currentUser,
+            _idEncryption,
+            _tenantRepository,
+            ct
+        );
+        if (invalidScope)
         {
-            // Return success to prevent email enumeration attacks
-            return new OtpSendResponse(true, null, null);
+            return UniformAcceptedResponse;
         }
 
-        // Check rate limiting
+        var normalizedEmail = PasswordRecoveryHelpers.NormalizeEmail(request.Email);
+        var user = await _userRepository.GetByEmailForPasswordResetAsync(
+            normalizedEmail,
+            activeTenantId,
+            ct
+        );
+        if (
+            user is null
+            || !PasswordRecoveryHelpers.IsEligibleUser(user)
+            || !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+                user,
+                _tenantRepository,
+                ct
+            )
+        )
+        {
+            return UniformAcceptedResponse;
+        }
+
         var canSend = await _otpService.CanSendOtpAsync(
-            request.Email,
+            normalizedEmail,
             OtpPurpose.PasswordReset,
             ct
         );
-
-        if (!canSend.CanSend)
+        if (canSend is { CanSend: false })
         {
-            // Return identical 202 response to prevent account-existence timing/status oracle
-            return new OtpSendResponse(true, null, null);
+            return UniformAcceptedResponse;
         }
 
-        // Generate OTP
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
+        var ttlMinutes = Math.Max(1, policy.Verification.PasswordResetExpirationMinutes);
+
         var code = await _otpService.GenerateOtpAsync(
             user.Id,
             null,
-            request.Email,
+            normalizedEmail,
             null,
             OtpPurpose.PasswordReset,
             ct
@@ -80,23 +120,22 @@ public sealed class RequestPasswordResetCommandHandler
             await _emailSender
                 .ForRole(EmailSenderRole.Auth)
                 .SendTemplatedEmailAsync(
-                    request.Email,
+                    normalizedEmail,
                     "PasswordReset",
                     new Dictionary<string, string>
                     {
                         { "Code", code },
                         { "UserName", user.FirstName ?? user.Username },
+                        { "ExpiresInMinutes", ttlMinutes.ToString() },
                     },
                     ct
                 );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send password reset email");
-            // OTP is already persisted — the caller always receives success
-            // to prevent leaking whether an account with this email exists.
+            _logger.LogError(ex, "Failed to send user password reset email");
         }
 
-        return new OtpSendResponse(true, null, null);
+        return UniformAcceptedResponse;
     }
 }

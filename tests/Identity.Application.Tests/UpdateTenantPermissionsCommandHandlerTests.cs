@@ -143,6 +143,12 @@ public sealed class UpdateTenantPermissionsCommandHandlerTests
             )
             .Returns(Task.CompletedTask);
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(1);
+        _unitOfWork
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci => ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1)));
         _auditService
             .LogSecurityEventAsync(
                 Arg.Any<string>(),

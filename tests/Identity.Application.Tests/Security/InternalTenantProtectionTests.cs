@@ -111,15 +111,30 @@ public sealed class InternalTenantProtectionTests
             .Returns(Result.Success());
 
         unitOfWork = Substitute.For<IIdentityUnitOfWork>();
+        var passwordValidator = Substitute.For<ITenantPasswordValidator>();
+        passwordValidator
+            .ValidateAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Success());
+        passwordValidator
+            .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
 
         return new RegisterUserCommandHandler(
             userRepo,
             refreshTokenRepo,
             tenantRepo,
             passwordHasher,
+            passwordValidator,
+            Substitute.For<IPasswordMutationService>(),
             jwtService,
             quotaService,
             unitOfWork,
+            Substitute.For<IAuditService>(),
             CreateLocalizer()
         );
     }
@@ -168,6 +183,19 @@ public sealed class InternalTenantProtectionTests
             )
             .Returns(true);
 
+        var signupPasswordValidator = Substitute.For<ITenantPasswordValidator>();
+        signupPasswordValidator
+            .ValidateAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(Result.Success());
+        signupPasswordValidator
+            .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
         return new RegisterTenantSelfServiceCommandHandler(
             tenantRepo,
             Substitute.For<IRoleRepository>(),
@@ -176,6 +204,8 @@ public sealed class InternalTenantProtectionTests
             Substitute.For<ISignupSessionRepository>(),
             Substitute.For<IJwtService>(),
             passwordHasher,
+            signupPasswordValidator,
+            Substitute.For<IPasswordMutationService>(),
             unitOfWork,
             Substitute.For<IAdminSecurityService>(),
             Substitute.For<IAdminPermissionCache>(),

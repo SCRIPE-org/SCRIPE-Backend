@@ -14,6 +14,6 @@ public sealed class ResetAdminPasswordCommandValidator
     public ResetAdminPasswordCommandValidator()
     {
         RuleFor(v => v.AdminId).NotEmpty();
-        RuleFor(v => v.NewPassword).NotEmpty().MaximumLength(200);
+        RuleFor(v => v.NewPassword).NotEmpty().MaximumLength(128);
     }
 }

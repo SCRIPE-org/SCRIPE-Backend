@@ -99,7 +99,10 @@ public sealed partial class TestIdentityProviderConnectionCommandHandler
             return Fail("Client ID is missing.");
 
         var authority = provider.Authority.Trim().TrimEnd('/');
-        var discoveryUrl = authority + "/.well-known/openid-configuration";
+        var discoveryAuthority = Identity.Application.Services.ExternalProviderTenantPolicy.NormalizeDiscoveryAuthority(
+            authority
+        );
+        var discoveryUrl = discoveryAuthority + "/.well-known/openid-configuration";
 
         var discovery = await _probe.GetAsync(discoveryUrl, ct);
         if (!discovery.Reached)
@@ -148,6 +151,11 @@ public sealed partial class TestIdentityProviderConnectionCommandHandler
         // (Entra ID "common"/"organizations") legitimately return a {tenantid} placeholder.
         var issuerMatches =
             string.Equals(issuer.TrimEnd('/'), authority, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(
+                issuer.TrimEnd('/'),
+                discoveryAuthority,
+                StringComparison.OrdinalIgnoreCase
+            )
             || issuer.Contains("{tenantid}", StringComparison.OrdinalIgnoreCase);
         if (!issuerMatches)
             return Fail(

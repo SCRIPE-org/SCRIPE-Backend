@@ -32,10 +32,9 @@ public static class AdditionalServiceRegistration
         builder.Services.AddResponseCaching();
 
         // P5.2: CookieAuth options for httpOnly refresh token middleware
-        builder.Services.Configure<CookieAuthOptions>(options =>
-        {
-            // Defaults are set in CookieAuthOptions class — override here if needed
-        });
+        builder.Services.Configure<CookieAuthOptions>(
+            builder.Configuration.GetSection("CookieAuth")
+        );
 
         // P0.1: Response Compression — Brotli (primary) + Gzip (fallback)
         builder.Services.AddResponseCompression(options =>

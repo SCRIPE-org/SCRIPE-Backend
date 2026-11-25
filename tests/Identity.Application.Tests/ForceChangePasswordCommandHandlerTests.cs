@@ -45,11 +45,11 @@ public sealed class ForceChangePasswordCommandHandlerTests
         _localizer[Arg.Any<string>()].Returns(ci => (string)ci[0]);
         _unitOfWork
             .ExecuteInTransactionAsync(
-                Arg.Any<Func<CancellationToken, Task<bool>>>(),
+                Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
             )
             .Returns(call =>
-                call.Arg<Func<CancellationToken, Task<bool>>>()(call.Arg<CancellationToken>())
+                call.Arg<Func<CancellationToken, Task<Result>>>()(call.Arg<CancellationToken>())
             );
         _passwordValidator
             .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
@@ -102,7 +102,17 @@ public sealed class ForceChangePasswordCommandHandlerTests
         );
         _adminSecurityService.ExtractTokenData(Arg.Any<Admin>()).Returns(tokenData);
         _jwtService
-            .GenerateAdminToken(admin.Id, admin.Username, admin.TenantId, "/", false)
+            .GenerateAdminToken(
+                admin.Id,
+                admin.Username,
+                admin.TenantId,
+                "/",
+                false,
+                null,
+                Arg.Any<bool>(),
+                Arg.Any<DateTimeOffset?>(),
+                Arg.Any<int?>()
+            )
             .Returns("rotated-access-jwt");
         _jwtService.GenerateRefreshToken().Returns("rotated-refresh-token");
         _mapper
@@ -219,7 +229,7 @@ public sealed class ForceChangePasswordCommandHandlerTests
         await _auditService
             .Received(1)
             .LogSecurityEventAsync(
-                AuditEventTypes.PasswordChange,
+                AuditEventTypes.PasswordChanged,
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>()
             );

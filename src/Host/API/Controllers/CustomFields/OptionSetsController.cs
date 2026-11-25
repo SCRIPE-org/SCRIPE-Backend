@@ -32,6 +32,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/custom-fields/option-sets")]
 [BelongsToModule("CustomFields")]
+[API.Filters.Resource("custom-field-option-sets")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

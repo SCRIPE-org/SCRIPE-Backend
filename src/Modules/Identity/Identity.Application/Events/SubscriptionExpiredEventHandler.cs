@@ -17,18 +17,36 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionExpiredEventHandler> _logger;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
+    private readonly Core.Application.Abstractions.IAdminPermissionCache? _permissionCache;
+    private readonly Core.Application.Caching.ITenantFeatureCacheInvalidator? _featureCacheInvalidator;
+    private readonly ICacheService? _cacheService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
 
     public SubscriptionExpiredEventHandler(
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
         IIdentityUnitOfWork unitOfWork,
-        ILogger<SubscriptionExpiredEventHandler> logger
+        ILogger<SubscriptionExpiredEventHandler> logger,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
+        Core.Application.Abstractions.IAdminPermissionCache? permissionCache = null,
+        Core.Application.Caching.ITenantFeatureCacheInvalidator? featureCacheInvalidator = null,
+        ICacheService? cacheService = null,
+        INavigationCacheStampService? navCacheStampService = null,
+        IStaticNavigationCatalogInvalidator? staticCatalogInvalidator = null
     )
     {
         _adminRepository = adminRepository;
         _tenantRepository = tenantRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
+        _permissionCache = permissionCache;
+        _featureCacheInvalidator = featureCacheInvalidator;
+        _cacheService = cacheService;
+        _navCacheStampService = navCacheStampService;
+        _staticCatalogInvalidator = staticCatalogInvalidator;
     }
 
     public async Task Handle(
@@ -137,6 +155,26 @@ public sealed class SubscriptionExpiredEventHandler : IDomainEventHandler<Subscr
             }
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
+            _featureCacheInvalidator?.InvalidateTenant(@event.TenantId);
+            foreach (var childId in descendantIds)
+                _featureCacheInvalidator?.InvalidateTenant(childId);
+            _permissionCache?.InvalidateAll();
+            await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+                @event.TenantId,
+                descendantIds,
+                _cacheService,
+                _navCacheStampService,
+                _staticCatalogInvalidator,
+                cancellationToken
+            );
+            if (_verifiedOriginEvaluator is not null)
+            {
+                await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(
+                    @event.TenantId,
+                    descendantIds,
+                    cancellationToken
+                );
+            }
 
             _logger.LogInformation(
                 "Successfully suspended Tenant {TenantId} due to subscription expiration.",

@@ -1,5 +1,6 @@
 using Core.Application.Abstractions;
 using Core.Application.DataExchange;
+using CRM.Application.Abstractions;
 using CRM.Domain.Enums;
 using CRM.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +11,11 @@ namespace CRM.Infrastructure.DataExchange;
 /// SCRIPE Data Exchange provider for CRM Leads (<c>crm.lead</c>).
 /// Supports Insert, Update, Upsert, CRM.MaxLeads quota tracking, and FieldMask PATCH updates.
 /// </summary>
-public sealed partial class CrmLeadDataExchangeProvider(CRMDbContext db)
-    : IEntityDataExchangeProvider
+public sealed partial class CrmLeadDataExchangeProvider(
+    CRMDbContext db,
+    ICurrentUser? currentUser = null,
+    ICrmRecordVisibilityPolicy? visibilityPolicy = null
+) : IEntityDataExchangeProvider
 {
     public string EntityKey => "crm.lead";
 

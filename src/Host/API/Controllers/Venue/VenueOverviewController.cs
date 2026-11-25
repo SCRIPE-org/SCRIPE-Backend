@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/venue-overview")]
 [BelongsToModule("Venue")]
+[API.Filters.Resource("venue-dashboard")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

@@ -40,6 +40,7 @@ public partial class TenantGuardianService : ITenantGuardianService
     {
         var admin = await _db
             .Admins.AsNoTracking()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)
@@ -91,6 +92,7 @@ public partial class TenantGuardianService : ITenantGuardianService
     {
         var admin = await _db
             .Admins.AsNoTracking()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)
@@ -142,6 +144,7 @@ public partial class TenantGuardianService : ITenantGuardianService
     {
         var adminInfo = await _db
             .Admins.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(a => a.Id == adminId && !a.IsDeleted)
             .Select(a => new
             {
@@ -150,6 +153,7 @@ public partial class TenantGuardianService : ITenantGuardianService
                     !ar.IsDeleted
                     && ar.RoleId != roleId
                     && ar.Role != null
+                    && !ar.Role.IsDeleted
                     && ar.Role.IsTenantSuperAdmin
                 ),
             })
@@ -160,6 +164,7 @@ public partial class TenantGuardianService : ITenantGuardianService
 
         var isTenantSuperAdminRole = await _db
             .Roles.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(r => r.Id == roleId && !r.IsDeleted)
             .Select(r => (bool?)r.IsTenantSuperAdmin)
             .FirstOrDefaultAsync(ct);
@@ -188,6 +193,7 @@ public partial class TenantGuardianService : ITenantGuardianService
     {
         var admin = await _db
             .Admins.AsNoTracking()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)

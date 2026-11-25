@@ -1,7 +1,5 @@
-using System.Net;
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
-using Core.Application.Emails;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Core.Infrastructure.Hubs;
@@ -16,9 +14,8 @@ namespace Core.Infrastructure.Services;
 /// Notification service implementation.
 /// Persists notifications, checks per-user NotificationPreference matrix &amp; Quiet Hours
 /// (with Critical Security Alert Bypass Law), broadcasts via SignalR, and bridges to IEmailQueue.
-/// Mirrors AuditService — uses scoped DbContext via IServiceScopeFactory.
 /// </summary>
-public sealed class NotificationService : INotificationService
+public sealed partial class NotificationService : INotificationService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IHubContext<NotificationHub, INotificationHubClient> _hubContext;
@@ -191,7 +188,6 @@ public sealed class NotificationService : INotificationService
             .Where(p => p.UserId == targetUserId)
             .ToListAsync(ct);
 
-        // Critical Security Alert Bypass Law: Security alerts ALWAYS bypass Quiet Hours.
         var isCriticalSecurity = category == NotificationCategory.Security;
         var isQuietHours =
             !isCriticalSecurity && IsWithinQuietHours(prefs, DateTime.UtcNow.TimeOfDay);
@@ -249,10 +245,15 @@ public sealed class NotificationService : INotificationService
                         .Clients.Group($"user_{targetUserId}")
                         .ReceiveNotification(pushDto);
 
-                    var count = await dbContext.UserNotifications.CountAsync(
-                        n => n.UserId == targetUserId && !n.IsRead,
-                        ct
-                    );
+                    var count = await dbContext
+                        .UserNotifications.IgnoreQueryFilters()
+                        .CountAsync(
+                            n =>
+                                n.UserId == targetUserId
+                                && !n.IsRead
+                                && n.TenantId == notification.TenantId,
+                            ct
+                        );
                     await _hubContext
                         .Clients.Group($"user_{targetUserId}")
                         .UnreadCountUpdated(count);
@@ -270,95 +271,17 @@ public sealed class NotificationService : INotificationService
 
         if (emailEnabled && !isQuietHours && _emailQueue is not null)
         {
-            try
-            {
-                var recipientEmail = await dbContext.GetRecipientEmailAsync(targetUserId, ct);
-                if (!string.IsNullOrWhiteSpace(recipientEmail))
-                {
-                    var badgeColor = isCriticalSecurity ? "#EF4444" : "#84CC16";
-                    var contentHtml = $"""
-                        <div style="margin-bottom: 16px;">
-                            <span style="display:inline-block;padding:4px 10px;border-radius:4px;background:{badgeColor}20;color:{badgeColor};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">
-                                {WebUtility.HtmlEncode(
-                            category.ToString()
-                        )} • {WebUtility.HtmlEncode(type.ToString())}
-                            </span>
-                        </div>
-                        <p style="font-size:15px;line-height:1.6;color:#E2E8F0;margin:0 0 18px 0;">
-                            {WebUtility.HtmlEncode(body)}
-                        </p>
-                        {(
-                            string.IsNullOrWhiteSpace(actionUrl)
-                                ? ""
-                                : $"""<p style="margin:20px 0 0 0;"><a href="{WebUtility.HtmlEncode(actionUrl)}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#84CC16;color:#0A0E17;font-weight:700;text-decoration:none;font-size:13px;">Open in SCRIPE Account Console</a></p>"""
-                        )}
-                        """;
-
-                    var htmlBody = ScripeEmailTheme.Page(
-                        title: WebUtility.HtmlEncode(title),
-                        tagline: isCriticalSecurity
-                            ? "Critical Enterprise Account Security Telemetry"
-                            : "SCRIPE Enterprise Notification Dispatch",
-                        contentHtml: contentHtml
-                    );
-
-                    await _emailQueue.QueueEmailAsync(
-                        new EmailMessage(
-                            To: recipientEmail,
-                            Subject: $"[SCRIPE {category}] {title}",
-                            Body: htmlBody,
-                            IsHtml: true,
-                            SenderRole: isCriticalSecurity
-                                ? EmailSenderRole.Security
-                                : EmailSenderRole.Ops
-                        ),
-                        ct
-                    );
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(
-                    ex,
-                    "Failed to enqueue email notification for user {UserId}",
-                    targetUserId
-                );
-            }
+            await EnqueueEmailNotificationAsync(
+                dbContext,
+                targetUserId,
+                title,
+                body,
+                type,
+                category,
+                actionUrl,
+                isCriticalSecurity,
+                ct
+            );
         }
-    }
-
-    public static bool IsWithinQuietHours(
-        IReadOnlyList<NotificationPreference> prefs,
-        TimeSpan nowUtc
-    )
-    {
-        var prefWithWindow = prefs.FirstOrDefault(p =>
-            p.QuietHoursStart.HasValue && p.QuietHoursEnd.HasValue
-        );
-        if (
-            prefWithWindow?.QuietHoursStart is not { } start
-            || prefWithWindow.QuietHoursEnd is not { } end
-        )
-        {
-            return false;
-        }
-
-        if (start == end)
-        {
-            return false;
-        }
-
-        return start < end ? nowUtc >= start && nowUtc < end : nowUtc >= start || nowUtc < end;
-    }
-
-    /// <inheritdoc />
-    public async Task<int> GetUnreadCountAsync(Guid userId, CancellationToken ct = default)
-    {
-        await using var scope = _scopeFactory.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<INotificationDbContext>();
-        return await dbContext.UserNotifications.CountAsync(
-            n => n.UserId == userId && !n.IsRead,
-            ct
-        );
     }
 }

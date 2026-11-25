@@ -77,6 +77,8 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
             Username = "someadmin",
             Email = "someadmin@example.test",
             PasswordHash = "old-hash",
+            IsActive = true,
+            IsAccountActivated = true,
         };
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify("CurrentPassword@123", "old-hash").Returns(true);
@@ -107,13 +109,19 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
             Username = "admin",
             Email = "admin@example.com",
             PasswordHash = "old-hash",
+            IsActive = true,
+            IsAccountActivated = true,
         };
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify("CurrentPassword@123", "old-hash").Returns(true);
         _passwordHasher.Hash("NewPassword@123").Returns("new-hash");
         _revocationCache
             .MarkRevokedAsync(_adminId, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new InvalidOperationException("Cache unavailable")));
+            .Returns(
+                Task.FromException<DateTimeOffset>(
+                    new InvalidOperationException("Cache unavailable")
+                )
+            );
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _handler.Handle(
@@ -139,6 +147,8 @@ public sealed class ChangeAdminPasswordCommandHandlerTests
             Username = "someadmin",
             Email = "someadmin@example.test",
             PasswordHash = "old-hash",
+            IsActive = true,
+            IsAccountActivated = true,
         };
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         _passwordHasher.Verify("WrongPassword", "old-hash").Returns(false);

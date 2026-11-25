@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
@@ -95,6 +96,18 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.update",
+            ct
+        );
+        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
+        {
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["entity.accessDenied", new { entity = _l.Entity("tenant") }]
+            );
+        }
+
         if (
             request.RowVersion is { Length: > 0 }
             && tenant.RowVersion is { Length: > 0 }
@@ -108,18 +121,6 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
                 || conflictMsg == "entity.concurrencyConflict"
                     ? "The tenant record was modified by another operation. Please refresh and retry."
                     : conflictMsg
-            );
-        }
-
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "tenants.update",
-            ct
-        );
-        if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId))
-        {
-            return Error.Forbidden(
-                ErrorCodes.Forbidden,
-                _l["entity.accessDenied", new { entity = _l.Entity("tenant") }]
             );
         }
 
@@ -138,18 +139,19 @@ public sealed partial class UpdateTenantPermissionsCommandHandler
             return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalPermissionsProtected"]);
         }
 
-        // Preserve caller order while collapsing duplicates; ignore malformed encrypted IDs.
-        var requestedPermissionIds = new List<Guid>();
-        var seenPermissionIds = new HashSet<Guid>();
-        foreach (var encryptedId in request.PermissionIds ?? new List<string>())
+        // Preserve caller order while collapsing duplicates; fail closed on any malformed/blank permission ID.
+        if (
+            !EncryptedIdListResolver.TryResolveAll(
+                request.PermissionIds ?? [],
+                _idEncryption,
+                out var requestedPermissionIds
+            )
+        )
         {
-            var permIdDecrypted = _idEncryption.TryDecrypt(encryptedId);
-            if (permIdDecrypted is null)
-                continue;
-            if (seenPermissionIds.Add(permIdDecrypted.Value))
-            {
-                requestedPermissionIds.Add(permIdDecrypted.Value);
-            }
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("permission") }]
+            );
         }
 
         var requestedPermissions = await _permissionRepository.GetByIdsAsync(

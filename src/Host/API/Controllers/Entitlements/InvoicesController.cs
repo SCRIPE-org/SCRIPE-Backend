@@ -3,6 +3,7 @@ using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 using Entitlements.Application.DTOs;
@@ -24,6 +25,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("invoices")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -79,6 +81,7 @@ public class InvoicesController : ControllerBase
     /// Get paginated payment transactions for a specific tenant.
     /// </summary>
     [HttpGet("transactions")]
+    [API.Filters.Resource("transactions")]
     [PermissionRequired("transactions.view")]
     [ProducesResponseType(typeof(PagedResult<PaymentTransactionResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTransactions(
@@ -112,6 +115,7 @@ public class InvoicesController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value, "application/pdf", $"invoice-{id}.pdf");
     }
 

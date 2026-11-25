@@ -1,3 +1,4 @@
+using Core.Application.Common;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -71,6 +72,7 @@ public class PaymentTransactionRepository : IPaymentTransactionRepository
         int TotalCount
     )> GetPagedByTenantAsync(Guid? tenantId, int page, int pageSize, CancellationToken ct = default)
     {
+        PaginationBounds.Normalize(ref page, ref pageSize);
         var query = _db.PaymentTransactions.AsNoTracking().Where(t => !t.IsDeleted);
 
         if (tenantId.HasValue)

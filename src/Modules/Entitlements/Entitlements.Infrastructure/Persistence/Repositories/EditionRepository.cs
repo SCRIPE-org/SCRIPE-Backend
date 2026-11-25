@@ -142,39 +142,44 @@ public class EditionRepository : Repository<Edition, Guid>, IEditionRepository
     {
         var editionFeatures = Context.Set<EditionFeature>();
 
-        var rowsAffected = await editionFeatures
-            .Where(ef => ef.EditionId == editionId && ef.FeatureId == featureId && !ef.IsDeleted)
-            .ExecuteUpdateAsync(
-                s =>
-                    s.SetProperty(p => p.Value, value)
-                        .SetProperty(p => p.DisplayLabelEn, displayLabelEn)
-                        .SetProperty(p => p.DisplayLabelAr, displayLabelAr)
-                        .SetProperty(p => p.IsHighlight, ef => isHighlight ?? ef.IsHighlight)
-                        .SetProperty(
-                            p => p.HighlightOrder,
-                            ef => highlightOrder ?? ef.HighlightOrder
-                        ),
-                ct
-            );
+        // EditionFeature enforces an unfiltered unique index on (EditionId, FeatureId)
+        // (EditionFeatureConfiguration.cs:23), so soft-deleted rows must be restored in place
+        // rather than re-inserted.
+        var existing = await editionFeatures
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(ef => ef.EditionId == editionId && ef.FeatureId == featureId, ct);
 
-        if (rowsAffected == 0)
+        if (existing is not null)
         {
-            await editionFeatures.AddAsync(
-                new EditionFeature
-                {
-                    Id = Guid.NewGuid(),
-                    EditionId = editionId,
-                    FeatureId = featureId,
-                    Value = value,
-                    DisplayLabelEn = displayLabelEn,
-                    DisplayLabelAr = displayLabelAr,
-                    IsHighlight = isHighlight ?? false,
-                    HighlightOrder = highlightOrder ?? 0,
-                    IsActive = true,
-                },
-                ct
-            );
+            existing.Value = value;
+            existing.DisplayLabelEn = displayLabelEn;
+            existing.DisplayLabelAr = displayLabelAr;
+            if (isHighlight.HasValue)
+                existing.IsHighlight = isHighlight.Value;
+            if (highlightOrder.HasValue)
+                existing.HighlightOrder = highlightOrder.Value;
+            existing.IsActive = true;
+            existing.IsDeleted = false;
+            existing.DeletedAt = null;
+            existing.DeletedBy = null;
+            return;
         }
+
+        await editionFeatures.AddAsync(
+            new EditionFeature
+            {
+                Id = Guid.NewGuid(),
+                EditionId = editionId,
+                FeatureId = featureId,
+                Value = value,
+                DisplayLabelEn = displayLabelEn,
+                DisplayLabelAr = displayLabelAr,
+                IsHighlight = isHighlight ?? false,
+                HighlightOrder = highlightOrder ?? 0,
+                IsActive = true,
+            },
+            ct
+        );
     }
 
     public async Task<IReadOnlyList<Edition>> GetByCreatorTenantAsync(

@@ -31,6 +31,7 @@ namespace API.Controllers;
 [AdminOnly]
 [PlatformAdminOnly]
 [BelongsToModule("Identity")]
+[API.Filters.Resource("identity_providers")]
 [EnableRateLimiting("per-user")]
 public sealed class PlatformTenantIdentityProvidersController : ControllerBase
 {

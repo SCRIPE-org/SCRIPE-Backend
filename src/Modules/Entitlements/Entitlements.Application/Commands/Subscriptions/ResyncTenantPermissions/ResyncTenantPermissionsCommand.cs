@@ -19,5 +19,6 @@ public sealed record ResyncTenantPermissionsCommand(string TenantId)
         IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
-    public string[] CachePrefixesToInvalidate => ["Permissions:", "Features:"];
+    public string[] CachePrefixesToInvalidate =>
+        ["Permissions:", "Features:", "Roles:", "Tenant:", "AuthorizedNavigation:"];
 }

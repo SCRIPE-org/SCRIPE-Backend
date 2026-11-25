@@ -570,7 +570,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
     }
 
     [Fact]
-    public async Task BackgroundWorker_ProcessPendingAndSingleJob_FindsTenantJobsWithoutHttpContextAndBuildsFallbackSnapshot()
+    public async Task BackgroundWorker_ProcessPendingAndSingleJob_FailsClosedWithoutSnapshotAndProcessesValidTenantJobs()
     {
         var dbName = $"dt-worker-filter-{Guid.NewGuid():N}";
         var sharedBlobs = new InMemoryTestBlobStorage();
@@ -598,7 +598,7 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             )
             .ToList();
 
-        Guid fallbackJobId;
+        Guid missingSnapshotJobId;
         Guid queuedJobId;
 
         using (var xlsx1 = BuildPlayersWorkbook(rows251))
@@ -615,11 +615,11 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             );
             exec1.IsSuccess.Should().BeTrue();
             exec1.Value.Status.Should().Be(DataTransferJobStatus.Queued);
-            fallbackJobId = exec1.Value.JobId;
+            missingSnapshotJobId = exec1.Value.JobId;
         }
 
-        // Clear ActorSnapshotJson on job 1 to exercise ResolveWorkerActorSnapshot fallback
-        var dbJob1 = await tenantDb.Jobs.FirstAsync(j => j.Id == fallbackJobId);
+        // Clear ActorSnapshotJson on job 1 to verify missing worker snapshots fail closed without fabricating identity
+        var dbJob1 = await tenantDb.Jobs.FirstAsync(j => j.Id == missingSnapshotJobId);
         dbJob1.ActorSnapshotJson = null;
         dbJob1.RowVersion = Guid.NewGuid().ToByteArray();
         await tenantDb.SaveChangesAsync();
@@ -651,22 +651,23 @@ public sealed class DataExchangeNormalizationAndWorkerTests
             quotaCounter
         );
 
-        var singleProcessed = await workerOrch.ProcessSingleJobAsync(fallbackJobId);
-        singleProcessed.Should().BeTrue();
-        workerProvider.ObservedAmbientTenants.Should().Contain(tenantId);
+        var singleProcessed = await workerOrch.ProcessSingleJobAsync(missingSnapshotJobId);
+        singleProcessed.Should().BeFalse();
 
         var pendingProcessedCount = await workerOrch.ProcessPendingJobsAsync();
         pendingProcessedCount.Should().Be(1);
+        workerProvider.ObservedAmbientTenants.Should().Contain(tenantId);
 
         tenantDb.ChangeTracker.Clear();
-        var reloaded1 = await tenantDb.Jobs.FirstAsync(j => j.Id == fallbackJobId);
+        var reloaded1 = await tenantDb.Jobs.FirstAsync(j => j.Id == missingSnapshotJobId);
         var reloaded2 = await tenantDb.Jobs.FirstAsync(j => j.Id == queuedJobId);
 
-        reloaded1.Status.Should().Be(DataTransferJobStatus.Completed);
-        reloaded1.CommittedRows.Should().Be(251);
+        reloaded1.Status.Should().Be(DataTransferJobStatus.Failed);
+        reloaded1.CommittedRows.Should().Be(0);
+        reloaded1.ErrorSummary.Should().NotBeNullOrWhiteSpace();
         reloaded2.Status.Should().Be(DataTransferJobStatus.Completed);
         reloaded2.CommittedRows.Should().Be(251);
-        workerProvider.TotalCommittedRows.Should().Be(502);
+        workerProvider.TotalCommittedRows.Should().Be(251);
     }
 
     [Fact]

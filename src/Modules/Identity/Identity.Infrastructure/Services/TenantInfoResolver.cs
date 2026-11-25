@@ -103,6 +103,9 @@ public sealed class TenantInfoResolver : ITenantInfoResolver
             SecondaryColor: tenant.Settings?.SecondaryColor,
             CompanyName: tenant.Settings?.CompanyName,
             IsInternal: tenant.IsInternal,
-            CountryCode: tenant.CountryCode
+            CountryCode: tenant.CountryCode,
+            IsActive: tenant.IsActive,
+            IsSuspended: tenant.IsSuspended,
+            IsDeleted: tenant.IsDeleted
         );
 }

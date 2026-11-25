@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using API.Extensions;
+using API.Security;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -8,6 +9,7 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Auth;
 using global::Identity.Application.DTOs.Admin;
 using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.Options;
 using global::Identity.Application.Queries.Admin;
 using global::Identity.Application.Queries.Auth;
 using Microsoft.AspNetCore.Authorization;
@@ -28,14 +30,20 @@ public sealed partial class AdminAuthController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IOptions<BrandingSettings>? _brandingOptions;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AdminAuthController"/>.
     /// </summary>
-    public AdminAuthController(ISender mediator, IOptions<BrandingSettings>? brandingOptions = null)
+    public AdminAuthController(
+        ISender mediator,
+        IOptions<BrandingSettings>? brandingOptions = null,
+        IOptions<CentralFederationOptions>? federationOptions = null
+    )
     {
         _mediator = mediator;
         _brandingOptions = brandingOptions;
+        _federationOptions = federationOptions;
     }
 
     /// <summary>
@@ -104,16 +112,53 @@ public sealed partial class AdminAuthController : ControllerBase
     }
 
     /// <summary>
-    /// Admin logout (invalidate refresh token).
+    /// Admin logout (invalidate refresh token and evict session cookies honoring <c>LogoutScope</c>).
     /// </summary>
     [HttpPost("logout")]
     [AllowAnonymous]
     [EnableRateLimiting("token-refresh")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request)
+    public async Task<IActionResult> Logout([FromBody] LogoutRequest? request = null)
     {
-        var command = new RevokeRefreshTokenCommand(request.RefreshToken);
-        await _mediator.Send(command);
+        var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+        var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
+        var refreshToken = !string.IsNullOrWhiteSpace(request?.RefreshToken)
+            ? request.RefreshToken
+            : Request?.Headers["X-Refresh-Token"].FirstOrDefault()
+                ?? Request?.Cookies[cookieName]
+                ?? Request?.Cookies["scr_refresh_token"];
+
+        if (!string.IsNullOrWhiteSpace(refreshToken))
+        {
+            await _mediator.Send(new RevokeRefreshTokenCommand(refreshToken));
+        }
+
+        if (HttpContext is not null && Response is not null)
+        {
+            var clearOidcSession = AuthLogoutScopeHelper.ShouldClearOidcSession(
+                request?.LogoutScope,
+                _federationOptions
+            );
+            HttpContext.Items[AuthLogoutScopeHelper.ClearOidcSessionItemKey] = clearOidcSession;
+
+            var hostEnv =
+                HttpContext.RequestServices?.GetService(typeof(Microsoft.Extensions.Hosting.IHostEnvironment))
+                as Microsoft.Extensions.Hosting.IHostEnvironment;
+            var isDev = string.Equals(
+                hostEnv?.EnvironmentName,
+                Microsoft.Extensions.Hosting.Environments.Development,
+                StringComparison.OrdinalIgnoreCase
+            );
+            Core.Infrastructure.Security.AuthCookiePolicy.ClearSessionCookies(
+                Response,
+                HttpContext,
+                isDev,
+                cookieName,
+                oidcCookieName,
+                clearOidcSession: clearOidcSession
+            );
+        }
+
         return NoContent();
     }
 
@@ -138,6 +183,7 @@ public sealed partial class AdminAuthController : ControllerBase
     /// </summary>
     [HttpGet("sessions")]
     [AdminOnly]
+    [EnableRateLimiting("read-api")]
     [ProducesResponseType(typeof(IReadOnlyList<ActiveSessionResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSessions(
         [FromHeader(Name = "X-Refresh-Token")] string? currentToken = null
@@ -162,6 +208,7 @@ public sealed partial class AdminAuthController : ControllerBase
     /// </summary>
     [HttpDelete("sessions/{tokenId}")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
@@ -182,6 +229,7 @@ public sealed partial class AdminAuthController : ControllerBase
     /// </summary>
     [HttpPost("sessions/revoke-all")]
     [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
     public async Task<IActionResult> RevokeAllSessions([FromBody] RefreshTokenRequest request)
     {

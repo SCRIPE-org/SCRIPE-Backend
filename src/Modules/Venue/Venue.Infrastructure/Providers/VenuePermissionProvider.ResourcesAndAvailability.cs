@@ -15,7 +15,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Resource Profiles",
                 NameAr: "عرض ملفات تعريف الموارد",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "facility-resource-profiles",
@@ -25,7 +26,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Resource Profile",
                 NameAr: "إنشاء ملف تعريف مورد",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "facility-resource-profiles",
@@ -35,7 +37,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Update Resource Profile",
                 NameAr: "تعديل ملف تعريف مورد",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "facility-resource-profiles",
@@ -45,7 +48,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Delete Resource Profile",
                 NameAr: "حذف ملف تعريف مورد",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "schedulable-resources",
@@ -55,7 +59,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Schedulable Resources",
                 NameAr: "عرض الموارد القابلة للجدولة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "schedulable-resources",
@@ -65,7 +70,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Schedulable Resource",
                 NameAr: "إنشاء مورد قابل للجدولة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "schedulable-resources",
@@ -75,7 +81,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Update Schedulable Resource",
                 NameAr: "تعديل مورد قابل للجدولة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "schedulable-resources",
@@ -85,7 +92,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Delete Schedulable Resource",
                 NameAr: "حذف مورد قابل للجدولة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             // ── Availability & Schedules ──
             new(
@@ -96,7 +104,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Availability Calendars",
                 NameAr: "عرض تقاويم التوفر",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "availability-calendars",
@@ -106,7 +115,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Availability Calendar",
                 NameAr: "إنشاء تقويم توفر",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "availability-calendars",
@@ -116,7 +126,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Update Availability Calendar",
                 NameAr: "تعديل تقويم التوفر",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "availability-exceptions",
@@ -126,7 +137,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "View Availability Exceptions",
                 NameAr: "عرض استثناءات التوفر",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "availability-exceptions",
@@ -136,7 +148,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Create Availability Exception",
                 NameAr: "إنشاء استثناء توفر",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "availability-exceptions",
@@ -146,7 +159,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Update Availability Exception",
                 NameAr: "تعديل استثناء التوفر",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             new(
                 Resource: "availability-search",
@@ -156,7 +170,8 @@ public sealed partial class VenuePermissionProvider
                 NameEn: "Search Slot Availability",
                 NameAr: "البحث في الفترات المتاحة",
                 Category: "Venue Management",
-                RequiredModule: "Venue"
+                RequiredModule: "Venue",
+                RequiredFeature: "Venue.Enabled"
             ),
             // ── Booking Lifecycle (Reservations, Holds, Check-in) ──
         ];

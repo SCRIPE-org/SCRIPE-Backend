@@ -45,4 +45,40 @@ public interface IOidcClientService
         string callbackUrl,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Creates an authorization challenge while persisting central federation initiation metadata
+    /// (<c>returnOrigin</c>, sanitized <c>returnPath</c>, target tenant, and <c>staySignedIn</c>)
+    /// inside the server-side <see cref="ExternalAuthStateTicket"/> (<c>GAP-01</c>, <c>SEC-FED-01</c>).
+    /// </summary>
+    Task<OidcChallengeResult> CreateChallengeWithContextAsync(
+        Guid identityProviderId,
+        string callbackUrl,
+        ExternalLoginInitiationContext? context = null,
+        string purpose = ExternalAuthPurposes.Login,
+        Guid? linkAdminId = null,
+        Guid? linkTenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Consumes a single-use server state ticket on central <c>GET /api/v1/auth/oidc/callback</c>
+    /// without trusting client-supplied provider IDs, redirect URIs, or PKCE verifiers (<c>GAP-01</c>).
+    /// </summary>
+    Task<OidcUserInfo> HandleCentralCallbackAsync(
+        string authorizationCode,
+        string state,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Consumes a single-use server state ticket on central <c>GET /api/v1/auth/oidc/callback</c>
+    /// and enforces constant-time <c>ApiTxNonceHash</c> verification against the API transaction cookie.
+    /// </summary>
+    Task<OidcUserInfo> HandleCentralCallbackAsync(
+        string authorizationCode,
+        string state,
+        string? presentedApiTxNonce,
+        CancellationToken ct = default
+    ) => HandleCentralCallbackAsync(authorizationCode, state, ct);
 }

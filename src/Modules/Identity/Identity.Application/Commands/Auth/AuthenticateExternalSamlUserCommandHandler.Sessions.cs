@@ -1,5 +1,7 @@
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using IdentityProviderEntity = Identity.Domain.Entities.IdentityProvider;
 
@@ -17,14 +19,16 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         Guid adminId,
         ExternalLogin? matchedLogin,
         bool needsLink,
-        CancellationToken ct
+        CancellationToken ct,
+        Identity.Domain.Entities.Admin? preloadedAdmin = null
     )
     {
+        var resolvedAdmin = preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+
         // A tenant-registered IdP must never sign in an account belonging to another tenant.
         if (provider.TenantId.HasValue && !needsLink)
         {
-            var tenantCheck = await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
-            if (tenantCheck is not null && tenantCheck.TenantId != provider.TenantId)
+            if (resolvedAdmin is not null && resolvedAdmin.TenantId != provider.TenantId)
             {
                 return Result.Failure<SamlAuthResult>(
                     Error.Unauthorized(
@@ -41,7 +45,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             source: TwoFactorSource,
             trustIdpMfa: provider.TrustIdpMfa,
             mfaSatisfied: request.MfaSatisfied,
-            staySignedIn: false,
+            staySignedIn: request.StaySignedIn,
             ipAddress: request.IpAddress,
             ct: ct
         );
@@ -66,6 +70,25 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
+        var effectiveTenantId = resolvedAdmin is not null
+            ? resolvedAdmin.TenantId
+            : (provider.TenantId ?? request.TargetTenantId);
+        var effectiveTenantCode = resolvedAdmin is not null
+            ? (
+                await ExternalProviderTenantPolicy.ResolveTenantCodeAsync(
+                    resolvedAdmin.TenantId,
+                    resolvedAdmin.Tenant,
+                    _tenantRepository,
+                    ct
+                )
+                ?? (resolvedAdmin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null)
+            )
+            : (
+                !provider.TenantId.HasValue || provider.TenantId == request.TargetTenantId
+                    ? request.TargetTenantCode
+                    : null
+            );
+
         var session = outcome.Value;
         return new SamlAuthResult(
             AccessToken: session.AccessToken,
@@ -79,7 +102,16 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             Linked: false,
             ExpiresAt: session.ExpiresAt,
             MustChangePassword: session.MustChangePassword,
-            StaySignedIn: session.StaySignedIn
+            StaySignedIn: session.StaySignedIn,
+            RequireMfaEnrollment: session.RequireMfaEnrollment,
+            Email: email,
+            ProviderName: provider.Name,
+            ProviderKey: request.Subject,
+            IdentityProviderId: provider.Id.ToString("D"),
+            ReturnOrigin: request.ReturnOrigin,
+            ReturnPath: request.ReturnPath,
+            TargetTenantId: effectiveTenantId,
+            TargetTenantCode: effectiveTenantCode
         );
     }
 
@@ -101,7 +133,10 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        if (provider.TenantId.HasValue && user.TenantId != provider.TenantId.Value)
+        if (
+            (provider.TenantId.HasValue && user.TenantId != provider.TenantId.Value)
+            || (request.TargetTenantId.HasValue && user.TenantId != request.TargetTenantId.Value)
+        )
         {
             return Result.Failure<SamlAuthResult>(
                 Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["sso.invalidExternalLogin"])
@@ -126,10 +161,30 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
+        if (
+            !await ExternalProviderTenantPolicy.IsProviderAllowedForPrincipalAsync(
+                provider.TenantId,
+                user.TenantId,
+                user.Tenant,
+                _tenantRepository,
+                ct,
+                provider.Slug,
+                _idpRepository
+            )
+        )
+        {
+            return Result.Failure<SamlAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
+        }
+
         if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow)
         {
             return Result.Failure<SamlAuthResult>(
-                Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"])
+                Error.Unauthorized(
+                    ErrorCodes.AccountLocked,
+                    AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                )
             );
         }
 
@@ -142,62 +197,93 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        if (user.IsTwoFactorEnabled && !(provider.TrustIdpMfa || request.MfaSatisfied))
+        if (_sessionIssuerService is not null)
         {
-            if (needsLink)
-                await _unitOfWork.SaveChangesAsync(ct);
-            else if (matchedLogin is not null)
-                await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
-
-            var pendingToken = await _twoFactorTickets.IssueForUserAsync(
-                user.Id,
-                TwoFactorSource,
-                staySignedIn: false,
+            var issued = await _sessionIssuerService.IssueUserSessionAsync(
+                new UserSessionIssueRequest(
+                    User: user,
+                    StaySignedIn: request.StaySignedIn,
+                    IpAddress: request.IpAddress,
+                    EnforceMfaChallenge: true,
+                    TrustIdpMfa: provider.TrustIdpMfa,
+                    MfaSatisfied: request.MfaSatisfied,
+                    TwoFactorSource: TwoFactorSource,
+                    CheckPasswordExpiry: true,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true
+                ),
                 ct
             );
+            if (issued.IsFailure)
+            {
+                return Result.Failure<SamlAuthResult>(issued.Error);
+            }
+
+            var tokens = issued.Value.Tokens;
+            if (tokens.Requires2FA)
+            {
+                if (needsLink)
+                    await _unitOfWork.SaveChangesAsync(ct);
+                else if (matchedLogin is not null)
+                    await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
+
+                return new SamlAuthResult(
+                    AccessToken: string.Empty,
+                    RefreshToken: string.Empty,
+                    Type: "user",
+                    SubscriptionStatus: null,
+                    GracePhase: null,
+                    EditionName: null,
+                    Requires2FA: true,
+                    TwoFactorPendingToken: tokens.TwoFactorPendingToken,
+                    ExpiresAt: DateTime.MinValue,
+                    StaySignedIn: request.StaySignedIn,
+                    Email: email,
+                    ProviderName: provider.Name,
+                    ProviderKey: request.Subject,
+                    IdentityProviderId: provider.Id.ToString("D"),
+                    ReturnOrigin: request.ReturnOrigin,
+                    ReturnPath: request.ReturnPath,
+                    TargetTenantId: user.TenantId,
+                    TargetTenantCode: user.Tenant?.Code ?? request.TargetTenantCode
+                );
+            }
+
+            if (!needsLink && matchedLogin is not null)
+                await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
+
+            await TryLogSamlUserAttemptAsync(user.Username, true, $"SAML ({provider.Name})");
+
             return new SamlAuthResult(
-                AccessToken: string.Empty,
-                RefreshToken: string.Empty,
+                AccessToken: tokens.AccessToken ?? string.Empty,
+                RefreshToken: tokens.RefreshToken ?? string.Empty,
                 Type: "user",
                 SubscriptionStatus: null,
                 GracePhase: null,
                 EditionName: null,
-                Requires2FA: true,
-                TwoFactorPendingToken: pendingToken,
-                ExpiresAt: DateTime.MinValue
+                ExpiresAt: tokens.ExpiresAt,
+                MustChangePassword: tokens.MustChangePassword,
+                StaySignedIn: tokens.StaySignedIn,
+                RequireMfaEnrollment: tokens.RequireMfaEnrollment,
+                Email: email,
+                ProviderName: provider.Name,
+                ProviderKey: request.Subject,
+                IdentityProviderId: provider.Id.ToString("D"),
+                ReturnOrigin: request.ReturnOrigin,
+                ReturnPath: request.ReturnPath,
+                TargetTenantId: user.TenantId,
+                TargetTenantCode: user.Tenant?.Code ?? request.TargetTenantCode
             );
         }
 
-        var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-        await _refreshTokenRepository.AddAsync(
-            new RefreshToken
-            {
-                Id = Guid.NewGuid(),
-                UserId = user.Id,
-                Token = refreshTokenValue,
-                CreatedAt = now,
-                ExpiresAt = now.AddDays(7),
-                IpAddress = request.IpAddress,
-            },
+        return await CompleteLegacySamlUserSessionAsync(
+            provider,
+            request,
+            user,
+            matchedLogin,
+            needsLink,
+            now,
             ct
-        );
-
-        user.LastLoginAt = now;
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        if (!needsLink && matchedLogin is not null)
-            await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
-
-        return new SamlAuthResult(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            Type: "user",
-            SubscriptionStatus: null,
-            GracePhase: null,
-            EditionName: null,
-            ExpiresAt: now.AddHours(1)
         );
     }
 }

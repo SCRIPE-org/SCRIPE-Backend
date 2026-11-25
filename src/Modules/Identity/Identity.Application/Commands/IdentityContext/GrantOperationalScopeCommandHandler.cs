@@ -13,7 +13,7 @@ namespace Identity.Application.Commands.IdentityContext;
 /// <summary>
 /// Command handler for <see cref="GrantOperationalScopeCommand"/>.
 /// </summary>
-public sealed class GrantOperationalScopeCommandHandler
+public sealed partial class GrantOperationalScopeCommandHandler
     : IRequestHandler<GrantOperationalScopeCommand, Result<string>>
 {
     private readonly IOperationalScopeGrantRepository _grants;
@@ -24,6 +24,9 @@ public sealed class GrantOperationalScopeCommandHandler
     private readonly IIdEncryptionService _ids;
     private readonly ILocalizer _l;
     private readonly IAdminPermissionCache? _adminPermissions;
+    private readonly IReadOnlyList<IOperationalScopeTargetOwnershipVerifier> _targetVerifiers;
+    private readonly IOperationalScopeAccessResolver? _scopeAccessResolver;
+    private readonly IOperationalScopeCacheStampService? _scopeCacheStamp;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GrantOperationalScopeCommandHandler"/> class.
@@ -36,7 +39,10 @@ public sealed class GrantOperationalScopeCommandHandler
         ICurrentUser currentUser,
         IIdEncryptionService ids,
         ILocalizer localizer,
-        IAdminPermissionCache? adminPermissions = null
+        IAdminPermissionCache? adminPermissions = null,
+        IEnumerable<IOperationalScopeTargetOwnershipVerifier>? targetVerifiers = null,
+        IOperationalScopeAccessResolver? scopeAccessResolver = null,
+        IOperationalScopeCacheStampService? scopeCacheStamp = null
     )
     {
         _grants = grants;
@@ -47,6 +53,9 @@ public sealed class GrantOperationalScopeCommandHandler
         _ids = ids;
         _l = localizer;
         _adminPermissions = adminPermissions;
+        _targetVerifiers = targetVerifiers?.ToList() ?? [];
+        _scopeAccessResolver = scopeAccessResolver;
+        _scopeCacheStamp = scopeCacheStamp;
     }
 
     /// <summary>
@@ -121,12 +130,33 @@ public sealed class GrantOperationalScopeCommandHandler
         }
         else
         {
+            if (
+                adminId.Value == _currentUser.Id.Value
+                && !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.IsSuperAdmin
+            )
+            {
+                return Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Administrators cannot grant operational scopes to themselves."
+                );
+            }
+
             var targetAdmin = await _admins.GetByIdAsync(adminId.Value, ct);
             var hasStandingMembership =
                 targetAdmin?.TenantId == tenantId.Value
                 || await _memberships.ExistsActiveAsync(adminId.Value, tenantId.Value, ct);
             if (!hasStandingMembership)
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+
+            var targetVerificationError = await VerifyOperationalTargetAndCallerCeilingAsync(
+                tenantId.Value,
+                request.TargetKind,
+                targetId.Value,
+                ct
+            );
+            if (targetVerificationError is not null)
+                return targetVerificationError;
         }
 
         var grant = new OperationalScopeGrant
@@ -143,6 +173,10 @@ public sealed class GrantOperationalScopeCommandHandler
         };
         await _grants.AddAsync(grant, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        if (_scopeCacheStamp is not null)
+        {
+            await _scopeCacheStamp.BumpAsync(adminId.Value, tenantId.Value, ct);
+        }
         return _ids.Encrypt(grant.Id);
     }
 
@@ -151,7 +185,7 @@ public sealed class GrantOperationalScopeCommandHandler
         CancellationToken ct
     )
     {
-        if (targetAdmin.IsSuperAdmin)
+        if (targetAdmin.IsProtected && targetAdmin.IsSuperAdmin)
         {
             return true;
         }

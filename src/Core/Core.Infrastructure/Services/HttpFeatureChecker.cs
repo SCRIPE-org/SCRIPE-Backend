@@ -36,8 +36,8 @@ public class HttpFeatureChecker : IFeatureChecker
         }
         catch
         {
-            // Default fallback if service is down
-            return true;
+            // Fail closed when Entitlements service is unreachable
+            return false;
         }
     }
 
@@ -57,8 +57,8 @@ public class HttpFeatureChecker : IFeatureChecker
         }
         catch
         {
-            // Default fallback (unlimited)
-            return -1;
+            // Fail closed when Entitlements service is unreachable
+            return 0;
         }
     }
 

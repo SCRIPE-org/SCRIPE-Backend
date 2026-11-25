@@ -112,15 +112,28 @@ public static partial class AdminMaps
     /// Maps a domain <see cref="Admin"/> entity to <see cref="AdminResponse"/> via <see cref="ToDto"/>,
     /// explicitly hydrating sensitive credential-lifecycle metadata outside the generated mapper.
     /// </summary>
-    public static AdminResponse ToResponse(this Admin entity, SecureIdMapper ids, IMapper mapper)
+    public static AdminResponse ToResponse(
+        this Admin entity,
+        SecureIdMapper ids,
+        IMapper mapper,
+        int? passwordExpiryDays = null
+    )
     {
         var dto = entity.ToModel(ids, mapper).ToDto();
+        var effectiveExpiryDays = passwordExpiryDays ?? entity.Tenant?.Settings?.PasswordExpiryDays;
         var isPasswordExpired =
             entity.PasswordLastChanged.HasValue
-            && (DateTime.UtcNow - entity.PasswordLastChanged.Value).TotalDays > 90;
-        int? daysUntilPasswordExpiry = entity.PasswordLastChanged.HasValue
-            ? Math.Max(0, 90 - (int)(DateTime.UtcNow - entity.PasswordLastChanged.Value).TotalDays)
-            : null;
+            && effectiveExpiryDays is > 0
+            && (DateTime.UtcNow - entity.PasswordLastChanged.Value).TotalDays
+                > effectiveExpiryDays.Value;
+        int? daysUntilPasswordExpiry =
+            entity.PasswordLastChanged.HasValue && effectiveExpiryDays is > 0
+                ? Math.Max(
+                    0,
+                    effectiveExpiryDays.Value
+                        - (int)(DateTime.UtcNow - entity.PasswordLastChanged.Value).TotalDays
+                )
+                : null;
 
         return new AdminResponse(
             dto.Id,

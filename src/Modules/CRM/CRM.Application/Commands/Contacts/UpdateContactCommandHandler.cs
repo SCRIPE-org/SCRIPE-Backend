@@ -29,6 +29,7 @@ public sealed partial class UpdateContactCommandHandler
     private readonly ICrmPartyReadService _partyReadService;
     private readonly ICrmIdempotencyStore? _idempotencyStore;
     private readonly CRM.Application.Abstractions.ICrmTenantReferenceGuard? _referenceGuard;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public UpdateContactCommandHandler(
         ICrmContactPartyRefRepository contactRepository,
@@ -39,7 +40,8 @@ public sealed partial class UpdateContactCommandHandler
         IIdEncryptionService idEncryption,
         ICrmPartyReadService partyReadService,
         ICrmIdempotencyStore? idempotencyStore = null,
-        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null
+        CRM.Application.Abstractions.ICrmTenantReferenceGuard? referenceGuard = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _contactRepository = contactRepository;
@@ -51,6 +53,7 @@ public sealed partial class UpdateContactCommandHandler
         _partyReadService = partyReadService;
         _idempotencyStore = idempotencyStore;
         _referenceGuard = referenceGuard;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<CrmContactDto>> Handle(
@@ -168,6 +171,17 @@ public sealed partial class UpdateContactCommandHandler
                 "CRM_CONTACT_ACCESS_DENIED",
                 "You do not have permission to modify this contact."
             );
+        }
+
+        var flsErr = await CrmWriteFlsGuard.EnsureAllowedAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            request,
+            ct
+        );
+        if (flsErr is not null)
+        {
+            return flsErr;
         }
 
         if (!string.IsNullOrWhiteSpace(request.ExpectedRowVersion) && contact.RowVersion != null)

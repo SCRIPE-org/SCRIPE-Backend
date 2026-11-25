@@ -313,5 +313,73 @@ public sealed class ScripeInternalCrmDevDataSeederTests
             .FirstAsync(a => a.TenantId == scripeId && a.OpportunityId == healedRedSeaOpp.Id);
         healedRedSeaActivity.AccountId.Should().Be(healedRedSeaOpp.AccountId);
         healedRedSeaActivity.PartyId.Should().Be(healedRedSeaOpp.PartyId);
+
+        var settings = await verifyCtx
+            .TenantSettings.IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstAsync(s => s.TenantId == scripeId && !s.IsDeleted);
+        using var doc = System.Text.Json.JsonDocument.Parse(settings.CustomFieldsConfigJson!);
+        var crmRoles = doc
+            .RootElement.GetProperty("crmRoles")
+            .EnumerateArray()
+            .ToDictionary(
+                r => r.GetProperty("key").GetString()!,
+                r => r.GetProperty("memberNames").EnumerateArray().Select(n => n.GetString()!).ToList(),
+                StringComparer.OrdinalIgnoreCase
+            );
+
+        crmRoles["pipe_role:deal_desk"].Should().Contain(["Nourhan Zaki", "Farida Hassan"]);
+        crmRoles["pipe_role:commercial_director"].Should().Contain("Karim El-Naggar");
+        crmRoles["pipe_role:sponsorship_board"].Should().Contain("Hossam El-Shafei");
+        crmRoles["pipe_role:finance_gatekeeper"].Should().Contain("Rania El-Masry");
+        crmRoles["pipe_role:legal_reviewer"].Should().Contain("Yasmine Mansour");
+        crmRoles["pipe_role:venue_ops_lead"].Should().Contain("Mostafa Hamed");
+    }
+
+    [Fact]
+    public async Task SeedDevAsync_UpgradesLegacyTwoRoleGovernanceJsonIdempotently_WhilePreservingCustomOverrides()
+    {
+        var scripeId = Guid.NewGuid();
+        var scripeAdminId = Guid.NewGuid();
+        var dbName = $"ScripeCrmGovUpgrade_{Guid.NewGuid():N}";
+        var options = new DbContextOptionsBuilder<SqlServerCRMDbContext>()
+            .UseInMemoryDatabase(dbName)
+            .Options;
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        RegisterScripeResolvers(services, scripeId, scripeAdminId);
+        services.AddScoped<CRMDbContext>(_ => new SqlServerCRMDbContext(
+            options,
+            new DatabaseOptions()
+        ));
+        await using var sp = services.BuildServiceProvider();
+
+        var seeder = new CRMDevDataSeeder();
+        await seeder.SeedDevAsync(sp);
+
+        // Simulate legacy 2-role seeded JSON -> should upgrade to all SCRIPE workflow roles on re-seed.
+        await using (var staleCtx = new SqlServerCRMDbContext(options, new DatabaseOptions()))
+        {
+            var settings = await staleCtx
+                .TenantSettings.IgnoreQueryFilters()
+                .FirstAsync(s => s.TenantId == scripeId && !s.IsDeleted);
+            settings.CustomFieldsConfigJson =
+                "{\"customFields\":[{\"id\":\"cf-scripe-opp-rollout-sites\",\"entityTypeKey\":\"crm.opportunity\",\"key\":\"deployment_site_count\",\"labelEn\":\"Target Deployment Sites\",\"labelAr\":\"عدد الفروع المستهدفة\",\"valueType\":\"Number\",\"isRequired\":false,\"defaultStageGateKey\":\"default.proposal\",\"createdAtIso\":\"2026-01-01T00:00:00.000Z\"},{\"id\":\"cf-scripe-opp-msa-ref\",\"entityTypeKey\":\"crm.opportunity\",\"key\":\"msa_contract_reference\",\"labelEn\":\"MSA / Legal Reference ID\",\"labelAr\":\"رقم مرجع الاتفاقية القانونية\",\"valueType\":\"Text\",\"isRequired\":false,\"defaultStageGateKey\":\"default.negotiation\",\"createdAtIso\":\"2026-01-01T00:00:00.000Z\"}],\"crmRoles\":[{\"id\":\"pipe-role-deal-desk\",\"key\":\"pipe_role:deal_desk\",\"nameEn\":\"SCRIPE Deal Desk Approver\",\"nameAr\":\"معتمد مكتب صفقات سكرايب\",\"descriptionEn\":\"Reviews EGP pricing tiers, multi-branch discounts, and SLA commitments.\",\"descriptionAr\":\"يراجع خطط التسعير بالجنيه المصري وخصومات الفروع المتعددة ومستويات الخدمة.\",\"memberNames\":[\"Nourhan Zaki\",\"Karim El-Naggar\"],\"maxApprovalThresholdAmount\":500000,\"backupRoleKey\":\"pipe_role:commercial_director\",\"color\":\"blue\",\"permissions\":[\"crm.opportunities.read\",\"crm.opportunities.stage\",\"crm.opportunities.stage.override\"],\"isSystem\":true},{\"id\":\"pipe-role-commercial-director\",\"key\":\"pipe_role:commercial_director\",\"nameEn\":\"SCRIPE Commercial Director Sign-Off\",\"nameAr\":\"اعتماد المدير التجاري - سكرايب\",\"descriptionEn\":\"Executive commercial sign-off for enterprise club rollouts and federation deals.\",\"descriptionAr\":\"الاعتماد التجاري التنفيذي لعقود الأندية الكبرى والاتحادات الرياضية.\",\"memberNames\":[\"Karim El-Naggar\",\"SCRIPE Admin\"],\"maxApprovalThresholdAmount\":2000000,\"backupRoleKey\":null,\"color\":\"indigo\",\"permissions\":[\"crm.opportunities.read\",\"crm.opportunities.stage\",\"crm.opportunities.stage.override\",\"crm.opportunities.close\",\"crm.workflow_roles.manage\"],\"isSystem\":true}],\"buyingCommitteeRoles\":[{\"key\":\"DecisionMaker\",\"labelEn\":\"Club / Federation Decision Maker\",\"labelAr\":\"صانع القرار\",\"isSystem\":true},{\"key\":\"ExecutiveSponsor\",\"labelEn\":\"Board / Executive Sponsor\",\"labelAr\":\"الراعي التنفيذي\",\"isSystem\":true},{\"key\":\"TechnicalEvaluator\",\"labelEn\":\"IT & Ops Evaluator\",\"labelAr\":\"المقيّم التقني والتشغيلي\",\"isSystem\":true}],\"configuredLossReasons\":[{\"code\":\"TIMING_DEFERRED\",\"labelEn\":\"Timing / Budget Cycle Deferred\",\"labelAr\":\"تأجيل التوقيت أو دورة الميزانية\"},{\"code\":\"SCOPE_MISMATCH\",\"labelEn\":\"Scope / Facility Fit Mismatch\",\"labelAr\":\"عدم ملاءمة النطاق\"},{\"code\":\"COMPETITOR\",\"labelEn\":\"Lost to Competing System\",\"labelAr\":\"خسارة لصالح نظام منافس\"},{\"code\":\"PRICING\",\"labelEn\":\"Commercial Terms / Pricing\",\"labelAr\":\"التسعير أو الشروط التجارية\"}],\"configuredActivityTypes\":[{\"code\":\"Note\",\"labelEn\":\"Note\",\"labelAr\":\"ملاحظة\"},{\"code\":\"CallLog\",\"labelEn\":\"Call Log\",\"labelAr\":\"سجل مكالمة\"},{\"code\":\"MeetingLog\",\"labelEn\":\"Demo / Meeting Log\",\"labelAr\":\"سجل عرض أو اجتماع\"}]}";
+            settings.AdvanceRowVersion();
+            await staleCtx.SaveChangesAsync();
+        }
+
+        await seeder.SeedDevAsync(sp);
+
+        await using (var upgradedCtx = new SqlServerCRMDbContext(options, new DatabaseOptions()))
+        {
+            var settings = await upgradedCtx
+                .TenantSettings.IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstAsync(s => s.TenantId == scripeId && !s.IsDeleted);
+            settings.CustomFieldsConfigJson.Should().Contain("pipe_role:sponsorship_board");
+            settings.CustomFieldsConfigJson.Should().Contain("Rania El-Masry");
+        }
     }
 }

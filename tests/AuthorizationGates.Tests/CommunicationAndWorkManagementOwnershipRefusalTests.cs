@@ -114,10 +114,13 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
             Version = 1,
         };
         templateRepo.GetByIdAsync(template.Id, Arg.Any<CancellationToken>()).Returns(template);
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt(template.Id.ToString()).Returns(template.Id);
 
         var handler = new ArchiveMessageTemplateCommandHandler(
             templateRepo,
             unitOfWork,
+            idEncryption,
             NullLogger<ArchiveMessageTemplateCommandHandler>.Instance,
             currentUser
         );
@@ -207,11 +210,14 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
                     VersionNumber = 1,
                 }
             );
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt(template.Id.ToString()).Returns(template.Id);
 
         var handler = new PublishMessageTemplateCommandHandler(
             templateRepo,
             versionRepo,
             unitOfWork,
+            idEncryption,
             NullLogger<PublishMessageTemplateCommandHandler>.Instance,
             currentUser
         );

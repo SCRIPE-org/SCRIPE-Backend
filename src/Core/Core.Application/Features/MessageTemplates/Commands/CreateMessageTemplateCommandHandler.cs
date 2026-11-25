@@ -7,35 +7,31 @@ using Scriban;
 
 namespace Core.Application.Features.MessageTemplates.Commands;
 
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-// Handlers
-// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-
 /// <summary>
-/// Represents the CreateMessageTemplateCommandHandler type.
+/// Creates a message template on <c>CommunicationDbContext</c> and evicts template cache.
 /// </summary>
 public sealed class CreateMessageTemplateCommandHandler
     : IRequestHandler<CreateMessageTemplateCommand, Result<string>>
 {
     private readonly IMessageTemplateRepository _repo;
-    private readonly IUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IFeatureChecker _featureChecker;
     private readonly ICurrentUser _currentUser;
+    private readonly ITemplateRenderer? _templateRenderer;
 
     public CreateMessageTemplateCommandHandler(
         IMessageTemplateRepository repo,
-        IUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
         IFeatureChecker featureChecker,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        ITemplateRenderer? templateRenderer = null
     )
     {
         _repo = repo;
-        _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _featureChecker = featureChecker;
         _currentUser = currentUser;
+        _templateRenderer = templateRenderer;
     }
 
     public async Task<Result<string>> Handle(
@@ -46,12 +42,6 @@ public sealed class CreateMessageTemplateCommandHandler
         if (!Enum.TryParse<MessageChannel>(request.Channel, true, out var channel))
             return Error.Validation("Invalid channel. Must be 'Email', 'SMS', or 'Push'.");
 
-        // Tenant scoping is derived server-side from the caller's own session, never from a
-        // client-supplied value — a tenant-scoped admin can only ever create a template owned by
-        // their own tenant; only a platform-level caller (no TenantId) can create a global
-        // (TenantId = null) template. Previously this command trusted a raw client-supplied
-        // `TenantId` string with zero ownership check, letting any caller stamp an arbitrary
-        // tenant's GUID (or null/global) onto a new template.
         var tenantId = _currentUser.TenantId;
 
         if (tenantId.HasValue)
@@ -78,18 +68,21 @@ public sealed class CreateMessageTemplateCommandHandler
             }
         }
 
+        // Allow a tenant admin to create a tenant-specific override even when a global
+        // (TenantId == null) template already exists with the same Key + Language.
         var existing = await _repo.GetByKeyAsync(
             request.Key,
             request.Language,
             tenantId,
             cancellationToken
         );
-        if (existing != null)
+        if (existing != null && existing.TenantId == tenantId)
+        {
             return Error.Validation(
                 $"A template with key '{request.Key}' already exists for language '{request.Language}'."
             );
+        }
 
-        // Validate Scriban syntax
         if (!string.IsNullOrWhiteSpace(request.Body))
         {
             var parsed = Template.Parse(request.Body);
@@ -100,13 +93,18 @@ public sealed class CreateMessageTemplateCommandHandler
             }
         }
 
+        var body =
+            channel == MessageChannel.Email && !string.IsNullOrWhiteSpace(request.Body)
+                ? MessageTemplateBodySanitizer.SanitizeEmailTemplateBody(request.Body)
+                : request.Body;
+
         var template = new MessageTemplate
         {
             Id = Guid.NewGuid(),
             Key = request.Key,
             Channel = channel,
             Subject = request.Subject,
-            Body = request.Body,
+            Body = body,
             Language = request.Language,
             IsActive = request.IsActive,
             TenantId = tenantId,
@@ -119,7 +117,8 @@ public sealed class CreateMessageTemplateCommandHandler
         };
 
         await _repo.AddAsync(template, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _repo.SaveChangesAsync(cancellationToken);
+        _templateRenderer?.InvalidateCache(template.Key, template.Language, template.TenantId);
 
         return _idEncryption.Encrypt(template.Id);
     }

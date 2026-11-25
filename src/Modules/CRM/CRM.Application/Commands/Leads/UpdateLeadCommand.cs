@@ -28,7 +28,7 @@ public sealed record UpdateLeadCommand(
     string? SourceCode = null,
     string? SourceReference = null,
     decimal? EstimatedValue = null,
-    string? Currency = null,
+    [property: RestrictableFieldAlias("CurrencyCode")] string? Currency = null,
     string? Notes = null,
     bool MarkWorking = false,
     string ExpectedRowVersion = "",

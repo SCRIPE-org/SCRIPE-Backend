@@ -11,11 +11,11 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed record UpdateOpportunityCommand(
     string OpportunityId,
-    string Title,
-    decimal EstimatedAmount,
-    string CurrencyCode = "SAR",
-    DateTime? TargetCloseDate = null,
-    DealKind DealKind = DealKind.NewBusiness,
+    string? Title = null,
+    decimal? EstimatedAmount = null,
+    string? CurrencyCode = null,
+    [property: RestrictableFieldAlias("ExpectedCloseDate")] DateTime? TargetCloseDate = null,
+    DealKind? DealKind = null,
     string? AccountId = null,
     string? PartyId = null,
     string ExpectedRowVersion = "",

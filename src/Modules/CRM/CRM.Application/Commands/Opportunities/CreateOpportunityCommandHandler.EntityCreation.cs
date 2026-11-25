@@ -200,7 +200,9 @@ public sealed partial class CreateOpportunityCommandHandler
             OwnerTeamId = ownerTeamId,
             DealKind = request.DealKind,
             EstimatedAmount = request.EstimatedAmount,
-            CurrencyCode = request.CurrencyCode.Trim().ToUpperInvariant(),
+            CurrencyCode = string.IsNullOrWhiteSpace(request.CurrencyCode)
+                ? "SAR"
+                : request.CurrencyCode.Trim().ToUpperInvariant(),
             TargetCloseDate = request.TargetCloseDate,
             Status = OpportunityStatus.Open,
             DirectCreateSource = request.DirectCreateSource?.Trim() ?? "ManualDirect",

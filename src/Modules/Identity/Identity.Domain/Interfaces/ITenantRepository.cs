@@ -140,4 +140,10 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     /// non-suspended customer tenant and falling back to another active tenant only when none exist.
     /// </summary>
     Task<Guid?> GetDefaultCatalogTenantIdAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Loads a read-only non-deleted <see cref="Tenant"/> with its <see cref="TenantSettings"/>,
+    /// bypassing ambient tenant filters so hierarchical policy inheritance can traverse ancestors.
+    /// </summary>
+    Task<Tenant?> GetByIdWithSettingsReadOnlyAsync(Guid id, CancellationToken ct = default);
 }

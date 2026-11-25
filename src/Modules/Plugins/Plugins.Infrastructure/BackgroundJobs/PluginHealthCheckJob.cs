@@ -199,6 +199,17 @@ public class PluginHealthCheckJob(
                 return new ProbeResult(installation, true, null, 200, true);
             }
 
+            if (!Core.Application.Features.Webhooks.WebhookUrlPolicy.IsStructurallyValid(url))
+            {
+                return new ProbeResult(
+                    installation,
+                    false,
+                    "Blocked non-HTTPS or disallowed plugin health-check URL.",
+                    null,
+                    false
+                );
+            }
+
             var timeoutSeconds = Math.Max(1, _options.TimeoutSeconds);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));

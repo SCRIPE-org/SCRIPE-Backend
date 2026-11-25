@@ -18,25 +18,57 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     public async Task<RestrictionResult> RestrictUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
+        Guid? tenantId,
         CancellationToken ct = default
     )
     {
         try
         {
             if (subjectType == SubjectType.Admin)
+            {
+                var targetAdmin = await context
+                    .Admins.AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .Where(a =>
+                        a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
+                    )
+                    .Select(a => new { a.IsProtected })
+                    .FirstOrDefaultAsync(ct);
+
+                if (targetAdmin is null)
+                    return new RestrictionResult(ModuleName, Success: true);
+
+                if (targetAdmin.IsProtected)
+                    return new RestrictionResult(
+                        ModuleName,
+                        Success: false,
+                        Error: "Protected administrators cannot be restricted."
+                    );
+
                 await context
-                    .Admins.Where(a => a.Id == subjectId)
+                    .Admins.IgnoreQueryFilters()
+                    .Where(a =>
+                        a.Id == subjectId
+                        && !a.IsProtected
+                        && (!tenantId.HasValue || a.TenantId == tenantId.Value)
+                    )
                     .ExecuteUpdateAsync(
                         s => s.SetProperty(a => a.IsProcessingRestricted, true),
                         ct
                     );
+            }
             else
+            {
                 await context
-                    .Users.Where(u => u.Id == subjectId)
+                    .Users.IgnoreQueryFilters()
+                    .Where(u =>
+                        u.Id == subjectId && (!tenantId.HasValue || u.TenantId == tenantId.Value)
+                    )
                     .ExecuteUpdateAsync(
                         s => s.SetProperty(u => u.IsProcessingRestricted, true),
                         ct
                     );
+            }
 
             return new RestrictionResult(ModuleName, Success: true);
         }
@@ -50,6 +82,7 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
     public async Task<RestrictionResult> UnrestrictUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
+        Guid? tenantId,
         CancellationToken ct = default
     )
     {
@@ -57,14 +90,22 @@ public class IdentityUserDataRestrictor(IdentityDbContext context) : IUserDataRe
         {
             if (subjectType == SubjectType.Admin)
                 await context
-                    .Admins.Where(a => a.Id == subjectId)
+                    .Admins.IgnoreQueryFilters()
+                    .Where(a =>
+                        a.Id == subjectId
+                        && !a.IsProtected
+                        && (!tenantId.HasValue || a.TenantId == tenantId.Value)
+                    )
                     .ExecuteUpdateAsync(
                         s => s.SetProperty(a => a.IsProcessingRestricted, false),
                         ct
                     );
             else
                 await context
-                    .Users.Where(u => u.Id == subjectId)
+                    .Users.IgnoreQueryFilters()
+                    .Where(u =>
+                        u.Id == subjectId && (!tenantId.HasValue || u.TenantId == tenantId.Value)
+                    )
                     .ExecuteUpdateAsync(
                         s => s.SetProperty(u => u.IsProcessingRestricted, false),
                         ct

@@ -22,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/consent")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_consent")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class ComplianceConsentController(

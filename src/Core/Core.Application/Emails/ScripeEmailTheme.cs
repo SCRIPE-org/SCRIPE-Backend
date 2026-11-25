@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿// FILE-EXCEPTION: file length
+using System.Net;
 using System.Text.RegularExpressions;
 
 namespace Core.Application.Emails;
@@ -369,12 +370,14 @@ public static partial class ScripeEmailTheme
 
         // The alt text is styled because an unstyled alt renders in the client's default
         // near-black and disappears if the logo image is blocked.
-        var logoBlock = !string.IsNullOrWhiteSpace(logoUrl)
+        var safeBrandName = H(brandName);
+        var safeLogoUrl = EmailSecurityPolicies.SafeHttpUrl(logoUrl, string.Empty);
+        var logoBlock = !string.IsNullOrWhiteSpace(safeLogoUrl)
             ? $"""
-                <img src="{logoUrl}" width="72" height="72" alt="{brandName}" border="0" class="scripe-logo" style="display:block;border:0;outline:none;text-decoration:none;font-family:Arial,sans-serif;font-size:16px;font-weight:700;line-height:72px;text-align:center;color:{skin.AccentText};" />
-                <div class="scripe-wordmark sx-text-primary" style="font-family:{FontStack};font-size:14px;font-weight:700;letter-spacing:6px;color:{skin.Primary};padding:{wordmarkPad};">{brandName}</div>
+                <img src="{H(safeLogoUrl)}" width="72" height="72" alt="{safeBrandName}" border="0" class="scripe-logo" style="display:block;border:0;outline:none;text-decoration:none;font-family:Arial,sans-serif;font-size:16px;font-weight:700;line-height:72px;text-align:center;color:{skin.AccentText};" />
+                <div class="scripe-wordmark sx-text-primary" style="font-family:{FontStack};font-size:14px;font-weight:700;letter-spacing:6px;color:{skin.Primary};padding:{wordmarkPad};">{safeBrandName}</div>
                 """
-            : $"""<div class="scripe-wordmark sx-text-primary" style="font-family:{FontStack};font-size:26px;font-weight:800;letter-spacing:8px;color:{skin.Primary};padding:{soloWordmarkPad};">{brandName}</div>""";
+            : $"""<div class="scripe-wordmark sx-text-primary" style="font-family:{FontStack};font-size:26px;font-weight:800;letter-spacing:8px;color:{skin.Primary};padding:{soloWordmarkPad};">{safeBrandName}</div>""";
 
         var preheaderBlock = string.IsNullOrWhiteSpace(preheader)
             ? ""
@@ -454,7 +457,7 @@ public static partial class ScripeEmailTheme
                       <tr>
                         <td align="center" style="padding:24px 24px 0;">
                           <p class="sx-text-muted" style="margin:0 0 8px;font-family:{{FontStack}};font-size:12px;line-height:18px;mso-line-height-rule:exactly;color:{{skin.Muted}};">{{note}}</p>
-                          <p class="sx-text-faint" style="margin:0;font-family:{{FontStack}};font-size:12px;line-height:18px;mso-line-height-rule:exactly;color:{{skin.Faint}};">&copy; {{year}} {{brandName}}. {{rights}}</p>
+                          <p class="sx-text-faint" style="margin:0;font-family:{{FontStack}};font-size:12px;line-height:18px;mso-line-height-rule:exactly;color:{{skin.Faint}};">&copy; {{year}} {{safeBrandName}}. {{rights}}</p>
                         </td>
                       </tr>
 
@@ -768,6 +771,12 @@ public static partial class ScripeEmailTheme
     /// <summary>Equal-width metric tiles (analytics / report emails). Max 3 per row.</summary>
     public static string Metrics(params (string Value, string Label, EmailTone Tone)[] metrics) =>
         Metrics(false, EmailCanvas.Dark, metrics);
+
+    /// <summary>Equal-width metric tiles (supports optional RTL).</summary>
+    public static string Metrics(
+        bool rtl,
+        params (string Value, string Label, EmailTone Tone)[] metrics
+    ) => Metrics(rtl, EmailCanvas.Dark, metrics);
 
     /// <summary>
     /// Equal-width metric tiles. Widths are fixed pixels, not percentages: Outlook miscomputes a
