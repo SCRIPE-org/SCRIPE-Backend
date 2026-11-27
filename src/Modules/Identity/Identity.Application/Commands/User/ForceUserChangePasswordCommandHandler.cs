@@ -5,6 +5,7 @@ using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
@@ -24,6 +25,8 @@ public sealed class ForceUserChangePasswordCommandHandler
     private readonly IPasswordMutationService _passwordMutationService;
     private readonly ISessionIssuerService _sessionIssuerService;
     private readonly ILocalizer _l;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ForceUserChangePasswordCommandHandler"/> class.
@@ -36,7 +39,9 @@ public sealed class ForceUserChangePasswordCommandHandler
         IIdentityUnitOfWork unitOfWork,
         IPasswordMutationService passwordMutationService,
         ISessionIssuerService sessionIssuerService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISecurityPolicyService? securityPolicyService = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _currentUser = currentUser;
@@ -47,6 +52,8 @@ public sealed class ForceUserChangePasswordCommandHandler
         _passwordMutationService = passwordMutationService;
         _sessionIssuerService = sessionIssuerService;
         _l = localizer;
+        _securityPolicyService = securityPolicyService;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -89,6 +96,22 @@ public sealed class ForceUserChangePasswordCommandHandler
             return Error.Forbidden(
                 "Identity.MustChangePasswordNotRequired",
                 "Forced password change is only permitted when MustChangePassword is required."
+            );
+        }
+
+        if (
+            await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                user.Tenant,
+                user.TenantId,
+                _securityPolicyService,
+                _tenantRepository,
+                ct
+            )
+        )
+        {
+            return Error.Forbidden(
+                TenantSsoPolicyHelper.SsoRequiredErrorCode,
+                "Single Sign-On (SSO) is required for this workspace. Local password changes are disabled."
             );
         }
 

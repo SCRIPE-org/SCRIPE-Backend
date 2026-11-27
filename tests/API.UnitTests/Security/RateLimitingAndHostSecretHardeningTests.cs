@@ -91,12 +91,71 @@ public sealed class RateLimitingAndHostSecretHardeningTests
         var validProd = CreateProdBuilder(
             new Dictionary<string, string?>
             {
+                ["Authentication:CentralFederation:Enabled"] = "true",
                 ["Authentication:CentralFederation:EnableCustomDomainFirstPartySessionRelay"] = "true",
                 ["Authentication:CentralFederation:SessionRelayHmacSecret"] =
                     "prod-hmac-relay-secret-with-over-thirty-two-bytes-entropy",
             }
         );
         validProd.ValidateProductionSecrets().Should().BeSameAs(validProd);
+    }
+
+    [Fact]
+    public void ValidateProductionSecrets_RejectsContradictoryCentralFederationFlagStates()
+    {
+        var subFlagWithoutMaster = CreateProdBuilder(
+            new Dictionary<string, string?>
+            {
+                ["Authentication:CentralFederation:Enabled"] = "false",
+                ["Authentication:CentralFederation:EnableCentralOidcGetCallback"] = "true",
+                ["Tenancy:AuthBaseUrl"] = "https://auth.scripe.org",
+            }
+        );
+        var actSubFlag = () => subFlagWithoutMaster.ValidateProductionSecrets();
+        actSubFlag
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*Authentication:CentralFederation:Enabled is false*");
+
+        var callbackWithoutAuthBaseUrl = CreateProdBuilder(
+            new Dictionary<string, string?>
+            {
+                ["Authentication:CentralFederation:Enabled"] = "true",
+                ["Authentication:CentralFederation:EnableCentralOidcGetCallback"] = "true",
+                ["Tenancy:AuthBaseUrl"] = "",
+            }
+        );
+        var actCallback = () => callbackWithoutAuthBaseUrl.ValidateProductionSecrets();
+        actCallback
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*Tenancy:AuthBaseUrl*");
+
+        var decoupleWithoutFrontendUrl = CreateProdBuilder(
+            new Dictionary<string, string?>
+            {
+                ["Authentication:CentralFederation:Enabled"] = "true",
+                ["Authentication:CentralFederation:DecoupleIdpInteractiveFrontendUrl"] = "true",
+                ["OpenIddict:FrontendBaseUrl"] = "",
+            }
+        );
+        var actDecouple = () => decoupleWithoutFrontendUrl.ValidateProductionSecrets();
+        actDecouple
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*OpenIddict:FrontendBaseUrl*");
+
+        var validFederated = CreateProdBuilder(
+            new Dictionary<string, string?>
+            {
+                ["Authentication:CentralFederation:Enabled"] = "true",
+                ["Authentication:CentralFederation:EnableCentralOidcGetCallback"] = "true",
+                ["Authentication:CentralFederation:DecoupleIdpInteractiveFrontendUrl"] = "true",
+                ["Tenancy:AuthBaseUrl"] = "https://auth.scripe.org",
+                ["OpenIddict:FrontendBaseUrl"] = "https://auth.scripe.org",
+            }
+        );
+        validFederated.ValidateProductionSecrets().Should().BeSameAs(validFederated);
     }
 
     [Fact]
@@ -124,6 +183,49 @@ public sealed class RateLimitingAndHostSecretHardeningTests
 
         unauthCtx.Items[SessionRelayAuthenticator.AuthenticatedContextKey] = true;
         RateLimitingConfiguration.ResolveClientIp(unauthCtx).Should().Be("203.0.113.44");
+
+        // CF-Connecting-IP MUST be ignored unless Cloudflare origin verification succeeded
+        var cfCtx = new DefaultHttpContext();
+        cfCtx.Connection.RemoteIpAddress = IPAddress.Parse("172.16.0.10");
+        cfCtx.Request.Headers["CF-Connecting-IP"] = "198.51.100.77";
+        RateLimitingConfiguration.ResolveClientIp(cfCtx).Should().Be("172.16.0.10");
+
+        cfCtx.SetCloudflareOriginVerified(true);
+        RateLimitingConfiguration.ResolveClientIp(cfCtx).Should().Be("198.51.100.77");
+
+        // Malformed CF-Connecting-IP falls back to RemoteIpAddress even when origin is verified
+        cfCtx.Request.Headers["CF-Connecting-IP"] = "not-an-ip-address";
+        RateLimitingConfiguration.ResolveClientIp(cfCtx).Should().Be("172.16.0.10");
+    }
+
+    [Fact]
+    public async Task GlobalLimiter_PartitionsPerClientIp_SoOneCallerCannotExhaustOthers()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["RateLimiting:Enabled"] = "true",
+                    ["RateLimiting:GlobalLimit"] = "2",
+                }
+            )
+            .Build();
+        var services = new ServiceCollection();
+        services.AddRateLimitingConfiguration(config);
+        using var sp = services.BuildServiceProvider();
+        var globalLimiter = sp.GetRequiredService<IOptions<RateLimiterOptions>>().Value.GlobalLimiter!;
+
+        var callerA = new DefaultHttpContext();
+        callerA.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.10");
+        var callerB = new DefaultHttpContext();
+        callerB.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.20");
+
+        (await globalLimiter.AcquireAsync(callerA)).IsAcquired.Should().BeTrue();
+        (await globalLimiter.AcquireAsync(callerA)).IsAcquired.Should().BeTrue();
+        (await globalLimiter.AcquireAsync(callerA)).IsAcquired.Should().BeFalse();
+
+        // Caller B has an independent global partition
+        (await globalLimiter.AcquireAsync(callerB)).IsAcquired.Should().BeTrue();
     }
 
     [Theory]

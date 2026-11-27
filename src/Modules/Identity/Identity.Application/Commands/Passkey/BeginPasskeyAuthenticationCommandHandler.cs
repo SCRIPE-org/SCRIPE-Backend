@@ -81,6 +81,7 @@ public sealed class BeginPasskeyAuthenticationHandler
     {
         IReadOnlyList<(byte[] credentialId, string? transports)>? allowedCredentials = null;
         Guid? adminId = null;
+        Guid? resolvedTenantId = null;
 
         if (!string.IsNullOrWhiteSpace(request.Identifier))
         {
@@ -112,6 +113,7 @@ public sealed class BeginPasskeyAuthenticationHandler
 
             if (tenantId.HasValue)
             {
+                resolvedTenantId = tenantId;
                 var admin = await _adminRepository.GetByIdentifierForLoginAsync(
                     request.Identifier,
                     tenantId,
@@ -196,6 +198,7 @@ public sealed class BeginPasskeyAuthenticationHandler
                 if (activeMatches.Count == 1)
                 {
                     adminId = activeMatches[0].Id;
+                    resolvedTenantId = activeMatches[0].TenantId;
                     var passkeys = await _passkeyRepository.GetByAdminIdAsync(adminId.Value, ct);
                     if (passkeys.Count > 0)
                     {
@@ -228,6 +231,14 @@ public sealed class BeginPasskeyAuthenticationHandler
                 allowedCredentials,
                 ct: ct
             );
+            if (!string.IsNullOrWhiteSpace(request.Identifier))
+            {
+                await _webAuthnService.ValidateCeremonyOriginForTenantAsync(
+                    beginResult.ResolvedOrigin,
+                    resolvedTenantId,
+                    ct
+                );
+            }
         }
         catch (InvalidOperationException ex)
         {

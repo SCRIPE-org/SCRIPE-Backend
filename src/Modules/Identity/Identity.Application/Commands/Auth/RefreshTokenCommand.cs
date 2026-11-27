@@ -9,7 +9,12 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Refresh token command.
 /// </summary>
-public sealed record RefreshTokenCommand(string RefreshToken, string? DeviceInfo, string? IpAddress)
+public sealed record RefreshTokenCommand(
+    string RefreshToken,
+    string? DeviceInfo,
+    string? IpAddress,
+    string? RequestOrigin = null
+)
     : ICommand<TokenResponse>,
         IInvalidatesCache,
         IIdempotentCommand,

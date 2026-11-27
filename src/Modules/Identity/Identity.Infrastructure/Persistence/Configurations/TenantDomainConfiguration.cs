@@ -21,6 +21,7 @@ public class TenantDomainConfiguration : IEntityTypeConfiguration<TenantDomain>
         builder.Property(d => d.VerificationToken).HasMaxLength(200);
         builder.Property(d => d.RedirectTo).HasMaxLength(253);
         builder.Property(d => d.RedirectStatusCode);
+        builder.Property(d => d.RevalidationFailureCount).IsRequired().HasDefaultValue(0);
         builder.Property(d => d.RowVersion).HasMaxLength(16).IsConcurrencyToken();
 
         // Globally unique domain

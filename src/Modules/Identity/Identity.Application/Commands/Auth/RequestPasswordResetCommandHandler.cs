@@ -93,6 +93,19 @@ public sealed class RequestPasswordResetCommandHandler
             return UniformAcceptedResponse;
         }
 
+        if (
+            await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                user.Tenant,
+                user.TenantId,
+                _securityPolicyService,
+                _tenantRepository,
+                ct
+            )
+        )
+        {
+            return UniformAcceptedResponse;
+        }
+
         var canSend = await _otpService.CanSendOtpAsync(
             normalizedEmail,
             OtpPurpose.PasswordReset,

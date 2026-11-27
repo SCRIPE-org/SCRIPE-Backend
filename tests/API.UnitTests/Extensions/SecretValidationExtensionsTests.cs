@@ -573,4 +573,146 @@ public sealed class SecretValidationExtensionsTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    [Fact]
+    public void ValidateProductionSecrets_RejectsMemoryDistributedLockWhenRedisCacheActiveUnlessOptedIn()
+    {
+        var memoryLockBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        memoryLockBuilder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Cache:Mode"] = "Redis",
+                ["DistributedLock:Provider"] = "Memory",
+            }
+        );
+
+        var actMemory = () => memoryLockBuilder.ValidateProductionSecrets();
+        actMemory
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*DistributedLock:Provider must be 'Redis'*");
+
+        var missingLockBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        missingLockBuilder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Cache:Mode"] = "Redis" }
+        );
+
+        var actMissing = () => missingLockBuilder.ValidateProductionSecrets();
+        actMissing
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*DistributedLock:Provider must be 'Redis'*");
+
+        var redisLockBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        redisLockBuilder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Cache:Mode"] = "Redis",
+                ["DistributedLock:Provider"] = "Redis",
+            }
+        );
+        redisLockBuilder.ValidateProductionSecrets().Should().BeSameAs(redisLockBuilder);
+
+        var singleInstanceOverride = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        singleInstanceOverride.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Cache:Mode"] = "Redis",
+                ["DistributedLock:Provider"] = "Memory",
+                ["DistributedLock:AllowInMemoryForSingleInstance"] = "true",
+            }
+        );
+        singleInstanceOverride.ValidateProductionSecrets().Should().BeSameAs(singleInstanceOverride);
+    }
+
+    [Fact]
+    public void ValidateProductionSecrets_EnforcesSmsFailClosedRules()
+    {
+        var devSmsBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        devSmsBuilder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Sms:Mode"] = "Dev" }
+        );
+        var actDev = () => devSmsBuilder.ValidateProductionSecrets();
+        actDev
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*Sms:Mode cannot be 'Dev'*");
+
+        var incompleteProdSms = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        incompleteProdSms.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Sms:Mode"] = "Prod",
+                ["Sms:AccountSid"] = "YOUR_TWILIO_ACCOUNT_SID",
+                ["Sms:AuthToken"] = "",
+                ["Sms:FromNumber"] = "",
+            }
+        );
+        var actIncomplete = () => incompleteProdSms.ValidateProductionSecrets();
+        var incompleteEx = actIncomplete.Should().Throw<InvalidOperationException>().Which;
+        incompleteEx.Message.Should().Contain("Sms:AccountSid");
+        incompleteEx.Message.Should().Contain("Sms:AuthToken");
+        incompleteEx.Message.Should().Contain("Sms:FromNumber");
+
+        var disabledSms = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        disabledSms.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Sms:Mode"] = "Disabled" }
+        );
+        disabledSms.ValidateProductionSecrets().Should().BeSameAs(disabledSms);
+
+        var validTwilioSms = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        validTwilioSms.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["Sms:Mode"] = "Prod",
+                ["Sms:AccountSid"] = "AC0123456789abcdef0123456789abcdef",
+                ["Sms:AuthToken"] = "twilio-prod-auth-token-secret",
+                ["Sms:FromNumber"] = "+15551234567",
+            }
+        );
+        validTwilioSms.ValidateProductionSecrets().Should().BeSameAs(validTwilioSms);
+    }
+
+    [Fact]
+    public void ValidateProductionSecrets_RejectsDefaultOrMissingRabbitMqCredentials()
+    {
+        var guestBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        guestBuilder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["EventBus:Provider"] = "RabbitMQ",
+                ["EventBus:RabbitMqUsername"] = "guest",
+                ["EventBus:RabbitMqPassword"] = "guest",
+            }
+        );
+        var actGuest = () => guestBuilder.ValidateProductionSecrets();
+        var guestEx = actGuest.Should().Throw<InvalidOperationException>().Which;
+        guestEx.Message.Should().Contain("EventBus:RabbitMqUsername");
+        guestEx.Message.Should().Contain("EventBus:RabbitMqPassword");
+
+        var missingBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        missingBuilder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["EventBus:Provider"] = "RabbitMQ" }
+        );
+        var actMissing = () => missingBuilder.ValidateProductionSecrets();
+        actMissing
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*EventBus:RabbitMqUsername*");
+
+        var validBuilder = CreateProductionBuilder("unit-test-dedicated-otp-verifier-key-32-characters");
+        validBuilder.Configuration.AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["EventBus:Provider"] = "RabbitMQ",
+                ["EventBus:RabbitMqUsername"] = "scripe_prod_bus",
+                ["EventBus:RabbitMqPassword"] = "strong-rabbit-password-12345",
+            }
+        );
+        validBuilder.ValidateProductionSecrets().Should().BeSameAs(validBuilder);
+
+        var optionsDefaults = new Core.Infrastructure.Events.EventBusOptions();
+        optionsDefaults.RabbitMqUsername.Should().BeNull();
+        optionsDefaults.RabbitMqPassword.Should().BeNull();
+    }
 }

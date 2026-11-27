@@ -1,12 +1,13 @@
 using Core.Infrastructure.Security;
+using Identity.Application.Options;
 using Microsoft.Extensions.Configuration;
 
 namespace API.Extensions;
 
 /// <summary>
 /// Validates non-development SAML entity/callback authority, central federation S2S session relay
-/// secrets, and baseline host/rate-limiting hardening so production/staging hosts fail closed
-/// (<c>SEC-SAML-01</c>, <c>SEC-RELAY-01</c>).
+/// secrets, contradictory federation flag states, and baseline host/rate-limiting hardening so
+/// production/staging hosts fail closed (<c>SEC-SAML-01</c>, <c>SEC-RELAY-01</c>, <c>TENANT-FED-DRIFT-01</c>).
 /// </summary>
 internal static class CentralFederationSecretValidator
 {
@@ -21,7 +22,7 @@ internal static class CentralFederationSecretValidator
 
     /// <summary>
     /// Appends startup validation errors when running outside Development/Testing and required
-    /// SAML authority settings, session relay HMAC keys, or host/rate-limit guards are unsafe.
+    /// SAML authority settings, session relay HMAC keys, federation flags, or host/rate-limit guards are unsafe.
     /// </summary>
     internal static void Validate(
         IHostEnvironment environment,
@@ -35,6 +36,7 @@ internal static class CentralFederationSecretValidator
 
         ValidateHostHardening(configuration, errors);
         ValidateSamlAuthority(configuration, errors);
+        ValidateFederationFlagCoherence(configuration, errors);
         ValidateSessionRelaySecret(
             configuration,
             errors,
@@ -90,6 +92,79 @@ internal static class CentralFederationSecretValidator
         {
             errors.Add("Saml:IdpEntityId contains a placeholder value.");
         }
+    }
+
+    private static void ValidateFederationFlagCoherence(
+        IConfiguration configuration,
+        List<string> errors
+    )
+    {
+        var federation =
+            configuration.GetSection(CentralFederationOptions.SectionName).Get<CentralFederationOptions>()
+            ?? new CentralFederationOptions();
+
+        if (federation.EnableCentralNativeAndPasskeyMigration)
+        {
+            errors.Add(
+                "Authentication:CentralFederation:EnableCentralNativeAndPasskeyMigration must remain false outside Development/Testing."
+            );
+        }
+
+        var activeSubFlags = new List<string>();
+        if (federation.EnableCentralOidcGetCallback)
+            activeSubFlags.Add(nameof(CentralFederationOptions.EnableCentralOidcGetCallback));
+        if (federation.EnableUnifiedHandoffTicket)
+            activeSubFlags.Add(nameof(CentralFederationOptions.EnableUnifiedHandoffTicket));
+        if (federation.EnableDynamicVerifiedDomainCorsAndCsrf)
+            activeSubFlags.Add(nameof(CentralFederationOptions.EnableDynamicVerifiedDomainCorsAndCsrf));
+        if (federation.EnableCustomDomainFirstPartySessionRelay)
+            activeSubFlags.Add(nameof(CentralFederationOptions.EnableCustomDomainFirstPartySessionRelay));
+        if (federation.DecoupleIdpInteractiveFrontendUrl)
+            activeSubFlags.Add(nameof(CentralFederationOptions.DecoupleIdpInteractiveFrontendUrl));
+
+        if (!federation.Enabled && activeSubFlags.Count > 0)
+        {
+            errors.Add(
+                $"Authentication:CentralFederation sub-flags ({string.Join(", ", activeSubFlags)}) are enabled while Authentication:CentralFederation:Enabled is false. "
+                    + "Set 'Authentication__CentralFederation__Enabled=true' or disable the sub-flags."
+            );
+        }
+
+        if (federation.Enabled && federation.EnableCentralOidcGetCallback)
+        {
+            var authBaseUrl = configuration["Tenancy:AuthBaseUrl"]?.Trim();
+            if (!IsValidHttpUrl(authBaseUrl))
+            {
+                errors.Add(
+                    "Tenancy:AuthBaseUrl must be a valid absolute http(s) URL when Authentication:CentralFederation:EnableCentralOidcGetCallback is true."
+                );
+            }
+        }
+
+        if (federation.Enabled && federation.DecoupleIdpInteractiveFrontendUrl)
+        {
+            var openIddictFrontendUrl = configuration["OpenIddict:FrontendBaseUrl"]?.Trim();
+            if (!IsValidHttpUrl(openIddictFrontendUrl))
+            {
+                errors.Add(
+                    "OpenIddict:FrontendBaseUrl must be a valid absolute http(s) URL when Authentication:CentralFederation:DecoupleIdpInteractiveFrontendUrl is true."
+                );
+            }
+        }
+    }
+
+    private static bool IsValidHttpUrl(string? candidate)
+    {
+        if (
+            string.IsNullOrWhiteSpace(candidate)
+            || candidate.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return false;
+        }
+
+        return Uri.TryCreate(candidate, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
     }
 
     private static void ValidateSessionRelaySecret(

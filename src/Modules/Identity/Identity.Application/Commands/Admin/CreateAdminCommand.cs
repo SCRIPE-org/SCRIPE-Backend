@@ -7,23 +7,19 @@ using Core.Application.Idempotency;
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Create admin command — supports two modes:
-/// 1. Email invitation (default): SendSetupEmail=true, Password is null, Email is required
-/// 2. Manual password: SendSetupEmail=false, Password is required, optional MustChangePassword flag
+/// Command to provision a new administrator using mandatory email invitation onboarding.
+/// No caller-supplied password is accepted; the invitee sets their own credentials on activation.
 /// </summary>
 public sealed record CreateAdminCommand(
     string Username,
-    string? Password,
     string? FirstName,
     string? LastName,
     string? PhoneNumber,
-    string? Email,
+    string Email,
     string? Notes,
     List<string>? RoleIds,
     List<string>? UserGroupIds,
-    Guid? TenantId = null,
-    bool SendSetupEmail = true,
-    bool MustChangePassword = false
+    Guid? TenantId = null
 ) : ICommand<string>, IRequireFeature, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>

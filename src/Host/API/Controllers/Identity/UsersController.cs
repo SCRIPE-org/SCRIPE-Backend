@@ -156,15 +156,25 @@ public sealed class UsersController : ControllerBase
     [HttpPost("{id}/unlock")]
     [AdminOnly]
     [PermissionRequired("users.unlock")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UnlockUser(string id)
+    public async Task<IActionResult> UnlockUser(
+        string id,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
+        UnlockUserRequest? request = null
+    )
     {
-        var command = new UnlockUserCommand(id);
+        var command = new UnlockUserCommand(id, request?.Reason);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
+    /// <summary>Optional payload when unlocking a user account.</summary>
+    /// <param name="Reason">Optional administrative audit reason for unlocking the account.</param>
+    public sealed record UnlockUserRequest(string? Reason = null);
 
     /// <summary>
     /// Activate selected users

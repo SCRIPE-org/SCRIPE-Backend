@@ -107,6 +107,8 @@ public sealed class GetCurrentTenantSettingsQueryHandler
                 PrivacyPolicyUrl = sysSettings?.DefaultPrivacyPolicyUrl,
                 SettingsVersion = sysSettings?.SettingsVersion ?? 0,
                 IsSafeMode = false,
+                AuthenticationMode = Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
+                AllowOwnerBreakGlassLocalLogin = true,
             };
         }
 
@@ -172,6 +174,11 @@ public sealed class GetCurrentTenantSettingsQueryHandler
                 settings?.PrivacyPolicyUrl ?? systemSettings?.DefaultPrivacyPolicyUrl,
             SettingsVersion = settings?.SettingsVersion ?? 0,
             IsSafeMode = settings?.IsSafeMode ?? false,
+            AuthenticationMode =
+                settings?.AuthenticationMode
+                ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
+            AllowOwnerBreakGlassLocalLogin =
+                settings?.AllowOwnerBreakGlassLocalLogin ?? true,
         };
     }
 }

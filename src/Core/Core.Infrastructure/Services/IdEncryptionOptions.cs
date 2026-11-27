@@ -36,4 +36,12 @@ public class IdEncryptionOptions
     /// Defaults fail-closed to <see langword="false"/>; override explicitly with <c>IdEncryption__AllowLegacyPlaintextStringFallback</c>.
     /// </summary>
     public bool AllowLegacyPlaintextStringFallback { get; set; } = false;
+
+    /// <summary>
+    /// Allows <c>EncryptedGuidModelBinder</c> to accept raw unencrypted GUID strings on route/query
+    /// parameters decorated with <c>[ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]</c>.
+    /// Defaults fail-closed to <see langword="false"/>; override explicitly with
+    /// <c>IdEncryption__AllowPlaintextGuidRouteFallback</c>.
+    /// </summary>
+    public bool AllowPlaintextGuidRouteFallback { get; set; } = false;
 }

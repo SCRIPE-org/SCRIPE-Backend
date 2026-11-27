@@ -27,6 +27,19 @@ public sealed partial class RefreshTokenCommandHandler
             if (targetHealth.IsFailure)
                 return targetHealth.Error;
 
+            if (_authOriginPolicyEvaluator is not null)
+            {
+                var originError = await _authOriginPolicyEvaluator.ValidateRefreshOriginAsync(
+                    request.RequestOrigin,
+                    admin.TenantId,
+                    admin.Tenant?.Code,
+                    isAdmin: true,
+                    ct
+                );
+                if (originError is not null)
+                    return originError;
+            }
+
             if (token.ImpersonatorAdminId.HasValue)
             {
                 var impersonator = await _adminRepository.GetWithRolesAsync(
@@ -99,6 +112,19 @@ public sealed partial class RefreshTokenCommandHandler
             var userResult = await LoadEligibleUserAsync(token.UserId.Value, ct);
             if (userResult.IsFailure)
                 return userResult.Error;
+
+            if (_authOriginPolicyEvaluator is not null)
+            {
+                var originError = await _authOriginPolicyEvaluator.ValidateRefreshOriginAsync(
+                    request.RequestOrigin,
+                    userResult.Value.TenantId,
+                    userResult.Value.Tenant?.Code,
+                    isAdmin: false,
+                    ct
+                );
+                if (originError is not null)
+                    return originError;
+            }
 
             var session = await _sessionIssuerService!.IssueUserSessionAsync(
                 new UserSessionIssueRequest(

@@ -96,8 +96,9 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         if (_currentUser is null || !_currentUser.Id.HasValue || _currentUser.Id.Value == Guid.Empty)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
-        var isSelf = _currentUser.Id.Value == request.AdminId;
-        if (!isSelf && !_currentUser.HasPermission("admins.manage"))
+        // PWD-07: Self-service 2FA disablement is strictly scoped to the authenticated admin themselves.
+        // Delegated admin MFA resets must go through the Sudo-gated ResetAdminMfaCommand flow.
+        if (_currentUser.Id.Value != request.AdminId)
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
 
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(request.AdminId, ct);
@@ -107,9 +108,6 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         var policyTenantId =
             adminWithRoles.TenantId
             ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
-
-        if (!isSelf && !HasDelegatedManageAccess(policyTenantId))
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
             "admin",
@@ -122,7 +120,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         if (admin == null || admin.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        if (isSelf && !HasSelfTenantAccess(admin, adminWithRoles))
+        if (!HasSelfTenantAccess(admin, adminWithRoles))
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         var healthError = ValidateAdminAndTenantHealth(admin, adminWithRoles.Tenant);
@@ -132,8 +130,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         policyTenantId ??= admin.TenantId;
         var hasLocalPassword = !string.IsNullOrEmpty(admin.PasswordHash);
         if (
-            isSelf
-            && hasLocalPassword
+            hasLocalPassword
             && (
                 string.IsNullOrEmpty(request.Password)
                 || !_passwordHasher.Verify(request.Password, admin.PasswordHash!)
@@ -153,7 +150,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         var hasPasskey = _passkeyRepository is not null
             && (await _passkeyRepository.GetByAdminIdAsync(admin.Id, ct)).Any(p => !p.IsDeleted);
 
-        if (isSelf && _securityPolicyService is not null)
+        if (_securityPolicyService is not null)
         {
             var policy = await _securityPolicyService.GetEffectivePolicyAsync(policyTenantId, ct);
             if (policy.Mfa.Require2FA && !hasPasskey)
@@ -161,16 +158,7 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
         }
 
         var usedBackupCode = false;
-        if (!isSelf)
-        {
-            if (_sudoService is not null)
-            {
-                var callerSudo = await _sudoService.ValidateCurrentSessionElevationAsync(_currentUser.Id.Value, null, ct);
-                if (!callerSudo.IsValid)
-                    return Error.Forbidden(callerSudo.FailureCode ?? "Identity.SudoRequired", callerSudo.FailureMessage ?? "Fresh Sudo elevation is required.");
-            }
-        }
-        else if (string.IsNullOrWhiteSpace(request.TwoFactorCode))
+        if (string.IsNullOrWhiteSpace(request.TwoFactorCode))
         {
             if (hasLocalPassword || !hasPasskey || _sudoService is null)
                 return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
@@ -217,22 +205,12 @@ public sealed class Disable2FACommandHandler : IRequestHandler<Disable2FACommand
 
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.TwoFactorDisabled,
-            JsonSerializer.Serialize(new { AdminId = admin.Id, Username = admin.Username, UsedBackupCode = usedBackupCode, DelegatedByAdminId = isSelf ? (Guid?)null : _currentUser.Id.Value }),
+            JsonSerializer.Serialize(new { AdminId = admin.Id, Username = admin.Username, UsedBackupCode = usedBackupCode }),
             ct
         );
 
         await NotifyDisablementAsync(admin.Id, policyTenantId, ct);
         return true;
-    }
-
-    private bool HasDelegatedManageAccess(Guid? policyTenantId)
-    {
-        if (_currentUser is null || !_currentUser.HasPermission("admins.manage"))
-            return false;
-
-        return policyTenantId.HasValue
-            ? _currentUser.HasPermissionForTenant("admins.manage", policyTenantId)
-            : !_currentUser.TenantId.HasValue;
     }
 
     private bool HasSelfTenantAccess(AdminEntity admin, AdminEntity adminWithRoles)

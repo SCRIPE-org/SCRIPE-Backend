@@ -16,6 +16,8 @@ namespace Identity.Application.Commands.Auth;
 /// <param name="IpAddress">Optional client IP address.</param>
 /// <param name="IsPlatformAdmin">When true, skips workspace discovery and authenticates directly against Platform Administration.</param>
 /// <param name="StaySignedIn">Whether to issue a long-lived persistent refresh token.</param>
+/// <param name="BreakGlass">Explicit break-glass local login request for eligible owners in SsoOnly tenants.</param>
+/// <param name="RequestOrigin">Browser Origin header captured by the host controller for origin-boundary validation.</param>
 public sealed record AdminLoginCommand(
     string Identifier,
     string Password,
@@ -23,7 +25,9 @@ public sealed record AdminLoginCommand(
     string? DeviceInfo,
     string? IpAddress,
     bool IsPlatformAdmin = false,
-    bool StaySignedIn = false
+    bool StaySignedIn = false,
+    bool BreakGlass = false,
+    string? RequestOrigin = null
 ) : ICommand<TokenResponse>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>

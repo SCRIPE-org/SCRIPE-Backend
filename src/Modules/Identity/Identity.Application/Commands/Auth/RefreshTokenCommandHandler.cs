@@ -34,6 +34,7 @@ public sealed partial class RefreshTokenCommandHandler
     private readonly IAuditService? _auditService;
     private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
     private readonly ISudoService? _sudoService;
+    private readonly IAuthOriginPolicyEvaluator? _authOriginPolicyEvaluator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RefreshTokenCommandHandler"/> class.
@@ -54,7 +55,8 @@ public sealed partial class RefreshTokenCommandHandler
         ISessionIssuerService? sessionIssuerService = null,
         IAuditService? auditService = null,
         IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
-        ISudoService? sudoService = null
+        ISudoService? sudoService = null,
+        IAuthOriginPolicyEvaluator? authOriginPolicyEvaluator = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -73,6 +75,7 @@ public sealed partial class RefreshTokenCommandHandler
         _auditService = auditService;
         _auditHubSubscriptions = auditHubSubscriptions;
         _sudoService = sudoService;
+        _authOriginPolicyEvaluator = authOriginPolicyEvaluator;
     }
 
     /// <summary>
@@ -170,6 +173,7 @@ public sealed partial class RefreshTokenCommandHandler
             var adminSession = await BuildAdminRefreshSessionAsync(
                 token.AdminId.Value,
                 token.ImpersonatorAdminId,
+                request.RequestOrigin,
                 ct
             );
             if (adminSession.IsFailure)
@@ -186,7 +190,11 @@ public sealed partial class RefreshTokenCommandHandler
         }
         else if (token.UserId.HasValue)
         {
-            var userAccessToken = await BuildUserRefreshSessionAsync(token.UserId.Value, ct);
+            var userAccessToken = await BuildUserRefreshSessionAsync(
+                token.UserId.Value,
+                request.RequestOrigin,
+                ct
+            );
             if (userAccessToken.IsFailure)
                 return userAccessToken.Error;
 

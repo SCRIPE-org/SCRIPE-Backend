@@ -91,13 +91,8 @@ public static class MiddlewarePipeline
                 app.MapAstraFlowHealthSummary();
             }
         }
-        else
-        {
-            // S0.17: HSTS for production/staging
-            app.UseHsts();
-        }
 
-        // Security headers (HSTS, X-Frame-Options, etc.) - runs early
+        // Security headers (HSTS, X-Frame-Options, etc.) - runs early (single HSTS registration)
         app.UseSecurityConfiguration(configuration);
 
         // Correlation ID for request tracing (all logs will include this ID)
@@ -190,6 +185,15 @@ public static class MiddlewarePipeline
                                 return;
                             }
 
+                            if (
+                                !HttpMethods.IsGet(context.Request.Method)
+                                && !HttpMethods.IsHead(context.Request.Method)
+                            )
+                            {
+                                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                                return;
+                            }
+
                             var isPubliclyServable = Array.Exists(
                                 publiclyServableFilePrefixes,
                                 prefix =>
@@ -205,14 +209,19 @@ public static class MiddlewarePipeline
                                 return;
                             }
 
-                            var authResult = await context.AuthenticateAsync();
-                            if (!authResult.Succeeded)
+                            var rawPath = context.Request.Path.Value ?? string.Empty;
+                            if (
+                                rawPath.Contains("..", StringComparison.Ordinal)
+                                || rawPath.Contains('\\', StringComparison.Ordinal)
+                                || rawPath.Contains('\0', StringComparison.Ordinal)
+                                || !contentTypeProvider.TryGetContentType(rawPath, out var mimeType)
+                                || !mimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+                            )
                             {
-                                await context.ChallengeAsync();
+                                context.Response.StatusCode = StatusCodes.Status404NotFound;
                                 return;
                             }
 
-                            context.User = authResult.Principal;
                             await next();
                         }
                     )
@@ -228,6 +237,9 @@ public static class MiddlewarePipeline
                             // S0.13: Removed ServeUnknownFileTypes — only known MIME types served
                             OnPrepareResponse = ctx =>
                             {
+                                ctx.Context.Response.Headers["Cross-Origin-Resource-Policy"] =
+                                    "cross-origin";
+
                                 if (
                                     ctx.File.Name.EndsWith(
                                         ".svg",
@@ -252,8 +264,15 @@ public static class MiddlewarePipeline
         // Marks verified requests so the geo resolver may trust CF/proxy headers. Fail-closed.
         app.UseCloudflareOriginVerification();
 
-        // Response caching (supports VaryByQueryKeys in [ResponseCache] attributes)
-        app.UseResponseCaching();
+        // Response caching (only for anonymous GET/HEAD requests without auth headers/cookies)
+        app.UseWhen(
+            ctx =>
+                (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method))
+                && !ctx.Request.Headers.ContainsKey("Authorization")
+                && !ctx.Request.Headers.ContainsKey("Cookie")
+                && !ctx.Request.Headers.ContainsKey("X-API-Key"),
+            branch => branch.UseResponseCaching()
+        );
 
         // Cache Headers
         app.UseMiddleware<CacheHeadersMiddleware>();

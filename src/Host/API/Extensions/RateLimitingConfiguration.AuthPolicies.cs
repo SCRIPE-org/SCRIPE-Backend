@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using API.Security;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Extensions;
@@ -7,7 +8,8 @@ public static partial class RateLimitingConfiguration
 {
     private static void RegisterAuthRateLimitPolicies(
         RateLimiterOptions options,
-        RateLimitingSettings settings
+        RateLimitingSettings settings,
+        IRateLimitCounterStore store
     )
     {
         options.AddPolicy(
@@ -15,14 +17,12 @@ public static partial class RateLimitingConfiguration
             context =>
             {
                 var clientIp = ResolveClientIp(context);
-                return RateLimitPartition.GetFixedWindowLimiter(
+                return CreateDistributedPartition(
+                    store,
                     $"signup:{clientIp}",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = settings.SignupLimit,
-                        Window = TimeSpan.FromHours(1),
-                        QueueLimit = 0,
-                    }
+                    settings.SignupLimit,
+                    TimeSpan.FromHours(1),
+                    slidingWindow: false
                 );
             }
         );
@@ -32,15 +32,12 @@ public static partial class RateLimitingConfiguration
             context =>
             {
                 var clientIp = ResolveClientIp(context);
-                return RateLimitPartition.GetSlidingWindowLimiter(
+                return CreateDistributedPartition(
+                    store,
                     $"signup-status:{clientIp}",
-                    _ => new SlidingWindowRateLimiterOptions
-                    {
-                        PermitLimit = 60,
-                        Window = TimeSpan.FromMinutes(1),
-                        SegmentsPerWindow = 6,
-                        QueueLimit = 0,
-                    }
+                    60,
+                    TimeSpan.FromMinutes(1),
+                    slidingWindow: true
                 );
             }
         );
@@ -50,14 +47,12 @@ public static partial class RateLimitingConfiguration
             context =>
             {
                 var clientIp = ResolveClientIp(context);
-                return RateLimitPartition.GetFixedWindowLimiter(
+                return CreateDistributedPartition(
+                    store,
                     $"phone-otp:{clientIp}",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = settings.PhoneOtpSendLimit,
-                        Window = TimeSpan.FromMinutes(15),
-                        QueueLimit = 0,
-                    }
+                    settings.PhoneOtpSendLimit,
+                    TimeSpan.FromMinutes(15),
+                    slidingWindow: false
                 );
             }
         );
@@ -67,14 +62,12 @@ public static partial class RateLimitingConfiguration
             context =>
             {
                 var clientIp = ResolveClientIp(context);
-                return RateLimitPartition.GetFixedWindowLimiter(
+                return CreateDistributedPartition(
+                    store,
                     $"passkey:{clientIp}",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = settings.PasskeyAuthLimit,
-                        Window = TimeSpan.FromMinutes(15),
-                        QueueLimit = 0,
-                    }
+                    settings.PasskeyAuthLimit,
+                    TimeSpan.FromMinutes(15),
+                    slidingWindow: false
                 );
             }
         );
@@ -84,15 +77,12 @@ public static partial class RateLimitingConfiguration
             context =>
             {
                 var clientIp = ResolveClientIp(context);
-                return RateLimitPartition.GetSlidingWindowLimiter(
+                return CreateDistributedPartition(
+                    store,
                     $"qr-poll:{clientIp}",
-                    _ => new SlidingWindowRateLimiterOptions
-                    {
-                        PermitLimit = settings.QrPollLimit,
-                        Window = TimeSpan.FromMinutes(1),
-                        SegmentsPerWindow = 6,
-                        QueueLimit = 0,
-                    }
+                    settings.QrPollLimit,
+                    TimeSpan.FromMinutes(1),
+                    slidingWindow: true
                 );
             }
         );
@@ -111,15 +101,12 @@ public static partial class RateLimitingConfiguration
                         ? settings.PasswordResetWindowMinutes
                         : 15;
 
-                return RateLimitPartition.GetFixedWindowLimiter(
+                return CreateDistributedPartition(
+                    store,
                     $"password-reset:{endpointKey}:{clientIp}",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = permitLimit,
-                        Window = TimeSpan.FromMinutes(windowMinutes),
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                        QueueLimit = 0,
-                    }
+                    permitLimit,
+                    TimeSpan.FromMinutes(windowMinutes),
+                    slidingWindow: false
                 );
             }
         );
@@ -131,16 +118,12 @@ public static partial class RateLimitingConfiguration
                 var clientIp = ResolveClientIp(context);
                 var permitLimit = settings.TokenRefreshLimit > 0 ? settings.TokenRefreshLimit : 20;
 
-                return RateLimitPartition.GetSlidingWindowLimiter(
+                return CreateDistributedPartition(
+                    store,
                     $"token-refresh:{clientIp}",
-                    _ => new SlidingWindowRateLimiterOptions
-                    {
-                        PermitLimit = permitLimit,
-                        Window = TimeSpan.FromMinutes(1),
-                        SegmentsPerWindow = 4,
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                        QueueLimit = 0,
-                    }
+                    permitLimit,
+                    TimeSpan.FromMinutes(1),
+                    slidingWindow: true
                 );
             }
         );
@@ -156,16 +139,12 @@ public static partial class RateLimitingConfiguration
                 var permitLimit =
                     settings.PublicDiscoveryLimit > 0 ? settings.PublicDiscoveryLimit : 60;
 
-                return RateLimitPartition.GetSlidingWindowLimiter(
+                return CreateDistributedPartition(
+                    store,
                     $"public-discovery:{endpointKey}:{clientIp}",
-                    _ => new SlidingWindowRateLimiterOptions
-                    {
-                        PermitLimit = permitLimit,
-                        Window = TimeSpan.FromMinutes(1),
-                        SegmentsPerWindow = 6,
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                        QueueLimit = 0,
-                    }
+                    permitLimit,
+                    TimeSpan.FromMinutes(1),
+                    slidingWindow: true
                 );
             }
         );
@@ -185,15 +164,12 @@ public static partial class RateLimitingConfiguration
                         ? settings.AccountSetupWindowMinutes
                         : 5;
 
-                return RateLimitPartition.GetFixedWindowLimiter(
+                return CreateDistributedPartition(
+                    store,
                     $"account-setup:{endpointKey}:{clientIp}",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = permitLimit,
-                        Window = TimeSpan.FromMinutes(windowMinutes),
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                        QueueLimit = 0,
-                    }
+                    permitLimit,
+                    TimeSpan.FromMinutes(windowMinutes),
+                    slidingWindow: false
                 );
             }
         );

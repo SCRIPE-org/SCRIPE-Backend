@@ -8,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// Tenant Settings - Configurable options for a tenant.
 /// One-to-one relationship with Tenant.
 /// </summary>
-public class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity
+public partial class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>
     /// The tenant these settings belong to
@@ -167,6 +167,21 @@ public class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity
     [MaxLength(20)]
     public string IdentityProviderMode { get; set; } = "inherit";
 
+    /// <summary>
+    /// Explicit authentication policy governing whether local password sign-in and recovery
+    /// remain allowed (<see cref="TenantAuthenticationMode.Hybrid"/>) or are restricted in favor
+    /// of federated SSO (<see cref="TenantAuthenticationMode.SsoOnly"/>).
+    /// </summary>
+    public TenantAuthenticationMode AuthenticationMode { get; set; } =
+        TenantAuthenticationMode.Hybrid;
+
+    /// <summary>
+    /// When <see cref="AuthenticationMode"/> is <see cref="TenantAuthenticationMode.SsoOnly"/>,
+    /// controls whether a designated tenant owner or platform operator may perform an explicit,
+    /// high-severity audited break-glass local login during IdP outages.
+    /// </summary>
+    public bool AllowOwnerBreakGlassLocalLogin { get; set; } = true;
+
     // ===== CUSTOMIZATION SYSTEM =====
 
     /// <summary>
@@ -252,42 +267,4 @@ public class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// </summary>
     [MaxLength(15000)]
     public string? DraftAuthPagesBrandingJson { get; set; }
-
-    /// <summary>
-    /// Link to Terms of Service page, shown on login footer.
-    /// </summary>
-    [MaxLength(500)]
-    public string? TermsOfServiceUrl { get; set; }
-
-    /// <summary>
-    /// Link to Privacy Policy page, shown on login footer.
-    /// </summary>
-    [MaxLength(500)]
-    public string? PrivacyPolicyUrl { get; set; }
-
-    /// <summary>
-    /// Optimistic concurrency version. Incremented on every publish.
-    /// Clients must send expectedVersion on publish — server returns 409 if stale.
-    /// </summary>
-    public int SettingsVersion { get; set; }
-
-    /// <summary>
-    /// Emergency safe mode. When true, all tenant branding is bypassed and platform defaults are used.
-    /// Only system admins can toggle this.
-    /// </summary>
-    public bool IsSafeMode { get; set; }
-
-    // ===== NAVIGATION =====
-    /// <summary>Navigation property to the owning tenant.</summary>
-    public virtual Tenant Tenant { get; set; } = null!;
-
-    /// <summary>
-    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
-    /// </summary>
-    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
-
-    /// <summary>
-    /// Advances the optimistic concurrency token on mutation.
-    /// </summary>
-    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

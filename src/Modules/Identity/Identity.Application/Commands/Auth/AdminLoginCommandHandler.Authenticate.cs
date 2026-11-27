@@ -39,11 +39,27 @@ public sealed partial class AdminLoginCommandHandler
     {
         var sw = new Stopwatch();
 
+        if (_authOriginPolicyEvaluator is not null)
+        {
+            var originError = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+                request.RequestOrigin,
+                admin.TenantId,
+                admin.Tenant?.Code,
+                ct
+            );
+            if (originError is not null)
+            {
+                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                return originError;
+            }
+        }
+
         // Check if tenant is suspended/canceled FIRST (before IsActive check).
         // Suspension deactivates all admins, so we want users to see the real reason
         // instead of a generic "account deactivated" message.
         if (admin.Tenant != null && admin.Tenant.IsSuspended)
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             var isCanceled = admin.Tenant.SuspensionType == "Canceled";
             var reason = admin.Tenant.SuspensionReason;
             var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
@@ -63,6 +79,7 @@ public sealed partial class AdminLoginCommandHandler
         // This is distinct from IsSuspended (payment-driven) — IsActive is a manual admin toggle.
         if (admin.TenantId.HasValue && admin.Tenant != null && !admin.Tenant.IsActive)
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
                 false,
@@ -75,6 +92,7 @@ public sealed partial class AdminLoginCommandHandler
 
         if (!admin.IsActive)
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
                 false,
@@ -85,21 +103,24 @@ public sealed partial class AdminLoginCommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
         }
 
-        if (!admin.IsAccountActivated)
+        if (!admin.IsAccountActivated || string.IsNullOrEmpty(admin.PasswordHash))
         {
+            // PWD-04 & PWD-06: Never trigger unauthenticated setup email resend or reveal
+            // masked emails / activation status before password verification; perform uniform dummy hash work.
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
                 false,
                 true,
-                "Account not yet activated - triggering setup resend check",
+                "Account not activated",
                 ct
             );
-            var resendResult = await _accountSetupService.ResendSetupEmailAsync(admin, ct);
-            return Error.Unauthorized(ErrorCodes.AccountNotActivated, resendResult.Message);
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
 
         if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
                 false,
@@ -111,6 +132,27 @@ public sealed partial class AdminLoginCommandHandler
                 ErrorCodes.AccountLocked,
                 AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
             );
+        }
+
+        var (ssoError, usedBreakGlass) = await TenantSsoPolicyHelper.EvaluateAdminLoginAsync(
+            admin,
+            request.BreakGlass,
+            _securityPolicyService,
+            _tenantRepository,
+            _auditService,
+            ct
+        );
+        if (ssoError is not null)
+        {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+            await _auditService.LogLoginAttemptAsync(
+                request.Identifier,
+                false,
+                true,
+                "Local password login rejected: tenant enforces SsoOnly",
+                ct
+            );
+            return ssoError;
         }
 
         // Verify password
@@ -151,6 +193,23 @@ public sealed partial class AdminLoginCommandHandler
             }
 
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
+
+        if (usedBreakGlass)
+        {
+            await _auditService.LogSecurityEventAsync(
+                AuditEventTypes.BreakGlassLocalLoginUsed,
+                System.Text.Json.JsonSerializer.Serialize(
+                    new
+                    {
+                        AdminId = admin.Id,
+                        admin.Username,
+                        admin.TenantId,
+                        request.IpAddress,
+                    }
+                ),
+                ct
+            );
         }
 
         if (_sessionIssuerService is not null)
@@ -207,86 +266,12 @@ public sealed partial class AdminLoginCommandHandler
             );
         }
 
-        // ── Password expiry check ────────────────────────────────────────────────
-        if (admin.TenantId.HasValue)
-        {
-            var isExpired = await _tenantPasswordValidator.IsPasswordExpiredAsync(
-                admin.PasswordLastChanged,
-                admin.TenantId,
-                ct
-            );
-            if (isExpired && !admin.MustChangePassword)
-            {
-                admin.MustChangePassword = true;
-                await _unitOfWork.SaveChangesAsync(ct);
-                await _auditService.LogSecurityEventAsync(
-                    AuditEventTypes.PasswordExpired,
-                    $"Password expired for admin '{request.Identifier}' — forcing change",
-                    ct
-                );
-            }
-        }
-
-        // Load admin with full role/permission graph for token generation
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles == null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
-
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-
-        // Prime the server-side permission cache
-        _permissionCache.PrimeCache(
-            admin.Id,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
-        );
-
-        sw.Restart();
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
-            admin.MustChangePassword
-        );
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-        sw.Stop();
-        var tokenGenMs = sw.ElapsedMilliseconds;
-
-        var refreshToken = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = request.StaySignedIn
-                ? DateTime.UtcNow.AddDays(7)
-                : DateTime.UtcNow.AddHours(24),
-            StaySignedIn = request.StaySignedIn,
-            DeviceInfo = request.DeviceInfo,
-            IpAddress = request.IpAddress,
-        };
-
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
-
-        admin.LastLoginAt = DateTime.UtcNow;
-        admin.ResetFailedAttempts();
-
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        return await BuildAuthenticatedTokenResponseAsync(
+        return await IssueLegacyDirectAdminSessionAsync(
             admin,
-            adminWithRoles,
-            tokenData,
             request,
-            accessToken,
-            refreshTokenValue,
             dbQueryMs,
             pwdHashMs,
-            tokenGenMs,
+            sw,
             totalSw,
             ct
         );

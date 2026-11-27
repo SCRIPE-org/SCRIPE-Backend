@@ -139,6 +139,11 @@ public sealed class GetTenantSettingsQueryHandler
             PrivacyPolicyUrl = settings?.PrivacyPolicyUrl,
             SettingsVersion = settings?.SettingsVersion ?? 0,
             IsSafeMode = settings?.IsSafeMode ?? false,
+            AuthenticationMode =
+                settings?.AuthenticationMode
+                ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
+            AllowOwnerBreakGlassLocalLogin =
+                settings?.AllowOwnerBreakGlassLocalLogin ?? true,
         };
     }
 }

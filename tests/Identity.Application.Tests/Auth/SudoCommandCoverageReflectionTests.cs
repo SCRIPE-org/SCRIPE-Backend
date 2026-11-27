@@ -34,6 +34,8 @@ public sealed class SudoCommandCoverageReflectionTests
     [InlineData(typeof(RevokeSessionCommand))]
     [InlineData(typeof(ChangeAdminPasswordCommand))]
     [InlineData(typeof(ResetAdminPasswordCommand))]
+    [InlineData(typeof(ResetAdminMfaCommand))]
+    [InlineData(typeof(Identity.Application.Commands.User.UnlockUserCommand))]
     [InlineData(typeof(AssignRoleToAdminCommand))]
     [InlineData(typeof(SyncAdminRolesCommand))]
     [InlineData(typeof(AssignPermissionsToRoleCommand))]
@@ -140,7 +142,11 @@ public sealed class SudoCommandCoverageReflectionTests
     [Fact]
     public async Task AdminRoleAndPasswordCommands_ShouldAlwaysEnforceStrictStepUp()
     {
-        new ResetAdminPasswordCommand("enc-admin", "Strong#Pass9").EnforceStrictStepUp.Should().BeTrue();
+        new ResetAdminPasswordCommand("enc-admin", "Suspected compromise").EnforceStrictStepUp.Should().BeTrue();
+        new ResetAdminMfaCommand("enc-admin", "Lost authenticator").EnforceStrictStepUp.Should().BeTrue();
+        new Identity.Application.Commands.User.UnlockUserCommand("enc-user", "Verified identity")
+            .EnforceStrictStepUp.Should()
+            .BeTrue();
         new AssignRoleToAdminCommand("enc-admin", "enc-role", null).EnforceStrictStepUp.Should().BeTrue();
         new SyncAdminRolesCommand("enc-admin", Array.Empty<RoleAssignmentDto>())
             .EnforceStrictStepUp.Should()

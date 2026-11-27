@@ -28,7 +28,12 @@ public sealed partial class RefreshTokenCommandHandler
             string? EditionName,
             Identity.Application.DTOs.Admin.AdminResponse UserProfile
         )>
-    > BuildAdminRefreshSessionAsync(Guid adminId, Guid? impersonatorAdminId, CancellationToken ct)
+    > BuildAdminRefreshSessionAsync(
+        Guid adminId,
+        Guid? impersonatorAdminId,
+        string? requestOrigin,
+        CancellationToken ct
+    )
     {
         var mustChangePassword = false;
         string? subscriptionStatus = null;
@@ -42,6 +47,19 @@ public sealed partial class RefreshTokenCommandHandler
         var targetHealth = ValidateAdminSessionEligibility(admin);
         if (targetHealth.IsFailure)
             return targetHealth.Error;
+
+        if (_authOriginPolicyEvaluator is not null)
+        {
+            var originError = await _authOriginPolicyEvaluator.ValidateRefreshOriginAsync(
+                requestOrigin,
+                admin.TenantId,
+                admin.Tenant?.Code,
+                isAdmin: true,
+                ct
+            );
+            if (originError is not null)
+                return originError;
+        }
 
         if (impersonatorAdminId.HasValue)
         {
@@ -160,6 +178,7 @@ public sealed partial class RefreshTokenCommandHandler
     /// </summary>
     private async Task<Result<string>> BuildUserRefreshSessionAsync(
         Guid userId,
+        string? requestOrigin,
         CancellationToken ct
     )
     {
@@ -168,6 +187,19 @@ public sealed partial class RefreshTokenCommandHandler
             ?? await _userRepository.GetByIdAsync(userId, ct);
         if (user == null)
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
+
+        if (_authOriginPolicyEvaluator is not null)
+        {
+            var originError = await _authOriginPolicyEvaluator.ValidateRefreshOriginAsync(
+                requestOrigin,
+                user.TenantId,
+                user.Tenant?.Code,
+                isAdmin: false,
+                ct
+            );
+            if (originError is not null)
+                return originError;
+        }
 
         if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);

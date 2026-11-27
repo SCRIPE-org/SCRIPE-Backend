@@ -121,4 +121,26 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
 
         return domains.Count;
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantDomain>> GetActiveVerifiedCustomDomainsAsync(
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet
+            .IgnoreQueryFilters()
+            .Include(d => d.Tenant)
+            .Where(d =>
+                d.Type != "auto"
+                && d.IsVerified
+                && d.IsActive
+                && !d.IsDeleted
+                && d.Tenant != null
+                && d.Tenant.IsActive
+                && !d.Tenant.IsDeleted
+                && !d.Tenant.IsSuspended
+            )
+            .OrderBy(d => d.LastRevalidatedAt ?? d.VerifiedAt ?? d.CreatedAt)
+            .ToListAsync(ct);
+    }
 }

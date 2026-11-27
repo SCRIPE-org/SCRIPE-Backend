@@ -52,6 +52,7 @@ public sealed partial class AdminLoginCommandHandler
 
         if (allAdmins.Count == 0)
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
                 false,
@@ -75,15 +76,56 @@ public sealed partial class AdminLoginCommandHandler
             new List<(AdminEntity Admin, bool PwdVerified, bool IsLocked, DateTime? LockedUntil)>();
         var anyChanges = false;
         var freshlyLockedOut = new List<(AdminEntity Admin, int LockoutMinutes)>();
+        Error? originMismatchError = null;
+        Error? ssoOnlyRejectionError = null;
 
         foreach (var candidate in allAdmins)
         {
+            if (_authOriginPolicyEvaluator is not null)
+            {
+                var originErr = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+                    request.RequestOrigin,
+                    candidate.TenantId,
+                    candidate.Tenant?.Code,
+                    ct
+                );
+                if (originErr is not null)
+                {
+                    originMismatchError ??= originErr;
+                    ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                    continue;
+                }
+            }
+
+            var (ssoErr, _) = await TenantSsoPolicyHelper.EvaluateAdminLoginAsync(
+                candidate,
+                request.BreakGlass,
+                _securityPolicyService,
+                _tenantRepository,
+                _auditService,
+                ct
+            );
+            if (ssoErr is not null)
+            {
+                ssoOnlyRejectionError ??= ssoErr;
+                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                continue;
+            }
+
             // ── Lockout check ────────────────────────────────────────────────────
             if (candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow)
             {
+                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
                 workspaceResults.Add(
                     (candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd)
                 );
+                continue;
+            }
+
+            if (!candidate.IsAccountActivated || string.IsNullOrEmpty(candidate.PasswordHash))
+            {
+                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                workspaceResults.Add((candidate, PwdVerified: false, IsLocked: false, null));
                 continue;
             }
 
@@ -153,8 +195,16 @@ public sealed partial class AdminLoginCommandHandler
             .Select(r => r.Admin)
             .ToList();
 
+        if (workspaceResults.Count == 0)
+        {
+            if (originMismatchError is not null)
+                return originMismatchError;
+            if (ssoOnlyRejectionError is not null)
+                return ssoOnlyRejectionError;
+        }
+
         // ── No valid password match at all and all accounts are locked ───────────
-        var allLocked2 = workspaceResults.All(r => r.IsLocked);
+        var allLocked2 = workspaceResults.Count > 0 && workspaceResults.All(r => r.IsLocked);
         if (allLocked2 && passwordVerifiedAdmins.Count == 0)
         {
             await _auditService.LogLoginAttemptAsync(
@@ -178,20 +228,6 @@ public sealed partial class AdminLoginCommandHandler
         // ── Security Check: If no password is verified for any workspace, return invalid credentials ──
         if (passwordVerifiedAdmins.Count == 0)
         {
-            // If the user's account is pending first-time setup (unactivated),
-            // they don't have an established password yet. If this email matches
-            // a single unactivated account, trigger the auto-resend activation flow.
-            if (allAdmins.Count == 1 && !allAdmins[0].IsAccountActivated)
-            {
-                return await AuthenticateSingleAdminAsync(
-                    allAdmins[0],
-                    request,
-                    sw.ElapsedMilliseconds,
-                    totalSw,
-                    ct
-                );
-            }
-
             await _auditService.LogLoginAttemptAsync(
                 request.Identifier,
                 false,
@@ -225,45 +261,7 @@ public sealed partial class AdminLoginCommandHandler
 
         // ── Build workspace list for picker (all workspaces, mixed states) ───────
         var workspaces = workspaceResults
-            .Select(r =>
-            {
-                var a = r.Admin;
-                var isDisabled = false;
-                string? disabledReason = null;
-
-                // Suspended/cancelled tenant takes priority over other states
-                if (a.Tenant?.IsSuspended == true)
-                {
-                    isDisabled = true;
-                    disabledReason = _l["auth.tenantSuspended"];
-                }
-                // GAP-M5: Also disable workspaces for administratively deactivated tenants
-                else if (a.TenantId.HasValue && a.Tenant?.IsActive == false)
-                {
-                    isDisabled = true;
-                    disabledReason = _l["auth.tenantDeactivated"];
-                }
-                else if (!a.IsActive)
-                {
-                    isDisabled = true;
-                    disabledReason = _l["auth.accountDeactivated"];
-                }
-
-                return new WorkspaceChoiceDto(
-                    TenantId: a.TenantId.HasValue ? _idEncryption.Encrypt(a.TenantId.Value) : "",
-                    TenantCode: a.Tenant?.Code ?? "",
-                    TenantName: a.Tenant?.Name
-                        ?? (a.TenantId == null ? _l["auth.platformAdministration"] : "Unknown"),
-                    LogoUrl: a.Tenant?.Settings?.LogoUrl,
-                    IsPlatformAdmin: a.TenantId == null,
-                    IsActivated: a.IsAccountActivated,
-                    IsDisabled: isDisabled,
-                    DisabledReason: disabledReason,
-                    IsPasswordVerified: r.PwdVerified,
-                    IsLocked: r.IsLocked,
-                    LockedUntil: r.LockedUntil
-                );
-            })
+            .Select(r => ToWorkspaceChoiceDto(r.Admin, r.PwdVerified, r.IsLocked, r.LockedUntil))
             .ToList();
 
         try

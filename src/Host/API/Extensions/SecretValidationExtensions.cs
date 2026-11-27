@@ -42,6 +42,12 @@ public static class SecretValidationExtensions
         "PayPal:ClientSecret",
         "Paymob:ApiKey",
         "Paymob:HmacSecret",
+        "Sms:AccountSid",
+        "Sms:AuthToken",
+        "SmsSettings:AccountSid",
+        "SmsSettings:AuthToken",
+        "EventBus:RabbitMqPassword",
+        "EventBus:RabbitMqConnectionString",
     ];
 
     /// <summary>
@@ -331,6 +337,13 @@ public static class SecretValidationExtensions
             }
         }
 
+        if (!builder.Environment.IsEnvironment("Testing"))
+        {
+            ValidateDistributedLockConfiguration(config, errors);
+            ValidateSmsConfiguration(config, errors);
+            ValidateEventBusCredentials(config, errors);
+        }
+
         CentralFederationSecretValidator.Validate(
             builder.Environment,
             config,
@@ -365,6 +378,138 @@ public static class SecretValidationExtensions
         }
 
         return builder;
+    }
+
+    private static void ValidateDistributedLockConfiguration(
+        IConfiguration config,
+        List<string> errors
+    )
+    {
+        var cacheMode = config["Cache:Mode"]?.Trim();
+        if (!string.Equals(cacheMode, "Redis", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var lockProvider = config["DistributedLock:Provider"]?.Trim();
+        var allowInMemory = config.GetValue<bool>(
+            "DistributedLock:AllowInMemoryForSingleInstance",
+            defaultValue: false
+        );
+
+        if (
+            !allowInMemory
+            && !string.Equals(lockProvider, "Redis", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            errors.Add(
+                "DistributedLock:Provider must be 'Redis' when Cache:Mode is 'Redis' outside Development/Testing. "
+                    + "Set 'DistributedLock__Provider=Redis' or explicitly set 'DistributedLock__AllowInMemoryForSingleInstance=true' for single-instance mode."
+            );
+        }
+    }
+
+    private static void ValidateSmsConfiguration(IConfiguration config, List<string> errors)
+    {
+        var smsMode = (config["Sms:Mode"] ?? config["SmsSettings:Mode"])?.Trim();
+        if (string.IsNullOrWhiteSpace(smsMode))
+            return;
+
+        if (string.Equals(smsMode, "Dev", StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add(
+                "Sms:Mode cannot be 'Dev' outside Development/Testing. "
+                    + "Set 'Sms__Mode=Disabled' or configure Twilio credentials with 'Sms__Mode=Prod'."
+            );
+            return;
+        }
+
+        var isEnabledSmsMode =
+            string.Equals(smsMode, "Prod", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(smsMode, "Twilio", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(smsMode, "Enabled", StringComparison.OrdinalIgnoreCase);
+
+        if (!isEnabledSmsMode)
+            return;
+
+        var accountSid = (config["Sms:AccountSid"] ?? config["SmsSettings:AccountSid"])?.Trim();
+        var authToken = (config["Sms:AuthToken"] ?? config["SmsSettings:AuthToken"])?.Trim();
+        var fromNumber = (config["Sms:FromNumber"] ?? config["SmsSettings:FromNumber"])?.Trim();
+
+        if (IsMissingOrPlaceholderCredential(accountSid))
+        {
+            errors.Add(
+                $"Sms:AccountSid is missing or placeholder while Sms:Mode is '{smsMode}'. Set 'Sms__AccountSid'."
+            );
+        }
+
+        if (IsMissingOrPlaceholderCredential(authToken))
+        {
+            errors.Add(
+                $"Sms:AuthToken is missing or placeholder while Sms:Mode is '{smsMode}'. Set 'Sms__AuthToken'."
+            );
+        }
+
+        if (IsMissingOrPlaceholderCredential(fromNumber))
+        {
+            errors.Add(
+                $"Sms:FromNumber is missing or placeholder while Sms:Mode is '{smsMode}'. Set 'Sms__FromNumber'."
+            );
+        }
+    }
+
+    private static void ValidateEventBusCredentials(IConfiguration config, List<string> errors)
+    {
+        var eventBusProvider = config["EventBus:Provider"]?.Trim();
+        if (!string.Equals(eventBusProvider, "RabbitMQ", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var connectionString = config["EventBus:RabbitMqConnectionString"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(connectionString))
+        {
+            if (IsMissingOrPlaceholderCredential(connectionString))
+            {
+                errors.Add(
+                    "EventBus:RabbitMqConnectionString contains a placeholder value while EventBus:Provider is 'RabbitMQ'."
+                );
+            }
+
+            return;
+        }
+
+        var username = config["EventBus:RabbitMqUsername"]?.Trim();
+        var password = config["EventBus:RabbitMqPassword"]?.Trim();
+
+        if (
+            IsMissingOrPlaceholderCredential(username)
+            || string.Equals(username, "guest", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            errors.Add(
+                "EventBus:RabbitMqUsername is missing or uses the forbidden default 'guest' while EventBus:Provider is 'RabbitMQ'. "
+                    + "Set 'EventBus__RabbitMqUsername' (or 'EventBus__RabbitMqConnectionString')."
+            );
+        }
+
+        if (
+            IsMissingOrPlaceholderCredential(password)
+            || string.Equals(password, "guest", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            errors.Add(
+                "EventBus:RabbitMqPassword is missing or uses the forbidden default 'guest' while EventBus:Provider is 'RabbitMQ'. "
+                    + "Set 'EventBus__RabbitMqPassword' (or 'EventBus__RabbitMqConnectionString')."
+            );
+        }
+    }
+
+    private static bool IsMissingOrPlaceholderCredential(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return true;
+
+        var trimmed = value.Trim();
+        return trimmed.StartsWith(PlaceholderPrefix, StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("REPLACE_WITH_", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsConfiguredInProductionAppSettings(

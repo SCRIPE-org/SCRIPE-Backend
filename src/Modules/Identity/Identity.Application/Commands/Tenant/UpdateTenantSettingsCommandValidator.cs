@@ -53,6 +53,9 @@ public sealed class UpdateTenantSettingsCommandValidator
         RuleFor(v => v.IdentityProviderMode)
             .Must(m => m is null || m is "inherit" or "custom")
             .WithMessage("IdentityProviderMode must be 'inherit' or 'custom'.");
+        RuleFor(v => v.AuthenticationMode)
+            .IsInEnum()
+            .When(v => v.AuthenticationMode.HasValue);
         RuleFor(v => v.PasswordMinLength)
             .InclusiveBetween(8, 128)
             .When(v => v.PasswordMinLength.HasValue);

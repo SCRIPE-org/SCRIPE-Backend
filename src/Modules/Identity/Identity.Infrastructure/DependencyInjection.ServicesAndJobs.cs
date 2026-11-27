@@ -51,6 +51,7 @@ public static partial class DependencyInjection
         services.AddScoped<ISudoService, SudoService>();
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
         services.AddScoped<IVerifiedOriginEvaluator, VerifiedOriginEvaluator>();
+        services.AddScoped<IAuthOriginPolicyEvaluator, AuthOriginPolicyEvaluator>();
         services.AddScoped<
             ITenantOriginOwnershipValidator,
             TenantOriginOwnershipValidator
@@ -132,6 +133,7 @@ public static partial class DependencyInjection
         services.AddAutoJob<AuditArchivalJob>();
         services.AddAutoJob<SignupSessionCleanupJob>();
         services.AddAutoJob<PendingSignupReaperJob>();
+        services.AddAutoJob<TenantDomainRevalidationJob>();
     }
 
     private static void AddAutoJob<TJob>(this IServiceCollection services)

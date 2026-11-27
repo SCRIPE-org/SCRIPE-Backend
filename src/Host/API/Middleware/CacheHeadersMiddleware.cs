@@ -64,7 +64,7 @@ public sealed partial class CacheHeadersMiddleware
     {
         var path = context.Request.Path.Value ?? string.Empty;
 
-        if (IsStrictNoStoreAuthOrIdentityPath(path))
+        if (IsStrictNoStoreAuthOrIdentityPath(path) || HasAmbientAuthCredentials(context.Request))
         {
             context.Response.Headers.CacheControl = "no-store, no-cache";
             context.Response.Headers.Pragma = "no-cache";
@@ -103,7 +103,7 @@ public sealed partial class CacheHeadersMiddleware
                 context.Response.Headers.CacheControl = "no-store";
             }
             else if (
-                (HasAmbientAuthCredentials(context.Request) || IsPrivateMediaOrDownloadPath(path))
+                IsPrivateMediaOrDownloadPath(path)
                 && (
                     existingCacheControl.Contains("public", StringComparison.OrdinalIgnoreCase)
                     || (
@@ -144,6 +144,8 @@ public sealed partial class CacheHeadersMiddleware
         request.Headers.ContainsKey("Authorization")
         || request.Headers.ContainsKey("X-API-Key")
         || request.Headers.ContainsKey("X-Guest-Session")
+        || request.Headers.ContainsKey("Cookie")
+        || request.Cookies.Count > 0
         || Array.Exists(SessionCookieNames, name => request.Cookies.ContainsKey(name));
 
     [GeneratedRegex(
