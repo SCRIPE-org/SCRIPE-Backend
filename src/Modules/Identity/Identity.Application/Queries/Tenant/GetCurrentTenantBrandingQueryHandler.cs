@@ -132,7 +132,10 @@ public sealed class GetCurrentTenantBrandingQueryHandler
                 DraftBrandingJson: settings?.DraftBrandingJson,
                 SettingsVersion: settings?.SettingsVersion ?? 0,
                 Mode: "my",
-                PasswordPolicy: passwordPolicy
+                PasswordPolicy: passwordPolicy,
+                AuthenticationMode: settings?.AuthenticationMode
+                    ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
+                AllowOwnerBreakGlassLocalLogin: settings?.AllowOwnerBreakGlassLocalLogin ?? true
             )
         );
     }

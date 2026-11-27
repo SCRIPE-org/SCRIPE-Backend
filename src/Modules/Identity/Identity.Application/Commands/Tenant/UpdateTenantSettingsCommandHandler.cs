@@ -15,7 +15,7 @@ namespace Identity.Application.Commands.Tenant;
 /// Handler for UpdateTenantSettingsCommand - update settings for a specific tenant
 /// Requires: tenants.update permission
 /// </summary>
-public sealed class UpdateTenantSettingsCommandHandler
+public sealed partial class UpdateTenantSettingsCommandHandler
     : IRequestHandler<UpdateTenantSettingsCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
@@ -26,6 +26,7 @@ public sealed class UpdateTenantSettingsCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IIdentityProviderRepository? _identityProviderRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateTenantSettingsCommandHandler"/>.
@@ -38,7 +39,8 @@ public sealed class UpdateTenantSettingsCommandHandler
         IPublisher publisher,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        IIdentityProviderRepository? identityProviderRepository = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -49,6 +51,7 @@ public sealed class UpdateTenantSettingsCommandHandler
         _currentUser = currentUser;
         _l = localizer;
         _featureChecker = featureChecker;
+        _identityProviderRepository = identityProviderRepository;
     }
 
     /// <summary>
@@ -196,42 +199,42 @@ public sealed class UpdateTenantSettingsCommandHandler
         if (request.IdentityProviderMode != null)
             settings.IdentityProviderMode = request.IdentityProviderMode;
 
-        // Customization system
-        if (request.LoginBrandingJson != null)
-            settings.LoginBrandingJson = request.LoginBrandingJson;
-        if (request.DashboardThemeJson != null)
+        if (request.AuthenticationMode == Identity.Domain.Enums.TenantAuthenticationMode.SsoOnly)
         {
-            settings.DashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DashboardThemeJson,
-                out _
-            );
+            var effectiveIdpMode = request.IdentityProviderMode ?? settings.IdentityProviderMode ?? "inherit";
+            var hasActiveAdminSso = false;
+            var hasActiveUserSso = false;
+            if (_identityProviderRepository is not null)
+            {
+                var adminProviders = await _identityProviderRepository.GetEnabledForAdminsAsync(
+                    tenantId,
+                    effectiveIdpMode,
+                    ct
+                );
+                var userProviders = await _identityProviderRepository.GetEnabledForUsersAsync(
+                    tenantId,
+                    effectiveIdpMode,
+                    ct
+                );
+                hasActiveAdminSso = adminProviders.Any(p => p.EnabledForAdmins && !p.IsDeleted);
+                hasActiveUserSso = userProviders.Any(p => p.EnabledForUsers && !p.IsDeleted);
+            }
+
+            if (!hasActiveAdminSso && !hasActiveUserSso)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "At least one active SSO identity provider must be configured and enabled before enforcing SsoOnly authentication."
+                );
+            }
         }
-        if (request.AllowedLayoutsJson != null)
-            settings.AllowedLayoutsJson = request.AllowedLayoutsJson;
-        if (request.AllowAdminThemeOverride.HasValue)
-            settings.AllowAdminThemeOverride = request.AllowAdminThemeOverride.Value;
-        if (request.AllowedAdminSettingsJson != null)
-            settings.AllowedAdminSettingsJson = request.AllowedAdminSettingsJson;
-        if (request.DraftBrandingJson != null)
-            settings.DraftBrandingJson = request.DraftBrandingJson;
-        if (request.LoginTextOverridesJson != null)
-            settings.LoginTextOverridesJson = request.LoginTextOverridesJson;
-        if (request.CustomFeaturesJson != null)
-            settings.CustomFeaturesJson = request.CustomFeaturesJson;
-        if (request.SlotConfigJson != null)
-            settings.SlotConfigJson = request.SlotConfigJson;
-        if (request.TermsOfServiceUrl != null)
-            settings.TermsOfServiceUrl = request.TermsOfServiceUrl;
-        if (request.PrivacyPolicyUrl != null)
-            settings.PrivacyPolicyUrl = request.PrivacyPolicyUrl;
-        if (request.DraftDashboardThemeJson != null)
-        {
-            // Sanitised on write — the draft reaches a CSS sink once published.
-            settings.DraftDashboardThemeJson = DashboardThemeJsonValidator.ValidateAndSanitize(
-                request.DraftDashboardThemeJson,
-                out _
-            );
-        }
+
+        if (request.AuthenticationMode.HasValue)
+            settings.AuthenticationMode = request.AuthenticationMode.Value;
+        if (request.AllowOwnerBreakGlassLocalLogin.HasValue)
+            settings.AllowOwnerBreakGlassLocalLogin = request.AllowOwnerBreakGlassLocalLogin.Value;
+
+        ApplyCustomizationSettings(request, settings);
 
         tenant.Settings = settings;
         _tenantRepository.Update(tenant);

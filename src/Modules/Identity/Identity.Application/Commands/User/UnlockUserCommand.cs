@@ -3,18 +3,27 @@ using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
 using Core.Application.Idempotency;
+using Identity.Application.Behaviors;
 
 namespace Identity.Application.Commands.User;
 
 /// <summary>
-/// Command payload record used to unlock a locked-out user account.
+/// Command payload record used to unlock a locked-out user account with Sudo verification
+/// and mandatory security auditing.
 /// </summary>
-public sealed record UnlockUserCommand(string Id)
+public sealed record UnlockUserCommand(string Id, string? Reason = null)
     : ICommand,
         IRequireFeature,
         IInvalidatesCache,
-        IIdempotentCommand
+        IIdempotentCommand,
+        ISovereignSudoProtectedCommand
 {
+    /// <inheritdoc />
+    public string? StepUpToken { get; init; }
+
+    /// <inheritdoc />
+    public bool EnforceStrictStepUp => true;
+
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

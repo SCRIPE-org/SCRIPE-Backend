@@ -278,12 +278,4 @@ public sealed partial class Fido2PasskeyService
             "Unable to resolve a concrete WebAuthn fallback origin; supply an explicit Origin header."
         );
     }
-
-    private static bool HasActiveHttpRequest(HttpRequest? request) =>
-        request is not null
-        && (
-            !string.IsNullOrEmpty(request.Method)
-            || request.Host.HasValue
-            || request.Headers.Count > 0
-        );
 }

@@ -29,7 +29,7 @@ public sealed partial class CreateAdminCommandHandler
         Result<(
             string EncryptedAdminId,
             Identity.Domain.Entities.Admin Admin,
-            string? RawSetupToken
+            string RawSetupToken
         )>
     > PersistAdminInTransactionAsync(
         CreateAdminCommand request,
@@ -40,7 +40,7 @@ public sealed partial class CreateAdminCommandHandler
     )
     {
         Identity.Domain.Entities.Admin admin = null!;
-        string? rawSetupToken = null;
+        string rawSetupToken = null!;
 
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
             async (cancellationToken) =>
@@ -58,36 +58,13 @@ public sealed partial class CreateAdminCommandHandler
                     }
                 }
 
-                // ===== CREATE ADMIN =====
-
-                // Determine password hash and activation state based on mode
-                string passwordHash;
-                bool isAccountActivated;
-                bool mustChangePassword;
-                string? setupTokenHash = null;
-                DateTime? setupTokenExpiry = null;
-
-                if (request.SendSetupEmail)
-                {
-                    // === EMAIL INVITATION MODE ===
-                    // Generate unknowable password (blocks login until account setup)
-                    var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
-                    passwordHash = _passwordHasher.Hash(randomPassword);
-                    isAccountActivated = false;
-                    mustChangePassword = false; // They'll set their own password via setup link
-
-                    // Generate setup token
-                    rawSetupToken = GenerateSecureToken();
-                    setupTokenHash = HashToken(rawSetupToken);
-                    setupTokenExpiry = DateTime.UtcNow.AddHours(24);
-                }
-                else
-                {
-                    // === MANUAL PASSWORD MODE ===
-                    passwordHash = _passwordHasher.Hash(request.Password!);
-                    isAccountActivated = true;
-                    mustChangePassword = request.MustChangePassword;
-                }
+                // ===== CREATE ADMIN (INVITATION-ONLY) =====
+                // Generate an unknowable random password hash (blocks password login until setup).
+                var randomPassword = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+                var passwordHash = _passwordHasher.Hash(randomPassword);
+                rawSetupToken = GenerateSecureToken();
+                var setupTokenHash = HashToken(rawSetupToken);
+                var setupTokenExpiry = DateTime.UtcNow.AddHours(24);
 
                 admin = new Identity.Domain.Entities.Admin
                 {
@@ -97,15 +74,15 @@ public sealed partial class CreateAdminCommandHandler
                     FirstName = request.FirstName,
                     LastName = request.LastName,
                     PhoneNumber = request.PhoneNumber,
-                    Email = request.Email?.Trim() ?? string.Empty,
+                    Email = request.Email.Trim(),
                     Notes = request.Notes,
                     IsActive = true,
                     CreatedAt = DateTime.UtcNow,
                     TenantId = request.TenantId,
                     IsSuperAdmin = request.TenantId == null, // System admin if no tenant
-                    PasswordLastChanged = request.SendSetupEmail ? null : DateTime.UtcNow,
-                    IsAccountActivated = isAccountActivated,
-                    MustChangePassword = mustChangePassword,
+                    PasswordLastChanged = null,
+                    IsAccountActivated = false,
+                    MustChangePassword = false,
                     AccountSetupTokenHash = setupTokenHash,
                     AccountSetupTokenExpiry = setupTokenExpiry,
                 };
@@ -144,16 +121,6 @@ public sealed partial class CreateAdminCommandHandler
                 }
 
                 await _adminRepository.AddAsync(admin, cancellationToken);
-                if (!request.SendSetupEmail)
-                {
-                    await _passwordMutationService.RecordInitialPasswordHistoryAsync(
-                        PasswordPrincipalType.Admin,
-                        admin.Id,
-                        passwordHash,
-                        request.TenantId,
-                        cancellationToken
-                    );
-                }
                 await _unitOfWork.SaveChangesAsync(cancellationToken);
 
                 return _idEncryption.Encrypt(admin.Id);
@@ -182,7 +149,7 @@ public sealed partial class CreateAdminCommandHandler
         try
         {
             var normalizedEmail = email.Trim().ToLowerInvariant();
-            var setupPath = $"setup-account?token={Uri.EscapeDataString(rawSetupToken)}";
+            var setupPath = $"setup-account#token={Uri.EscapeDataString(rawSetupToken)}";
             var accountSetupUrl =
                 resolvedTenant != null
                     ? await _urlResolver.GetTenantUrlAsync(

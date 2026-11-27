@@ -141,4 +141,11 @@ public record TenantSettingsResponse
     /// Context mode: "my" (tenant admin), "system" (system admin), "tenant" (drilldown)
     /// </summary>
     public string Mode { get; init; } = "my";
+
+    /// <summary>Gets the tenant authentication enforcement mode (Hybrid or SsoOnly).</summary>
+    public Identity.Domain.Enums.TenantAuthenticationMode AuthenticationMode { get; init; } =
+        Identity.Domain.Enums.TenantAuthenticationMode.Hybrid;
+
+    /// <summary>Gets whether owner break-glass local login is permitted when SsoOnly is active.</summary>
+    public bool AllowOwnerBreakGlassLocalLogin { get; init; } = true;
 }

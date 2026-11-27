@@ -463,4 +463,50 @@ public sealed class ForwardedHeadersSecurityTests
         options.KnownProxies.Should().Contain(IPAddress.None);
         options.KnownIPNetworks.Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData("10.0.1.25")]
+    [InlineData("172.18.0.4")]
+    [InlineData("192.168.10.2")]
+    [InlineData("100.64.0.12")] // Railway CGNAT internal proxy range
+    public async Task TrustPrivateProxyNetworks_AcceptsRfc1918AndCgnatCloudflareChain_AndRejectsPublicSpoof(
+        string internalProxyIp
+    )
+    {
+        var realClientIp = IPAddress.Parse("198.51.100.42");
+        var secondPrivateProxyHop = "10.0.0.2";
+
+        var settings = new ForwardedHeadersSettings
+        {
+            Enabled = true,
+            ForwardLimit = 2,
+            TrustPrivateProxyNetworks = true,
+        };
+        var middleware = CreateMiddleware(settings);
+
+        // Connection from private/CGNAT proxy with ForwardLimit=2 unwraps two internal proxy hops
+        var trustedCtx = new DefaultHttpContext();
+        trustedCtx.Connection.RemoteIpAddress = IPAddress.Parse(internalProxyIp);
+        trustedCtx.Request.Scheme = "http";
+        trustedCtx.Request.Headers["X-Forwarded-For"] = $"{realClientIp}, {secondPrivateProxyHop}";
+        trustedCtx.Request.Headers["X-Forwarded-Proto"] = "https";
+
+        await middleware.Invoke(trustedCtx);
+
+        trustedCtx.Connection.RemoteIpAddress.Should().Be(realClientIp);
+        trustedCtx.Request.IsHttps.Should().BeTrue();
+
+        // Direct internet IP NOT in RFC1918/CGNAT cannot spoof headers even when TrustPrivateProxyNetworks is true
+        var untrustedPublicIp = IPAddress.Parse("203.0.113.88");
+        var spoofCtx = new DefaultHttpContext();
+        spoofCtx.Connection.RemoteIpAddress = untrustedPublicIp;
+        spoofCtx.Request.Scheme = "http";
+        spoofCtx.Request.Headers["X-Forwarded-For"] = "1.2.3.4";
+        spoofCtx.Request.Headers["X-Forwarded-Proto"] = "https";
+
+        await middleware.Invoke(spoofCtx);
+
+        spoofCtx.Connection.RemoteIpAddress.Should().Be(untrustedPublicIp);
+        spoofCtx.Request.IsHttps.Should().BeFalse();
+    }
 }

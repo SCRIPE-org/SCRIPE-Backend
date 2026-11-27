@@ -15,5 +15,14 @@ public class TenantSettingsConfiguration : IEntityTypeConfiguration<TenantSettin
         builder.Property(s => s.PasswordRequireLowercase).IsRequired().HasDefaultValue(false);
         builder.Property(s => s.PasswordHistoryCount).IsRequired().HasDefaultValue(5).HasSentinel(-1);
         builder.Property(s => s.CheckBreachedPasswords).IsRequired();
+        builder
+            .Property(s => s.AuthenticationMode)
+            .IsRequired()
+            .HasDefaultValue(Identity.Domain.Enums.TenantAuthenticationMode.Hybrid);
+        builder
+            .Property(s => s.AllowOwnerBreakGlassLocalLogin)
+            .IsRequired()
+            .HasDefaultValue(true)
+            .HasSentinel(false);
     }
 }

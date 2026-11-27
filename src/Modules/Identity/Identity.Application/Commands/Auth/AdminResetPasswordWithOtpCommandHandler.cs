@@ -4,6 +4,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -27,6 +28,8 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AdminResetPasswordWithOtpCommandHandler"/> class.
@@ -38,7 +41,9 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
         IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISecurityPolicyService? securityPolicyService = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
@@ -48,6 +53,8 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
         _l = localizer;
+        _securityPolicyService = securityPolicyService;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -75,11 +82,16 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
         }
 
-        var permittedAdmins = credentialResult.AllowedTenantIds is not null
-            ? eligibleAdmins
-                .Where(a => credentialResult.AllowedTenantIds.Contains(a.TenantId ?? Guid.Empty))
-                .ToList()
-            : eligibleAdmins;
+        var targetAdminId = credentialResult.TokenEntity?.TargetAdminId;
+        var permittedAdmins = eligibleAdmins
+            .Where(a =>
+                (
+                    credentialResult.AllowedTenantIds is null
+                    || credentialResult.AllowedTenantIds.Contains(a.TenantId ?? Guid.Empty)
+                )
+                && (!targetAdminId.HasValue || a.Id == targetAdminId.Value)
+            )
+            .ToList();
 
         if (permittedAdmins.Count == 0)
         {
@@ -93,6 +105,26 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
         }
 
         var adminsToReset = selectionResult.Value;
+
+        // PWD-03: Block password recovery completion on workspaces enforcing SsoOnly.
+        foreach (var admin in adminsToReset)
+        {
+            if (
+                await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                    admin.Tenant,
+                    admin.TenantId,
+                    _securityPolicyService,
+                    _tenantRepository,
+                    ct
+                )
+            )
+            {
+                return Error.Forbidden(
+                    TenantSsoPolicyHelper.SsoRequiredErrorCode,
+                    "Single Sign-On (SSO) is required for this workspace. Local password recovery is disabled."
+                );
+            }
+        }
 
         // Validate complexity, breached list, personal info & history BEFORE consuming credential.
         foreach (var admin in adminsToReset)
@@ -193,77 +225,20 @@ public sealed partial class AdminResetPasswordWithOtpCommandHandler
                     ? PasswordMutationKind.PasswordResetOtp
                     : PasswordMutationKind.PasswordResetMagicLink;
 
-                if (credential.TokenEntity is not null)
+                var consumeResult = await ConsumeCredentialTransactionalAsync(
+                    credential,
+                    normalizedEmail,
+                    code,
+                    now,
+                    mutationKind,
+                    txCt
+                );
+                if (consumeResult.IsFailure)
                 {
-                    if (
-                        !await _passwordResetTokenRepository.TryConsumeAsync(
-                            credential.TokenEntity.Id,
-                            now,
-                            txCt
-                        )
-                    )
-                    {
-                        return Error.Validation(
-                            ErrorCodes.OtpInvalidOrExpired,
-                            _l["otp.invalidOrExpired"]
-                        );
-                    }
-
-                    if (
-                        credential.TokenEntity.Purpose == PasswordResetToken.PurposeResetGrant
-                        && credential.TokenEntity.SourceCredentialId is Guid sourceId
-                    )
-                    {
-                        var consumedMagicSource =
-                            await _passwordResetTokenRepository.TryConsumeAsync(
-                                sourceId,
-                                now,
-                                txCt
-                            );
-                        if (consumedMagicSource)
-                        {
-                            mutationKind = PasswordMutationKind.PasswordResetMagicLink;
-                        }
-                        else
-                        {
-                            var consumedOtpSource = await _otpService.ConsumeByIdAsync(
-                                sourceId,
-                                normalizedEmail,
-                                OtpPurpose.PasswordReset,
-                                expectedCode: null,
-                                txCt
-                            );
-                            if (!consumedOtpSource)
-                            {
-                                return Error.Validation(
-                                    ErrorCodes.OtpInvalidOrExpired,
-                                    _l["otp.invalidOrExpired"]
-                                );
-                            }
-
-                            mutationKind = PasswordMutationKind.PasswordResetOtp;
-                        }
-                    }
+                    return consumeResult.Error;
                 }
-                else
-                {
-                    if (
-                        !credential.OtpId.HasValue
-                        || !await _otpService.ConsumeByIdAsync(
-                            credential.OtpId.Value,
-                            normalizedEmail,
-                            OtpPurpose.PasswordReset,
-                            code,
-                            txCt
-                        )
-                    )
-                    {
-                        return Error.Validation(
-                            ErrorCodes.OtpInvalidOrExpired,
-                            _l["otp.invalidOrExpired"]
-                        );
-                    }
-                }
+
+                mutationKind = consumeResult.Value;
 
                 var mutateResult = await MutateSelectedAdminsAsync(
                     adminsToReset,

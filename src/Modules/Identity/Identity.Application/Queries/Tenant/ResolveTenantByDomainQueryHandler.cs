@@ -192,7 +192,10 @@ public sealed partial class ResolveTenantByDomainQueryHandler
             IsSafeMode: settings?.IsSafeMode ?? false,
             Status: status,
             StatusReason: statusReason,
-            PasswordPolicy: passwordPolicy
+            PasswordPolicy: passwordPolicy,
+            AuthenticationMode: settings?.AuthenticationMode
+                ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
+            AllowOwnerBreakGlassLocalLogin: settings?.AllowOwnerBreakGlassLocalLogin ?? true
         );
     }
 }

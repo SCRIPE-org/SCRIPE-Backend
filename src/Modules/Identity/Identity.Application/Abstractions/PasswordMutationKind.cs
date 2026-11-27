@@ -21,11 +21,8 @@ public enum PasswordMutationKind
     /// <summary>Invited administrator or user activating their account via a setup token.</summary>
     AccountActivation = 4,
 
-    /// <summary>Privileged administrator resetting another administrator's password.</summary>
+    /// <summary>Privileged administrator initiating a password reset for another administrator.</summary>
     AdminReset = 5,
-
-    /// <summary>Privileged administrator manually activating/provisioning an administrator's password.</summary>
-    ManualSetup = 6,
 
     /// <summary>Initial account registration / tenant provisioning recording baseline password history.</summary>
     AccountCreation = 7

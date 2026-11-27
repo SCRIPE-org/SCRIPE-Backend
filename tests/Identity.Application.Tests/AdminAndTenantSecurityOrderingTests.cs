@@ -123,7 +123,7 @@ public sealed class AdminAndTenantSecurityOrderingTests
     }
 
     [Fact]
-    public async Task SetAdminActive_AndManualSetupAdmin_EnforceDataScopeBeforeRowVersionOrState()
+    public async Task SetAdminActive_AndResetAdminMfa_EnforceDataScopeBeforeRowVersionOrState()
     {
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo.GetWithRolesAsync(AdminId, Arg.Any<CancellationToken>()).Returns(
@@ -148,16 +148,30 @@ public sealed class AdminAndTenantSecurityOrderingTests
         activeRes.IsFailure.Should().BeTrue();
         activeRes.Error.Code.Should().Be(ErrorCodes.NotFound);
 
-        var setupHandler = new ManualSetupAdminCommandHandler(
-            adminRepo, enc, Substitute.For<IPasswordMutationService>(), Substitute.For<IIdentityUnitOfWork>(),
-            scope, CreateLocalizer()
+        var caller = Substitute.For<ICurrentUser>();
+        caller.Id.Returns(Guid.NewGuid());
+        caller.IsImpersonating.Returns(false);
+        var resetMfaHandler = new ResetAdminMfaCommandHandler(
+            adminRepo,
+            enc,
+            scope,
+            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IRefreshTokenRepository>(),
+            Substitute.For<IAccountRevocationCache>(),
+            Substitute.For<IAuditHubSubscriptionRegistry>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IAuditService>(),
+            Substitute.For<IEmailSender>(),
+            caller,
+            CreateLocalizer(),
+            Substitute.For<Microsoft.Extensions.Logging.ILogger<ResetAdminMfaCommandHandler>>()
         );
-        var setupRes = await setupHandler.Handle(
-            new ManualSetupAdminCommand("enc-admin", "StrongPass!1", "StrongPass!1", false),
+        var resetMfaRes = await resetMfaHandler.Handle(
+            new ResetAdminMfaCommand("enc-admin", "Scope check"),
             CancellationToken.None
         );
-        setupRes.IsFailure.Should().BeTrue();
-        setupRes.Error.Code.Should().Be(ErrorCodes.NotFound);
+        resetMfaRes.IsFailure.Should().BeTrue();
+        resetMfaRes.Error.Code.Should().Be(ErrorCodes.NotFound);
     }
 
     [Fact]

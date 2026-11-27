@@ -25,17 +25,16 @@ public sealed partial class Fido2PasskeyService
     }
 
     /// <inheritdoc />
-    public Task<PasskeyAuthenticationBeginResult> BeginAuthenticationWithOptionsAsync(
+    public async Task<PasskeyAuthenticationBeginResult> BeginAuthenticationWithOptionsAsync(
         IReadOnlyList<(byte[] CredentialId, string? Transports)>? allowedCredentials,
         string? origin = null,
         CancellationToken ct = default
     )
     {
-        var fido2 = CreateFido2Client(
+        var (fido2, resolvedOrigin, resolvedRpId) = await CreateFido2ClientAsync(
             origin,
-            out var resolvedOrigin,
-            out var resolvedRpId,
-            allowRefererFallback: true
+            allowRefererFallback: true,
+            ct
         );
 
         var allowDescriptors =
@@ -65,13 +64,11 @@ public sealed partial class Fido2PasskeyService
                 .ToLowerInvariant()
         );
 
-        return Task.FromResult(
-            new PasskeyAuthenticationBeginResult(
-                Options: dto,
-                Challenge: ao.Challenge,
-                OptionsJson: ao.ToJson(),
-                ResolvedOrigin: resolvedOrigin
-            )
+        return new PasskeyAuthenticationBeginResult(
+            Options: dto,
+            Challenge: ao.Challenge,
+            OptionsJson: ao.ToJson(),
+            ResolvedOrigin: resolvedOrigin
         );
     }
 
@@ -171,11 +168,10 @@ public sealed partial class Fido2PasskeyService
             ? expectedOrigin
             : WebAuthnChallengeHelper.GetOriginFromClientDataJson(clientDataJsonBase64, _logger);
 
-        var fido2 = CreateFido2Client(
+        var (fido2, _, _) = await CreateFido2ClientAsync(
             effectiveExpectedOrigin,
-            out _,
-            out _,
-            allowRefererFallback: false
+            allowRefererFallback: false,
+            ct
         );
 
         var rawAssertion = new AuthenticatorAssertionRawResponse

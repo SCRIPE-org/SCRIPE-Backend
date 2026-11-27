@@ -60,4 +60,11 @@ public interface ITenantDomainRepository : IRepository<TenantDomain, Guid>
     /// Returns the count of domains soft-deleted.
     /// </summary>
     Task<int> SoftDeleteAllForTenantAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns tracked custom verified active domains for periodic DNS ownership revalidation.
+    /// </summary>
+    Task<IReadOnlyList<TenantDomain>> GetActiveVerifiedCustomDomainsAsync(
+        CancellationToken ct = default
+    );
 }

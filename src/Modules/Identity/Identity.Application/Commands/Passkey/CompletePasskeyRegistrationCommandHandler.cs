@@ -20,7 +20,7 @@ namespace Identity.Application.Commands.Passkey;
 /// Complete passkey registration — atomically consumes the stored challenge, verifies
 /// the attestation via <c>Fido2NetLib</c>, and persists the credential with AAGUID and backup metadata.
 /// </summary>
-public sealed class CompletePasskeyRegistrationHandler
+public sealed partial class CompletePasskeyRegistrationHandler
     : IRequestHandler<CompletePasskeyRegistrationCommand, Result<PasskeyRegistrationResult>>
 {
     private readonly ICurrentUser _currentUser;
@@ -36,6 +36,7 @@ public sealed class CompletePasskeyRegistrationHandler
     private readonly IDistributedCache? _distributedCache;
     private readonly ISudoService? _sudoService;
     private readonly ILocalizer? _l;
+    private readonly IAdminRepository? _adminRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompletePasskeyRegistrationHandler"/> class.
@@ -53,7 +54,8 @@ public sealed class CompletePasskeyRegistrationHandler
         INotificationService? notificationService = null,
         IDistributedCache? distributedCache = null,
         ISudoService? sudoService = null,
-        ILocalizer? localizer = null
+        ILocalizer? localizer = null,
+        IAdminRepository? adminRepository = null
     )
     {
         _currentUser = currentUser;
@@ -69,6 +71,7 @@ public sealed class CompletePasskeyRegistrationHandler
         _distributedCache = distributedCache;
         _sudoService = sudoService;
         _l = localizer;
+        _adminRepository = adminRepository;
     }
 
     /// <summary>
@@ -170,6 +173,14 @@ public sealed class CompletePasskeyRegistrationHandler
             };
 
             await _passkeyRepository.AddAsync(passkey, ct);
+            if (_adminRepository is not null)
+            {
+                var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId.Value, ct);
+                if (admin is { RequireMfaReEnrollment: true })
+                {
+                    admin.RequireMfaReEnrollment = false;
+                }
+            }
             await _unitOfWork.SaveChangesAsync(ct);
 
             // SUDO-01: Clear prior weak-factor Sudo tickets after enrolling a stronger factor.
@@ -246,50 +257,5 @@ public sealed class CompletePasskeyRegistrationHandler
                 )
             );
         }
-    }
-
-    private string L(string key, string fallback) =>
-        IdentityLocalizationFallback.Get(_l, key, fallback);
-
-    private async Task<bool> CredentialExistsAnyEncodingAsync(
-        byte[] credentialId,
-        CancellationToken ct
-    )
-    {
-        var b64Url = WebAuthnChallengeHelper.ToBase64Url(credentialId);
-        var stdBase64 = Convert.ToBase64String(credentialId);
-        if (await _passkeyRepository.CredentialExistsAsync(b64Url, ct))
-            return true;
-
-        return !string.Equals(b64Url, stdBase64, StringComparison.Ordinal)
-            && await _passkeyRepository.CredentialExistsAsync(stdBase64, ct);
-    }
-
-    private static (string AttachmentMode, string? RpId) ResolveCeremonyMetadataFromOptionsJson(string optionsJson)
-    {
-        var attachmentMode = "hybrid";
-        string? rpId = null;
-        try
-        {
-            using var doc = JsonDocument.Parse(optionsJson);
-            if (doc.RootElement.TryGetProperty("authenticatorSelection", out var sel)
-                && sel.TryGetProperty("authenticatorAttachment", out var att)
-                && att.ValueKind == JsonValueKind.String
-                && att.GetString()?.Trim().ToLowerInvariant() is ("platform" or "cross-platform") and var mode)
-            {
-                attachmentMode = mode;
-            }
-
-            if (doc.RootElement.TryGetProperty("rp", out var rp)
-                && rp.TryGetProperty("id", out var idProp)
-                && idProp.ValueKind == JsonValueKind.String
-                && !string.IsNullOrWhiteSpace(idProp.GetString()))
-            {
-                rpId = idProp.GetString()!.Trim().ToLowerInvariant();
-            }
-        }
-        catch (JsonException) { }
-
-        return (attachmentMode, rpId);
     }
 }

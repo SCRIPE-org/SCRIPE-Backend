@@ -649,6 +649,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("ProfileImageUrl");
 
+                    b.Property<bool>("RequireMfaReEnrollment")
+                        .HasColumnType("bit")
+                        .HasColumnName("RequireMfaReEnrollment");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .HasMaxLength(16)
@@ -2984,6 +2988,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasDefaultValue(0)
                         .HasColumnName("FailedAttempts");
 
+                    b.Property<Guid?>("InitiatedByAdminId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("InitiatedByAdminId");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
@@ -3031,6 +3039,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("SourceCredentialId");
 
+                    b.Property<Guid?>("TargetAdminId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TargetAdminId");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -3048,6 +3060,9 @@ namespace Identity.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("NormalizedEmail", "Purpose", "IsConsumed", "ExpiresAt")
                         .HasDatabaseName("IX_PwdResetTok_Email_State");
+
+                    b.HasIndex("TargetAdminId", "Purpose", "IsConsumed", "ExpiresAt")
+                        .HasDatabaseName("IX_PwdResetTok_TargetAdmin");
 
                     b.ToTable("PasswordResetTokens", "identity");
                 });
@@ -4531,6 +4546,10 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("IsVerified");
 
+                    b.Property<DateTime?>("LastRevalidatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("LastRevalidatedAt");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("ModifiedAt");
@@ -4552,6 +4571,16 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(253)
                         .HasColumnType("nvarchar(253)")
                         .HasColumnName("RedirectTo");
+
+                    b.Property<DateTime?>("RevalidationFailedSinceUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("RevalidationFailedSinceUtc");
+
+                    b.Property<int>("RevalidationFailureCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("RevalidationFailureCount");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -4863,6 +4892,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("bit")
                         .HasColumnName("AllowAdminThemeOverride");
 
+                    b.Property<bool>("AllowOwnerBreakGlassLocalLogin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("AllowOwnerBreakGlassLocalLogin");
+
                     b.Property<string>("AllowedAdminSettingsJson")
                         .HasMaxLength(5000)
                         .HasColumnType("nvarchar(max)")
@@ -4885,6 +4920,12 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(15000)
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("AuthPagesBrandingJson");
+
+                    b.Property<int>("AuthenticationMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("AuthenticationMode");
 
                     b.Property<bool>("CheckBreachedPasswords")
                         .HasColumnType("bit")

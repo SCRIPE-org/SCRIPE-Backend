@@ -106,6 +106,13 @@ internal static class BootstrapCredentialPolicy
                     + $"(minimum {MinProductionBootstrapPasswordLength} characters including uppercase, lowercase, digit, and special character)."
             );
         }
+
+        if (Identity.Infrastructure.Services.BreachedPasswordChecker.IsBreached(password))
+        {
+            throw new InvalidOperationException(
+                $"Initial {accountLabel} bootstrap password appears on the breached or common password denylist and cannot be used in non-Development environments."
+            );
+        }
     }
 
     internal static string NormalizeAndValidateEmail(string rawEmail, string settingDescription)

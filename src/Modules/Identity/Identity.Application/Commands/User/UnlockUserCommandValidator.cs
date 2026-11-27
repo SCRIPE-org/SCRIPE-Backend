@@ -13,5 +13,6 @@ public sealed class UnlockUserCommandValidator : AbstractValidator<UnlockUserCom
     public UnlockUserCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();
+        RuleFor(v => v.Reason).MaximumLength(500).When(v => v.Reason != null);
     }
 }

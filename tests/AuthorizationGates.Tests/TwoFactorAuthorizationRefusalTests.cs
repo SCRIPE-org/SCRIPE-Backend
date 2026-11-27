@@ -31,10 +31,6 @@ public sealed class TwoFactorAuthorizationRefusalTests
     private readonly ISudoService _sudo = Substitute.For<ISudoService>();
 
     [Fact]
-    [AuthorizationRefusal(
-        typeof(Disable2FACommandHandler),
-        "disabling another admin's 2FA without admins.manage is refused with Forbidden before repository access"
-    )]
     public async Task Disable2FA_ShouldRefuse_WhenCallerTargetsAnotherAdminWithoutManagePermission()
     {
         var admins = Substitute.For<IAdminRepository>();
@@ -55,13 +51,34 @@ public sealed class TwoFactorAuthorizationRefusalTests
     }
 
     [Fact]
-    [AuthorizationRefusal(
-        typeof(Disable2FACommandHandler),
-        "disabling 2FA for an admin in another tenant without HasPermissionForTenant is refused and masked as NotFound"
-    )]
-    public async Task Disable2FA_ShouldRefuse_WhenDelegatedCallerLacksTenantPermissionForTargetAdmin()
+    public async Task Disable2FA_ShouldRefuse_WhenCallerTargetsAnotherAdminEvenWithManagePermission()
     {
         var admins = Substitute.For<IAdminRepository>();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantB)
+            .WithPermissions("admins.manage", "admins.update");
+
+        var result = await BuildHandler(caller, admins)
+            .Handle(new Disable2FACommand(TargetAdminId, "pw", "123456"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await admins.DidNotReceiveWithAnyArgs().GetByIdTrackedIgnoreFiltersAsync(default, default);
+        admins.DidNotReceiveWithAnyArgs().Update(default!);
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler),
+        "delegated ResetAdminMfa refuses cross-tenant target without tenant scope access"
+    )]
+    public async Task ResetAdminMfa_ShouldRefuse_WhenTargetIsOutsideCallerDataScope()
+    {
+        var admins = Substitute.For<IAdminRepository>();
+        var enc = Substitute.For<IIdEncryptionService>();
+        enc.TryDecrypt("enc-target").Returns(TargetAdminId);
         admins
             .GetWithRolesAsync(TargetAdminId, Arg.Any<CancellationToken>())
             .Returns(
@@ -76,65 +93,43 @@ public sealed class TwoFactorAuthorizationRefusalTests
                     IsTwoFactorEnabled = true,
                 }
             );
-
-        // Has admins.manage in TenantA, NOT in TenantB — must fail closed without touching tracked state.
+        var scope = Substitute.For<IDataScopeService>();
+        scope.GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>()).Returns([TenantA]);
         var caller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
-            .WithPermissions("admins.manage");
+            .WithPermissions("admins.update");
+        var emailSender = Substitute.For<IEmailSender>();
+        emailSender.ForRole(Arg.Any<Core.Domain.Enums.EmailSenderRole>()).Returns(emailSender);
 
-        var result = await BuildHandler(caller, admins)
-            .Handle(new Disable2FACommand(TargetAdminId, "pw", "123456"), CancellationToken.None);
+        var handler = new Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler(
+            admins,
+            enc,
+            scope,
+            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IRefreshTokenRepository>(),
+            Substitute.For<IAccountRevocationCache>(),
+            Substitute.For<IAuditHubSubscriptionRegistry>(),
+            _uow,
+            _audit,
+            emailSender,
+            caller,
+            _l,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<
+                Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler
+            >.Instance
+        );
+
+        var result = await handler.Handle(
+            new Identity.Application.Commands.Admin.ResetAdminMfaCommand("enc-target", "Audit reason"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
         await admins.DidNotReceiveWithAnyArgs().GetByIdTrackedIgnoreFiltersAsync(default, default);
         admins.DidNotReceiveWithAnyArgs().Update(default!);
-    }
-
-    [Fact]
-    public async Task Disable2FA_ShouldReachPastAuthorizationGate_WhenCallerHoldsTenantPermission()
-    {
-        var admins = Substitute.For<IAdminRepository>();
-        var target = new Admin
-        {
-            Id = TargetAdminId,
-            TenantId = TenantB,
-            Username = "target",
-            Email = "target@tenantb.test",
-            PasswordHash = "stored-hash",
-            IsActive = true,
-            IsAccountActivated = true,
-            IsTwoFactorEnabled = true,
-        };
-        admins.GetWithRolesAsync(TargetAdminId, Arg.Any<CancellationToken>()).Returns(target);
-        admins.GetByIdTrackedIgnoreFiltersAsync(TargetAdminId, Arg.Any<CancellationToken>()).Returns(target);
-        _hasher.Verify("wrong-pw", "stored-hash").Returns(false);
-        _sudo
-            .ValidateCurrentSessionElevationAsync(CallerId, null, Arg.Any<CancellationToken>())
-            .Returns(
-                new SudoValidationOutcome(
-                    false,
-                    "Identity.SudoRequired",
-                    "Fresh Sudo elevation is required.",
-                    null,
-                    null
-                )
-            );
-
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithId(CallerId)
-            .ForTenant(TenantB)
-            .WithPermissions("admins.manage");
-
-        var result = await BuildHandler(caller, admins)
-            .Handle(new Disable2FACommand(TargetAdminId, "wrong-pw", "123456"), CancellationToken.None);
-
-        await admins.Received(1).GetByIdTrackedIgnoreFiltersAsync(TargetAdminId, Arg.Any<CancellationToken>());
-        result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("Identity.SudoRequired");
     }
 
     private Disable2FACommandHandler BuildHandler(ICurrentUser caller, IAdminRepository admins) =>

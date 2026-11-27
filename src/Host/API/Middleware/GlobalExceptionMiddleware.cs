@@ -73,6 +73,11 @@ public class GlobalExceptionMiddleware
                 Core.Application.Localization.ErrorCodes.NotFound,
                 "Resource not found"
             ),
+            ServiceUnavailableException => new ErrorResponse(
+                (int)HttpStatusCode.ServiceUnavailable,
+                Core.Application.Localization.ErrorCodes.ServiceUnavailable,
+                "Service temporarily unavailable"
+            ),
             _ => new ErrorResponse(
                 (int)HttpStatusCode.InternalServerError,
                 Core.Application.Localization.ErrorCodes.InternalError,

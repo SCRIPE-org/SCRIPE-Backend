@@ -136,6 +136,15 @@ public sealed partial class VerifyPasskeyAuthenticationHandler
 
         try
         {
+            if (!string.IsNullOrWhiteSpace(consumedChallenge.Origin))
+            {
+                await _webAuthnService.ValidateCeremonyOriginForTenantAsync(
+                    consumedChallenge.Origin,
+                    admin.TenantId,
+                    ct
+                );
+            }
+
             var credentialIdBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.CredentialId);
             var publicKeyBytes = WebAuthnChallengeHelper.FromBase64Url(passkey.PublicKey);
             if (credentialIdBytes.Length == 0 || publicKeyBytes.Length == 0)

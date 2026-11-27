@@ -17,9 +17,9 @@ using Microsoft.Extensions.Options;
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Handler for create admin command — supports two modes:
-/// 1. Email invitation (SendSetupEmail=true): Generates setup token, sends email, blocks login until activated
-/// 2. Manual password (SendSetupEmail=false): Uses provided password, optionally forces change on first login
+/// Handler for <see cref="CreateAdminCommand"/> implementing invitation-only administrator onboarding.
+/// Generates a cryptographically strong setup token, dispatches an activation link via email, and keeps
+/// login blocked until the invitee sets their own credentials.
 /// </summary>
 public sealed partial class CreateAdminCommandHandler
     : IRequestHandler<CreateAdminCommand, Result<string>>
@@ -102,7 +102,7 @@ public sealed partial class CreateAdminCommandHandler
             return Error.Validation(ErrorCodes.Required, _l["validation.atLeastOneRoleOrGroup"]);
         }
 
-        if (request.SendSetupEmail && string.IsNullOrWhiteSpace(request.Email))
+        if (string.IsNullOrWhiteSpace(request.Email))
         {
             return Error.Validation(
                 ErrorCodes.Required,
@@ -117,36 +117,6 @@ public sealed partial class CreateAdminCommandHandler
             return validationResult.Error;
 
         var (roleIds, groupIds, username, resolvedTenant) = validationResult.Value;
-
-        // Only validate password against tenant policies in manual mode
-        if (!request.SendSetupEmail)
-        {
-            var passwordContext = new PasswordValidationContext(
-                TenantId: request.TenantId,
-                Email: request.Email,
-                Username: username,
-                FirstName: request.FirstName,
-                LastName: request.LastName,
-                TenantName: resolvedTenant?.Name,
-                TenantCode: resolvedTenant?.Code
-            );
-            var passwordResult =
-                await _passwordValidator.ValidateAsync(
-                    request.Password!,
-                    request.TenantId,
-                    passwordContext,
-                    ct
-                )
-                ?? await _passwordValidator.ValidateAsync(
-                    request.Password!,
-                    request.TenantId,
-                    ct
-                );
-            if (passwordResult.IsFailure)
-            {
-                return Error.Validation(passwordResult.Error.Code, passwordResult.Error.Message);
-            }
-        }
 
         var persistResult = await PersistAdminInTransactionAsync(
             request,
@@ -164,11 +134,7 @@ public sealed partial class CreateAdminCommandHandler
         if (request.TenantId.HasValue)
             await _quotaService.OnResourceCreatedAsync(request.TenantId.Value, "admin", ct);
 
-        if (
-            request.SendSetupEmail
-            && rawSetupToken != null
-            && !string.IsNullOrWhiteSpace(request.Email)
-        )
+        if (!string.IsNullOrWhiteSpace(request.Email))
         {
             await QueueSetupEmailAsync(
                 request.Email,

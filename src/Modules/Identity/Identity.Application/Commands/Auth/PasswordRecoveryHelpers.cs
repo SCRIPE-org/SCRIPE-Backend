@@ -52,7 +52,18 @@ internal static class PasswordRecoveryHelpers
     {
         if (!string.IsNullOrWhiteSpace(explicitMethod))
         {
-            return explicitMethod.Trim().ToLowerInvariant();
+            var normalized = explicitMethod.Trim().ToLowerInvariant();
+            if (normalized is "magic_link" or "magic-link" or "magiclink" or "link")
+            {
+                return Identity.Domain.Entities.PasswordResetToken.PurposeMagicLink;
+            }
+
+            if (normalized is "otp" or "code")
+            {
+                return "otp";
+            }
+
+            return normalized;
         }
 
         return !string.IsNullOrWhiteSpace(code) && code.Length <= 12 && code.All(char.IsDigit)

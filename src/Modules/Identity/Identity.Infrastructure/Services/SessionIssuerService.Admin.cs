@@ -100,12 +100,12 @@ public sealed partial class SessionIssuerService
             !request.ImpersonatorAdminId.HasValue
             && !mustChangePassword
             && !admin.IsTwoFactorEnabled
-            && policy.Mfa.Require2FA
+            && (policy.Mfa.Require2FA || admin.RequireMfaReEnrollment)
         )
         {
             var hasPasskey = (await _adminPasskeyRepository.GetByAdminIdAsync(admin.Id, ct))
                 .Any(p => !p.IsDeleted);
-            requireMfaEnrollment = !hasPasskey;
+            requireMfaEnrollment = !hasPasskey || admin.RequireMfaReEnrollment;
         }
 
         _permissionCache.PrimeCache(

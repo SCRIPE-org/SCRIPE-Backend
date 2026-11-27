@@ -41,6 +41,13 @@ public sealed class ForwardedHeadersSettings
     /// does NOT allow untrusted X-Forwarded-For headers from localhost clients to spoof RemoteIpAddress.
     /// </summary>
     public bool TrustLoopback { get; set; } = false;
+
+    /// <summary>
+    /// Explicitly trust RFC1918 and CGNAT private proxy networks (<c>10.0.0.0/8</c>,
+    /// <c>172.16.0.0/12</c>, <c>192.168.0.0/16</c>, <c>100.64.0.0/10</c> — e.g. Railway/cloud
+    /// internal edge proxies). Defaults to <see langword="false"/> (fail-closed) unless opted in.
+    /// </summary>
+    public bool TrustPrivateProxyNetworks { get; set; } = false;
 }
 
 /// <summary>
@@ -62,6 +69,14 @@ public sealed class ForwardedHeadersSettings
 /// </summary>
 public static class ForwardedHeadersConfiguration
 {
+    private static readonly string[] PrivateProxyCidrs =
+    [
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "100.64.0.0/10",
+    ];
+
     /// <summary>
     /// Add forwarded headers services to DI with explicit, secure trust boundary.
     /// </summary>
@@ -161,7 +176,18 @@ public static class ForwardedHeadersConfiguration
             }
         }
 
-        // 3. Optional explicit loopback trust (only when explicitly enabled)
+        // 3. Optional explicit RFC1918 + CGNAT private proxy network trust (e.g. Railway internal edge proxies)
+        if (settings.TrustPrivateProxyNetworks)
+        {
+            foreach (var cidr in PrivateProxyCidrs)
+            {
+                options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+            }
+
+            hasConfiguredTrust = true;
+        }
+
+        // 4. Optional explicit loopback trust (only when explicitly enabled)
         if (settings.TrustLoopback)
         {
             options.KnownProxies.Add(IPAddress.Loopback);
@@ -169,7 +195,7 @@ public static class ForwardedHeadersConfiguration
             hasConfiguredTrust = true;
         }
 
-        // 4. Critical security guard:
+        // 5. Critical security guard:
         // In ASP.NET Core ForwardedHeadersMiddleware, if BOTH KnownProxies and KnownIPNetworks are empty,
         // CheckKnownAddress(address) returns true, disabling proxy validation and trusting ALL callers!
         // To fail closed when no proxies are configured:

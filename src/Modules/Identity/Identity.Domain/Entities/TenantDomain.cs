@@ -50,6 +50,15 @@ public class TenantDomain : AuditableEntity<Guid>, IConcurrencyAwareEntity
     /// <summary>When the domain was verified via DNS.</summary>
     public DateTime? VerifiedAt { get; set; }
 
+    /// <summary>Consecutive failed periodic DNS ownership revalidation checks.</summary>
+    public int RevalidationFailureCount { get; set; }
+
+    /// <summary>UTC timestamp of the most recent periodic DNS ownership check attempt.</summary>
+    public DateTime? LastRevalidatedAt { get; set; }
+
+    /// <summary>UTC timestamp when consecutive DNS revalidation failures began (for grace tracking).</summary>
+    public DateTime? RevalidationFailedSinceUtc { get; set; }
+
     /// <summary>Who added this domain (admin user ID).</summary>
     public new Guid? CreatedBy { get; set; }
 
