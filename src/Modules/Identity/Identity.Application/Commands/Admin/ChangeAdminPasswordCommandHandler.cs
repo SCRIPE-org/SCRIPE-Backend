@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
@@ -43,6 +44,7 @@ public sealed partial class ChangeAdminPasswordCommandHandler
     private readonly IDistributedCache? _distributedCache;
     private readonly ISudoService? _sudoService;
     private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ChangeAdminPasswordCommandHandler"/> class.
@@ -69,7 +71,8 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         IDistributedLock? distributedLock = null,
         IDistributedCache? distributedCache = null,
         ISudoService? sudoService = null,
-        IAdminPasskeyRepository? passkeyRepository = null
+        IAdminPasskeyRepository? passkeyRepository = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _adminRepository = adminRepository;
@@ -94,6 +97,7 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         _distributedCache = distributedCache;
         _sudoService = sudoService;
         _passkeyRepository = passkeyRepository;
+        _tenantRepository = tenantRepository;
     }
 
     /// <inheritdoc />
@@ -152,6 +156,22 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         var healthError = ValidateAdminHealth(targetAdmin);
         if (healthError is not null)
             return healthError;
+
+        if (
+            await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                targetAdmin.Tenant,
+                targetAdmin.TenantId,
+                _securityPolicyService,
+                _tenantRepository,
+                ct
+            )
+        )
+        {
+            return Error.Forbidden(
+                TenantSsoPolicyHelper.SsoRequiredErrorCode,
+                "Single Sign-On (SSO) is required for this workspace. Local password changes are disabled."
+            );
+        }
 
         var hasLocalPassword = !string.IsNullOrEmpty(targetAdmin.PasswordHash);
         if (

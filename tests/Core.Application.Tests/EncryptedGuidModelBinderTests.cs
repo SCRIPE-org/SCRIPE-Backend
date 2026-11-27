@@ -140,20 +140,25 @@ public sealed class EncryptedGuidModelBinderTests
     }
 
     [Fact]
-    public async Task BindModelAsync_PlainUnencryptedGuid_IsCurrentlyAccepted()
+    public async Task BindModelAsync_PlainUnencryptedGuid_RejectedByDefault_AndAcceptedWhenFallbackEnabled()
     {
-        // F-14, recorded not fixed: documents CURRENT behavior so a future
-        // change to it (removing the plain-Guid fallback) shows as a deliberate
-        // diff in this test, not a silent regression either way.
         var plainGuid = Guid.NewGuid();
 
-        var binder = new EncryptedGuidModelBinder(_realIdEncryption);
-        var context = BindingContextFor("id", plainGuid.ToString(), nullable: false);
+        // Fail-closed default: raw unencrypted GUID is rejected
+        var defaultBinder = new EncryptedGuidModelBinder(_realIdEncryption);
+        var defaultCtx = BindingContextFor("id", plainGuid.ToString(), nullable: false);
+        await defaultBinder.BindModelAsync(defaultCtx);
+        defaultCtx.ModelState.ErrorCount.Should().BeGreaterThan(0);
 
-        await binder.BindModelAsync(context);
-
-        context.ModelState.ErrorCount.Should().Be(0);
-        context.Result.Model.Should().Be(plainGuid);
+        // Explicit opt-in: IdEncryption:AllowPlaintextGuidRouteFallback=true allows legacy plaintext GUID
+        var optInOptions = Microsoft.Extensions.Options.Options.Create(
+            new IdEncryptionOptions { AllowPlaintextGuidRouteFallback = true }
+        );
+        var optInBinder = new EncryptedGuidModelBinder(_realIdEncryption, optInOptions);
+        var optInCtx = BindingContextFor("id", plainGuid.ToString(), nullable: false);
+        await optInBinder.BindModelAsync(optInCtx);
+        optInCtx.ModelState.ErrorCount.Should().Be(0);
+        optInCtx.Result.Model.Should().Be(plainGuid);
     }
 
     [Fact]

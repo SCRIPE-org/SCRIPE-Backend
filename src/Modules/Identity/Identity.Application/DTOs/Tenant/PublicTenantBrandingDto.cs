@@ -63,5 +63,8 @@ public record PublicTenantBrandingDto(
     string? DraftBrandingJson = null,
     int SettingsVersion = 0,
     string Mode = "my",
-    PasswordPolicyDto? PasswordPolicy = null
+    PasswordPolicyDto? PasswordPolicy = null,
+    Identity.Domain.Enums.TenantAuthenticationMode AuthenticationMode =
+        Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
+    bool AllowOwnerBreakGlassLocalLogin = true
 );

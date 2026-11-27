@@ -148,6 +148,11 @@ public sealed class BeginPasskeyRegistrationHandler
                 mode: request.Mode,
                 ct: ct
             );
+            await _webAuthnService.ValidateCeremonyOriginForTenantAsync(
+                beginResult.ResolvedOrigin,
+                admin.TenantId,
+                ct
+            );
         }
         catch (ArgumentException ex)
         {

@@ -463,15 +463,57 @@ public static class DependencyInjection
                                 .GetSection(EventBusOptions.SectionName)
                                 .Get<EventBusOptions>()
                             ?? new EventBusOptions();
-                        cfg.Host(
-                            options.RabbitMqHost ?? "localhost",
-                            "/",
-                            h =>
+                        if (!string.IsNullOrWhiteSpace(options.RabbitMqConnectionString))
+                        {
+                            cfg.Host(new Uri(options.RabbitMqConnectionString));
+                        }
+                        else
+                        {
+                            if (
+                                string.IsNullOrWhiteSpace(options.RabbitMqUsername)
+                                || string.IsNullOrWhiteSpace(options.RabbitMqPassword)
+                            )
                             {
-                                h.Username(options.RabbitMqUsername ?? "guest");
-                                h.Password(options.RabbitMqPassword ?? "guest");
+                                throw new InvalidOperationException(
+                                    "EventBus:Provider is 'RabbitMQ' without EventBus:RabbitMqConnectionString, "
+                                        + "so EventBus:RabbitMqUsername and EventBus:RabbitMqPassword must be explicitly configured."
+                                );
                             }
-                        );
+
+                            if (
+                                !isProduction
+                                || (
+                                    !string.Equals(
+                                        options.RabbitMqUsername,
+                                        "guest",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                    && !string.Equals(
+                                        options.RabbitMqPassword,
+                                        "guest",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                )
+                            )
+                            {
+                                cfg.Host(
+                                    options.RabbitMqHost ?? "localhost",
+                                    "/",
+                                    h =>
+                                    {
+                                        h.Username(options.RabbitMqUsername);
+                                        h.Password(options.RabbitMqPassword);
+                                    }
+                                );
+                            }
+                            else
+                            {
+                                throw new InvalidOperationException(
+                                    "Default 'guest' RabbitMQ credentials are forbidden in Production. "
+                                        + "Configure dedicated credentials via EventBus__RabbitMqUsername / EventBus__RabbitMqPassword."
+                                );
+                            }
+                        }
 
                         // Use the prefix to ensure each service gets its own queues (prevent queue competing/stealing)
                         cfg.ConfigureEndpoints(

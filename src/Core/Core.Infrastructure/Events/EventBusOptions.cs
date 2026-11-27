@@ -23,14 +23,14 @@ public class EventBusOptions
     public string? RabbitMqHost { get; set; } = "localhost";
 
     /// <summary>
-    /// RabbitMQ username
+    /// RabbitMQ username (required when Provider = "RabbitMQ" and RabbitMqConnectionString is unset)
     /// </summary>
-    public string? RabbitMqUsername { get; set; } = "guest";
+    public string? RabbitMqUsername { get; set; }
 
     /// <summary>
-    /// RabbitMQ password
+    /// RabbitMQ password (required when Provider = "RabbitMQ" and RabbitMqConnectionString is unset)
     /// </summary>
-    public string? RabbitMqPassword { get; set; } = "guest";
+    public string? RabbitMqPassword { get; set; }
 
     /// <summary>
     /// Maximum retry attempts before dead-lettering

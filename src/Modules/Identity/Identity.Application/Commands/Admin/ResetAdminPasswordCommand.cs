@@ -8,9 +8,11 @@ using Identity.Application.Behaviors;
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Reset admin password (by super admin). Protected by strict Sudo step-up elevation (<see cref="ISovereignSudoProtectedCommand"/>).
+/// Initiates a single-use, short-lived email password reset link for an active administrator
+/// without assigning or exposing a password. Protected by strict Sudo step-up elevation
+/// (<see cref="ISovereignSudoProtectedCommand"/>).
 /// </summary>
-public sealed record ResetAdminPasswordCommand(string AdminId, string NewPassword)
+public sealed record ResetAdminPasswordCommand(string AdminId, string? Reason = null)
     : ICommand,
         IRequireFeature,
         IWebhookEmitter,
@@ -23,13 +25,14 @@ public sealed record ResetAdminPasswordCommand(string AdminId, string NewPasswor
 
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
+
     /// <summary>Gets or sets the optimistic concurrency token for the administrator record.</summary>
     public byte[]? RowVersion { get; set; }
 
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-    /// <summary>Gets the cache key prefixes invalidated when an administrator password is reset.</summary>
+    /// <summary>Gets the cache key prefixes invalidated when an administrator password reset is initiated.</summary>
     public string[] CachePrefixesToInvalidate => ["Admin:", "AccountDossier:", "Auth:"];
 
     /// <summary>Gets the required feature gate name.</summary>

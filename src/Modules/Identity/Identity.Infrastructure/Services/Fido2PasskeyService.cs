@@ -1,6 +1,8 @@
-﻿using Fido2NetLib;
+﻿using Core.Application.Settings;
+using Fido2NetLib;
 using Fido2NetLib.Objects;
 using Identity.Application.Abstractions;
+using Identity.Domain.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -21,6 +23,9 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
     private readonly ILogger<Fido2PasskeyService> _logger;
     private readonly bool _allowHttpLocalhost;
     private readonly bool _allowLocalhostFallbackOrigin;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly TenancySettings? _tenancySettings;
 
     /// <inheritdoc />
     public TimeSpan ChallengeTtl =>
@@ -29,17 +34,15 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
     /// <summary>
     /// Initializes a new instance of the <see cref="Fido2PasskeyService"/> class.
     /// </summary>
-    /// <param name="configuration">Application configuration used to bind <c>WebAuthn</c> options when not supplied via options.</param>
-    /// <param name="httpContextAccessor">Accessor providing the current HTTP request for Origin header validation.</param>
-    /// <param name="logger">Structured logger for ceremony diagnostics.</param>
-    /// <param name="optionsAccessor">Optional strongly typed <see cref="WebAuthnOptions"/> accessor.</param>
-    /// <param name="hostEnvironment">Optional host environment used to permit HTTP localhost development origins exclusively in Development.</param>
     public Fido2PasskeyService(
         IConfiguration configuration,
         IHttpContextAccessor httpContextAccessor,
         ILogger<Fido2PasskeyService> logger,
         IOptions<WebAuthnOptions>? optionsAccessor = null,
-        IHostEnvironment? hostEnvironment = null
+        IHostEnvironment? hostEnvironment = null,
+        ITenantDomainRepository? tenantDomainRepository = null,
+        ITenantRepository? tenantRepository = null,
+        IOptions<TenancySettings>? tenancySettings = null
     )
     {
         if (optionsAccessor?.Value is not null)
@@ -56,6 +59,9 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
         _logger = logger;
         _allowHttpLocalhost = hostEnvironment?.IsDevelopment() ?? IsDevelopmentEnvironment();
         _allowLocalhostFallbackOrigin = IsDevelopmentOrTestingEnvironment(hostEnvironment);
+        _tenantDomainRepository = tenantDomainRepository;
+        _tenantRepository = tenantRepository;
+        _tenancySettings = tenancySettings?.Value;
     }
 
     private static bool IsDevelopmentOrTestingEnvironment(IHostEnvironment? hostEnvironment)
@@ -164,6 +170,32 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
         );
         resolvedRpId = ResolveAndValidateRpId(resolvedOrigin);
 
+        return BuildFido2Client(resolvedOrigin, resolvedRpId);
+    }
+
+    private async Task<(Fido2 Client, string ResolvedOrigin, string ResolvedRpId)> CreateFido2ClientAsync(
+        string? originOverride,
+        bool allowRefererFallback,
+        CancellationToken ct
+    )
+    {
+        var allowedPatterns = ResolveAllowedOriginPatterns();
+        var (resolvedOrigin, isVerifiedCustomDomain, customHost) =
+            await ResolveAndValidateOriginWithCustomDomainsAsync(
+                originOverride,
+                allowedPatterns,
+                allowRefererFallback,
+                ct
+            );
+        var resolvedRpId = isVerifiedCustomDomain
+            ? customHost!
+            : ResolveAndValidateRpId(resolvedOrigin);
+
+        return (BuildFido2Client(resolvedOrigin, resolvedRpId), resolvedOrigin, resolvedRpId);
+    }
+
+    private Fido2 BuildFido2Client(string resolvedOrigin, string resolvedRpId)
+    {
         // Bind Origins strictly to the resolved ceremony origin when verified/selected,
         // preventing cross-origin ceremony substitution while honoring configured allowlists.
         var ceremonyOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

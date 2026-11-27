@@ -136,7 +136,8 @@ public sealed partial class UserAuthController : ControllerBase
         var command = new RefreshTokenCommand(
             request.RefreshToken,
             Request.Headers.UserAgent.ToString(),
-            HttpContext.Connection.RemoteIpAddress?.ToString()
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            Request.Headers.Origin.FirstOrDefault()
         );
 
         var result = await _mediator.Send(command);

@@ -8,6 +8,7 @@ using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Options;
@@ -19,7 +20,7 @@ namespace Identity.Application.Commands.User;
 /// Enforces tenant suspension/lockout policy, user-bound 2FA pending tickets, password expiry,
 /// and authoritative session issuance.
 /// </summary>
-public sealed class UserLoginCommandHandler
+public sealed partial class UserLoginCommandHandler
     : IRequestHandler<UserLoginCommand, Result<TokenResponse>>
 {
     private readonly IUserRepository _userRepository;
@@ -34,6 +35,7 @@ public sealed class UserLoginCommandHandler
     private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
     private readonly IAuditService? _auditService;
     private readonly ITenantPasswordValidator? _tenantPasswordValidator;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UserLoginCommandHandler"/> class.
@@ -50,7 +52,8 @@ public sealed class UserLoginCommandHandler
         ISecurityPolicyService? securityPolicyService = null,
         ITwoFactorPendingTicketService? twoFactorTickets = null,
         IAuditService? auditService = null,
-        ITenantPasswordValidator? tenantPasswordValidator = null
+        ITenantPasswordValidator? tenantPasswordValidator = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _userRepository = userRepository;
@@ -65,6 +68,7 @@ public sealed class UserLoginCommandHandler
         _twoFactorTickets = twoFactorTickets;
         _auditService = auditService;
         _tenantPasswordValidator = tenantPasswordValidator;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -75,6 +79,7 @@ public sealed class UserLoginCommandHandler
         var user = await _userRepository.GetByUsernameOrEmailAsync(request.Username, ct);
         if (user == null)
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await LogAttemptAsync(request.Username, false, "User not found", ct);
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
         }
@@ -82,6 +87,7 @@ public sealed class UserLoginCommandHandler
         // Check if locked out
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await LogAttemptAsync(request.Username, false, $"Account locked until {user.LockoutEnd:g}", ct);
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
@@ -92,6 +98,7 @@ public sealed class UserLoginCommandHandler
         // Check tenant deactivation, soft-delete, and suspension FIRST (before IsActive)
         if (user.Tenant != null && (!user.Tenant.IsActive || user.Tenant.IsDeleted))
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await LogAttemptAsync(request.Username, false, "Tenant deactivated", ct);
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
         }
@@ -99,6 +106,7 @@ public sealed class UserLoginCommandHandler
         // Suspension deactivates users, so show the real reason
         if (user.Tenant != null && user.Tenant.IsSuspended)
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             var isCanceled = user.Tenant.SuspensionType == "Canceled";
             var reason = user.Tenant.SuspensionReason;
             var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
@@ -110,6 +118,7 @@ public sealed class UserLoginCommandHandler
 
         if (!user.IsActive || !user.IsAccountActivated)
         {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
             await LogAttemptAsync(
                 request.Username,
                 false,
@@ -117,6 +126,29 @@ public sealed class UserLoginCommandHandler
                 ct
             );
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
+        if (
+            await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                user.Tenant,
+                user.TenantId,
+                _securityPolicyService,
+                _tenantRepository,
+                ct
+            )
+        )
+        {
+            ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+            await LogAttemptAsync(
+                request.Username,
+                false,
+                "Local password login rejected: tenant enforces SsoOnly",
+                ct
+            );
+            return Error.Forbidden(
+                TenantSsoPolicyHelper.SsoRequiredErrorCode,
+                "Single Sign-On (SSO) is required for this workspace. Local password login is disabled."
+            );
         }
 
         // Verify password
@@ -194,30 +226,7 @@ public sealed class UserLoginCommandHandler
             );
         }
 
-        if (
-            !user.MustChangePassword
-            && _tenantPasswordValidator is not null
-            && user.TenantId != Guid.Empty
-        )
-        {
-            var expired = await _tenantPasswordValidator.IsPasswordExpiredAsync(
-                user.PasswordLastChanged,
-                user.TenantId,
-                ct
-            );
-            if (expired)
-            {
-                user.MustChangePassword = true;
-                if (_auditService is not null)
-                {
-                    await _auditService.LogSecurityEventAsync(
-                        AuditEventTypes.PasswordExpired,
-                        $"Password expired for user '{user.Username}' — forcing change",
-                        ct
-                    );
-                }
-            }
-        }
+        await ApplyPasswordExpiryIfNeededAsync(user, ct);
 
         var now = DateTime.UtcNow;
         var accessToken = _jwtService.GenerateUserToken(
@@ -264,9 +273,4 @@ public sealed class UserLoginCommandHandler
             MustChangePassword: user.MustChangePassword
         );
     }
-
-    private Task LogAttemptAsync(string identifier, bool succeeded, string? reason, CancellationToken ct) =>
-        _auditService is null
-            ? Task.CompletedTask
-            : _auditService.LogLoginAttemptAsync(identifier, succeeded, isAdmin: false, reason, ct);
 }

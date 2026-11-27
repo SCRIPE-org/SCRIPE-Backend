@@ -132,7 +132,6 @@ public sealed partial class PasswordMutationService
             PasswordMutationKind.PasswordResetMagicLink => AuditEventTypes.PasswordReset,
             PasswordMutationKind.AdminReset => AuditEventTypes.PasswordReset,
             PasswordMutationKind.AccountActivation => AuditEventTypes.AccountActivated,
-            PasswordMutationKind.ManualSetup => AuditEventTypes.ManualAccountSetup,
             _ => AuditEventTypes.PasswordChanged
         };
 

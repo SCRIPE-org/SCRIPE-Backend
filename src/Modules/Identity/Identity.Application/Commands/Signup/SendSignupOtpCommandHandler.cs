@@ -59,13 +59,13 @@ public sealed class SendSignupOtpCommandHandler
 
         if (!canSend.CanSend)
         {
-            // Still return success to caller (enumeration-safe),
-            // but the OTP is not actually sent
+            // Return identical response shape as a fresh OTP dispatch so callers cannot infer
+            // whether an email address already has a pending signup or cooldown window.
             _logger.LogWarning(
                 "Signup OTP rate limit hit for {MaskedEmail}",
                 maskedEmail
             );
-            return new OtpSendResponse(true, null, canSend.RetryAfterSeconds);
+            return new OtpSendResponse(true, null, null);
         }
 
         // Generate 6-digit OTP

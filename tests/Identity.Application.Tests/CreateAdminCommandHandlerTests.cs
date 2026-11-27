@@ -53,6 +53,17 @@ public sealed class CreateAdminCommandHandlerTests
         _dataScopeService
             .GetAccessibleTenantIdsAsync("admins.create", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
+        _urlResolver
+            .GetPlatformUrl(Arg.Any<string>())
+            .Returns("https://scripe.admin.scripe.org/setup-account#token=t");
+        _urlResolver
+            .GetTenantUrlAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns("https://acme.admin.scripe.org/setup-account#token=t");
     }
 
     [Fact]
@@ -128,15 +139,13 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
                 Email: "admin@example.test",
                 Notes: null,
                 RoleIds: ["role-token", "role-token"],
-                UserGroupIds: ["group-token", "group-token"],
-                SendSetupEmail: false
+                UserGroupIds: ["group-token", "group-token"]
             ),
             CancellationToken.None
         );
@@ -188,15 +197,13 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
-                Email: null,
+                Email: "admin@example.test",
                 Notes: null,
                 RoleIds: ["role-token"],
-                UserGroupIds: null,
-                SendSetupEmail: false
+                UserGroupIds: null
             ),
             CancellationToken.None
         );
@@ -241,16 +248,14 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
-                Email: null,
+                Email: "admin@example.test",
                 Notes: null,
                 RoleIds: ["role-token"],
                 UserGroupIds: null,
-                TenantId: tenantId,
-                SendSetupEmail: false
+                TenantId: tenantId
             ),
             CancellationToken.None
         );
@@ -331,15 +336,13 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
-                Email: null,
+                Email: "admin@example.test",
                 Notes: null,
                 RoleIds: ["role-token"],
-                UserGroupIds: null,
-                SendSetupEmail: false
+                UserGroupIds: null
             ),
             CancellationToken.None
         );
@@ -448,15 +451,13 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
-                Email: null,
+                Email: "admin@example.test",
                 Notes: null,
                 RoleIds: ["role-token"],
-                UserGroupIds: null,
-                SendSetupEmail: false
+                UserGroupIds: null
             ),
             CancellationToken.None
         );
@@ -579,15 +580,13 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
-                Email: null,
+                Email: "admin@example.test",
                 Notes: null,
                 RoleIds: ["role-token"],
-                UserGroupIds: null,
-                SendSetupEmail: false
+                UserGroupIds: null
             ),
             CancellationToken.None
         );
@@ -667,15 +666,13 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
-                Email: null,
+                Email: "admin@example.test",
                 Notes: null,
                 RoleIds: ["role-token"],
-                UserGroupIds: null,
-                SendSetupEmail: false
+                UserGroupIds: null
             ),
             CancellationToken.None
         );
@@ -708,16 +705,14 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
-                Email: null,
+                Email: "admin@example.test",
                 Notes: null,
                 RoleIds: ["irrelevant-role-token"],
                 UserGroupIds: null,
-                TenantId: null,
-                SendSetupEmail: false
+                TenantId: null
             ),
             CancellationToken.None
         );
@@ -794,15 +789,13 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
-                Email: null,
+                Email: "admin@example.test",
                 Notes: null,
                 RoleIds: null,
-                UserGroupIds: ["group-token"],
-                SendSetupEmail: false
+                UserGroupIds: ["group-token"]
             ),
             CancellationToken.None
         );
@@ -938,15 +931,13 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "admin",
-                Password: "P@ssw0rd!",
                 FirstName: "Ada",
                 LastName: "Lovelace",
                 PhoneNumber: null,
-                Email: null,
+                Email: "admin@example.test",
                 Notes: null,
                 RoleIds: null,
-                UserGroupIds: ["group-token"],
-                SendSetupEmail: false
+                UserGroupIds: ["group-token"]
             ),
             CancellationToken.None
         );
@@ -1025,16 +1016,15 @@ public sealed class CreateAdminCommandHandlerTests
             .GetTenantUrlAsync(
                 tenantId,
                 "AHLY",
-                Arg.Is<string>(p => p.StartsWith("setup-account?token=", StringComparison.Ordinal)),
+                Arg.Is<string>(p => p.StartsWith("setup-account#token=", StringComparison.Ordinal)),
                 Arg.Any<CancellationToken>()
             )
-            .Returns("https://ahly.scripe.org/setup-account?token=resolved");
+            .Returns("https://ahly.scripe.org/setup-account#token=resolved");
 
         var handler = CreateHandler(emailQueue);
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "coach",
-                Password: null,
                 FirstName: "Marcel",
                 LastName: "Koller",
                 PhoneNumber: null,
@@ -1042,8 +1032,7 @@ public sealed class CreateAdminCommandHandlerTests
                 Notes: null,
                 RoleIds: ["role-token"],
                 UserGroupIds: null,
-                TenantId: tenantId,
-                SendSetupEmail: true
+                TenantId: tenantId
             ),
             CancellationToken.None
         );
@@ -1058,41 +1047,29 @@ public sealed class CreateAdminCommandHandlerTests
         queuedMessage.TemplateName.Should().Be("AccountSetup");
         queuedMessage.SenderRole.Should().Be(EmailSenderRole.Support);
         queuedMessage.TemplateData!["SetupUrl"].Should().Be(
-            "https://ahly.scripe.org/setup-account?token=resolved"
+            "https://ahly.scripe.org/setup-account#token=resolved"
         );
         queuedMessage.TemplateData["TenantName"].Should().Be("Al-Ahly SC");
     }
 
     [Fact]
-    public async Task ValidatorAndHandler_WhenSendSetupEmailTrueWithoutValidEmail_RejectsRequest()
+    public async Task ValidatorAndHandler_WhenEmailMissingOrInvalid_RejectsRequest()
     {
         var validator = new CreateAdminCommandValidator();
         var missingEmailCmd = new CreateAdminCommand(
             Username: "coach",
-            Password: null,
             FirstName: "Test",
             LastName: "Admin",
             PhoneNumber: null,
             Email: "   ",
             Notes: null,
             RoleIds: ["role-token"],
-            UserGroupIds: null,
-            SendSetupEmail: true
+            UserGroupIds: null
         );
 
         var validation = validator.Validate(missingEmailCmd);
         validation.IsValid.Should().BeFalse();
         validation.Errors.Should().Contain(e => e.PropertyName == nameof(CreateAdminCommand.Email));
-
-        var manualBlankEmail = validator.Validate(
-            missingEmailCmd with
-            {
-                SendSetupEmail = false,
-                Password = "P@ssw0rd!",
-                Email = null,
-            }
-        );
-        manualBlankEmail.IsValid.Should().BeTrue();
 
         var handler = CreateHandler();
         var handlerResult = await handler.Handle(missingEmailCmd, CancellationToken.None);
@@ -1129,16 +1106,14 @@ public sealed class CreateAdminCommandHandlerTests
         var result = await handler.Handle(
             new CreateAdminCommand(
                 Username: "orphan",
-                Password: "P@ssw0rd!",
                 FirstName: "Orphan",
                 LastName: "Admin",
                 PhoneNumber: null,
-                Email: null,
+                Email: "orphan@example.test",
                 Notes: null,
                 RoleIds: ["role-token"],
                 UserGroupIds: null,
-                TenantId: missingTenantId,
-                SendSetupEmail: false
+                TenantId: missingTenantId
             ),
             CancellationToken.None
         );

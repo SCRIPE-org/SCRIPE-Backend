@@ -1,24 +1,38 @@
 using System;
 using System.Threading.Tasks;
 using Core.Application.Abstractions;
+using Core.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace API.Extensions;
 
 /// <summary>
 /// Model binder that automatically intercepts encrypted Guid strings from route or query parameters
-/// and decrypts them using the IIdEncryptionService before they reach action method parameters.
-/// Supports both Guid and Guid? parameter types.
+/// and decrypts them using the <see cref="IIdEncryptionService"/> before they reach action method parameters.
+/// Supports both <see cref="Guid"/> and <see cref="Guid"/>? parameter types.
+/// Raw unencrypted GUIDs are rejected fail-closed by default unless
+/// <see cref="IdEncryptionOptions.AllowPlaintextGuidRouteFallback"/> is explicitly enabled.
 /// </summary>
 public sealed class EncryptedGuidModelBinder : IModelBinder
 {
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IOptions<IdEncryptionOptions>? _options;
 
-    public EncryptedGuidModelBinder(IIdEncryptionService idEncryption)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="EncryptedGuidModelBinder"/> class.
+    /// </summary>
+    public EncryptedGuidModelBinder(
+        IIdEncryptionService idEncryption,
+        IOptions<IdEncryptionOptions>? options = null
+    )
     {
         _idEncryption = idEncryption;
+        _options = options;
     }
 
+    /// <inheritdoc />
     public Task BindModelAsync(ModelBindingContext bindingContext)
     {
         if (bindingContext == null)
@@ -52,8 +66,12 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
             return Task.CompletedTask;
         }
 
-        // Try parsing as normal Guid first (fallback in case it is already unencrypted)
-        if (Guid.TryParse(value, out var plainGuid))
+        var effectiveOptions =
+            _options?.Value
+            ?? bindingContext.HttpContext.RequestServices?.GetService<IOptions<IdEncryptionOptions>>()?.Value;
+        var allowPlaintextFallback = effectiveOptions?.AllowPlaintextGuidRouteFallback ?? false;
+
+        if (allowPlaintextFallback && Guid.TryParse(value, out var plainGuid))
         {
             if (plainGuid == Guid.Empty)
             {
@@ -65,7 +83,7 @@ public sealed class EncryptedGuidModelBinder : IModelBinder
             return Task.CompletedTask;
         }
 
-        // If not a plain Guid, try decrypting it. Uses the non-throwing overload:
+        // If not an allowed plain Guid, try decrypting it. Uses the non-throwing overload:
         // a failed decode is a client-supplied-value problem, not a control-flow
         // exception, and (recovery finding F-15) must always be reported as a
         // model error -- even on a nullable parameter, where silently binding

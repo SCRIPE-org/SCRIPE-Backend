@@ -42,6 +42,7 @@ public static class FeatureGatePolicyRegistry
         "CreateCheckoutSessionCommand",
         "CreateSignupCheckoutSessionCommand",
         "Disable2FACommand",
+        "ResetAdminMfaCommand",
         "DisableUser2FACommand",
         "Enable2FACommand",
         "EnableUser2FACommand",

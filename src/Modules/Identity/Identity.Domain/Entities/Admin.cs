@@ -153,6 +153,12 @@ public partial class Admin : AggregateRoot<Guid>, IConcurrencyAwareEntity
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
     /// <summary>
+    /// When true (set after an administrative MFA reset), forces the administrator through
+    /// MFA enrollment on next login regardless of whether the tenant enforces global Require2FA.
+    /// </summary>
+    public bool RequireMfaReEnrollment { get; set; }
+
+    /// <summary>
     /// Per-admin dashboard and interface preference overrides stored as a JSON document.
     /// </summary>
     [AuditRedacted]

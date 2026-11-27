@@ -649,6 +649,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("profile_image_url");
 
+                    b.Property<bool>("RequireMfaReEnrollment")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_mfa_re_enrollment");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .HasMaxLength(16)
@@ -2980,6 +2984,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasDefaultValue(0)
                         .HasColumnName("failed_attempts");
 
+                    b.Property<Guid?>("InitiatedByAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("initiated_by_admin_id");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
@@ -3027,6 +3035,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("source_credential_id");
 
+                    b.Property<Guid?>("TargetAdminId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_admin_id");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -3044,6 +3056,9 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("NormalizedEmail", "Purpose", "IsConsumed", "ExpiresAt")
                         .HasDatabaseName("IX_PwdResetTok_Email_State");
+
+                    b.HasIndex("TargetAdminId", "Purpose", "IsConsumed", "ExpiresAt")
+                        .HasDatabaseName("IX_PwdResetTok_TargetAdmin");
 
                     b.ToTable("password_reset_tokens", "identity");
                 });
@@ -4526,6 +4541,10 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("is_verified");
 
+                    b.Property<DateTime?>("LastRevalidatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_revalidated_at");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("modified_at");
@@ -4547,6 +4566,16 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(253)
                         .HasColumnType("character varying(253)")
                         .HasColumnName("redirect_to");
+
+                    b.Property<DateTime?>("RevalidationFailedSinceUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revalidation_failed_since_utc");
+
+                    b.Property<int>("RevalidationFailureCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("revalidation_failure_count");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -4857,6 +4886,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("boolean")
                         .HasColumnName("allow_admin_theme_override");
 
+                    b.Property<bool>("AllowOwnerBreakGlassLocalLogin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("allow_owner_break_glass_local_login");
+
                     b.Property<string>("AllowedAdminSettingsJson")
                         .HasMaxLength(5000)
                         .HasColumnType("character varying(5000)")
@@ -4879,6 +4914,12 @@ namespace Identity.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(15000)
                         .HasColumnType("character varying(15000)")
                         .HasColumnName("auth_pages_branding_json");
+
+                    b.Property<int>("AuthenticationMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("authentication_mode");
 
                     b.Property<bool>("CheckBreachedPasswords")
                         .HasColumnType("boolean")

@@ -162,21 +162,23 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         var caller = Substitute.For<ICurrentUser>();
         caller.Id.Returns(callerId);
         caller.IsImpersonating.Returns(false);
+        caller.IsSuperAdmin.Returns(true);
+        caller.Permissions.Returns(["admins.update", "admins.manage", "dashboard.view"]);
         caller.HasPermission("admins.manage").Returns(true);
+        caller.HasPermission("admins.update").Returns(true);
         caller.HasPermissionForTenant("admins.manage", tenantId).Returns(true);
+        caller.HasPermissionForTenant("admins.update", tenantId).Returns(true);
 
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo.GetWithRolesAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
         adminRepo.GetByIdTrackedIgnoreFiltersAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
 
         var sudo = Substitute.For<ISudoService>();
-        sudo.ValidateCurrentSessionElevationAsync(callerId, null, Arg.Any<CancellationToken>())
-            .Returns(new SudoValidationOutcome(true, null, null, "passkey", DateTime.UtcNow.AddMinutes(10)));
-
         var l = Substitute.For<ILocalizer>();
         l[Arg.Any<string>()].Returns(c => (string)c[0]);
 
-        var handler = new Disable2FACommandHandler(
+        // PWD-07: self-service Disable2FA refuses targeting another admin.
+        var selfDisableHandler = new Disable2FACommandHandler(
             adminRepo,
             Substitute.For<IPasswordHasher>(),
             Substitute.For<ITfaService>(),
@@ -186,16 +188,51 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
             currentUser: caller,
             sudoService: sudo
         );
-
-        // Delegated manager resets colleague's lost 2FA without target's password or lost TOTP.
-        var result = await handler.Handle(
+        var selfResult = await selfDisableHandler.Handle(
             new Disable2FACommand(targetId, Password: "", TwoFactorCode: null),
             CancellationToken.None
         );
+        selfResult.IsFailure.Should().BeTrue();
+        selfResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        result.IsSuccess.Should().BeTrue();
+        // PWD-07: delegated MFA recovery uses ResetAdminMfaCommandHandler with ceiling, scope, re-enrollment, and session revocation.
+        var enc = Substitute.For<IIdEncryptionService>();
+        enc.TryDecrypt("enc-target").Returns(targetId);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope.GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>()).Returns([tenantId]);
+        var secSvc = Substitute.For<IAdminSecurityService>();
+        secSvc.ExtractTokenData(target).Returns(new Identity.Application.DTOs.Auth.TokenGenerationModel(
+            ["VIEWER"], ["dashboard.view"], tenantId, null, new Dictionary<string, List<string>>(), new Dictionary<string, string>(), false));
+        caller.IsSystemProtectedAdmin.Returns(true);
+        var emailSender = Substitute.For<IEmailSender>();
+        emailSender.ForRole(Arg.Any<Core.Domain.Enums.EmailSenderRole>()).Returns(emailSender);
+
+        var resetMfaHandler = new Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler(
+            adminRepo,
+            enc,
+            dataScope,
+            secSvc,
+            Substitute.For<IRefreshTokenRepository>(),
+            Substitute.For<IAccountRevocationCache>(),
+            Substitute.For<IAuditHubSubscriptionRegistry>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IAuditService>(),
+            emailSender,
+            caller,
+            l,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<
+                Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler
+            >.Instance,
+            sudoService: sudo
+        );
+        var resetResult = await resetMfaHandler.Handle(
+            new Identity.Application.Commands.Admin.ResetAdminMfaCommand("enc-target", "Lost authenticator"),
+            CancellationToken.None
+        );
+
+        resetResult.IsSuccess.Should().BeTrue();
         target.IsTwoFactorEnabled.Should().BeFalse();
-        target.FailedLoginAttempts.Should().Be(0);
+        target.RequireMfaReEnrollment.Should().BeTrue();
         await sudo.Received(1).LockAsync(targetId, Arg.Any<CancellationToken>());
     }
 

@@ -25,6 +25,9 @@ public class PasswordResetTokenConfiguration : IEntityTypeConfiguration<Password
         builder
             .HasIndex(t => new { t.NormalizedEmail, t.Purpose, t.IsConsumed, t.ExpiresAt })
             .HasDatabaseName("IX_PwdResetTok_Email_State");
+        builder
+            .HasIndex(t => new { t.TargetAdminId, t.Purpose, t.IsConsumed, t.ExpiresAt })
+            .HasDatabaseName("IX_PwdResetTok_TargetAdmin");
         builder.HasIndex(t => t.ExpiresAt).HasDatabaseName("IX_PwdResetTok_Expires");
     }
 }

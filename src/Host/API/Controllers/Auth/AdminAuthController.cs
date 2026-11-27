@@ -63,7 +63,9 @@ public sealed partial class AdminAuthController : ControllerBase
             request.DeviceInfo,
             HttpContext.Connection.RemoteIpAddress?.ToString(),
             request.IsPlatformAdmin,
-            request.StaySignedIn
+            request.StaySignedIn,
+            request.BreakGlass,
+            Request.Headers.Origin.FirstOrDefault()
         );
 
         var result = await _mediator.Send(command);
@@ -84,7 +86,8 @@ public sealed partial class AdminAuthController : ControllerBase
         var command = new RefreshTokenCommand(
             request.RefreshToken,
             Request.Headers.UserAgent.ToString(),
-            HttpContext.Connection.RemoteIpAddress?.ToString()
+            HttpContext.Connection.RemoteIpAddress?.ToString(),
+            Request.Headers.Origin.FirstOrDefault()
         );
 
         var result = await _mediator.Send(command);

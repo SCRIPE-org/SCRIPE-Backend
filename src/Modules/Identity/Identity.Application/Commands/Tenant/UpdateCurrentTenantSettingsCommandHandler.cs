@@ -23,6 +23,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly IFeatureChecker? _featureChecker;
+    private readonly IIdentityProviderRepository? _identityProviderRepository;
 
     /// <summary>
     /// Initializes a new instance of <see cref="UpdateCurrentTenantSettingsCommandHandler"/>.
@@ -33,7 +34,8 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
-        IFeatureChecker? featureChecker = null
+        IFeatureChecker? featureChecker = null,
+        IIdentityProviderRepository? identityProviderRepository = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -42,6 +44,7 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _featureChecker = featureChecker;
+        _identityProviderRepository = identityProviderRepository;
     }
 
     /// <summary>
@@ -179,6 +182,41 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
             settings.LoginSubtitle = request.LoginSubtitle;
         if (request.IdentityProviderMode != null)
             settings.IdentityProviderMode = request.IdentityProviderMode;
+
+        if (request.AuthenticationMode == Identity.Domain.Enums.TenantAuthenticationMode.SsoOnly)
+        {
+            var effectiveIdpMode = request.IdentityProviderMode ?? settings.IdentityProviderMode ?? "inherit";
+            var hasActiveAdminSso = false;
+            var hasActiveUserSso = false;
+            if (_identityProviderRepository is not null)
+            {
+                var adminProviders = await _identityProviderRepository.GetEnabledForAdminsAsync(
+                    tenantId.Value,
+                    effectiveIdpMode,
+                    ct
+                );
+                var userProviders = await _identityProviderRepository.GetEnabledForUsersAsync(
+                    tenantId.Value,
+                    effectiveIdpMode,
+                    ct
+                );
+                hasActiveAdminSso = adminProviders.Any(p => p.EnabledForAdmins && !p.IsDeleted);
+                hasActiveUserSso = userProviders.Any(p => p.EnabledForUsers && !p.IsDeleted);
+            }
+
+            if (!hasActiveAdminSso && !hasActiveUserSso)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "At least one active SSO identity provider must be configured and enabled before enforcing SsoOnly authentication."
+                );
+            }
+        }
+
+        if (request.AuthenticationMode.HasValue)
+            settings.AuthenticationMode = request.AuthenticationMode.Value;
+        if (request.AllowOwnerBreakGlassLocalLogin.HasValue)
+            settings.AllowOwnerBreakGlassLocalLogin = request.AllowOwnerBreakGlassLocalLogin.Value;
 
         // Customization system
         if (request.LoginBrandingJson != null)

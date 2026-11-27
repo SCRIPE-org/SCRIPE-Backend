@@ -1,10 +1,9 @@
-using Core.Application.Localization;
 using FluentValidation;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Validator for CreateAdminCommand.
+/// Validator for <see cref="CreateAdminCommand"/> enforcing mandatory invitation email metadata.
 /// </summary>
 public sealed class CreateAdminCommandValidator : AbstractValidator<CreateAdminCommand>
 {
@@ -13,20 +12,7 @@ public sealed class CreateAdminCommandValidator : AbstractValidator<CreateAdminC
     /// </summary>
     public CreateAdminCommandValidator()
     {
-        RuleFor(v => v.Password)
-            .NotEmpty()
-            .MaximumLength(128)
-            .When(v => !v.SendSetupEmail);
-
-        RuleFor(v => v.Email)
-            .NotEmpty()
-            .EmailAddress()
-            .MaximumLength(200)
-            .When(v => v.SendSetupEmail);
-
-        RuleFor(v => v.Email)
-            .EmailAddress()
-            .MaximumLength(200)
-            .When(v => !v.SendSetupEmail && !string.IsNullOrWhiteSpace(v.Email));
+        RuleFor(v => v.Username).NotEmpty().MaximumLength(100);
+        RuleFor(v => v.Email).NotEmpty().EmailAddress().MaximumLength(200);
     }
 }

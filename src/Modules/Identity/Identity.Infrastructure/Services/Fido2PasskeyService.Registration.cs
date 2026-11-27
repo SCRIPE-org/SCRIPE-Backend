@@ -31,7 +31,7 @@ public sealed partial class Fido2PasskeyService
     }
 
     /// <inheritdoc />
-    public Task<PasskeyRegistrationBeginResult> BeginRegistrationWithModeAsync(
+    public async Task<PasskeyRegistrationBeginResult> BeginRegistrationWithModeAsync(
         Guid adminId,
         string userName,
         string displayName,
@@ -42,11 +42,10 @@ public sealed partial class Fido2PasskeyService
     )
     {
         var (attachment, residentKey, _, canonicalMode) = ResolveAttachmentMode(mode);
-        var fido2 = CreateFido2Client(
+        var (fido2, resolvedOrigin, resolvedRpId) = await CreateFido2ClientAsync(
             origin,
-            out var resolvedOrigin,
-            out var resolvedRpId,
-            allowRefererFallback: true
+            allowRefererFallback: true,
+            ct
         );
 
         var excludeDescriptors = existingCredentialIds
@@ -105,14 +104,12 @@ public sealed partial class Fido2PasskeyService
             )
         );
 
-        return Task.FromResult(
-            new PasskeyRegistrationBeginResult(
-                Options: dto,
-                Challenge: cco.Challenge,
-                OptionsJson: cco.ToJson(),
-                AttachmentMode: canonicalMode,
-                ResolvedOrigin: resolvedOrigin
-            )
+        return new PasskeyRegistrationBeginResult(
+            Options: dto,
+            Challenge: cco.Challenge,
+            OptionsJson: cco.ToJson(),
+            AttachmentMode: canonicalMode,
+            ResolvedOrigin: resolvedOrigin
         );
     }
 
@@ -198,7 +195,11 @@ public sealed partial class Fido2PasskeyService
             ? expectedOrigin
             : WebAuthnChallengeHelper.GetOriginFromClientDataJson(clientDataJsonBase64, _logger);
 
-        var fido2 = CreateFido2Client(originToValidate, out _, out _, allowRefererFallback: false);
+        var (fido2, _, _) = await CreateFido2ClientAsync(
+            originToValidate,
+            allowRefererFallback: false,
+            ct
+        );
 
         var rawResponse = new AuthenticatorAttestationRawResponse
         {

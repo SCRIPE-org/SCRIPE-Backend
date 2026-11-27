@@ -11,9 +11,10 @@ namespace API.Security;
 ///  • HTTPS only (production never allows http origins).
 ///  • No embedded credentials (userinfo) in the origin.
 ///  • Exact entries match the full origin (scheme+host+port), case-insensitive.
-///  • Wildcard entries ("https://*.admin.scripe.org") match ONLY strict subdomains on a
-///    label boundary — never the apex, never lookalikes:
-///        ✓ https://x.admin.scripe.org, https://a.b.admin.scripe.org
+///  • Wildcard entries ("https://*.admin.scripe.org") match ONLY a single subdomain label on a
+///    label boundary — never multi-level subdomains, never the apex, never lookalikes:
+///        ✓ https://x.admin.scripe.org
+///        ✗ https://a.b.admin.scripe.org         (multi-level subdomain rejected)
 ///        ✗ https://admin.scripe.org.evil.com   (different registrable domain)
 ///        ✗ https://evil-admin.scripe.org        (no label boundary)
 ///        ✗ https://admin.scripe.org             (apex, matched only by an exact entry)
@@ -240,10 +241,19 @@ public static class CorsOriginValidator
             ? originUri.Port == requiredPort.Value
             : originUri.IsDefaultPort;
         var host = originUri.Host;
+        var suffix = "." + baseHost;
 
-        // Strict subdomain on a label boundary: host endsWith ".{baseHost}" with a non-empty label.
-        return portOk
-            && host.EndsWith("." + baseHost, StringComparison.OrdinalIgnoreCase)
-            && host.Length > baseHost.Length + 1;
+        // Single-label subdomain on a label boundary: host is "<label>.<baseHost>" with non-empty label containing no '.'.
+        if (
+            !portOk
+            || !host.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+            || host.Length <= suffix.Length
+        )
+        {
+            return false;
+        }
+
+        var subdomainLabel = host.AsSpan(0, host.Length - suffix.Length);
+        return !subdomainLabel.IsEmpty && !subdomainLabel.Contains('.');
     }
 }

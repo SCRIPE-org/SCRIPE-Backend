@@ -79,15 +79,24 @@ public static class DependencyInjection
             Communication.Infrastructure.Persistence.Repositories.DeliveryAttemptRepository
         >();
 
-        // Register Email/SMS Settings configurations
+        // Register Email/SMS Settings configurations ("Sms" primary, "SmsSettings" legacy fallback)
         services.Configure<Communication.Infrastructure.Settings.EmailSettings>(
             configuration.GetSection(
                 Communication.Infrastructure.Settings.EmailSettings.SectionName
             )
         );
-        services.Configure<Communication.Infrastructure.Settings.SmsSettings>(
-            configuration.GetSection(Communication.Infrastructure.Settings.SmsSettings.SectionName)
+        var smsSection = configuration.GetSection("Sms");
+        if (smsSection.Exists())
+        {
+            services.Configure<Communication.Infrastructure.Settings.SmsSettings>(smsSection);
+        }
+        var legacySmsSection = configuration.GetSection(
+            Communication.Infrastructure.Settings.SmsSettings.SectionName
         );
+        if (legacySmsSection.Exists() || !smsSection.Exists())
+        {
+            services.Configure<Communication.Infrastructure.Settings.SmsSettings>(legacySmsSection);
+        }
 
         // Register Template Rendering and Processor
         services.AddScoped<
@@ -203,22 +212,40 @@ public static class DependencyInjection
             );
         }
 
-        // Register SMS service (Dev or Prod based on config)
+        // Register SMS service (Prod/Twilio, Dev in Development/Testing only, or Disabled fail-closed)
+        var isTesting =
+            environment?.IsEnvironment("Testing") == true
+            || string.Equals(
+                configuration["ASPNETCORE_ENVIRONMENT"] ?? configuration["DOTNET_ENVIRONMENT"],
+                "Testing",
+                StringComparison.OrdinalIgnoreCase
+            );
         var smsMode =
-            configuration[$"{Communication.Infrastructure.Settings.SmsSettings.SectionName}:Mode"]
-            ?? "Dev";
-        if (smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase))
+            configuration["Sms:Mode"]
+            ?? configuration[$"{Communication.Infrastructure.Settings.SmsSettings.SectionName}:Mode"]
+            ?? (isDevelopment ? "Dev" : "Disabled");
+        if (
+            smsMode.Equals("Prod", StringComparison.OrdinalIgnoreCase)
+            || smsMode.Equals("Twilio", StringComparison.OrdinalIgnoreCase)
+        )
         {
             services.AddHttpClient<
                 Core.Application.Abstractions.ISmsSender,
                 Communication.Infrastructure.Services.TwilioSmsSender
             >();
         }
-        else
+        else if (smsMode.Equals("Dev", StringComparison.OrdinalIgnoreCase) && (isDevelopment || isTesting))
         {
             services.AddScoped<
                 Core.Application.Abstractions.ISmsSender,
                 Communication.Infrastructure.Services.DevSmsSender
+            >();
+        }
+        else
+        {
+            services.AddScoped<
+                Core.Application.Abstractions.ISmsSender,
+                Communication.Infrastructure.Services.DisabledSmsSender
             >();
         }
 

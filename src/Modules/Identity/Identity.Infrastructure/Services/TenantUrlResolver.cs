@@ -102,8 +102,7 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
             var devBase = !string.IsNullOrWhiteSpace(_tenancySettings.DevFrontendBaseUrl)
                 ? _tenancySettings.DevFrontendBaseUrl.TrimEnd('/')
                 : "http://localhost:3000";
-            var separator = path.Contains('?') ? "&" : "?";
-            return $"{devBase}/{path}{separator}_tenant={tenantCode}";
+            return AppendTenantQueryPreservingFragment($"{devBase}/{path}", tenantCode);
         }
 
         var baseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
@@ -115,9 +114,17 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
         if (!tenantBaseUrl.Equals(baseUrl, StringComparison.OrdinalIgnoreCase))
             return $"{tenantBaseUrl}/{path}";
 
-        // Fallback: base URL with query param
-        var sep = path.Contains('?') ? "&" : "?";
-        return $"{baseUrl}/{path}{sep}_tenant={tenantCode}";
+        // Fallback: base URL with query param (fragment must always remain at the end)
+        return AppendTenantQueryPreservingFragment($"{baseUrl}/{path}", tenantCode);
+    }
+
+    private static string AppendTenantQueryPreservingFragment(string url, string tenantCode)
+    {
+        var hashIndex = url.IndexOf('#', StringComparison.Ordinal);
+        var beforeHash = hashIndex >= 0 ? url[..hashIndex] : url;
+        var fragment = hashIndex >= 0 ? url[hashIndex..] : string.Empty;
+        var separator = beforeHash.Contains('?', StringComparison.Ordinal) ? "&" : "?";
+        return $"{beforeHash}{separator}_tenant={Uri.EscapeDataString(tenantCode)}{fragment}";
     }
 
     /// <inheritdoc />

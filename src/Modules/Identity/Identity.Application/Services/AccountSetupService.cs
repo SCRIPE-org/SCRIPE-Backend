@@ -181,7 +181,7 @@ public sealed class AccountSetupService : IAccountSetupService
     {
         try
         {
-            var setupPath = $"setup-account?token={Uri.EscapeDataString(rawToken)}";
+            var setupPath = $"setup-account#token={Uri.EscapeDataString(rawToken)}";
             var accountSetupUrl =
                 admin.TenantId.HasValue && admin.Tenant != null
                     ? await _urlResolver.GetTenantUrlAsync(

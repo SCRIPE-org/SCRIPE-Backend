@@ -166,8 +166,9 @@ public sealed class Confirm2FACommandHandler : IRequestHandler<Confirm2FACommand
             return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
         }
 
-        // Enable 2FA and reset failed-attempt counters
+        // Enable 2FA and reset failed-attempt counters + any forced MFA re-enrollment flag
         admin.ConfirmTwoFactor();
+        admin.RequireMfaReEnrollment = false;
         admin.ResetFailedAttempts();
 
         _adminRepository.Update(admin);

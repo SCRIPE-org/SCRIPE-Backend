@@ -82,7 +82,9 @@ public sealed partial class TenantsController
             VenueOperatorScopeMode: request.VenueOperatorScopeMode,
             PasswordRequireLowercase: request.PasswordRequireLowercase,
             PasswordHistoryCount: request.PasswordHistoryCount,
-            CheckBreachedPasswords: request.CheckBreachedPasswords
+            CheckBreachedPasswords: request.CheckBreachedPasswords,
+            AuthenticationMode: request.AuthenticationMode,
+            AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin
         );
 
         var result = await _mediator.Send(command);

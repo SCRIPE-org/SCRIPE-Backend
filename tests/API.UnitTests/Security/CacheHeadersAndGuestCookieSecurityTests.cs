@@ -114,7 +114,7 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
         cacheControl.Should().NotContain("public");
         cacheControl.Should().Be("no-store");
 
-        // Even a configured static branding rule clamps to `private` when Authorization header is present
+        // Authenticated or cookie-bearing requests ALWAYS clamp to `no-store, no-cache` even if a CacheRule exists
         var logoOpts = new CacheHeadersOptions
         {
             Rules = [new CacheHeadersOptions.CacheRule("/api/files/tenant-logos", 3600, AllowPublicCache: true)],
@@ -126,9 +126,10 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
         await logoMiddleware.InvokeAsync(authCtx);
         await authFeature.FireOnStartingAsync();
 
-        authCtx.Response.Headers.CacheControl.ToString().Should().Be("private, max-age=3600");
+        authCtx.Response.Headers.CacheControl.ToString().Should().Be("no-store, no-cache");
+        authCtx.Response.Headers.Pragma.ToString().Should().Be("no-cache");
 
-        // Downstream [ResponseCache] setting `public, max-age=60` is overridden to `no-store` when credentials exist
+        // Downstream [ResponseCache] setting `public, max-age=60` is overridden to `no-store, no-cache` when credentials exist
         var (authedApiCtx, authedApiFeature) = CreateContext("GET", "/api/v1/reports/summary");
         authedApiCtx.Request.Headers.Authorization = "Bearer test-jwt";
         var downstreamPublicMiddleware = new CacheHeadersMiddleware(ctx =>
@@ -139,7 +140,21 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
 
         await downstreamPublicMiddleware.InvokeAsync(authedApiCtx);
         await authedApiFeature.FireOnStartingAsync();
-        authedApiCtx.Response.Headers.CacheControl.ToString().Should().Be("no-store");
+        authedApiCtx.Response.Headers.CacheControl.ToString().Should().Be("no-store, no-cache");
+        authedApiCtx.Response.Headers.Pragma.ToString().Should().Be("no-cache");
+
+        // Cookie-bearing and X-API-Key requests also receive `no-store, no-cache`
+        var (cookieCtx, cookieFeature) = CreateContext("GET", "/api/v1/public/stats");
+        cookieCtx.Request.Headers.Cookie = "custom_session=secret-cookie";
+        await downstreamPublicMiddleware.InvokeAsync(cookieCtx);
+        await cookieFeature.FireOnStartingAsync();
+        cookieCtx.Response.Headers.CacheControl.ToString().Should().Be("no-store, no-cache");
+
+        var (apiKeyCtx, apiKeyFeature) = CreateContext("GET", "/api/v1/public/stats");
+        apiKeyCtx.Request.Headers["X-API-Key"] = "scr_live_123";
+        await downstreamPublicMiddleware.InvokeAsync(apiKeyCtx);
+        await apiKeyFeature.FireOnStartingAsync();
+        apiKeyCtx.Response.Headers.CacheControl.ToString().Should().Be("no-store, no-cache");
 
         // Unauthenticated public endpoint setting `public, max-age=60` explicitly is preserved
         var (anonPublicCtx, anonPublicFeature) = CreateContext("GET", "/api/v1/public/stats");

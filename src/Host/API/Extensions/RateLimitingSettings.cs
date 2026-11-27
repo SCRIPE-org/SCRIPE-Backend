@@ -64,4 +64,10 @@ public class RateLimitingSettings
 
     /// <summary>Public account-setup limiter window duration in minutes.</summary>
     public int AccountSetupWindowMinutes { get; set; } = 5;
+
+    /// <summary>
+    /// Fail closed (HTTP 429) if the Redis rate-limit counter store encounters an error at runtime.
+    /// Defaults to <see langword="true"/>.
+    /// </summary>
+    public bool FailClosedWhenStoreUnavailable { get; set; } = true;
 }

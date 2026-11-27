@@ -233,7 +233,9 @@ public sealed partial class CustomizationController : ControllerBase
             request.PrivacyPolicyUrl,
             PasswordRequireLowercase: request.PasswordRequireLowercase,
             PasswordHistoryCount: request.PasswordHistoryCount,
-            CheckBreachedPasswords: request.CheckBreachedPasswords
+            CheckBreachedPasswords: request.CheckBreachedPasswords,
+            AuthenticationMode: request.AuthenticationMode,
+            AllowOwnerBreakGlassLocalLogin: request.AllowOwnerBreakGlassLocalLogin
         );
 
         var result = await _mediator.Send(command);

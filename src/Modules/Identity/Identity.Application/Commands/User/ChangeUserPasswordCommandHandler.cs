@@ -6,6 +6,7 @@ using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Auth;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Caching.Distributed;
 
@@ -31,6 +32,7 @@ public sealed class ChangeUserPasswordCommandHandler
     private readonly ILocalizer _l;
     private readonly IDistributedLock? _distributedLock;
     private readonly IDistributedCache? _distributedCache;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ChangeUserPasswordCommandHandler"/> class.
@@ -48,7 +50,8 @@ public sealed class ChangeUserPasswordCommandHandler
         IAuditService auditService,
         ILocalizer localizer,
         IDistributedLock? distributedLock = null,
-        IDistributedCache? distributedCache = null
+        IDistributedCache? distributedCache = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _currentUser = currentUser;
@@ -64,6 +67,7 @@ public sealed class ChangeUserPasswordCommandHandler
         _l = localizer;
         _distributedLock = distributedLock;
         _distributedCache = distributedCache;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -111,6 +115,22 @@ public sealed class ChangeUserPasswordCommandHandler
         var healthError = UserPasswordRotationHelper.ValidateUserAccountHealth(user, _l);
         if (healthError is not null)
             return healthError;
+
+        if (
+            await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                user.Tenant,
+                user.TenantId,
+                _securityPolicyService,
+                _tenantRepository,
+                ct
+            )
+        )
+        {
+            return Error.Forbidden(
+                TenantSsoPolicyHelper.SsoRequiredErrorCode,
+                "Single Sign-On (SSO) is required for this workspace. Local password changes are disabled."
+            );
+        }
 
         if (!_passwordHasher.Verify(request.CurrentPassword, user.PasswordHash))
         {

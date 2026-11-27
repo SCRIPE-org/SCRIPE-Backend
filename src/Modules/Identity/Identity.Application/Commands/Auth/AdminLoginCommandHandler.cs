@@ -63,6 +63,8 @@ public sealed partial class AdminLoginCommandHandler
     private readonly ISessionIssuerService? _sessionIssuerService;
     private readonly ISecurityPolicyService? _securityPolicyService;
     private readonly ITwoFactorPendingTicketService? _twoFactorTickets;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly IAuthOriginPolicyEvaluator? _authOriginPolicyEvaluator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AdminLoginCommandHandler"/> class.
@@ -90,7 +92,9 @@ public sealed partial class AdminLoginCommandHandler
         IAccountSetupService accountSetupService,
         ISessionIssuerService? sessionIssuerService = null,
         ISecurityPolicyService? securityPolicyService = null,
-        ITwoFactorPendingTicketService? twoFactorTickets = null
+        ITwoFactorPendingTicketService? twoFactorTickets = null,
+        ITenantRepository? tenantRepository = null,
+        IAuthOriginPolicyEvaluator? authOriginPolicyEvaluator = null
     )
     {
         _adminRepository = adminRepository;
@@ -116,6 +120,8 @@ public sealed partial class AdminLoginCommandHandler
         _sessionIssuerService = sessionIssuerService;
         _securityPolicyService = securityPolicyService;
         _twoFactorTickets = twoFactorTickets;
+        _tenantRepository = tenantRepository;
+        _authOriginPolicyEvaluator = authOriginPolicyEvaluator;
     }
 
     /// <summary>
@@ -159,16 +165,29 @@ public sealed partial class AdminLoginCommandHandler
 
             if (platformAdmin == null)
             {
-                await _auditService.LogLoginAttemptAsync(
+                if (_authOriginPolicyEvaluator is not null)
+                {
+                    var originErr = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+                        request.RequestOrigin,
+                        null,
+                        null,
+                        ct
+                    );
+                    if (originErr is not null)
+                    {
+                        ConstantTimePasswordVerificationHelper.VerifyDummy(
+                            _passwordHasher,
+                            request.Password
+                        );
+                        return originErr;
+                    }
+                }
+
+                return await FailWithDummyPasswordVerifyAsync(
                     request.Identifier,
-                    false,
-                    true,
+                    request.Password,
                     "Platform admin not found when explicitly selected",
                     ct
-                );
-                return Error.Unauthorized(
-                    ErrorCodes.InvalidCredentials,
-                    _l["auth.invalidCredentials"]
                 );
             }
 
@@ -195,16 +214,11 @@ public sealed partial class AdminLoginCommandHandler
 
             if (admin == null)
             {
-                await _auditService.LogLoginAttemptAsync(
+                return await FailWithDummyPasswordVerifyAsync(
                     request.Identifier,
-                    false,
-                    true,
+                    request.Password,
                     "User not found or does not belong to this domain",
                     ct
-                );
-                return Error.Unauthorized(
-                    ErrorCodes.InvalidCredentials,
-                    _l["auth.invalidCredentials"]
                 );
             }
 
@@ -246,16 +260,29 @@ public sealed partial class AdminLoginCommandHandler
 
             if (platformAdmin == null)
             {
-                await _auditService.LogLoginAttemptAsync(
+                if (_authOriginPolicyEvaluator is not null)
+                {
+                    var originErr = await _authOriginPolicyEvaluator.ValidateAdminLoginOriginAsync(
+                        request.RequestOrigin,
+                        null,
+                        null,
+                        ct
+                    );
+                    if (originErr is not null)
+                    {
+                        ConstantTimePasswordVerificationHelper.VerifyDummy(
+                            _passwordHasher,
+                            request.Password
+                        );
+                        return originErr;
+                    }
+                }
+
+                return await FailWithDummyPasswordVerifyAsync(
                     request.Identifier,
-                    false,
-                    true,
+                    request.Password,
                     "Platform admin not found by username — use email or log in via tenant domain",
                     ct
-                );
-                return Error.Unauthorized(
-                    ErrorCodes.InvalidCredentials,
-                    _l["auth.invalidCredentials"]
                 );
             }
 

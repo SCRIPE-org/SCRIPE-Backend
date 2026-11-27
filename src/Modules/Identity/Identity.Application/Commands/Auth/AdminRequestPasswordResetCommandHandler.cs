@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -16,7 +17,7 @@ namespace Identity.Application.Commands.Auth;
 /// Persists multi-workspace / tenant-scoped recovery grants in <see cref="PasswordResetToken"/> without
 /// creating phantom OTP rows or revealing account existence / rate-limit state in HTTP status codes.
 /// </summary>
-public sealed class AdminRequestPasswordResetCommandHandler
+public sealed partial class AdminRequestPasswordResetCommandHandler
     : IRequestHandler<AdminRequestPasswordResetCommand, Result<OtpSendResponse>>
 {
     private static readonly OtpSendResponse UniformAcceptedResponse = new(true, null, null);
@@ -30,6 +31,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<AdminRequestPasswordResetCommandHandler> _logger;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AdminRequestPasswordResetCommandHandler"/> class.
@@ -43,7 +45,8 @@ public sealed class AdminRequestPasswordResetCommandHandler
         ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
-        ILogger<AdminRequestPasswordResetCommandHandler> logger
+        ILogger<AdminRequestPasswordResetCommandHandler> logger,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
@@ -55,6 +58,7 @@ public sealed class AdminRequestPasswordResetCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -90,6 +94,29 @@ public sealed class AdminRequestPasswordResetCommandHandler
             )
             .ToList();
 
+        if (eligibleAdmins.Count == 0)
+        {
+            return UniformAcceptedResponse;
+        }
+
+        // PWD-03: Exclude workspaces that enforce SsoOnly so local password recovery cannot bypass SSO.
+        var hybridEligibleAdmins = new List<Domain.Entities.Admin>(eligibleAdmins.Count);
+        foreach (var candidate in eligibleAdmins)
+        {
+            if (
+                !await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                    candidate.Tenant,
+                    candidate.TenantId,
+                    _securityPolicyService,
+                    _tenantRepository,
+                    ct
+                )
+            )
+            {
+                hybridEligibleAdmins.Add(candidate);
+            }
+        }
+        eligibleAdmins = hybridEligibleAdmins;
         if (eligibleAdmins.Count == 0)
         {
             return UniformAcceptedResponse;
@@ -238,60 +265,5 @@ public sealed class AdminRequestPasswordResetCommandHandler
         }
 
         return UniformAcceptedResponse;
-    }
-
-    private async Task<string> ResolveResetBaseUrlAsync(
-        IReadOnlyList<Domain.Entities.Admin> eligibleAdmins,
-        Guid? scopedTenantId,
-        CancellationToken ct
-    )
-    {
-        Domain.Entities.Admin? singleTenantAdmin = null;
-        if (scopedTenantId.HasValue && scopedTenantId.Value != Guid.Empty)
-        {
-            singleTenantAdmin = eligibleAdmins.FirstOrDefault(a =>
-                a.TenantId == scopedTenantId.Value
-            );
-        }
-        else if (eligibleAdmins.Count == 1 && eligibleAdmins[0].TenantId.HasValue)
-        {
-            singleTenantAdmin = eligibleAdmins[0];
-        }
-
-        if (singleTenantAdmin?.TenantId is Guid tid && singleTenantAdmin.Tenant is not null)
-        {
-            return await _tenantUrlResolver.GetTenantUrlAsync(
-                tid,
-                singleTenantAdmin.Tenant.Code,
-                "reset-password",
-                ct
-            );
-        }
-
-        return _tenantUrlResolver.GetPlatformUrl("reset-password");
-    }
-
-    private async Task SendTemplateSafelyAsync(
-        string recipientEmail,
-        string templateName,
-        IDictionary<string, string> templateData,
-        string kindLabel,
-        CancellationToken ct
-    )
-    {
-        try
-        {
-            await _emailSender
-                .ForRole(EmailSenderRole.Auth)
-                .SendTemplatedEmailAsync(recipientEmail, templateName, templateData, ct);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(
-                ex,
-                "Failed to send admin password reset {Kind} email",
-                kindLabel
-            );
-        }
     }
 }

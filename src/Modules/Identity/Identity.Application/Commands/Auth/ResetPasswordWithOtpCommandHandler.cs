@@ -27,6 +27,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
     private readonly ICurrentUser? _currentUser;
     private readonly IIdEncryptionService? _idEncryption;
     private readonly ITenantRepository? _tenantRepository;
+    private readonly ISecurityPolicyService? _securityPolicyService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ResetPasswordWithOtpCommandHandler"/> class.
@@ -39,7 +40,8 @@ public sealed class ResetPasswordWithOtpCommandHandler
         ILocalizer localizer,
         ICurrentUser? currentUser = null,
         IIdEncryptionService? idEncryption = null,
-        ITenantRepository? tenantRepository = null
+        ITenantRepository? tenantRepository = null,
+        ISecurityPolicyService? securityPolicyService = null
     )
     {
         _otpService = otpService;
@@ -50,6 +52,7 @@ public sealed class ResetPasswordWithOtpCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _tenantRepository = tenantRepository;
+        _securityPolicyService = securityPolicyService;
     }
 
     /// <summary>
@@ -100,6 +103,22 @@ public sealed class ResetPasswordWithOtpCommandHandler
         )
         {
             return Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"]);
+        }
+
+        if (
+            await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                user.Tenant,
+                user.TenantId,
+                _securityPolicyService,
+                _tenantRepository,
+                ct
+            )
+        )
+        {
+            return Error.Forbidden(
+                TenantSsoPolicyHelper.SsoRequiredErrorCode,
+                "Single Sign-On (SSO) is required for this workspace. Local password recovery is disabled."
+            );
         }
 
         var context = new PasswordValidationContext(

@@ -166,4 +166,14 @@ public interface IWebAuthnService
         string? expectedOrigin = null,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Validates that <paramref name="resolvedOrigin"/> (configured allowlist, verified active
+    /// custom domain, or workspace subdomain) is permitted for <paramref name="expectedTenantId"/>.
+    /// </summary>
+    Task ValidateCeremonyOriginForTenantAsync(
+        string resolvedOrigin,
+        Guid? expectedTenantId,
+        CancellationToken ct = default
+    ) => Task.CompletedTask;
 }

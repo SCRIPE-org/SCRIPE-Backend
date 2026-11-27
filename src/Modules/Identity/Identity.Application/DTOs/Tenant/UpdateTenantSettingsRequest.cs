@@ -132,4 +132,10 @@ public record UpdateTenantSettingsRequest
 
     /// <summary>Gets the tenant-specific Privacy Policy link URL.</summary>
     public string? PrivacyPolicyUrl { get; init; }
+
+    /// <summary>Gets the tenant authentication enforcement mode (Hybrid or SsoOnly).</summary>
+    public Identity.Domain.Enums.TenantAuthenticationMode? AuthenticationMode { get; init; }
+
+    /// <summary>Gets whether owner break-glass local login is permitted when SsoOnly is active.</summary>
+    public bool? AllowOwnerBreakGlassLocalLogin { get; init; }
 }

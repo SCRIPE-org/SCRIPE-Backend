@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
@@ -25,6 +26,7 @@ public sealed class AdminVerifyResetOtpCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ITenantRepository? _tenantRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AdminVerifyResetOtpCommandHandler"/> class.
@@ -36,7 +38,8 @@ public sealed class AdminVerifyResetOtpCommandHandler
         ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
@@ -46,6 +49,7 @@ public sealed class AdminVerifyResetOtpCommandHandler
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _tenantRepository = tenantRepository;
     }
 
     /// <summary>
@@ -66,6 +70,7 @@ public sealed class AdminVerifyResetOtpCommandHandler
             .ToList();
 
         Guid? sourceCredentialId;
+        Guid? targetAdminId = null;
         IReadOnlyList<Domain.Entities.Admin> authorizedAdmins;
         var now = DateTime.UtcNow;
 
@@ -99,7 +104,10 @@ public sealed class AdminVerifyResetOtpCommandHandler
                 resetToken.AllowedTenantIdsJson
             );
             authorizedAdmins = eligibleAdmins
-                .Where(a => allowedIds.Contains(a.TenantId ?? Guid.Empty))
+                .Where(a =>
+                    allowedIds.Contains(a.TenantId ?? Guid.Empty)
+                    && (!resetToken.TargetAdminId.HasValue || a.Id == resetToken.TargetAdminId.Value)
+                )
                 .ToList();
             if (authorizedAdmins.Count == 0)
             {
@@ -114,6 +122,7 @@ public sealed class AdminVerifyResetOtpCommandHandler
             }
 
             sourceCredentialId = resetToken.Id;
+            targetAdminId = resetToken.TargetAdminId;
         }
         else
         {
@@ -123,7 +132,7 @@ public sealed class AdminVerifyResetOtpCommandHandler
                 OtpPurpose.PasswordReset,
                 ct
             );
-            if (!otpResult.IsValid || eligibleAdmins.Count == 0)
+            if (otpResult is null || !otpResult.IsValid || eligibleAdmins.Count == 0)
             {
                 return Result.Failure<AdminVerifyOtpResponse>(
                     Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
@@ -173,6 +182,34 @@ public sealed class AdminVerifyResetOtpCommandHandler
             }
         }
 
+        // PWD-03: Exclude workspaces enforcing SsoOnly from local password reset completion.
+        var hybridAuthorizedAdmins = new List<Domain.Entities.Admin>(authorizedAdmins.Count);
+        foreach (var candidate in authorizedAdmins)
+        {
+            if (
+                !await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                    candidate.Tenant,
+                    candidate.TenantId,
+                    _securityPolicyService,
+                    _tenantRepository,
+                    ct
+                )
+            )
+            {
+                hybridAuthorizedAdmins.Add(candidate);
+            }
+        }
+        if (hybridAuthorizedAdmins.Count == 0)
+        {
+            return Result.Failure<AdminVerifyOtpResponse>(
+                Error.Forbidden(
+                    TenantSsoPolicyHelper.SsoRequiredErrorCode,
+                    "Single Sign-On (SSO) is required for this workspace. Local password recovery is disabled."
+                )
+            );
+        }
+        authorizedAdmins = hybridAuthorizedAdmins;
+
         var workspaces = authorizedAdmins
             .Select(admin => new WorkspaceChoiceDto(
                 TenantId: admin.TenantId.HasValue
@@ -221,6 +258,7 @@ public sealed class AdminVerifyResetOtpCommandHandler
                 authorizedAdmins.Select(a => a.TenantId)
             ),
             SourceCredentialId = sourceCredentialId,
+            TargetAdminId = targetAdminId,
             ExpiresAt = now.AddMinutes(grantTtlMinutes),
         };
 

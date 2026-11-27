@@ -51,7 +51,9 @@ public sealed record UpdateTenantSettingsCommand(
     Identity.Domain.Enums.VenueOperatorScopeMode? VenueOperatorScopeMode = null,
     bool? PasswordRequireLowercase = null,
     int? PasswordHistoryCount = null,
-    bool? CheckBreachedPasswords = null
+    bool? CheckBreachedPasswords = null,
+    Identity.Domain.Enums.TenantAuthenticationMode? AuthenticationMode = null,
+    bool? AllowOwnerBreakGlassLocalLogin = null
 ) : ICommand, IInvalidatesCache, IIdempotentCommand, ISovereignSudoProtectedCommand
 {
     /// <inheritdoc />
@@ -76,7 +78,9 @@ public sealed record UpdateTenantSettingsCommand(
         || AuditRetentionDays.HasValue
         || AuditEnabled.HasValue
         || !string.IsNullOrWhiteSpace(IdentityProviderMode)
-        || VenueOperatorScopeMode.HasValue;
+        || VenueOperatorScopeMode.HasValue
+        || AuthenticationMode.HasValue
+        || AllowOwnerBreakGlassLocalLogin.HasValue;
     /// <summary>Gets or sets the idempotency key for deduplicating duplicate requests.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

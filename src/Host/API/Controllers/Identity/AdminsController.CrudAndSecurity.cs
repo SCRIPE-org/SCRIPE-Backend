@@ -33,7 +33,6 @@ public sealed partial class AdminsController
 
         var command = new CreateAdminCommand(
             request.Username,
-            request.Password,
             request.FirstName,
             request.LastName,
             request.PhoneNumber,
@@ -41,9 +40,7 @@ public sealed partial class AdminsController
             request.Notes,
             request.RoleIds,
             request.UserGroupIds,
-            tenantId,
-            request.SendSetupEmail,
-            request.MustChangePassword
+            tenantId
         );
 
         var result = await _mediator.Send(command);
@@ -71,7 +68,6 @@ public sealed partial class AdminsController
 
         var command = new CreateAdminCommand(
             request.Username,
-            request.Password,
             request.FirstName,
             request.LastName,
             request.PhoneNumber,
@@ -79,9 +75,7 @@ public sealed partial class AdminsController
             request.Notes,
             request.RoleIds,
             request.UserGroupIds,
-            currentTenantId,
-            request.SendSetupEmail,
-            request.MustChangePassword
+            currentTenantId
         );
 
         var result = await _mediator.Send(command);
@@ -188,40 +182,45 @@ public sealed partial class AdminsController
     }
 
     /// <summary>
-    /// Reset admin's password (by super admin)
+    /// Send a single-use password reset email link to an active administrator and revoke their active sessions.
     /// </summary>
     [HttpPost("{id}/reset-password")]
     [PermissionRequired("admins.reset_password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> ResetPassword(
         string id,
-        [FromBody] ResetPasswordRequest request
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
+        ResetPasswordRequest? request = null
     )
     {
-        var command = new ResetAdminPasswordCommand(id, request.NewPassword);
+        var command = new ResetAdminPasswordCommand(id, request?.Reason);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Manually complete account setup for an email-invited admin who hasn't activated yet
-    /// (by super admin) — sets the password directly and chooses whether the admin must
-    /// change it on next login, as an alternative to resending the setup email.
+    /// Reset an administrator's MFA factors (TOTP and optionally passkeys), require re-enrollment on next login, and revoke active sessions.
     /// </summary>
-    [HttpPost("{id}/manual-setup")]
-    [PermissionRequired("admins.reset_password")]
+    [HttpPost("{id}/reset-mfa")]
+    [PermissionRequired("admins.update")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> ManualSetup(string id, [FromBody] ManualSetupRequest request)
+    public async Task<IActionResult> ResetMfa(
+        string id,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
+        ResetAdminMfaRequest? request = null
+    )
     {
-        var command = new ManualSetupAdminCommand(
+        var command = new ResetAdminMfaCommand(
             id,
-            request.NewPassword,
-            request.ConfirmPassword,
-            request.MustChangePassword
+            request?.Reason,
+            request?.RevokePasskeys ?? false
         );
         var result = await _mediator.Send(command);
 
