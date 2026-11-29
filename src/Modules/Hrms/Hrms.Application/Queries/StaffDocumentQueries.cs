@@ -1,0 +1,77 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Hrms.Application.Abstractions;
+using Hrms.Application.DTOs;
+using Hrms.Domain.Entities;
+using Hrms.Domain.Interfaces;
+
+namespace Hrms.Application.Queries;
+
+public sealed record GetStaffDocumentsByStaffMemberQuery(string StaffMemberId) : IQuery<Result<IReadOnlyList<StaffDocumentResponse>>>;
+
+public sealed class GetStaffDocumentsByStaffMemberQueryHandler : IRequestHandler<GetStaffDocumentsByStaffMemberQuery, Result<IReadOnlyList<StaffDocumentResponse>>>
+{
+    private readonly IStaffMemberRepository _staffRepository;
+    private readonly IStaffDocumentRepository _documentRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
+    private readonly ICurrentUser _currentUser;
+
+    public GetStaffDocumentsByStaffMemberQueryHandler(
+        IStaffMemberRepository staffRepository,
+        IStaffDocumentRepository documentRepository,
+        IIdEncryptionService idEncryption,
+        IMapper mapper,
+        ICurrentUser currentUser)
+    {
+        _staffRepository = staffRepository;
+        _documentRepository = documentRepository;
+        _idEncryption = idEncryption;
+        _mapper = mapper;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<IReadOnlyList<StaffDocumentResponse>>> Handle(GetStaffDocumentsByStaffMemberQuery request, CancellationToken ct)
+    {
+        var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
+        if (!staffId.HasValue || staffId == Guid.Empty)
+        {
+            return Error.Validation("InvalidId", "Invalid staff member ID.");
+        }
+
+        var staff = await _staffRepository.GetByIdAsync(staffId.Value, ct);
+        if (staff is null)
+        {
+            return Error.NotFound("StaffNotFound", "Staff member not found.");
+        }
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (staff.TenantId != _currentUser.TenantId)
+                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+        else if (!_currentUser.IsSuperAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        var docs = await _documentRepository.GetByStaffMemberIdAsync(staff.Id, ct);
+        var canViewConfidential = _currentUser.IsSuperAdmin ||
+                                  _currentUser.HasPermission("employee-documents.view-confidential") ||
+                                  _currentUser.HasPermission("personal-records.view-sensitive");
+
+        var dtos = docs.Select(d =>
+        {
+            var dto = _mapper.Map<StaffDocumentResponse>(d);
+            return d.IsConfidential && !canViewConfidential
+                ? dto with { DocumentMediaId = "[Protected]" }
+                : dto;
+        }).ToList();
+
+        IReadOnlyList<StaffDocumentResponse> result = dtos;
+        return Result.Success(result);
+    }
+}

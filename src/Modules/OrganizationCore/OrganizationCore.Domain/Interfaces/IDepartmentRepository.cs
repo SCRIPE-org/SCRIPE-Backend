@@ -9,13 +9,42 @@ namespace OrganizationCore.Domain.Interfaces;
 public interface IDepartmentRepository : IRepository<Department, Guid>
 {
     /// <summary>
-    /// Get paginated list of departments with optional search
+    /// Get paginated list of departments with optional search, branch filter, and status filter
     /// </summary>
     Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        Guid? branchId = null,
+        bool? isActive = null,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Get a non-deleted department by ID with Branch and ParentDepartment navigation properties loaded (read-only).
+    /// </summary>
+    Task<Department?> GetDetailedByIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks whether any department in the tenant already uses the normalized code (including soft-deleted rows
+    /// to prevent database unique index collisions).
+    /// </summary>
+    Task<bool> ExistsByCodeAsync(
+        Guid tenantId,
+        string normalizedCode,
+        Guid? excludeDepartmentId = null,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks whether any non-deleted department in the same branch uses the given English or Arabic name
+    /// (case-insensitive).
+    /// </summary>
+    Task<bool> ExistsByNameInBranchAsync(
+        Guid tenantId,
+        Guid branchId,
+        string nameEn,
+        string nameAr,
+        Guid? excludeDepartmentId = null,
+        CancellationToken ct = default);
 
     /// <summary>
     /// Walks ParentDepartmentId links from <paramref name="startId"/> to the root, returning

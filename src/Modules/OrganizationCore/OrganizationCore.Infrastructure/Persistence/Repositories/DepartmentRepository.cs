@@ -17,10 +17,12 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
     : base(context) { }
 
     public async Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? search = null,
+        Guid? branchId = null,
+        bool? isActive = null,
+        CancellationToken ct = default)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
@@ -28,9 +30,22 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
 
-        var query = AsNoTracking().Where(new NotDeletedSpec<Department>());
+        var query = AsNoTracking()
+            .Include(d => d.BranchNavigation)
+            .Include(d => d.ParentDepartmentNavigation)
+            .Where(new NotDeletedSpec<Department>());
 
-        if (!string.IsNullOrEmpty(search))
+        if (branchId.HasValue)
+        {
+            query = query.Where(d => d.BranchId == branchId.Value);
+        }
+
+        if (isActive.HasValue)
+        {
+            query = query.Where(d => d.IsActive == isActive.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
         {
             query = query.Where(new DepartmentSearchSpec(search));
         }
@@ -38,12 +53,60 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-        .OrderByDescending(e => e.CreatedAt)
-        .Skip((page - 1) * pageSize)
-        .Take(pageSize)
-        .ToListAsync(ct);
+            .OrderByDescending(e => e.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    public async Task<Department?> GetDetailedByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        return await AsNoTracking()
+            .Include(d => d.BranchNavigation)
+            .Include(d => d.ParentDepartmentNavigation)
+            .Where(e => !e.IsDeleted)
+            .FirstOrDefaultAsync(e => e.Id == id, ct);
+    }
+
+    public async Task<bool> ExistsByCodeAsync(
+        Guid tenantId,
+        string normalizedCode,
+        Guid? excludeDepartmentId = null,
+        CancellationToken ct = default)
+    {
+        var codeUpper = normalizedCode.Trim().ToUpperInvariant();
+        return await Context.Set<Department>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .AnyAsync(
+                d => d.TenantId == tenantId
+                     && d.Code.ToUpper() == codeUpper
+                     && (!excludeDepartmentId.HasValue || d.Id != excludeDepartmentId.Value),
+                ct);
+    }
+
+    public async Task<bool> ExistsByNameInBranchAsync(
+        Guid tenantId,
+        Guid branchId,
+        string nameEn,
+        string nameAr,
+        Guid? excludeDepartmentId = null,
+        CancellationToken ct = default)
+    {
+        var normalizedEn = nameEn.Trim().ToLowerInvariant();
+        var normalizedAr = nameAr.Trim().ToLowerInvariant();
+
+        return await Context.Set<Department>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(d => d.TenantId == tenantId && d.BranchId == branchId && !d.IsDeleted)
+            .Where(d => !excludeDepartmentId.HasValue || d.Id != excludeDepartmentId.Value)
+            .AnyAsync(
+                d => (normalizedEn.Length > 0 && (d.NameEn.ToLower() == normalizedEn || d.Name.ToLower() == normalizedEn))
+                     || (normalizedAr.Length > 0 && (d.NameAr.ToLower() == normalizedAr || d.Name.ToLower() == normalizedAr)),
+                ct);
     }
 
     public async Task<IReadOnlyList<Guid>> GetAncestorIdsAsync(Guid startId, CancellationToken ct = default)

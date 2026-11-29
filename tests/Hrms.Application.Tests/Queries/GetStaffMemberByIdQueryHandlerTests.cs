@@ -19,11 +19,13 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
+    private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
+    private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
     private readonly GetStaffMemberByIdQueryHandler _handler;
 
     public GetStaffMemberByIdQueryHandlerTests()
     {
-        _handler = new GetStaffMemberByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _handler = new GetStaffMemberByIdQueryHandler(_repository, _idEncryption, _mapper, _l, _branchReader, _departmentReader);
     }
 
     [Fact]
@@ -31,21 +33,23 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        var existing = new Entity { Id = id, FirstName = "Layla", LastName = "Haddad" };
-        var response = new StaffMemberResponse(
-            "enc-id",
-            "usr_123",
-            "Layla",
-            "Haddad",
-            "layla.haddad@academy.eg",
-            "Head Coach",
-            true,
-            DateTime.UtcNow,
-            null);
+        var tenantId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Layla",
+            LastName = "Haddad",
+            EmployeeCode = "EMP-000001",
+            Email = "layla.haddad@academy.eg",
+            JobTitle = "Head Coach",
+            HireDate = DateTime.UtcNow.Date,
+            IsActive = true
+        };
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.Encrypt(id).Returns("enc-id");
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _mapper.Map<StaffMemberResponse>(existing).Returns(response);
 
         var query = new GetStaffMemberByIdQuery("enc-id");
 
@@ -54,7 +58,46 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(response);
+        result.Value.Id.Should().Be("enc-id");
+        result.Value.FirstName.Should().Be("Layla");
+        result.Value.LastName.Should().Be("Haddad");
+        result.Value.HomeBranchName.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldPopulateHomeBranchName_WhenHomeBranchExists()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Ahmed",
+            LastName = "HRMS-UAT",
+            EmployeeCode = "EMP-000006",
+            HomeBranchId = branchId,
+            IsActive = true
+        };
+
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.Encrypt(id).Returns("enc-id");
+        _idEncryption.Encrypt(branchId).Returns("enc-branch");
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(branchId, tenantId, "Gezira Main Campus", "GMC", true));
+
+        var query = new GetStaffMemberByIdQuery("enc-id");
+
+        // Act
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.HomeBranchId.Should().Be("enc-branch");
+        result.Value.HomeBranchName.Should().Be("Gezira Main Campus");
     }
 
     [Fact]
@@ -90,5 +133,49 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldPopulatePrimaryDepartmentDetails_WhenPrimaryDepartmentExists()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var deptId = Guid.NewGuid();
+        var existing = new Entity
+        {
+            Id = id,
+            TenantId = tenantId,
+            FirstName = "Ahmed",
+            LastName = "Nabil",
+            EmployeeCode = "EMP-000007",
+            HomeBranchId = branchId,
+            PrimaryDepartmentId = deptId,
+            IsActive = true
+        };
+
+        _idEncryption.TryDecrypt("enc-id").Returns(id);
+        _idEncryption.Encrypt(id).Returns("enc-id");
+        _idEncryption.Encrypt(branchId).Returns("enc-branch");
+        _idEncryption.Encrypt(deptId).Returns("enc-dept");
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
+        _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
+            .Returns(new BranchSummary(branchId, tenantId, "Gezira Main Campus", "GMC", true));
+        _departmentReader.GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
+            .Returns(new DepartmentSummary(deptId, tenantId, "Engineering", branchId, true, "ENG", "Engineering", "الهندسة"));
+
+        var query = new GetStaffMemberByIdQuery("enc-id");
+
+        // Act
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.PrimaryDepartmentId.Should().Be("enc-dept");
+        result.Value.PrimaryDepartmentName.Should().Be("Engineering");
+        result.Value.PrimaryDepartmentNameEn.Should().Be("Engineering");
+        result.Value.PrimaryDepartmentNameAr.Should().Be("الهندسة");
+        result.Value.PrimaryDepartmentCode.Should().Be("ENG");
     }
 }

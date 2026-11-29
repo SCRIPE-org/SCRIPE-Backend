@@ -48,5 +48,6 @@ internal sealed class CoreEntityTypeCatalog : IEntityTypeCatalog
         registry.Register("hrms.qualification", "Hrms", "Qualification", "المؤهل", "qualifications");
         registry.Register("hrms.certification", "Hrms", "Certification", "الشهادة", "certifications");
         registry.Register("hrms.staff-availability", "Hrms", "Staff Availability", "توفر الموظف", "staff-availabilities");
+        registry.Register("hrms.candidate", "Hrms", "Candidate", "المرشح", "candidates", hasFrontendScreen: false);
     }
 }

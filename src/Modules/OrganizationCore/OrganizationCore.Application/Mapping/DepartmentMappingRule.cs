@@ -37,21 +37,59 @@ public sealed class DepartmentMappingRule : IDeclaredObjectMappingRule
 
         if (destinationType == typeof(DepartmentListResponse))
         {
+            var displayName = !string.IsNullOrWhiteSpace(entity.Name)
+                ? entity.Name
+                : entity.NameEn;
+            var nameEn = !string.IsNullOrWhiteSpace(entity.NameEn)
+                ? entity.NameEn
+                : displayName;
+            var nameAr = !string.IsNullOrWhiteSpace(entity.NameAr)
+                ? entity.NameAr
+                : nameEn;
+
             return new DepartmentListResponse(
                 _ids.Encrypt(entity.Id),
-                entity.Name
+                displayName,
+                entity.Code,
+                nameEn,
+                nameAr,
+                _ids.Encrypt(entity.BranchId),
+                entity.BranchNavigation?.Name,
+                entity.ParentDepartmentId.HasValue ? _ids.Encrypt(entity.ParentDepartmentId.Value) : null,
+                entity.ParentDepartmentNavigation?.Name,
+                entity.IsActive,
+                entity.Description,
+                entity.CreatedAt,
+                entity.ModifiedAt
             );
         }
 
         if (destinationType == typeof(DepartmentResponse))
         {
+            var displayName = !string.IsNullOrWhiteSpace(entity.Name)
+                ? entity.Name
+                : entity.NameEn;
+            var nameEn = !string.IsNullOrWhiteSpace(entity.NameEn)
+                ? entity.NameEn
+                : displayName;
+            var nameAr = !string.IsNullOrWhiteSpace(entity.NameAr)
+                ? entity.NameAr
+                : nameEn;
+
             return new DepartmentResponse(
                 _ids.Encrypt(entity.Id),
-                entity.Name,
+                displayName,
                 _ids.Encrypt(entity.BranchId),
                 entity.ParentDepartmentId.HasValue ? _ids.Encrypt(entity.ParentDepartmentId.Value) : null,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                entity.Code,
+                nameEn,
+                nameAr,
+                entity.BranchNavigation?.Name,
+                entity.ParentDepartmentNavigation?.Name,
+                entity.IsActive,
+                entity.Description);
         }
 
         throw new InvalidOperationException(

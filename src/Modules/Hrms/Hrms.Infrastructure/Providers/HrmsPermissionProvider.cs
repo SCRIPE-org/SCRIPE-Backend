@@ -29,6 +29,12 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
         var permissions = new List<PermissionDefinition>();
         permissions.AddRange(GetStaffCorePermissions());
         permissions.AddRange(GetCompetencyAndAvailabilityPermissions());
+        permissions.AddRange(GetCompensationAndOverviewPermissions());
+        permissions.AddRange(GetOrganizationAndJobPermissions());
+        permissions.AddRange(GetContractAndDocumentPermissions());
+        permissions.AddRange(GetScheduleAndAttendancePermissions());
+        permissions.AddRange(GetLeaveAndHolidayPermissions());
+        permissions.AddRange(GetRecruitmentPermissions());
         return permissions.AsReadOnly();
     }
 
@@ -161,6 +167,117 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 DescriptionAr: "حذف سجلات تكليفات الموظفين (حذف مؤقت).",
                 NameEn: "Delete Staff Assignments",
                 NameAr: "حذف تكليفات الموظفين",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+        };
+    private static IEnumerable<PermissionDefinition> GetCompensationAndOverviewPermissions() =>
+        new List<PermissionDefinition>
+        {
+            // ── Compensation Baseline ──
+            new(
+                Resource: "compensation",
+                Action: "view",
+                DescriptionEn: "View employee base compensation and salary history.",
+                DescriptionAr: "عرض الأجور الأساسية وتاريخ الرواتب للموظفين.",
+                NameEn: "View Compensation",
+                NameAr: "عرض الأجور والتعويضات",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+            new(
+                Resource: "compensation",
+                Action: "manage",
+                DescriptionEn: "Register, update, and manage employee base compensation.",
+                DescriptionAr: "تسجيل وتعديل وإدارة الأجور الأساسية للموظفين.",
+                NameEn: "Manage Compensation",
+                NameAr: "إدارة الأجور والتعويضات",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+
+            // ── Compensation Components ──
+            new(
+                Resource: "compensation-components",
+                Action: "view",
+                DescriptionEn: "View allowances, bonuses, commissions, and recorded deductions.",
+                DescriptionAr: "عرض البدلات والمكافآت والعمولات والاستقطاعات المسجلة.",
+                NameEn: "View Compensation Components",
+                NameAr: "عرض بنود ومكونات الأجور",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+            new(
+                Resource: "compensation-components",
+                Action: "manage",
+                DescriptionEn: "Create, update, and cancel employee compensation components.",
+                DescriptionAr: "إنشاء وتعديل وإلغاء بنود ومكونات الأجور للموظفين.",
+                NameEn: "Manage Compensation Components",
+                NameAr: "إدارة بنود ومكونات الأجور",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+
+            // ── HR Overview & Reports ──
+            new(
+                Resource: "hrms-overview",
+                Action: "view",
+                DescriptionEn: "View HR overview executive dashboard and attention items.",
+                DescriptionAr: "عرض لوحة القيادة التنفيذية للموارد البشرية وبنود المتابعة.",
+                NameEn: "View HR Overview",
+                NameAr: "عرض لوحة الموارد البشرية",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+            new(
+                Resource: "hrms-reports",
+                Action: "view",
+                DescriptionEn: "View and export operational HR reports.",
+                DescriptionAr: "عرض وتصدير تقارير الموارد البشرية التشغيلية.",
+                NameEn: "View HR Reports",
+                NameAr: "عرض تقارير الموارد البشرية",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+
+            // ── Payroll & Gross Earnings ──
+            new(
+                Resource: "payroll",
+                Action: "view",
+                DescriptionEn: "View payroll periods, runs, and calculation summaries.",
+                DescriptionAr: "عرض فترات ومسيرات الرواتب وملخصات الحسابات.",
+                NameEn: "View Payroll",
+                NameAr: "عرض الرواتب",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+            new(
+                Resource: "payroll",
+                Action: "calculate",
+                DescriptionEn: "Create payroll periods, generate draft runs, and recalculate earnings.",
+                DescriptionAr: "إنشاء فترات الرواتب وتوليد المسيرات المبدئية وإعادة احتساب الأجور.",
+                NameEn: "Calculate Payroll",
+                NameAr: "احتساب الرواتب",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+            new(
+                Resource: "payroll",
+                Action: "view-sensitive",
+                DescriptionEn: "View unredacted employee compensation, gross earnings, and line item amounts.",
+                DescriptionAr: "عرض الأجور وإجمالي المستحقات وقيم البنود التفصيلية للموظفين دون حجب.",
+                NameEn: "View Sensitive Payroll",
+                NameAr: "عرض تفاصيل الرواتب الحساسة",
+                Category: "HRMS Management",
+                RequiredModule: "Hrms"
+            ),
+            new(
+                Resource: "payroll",
+                Action: "approve",
+                DescriptionEn: "Approve and finalize immutable payroll runs and payslips.",
+                DescriptionAr: "اعتماد وتثبيت مسيرات الرواتب النهائية وقسائم الرواتب.",
+                NameEn: "Approve Payroll",
+                NameAr: "اعتماد الرواتب",
                 Category: "HRMS Management",
                 RequiredModule: "Hrms"
             ),

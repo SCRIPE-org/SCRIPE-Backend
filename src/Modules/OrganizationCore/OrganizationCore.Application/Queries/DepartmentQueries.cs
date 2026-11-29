@@ -10,9 +10,11 @@ namespace OrganizationCore.Application.Queries;
 /// Get departments with pagination
 /// </summary>
 public sealed record GetDepartmentsQuery(
-int Page = 1,
-int PageSize = 20,
-string? Search = null
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    string? BranchId = null,
+    bool? IsActive = null
 ) : IQuery<Result<PagedResult<DepartmentListResponse>>>;
 
 /// <summary>

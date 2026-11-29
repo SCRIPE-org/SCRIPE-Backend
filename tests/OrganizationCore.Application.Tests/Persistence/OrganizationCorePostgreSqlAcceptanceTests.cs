@@ -606,7 +606,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
+            Code = "DEPT-SEARCH-ACC",
             Name = "Search Acceptance Department",
+            NameEn = "Search Acceptance Department",
+            NameAr = "قسم القبول للبحث",
             BranchId = authorized.Id,
             BranchNavigation = authorized,
         };
@@ -623,7 +626,10 @@ public sealed class OrganizationCorePostgreSqlAcceptanceTests
         {
             Id = Guid.NewGuid(),
             TenantId = childTenantId,
+            Code = "DEPT-CHILD-ACC",
             Name = "Child Hierarchy Acceptance Department",
+            NameEn = "Child Hierarchy Acceptance Department",
+            NameAr = "القسم الفرعي للقبول",
             BranchId = childTenantBranch.Id,
             BranchNavigation = childTenantBranch,
         };

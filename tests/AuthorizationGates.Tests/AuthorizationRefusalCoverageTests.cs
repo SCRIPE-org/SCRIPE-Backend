@@ -699,6 +699,15 @@ public sealed class AuthorizationRefusalCoverageTests
 
         [typeof(PartyKernel.Application.Queries.GetPartiesQueryHandler)] =
             "HasPermission decides whether people, organizations, contact points, and roles sub-entities are projected.",
+
+        [typeof(Hrms.Application.Queries.GetExpiringContractsQueryHandler)] =
+            "IsSuperAdmin/HasPermission decides only whether contract BaseSalary is included or nulled on tenant-scoped expiring contracts.",
+
+        [typeof(Hrms.Application.Queries.Overview.GetHrmsOverviewQueryHandler)] =
+            "HasPermission decides only whether compensation summary figures are returned or redacted in the tenant-scoped HRMS overview.",
+
+        [typeof(Hrms.Application.Queries.Payroll.GetPayrollRunsQueryHandler)] =
+            "HasPermission decides only whether gross/net totals are returned or redacted in the tenant-scoped payroll run list.",
     };
 
     [Fact]

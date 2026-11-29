@@ -10,5 +10,7 @@ string EmploymentType,
 DateTime StartDate,
 DateTime? EndDate,
 DateTime CreatedAt,
-DateTime? ModifiedAt
+DateTime? ModifiedAt,
+string? StaffMemberCode = null,
+string? StaffMemberName = null
 );

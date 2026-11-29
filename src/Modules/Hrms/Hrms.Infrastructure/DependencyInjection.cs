@@ -62,6 +62,29 @@ public static class DependencyInjection
         services.AddScoped<IQualificationRepository, QualificationRepository>();
         services.AddScoped<ICertificationRepository, CertificationRepository>();
         services.AddScoped<IStaffAvailabilityRepository, StaffAvailabilityRepository>();
+        services.AddScoped<IJobDefinitionRepository, JobDefinitionRepository>();
+        services.AddScoped<IJobGradeRepository, JobGradeRepository>();
+        services.AddScoped<IEmploymentLifecycleChangeRepository, EmploymentLifecycleChangeRepository>();
+        services.AddScoped<IEmploymentContractRepository, EmploymentContractRepository>();
+        services.AddScoped<IStaffPersonalRecordRepository, StaffPersonalRecordRepository>();
+        services.AddScoped<IStaffDocumentRepository, StaffDocumentRepository>();
+        services.AddScoped<IWorkScheduleRepository, WorkScheduleRepository>();
+        services.AddScoped<IShiftTemplateRepository, ShiftTemplateRepository>();
+        services.AddScoped<IStaffScheduleAssignmentRepository, StaffScheduleAssignmentRepository>();
+        services.AddScoped<IStaffShiftAssignmentRepository, StaffShiftAssignmentRepository>();
+        services.AddScoped<IAttendanceRecordRepository, AttendanceRecordRepository>();
+        services.AddScoped<IAttendanceRecordCorrectionRepository, AttendanceRecordCorrectionRepository>();
+        services.AddScoped<ILeaveTypeRepository, LeaveTypeRepository>();
+        services.AddScoped<IPublicHolidayRepository, PublicHolidayRepository>();
+        services.AddScoped<ILeaveBalanceRepository, LeaveBalanceRepository>();
+        services.AddScoped<ILeaveBalanceMovementRepository, LeaveBalanceMovementRepository>();
+        services.AddScoped<ILeaveRequestRepository, LeaveRequestRepository>();
+        services.AddScoped<ICompensationRecordRepository, CompensationRecordRepository>();
+        services.AddScoped<ICompensationComponentRepository, CompensationComponentRepository>();
+        services.AddScoped<IHrmsOverviewRepository, HrmsOverviewRepository>();
+        services.AddScoped<IPayrollPeriodRepository, PayrollPeriodRepository>();
+        services.AddScoped<IPayrollRunRepository, PayrollRunRepository>();
+        services.AddScoped<ICandidateRepository, CandidateRepository>();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<HrmsSoftDeleteCleanupJob>();

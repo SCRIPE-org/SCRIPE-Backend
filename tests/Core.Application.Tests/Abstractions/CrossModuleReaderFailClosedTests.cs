@@ -28,6 +28,18 @@ public sealed class CrossModuleReaderFailClosedTests
     }
 
     [Fact]
+    public void IBranchReader_HasExactlyOneImplementationAndItIsNotANoOp()
+    {
+        AssertExactlyOneRealImplementation<IBranchReader>(typeof(OrganizationCore.Infrastructure.CrossModule.BranchReader));
+    }
+
+    [Fact]
+    public void IDepartmentReader_HasExactlyOneImplementationAndItIsNotANoOp()
+    {
+        AssertExactlyOneRealImplementation<IDepartmentReader>(typeof(OrganizationCore.Infrastructure.CrossModule.DepartmentReader));
+    }
+
+    [Fact]
     public void IPartyReader_HasExactlyOneImplementationAndItIsNotANoOp()
     {
         AssertExactlyOneRealImplementation<IPartyReader>(typeof(PartyKernel.Infrastructure.CrossModule.PartyReader));

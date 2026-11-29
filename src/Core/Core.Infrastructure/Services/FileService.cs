@@ -113,6 +113,13 @@ public sealed class FileService : IFileService
                 AllowedExtensions = ["pdf", "doc", "docx", "xls", "xlsx", "png", "jpg", "jpeg"],
                 MaxFileSizeMb = 10,
             },
+            ["hrms-candidate-doc"] = new FileSettings
+            {
+                StoragePath = "FileHost/hrms-candidate-docs",
+                RequestPath = "/api/files/hrms-candidate-docs",
+                AllowedExtensions = ["pdf", "doc", "docx", "png", "jpg", "jpeg", "txt"],
+                MaxFileSizeMb = 10,
+            },
         };
     }
 

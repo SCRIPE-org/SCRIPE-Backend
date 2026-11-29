@@ -28,8 +28,11 @@ public sealed class StaffMemberSearchSpec : Specification<StaffMember>
     }
 
     public override Expression<Func<StaffMember, bool>> ToExpression() =>
-        e => e.FirstName.ToLower().Contains(_search)
+        e => (e.FullName != null && e.FullName.ToLower().Contains(_search))
+          || e.FirstName.ToLower().Contains(_search)
           || e.LastName.ToLower().Contains(_search)
+          || ((e.FirstName + " " + e.LastName).ToLower().Contains(_search))
+          || (!string.IsNullOrEmpty(e.EmployeeCode) && e.EmployeeCode.ToLower().Contains(_search))
           || (e.Email != null && (e.Email.ToLower().Contains(_search)
               || (_emailAlias1 != null && e.Email.ToLower() == _emailAlias1)
               || (_emailAlias2 != null && e.Email.ToLower() == _emailAlias2)));

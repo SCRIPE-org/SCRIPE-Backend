@@ -40,12 +40,14 @@ public class DepartmentsController : ControllerBase
           [FromQuery] int page = 1,
           [FromQuery] int pageSize = 20,
           [FromQuery] string? search = null,
+          [FromQuery] string? branchId = null,
+          [FromQuery] bool? isActive = null,
           CancellationToken ct = default)
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetDepartmentsQuery(page, pageSize, search);
+        var query = new GetDepartmentsQuery(page, pageSize, search, branchId, isActive);
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -73,10 +75,19 @@ public class DepartmentsController : ControllerBase
           [FromBody] CreateDepartmentRequest request,
           CancellationToken ct = default)
     {
+        var effectiveName = !string.IsNullOrWhiteSpace(request.Name)
+            ? request.Name
+            : (request.NameEn ?? string.Empty);
+
         var command = new CreateDepartmentCommand(
-        request.Name,
-        request.BranchId,
-        request.ParentDepartmentId
+            effectiveName,
+            request.BranchId,
+            request.ParentDepartmentId,
+            request.Code,
+            request.NameEn,
+            request.NameAr,
+            request.Description,
+            request.IsActive
         );
         var result = await _mediator.Send(command, ct);
 
@@ -98,12 +109,24 @@ public class DepartmentsController : ControllerBase
           [FromBody] UpdateDepartmentRequest request,
           CancellationToken ct = default)
     {
+        var effectiveName = !string.IsNullOrWhiteSpace(request.Name)
+            ? request.Name
+            : (request.NameEn ?? string.Empty);
+
         var command = new UpdateDepartmentCommand(
-        id,
-        request.Name,
-        request.BranchId,
-        request.ParentDepartmentId
-        );
+            id,
+            effectiveName,
+            request.BranchId,
+            request.ParentDepartmentId,
+            request.Code,
+            request.NameEn,
+            request.NameAr,
+            request.Description,
+            request.IsActive
+        )
+        {
+            RowVersion = request.RowVersion
+        };
         var result = await _mediator.Send(command, ct);
 
         if (!result.IsSuccess)
@@ -112,6 +135,22 @@ public class DepartmentsController : ControllerBase
         }
 
         return NoContent();
+    }
+
+    /// <summary>
+    /// Activate or deactivate a department
+    /// </summary>
+    [HttpPatch("{id}/status")]
+    [PermissionRequired("departments.update")]
+    public async Task<IActionResult> UpdateStatus(
+          string id,
+          [FromBody] UpdateDepartmentStatusRequest request,
+          CancellationToken ct = default)
+    {
+        var command = new SetDepartmentStatusCommand(id, request.IsActive);
+        var result = await _mediator.Send(command, ct);
+
+        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
     /// <summary>

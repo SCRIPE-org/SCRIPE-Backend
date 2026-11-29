@@ -1,0 +1,108 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Core.Domain.Abstractions;
+using Hrms.Application.Abstractions;
+using Hrms.Domain.Entities;
+using Hrms.Domain.Interfaces;
+
+namespace Hrms.Application.Commands;
+
+public sealed class ChangeEmployeeManagerCommandHandler : IRequestHandler<ChangeEmployeeManagerCommand, Result>
+{
+    private readonly IStaffMemberRepository _repository;
+    private readonly IEmploymentLifecycleChangeRepository _lifecycleRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IHrmsUnitOfWork _unitOfWork;
+    private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
+
+    public ChangeEmployeeManagerCommandHandler(
+        IStaffMemberRepository repository,
+        IEmploymentLifecycleChangeRepository lifecycleRepository,
+        IIdEncryptionService idEncryption,
+        IHrmsUnitOfWork unitOfWork,
+        ILocalizer localizer,
+        ICurrentUser currentUser)
+    {
+        _repository = repository;
+        _lifecycleRepository = lifecycleRepository;
+        _idEncryption = idEncryption;
+        _unitOfWork = unitOfWork;
+        _l = localizer;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result> Handle(ChangeEmployeeManagerCommand request, CancellationToken ct)
+    {
+        var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
+        if (staffId is null || staffId == Guid.Empty)
+        {
+            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+        }
+
+        var entity = await _repository.GetByIdAsync(staffId.Value, ct);
+        if (entity is null || entity.IsDeleted)
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l["entity.notFound", new { entity = _l.Entity("staffMember") }]);
+        }
+
+        var tenantId = _currentUser.TenantId;
+        if (tenantId.HasValue && entity.TenantId.HasValue && entity.TenantId.Value != tenantId.Value)
+        {
+            return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        Guid? newManagerGuid = null;
+        if (!string.IsNullOrWhiteSpace(request.NewDirectManagerId))
+        {
+            var decMgr = _idEncryption.TryDecrypt(request.NewDirectManagerId);
+            if (decMgr is null || decMgr == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, "Invalid manager ID.");
+            }
+
+            if (decMgr.Value == entity.Id)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, "An employee cannot be their own manager.");
+            }
+
+            var createsCycle = await _repository.CheckManagerCycleAsync(entity.Id, decMgr.Value, ct);
+            if (createsCycle)
+            {
+                return Error.Validation(ErrorCodes.ValidationFailed, "Direct manager assignment creates a cyclic reporting relationship.");
+            }
+
+            var manager = await _repository.GetByIdAsync(decMgr.Value, ct);
+            if (manager == null || manager.IsDeleted || (tenantId.HasValue && manager.TenantId != tenantId.Value))
+            {
+                return Error.NotFound(ErrorCodes.NotFound, "Direct manager not found in tenant.");
+            }
+
+            newManagerGuid = decMgr.Value;
+        }
+
+        var prevManager = entity.DirectManagerId;
+        entity.DirectManagerId = newManagerGuid;
+
+        var change = new EmploymentLifecycleChange
+        {
+            TenantId = entity.TenantId,
+            StaffMemberId = entity.Id,
+            ChangeType = "ManagerChange",
+            EffectiveDate = request.EffectiveDate.Date,
+            Reason = request.Reason,
+            Notes = request.Notes,
+            PreviousDirectManagerId = prevManager,
+            NewDirectManagerId = newManagerGuid,
+            PreviousSummary = prevManager.HasValue ? $"Manager: {prevManager.Value}" : "No manager assigned",
+            NewSummary = newManagerGuid.HasValue ? $"Manager: {newManagerGuid.Value}" : "No manager assigned"
+        };
+
+        await _lifecycleRepository.AddAsync(change, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+}

@@ -17,17 +17,20 @@ public sealed class DeleteStaffMemberCommandHandler : IRequestHandler<DeleteStaf
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
 
     public DeleteStaffMemberCommandHandler(
         IStaffMemberRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result> Handle(DeleteStaffMemberCommand request, CancellationToken ct)
@@ -45,6 +48,21 @@ public sealed class DeleteStaffMemberCommandHandler : IRequestHandler<DeleteStaf
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
+        }
+
+        if (_currentUser != null)
+        {
+            if (_currentUser.TenantId.HasValue)
+            {
+                if (entity.TenantId != _currentUser.TenantId)
+                {
+                    return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+                }
+            }
+            else if (!_currentUser.IsSuperAdmin)
+            {
+                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+            }
         }
 
         // Raised BEFORE Delete and inside the same unit of work, so the

@@ -38,6 +38,34 @@ public abstract class HrmsDbContext : BaseDbContext
     public DbSet<Qualification> Qualifications => Set<Qualification>();
     public DbSet<Certification> Certifications => Set<Certification>();
     public DbSet<StaffAvailability> StaffAvailabilities => Set<StaffAvailability>();
+    public DbSet<JobDefinition> JobDefinitions => Set<JobDefinition>();
+    public DbSet<JobGrade> JobGrades => Set<JobGrade>();
+    public DbSet<EmploymentLifecycleChange> EmploymentLifecycleChanges => Set<EmploymentLifecycleChange>();
+    public DbSet<EmploymentContract> EmploymentContracts => Set<EmploymentContract>();
+    public DbSet<StaffPersonalRecord> StaffPersonalRecords => Set<StaffPersonalRecord>();
+    public DbSet<StaffDocument> StaffDocuments => Set<StaffDocument>();
+    public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
+    public DbSet<WorkScheduleDay> WorkScheduleDays => Set<WorkScheduleDay>();
+    public DbSet<ShiftTemplate> ShiftTemplates => Set<ShiftTemplate>();
+    public DbSet<StaffScheduleAssignment> StaffScheduleAssignments => Set<StaffScheduleAssignment>();
+    public DbSet<StaffShiftAssignment> StaffShiftAssignments => Set<StaffShiftAssignment>();
+    public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
+    public DbSet<AttendanceRecordCorrection> AttendanceRecordCorrections => Set<AttendanceRecordCorrection>();
+    public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+    public DbSet<PublicHoliday> PublicHolidays => Set<PublicHoliday>();
+    public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
+    public DbSet<LeaveBalanceMovement> LeaveBalanceMovements => Set<LeaveBalanceMovement>();
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+    public DbSet<CompensationRecord> CompensationRecords => Set<CompensationRecord>();
+    public DbSet<CompensationComponent> CompensationComponents => Set<CompensationComponent>();
+    public DbSet<PayrollPeriod> PayrollPeriods => Set<PayrollPeriod>();
+    public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+    public DbSet<PayrollEmployeeResult> PayrollEmployeeResults => Set<PayrollEmployeeResult>();
+    public DbSet<PayrollLineItem> PayrollLineItems => Set<PayrollLineItem>();
+    public DbSet<Candidate> Candidates => Set<Candidate>();
+    public DbSet<CandidateInterview> CandidateInterviews => Set<CandidateInterview>();
+    public DbSet<CandidateDocument> CandidateDocuments => Set<CandidateDocument>();
+    public DbSet<CandidateActivity> CandidateActivities => Set<CandidateActivity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

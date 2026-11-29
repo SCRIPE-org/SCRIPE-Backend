@@ -40,13 +40,25 @@ public sealed class StaffMemberMappingRule : IDeclaredObjectMappingRule
             return new StaffMemberListResponse(
                 _ids.Encrypt(entity.Id),
                 entity.IdentityUserId.HasValue ? _ids.Encrypt(entity.IdentityUserId.Value) : null,
+                entity.EmployeeCode,
                 entity.FirstName,
                 entity.LastName,
                 entity.Email,
+                entity.Phone,
                 entity.JobTitle,
+                entity.HireDate,
+                entity.HomeBranchId.HasValue ? _ids.Encrypt(entity.HomeBranchId.Value) : null,
+                entity.PrimaryDepartmentId.HasValue ? _ids.Encrypt(entity.PrimaryDepartmentId.Value) : null,
+                entity.JobDefinitionId.HasValue ? _ids.Encrypt(entity.JobDefinitionId.Value) : null,
+                entity.JobGradeId.HasValue ? _ids.Encrypt(entity.JobGradeId.Value) : null,
+                entity.DirectManagerId.HasValue ? _ids.Encrypt(entity.DirectManagerId.Value) : null,
+                entity.Status,
                 entity.IsActive,
                 entity.CreatedAt,
-                entity.ModifiedAt
+                entity.ModifiedAt,
+                entity.EndDate,
+                HomeBranchName: null,
+                FullName: entity.FullName
             );
         }
 
@@ -55,13 +67,34 @@ public sealed class StaffMemberMappingRule : IDeclaredObjectMappingRule
             return new StaffMemberResponse(
                 _ids.Encrypt(entity.Id),
                 entity.IdentityUserId.HasValue ? _ids.Encrypt(entity.IdentityUserId.Value) : null,
+                entity.EmployeeCode,
                 entity.FirstName,
                 entity.LastName,
                 entity.Email,
+                entity.Phone,
                 entity.JobTitle,
+                entity.HireDate,
+                entity.HomeBranchId.HasValue ? _ids.Encrypt(entity.HomeBranchId.Value) : null,
+                entity.PrimaryDepartmentId.HasValue ? _ids.Encrypt(entity.PrimaryDepartmentId.Value) : null,
+                entity.AdditionalDepartmentIds.Select(id => _ids.Encrypt(id)).ToList(),
+                entity.JobDefinitionId.HasValue ? _ids.Encrypt(entity.JobDefinitionId.Value) : null,
+                entity.JobGradeId.HasValue ? _ids.Encrypt(entity.JobGradeId.Value) : null,
+                entity.DirectManagerId.HasValue ? _ids.Encrypt(entity.DirectManagerId.Value) : null,
+                entity.Status,
                 entity.IsActive,
                 entity.CreatedAt,
-                entity.ModifiedAt);
+                entity.ModifiedAt,
+                entity.EndDate,
+
+                entity.TerminationReason,
+                entity.TerminationNotes,
+                entity.ProbationStartDate,
+                entity.ProbationEndDate,
+                entity.ProbationOutcome,
+                entity.ProbationNotes,
+                HomeBranchName: null,
+                FullName: entity.FullName,
+                RowVersion: BitConverter.GetBytes((entity.ModifiedAt ?? entity.CreatedAt).ToUniversalTime().Ticks));
         }
 
         throw new InvalidOperationException(

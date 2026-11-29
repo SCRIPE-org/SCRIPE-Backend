@@ -1,0 +1,20 @@
+using Core.Application.Common;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using AstraFlow.Mediator;
+using Hrms.Application.DTOs;
+
+namespace Hrms.Application.Queries;
+
+public sealed record GetJobDefinitionsQuery(
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    bool? IsActive = null
+) : IQuery<Result<PagedResult<JobDefinitionListResponse>>>;
+
+public sealed record GetJobDefinitionByIdQuery(string Id) : IQuery<Result<JobDefinitionResponse>>, ICacheable
+{
+    public string CacheKey => $"JobDefinitions:{Id}";
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+}

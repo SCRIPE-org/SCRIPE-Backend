@@ -18,17 +18,20 @@ public sealed class GetDepartmentByIdQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
 
     public GetDepartmentByIdQueryHandler(
         IDepartmentRepository repository,
         IIdEncryptionService idEncryption,
         IMapper mapper,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _mapper = mapper;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<DepartmentResponse>> Handle(
@@ -44,10 +47,29 @@ public sealed class GetDepartmentByIdQueryHandler
         }
         var id = decrypted.Value;
 
-        var entity = await _repository.GetByIdAsync(id, ct);
+        var entity = await _repository.GetDetailedByIdAsync(id, ct);
         if (entity == null || entity.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
+        }
+
+        if (_currentUser != null)
+        {
+            if (_currentUser.TenantId.HasValue)
+            {
+                if (entity.TenantId != _currentUser.TenantId)
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.TenantAccessDenied,
+                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                }
+            }
+            else if (!_currentUser.IsSuperAdmin)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+            }
         }
 
         return _mapper.Map<DepartmentResponse>(entity);

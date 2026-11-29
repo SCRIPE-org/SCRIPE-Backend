@@ -8,5 +8,7 @@ string Id,
 string StaffMemberId,
 string EmploymentType,
 DateTime StartDate,
-DateTime? EndDate
+DateTime? EndDate,
+string? StaffMemberCode = null,
+string? StaffMemberName = null
 );

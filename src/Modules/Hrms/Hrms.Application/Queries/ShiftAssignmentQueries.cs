@@ -1,0 +1,12 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Hrms.Application.DTOs;
+
+namespace Hrms.Application.Queries;
+
+public record GetStaffShiftAssignmentsQuery(
+    Guid StaffMemberId,
+    DateOnly StartDate,
+    DateOnly EndDate
+) : IQuery<Result<List<StaffShiftAssignmentResponse>>>;

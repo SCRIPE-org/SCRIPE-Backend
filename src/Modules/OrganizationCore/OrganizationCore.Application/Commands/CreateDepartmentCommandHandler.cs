@@ -72,6 +72,20 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("branch"));
         }
 
+        if (branch.TenantId != tenantId.Value)
+        {
+            return Error.Forbidden(
+                ErrorCodes.TenantAccessDenied,
+                _l["entity.accessDenied", new { entity = _l.Entity("branch") }]);
+        }
+
+        if (!branch.IsActive)
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Cannot assign a department to an inactive branch.");
+        }
+
         // A brand-new department can never be its own ancestor -- nothing can reference an id
         // that doesn't exist yet -- so the composition-cycle guard only applies on reparenting an
         // EXISTING department (see UpdateDepartmentCommandHandler).
@@ -91,14 +105,70 @@ public sealed class CreateDepartmentCommandHandler : IRequestHandler<CreateDepar
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("department"));
             }
+
+            if (parent.TenantId != tenantId.Value)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+            }
+
+            if (parent.BranchId != branchId.Value)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Parent department must belong to the same branch.");
+            }
+
+            if (!parent.IsActive)
+            {
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Parent department must be active.");
+            }
+        }
+
+        var nameEn = !string.IsNullOrWhiteSpace(request.NameEn)
+            ? request.NameEn.Trim()
+            : (request.Name ?? string.Empty).Trim();
+        var nameAr = !string.IsNullOrWhiteSpace(request.NameAr)
+            ? request.NameAr.Trim()
+            : nameEn;
+        var displayName = !string.IsNullOrWhiteSpace(request.Name)
+            ? request.Name.Trim()
+            : nameEn;
+
+        var entityId = Guid.NewGuid();
+        var normalizedCode = !string.IsNullOrWhiteSpace(request.Code)
+            ? request.Code.Trim().ToUpperInvariant()
+            : $"DEPT-{entityId.ToString("N")[..8].ToUpperInvariant()}";
+
+        if (await _repository.ExistsByCodeAsync(tenantId.Value, normalizedCode, null, ct))
+        {
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                $"A department with code '{normalizedCode}' already exists.");
+        }
+
+        if (await _repository.ExistsByNameInBranchAsync(tenantId.Value, branchId.Value, nameEn, nameAr, null, ct))
+        {
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                "A department with the same name already exists in this branch.");
         }
 
         var entity = new Department
         {
+            Id = entityId,
             TenantId = tenantId.Value,
-            Name = request.Name,
+            Code = normalizedCode,
+            Name = displayName,
+            NameEn = nameEn,
+            NameAr = nameAr,
+            Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
             BranchId = branchId.Value,
             ParentDepartmentId = parentDepartmentId,
+            IsActive = request.IsActive,
         };
 
         await _repository.AddAsync(entity, ct);

@@ -1,4 +1,5 @@
 using Core.Application.Common;
+using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -8,35 +9,217 @@ using Hrms.Domain.Interfaces;
 namespace Hrms.Application.Queries;
 
 /// <summary>
-/// Handler for GetStaffMembersQuery
+/// Handler for GetStaffMembersQuery (Employee Directory)
 /// </summary>
 public sealed class GetStaffMembersQueryHandler
     : IRequestHandler<GetStaffMembersQuery, Result<PagedResult<StaffMemberListResponse>>>
 {
     private readonly IStaffMemberRepository _repository;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly IMapper _mapper;
+    private readonly IBranchReader? _branchReader;
+    private readonly IDepartmentReader? _departmentReader;
+    private readonly IJobDefinitionRepository? _jobDefinitionRepository;
+    private readonly IJobGradeRepository? _jobGradeRepository;
 
     public GetStaffMembersQueryHandler(
         IStaffMemberRepository repository,
-        IMapper mapper)
+        IIdEncryptionService idEncryption,
+        IMapper mapper,
+        IBranchReader? branchReader = null,
+        IDepartmentReader? departmentReader = null,
+        IJobDefinitionRepository? jobDefinitionRepository = null,
+        IJobGradeRepository? jobGradeRepository = null)
     {
         _repository = repository;
+        _idEncryption = idEncryption;
         _mapper = mapper;
+        _branchReader = branchReader;
+        _departmentReader = departmentReader;
+        _jobDefinitionRepository = jobDefinitionRepository;
+        _jobGradeRepository = jobGradeRepository;
     }
 
     public async Task<Result<PagedResult<StaffMemberListResponse>>> Handle(
         GetStaffMembersQuery request,
         CancellationToken ct)
     {
-        var (items, totalCount) = await _repository.GetPagedAsync(
+        Guid? homeBranchGuid = null;
+        if (!string.IsNullOrWhiteSpace(request.HomeBranchId))
+        {
+            homeBranchGuid = _idEncryption.TryDecrypt(request.HomeBranchId);
+            if (!homeBranchGuid.HasValue || homeBranchGuid.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid home branch filter identifier.");
+            }
+        }
+
+        Guid? primaryDeptGuid = null;
+        if (!string.IsNullOrWhiteSpace(request.PrimaryDepartmentId))
+        {
+            primaryDeptGuid = _idEncryption.TryDecrypt(request.PrimaryDepartmentId);
+            if (!primaryDeptGuid.HasValue || primaryDeptGuid.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid primary department filter identifier.");
+            }
+        }
+
+        var (items, totalCount) = await _repository.GetScopedPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
+            homeBranchGuid,
+            primaryDeptGuid,
+            request.Status,
             request.SortBy,
             request.SortDirection,
             ct);
 
-        var dtos = _mapper.Map<List<StaffMemberListResponse>>(items);
+        var branchNames = new Dictionary<Guid, string>();
+        if (_branchReader != null)
+        {
+            var branchGuids = items
+                .Where(x => x.HomeBranchId.HasValue && x.TenantId.HasValue)
+                .Select(x => (TenantId: x.TenantId!.Value, BranchId: x.HomeBranchId!.Value))
+                .Distinct()
+                .ToList();
+
+            foreach (var (tenantId, branchId) in branchGuids)
+            {
+                var branchResult = await _branchReader.GetByIdAsync(tenantId, branchId, ct);
+                if (branchResult.IsSuccess && !string.IsNullOrWhiteSpace(branchResult.Value.Name))
+                {
+                    branchNames[branchId] = branchResult.Value.Name;
+                }
+            }
+        }
+
+        var departmentDetails = new Dictionary<Guid, DepartmentSummary>();
+        if (_departmentReader != null)
+        {
+            var deptGuids = items
+                .Where(x => x.PrimaryDepartmentId.HasValue && x.TenantId.HasValue)
+                .Select(x => (TenantId: x.TenantId!.Value, DepartmentId: x.PrimaryDepartmentId!.Value))
+                .Distinct()
+                .ToList();
+
+            foreach (var (tenantId, deptId) in deptGuids)
+            {
+                var deptResult = await _departmentReader.GetByIdAsync(tenantId, deptId, ct);
+                if (deptResult.IsSuccess && deptResult.Value != null)
+                {
+                    departmentDetails[deptId] = deptResult.Value;
+                }
+            }
+        }
+
+        var jobTitles = new Dictionary<Guid, string>();
+        if (_jobDefinitionRepository != null)
+        {
+            var jobDefIds = items
+                .Where(x => string.IsNullOrWhiteSpace(x.JobTitle) && x.JobDefinitionId.HasValue)
+                .Select(x => x.JobDefinitionId!.Value)
+                .Distinct()
+                .ToList();
+
+            foreach (var defId in jobDefIds)
+            {
+                var jobDef = await _jobDefinitionRepository.GetByIdAsync(defId, ct);
+                if (jobDef != null && !string.IsNullOrWhiteSpace(jobDef.Title))
+                {
+                    jobTitles[defId] = jobDef.Title;
+                }
+            }
+        }
+
+        var gradeLabels = new Dictionary<Guid, string>();
+        if (_jobGradeRepository != null)
+        {
+            var gradeIds = items
+                .Where(x => x.JobGradeId.HasValue)
+                .Select(x => x.JobGradeId!.Value)
+                .Distinct()
+                .ToList();
+
+            foreach (var gid in gradeIds)
+            {
+                var grade = await _jobGradeRepository.GetByIdAsync(gid, ct);
+                if (grade != null && !string.IsNullOrWhiteSpace(grade.Label))
+                {
+                    gradeLabels[gid] = grade.Label;
+                }
+            }
+        }
+
+        var managerNames = new Dictionary<Guid, string>();
+        var managerIds = items
+            .Where(x => x.DirectManagerId.HasValue)
+            .Select(x => x.DirectManagerId!.Value)
+            .Distinct()
+            .ToList();
+
+        foreach (var mid in managerIds)
+        {
+            var mgr = await _repository.GetByIdAsync(mid, ct);
+            if (mgr != null && !string.IsNullOrWhiteSpace(mgr.FullName))
+            {
+                managerNames[mid] = mgr.FullName;
+            }
+        }
+
+        var dtos = items.Select(entity => {
+            var jobTitle = entity.JobTitle;
+            if (string.IsNullOrWhiteSpace(jobTitle) && entity.JobDefinitionId.HasValue && jobTitles.TryGetValue(entity.JobDefinitionId.Value, out var jt))
+            {
+                jobTitle = jt;
+            }
+
+            var bName = entity.HomeBranchId.HasValue && branchNames.TryGetValue(entity.HomeBranchId.Value, out var bn) ? bn : null;
+            DepartmentSummary? dept = null;
+            if (entity.PrimaryDepartmentId.HasValue)
+            {
+                departmentDetails.TryGetValue(entity.PrimaryDepartmentId.Value, out dept);
+            }
+            var dName = dept != null
+                ? (!string.IsNullOrWhiteSpace(dept.NameEn) ? dept.NameEn : (!string.IsNullOrWhiteSpace(dept.Name) ? dept.Name : null))
+                : null;
+            var dCode = dept?.Code;
+            var dNameEn = dept?.NameEn;
+            var dNameAr = dept?.NameAr;
+            var gLabel = entity.JobGradeId.HasValue && gradeLabels.TryGetValue(entity.JobGradeId.Value, out var gl) ? gl : null;
+            var mName = entity.DirectManagerId.HasValue && managerNames.TryGetValue(entity.DirectManagerId.Value, out var mn) ? mn : null;
+
+            return new StaffMemberListResponse(
+                _idEncryption.Encrypt(entity.Id),
+                entity.IdentityUserId.HasValue ? _idEncryption.Encrypt(entity.IdentityUserId.Value) : null,
+                entity.EmployeeCode,
+                entity.FirstName,
+                entity.LastName,
+                entity.Email,
+                entity.Phone,
+                jobTitle,
+                entity.HireDate,
+                entity.HomeBranchId.HasValue ? _idEncryption.Encrypt(entity.HomeBranchId.Value) : null,
+                entity.PrimaryDepartmentId.HasValue ? _idEncryption.Encrypt(entity.PrimaryDepartmentId.Value) : null,
+                entity.JobDefinitionId.HasValue ? _idEncryption.Encrypt(entity.JobDefinitionId.Value) : null,
+                entity.JobGradeId.HasValue ? _idEncryption.Encrypt(entity.JobGradeId.Value) : null,
+                entity.DirectManagerId.HasValue ? _idEncryption.Encrypt(entity.DirectManagerId.Value) : null,
+                entity.Status,
+                entity.IsActive,
+                entity.CreatedAt,
+                entity.ModifiedAt,
+                entity.EndDate,
+                bName,
+                FullName: entity.FullName,
+                PrimaryDepartmentName: dName,
+                JobGradeLabel: gLabel,
+                DirectManagerName: mName,
+                PrimaryDepartmentCode: dCode,
+                PrimaryDepartmentNameEn: dNameEn,
+                PrimaryDepartmentNameAr: dNameAr
+            );
+        }).ToList();
+
         return new PagedResult<StaffMemberListResponse>(
             dtos,
             totalCount,

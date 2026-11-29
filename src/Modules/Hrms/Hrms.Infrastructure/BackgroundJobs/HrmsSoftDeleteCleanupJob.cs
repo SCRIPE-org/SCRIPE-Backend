@@ -29,11 +29,21 @@ public class HrmsSoftDeleteCleanupJob : SoftDeleteCleanupJob<HrmsDbContext>
 
     public override string JobId => "hrms-soft-delete-cleanup";
 
-    // Override these methods if you need module-specific cleanup logic:
-    //
-    // protected override Task PreCleanupAsync(DateTime cutoffDate, CancellationToken ct)
-    //     => Task.CompletedTask;
-    //
-    // protected override IReadOnlyList<Type>? GetCustomCleanupOrder()
-    //     => null; // null = use automatic FK-based topological sort
+    /// <summary>
+    /// Explicitly excludes StaffMember, EmploymentRecord, EmploymentContract, StaffPersonalRecord,
+    /// StaffDocument, and EmploymentLifecycleChange from automated 30-day hard purge.
+    /// Employee profiles, employment contracts, personal records, uploaded credentials, and career
+    /// history represent statutory, labor, and compliance records that must remain safely soft-deleted
+    /// and are never physically purged by automated retention background sweeps.
+    /// </summary>
+    protected override List<Type>? GetCustomCleanupOrder()
+    {
+        return [
+            typeof(Domain.Entities.StaffAvailability),
+            typeof(Domain.Entities.StaffCompetency),
+            typeof(Domain.Entities.Qualification),
+            typeof(Domain.Entities.Certification),
+            typeof(Domain.Entities.StaffAssignment)
+        ];
+    }
 }

@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Hrms.Domain.Entities;
@@ -28,14 +28,120 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     /// LinkedUserId under F-18b for the identical pattern).
     /// </summary>
     public Guid? IdentityUserId { get; set; }
+    /// <summary>
+    /// Exact full legal name as entered by user, preserving multi-part Arabic/patronymic names without lossy splits.
+    /// </summary>
     [AuditRedacted]
-    public string FirstName { get; set; } = null!;
+    public string? FullName { get; set; }
     [AuditRedacted]
-    public string LastName { get; set; } = null!;
+    public string FirstName { get; set; } = string.Empty;
+    [AuditRedacted]
+    public string LastName { get; set; } = string.Empty;
     [AuditRedacted]
     public string? Email { get; set; }
+    [AuditRedacted]
+    public string? Phone { get; set; }
     public string? JobTitle { get; set; }
-    public new bool IsActive { get; set; }
+    public new bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// Effective display name: returns FullName if populated, otherwise concatenates FirstName and LastName.
+    /// </summary>
+    public string DisplayName => !string.IsNullOrWhiteSpace(FullName) ? FullName.Trim() : $"{FirstName} {LastName}".Trim();
+
+    /// <summary>
+    /// Human-readable, stable, sequential per-tenant employee code (default: EMP-000001).
+    /// Immutable once assigned; unique per tenant.
+    /// </summary>
+    public string EmployeeCode { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Date of hiring / joining the organization.
+    /// </summary>
+    public DateTime HireDate { get; set; } = DateTime.UtcNow.Date;
+
+    /// <summary>
+    /// Logical reference to the home branch (OrganizationCore.Branch.Id).
+    /// Required for active operational employees.
+    /// </summary>
+    public Guid? HomeBranchId { get; set; }
+
+    /// <summary>
+    /// Logical reference to the primary department (OrganizationCore.Department.Id).
+    /// Must belong to HomeBranchId.
+    /// </summary>
+    public Guid? PrimaryDepartmentId { get; set; }
+
+    /// <summary>
+    /// Optional additional department assignments (OrganizationCore.Department.Id),
+    /// all belonging to the same HomeBranchId.
+    /// </summary>
+    public List<Guid> AdditionalDepartmentIds { get; set; } = [];
+
+    /// <summary>
+    /// Reference to the tenant-wide Job Definition / position.
+    /// </summary>
+    public Guid? JobDefinitionId { get; set; }
+
+    /// <summary>
+    /// Optional reference to the tenant-wide Job Grade.
+    /// </summary>
+    public Guid? JobGradeId { get; set; }
+
+    /// <summary>
+    /// Direct manager (references another StaffMember in the same tenant).
+    /// </summary>
+    public Guid? DirectManagerId { get; set; }
+
+    /// <summary>
+    /// Optional employment end / termination date. Null while employment is active.
+    /// </summary>
+    public DateTime? EndDate { get; set; }
+
+    /// <summary>
+    /// Structured reason for termination (e.g. Resignation, EndOfContract, MutualAgreement, Retirement, Termination, Other).
+    /// </summary>
+    public string? TerminationReason { get; set; }
+
+    /// <summary>
+    /// Optional notes or comments regarding employment termination.
+    /// </summary>
+    public string? TerminationNotes { get; set; }
+
+    /// <summary>
+    /// Optional probation period start date.
+    /// </summary>
+    public DateTime? ProbationStartDate { get; set; }
+
+    /// <summary>
+    /// Optional probation period end date.
+    /// </summary>
+    public DateTime? ProbationEndDate { get; set; }
+
+    /// <summary>
+    /// Structured probation outcome (e.g. Pending, Passed, Extended, Failed).
+    /// </summary>
+    public string? ProbationOutcome { get; set; }
+
+    /// <summary>
+    /// Optional notes or justification regarding the probation evaluation.
+    /// </summary>
+    public string? ProbationNotes { get; set; }
+
+    /// <summary>
+    /// Phase 02 conceptual status: PendingStart, Active, or Ended.
+    /// Backward compatible with Phase 01 IsActive checks.
+    /// </summary>
+    public string Status
+    {
+        get
+        {
+            if (EndDate.HasValue && EndDate.Value.Date <= DateTime.UtcNow.Date) return "Ended";
+            if (!IsActive) return "Ended";
+            if (HireDate.Date > DateTime.UtcNow.Date) return "PendingStart";
+            return "Active";
+        }
+    }
 
     /// <summary>
     /// Records that this staff member is being deleted, so modules holding a cross-module

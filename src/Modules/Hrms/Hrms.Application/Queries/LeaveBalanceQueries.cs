@@ -1,0 +1,285 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Hrms.Application.DTOs;
+using Hrms.Application.Services;
+using Hrms.Domain.Entities;
+using Hrms.Domain.Interfaces;
+
+namespace Hrms.Application.Queries;
+
+public sealed record GetLeaveBalancesQuery(
+    int Year,
+    string? BranchId = null,
+    string? DepartmentId = null,
+    string? Search = null,
+    int Page = 1,
+    int PageSize = 20
+) : IQuery<Result<PagedResult<LeaveBalanceListResponse>>>;
+
+public sealed class GetLeaveBalancesQueryHandler
+    : IRequestHandler<GetLeaveBalancesQuery, Result<PagedResult<LeaveBalanceListResponse>>>
+{
+    private readonly ILeaveBalanceRepository _balanceRepository;
+    private readonly IStaffMemberRepository _staffRepository;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public GetLeaveBalancesQueryHandler(
+        ILeaveBalanceRepository balanceRepository,
+        IStaffMemberRepository staffRepository,
+        IIdEncryptionService idEncryption)
+    {
+        _balanceRepository = balanceRepository;
+        _staffRepository = staffRepository;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result<PagedResult<LeaveBalanceListResponse>>> Handle(GetLeaveBalancesQuery request, CancellationToken ct)
+    {
+        Guid? branchId = null;
+        if (!string.IsNullOrWhiteSpace(request.BranchId))
+        {
+            branchId = _idEncryption.TryDecrypt(request.BranchId);
+        }
+
+        Guid? deptId = null;
+        if (!string.IsNullOrWhiteSpace(request.DepartmentId))
+        {
+            deptId = _idEncryption.TryDecrypt(request.DepartmentId);
+        }
+
+        var (items, totalCount) = await _balanceRepository.GetPagedAsync(
+            request.Year,
+            branchId,
+            deptId,
+            request.Search,
+            request.Page,
+            request.PageSize,
+            ct
+        );
+
+        var staffIds = items.Select(x => x.StaffMemberId).Distinct().ToList();
+        var staffList = await _staffRepository.GetByIdsAsync(staffIds, ct);
+        var staffDict = staffList.ToDictionary(s => s.Id);
+
+        var dtos = items.Select(b =>
+        {
+            staffDict.TryGetValue(b.StaffMemberId, out var staff);
+            return new LeaveBalanceListResponse(
+                Id: _idEncryption.Encrypt(b.Id),
+                StaffMemberId: _idEncryption.Encrypt(b.StaffMemberId),
+                EmployeeCode: staff?.EmployeeCode ?? string.Empty,
+                StaffFullName: staff is not null ? $"{staff.FirstName} {staff.LastName}".Trim() : string.Empty,
+                DepartmentName: staff?.JobTitle,
+                BranchName: null,
+                LeaveYear: b.LeaveYear,
+                EntitledDays: b.EntitledDays,
+                OpeningBalanceDays: b.OpeningBalanceDays,
+                CarriedOverDays: b.CarriedOverDays,
+                AdjustedDays: b.AdjustedDays,
+                UsedDays: b.UsedDays,
+                RemainingDays: b.RemainingDays,
+                RequiresReview: b.RequiresReview
+            );
+        }).ToList();
+
+        return new PagedResult<LeaveBalanceListResponse>(dtos, totalCount, request.Page, request.PageSize);
+    }
+}
+
+public sealed record GetStaffLeaveBalanceQuery(string StaffMemberId, int Year) : IQuery<Result<LeaveBalanceResponse>>;
+
+public sealed class GetStaffLeaveBalanceQueryHandler
+    : IRequestHandler<GetStaffLeaveBalanceQuery, Result<LeaveBalanceResponse>>
+{
+    private readonly ILeaveBalanceRepository _balanceRepository;
+    private readonly IStaffMemberRepository _staffRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly AstraFlow.Mapper.IMapper _mapper;
+
+    public GetStaffLeaveBalanceQueryHandler(
+        ILeaveBalanceRepository balanceRepository,
+        IStaffMemberRepository staffRepository,
+        IIdEncryptionService idEncryption,
+        AstraFlow.Mapper.IMapper mapper)
+    {
+        _balanceRepository = balanceRepository;
+        _staffRepository = staffRepository;
+        _idEncryption = idEncryption;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<LeaveBalanceResponse>> Handle(GetStaffLeaveBalanceQuery request, CancellationToken ct)
+    {
+        var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
+        if (!staffId.HasValue)
+        {
+            return Error.Validation("InvalidStaffId", "Invalid staff member ID.");
+        }
+
+        var staff = await _staffRepository.GetByIdAsync(staffId.Value, ct);
+        if (staff is null)
+        {
+            return Error.NotFound("StaffNotFound", "Staff member not found.");
+        }
+
+        var balance = await _balanceRepository.GetByStaffAndYearAsync(staffId.Value, request.Year, ct);
+        if (balance is null)
+        {
+            return Result.Success(new LeaveBalanceResponse(
+                Id: string.Empty,
+                StaffMemberId: _idEncryption.Encrypt(staff.Id),
+                EmployeeCode: staff.EmployeeCode,
+                StaffFullName: $"{staff.FirstName} {staff.LastName}".Trim(),
+                LeaveYear: request.Year,
+                EntitledDays: 0,
+                OpeningBalanceDays: 0,
+                CarriedOverDays: 0,
+                AdjustedDays: 0,
+                UsedDays: 0,
+                RemainingDays: 0,
+                PriorServiceYears: 0,
+                HasVerifiedDisability: false,
+                IsHazardousLocation: false,
+                CompanyPolicyDaysOverride: null,
+                EntitlementRuleApplied: null,
+                RequiresReview: true,
+                ReviewReason: "Balance record has not yet been calculated or initialized for this leave year.",
+                Notes: null,
+                UpdatedAt: DateTime.UtcNow
+            ));
+        }
+
+        var res = _mapper.Map<LeaveBalanceResponse>(balance)!;
+        return Result.Success(res with
+        {
+            EmployeeCode = staff.EmployeeCode,
+            StaffFullName = $"{staff.FirstName} {staff.LastName}".Trim()
+        });
+    }
+}
+
+public sealed record GetLeaveBalanceMovementsQuery(string StaffMemberId, int Year)
+    : IQuery<Result<IReadOnlyList<LeaveBalanceMovementResponse>>>;
+
+public sealed class GetLeaveBalanceMovementsQueryHandler
+    : IRequestHandler<GetLeaveBalanceMovementsQuery, Result<IReadOnlyList<LeaveBalanceMovementResponse>>>
+{
+    private readonly ILeaveBalanceMovementRepository _movementRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly AstraFlow.Mapper.IMapper _mapper;
+
+    public GetLeaveBalanceMovementsQueryHandler(
+        ILeaveBalanceMovementRepository movementRepository,
+        IIdEncryptionService idEncryption,
+        AstraFlow.Mapper.IMapper mapper)
+    {
+        _movementRepository = movementRepository;
+        _idEncryption = idEncryption;
+        _mapper = mapper;
+    }
+
+    public async Task<Result<IReadOnlyList<LeaveBalanceMovementResponse>>> Handle(
+        GetLeaveBalanceMovementsQuery request, CancellationToken ct)
+    {
+        var staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
+        if (!staffId.HasValue)
+        {
+            return Error.Validation("InvalidStaffId", "Invalid staff member ID.");
+        }
+
+        var movements = await _movementRepository.GetByStaffAndYearAsync(staffId.Value, request.Year, ct);
+        var dtos = movements.Select(m => _mapper.Map<LeaveBalanceMovementResponse>(m)!).ToList();
+        return Result.Success<IReadOnlyList<LeaveBalanceMovementResponse>>(dtos);
+    }
+}
+
+public sealed record CalculateAnnualEntitlementPreviewQuery(
+    string StaffMemberId,
+    int Year,
+    CalculateEntitlementRequest Request
+) : IQuery<Result<AnnualLeaveCalculationPreviewResponse>>;
+
+public sealed class CalculateAnnualEntitlementPreviewQueryHandler
+    : IRequestHandler<CalculateAnnualEntitlementPreviewQuery, Result<AnnualLeaveCalculationPreviewResponse>>
+{
+    private readonly IStaffMemberRepository _staffRepository;
+    private readonly IStaffPersonalRecordRepository _personalRecordRepository;
+    private readonly ILeaveBalanceRepository _balanceRepository;
+    private readonly IEgyptAnnualLeaveCalculator _calculator;
+    private readonly IIdEncryptionService _idEncryption;
+
+    public CalculateAnnualEntitlementPreviewQueryHandler(
+        IStaffMemberRepository staffRepository,
+        IStaffPersonalRecordRepository personalRecordRepository,
+        ILeaveBalanceRepository balanceRepository,
+        IEgyptAnnualLeaveCalculator calculator,
+        IIdEncryptionService idEncryption)
+    {
+        _staffRepository = staffRepository;
+        _personalRecordRepository = personalRecordRepository;
+        _balanceRepository = balanceRepository;
+        _calculator = calculator;
+        _idEncryption = idEncryption;
+    }
+
+    public async Task<Result<AnnualLeaveCalculationPreviewResponse>> Handle(
+        CalculateAnnualEntitlementPreviewQuery query, CancellationToken ct)
+    {
+        var staffId = _idEncryption.TryDecrypt(query.StaffMemberId);
+        if (!staffId.HasValue)
+        {
+            return Error.Validation("InvalidStaffId", "Invalid staff member ID.");
+        }
+
+        var staff = await _staffRepository.GetByIdAsync(staffId.Value, ct);
+        if (staff is null)
+        {
+            return Error.NotFound("StaffNotFound", "Staff member not found.");
+        }
+
+        var personalRecord = await _personalRecordRepository.GetByStaffMemberIdAsync(staffId.Value, ct);
+        DateOnly? dob = null;
+        if (personalRecord?.DateOfBirth.HasValue == true)
+        {
+            dob = DateOnly.FromDateTime(personalRecord.DateOfBirth.Value);
+        }
+
+        var hireDateOnly = DateOnly.FromDateTime(staff.HireDate);
+        var existingBalance = await _balanceRepository.GetByStaffAndYearAsync(staffId.Value, query.Year, ct);
+
+        var priorService = query.Request.PriorServiceYears ?? existingBalance?.PriorServiceYears ?? 0;
+        var disability = query.Request.HasVerifiedDisability ?? existingBalance?.HasVerifiedDisability ?? false;
+        var hazardous = query.Request.IsHazardousLocation ?? existingBalance?.IsHazardousLocation ?? false;
+        var companyOverride = query.Request.CompanyPolicyDaysOverride ?? existingBalance?.CompanyPolicyDaysOverride;
+
+        var calcInput = new AnnualLeaveCalculationInput(
+            HireDate: hireDateOnly,
+            DateOfBirth: dob,
+            LeaveYear: query.Year,
+            PriorServiceYears: priorService,
+            HasVerifiedDisability: disability,
+            IsHazardousLocation: hazardous,
+            CompanyPolicyDaysOverride: companyOverride
+        );
+
+        var calcResult = _calculator.Calculate(calcInput);
+
+        return Result.Success(new AnnualLeaveCalculationPreviewResponse(
+            StaffMemberId: query.StaffMemberId,
+            StaffFullName: $"{staff.FirstName} {staff.LastName}".Trim(),
+            HireDate: hireDateOnly,
+            DateOfBirth: dob,
+            LeaveYear: query.Year,
+            PriorServiceYears: priorService,
+            HasVerifiedDisability: disability,
+            IsHazardousLocation: hazardous,
+            CompanyPolicyDaysOverride: companyOverride,
+            StatutoryDays: calcResult.StatutoryDays,
+            CalculatedEntitledDays: calcResult.EntitledDays,
+            RuleApplied: calcResult.RuleApplied,
+            RequiresReview: calcResult.RequiresReview,
+            ReviewReason: calcResult.ReviewReason
+        ));
+    }
+}

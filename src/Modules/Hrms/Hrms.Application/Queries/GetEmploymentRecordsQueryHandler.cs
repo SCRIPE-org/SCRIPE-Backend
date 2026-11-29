@@ -15,13 +15,19 @@ public sealed class GetEmploymentRecordsQueryHandler
 {
     private readonly IEmploymentRecordRepository _repository;
     private readonly IMapper _mapper;
+    private readonly IStaffMemberRepository? _staffMemberRepository;
+    private readonly IIdEncryptionService? _idEncryption;
 
     public GetEmploymentRecordsQueryHandler(
         IEmploymentRecordRepository repository,
-        IMapper mapper)
+        IMapper mapper,
+        IStaffMemberRepository? staffMemberRepository = null,
+        IIdEncryptionService? idEncryption = null)
     {
         _repository = repository;
         _mapper = mapper;
+        _staffMemberRepository = staffMemberRepository;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<PagedResult<EmploymentRecordListResponse>>> Handle(
@@ -37,6 +43,42 @@ public sealed class GetEmploymentRecordsQueryHandler
             ct);
 
         var dtos = _mapper.Map<List<EmploymentRecordListResponse>>(items);
+
+        if (_staffMemberRepository != null && dtos.Count > 0)
+        {
+            var resolvedIds = new Dictionary<string, Guid>(StringComparer.Ordinal);
+            foreach (var rawId in items.Select(i => i.StaffMemberId).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct())
+            {
+                var dec = _idEncryption?.TryDecrypt(rawId);
+                if (dec.HasValue && dec.Value != Guid.Empty)
+                {
+                    resolvedIds[rawId] = dec.Value;
+                }
+                else if (Guid.TryParse(rawId, out var parsed) && parsed != Guid.Empty)
+                {
+                    resolvedIds[rawId] = parsed;
+                }
+            }
+
+            if (resolvedIds.Count > 0)
+            {
+                var staffList = await _staffMemberRepository.GetByIdsAsync(resolvedIds.Values.Distinct().ToList(), ct);
+                var staffById = staffList.ToDictionary(s => s.Id);
+                for (int i = 0; i < dtos.Count; i++)
+                {
+                    if (resolvedIds.TryGetValue(dtos[i].StaffMemberId, out var sid) &&
+                        staffById.TryGetValue(sid, out var staff))
+                    {
+                        dtos[i] = dtos[i] with
+                        {
+                            StaffMemberCode = staff.EmployeeCode,
+                            StaffMemberName = staff.DisplayName
+                        };
+                    }
+                }
+            }
+        }
+
         return new PagedResult<EmploymentRecordListResponse>(
             dtos,
             totalCount,

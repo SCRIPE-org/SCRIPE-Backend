@@ -37,7 +37,9 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 MainSiteName = "Al-Ahly Olympic Complex / المقر الأولمبي الرئيسي",
                 SecondSiteId = (Guid?)DevSeedConstants.AhlyEastSiteId,
                 SecondSiteName = (string?)"Al-Ahly Nasr City Pitch Hub / فرع مدينة نصر",
+                DeptCode = "DEPT-FTEA",
                 DeptName = "First Team & Elite Academy",
+                DeptNameAr = "الفريق الأول والأكاديمية النخبوية",
                 TeamName = "Under-19 Youth Football Squad"
             },
             new
@@ -53,7 +55,9 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 MainSiteName = "Etihad Campus Ground 1",
                 SecondSiteId = (Guid?)null,
                 SecondSiteName = (string?)null,
+                DeptCode = "DEPT-YOUTH-DEV",
                 DeptName = "Youth Development Academy",
+                DeptNameAr = "أكاديمية تطوير الشباب",
                 TeamName = "City Elite Development Squad"
             },
             new
@@ -69,7 +73,9 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 MainSiteName = "Falcons Court Pavilion",
                 SecondSiteId = (Guid?)null,
                 SecondSiteName = (string?)null,
+                DeptCode = "DEPT-PADEL-ACAD",
                 DeptName = "Padel Academy & Tournaments",
+                DeptNameAr = "أكاديمية البادل والبطولات",
                 TeamName = "Padel Premier League Team"
             },
             new
@@ -85,7 +91,9 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 MainSiteName = "Apex Aquatic Arena",
                 SecondSiteId = (Guid?)null,
                 SecondSiteName = (string?)null,
+                DeptCode = "DEPT-AQUATICS",
                 DeptName = "Aquatics & Swim Team Operations",
+                DeptNameAr = "عمليات السباحة والرياضات المائية",
                 TeamName = "Junior Olympic Swim Squad"
             },
             new
@@ -101,7 +109,9 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 MainSiteName = "Community Youth Center Ground",
                 SecondSiteId = (Guid?)null,
                 SecondSiteName = (string?)null,
+                DeptCode = "DEPT-GRASSROOTS",
                 DeptName = "Grassroots Coaching Unit",
+                DeptNameAr = "وحدة التدريب للناشئين",
                 TeamName = "Alexandria Grassroots Stars"
             }
         };
@@ -218,8 +228,12 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tc.TenantId,
+                    Code = tc.DeptCode,
                     Name = tc.DeptName,
+                    NameEn = tc.DeptName,
+                    NameAr = tc.DeptNameAr,
                     BranchId = branch.Id,
+                    IsActive = true,
                     CreatedAt = DateTime.UtcNow.AddMonths(-8)
                 };
                 await context.Departments.AddAsync(dept, ct);

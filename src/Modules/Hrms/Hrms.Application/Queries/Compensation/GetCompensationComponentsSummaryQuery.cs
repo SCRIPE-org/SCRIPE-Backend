@@ -1,0 +1,114 @@
+using AstraFlow.Mediator;
+using AstraFlow.Mapper;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using Hrms.Application.Abstractions;
+using Hrms.Application.DTOs;
+using Hrms.Domain.Enums;
+using Hrms.Domain.Interfaces;
+
+namespace Hrms.Application.Queries.Compensation;
+
+public sealed record GetCompensationComponentsSummaryQuery(
+    string StaffMemberId,
+    DateOnly? AsOfDate = null
+) : IQuery<Result<CompensationComponentsSummaryResponse>>;
+
+public sealed class GetCompensationComponentsSummaryQueryHandler : IRequestHandler<GetCompensationComponentsSummaryQuery, Result<CompensationComponentsSummaryResponse>>
+{
+    private readonly ICompensationComponentRepository _componentRepository;
+    private readonly IStaffMemberRepository _staffRepository;
+    private readonly IIdEncryptionService _idEncryption;
+    private readonly IMapper _mapper;
+    private readonly ICurrentUser _currentUser;
+
+    public GetCompensationComponentsSummaryQueryHandler(
+        ICompensationComponentRepository componentRepository,
+        IStaffMemberRepository staffRepository,
+        IIdEncryptionService idEncryption,
+        IMapper mapper,
+        ICurrentUser currentUser)
+    {
+        _componentRepository = componentRepository;
+        _staffRepository = staffRepository;
+        _idEncryption = idEncryption;
+        _mapper = mapper;
+        _currentUser = currentUser;
+    }
+
+    public async Task<Result<CompensationComponentsSummaryResponse>> Handle(GetCompensationComponentsSummaryQuery query, CancellationToken ct)
+    {
+        var staffId = _idEncryption.TryDecrypt(query.StaffMemberId);
+        if (!staffId.HasValue)
+        {
+            return Error.Validation("InvalidStaffId", "Invalid staff member ID.");
+        }
+
+        var staff = await _staffRepository.GetByIdAsync(staffId.Value, ct);
+        if (staff is null)
+        {
+            return Error.NotFound("StaffNotFound", "Staff member not found.");
+        }
+
+        if (_currentUser.TenantId.HasValue)
+        {
+            if (staff.TenantId != _currentUser.TenantId)
+                return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+        else if (!_currentUser.IsSuperAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        var targetDate = query.AsOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var activeComponents = await _componentRepository.GetActiveOnDateAsync(staff.Id, targetDate, ct);
+
+        var canViewAmount = _currentUser.IsSuperAdmin ||
+                            _currentUser.HasPermission("compensation-components.view") ||
+                            _currentUser.HasPermission("compensation.view");
+
+        decimal totalAllowances = 0;
+        decimal totalBonuses = 0;
+        decimal totalCommissions = 0;
+        decimal totalDeductions = 0;
+
+        foreach (var c in activeComponents)
+        {
+            switch (c.Category)
+            {
+                case CompensationComponentCategory.Allowance:
+                    totalAllowances += c.Amount;
+                    break;
+                case CompensationComponentCategory.Bonus:
+                    totalBonuses += c.Amount;
+                    break;
+                case CompensationComponentCategory.Commission:
+                    totalCommissions += c.Amount;
+                    break;
+                case CompensationComponentCategory.Deduction:
+                    totalDeductions += c.Amount;
+                    break;
+            }
+        }
+
+        var dtos = activeComponents.Select(c =>
+        {
+            var res = _mapper.Map<CompensationComponentResponse>(c)!;
+            return canViewAmount ? res : res with { Amount = null };
+        }).ToList();
+
+        var response = new CompensationComponentsSummaryResponse(
+            StaffMemberId: _idEncryption.Encrypt(staff.Id),
+            TotalAllowances: canViewAmount ? totalAllowances : null,
+            TotalBonuses: canViewAmount ? totalBonuses : null,
+            TotalCommissions: canViewAmount ? totalCommissions : null,
+            TotalDeductions: canViewAmount ? totalDeductions : null,
+            Currency: activeComponents.FirstOrDefault()?.Currency ?? "EGP",
+            Items: dtos
+        );
+
+        return Result.Success(response);
+    }
+}
+

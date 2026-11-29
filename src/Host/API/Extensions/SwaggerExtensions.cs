@@ -1,4 +1,4 @@
-﻿
+
 using System.Reflection;
 using Core.Infrastructure.Architecture;
 using Microsoft.OpenApi;
@@ -208,6 +208,10 @@ public static class SwaggerExtensions
 
             c.RoutePrefix = string.Empty; // Serve Swagger at root
         });
+
+        // Ensure requests to /swagger or /swagger/index.html seamlessly redirect to the root Swagger UI
+        app.MapGet("/swagger", () => Results.Redirect("/index.html")).ExcludeFromDescription();
+        app.MapGet("/swagger/index.html", () => Results.Redirect("/index.html")).ExcludeFromDescription();
 
         return app;
     }

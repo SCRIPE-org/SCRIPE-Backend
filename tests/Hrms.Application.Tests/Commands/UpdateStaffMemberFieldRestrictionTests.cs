@@ -19,18 +19,6 @@ using Entity = Hrms.Domain.Entities.StaffMember;
 /// <see cref="UpdateStaffMemberCommand"/> ("staffmembers" resource, restriction candidate:
 /// <c>Email</c> -- one of FirstName/LastName/Email/JobTitle), per
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1.
-///
-/// Every test wires the real <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/>
-/// in front of the real <see cref="UpdateStaffMemberCommandHandler.Handle"/> as the pipeline's
-/// <c>next</c> delegate -- only <see cref="IRestrictedFieldsResolver"/> and the handler's own
-/// infra dependencies are mocked, so a rejection here means the handler genuinely never ran.
-///
-/// Unlike <c>UpdateAdminCommandHandler</c>, this handler assigns <c>Email</c>/<c>JobTitle</c>
-/// unconditionally (no <c>!= null</c> guard) -- test (d) from the Wave 1 template (proving
-/// omission passes through as a no-op) does not apply here, because omitting Email does not
-/// leave it unchanged; it clears it. That accepted trade-off is documented on
-/// <see cref="UpdateStaffMemberCommand.RestrictableResource"/> and is exercised, not hidden, by
-/// <see cref="Handle_EmailRestricted_RequestOmitsEmail_PassesThrough_ButSilentlyClearsEmail"/>.
 /// </summary>
 public sealed class UpdateStaffMemberFieldRestrictionTests
 {
@@ -39,7 +27,12 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IAdminReader _adminReader = Substitute.For<IAdminReader>();
     private readonly IUserReader _userReader = Substitute.For<IUserReader>();
+    private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
+    private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
+    private readonly IJobDefinitionRepository _jobDefinitionRepository = Substitute.For<IJobDefinitionRepository>();
+    private readonly IJobGradeRepository _jobGradeRepository = Substitute.For<IJobGradeRepository>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
@@ -53,6 +46,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
 
     public UpdateStaffMemberFieldRestrictionTests()
     {
+        _currentUser.IsSuperAdmin.Returns(true);
         _localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());
         _localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns("Field is restricted for this resource");
@@ -71,7 +65,9 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
 
         _handler = new UpdateStaffMemberCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader, _localizer);
+            _repository, _idEncryption, _unitOfWork, _adminReader, _userReader,
+            _branchReader, _departmentReader, _jobDefinitionRepository, _jobGradeRepository,
+            _localizer, _currentUser);
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateStaffMemberCommand, Result>(
             _restrictedFieldsResolver,
@@ -101,7 +97,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         SetRestrictedFields("staffmembers"); // nothing restricted for "staffmembers"
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", "new@academy.eg", "Head Coach", true);
+            EncryptedId, null, "Layla", "Haddad", "new@academy.eg", JobTitle: "Head Coach", IsActive: true);
 
         var result = await RunThroughBehavior(command);
 
@@ -117,7 +113,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         SetRestrictedFields("staffmembers", "Email");
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", "attacker@academy.eg", "Head Coach", true);
+            EncryptedId, null, "Layla", "Haddad", "attacker@academy.eg", JobTitle: "Head Coach", IsActive: true);
 
         var result = await RunThroughBehavior(command);
 
@@ -132,8 +128,6 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     }
 
     // (c) Email restricted, but the resolver's restriction is keyed on a DIFFERENT resource
-    // ("staffcompetencies", not this handler's "staffmembers") -> passes through unaffected,
-    // proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_EmailRestrictedForDifferentResource_PassesThrough()
     {
@@ -143,7 +137,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", "new@academy.eg", "Head Coach", true);
+            EncryptedId, null, "Layla", "Haddad", "new@academy.eg", JobTitle: "Head Coach", IsActive: true);
 
         var result = await RunThroughBehavior(command);
 
@@ -152,20 +146,13 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    // Accepted limitation (documented on UpdateStaffMemberCommand.RestrictableResource, not a
-    // bug fixed here): the handler assigns Email unconditionally, with no `!= null` guard. A
-    // caller restricted from Email cannot write a non-default value through (case (a) above),
-    // but CAN still send null (the ordinary "omit this field" shape) and have it pass the
-    // behavior's default-value check -- which then silently clears the field, because the
-    // handler has no patch-safety logic to fall back on. This locks in that known, accepted
-    // product-wide trade-off so a future change to it is a deliberate, visible diff.
     [Fact]
     public async Task Handle_EmailRestricted_RequestOmitsEmail_PassesThrough_ButSilentlyClearsEmail()
     {
         SetRestrictedFields("staffmembers", "Email");
 
         var command = new UpdateStaffMemberCommand(
-            EncryptedId, null, "Layla", "Haddad", null, "Head Coach", true); // Email omitted
+            EncryptedId, null, "Layla", "Haddad", null, JobTitle: "Head Coach", IsActive: true); // Email omitted
 
         var result = await RunThroughBehavior(command);
 
