@@ -8,6 +8,11 @@ public interface ITrainingSessionStore
 {
     Task<TrainingSessionsPage> ListAsync(Guid tenantId, SessionPermissionScope scope, Guid? actorStaffId,
         TrainingSessionFilter filter, CancellationToken ct);
+    Task<TrainingSessionsPage> ListAsync(Guid tenantId, SessionPermissionScope scope, Guid? actorStaffId,
+        TrainingSessionFilter filter, IReadOnlyCollection<Guid>? allowedBranchIds, CancellationToken ct) =>
+        ListAsync(tenantId, scope, actorStaffId, filter, ct);
+    Task<IReadOnlyList<Guid>> ListDistinctBranchIdsAsync(Guid tenantId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
     Task<TrainingSession?> FindAsync(Guid tenantId, Guid sessionId, bool track, CancellationToken ct);
     Task<IReadOnlyList<TrainingSessionCoach>> CoachesAsync(Guid tenantId, Guid sessionId, CancellationToken ct);
     Task<IReadOnlyList<Guid>> GroupCoachIdsAsync(Guid tenantId, Guid groupId, DateOnly date, CancellationToken ct);

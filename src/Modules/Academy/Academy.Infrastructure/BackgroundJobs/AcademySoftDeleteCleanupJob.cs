@@ -17,6 +17,7 @@ namespace Academy.Infrastructure.BackgroundJobs;
 /// Configuration: "BackgroundJobs:SoftDeleteCleanup" in appsettings.json
 /// Default schedule: 3:00 AM daily, 30-day retention, 1000 batch size.
 /// </summary>
+[JobOwnership("Academy")]
 public class AcademySoftDeleteCleanupJob : SoftDeleteCleanupJob<AcademyDbContext>
 {
     public AcademySoftDeleteCleanupJob(

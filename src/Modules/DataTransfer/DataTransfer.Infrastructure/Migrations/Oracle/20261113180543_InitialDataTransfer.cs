@@ -11,13 +11,11 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.EnsureSchema(name: "datatransfer");
-
             migrationBuilder.EnsureSchema(name: "DATATRANSFER");
 
             migrationBuilder.CreateTable(
                 name: "data_transfer_jobs",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -133,7 +131,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "external_legacy_key_maps",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -258,7 +256,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "saved_mapping_presets",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -307,28 +305,28 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_data_transfer_jobs_EXPIRES_AT_UTC",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 table: "data_transfer_jobs",
                 column: "EXPIRES_AT_UTC"
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_data_transfer_jobs_TENANT_ID_STATUS_CREATED_AT",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 table: "data_transfer_jobs",
                 columns: new[] { "TENANT_ID", "STATUS", "CREATED_AT" }
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_external_legacy_key_maps_TENANT_ID_ENTITY_KEY_EXTERNAL_KEY",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 table: "external_legacy_key_maps",
                 columns: new[] { "TENANT_ID", "ENTITY_KEY", "EXTERNAL_KEY" }
             );
 
             migrationBuilder.CreateIndex(
                 name: "IX_external_legacy_key_maps_TENANT_ID_ENTITY_KEY_INTERNAL_ENTITY_ID",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 table: "external_legacy_key_maps",
                 columns: new[] { "TENANT_ID", "ENTITY_KEY", "INTERNAL_ENTITY_ID" }
             );
@@ -364,7 +362,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_saved_mapping_presets_TENANT_ID_ENTITY_KEY_NAME",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 table: "saved_mapping_presets",
                 columns: new[] { "TENANT_ID", "ENTITY_KEY", "NAME" }
             );
@@ -373,9 +371,9 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(name: "data_transfer_jobs", schema: "datatransfer");
+            migrationBuilder.DropTable(name: "data_transfer_jobs", schema: "DATATRANSFER");
 
-            migrationBuilder.DropTable(name: "external_legacy_key_maps", schema: "datatransfer");
+            migrationBuilder.DropTable(name: "external_legacy_key_maps", schema: "DATATRANSFER");
 
             migrationBuilder.DropTable(name: "IDEMPOTENCY_RECEIPTS", schema: "DATATRANSFER");
 
@@ -383,7 +381,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
 
             migrationBuilder.DropTable(name: "OUTBOX_MESSAGES", schema: "DATATRANSFER");
 
-            migrationBuilder.DropTable(name: "saved_mapping_presets", schema: "datatransfer");
+            migrationBuilder.DropTable(name: "saved_mapping_presets", schema: "DATATRANSFER");
         }
     }
 }

@@ -7,7 +7,10 @@ using Academy.Domain.Entities;
 
 namespace Academy.Application.Queries;
 
-public sealed record GetSeasonsQuery() : IRequest<Result<IReadOnlyList<SeasonDto>>>;
+public sealed record GetSeasonsQuery() : IQuery<Result<IReadOnlyList<SeasonDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}
 
 public sealed class GetSeasonsQueryHandler : IRequestHandler<GetSeasonsQuery, Result<IReadOnlyList<SeasonDto>>>
 {
@@ -29,7 +32,8 @@ public sealed class GetSeasonsQueryHandler : IRequestHandler<GetSeasonsQuery, Re
             return Result.Failure<IReadOnlyList<SeasonDto>>(Error.Unauthorized("A valid tenant context is required."));
         }
 
-        var seasons = await _seasonRepository.GetAllAsync(ct);
+        var tenantId = _currentUser.TenantId.Value;
+        var seasons = await _seasonRepository.FindAsync(s => s.TenantId == tenantId && !s.IsDeleted, ct);
 
         IReadOnlyList<SeasonDto> dtos = seasons
             .OrderByDescending(s => s.StartDate)
@@ -39,7 +43,8 @@ public sealed class GetSeasonsQueryHandler : IRequestHandler<GetSeasonsQuery, Re
                 s.NameAr,
                 s.StartDate,
                 s.EndDate,
-                s.Status.ToString()
+                s.Status.ToString(),
+                s.RowVersion is { Length: > 0 } ? Convert.ToBase64String(s.RowVersion) : null
             ))
             .ToList();
 

@@ -39,12 +39,27 @@ public sealed partial class GrantOperationalScopeCommandHandler
             );
         }
 
-        if (
-            _scopeAccessResolver is null
-            || _currentUser.IsSystemProtectedAdmin
-            || _currentUser.IsSuperAdmin
-            || matchedResult.TargetCoordinates is not { } coords
-        )
+        if (_scopeAccessResolver is null || _currentUser.IsSystemProtectedAdmin || _currentUser.IsSuperAdmin)
+        {
+            return null;
+        }
+
+        if (targetKind == OperationalScopeTargetKind.Branch)
+        {
+            var branchAuthorized = await _scopeAccessResolver.CanAccessBranchAsync(
+                tenantId,
+                targetId,
+                ct: ct
+            );
+            return branchAuthorized
+                ? null
+                : Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "You can only grant operational scopes within your own accessible branches."
+                );
+        }
+
+        if (matchedResult.TargetCoordinates is not { } coords)
         {
             return null;
         }

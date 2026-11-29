@@ -7,9 +7,11 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Academy.Application;
 using Academy.Application.Abstractions;
+using Academy.Application.Security;
 using Academy.Infrastructure.BackgroundJobs;
 using Academy.Infrastructure.Providers;
 using Academy.Infrastructure.Persistence;
+using Academy.Infrastructure.Security;
 using Academy.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,21 +43,19 @@ public static class DependencyInjection
             PostgreSqlAcademyDbContext
         >(configuration, "Academy");
 
-        // Register Academy context in the outbox processing registry
+        // Register Academy context in the outbox processing and 3-TX idempotency receipt registries
         services.AddOutboxProcessing<AcademyDbContext>();
+        services.AddModuleReceiptContext<AcademyDbContext>("Academy");
 
         // Register UnitOfWork for Academy context
         services.AddScoped<IAcademyUnitOfWork, AcademyUnitOfWork>();
 
-        // Register typed Academy repository
+        // Register typed Academy repository and scope guards
         services.AddScoped(typeof(IAcademyRepository<>), typeof(AcademyRepository<>));
+        services.AddScoped<IAcademyAssignmentScopeGuard, AcademyAssignmentScopeGuard>();
         services.AddScoped<ITrainingSessionStore, TrainingSessionStore>();
         services.AddScoped<ISessionAttendanceStore, SessionAttendanceStore>();
         services.AddScoped<IAthleteNumberGenerator, AthleteNumberGenerator>();
-        services.AddSingleton<IQrCodeGenerator, QrCodeGenerator>();
-        services.AddScoped<Academy.Application.Contracts.IAcademyCodexSessionContract, Academy.Infrastructure.Adapters.AcademyCodexSessionAdapter>();
-        services.AddScoped<Academy.Application.Contracts.IAcademyCodexAttendanceContract, Academy.Infrastructure.Adapters.AcademyCodexAttendanceAdapter>();
-        services.AddScoped<Academy.Application.Contracts.IAcademySportsContract, Academy.Infrastructure.Adapters.AcademySportsAdapter>();
 
         services.AddScoped<ISessionLifecycleNotificationService, SessionLifecycleNotificationService>();
 

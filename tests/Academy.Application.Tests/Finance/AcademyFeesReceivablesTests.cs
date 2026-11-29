@@ -219,7 +219,8 @@ public class AcademyFeesReceivablesTests
             .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(new List<FinanceReceivableDetailsDto> { financeDetails1, financeDetails2 }));
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, _currentUser);
+            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, _currentUser,
+            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard());
 
         // Act
         var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
@@ -298,7 +299,8 @@ public class AcademyFeesReceivablesTests
             .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(new List<FinanceReceivableDetailsDto> { sarDetails, usdDetails }));
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, _currentUser);
+            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, _currentUser,
+            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard());
 
         // Act
         var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
@@ -334,7 +336,8 @@ public class AcademyFeesReceivablesTests
         unauthorizedUser.GetClaim("branch_id").Returns(Guid.NewGuid().ToString());
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, unauthorizedUser);
+            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, unauthorizedUser,
+            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()), AcademyTestDoubles.UnrestrictedScopeGuard());
 
         // Act: try accessing branch 1 which user is not assigned to
         var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(BranchId: _branchId1), CancellationToken.None);
@@ -352,7 +355,8 @@ public class AcademyFeesReceivablesTests
             .Returns(new List<AcademyEnrollment>());
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, _currentUser);
+            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, _currentUser,
+            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard());
 
         // Act
         var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
@@ -412,7 +416,8 @@ public class AcademyFeesReceivablesTests
             .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(new List<FinanceReceivableDetailsDto>()));
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, branchRestrictedUser);
+            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, branchRestrictedUser,
+            AcademyTestDoubles.SingleBranchScope(_branchId1), AcademyTestDoubles.UnrestrictedScopeGuard());
 
         // Act: Query with NO BranchId specified
         var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(BranchId: null), CancellationToken.None);

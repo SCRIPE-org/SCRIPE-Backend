@@ -1,5 +1,6 @@
 using System.Reflection;
 using API.Controllers;
+using API.Filters;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -34,9 +35,15 @@ public sealed class AcademyOverviewControllerTests
         belongsToModule.Should().NotBeNull("Controller must declare BelongsToModule attribute");
         belongsToModule!.ModuleName.Should().Be("Academy");
 
-        // [Authorize]
-        var authorize = type.GetCustomAttribute<AuthorizeAttribute>();
-        authorize.Should().NotBeNull("Controller must require authentication");
+        // [Resource("academy-overview")]
+        var resource = type.GetCustomAttribute<ResourceAttribute>();
+        resource.Should().NotBeNull("Controller must declare Resource attribute for field-level security");
+        resource!.ResourceName.Should().Be("academy-overview");
+
+        // [Authorize] + [AdminOnly]
+        var authorizeAttributes = type.GetCustomAttributes<AuthorizeAttribute>(inherit: true);
+        authorizeAttributes.Should().NotBeEmpty("Controller must require authentication");
+        type.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull("Controller must enforce AdminOnly authorization");
 
         // [EnableRateLimiting("per-user")]
         var rateLimiting = type.GetCustomAttribute<EnableRateLimitingAttribute>();

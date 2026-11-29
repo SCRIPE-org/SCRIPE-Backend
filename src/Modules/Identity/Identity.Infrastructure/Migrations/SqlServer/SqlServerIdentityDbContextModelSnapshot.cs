@@ -227,6 +227,94 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                     b.ToTable("IdempotencyReceipts", "identity");
                 });
 
+            modelBuilder.Entity("Core.Domain.Entities.NotificationDispatchRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int")
+                        .HasColumnName("AttemptCount");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)")
+                        .HasColumnName("Category");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAtUtc");
+
+                    b.Property<string>("DispatchKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("DispatchKey");
+
+                    b.Property<DateTime?>("DispatchedAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DispatchedAtUtc");
+
+                    b.Property<bool>("EmailDispatched")
+                        .HasColumnType("bit")
+                        .HasColumnName("EmailDispatched");
+
+                    b.Property<bool>("InAppDispatched")
+                        .HasColumnType("bit")
+                        .HasColumnName("InAppDispatched");
+
+                    b.Property<DateTime>("LastAttemptAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("LastAttemptAtUtc");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("LastError");
+
+                    b.Property<Guid>("ScopeTenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ScopeTenantId");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)")
+                        .HasColumnName("Status");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)")
+                        .HasColumnName("TargetType");
+
+                    b.Property<Guid>("TargetUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TargetUserId");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.Property<Guid?>("UserNotificationId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("UserNotificationId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("Status", "LastAttemptAtUtc");
+
+                    b.HasIndex("ScopeTenantId", "DispatchKey", "TargetUserId")
+                        .IsUnique();
+
+                    b.ToTable("NotificationDispatches", "identity");
+                });
+
             modelBuilder.Entity("Core.Domain.Entities.NotificationPreference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -331,6 +419,16 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(2000)")
                         .HasColumnName("Body");
 
+                    b.Property<string>("BodyAr")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("BodyAr");
+
+                    b.Property<string>("BodyEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("BodyEn");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -362,6 +460,16 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("Title");
+
+                    b.Property<string>("TitleAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("TitleAr");
+
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("TitleEn");
 
                     b.Property<string>("Type")
                         .IsRequired()

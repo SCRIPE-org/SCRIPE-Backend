@@ -329,6 +329,18 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-enrollments.commercial-override")
             ),
+            new(
+                Resource: "academy-enrollments",
+                Action: "override",
+                DescriptionEn: "Authorize enrollment status overrides, capacity exceptions, and late schedule placements.",
+                DescriptionAr: "اعتماد تجاوزات حالة الاشتراك واستثناءات السعة والتسكين المتأخر.",
+                NameEn: "Override Enrollment Rules",
+                NameAr: "تجاوز قواعد الاشتراك",
+                Category: "Academy Operations",
+                RequiredModule: "Academy",
+                RequiredFeature: "Academy.Enabled",
+                DefaultRoles: GetRolesForPermission("academy-enrollments.override")
+            ),
 
             // ── Training Groups ──
             new(

@@ -19,38 +19,35 @@ public static class SessionAccessPolicy
         if (user.IsSystemProtectedAdmin)
             return true;
 
+        if (!user.Id.HasValue || user.Id == Guid.Empty)
+            return false;
+
         return GetScope(user, permission).Allows(branch, assigned);
     }
 
     public static SessionPermissionScope GetScope(ICurrentUser user, string permission, string? unassignedPermission = null)
     {
-        var scope = user.PermissionScopes?.GetValueOrDefault(permission);
         if (user.IsSystemProtectedAdmin)
             return new(true, null, false, false);
-        var branchClaimValue = user.GetClaim("branch_id");
-        var branchClaim = Guid.TryParse(branchClaimValue, out var branch) && branch != Guid.Empty
-            ? branch : (Guid?)null;
-        if (!string.IsNullOrWhiteSpace(branchClaimValue) && branchClaim is null)
+
+        if (!user.Id.HasValue || user.Id == Guid.Empty || !user.HasPermission(permission))
             return new(false, null, true, false);
 
+        var scope = user.PermissionScopes?.GetValueOrDefault(permission);
         var allBranches = scope is "all_branches" or "all_tenants";
-        var tenantWide = allBranches || (scope is "own_tenant" or "hierarchy" && branchClaim is null);
+        var tenantWide = allBranches || scope is "own_tenant" or "hierarchy";
         var assignmentOnly = scope == "own";
         if (permission == View || unassignedPermission is not null)
         {
             var expansionPermission = unassignedPermission ?? ViewAll;
             var unassignedScope = user.PermissionScopes?.GetValueOrDefault(expansionPermission);
-            assignmentOnly |= !user.HasPermission(expansionPermission) || unassignedScope == "own"
-                || (unassignedScope is null && branchClaim is null);
-            if (!assignmentOnly && branchClaim.HasValue && unassignedScope is not ("all_branches" or "all_tenants"))
-            {
-                allBranches = false;
-                tenantWide = false;
-            }
+            assignmentOnly |= !user.HasPermission(expansionPermission)
+                || string.Equals(unassignedScope, "own", StringComparison.OrdinalIgnoreCase);
         }
 
-        // A tenant grant does not expand a branch claim. Only an explicit all-branch scope can do so.
-        return new(tenantWide, allBranches ? null : branchClaim, assignmentOnly, scope == "own");
+        // Null ScopeOverride on an assigned coach permission still grants access to explicitly assigned sessions/branches.
+        var assignmentGrantsBranch = scope is null or "own" or "own_tenant" or "hierarchy";
+        return new(tenantWide, null, assignmentOnly, assignmentGrantsBranch);
     }
 }
 

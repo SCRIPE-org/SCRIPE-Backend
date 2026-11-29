@@ -156,7 +156,7 @@ public class AgeEligibilityTests
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
             _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService);
+            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
@@ -234,7 +234,7 @@ public class AgeEligibilityTests
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
             _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService);
+            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
@@ -308,7 +308,7 @@ public class AgeEligibilityTests
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
             _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService);
+            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
@@ -383,7 +383,7 @@ public class AgeEligibilityTests
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
             _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService);
+            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
@@ -446,7 +446,7 @@ public class AgeEligibilityTests
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
             _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService);
+            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
@@ -548,10 +548,11 @@ public class AgeEligibilityTests
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
         _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE").Returns(true);
+        _currentUser.HasPermission("academy-enrollments.override").Returns(true);
 
         var handler = new TransferAthleteGroupCommandHandler(
             _groupRepository, _membershipRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService);
+            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
 
         var command = new TransferAthleteGroupCommand(
             CurrentMembershipId: membership.Id,
@@ -650,10 +651,11 @@ public class AgeEligibilityTests
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
         _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE").Returns(true);
+        _currentUser.HasPermission("academy-enrollments.override").Returns(true);
 
         var handler = new TransferAthleteGroupCommandHandler(
             _groupRepository, _membershipRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService);
+            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
 
         var command = new TransferAthleteGroupCommand(
             CurrentMembershipId: membership.Id,
@@ -738,7 +740,7 @@ public class AgeEligibilityTests
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
             _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService);
+            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,

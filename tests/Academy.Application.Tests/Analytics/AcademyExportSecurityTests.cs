@@ -33,6 +33,8 @@ public class AcademyExportSecurityTests
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
         _currentUser.IsAdmin.Returns(true);
+        _currentUser.HasPermission("academy-athletes.view").Returns(true);
+        _currentUser.HasPermission("academy-enrollments.view").Returns(true);
 
         var offering = new ProgramOffering
         {
@@ -94,7 +96,9 @@ public class AcademyExportSecurityTests
 
         var handler = new ExportAcademyOperationalDataQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _currentUser);
+            _groupRepo, _membershipRepo, _trialRepo, _currentUser,
+            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(), AcademyTestDoubles.PassthroughIdEncryption());
 
         // Act
         var result = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
@@ -148,7 +152,9 @@ public class AcademyExportSecurityTests
 
         var handler = new ExportAcademyOperationalDataQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _currentUser);
+            _groupRepo, _membershipRepo, _trialRepo, _currentUser,
+            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(), AcademyTestDoubles.PassthroughIdEncryption());
 
         // Act
         var result = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
@@ -180,7 +186,9 @@ public class AcademyExportSecurityTests
 
         var handler = new ExportAcademyOperationalDataQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _currentUser);
+            _groupRepo, _membershipRepo, _trialRepo, _currentUser,
+            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(), AcademyTestDoubles.PassthroughIdEncryption());
 
         // Act
         var result = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
@@ -236,6 +244,7 @@ public class AcademyExportSecurityTests
         branchRestrictedUser.IsSystemProtectedAdmin.Returns(false);
         branchRestrictedUser.HasRole(Arg.Any<string>()).Returns(false);
         branchRestrictedUser.HasPermission(Arg.Any<string>()).Returns(false);
+        branchRestrictedUser.HasPermission("academy-enrollments.view").Returns(true);
         branchRestrictedUser.GetClaim("branch_id").Returns(branchAuthorizedId.ToString());
 
         var enrollments = new List<AcademyEnrollment>
@@ -268,7 +277,9 @@ public class AcademyExportSecurityTests
 
         var handler = new ExportAcademyOperationalDataQueryHandler(
             enrollmentRepo, offeringRepo, _programRepo, _athleteRepo,
-            _groupRepo, _membershipRepo, _trialRepo, branchRestrictedUser);
+            _groupRepo, _membershipRepo, _trialRepo, branchRestrictedUser,
+            AcademyTestDoubles.SingleBranchScope(branchAuthorizedId), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(), AcademyTestDoubles.PassthroughIdEncryption());
 
         // Act: Export enrollments without specifying BranchId
         var result = await handler.Handle(new ExportAcademyOperationalDataQuery("enrollments", BranchId: null), CancellationToken.None);

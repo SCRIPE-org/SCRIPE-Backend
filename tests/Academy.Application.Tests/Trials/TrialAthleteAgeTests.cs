@@ -1,4 +1,5 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
@@ -25,10 +26,18 @@ public class TrialAthleteAgeTests
 
     public TrialAthleteAgeTests()
     {
+        var programRepo = Substitute.For<IAcademyRepository<AcademyProgram>>();
+        var sportsContract = AcademyTestDoubles.DefaultSportsContract();
+        var scopeResolver = AcademyTestDoubles.AllowAllBranches();
+        var assignmentGuard = AcademyTestDoubles.UnrestrictedScopeGuard();
+        var idEncryption = AcademyTestDoubles.PassthroughIdEncryption();
+
         _getTrialsHandler = new GetTrialsQueryHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _currentUser);
+            _trialRepository, _athleteRepository, _offeringRepository, _currentUser,
+            programRepo, sportsContract, scopeResolver, assignmentGuard, idEncryption);
         _getTrialByIdHandler = new GetTrialByIdQueryHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _currentUser);
+            _trialRepository, _athleteRepository, _offeringRepository, _currentUser,
+            programRepo, sportsContract, scopeResolver, assignmentGuard, idEncryption);
     }
 
     [Fact]

@@ -1,6 +1,9 @@
 using System.Reflection;
-using Microsoft.Extensions.DependencyInjection;
+using Academy.Application.DataExchange;
+using Academy.Application.Security;
 using Academy.Application.Services;
+using Core.Application.Security;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Academy.Application;
 
@@ -15,6 +18,11 @@ public static class DependencyInjection
     public static IServiceCollection AddAcademyApplication(
         this IServiceCollection services)
     {
+        services.AddScoped<AcademyYouthSafeguardingFieldEvaluator>();
+        services.AddScoped<IContextualFieldRestrictionEvaluator>(sp =>
+            sp.GetRequiredService<AcademyYouthSafeguardingFieldEvaluator>());
+
+        services.AddAcademySearchAndDataExchange();
 
         return services.AddScoped<TrainingSessionService>()
             .AddScoped<SessionAttendanceService>();

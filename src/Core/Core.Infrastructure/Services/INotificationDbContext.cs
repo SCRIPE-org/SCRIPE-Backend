@@ -12,6 +12,7 @@ public interface INotificationDbContext
 {
     DbSet<UserNotification> UserNotifications { get; }
     DbSet<NotificationPreference> NotificationPreferences { get; }
+    DbSet<NotificationDispatchRecord> NotificationDispatchRecords { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

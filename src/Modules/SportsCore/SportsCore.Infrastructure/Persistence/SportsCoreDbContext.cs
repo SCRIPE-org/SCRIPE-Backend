@@ -22,6 +22,8 @@ public abstract class SportsCoreDbContext : BaseDbContext
 
     protected override string? Schema => base.Schema ?? "sportscore";
 
+    protected override bool IncludeOutboxInMigrations => true;
+
     public DbSet<Sport> Sports => Set<Sport>();
     public DbSet<Discipline> Disciplines => Set<Discipline>();
     public DbSet<AthleteProfile> AthleteProfiles => Set<AthleteProfile>();

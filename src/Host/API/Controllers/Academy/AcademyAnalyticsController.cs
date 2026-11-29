@@ -1,9 +1,11 @@
 using API.Extensions;
+using API.Filters;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
-using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,21 +16,25 @@ namespace API.Controllers;
 /// <summary>
 /// Academy Analytics and Reporting controller (A8).
 /// Serves operational KPIs, deduplicated multi-sport counts, cohort utilization,
-/// governed operational CSV exports, and frozen contract disclosures for deferred Codex S5/S6 metrics.
+/// live session/attendance metrics, and governed operational CSV exports.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/academy/analytics")]
 [BelongsToModule("Academy")]
+[Resource("academy-overview")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyAnalyticsController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public AcademyAnalyticsController(ISender mediator)
+    public AcademyAnalyticsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     /// <summary>
@@ -37,13 +43,13 @@ public sealed class AcademyAnalyticsController : ControllerBase
     /// </summary>
     [HttpGet("operational-metrics")]
     [PermissionRequired("academy-overview.view")]
-    [ProducesResponseType(typeof(AcademyOperationalMetricsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AcademyOperationalMetricsWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetOperationalMetrics(
-        [FromQuery] Guid? branchId = null,
-        [FromQuery] Guid? programId = null,
-        [FromQuery] Guid? seasonId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? programId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? seasonId = null,
         [FromQuery] DateTime? fromUtc = null,
         [FromQuery] DateTime? toUtc = null,
         CancellationToken ct = default)
@@ -57,29 +63,31 @@ public sealed class AcademyAnalyticsController : ControllerBase
         );
 
         var result = await _mediator.Send(query, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapOperationalMetrics(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
     /// <summary>
     /// Governed operational CSV export for approved datasets (athletes, enrollments, groups, trials).
-    /// Enforces safeguarding field masking, branch boundaries, and CSV formula sanitization.
+    /// Enforces per-dataset PBAC gates, safeguarding field masking, branch boundaries, and CSV formula sanitization.
     /// </summary>
     [HttpGet("operational-export")]
     [PermissionRequired("academy-overview.view")]
-    [Produces("text/csv")]
+    [EnableRateLimiting("export-heavy")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ExportOperationalData(
-        [FromQuery] string dataset = "enrollments",
-        [FromQuery] Guid? branchId = null,
-        [FromQuery] Guid? programId = null,
-        [FromQuery] Guid? seasonId = null,
+        [FromQuery] string? dataset = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? programId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? seasonId = null,
         CancellationToken ct = default)
     {
         var query = new ExportAcademyOperationalDataQuery(
-            Dataset: dataset,
+            Dataset: dataset ?? string.Empty,
             BranchId: branchId,
             ProgramId: programId,
             SeasonId: seasonId
@@ -91,45 +99,8 @@ public sealed class AcademyAnalyticsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         var export = result.Value;
         return File(export.CsvBytes, export.ContentType, export.FileName);
-    }
-
-    /// <summary>
-    /// Returns the exact frozen integration specification and schema expectations for Codex S5/S6.
-    /// Demonstrates honest architectural boundaries without fabricating release readiness.
-    /// </summary>
-    [HttpGet("deferred-codex-contract")]
-    [PermissionRequired("academy-overview.view")]
-    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    public IActionResult GetDeferredCodexContracts()
-    {
-        var contractSpec = new
-        {
-            status = "INTEGRATED",
-            integrationPhase = "Phase 2 S0-S8 merged contracts active",
-            sessionContract = new
-            {
-                name = "IAcademyCodexSessionContract",
-                methods = new[]
-                {
-                    "GetSessionsByOfferingAsync(Guid tenantId, Guid offeringId, DateTime fromUtc, DateTime toUtc)",
-                    "GetCoachWorkloadAsync(Guid tenantId, Guid coachStaffId, DateTime fromUtc, DateTime toUtc)"
-                },
-                dependentMetrics = new[] { "CoachSessionWorkloadHours", "SessionUtilizationRatePercent" }
-            },
-            attendanceContract = new
-            {
-                name = "IAcademyCodexAttendanceContract",
-                methods = new[]
-                {
-                    "GetAttendanceRatesByGroupAsync(Guid tenantId, Guid groupId, DateTime fromUtc, DateTime toUtc)"
-                },
-                dependentMetrics = new[] { "AttendanceRatePercent" },
-                denominatorRule = "Recorded athlete session register entries (numerator: present; denominator: total expected)"
-            }
-        };
-
-        return Ok(contractSpec);
     }
 }

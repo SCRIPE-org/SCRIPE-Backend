@@ -50,6 +50,11 @@ public abstract class BaseSportsCoreDbContextFactory<TContext> : IDesignTimeDbCo
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
+        var fileConfiguration = builder.Build();
+        var environmentPrefix = fileConfiguration["Branding:EnvironmentPrefix"] ?? "SCRIPE_";
+        builder.AddEnvironmentVariables(environmentPrefix);
+        builder.AddEnvironmentVariables();
+
         var configuration = builder.Build();
 
         var databaseOptions = new DatabaseOptions();
@@ -101,6 +106,7 @@ public abstract class BaseSportsCoreDbContextFactory<TContext> : IDesignTimeDbCo
         var candidates = new[]
         {
             Path.Combine(current, "src", "Host", "API"),
+            Path.Combine(current, "SCRIPE-Backend", "src", "Host", "API"),
             Path.Combine(current, "..", "Host", "API"),
             Path.Combine(current, "..", "..", "Host", "API"),
             Path.Combine(current, "..", "..", "..", "Host", "API"),

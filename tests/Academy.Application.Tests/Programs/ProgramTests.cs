@@ -4,7 +4,8 @@ using Academy.Application.Abstractions;
 using Academy.Application.Commands;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
-using Academy.Application.Contracts;
+using Core.Application.Abstractions.Sports;
+using Core.Application.Common;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using NSubstitute;
@@ -17,7 +18,7 @@ public class ProgramTests
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
-    private readonly IAcademySportsContract _sportsContract = Substitute.For<IAcademySportsContract>();
+    private readonly ISportsCoreContract _sportsContract = AcademyTestDoubles.DefaultSportsContract();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
@@ -27,10 +28,10 @@ public class ProgramTests
     public ProgramTests()
     {
         _createHandler = new CreateProgramCommandHandler(
-            _programRepository, _unitOfWork, _sportsContract, _currentUser, _localizer);
+            _programRepository, _unitOfWork, _sportsContract, _currentUser, _localizer, AcademyTestDoubles.EnabledFeatures());
 
         _publishHandler = new PublishProgramCommandHandler(
-            _programRepository, _unitOfWork, _currentUser);
+            _programRepository, _unitOfWork, _currentUser, AcademyTestDoubles.EnabledFeatures());
     }
 
     [Fact]
@@ -112,7 +113,7 @@ public class ProgramTests
         _currentUser.TenantId.Returns(tenantId);
 
         _sportsContract.GetSportByIdAsync(sportId, Arg.Any<CancellationToken>())
-            .Returns((SportDto?)null);
+            .Returns(Result.Failure<SportDto>(Error.NotFound("Sport not found.")));
 
         var command = new CreateProgramCommand(
             SportId: sportId,
@@ -202,6 +203,8 @@ public class ProgramTests
         };
 
         _programRepository.GetAllAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<AcademyProgram> { program1, program2 });
+        _programRepository.FindAsync(Arg.Any<Expression<Func<AcademyProgram, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(new List<AcademyProgram> { program1, program2 });
 
         var offering1 = new ProgramOffering { Id = Guid.NewGuid(), TenantId = tenantId, ProgramId = program1.Id, NameEn = "Fall Term" };

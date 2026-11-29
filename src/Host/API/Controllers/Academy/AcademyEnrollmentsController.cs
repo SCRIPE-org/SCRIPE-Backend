@@ -1,10 +1,11 @@
 using API.Extensions;
+using API.Filters;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Academy.Application.Commands;
-using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,109 +17,142 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/academy/enrollments")]
 [BelongsToModule("Academy")]
+[Resource("academy-enrollments")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyEnrollmentsController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public AcademyEnrollmentsController(ISender mediator)
+    public AcademyEnrollmentsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     [HttpGet]
     [PermissionRequired("academy-enrollments.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<EnrollmentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(IReadOnlyList<EnrollmentWireResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetEnrollments(
-        [FromQuery] Guid? offeringId = null,
-        [FromQuery] Guid? athleteId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? offeringId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? athleteId = null,
         [FromQuery] string? status = null,
         [FromQuery] string? billingStatus = null,
-        [FromQuery] Guid? branchId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetEnrollmentsQuery(offeringId, athleteId, status, billingStatus, branchId), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(result.Value.Select(e => AcademyWireMapping.MapEnrollment(_idEncryption, e)).ToList())
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [PermissionRequired("academy-enrollments.view")]
-    [ProducesResponseType(typeof(EnrollmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(EnrollmentWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetEnrollmentById(Guid id, CancellationToken ct = default)
+    public async Task<IActionResult> GetEnrollmentById(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetEnrollmentByIdQuery(id), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapEnrollment(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
     [HttpPost]
     [PermissionRequired("academy-enrollments.create")]
-    [ProducesResponseType(typeof(EnrollmentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(EnrollmentWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateEnrollment([FromBody] CreateEnrollmentRequest request, CancellationToken ct = default)
     {
+        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.AthleteId, nameof(request.AthleteId), out var athleteId, out var err) ||
+            !AcademyWireMapping.TryDecryptRequired(_idEncryption, request.OfferingId, nameof(request.OfferingId), out var offeringId, out err) ||
+            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.CatalogPriceId, nameof(request.CatalogPriceId), out var catalogPriceId, out err) ||
+            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.PayerPartyId, nameof(request.PayerPartyId), out var payerPartyId, out err) ||
+            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.TrialId, nameof(request.TrialId), out var trialId, out err))
+        {
+            return this.ErrorResult(err!);
+        }
+
         var command = new CreateGovernedEnrollmentCommand(
-            request.AthleteId,
-            request.OfferingId,
-            request.CatalogPriceId,
+            athleteId,
+            offeringId,
+            catalogPriceId,
             request.PriceAmount,
             request.PriceCurrency ?? "SAR",
-            request.PayerPartyId,
-            request.TrialId,
+            payerPartyId,
+            trialId,
             request.Notes,
             request.AgeOverrideJustification
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapEnrollment(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpPost("{id:guid}/finance-handoff")]
+    [HttpPost("{id}/finance-handoff")]
     [PermissionRequired("academy-enrollments.update")]
-    [ProducesResponseType(typeof(EnrollmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(EnrollmentWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> HandoffToFinance(
-        Guid id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] FinanceHandoffRequest? request = null,
         CancellationToken ct = default)
     {
+        if (!AcademyWireMapping.TryDecryptOptional(_idEncryption, request?.PayerPartyId, nameof(request.PayerPartyId), out var payerPartyId, out var err))
+        {
+            return this.ErrorResult(err!);
+        }
+
         var command = new HandoffEnrollmentToFinanceCommand(
             id,
-            request?.Notes
+            request?.Notes,
+            payerPartyId
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapEnrollment(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpPost("{id:guid}/activate")]
+    [HttpPost("{id}/activate")]
     [PermissionRequired("academy-enrollments.update")]
-    [ProducesResponseType(typeof(EnrollmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(EnrollmentWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ActivateEnrollment(
-        Guid id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] ActivateEnrollmentRequest? request = null,
         CancellationToken ct = default)
     {
         var command = new ActivateEnrollmentCommand(
             id,
-            request?.Notes
+            request?.Notes,
+            request?.CommercialExceptionReason,
+            request?.CommercialExceptionJustification
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapEnrollment(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpPost("{id:guid}/withdraw")]
-    [PermissionRequired("academy-enrollments.update")]
-    [ProducesResponseType(typeof(EnrollmentDto), StatusCodes.Status200OK)]
+    [HttpPost("{id}/withdraw")]
+    [PermissionRequired("academy-enrollments.cancel")]
+    [ProducesResponseType(typeof(EnrollmentWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> WithdrawEnrollment(
-        Guid id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] WithdrawEnrollmentRequest? request = null,
         CancellationToken ct = default)
     {
@@ -128,7 +162,9 @@ public sealed class AcademyEnrollmentsController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapEnrollment(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 }
 
@@ -137,21 +173,24 @@ public sealed record WithdrawEnrollmentRequest(
 );
 
 public sealed record CreateEnrollmentRequest(
-    Guid AthleteId,
-    Guid OfferingId,
-    Guid? CatalogPriceId = null,
+    string AthleteId,
+    string OfferingId,
+    string? CatalogPriceId = null,
     decimal? PriceAmount = null,
     string? PriceCurrency = null,
-    Guid? PayerPartyId = null,
-    Guid? TrialId = null,
+    string? PayerPartyId = null,
+    string? TrialId = null,
     string? Notes = null,
     string? AgeOverrideJustification = null
 );
 
 public sealed record FinanceHandoffRequest(
-    string? Notes
+    string? PayerPartyId = null,
+    string? Notes = null
 );
 
 public sealed record ActivateEnrollmentRequest(
-    string? Notes
+    string? Notes = null,
+    string? CommercialExceptionReason = null,
+    string? CommercialExceptionJustification = null
 );

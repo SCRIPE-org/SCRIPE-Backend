@@ -20,15 +20,14 @@ public sealed class AttendanceModelTests
     }
 
     [Fact]
-    public void Model_scopes_durable_bulk_receipts_by_tenant_session_actor_and_key()
+    public void Model_registers_core_idempotency_receipt_and_retires_legacy_attendance_bulk_receipt()
     {
         using var db = OpenModel();
-        var model = db.Model.FindEntityType("Academy.Domain.Entities.AttendanceBulkReceipt");
+        var retired = db.Model.FindEntityType("Academy.Domain.Entities.AttendanceBulkReceipt");
+        var coreReceipt = db.Model.FindEntityType("Core.Domain.Entities.ModuleIdempotencyReceipt");
 
-        Assert.NotNull(model);
-        Assert.Contains(model.GetIndexes(), index => index.IsUnique &&
-            index.Properties.Select(property => property.Name)
-                .SequenceEqual(new[] { "TenantId", "SessionId", "ActorId", "IdempotencyKey" }));
+        Assert.Null(retired);
+        Assert.NotNull(coreReceipt);
     }
 
     private static PostgreSqlAcademyDbContext OpenModel() =>

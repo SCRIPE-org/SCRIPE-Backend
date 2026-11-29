@@ -88,6 +88,10 @@ public static class DependencyInjection
             SiteOperationalScopeOwnershipVerifier
         >();
         services.AddScoped<
+            IOperationalScopeTargetOwnershipVerifier,
+            OrganizationBranchOwnershipVerifier
+        >();
+        services.AddScoped<
             Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader,
             Services.CrmTenantTeamLookupReader
         >();

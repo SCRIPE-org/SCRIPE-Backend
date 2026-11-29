@@ -1,4 +1,5 @@
 using API.Extensions;
+using API.Filters;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
@@ -20,7 +21,9 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/academy/overview")]
 [BelongsToModule("Academy")]
+[Resource("academy-overview")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyOverviewController : ControllerBase
 {

@@ -532,9 +532,9 @@ public sealed class SeedingArchitectureAndSafetyTests : IDisposable
         seedingHostedInstances.Should().ContainSingle();
         seedingHostedInstances[0].GetType().Should().Be(typeof(DatabaseSeeder));
 
-        // 2. Verify all 18 module seeders (plus Identity Host = 19 modules) and none implement IHostedService
+        // 2. Verify all 21 module seeders (Core + 20 domain modules) and none implement IHostedService
         var moduleSeeders = sp.GetServices<IModuleSeeder>().ToList();
-        moduleSeeders.Should().HaveCount(18);
+        moduleSeeders.Should().HaveCount(21);
         foreach (var ms in moduleSeeders)
         {
             (ms is IHostedService)

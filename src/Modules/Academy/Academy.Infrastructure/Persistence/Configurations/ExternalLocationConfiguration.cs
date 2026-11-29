@@ -8,7 +8,7 @@ public sealed class ExternalLocationConfiguration : IEntityTypeConfiguration<Ext
 {
     public void Configure(EntityTypeBuilder<ExternalLocation> builder)
     {
-        builder.ToTable("ExternalLocations", "academy");
+        builder.ToTable("ExternalLocations");
         builder.HasKey(e => e.Id);
         builder.Property(e => e.NameEn).IsRequired().HasMaxLength(150);
         builder.Property(e => e.NameAr).IsRequired().HasMaxLength(150);

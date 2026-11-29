@@ -37,7 +37,8 @@ public sealed record GroupDetailMetricDto(
     int MaxCapacity,
     int ActiveMembers,
     decimal FillRatePercent,
-    string Status);
+    string Status,
+    string OfferingNameAr = "");
 
 public sealed record GroupUtilizationMetricDto(
     int TotalGroups,
@@ -59,13 +60,16 @@ public sealed record FinancialReceivablesSnapshotDto(
     IReadOnlyList<AcademyFeesSummaryByCurrencyDto> CurrencySummaries,
     DateTime AsOfUtc);
 
-public sealed record DeferredCodexMetricsDto(
+public sealed record SessionAttendanceMetricsDto(
     decimal? AttendanceRatePercent,
     decimal? CoachSessionWorkloadHours,
     decimal? SessionUtilizationRatePercent,
+    int TotalScheduledSessions,
+    int TotalCompletedSessions,
+    int RecordedAttendanceCount,
+    int PresentOrLateCount,
     string Status,
-    string Reason,
-    IReadOnlyList<string> ExpectedMetrics);
+    IReadOnlyList<string> IncludedMetrics);
 
 public sealed record MetricFreshnessMetadataDto(
     DateTime AsOfUtc,
@@ -76,9 +80,9 @@ public sealed record MetricFreshnessMetadataDto(
     IReadOnlyDictionary<string, string> DenominatorRules);
 
 /// <summary>
-/// Operational reporting metrics response for SCRIPE Academy (A8).
+/// Operational reporting metrics response for SCRIPE Academy.
 /// Sourced strictly from verifiable persistence records with effective-dated memberships,
-/// multi-sport athlete deduplication, and explicitly deferred Codex S5/S6 metrics.
+/// multi-sport athlete deduplication, and computed session/attendance metrics.
 /// </summary>
 public sealed record AcademyOperationalMetricsResponse(
     int TotalRegisteredAthletes,
@@ -95,5 +99,5 @@ public sealed record AcademyOperationalMetricsResponse(
     GroupUtilizationMetricDto GroupCapacityUtilization,
     TrialFunnelMetricDto TrialFunnel,
     FinancialReceivablesSnapshotDto FinancialReceivables,
-    DeferredCodexMetricsDto DeferredCodexMetrics,
-    MetricFreshnessMetadataDto Metadata);
+    MetricFreshnessMetadataDto Metadata,
+    SessionAttendanceMetricsDto? SessionMetrics = null);

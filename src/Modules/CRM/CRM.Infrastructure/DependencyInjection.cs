@@ -10,6 +10,7 @@ using Core.Infrastructure.Persistence;
 using CRM.Application;
 using CRM.Application.Abstractions;
 using CRM.Application.Authorization;
+using CRM.Application.Contracts;
 using CRM.Domain.Interfaces;
 using CRM.Infrastructure.BackgroundJobs;
 using CRM.Infrastructure.DataExchange;
@@ -68,6 +69,7 @@ public static class DependencyInjection
 
         // Register D4/B Record Visibility Policy and Idempotency Store
         services.AddScoped<ICrmRecordVisibilityPolicy, CrmRecordVisibilityPolicy>();
+        services.AddScoped<ICrmSportsContract, CrmSportsContract>();
         services.AddScoped<ICrmIdempotencyStore, CrmIdempotencyStore>();
         services.AddScoped<
             Core.Application.Idempotency.IIdempotencyReceiptPurger,

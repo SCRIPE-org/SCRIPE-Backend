@@ -23,6 +23,9 @@ public sealed class CoachSportProfile : AuditableEntity<Guid>, ITenantAwareEntit
     public Discipline? Discipline { get; set; }
 
     public string? QualificationLevel { get; set; }
+
+    [AuditRedacted]
     public string? LicenseNumber { get; set; }
+
     public DateOnly? LicenseExpiryDate { get; set; }
 }

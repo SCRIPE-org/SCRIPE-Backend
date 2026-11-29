@@ -20,7 +20,7 @@ namespace API.UnitTests.Seeding;
 
 /// <summary>
 /// Full-catalog live-provider acceptance tests for the sovereign <c>SCRIPE</c> internal tenant:
-/// verifies all 19 compiled permission providers (<c>490</c> catalog -> <c>389</c> active pool),
+/// verifies compiled permission providers (<c>538</c> catalog -> <c>437</c> active pool),
 /// exact 16-role permission counts/scopes/FLS/SoD invariants, 10 UserGroups,
 /// <c>GRP_SCRIPE_PII_MASKED</c> dotted-resource overlays, workspace entry policies,
 /// <c>MR-01..MR-05</c> multi-role resolution, and repeat-seed idempotency.
@@ -30,7 +30,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
     private static readonly IReadOnlyDictionary<string, int> ExpectedRolePermissionCounts =
         new Dictionary<string, int>(StringComparer.Ordinal)
         {
-            ["T_SCRIPE_SA"] = 389,
+            ["T_SCRIPE_SA"] = 437,
             ["T_SCRIPE_EXEC_LEAD"] = 59,
             ["T_SCRIPE_IT_SEC"] = 133,
             ["T_SCRIPE_COMPLIANCE_DPO"] = 56,
@@ -72,7 +72,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
     };
 
     [Fact]
-    public async Task LiveCatalogSeed_ProducesExact389Pool16Roles10Groups5Policies_AndIsIdempotentOnRestart()
+    public async Task LiveCatalogSeed_ProducesExact437Pool16Roles10Groups5Policies_AndIsIdempotentOnRestart()
     {
         var dbName = $"ScripeLiveMatrix_{Guid.NewGuid():N}";
         await using var sp = BuildSeedServiceProvider(dbName);
@@ -126,7 +126,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             );
         }
 
-        catalogPerms.Should().HaveCount(490);
+        catalogPerms.Should().HaveCount(538);
         catalogPerms.Count(p => p.PlatformOnly).Should().Be(69);
 
         var devSeeder = new IdentityDevDataSeeder();
@@ -170,7 +170,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             .Include(tp => tp.Permission)
             .Where(tp => tp.TenantId == scripeTenant.Id && !tp.IsDeleted && tp.IsActive)
             .ToListAsync();
-        tenantPerms.Should().HaveCount(389);
+        tenantPerms.Should().HaveCount(437);
         tenantPerms
             .Should()
             .OnlyContain(tp =>
@@ -452,7 +452,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             .Include(tp => tp.Permission)
             .Where(tp => tp.TenantId == scripeId && !tp.IsDeleted)
             .ToListAsync();
-        activeTenantPerms.Should().HaveCount(389);
+        activeTenantPerms.Should().HaveCount(437);
         activeTenantPerms
             .Should()
             .NotContain(tp => tp.Permission.RequiredModule is "Plugins" or "Marketplace");

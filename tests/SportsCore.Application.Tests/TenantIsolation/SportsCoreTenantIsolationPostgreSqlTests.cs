@@ -1,6 +1,7 @@
 using System.Net;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -40,20 +41,23 @@ public sealed class SportsCoreTenantIsolationPostgreSqlTests
             var ownParticipations = await tenantAContract.GetAthleteParticipationsAsync(
                 data.AthleteProfileId,
                 data.TenantAId);
-            ownParticipations.Should().ContainSingle();
-            ownParticipations.Single().AthleteProfileId.Should().Be(data.AthleteProfileId);
+            ownParticipations.IsSuccess.Should().BeTrue();
+            ownParticipations.Value.Should().ContainSingle();
+            ownParticipations.Value.Single().AthleteProfileId.Should().Be(data.AthleteProfileId);
 
             var ownCoaches = await tenantAContract.GetCoachProfilesAsync(
                 data.StaffMemberId,
                 data.TenantAId);
-            ownCoaches.Should().ContainSingle();
-            ownCoaches.Single().TenantId.Should().Be(data.TenantAId);
+            ownCoaches.IsSuccess.Should().BeTrue();
+            ownCoaches.Value.Should().ContainSingle();
+            ownCoaches.Value.Single().TenantId.Should().Be(data.TenantAId);
 
             var activeCoaches = await tenantAContract.GetActiveCoachesBySportAsync(
                 data.TenantAId,
                 data.SportId);
-            activeCoaches.Should().ContainSingle();
-            activeCoaches.Single().Id.Should().Be(data.CoachProfileId);
+            activeCoaches.IsSuccess.Should().BeTrue();
+            activeCoaches.Value.Should().ContainSingle();
+            activeCoaches.Value.Single().Id.Should().Be(data.CoachProfileId);
 
             var tenantBUser = CreateAuthenticatedUser(data.TenantBId);
             await using var tenantBContext = CreateDbContext(connectionString, tenantBUser);
@@ -62,34 +66,36 @@ public sealed class SportsCoreTenantIsolationPostgreSqlTests
             var foreignAthleteRows = await tenantBContract.GetAthleteParticipationsAsync(
                 data.AthleteProfileId,
                 data.TenantBId);
-            foreignAthleteRows.Should().BeEmpty();
+            foreignAthleteRows.IsSuccess.Should().BeTrue();
+            foreignAthleteRows.Value.Should().BeEmpty();
 
             var foreignCoachRows = await tenantBContract.GetCoachProfilesAsync(
                 data.StaffMemberId,
                 data.TenantBId);
-            foreignCoachRows.Should().BeEmpty();
+            foreignCoachRows.IsSuccess.Should().BeTrue();
+            foreignCoachRows.Value.Should().BeEmpty();
 
-            Func<Task> explicitForeignRead = async () =>
-                await tenantBContract.GetAthleteParticipationsAsync(
-                    data.AthleteProfileId,
-                    data.TenantAId);
-            await explicitForeignRead.Should().ThrowAsync<UnauthorizedAccessException>();
+            var explicitForeignRead = await tenantBContract.GetAthleteParticipationsAsync(
+                data.AthleteProfileId,
+                data.TenantAId);
+            explicitForeignRead.IsFailure.Should().BeTrue();
+            explicitForeignRead.Error.Type.Should().Be(ErrorType.Unauthorized);
 
-            Func<Task> explicitForeignCoachRead = async () =>
-                await tenantAContract.GetActiveCoachesBySportAsync(
-                    data.TenantBId,
-                    data.SportId);
-            await explicitForeignCoachRead.Should().ThrowAsync<UnauthorizedAccessException>();
+            var explicitForeignCoachRead = await tenantAContract.GetActiveCoachesBySportAsync(
+                data.TenantBId,
+                data.SportId);
+            explicitForeignCoachRead.IsFailure.Should().BeTrue();
+            explicitForeignCoachRead.Error.Type.Should().Be(ErrorType.Unauthorized);
 
-            Func<Task> crossTenantMutation = async () =>
-                await tenantBContract.AddSportParticipationAsync(
-                    data.TenantBId,
-                    data.AthleteProfileId,
-                    data.SportId,
-                    null,
-                    "Intermediate",
-                    DateOnly.FromDateTime(DateTime.UtcNow));
-            await crossTenantMutation.Should().ThrowAsync<InvalidOperationException>();
+            var crossTenantMutation = await tenantBContract.AddSportParticipationAsync(
+                data.TenantBId,
+                data.AthleteProfileId,
+                data.SportId,
+                null,
+                "Intermediate",
+                DateOnly.FromDateTime(DateTime.UtcNow));
+            crossTenantMutation.IsFailure.Should().BeTrue();
+            crossTenantMutation.Error.Type.Should().Be(ErrorType.NotFound);
 
             var foreignWriteCount = await tenantBContext.AthleteSportParticipations
                 .IgnoreQueryFilters()

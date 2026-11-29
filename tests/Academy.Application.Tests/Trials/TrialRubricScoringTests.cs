@@ -6,6 +6,7 @@ using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Domain.Policies;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using AstraFlow.Assertions;
 using NSubstitute;
 using Xunit;
@@ -36,7 +37,10 @@ public sealed class TrialRubricScoringTests
             _offeringRepo,
             _unitOfWork,
             _currentUser,
-            _programRepo
+            _programRepo,
+            AcademyTestDoubles.DefaultSportsContract(),
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard()
         );
     }
 

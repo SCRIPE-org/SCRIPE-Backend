@@ -88,6 +88,9 @@ public sealed class FeatureGatePolicyTests
             "Analytics.Application",
             "Venue.Application",
             "CatalogPricing.Application",
+            "DataTransfer.Application",
+            "Academy.Application",
+            "SportsCore.Application",
         };
 
         var discoveredNames = AssembliesToScan.Select(a => a.GetName().Name).ToHashSet();

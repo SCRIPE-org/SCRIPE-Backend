@@ -18,7 +18,7 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("academy")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -141,6 +141,12 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("text")
                         .HasColumnName("medical_notes");
 
+                    b.Property<string>("MembershipNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("membership_number");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("modified_at");
@@ -163,9 +169,19 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("party_id");
 
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("phone_number");
+
                     b.Property<Guid?>("PrimaryBranchId")
                         .HasColumnType("uuid")
                         .HasColumnName("primary_branch_id");
+
+                    b.Property<string>("QrCodeToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("qr_code_token");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -179,7 +195,13 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
 
                     b.HasKey("Id");
 
+                    b.HasIndex("QrCodeToken")
+                        .IsUnique();
+
                     b.HasIndex("TenantId", "AthleteProfileId");
+
+                    b.HasIndex("TenantId", "MembershipNumber")
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "PartyId")
                         .IsUnique();
@@ -240,6 +262,12 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
+
+                    b.Property<bool>("IsAgeOverride")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_age_override");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
@@ -485,6 +513,12 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("character varying(500)")
                         .HasColumnName("notes");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("bytea")
+                        .HasColumnName("row_version");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date")
                         .HasColumnName("start_date");
@@ -502,6 +536,78 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                     b.HasIndex("TenantId", "StartDate", "EndDate");
 
                     b.ToTable("Seasons", "academy");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.AcademyTenantSport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<DateTime?>("DisabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("disabled_at");
+
+                    b.Property<DateTime>("EnabledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enabled_at");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("modified_at");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modified_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("SportId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sport_id");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "IsActive");
+
+                    b.HasIndex("TenantId", "SportId")
+                        .IsUnique();
+
+                    b.ToTable("TenantSports", "academy");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AcademyTrial", b =>
@@ -577,9 +683,18 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("uuid")
                         .HasColumnName("offering_id");
 
+                    b.Property<decimal?>("OverallScore")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("numeric(4,2)")
+                        .HasColumnName("overall_score");
+
                     b.Property<int?>("RecommendedLevel")
                         .HasColumnType("integer")
                         .HasColumnName("recommended_level");
+
+                    b.Property<string>("RubricBreakdownJson")
+                        .HasColumnType("text")
+                        .HasColumnName("rubric_breakdown_json");
 
                     b.Property<DateOnly>("ScheduledDate")
                         .HasColumnType("date")
@@ -608,15 +723,6 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("integer")
                         .HasColumnName("technical_score");
 
-                    b.Property<decimal?>("OverallScore")
-                        .HasPrecision(4, 2)
-                        .HasColumnType("numeric(4,2)")
-                        .HasColumnName("overall_score");
-
-                    b.Property<string>("RubricBreakdownJson")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("rubric_breakdown_json");
-
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -631,52 +737,24 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
 
                     b.ToTable("Trials", "academy", t =>
                         {
-                            t.HasCheckConstraint("CK_Trials_OverallScore_Range", "overall_score IS NULL OR (overall_score >= 0 AND overall_score <= 10)");
+                            t.HasCheckConstraint("CK_Trials_OverallScore_Range", "\"overall_score\" IS NULL OR (\"overall_score\" >= 0 AND \"overall_score\" <= 10)");
                         });
                 });
 
-            modelBuilder.Entity("Academy.Domain.Entities.AttendanceBulkReceipt", b =>
+            modelBuilder.Entity("Academy.Domain.Entities.AthleteNumberSequence", b =>
                 {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid>("ActorId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("actor_id");
-
-                    b.Property<string>("Fingerprint")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("fingerprint");
-
-                    b.Property<Guid>("IdempotencyKey")
-                        .HasColumnType("uuid")
-                        .HasColumnName("idempotency_key");
-
-                    b.Property<string>("ResponseJson")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("response_json");
-
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("session_id");
-
                     b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
 
-                    b.HasKey("Id");
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_number");
 
-                    b.HasIndex("SessionId");
+                    b.HasKey("TenantId");
 
-                    b.HasIndex("TenantId", "SessionId", "ActorId", "IdempotencyKey")
-                        .IsUnique();
-
-                    b.ToTable("AttendanceBulkReceipts", "academy");
+                    b.ToTable("AthleteNumberSequences", "academy");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AttendanceCorrection", b =>
@@ -1217,6 +1295,11 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasColumnType("bytea")
                         .HasColumnName("row_version");
 
+                    b.Property<string>("ScheduleDaysOfWeek")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("schedule_days_of_week");
+
                     b.Property<string>("ScheduleDescriptionAr")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -1226,6 +1309,21 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
                         .HasColumnName("schedule_description_en");
+
+                    b.Property<string>("ScheduleEndTime")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("schedule_end_time");
+
+                    b.Property<string>("ScheduleStartTime")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("schedule_start_time");
+
+                    b.Property<string>("ScheduleTimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("schedule_time_zone_id");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")
@@ -1626,6 +1724,82 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                     b.ToTable("TrainingSessionSchedulingFences", "academy");
                 });
 
+            modelBuilder.Entity("Core.Domain.Entities.ModuleIdempotencyReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ActorKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("actor_key");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at_utc");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<bool>("IsEncrypted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_encrypted");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key_hash");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at_utc");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("operation");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("payload_hash");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsUnicode(true)
+                        .HasColumnType("text")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_idemp_rcpt_expires_at");
+
+                    b.HasIndex("TenantId", "ActorKey", "Operation", "KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("IX_idemp_rcpt_ten_act_op_key");
+
+                    b.ToTable("idempotency_receipts", "academy");
+                });
+
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -1689,15 +1863,6 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                         .HasDatabaseName("IX_academy_OutboxMessages_ProcessedOn");
 
                     b.ToTable("outbox_messages", "academy");
-                });
-
-            modelBuilder.Entity("Academy.Domain.Entities.AttendanceBulkReceipt", b =>
-                {
-                    b.HasOne("Academy.Domain.Entities.TrainingSession", null)
-                        .WithMany()
-                        .HasForeignKey("SessionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AttendanceCorrection", b =>

@@ -17,19 +17,6 @@ public sealed class SessionAttendanceConfiguration : IEntityTypeConfiguration<Se
     }
 }
 
-public sealed class AttendanceBulkReceiptConfiguration : IEntityTypeConfiguration<AttendanceBulkReceipt>
-{
-    public void Configure(EntityTypeBuilder<AttendanceBulkReceipt> builder)
-    {
-        builder.ToTable("AttendanceBulkReceipts");
-        builder.Property(e => e.TenantId).IsRequired();
-        builder.Property(e => e.Fingerprint).IsRequired().HasMaxLength(64);
-        builder.Property(e => e.ResponseJson).IsRequired();
-        builder.HasOne<TrainingSession>().WithMany().HasForeignKey(e => e.SessionId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(e => new { e.TenantId, e.SessionId, e.ActorId, e.IdempotencyKey }).IsUnique();
-    }
-}
-
 public sealed class AttendanceCorrectionConfiguration : IEntityTypeConfiguration<AttendanceCorrection>
 {
     public void Configure(EntityTypeBuilder<AttendanceCorrection> builder)

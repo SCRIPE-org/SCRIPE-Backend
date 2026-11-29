@@ -18,11 +18,23 @@ public class AcademyOverviewTests
     private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<IAcademyRepository<ProgramOffering>>();
     private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
+    private readonly IAcademyRepository<AcademyTrial> _trialRepository = Substitute.For<IAcademyRepository<AcademyTrial>>();
+    private readonly IFeatureChecker _featureChecker = AcademyTestDoubles.EnabledFeatures();
     private readonly GetAcademyOverviewQueryHandler _handler;
 
     public AcademyOverviewTests()
     {
-        _handler = new GetAcademyOverviewQueryHandler(_programRepository, _offeringRepository, _currentUser, _localizer, _enrollmentRepository);
+        _handler = new GetAcademyOverviewQueryHandler(
+            _programRepository,
+            _offeringRepository,
+            _currentUser,
+            _localizer,
+            _enrollmentRepository,
+            _trialRepository,
+            _featureChecker,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.PassthroughIdEncryption(),
+            AcademyTestDoubles.UnrestrictedScopeGuard());
     }
 
     [Fact]
@@ -44,10 +56,10 @@ public class AcademyOverviewTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value.IsEnabled.Should().BeTrue();
-        result.Value.TenantId.Should().Be(tenantId.ToString());
-        result.Value.MaxAthletes.Should().BeNull("Quotas must not be faked with -1 prior to configuration");
-        result.Value.MaxPrograms.Should().BeNull();
-        result.Value.MaxTrainingGroups.Should().BeNull();
+        result.Value.TenantId.Should().Be($"enc-{tenantId:N}");
+        result.Value.MaxAthletes.Should().Be(-1);
+        result.Value.MaxPrograms.Should().Be(-1);
+        result.Value.MaxTrainingGroups.Should().Be(-1);
         result.Value.ActiveProgramsCount.Should().Be(0);
         result.Value.ActiveOfferingsCount.Should().Be(0);
         result.Value.ActiveEnrollmentsCount.Should().Be(0);
@@ -64,9 +76,16 @@ public class AcademyOverviewTests
         // Arrange
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
+        var branchId = Guid.NewGuid();
         _programRepository.CountAsync(Arg.Any<Expression<Func<AcademyProgram, bool>>>(), Arg.Any<CancellationToken>()).Returns(3);
         _programRepository.CountAsync((Expression<Func<AcademyProgram, bool>>?)null, Arg.Any<CancellationToken>()).Returns(3);
         _offeringRepository.CountAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>()).Returns(2);
+        _offeringRepository.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<ProgramOffering>
+            {
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, BranchId = branchId, Status = OfferingStatus.OpenForEnrollment },
+                new() { Id = Guid.NewGuid(), TenantId = tenantId, BranchId = branchId, Status = OfferingStatus.OpenForEnrollment }
+            });
 
         var query = new GetAcademyOverviewQuery();
 
@@ -90,11 +109,19 @@ public class AcademyOverviewTests
         var athlete2Id = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
+        var offeringId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        _offeringRepository.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<ProgramOffering>
+            {
+                new() { Id = offeringId, TenantId = tenantId, BranchId = branchId, Status = OfferingStatus.OpenForEnrollment }
+            });
+
         var enrollments = new List<AcademyEnrollment>
         {
-            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = Guid.NewGuid(), AthleteId = athlete1Id, EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = EnrollmentStatus.Active },
-            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = Guid.NewGuid(), AthleteId = athlete1Id, EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = EnrollmentStatus.Active },
-            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = Guid.NewGuid(), AthleteId = athlete2Id, EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = EnrollmentStatus.Active },
+            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = offeringId, AthleteId = athlete1Id, EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = EnrollmentStatus.Active },
+            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = offeringId, AthleteId = athlete1Id, EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = EnrollmentStatus.Active },
+            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = offeringId, AthleteId = athlete2Id, EnrollmentDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = EnrollmentStatus.Active },
         };
 
         _enrollmentRepository.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())

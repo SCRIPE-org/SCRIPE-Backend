@@ -13,7 +13,7 @@ public sealed class SavedMappingPresetConfiguration : IEntityTypeConfiguration<S
     /// <param name="builder">Entity type builder for <see cref="SavedMappingPreset"/>.</param>
     public void Configure(EntityTypeBuilder<SavedMappingPreset> builder)
     {
-        builder.ToTable("saved_mapping_presets", "datatransfer");
+        builder.ToTable("saved_mapping_presets");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.EntityKey).HasMaxLength(120).IsRequired();

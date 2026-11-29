@@ -8,7 +8,7 @@ public sealed class AcademyProgramConfiguration : IEntityTypeConfiguration<Acade
 {
     public void Configure(EntityTypeBuilder<AcademyProgram> builder)
     {
-        builder.ToTable("Programs", "academy");
+        builder.ToTable("Programs");
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Code).IsRequired().HasMaxLength(50);
         builder.Property(e => e.NameEn).IsRequired().HasMaxLength(150);

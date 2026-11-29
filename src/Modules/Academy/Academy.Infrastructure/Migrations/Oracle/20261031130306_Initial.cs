@@ -13,10 +13,6 @@ namespace Academy.Infrastructure.Migrations.Oracle
         {
             migrationBuilder.EnsureSchema(
                 name: "ACADEMY");
-
-            migrationBuilder.EnsureSchema(
-                name: "academy");
-
             migrationBuilder.CreateTable(
                 name: "Athletes",
                 schema: "ACADEMY",
@@ -98,7 +94,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "ExternalLocations",
-                schema: "academy",
+                schema: "ACADEMY",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -141,7 +137,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "Offerings",
-                schema: "academy",
+                schema: "ACADEMY",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -195,7 +191,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "Programs",
-                schema: "academy",
+                schema: "ACADEMY",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -230,7 +226,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateTable(
                 name: "Seasons",
-                schema: "academy",
+                schema: "ACADEMY",
                 columns: table => new
                 {
                     ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
@@ -345,7 +341,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_ExternalLocations_TENANT_ID_BRANCH_ID",
-                schema: "academy",
+                schema: "ACADEMY",
                 table: "ExternalLocations",
                 columns: new[] { "TENANT_ID", "BRANCH_ID" });
 
@@ -357,19 +353,19 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_Offerings_TENANT_ID_BRANCH_ID",
-                schema: "academy",
+                schema: "ACADEMY",
                 table: "Offerings",
                 columns: new[] { "TENANT_ID", "BRANCH_ID" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Offerings_TENANT_ID_PROGRAM_ID",
-                schema: "academy",
+                schema: "ACADEMY",
                 table: "Offerings",
                 columns: new[] { "TENANT_ID", "PROGRAM_ID" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Offerings_TENANT_ID_SEASON_ID",
-                schema: "academy",
+                schema: "ACADEMY",
                 table: "Offerings",
                 columns: new[] { "TENANT_ID", "SEASON_ID" });
 
@@ -381,7 +377,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_Programs_TENANT_ID_CODE",
-                schema: "academy",
+                schema: "ACADEMY",
                 table: "Programs",
                 columns: new[] { "TENANT_ID", "CODE" },
                 unique: true,
@@ -389,13 +385,13 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.CreateIndex(
                 name: "IX_Programs_TENANT_ID_SPORT_ID",
-                schema: "academy",
+                schema: "ACADEMY",
                 table: "Programs",
                 columns: new[] { "TENANT_ID", "SPORT_ID" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Seasons_TENANT_ID_START_DATE_END_DATE",
-                schema: "academy",
+                schema: "ACADEMY",
                 table: "Seasons",
                 columns: new[] { "TENANT_ID", "START_DATE", "END_DATE" });
 
@@ -431,7 +427,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.DropTable(
                 name: "ExternalLocations",
-                schema: "academy");
+                schema: "ACADEMY");
 
             migrationBuilder.DropTable(
                 name: "INBOX_MESSAGES",
@@ -439,7 +435,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.DropTable(
                 name: "Offerings",
-                schema: "academy");
+                schema: "ACADEMY");
 
             migrationBuilder.DropTable(
                 name: "OUTBOX_MESSAGES",
@@ -447,11 +443,11 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
             migrationBuilder.DropTable(
                 name: "Programs",
-                schema: "academy");
+                schema: "ACADEMY");
 
             migrationBuilder.DropTable(
                 name: "Seasons",
-                schema: "academy");
+                schema: "ACADEMY");
 
             migrationBuilder.DropTable(
                 name: "Trials",

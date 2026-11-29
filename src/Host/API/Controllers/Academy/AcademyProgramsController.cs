@@ -1,10 +1,11 @@
 using API.Extensions;
+using API.Filters;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Academy.Application.Commands;
-using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -17,48 +18,64 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/academy/programs")]
 [BelongsToModule("Academy")]
+[Resource("academy-programs")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyProgramsController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public AcademyProgramsController(ISender mediator)
+    public AcademyProgramsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
     }
 
     [HttpGet]
     [PermissionRequired("academy-programs.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<ProgramDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(IReadOnlyList<ProgramWireResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPrograms(
-        [FromQuery] Guid? sportId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? sportId = null,
         [FromQuery] bool? isPublishedOnly = null,
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetProgramsQuery(sportId, isPublishedOnly), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(result.Value.Select(p => AcademyWireMapping.MapProgram(_idEncryption, p)).ToList())
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [PermissionRequired("academy-programs.view")]
-    [ProducesResponseType(typeof(ProgramDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProgramWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetProgramById(Guid id, CancellationToken ct = default)
+    public async Task<IActionResult> GetProgramById(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetProgramByIdQuery(id), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapProgram(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
     [HttpPost]
     [PermissionRequired("academy-programs.create")]
-    [ProducesResponseType(typeof(ProgramDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProgramWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateProgram([FromBody] CreateProgramRequest request, CancellationToken ct = default)
     {
+        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.SportId, nameof(request.SportId), out var sportId, out var err) ||
+            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.DisciplineId, nameof(request.DisciplineId), out var disciplineId, out err))
+        {
+            return this.ErrorResult(err!);
+        }
+
         var command = new CreateProgramCommand(
-            request.SportId,
-            request.DisciplineId,
+            sportId,
+            disciplineId,
             request.Code,
             request.NameEn,
             request.NameAr,
@@ -71,23 +88,29 @@ public sealed class AcademyProgramsController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapProgram(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpPost("{id:guid}/publish")]
+    [HttpPost("{id}/publish")]
     [PermissionRequired("academy-programs.update")]
-    [ProducesResponseType(typeof(ProgramDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProgramWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> PublishProgram(Guid id, CancellationToken ct = default)
+    public async Task<IActionResult> PublishProgram(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default)
     {
         var result = await _mediator.Send(new PublishProgramCommand(id), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapProgram(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 }
 
 public sealed record CreateProgramRequest(
-    Guid SportId,
-    Guid? DisciplineId,
+    string SportId,
+    string? DisciplineId,
     string Code,
     string NameEn,
     string NameAr,

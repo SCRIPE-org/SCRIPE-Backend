@@ -428,7 +428,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SportId");
 
-                    b.ToTable("Programs", "academy");
+                    b.ToTable("Programs", "ACADEMY");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AcademySeason", b =>
@@ -507,7 +507,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "StartDate", "EndDate");
 
-                    b.ToTable("Seasons", "academy");
+                    b.ToTable("Seasons", "ACADEMY");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AcademyTrial", b =>
@@ -718,7 +718,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "BranchId");
 
-                    b.ToTable("ExternalLocations", "academy");
+                    b.ToTable("ExternalLocations", "ACADEMY");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.ProgramOffering", b =>
@@ -839,7 +839,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SeasonId");
 
-                    b.ToTable("Offerings", "academy");
+                    b.ToTable("Offerings", "ACADEMY");
                 });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>

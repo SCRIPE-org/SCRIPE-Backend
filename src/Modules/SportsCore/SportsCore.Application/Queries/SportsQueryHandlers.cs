@@ -1,10 +1,12 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
-using SportsCore.Application.Contracts;
-using SportsCore.Application.DTOs;
 
 namespace SportsCore.Application.Queries;
 
+/// <summary>
+/// Handles <see cref="GetSportsQuery"/> by returning canonical active sports.
+/// </summary>
 public sealed class GetSportsQueryHandler
     : IRequestHandler<GetSportsQuery, Result<IReadOnlyList<SportDto>>>
 {
@@ -17,11 +19,13 @@ public sealed class GetSportsQueryHandler
 
     public async Task<Result<IReadOnlyList<SportDto>>> Handle(GetSportsQuery request, CancellationToken ct)
     {
-        var sports = await _sportsContract.GetActiveSportsAsync(ct);
-        return Result<IReadOnlyList<SportDto>>.Success(sports);
+        return await _sportsContract.GetActiveSportsAsync(ct);
     }
 }
 
+/// <summary>
+/// Handles <see cref="GetDisciplinesBySportQuery"/> by returning active disciplines for a sport.
+/// </summary>
 public sealed class GetDisciplinesBySportQueryHandler
     : IRequestHandler<GetDisciplinesBySportQuery, Result<IReadOnlyList<DisciplineDto>>>
 {
@@ -32,13 +36,18 @@ public sealed class GetDisciplinesBySportQueryHandler
         _sportsContract = sportsContract;
     }
 
-    public async Task<Result<IReadOnlyList<DisciplineDto>>> Handle(GetDisciplinesBySportQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<DisciplineDto>>> Handle(
+        GetDisciplinesBySportQuery request,
+        CancellationToken ct
+    )
     {
-        var disciplines = await _sportsContract.GetDisciplinesBySportAsync(request.SportId, ct);
-        return Result<IReadOnlyList<DisciplineDto>>.Success(disciplines);
+        return await _sportsContract.GetDisciplinesBySportAsync(request.SportId, ct);
     }
 }
 
+/// <summary>
+/// Handles <see cref="GetSportByIdQuery"/> by resolving a single active canonical sport.
+/// </summary>
 public sealed class GetSportByIdQueryHandler
     : IRequestHandler<GetSportByIdQuery, Result<SportDto>>
 {
@@ -51,12 +60,19 @@ public sealed class GetSportByIdQueryHandler
 
     public async Task<Result<SportDto>> Handle(GetSportByIdQuery request, CancellationToken ct)
     {
-        var sport = await _sportsContract.GetSportByIdAsync(request.SportId, ct);
-        if (sport == null)
+        var result = await _sportsContract.GetSportByIdAsync(request.SportId, ct);
+        if (result.IsFailure)
         {
-            return Result.Failure<SportDto>(Error.NotFound("Sport not found"));
+            return Result.Failure<SportDto>(result.Error);
         }
 
-        return Result<SportDto>.Success(sport);
+        if (result.Value is null)
+        {
+            return Result.Failure<SportDto>(
+                Error.NotFound("SportsCore.Sport.NotFound", "Sport not found.")
+            );
+        }
+
+        return Result<SportDto>.Success(result.Value);
     }
 }

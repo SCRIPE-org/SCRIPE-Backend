@@ -45,7 +45,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     table.ForeignKey(
                         name: "FK_TrainingGroups_Offerings_OFFERING_ID",
                         column: x => x.OFFERING_ID,
-                        principalSchema: "academy",
+                        principalSchema: "ACADEMY",
                         principalTable: "Offerings",
                         principalColumn: "ID",
                         onDelete: ReferentialAction.Restrict);

@@ -8,10 +8,11 @@ public sealed class AcademySeasonConfiguration : IEntityTypeConfiguration<Academ
 {
     public void Configure(EntityTypeBuilder<AcademySeason> builder)
     {
-        builder.ToTable("Seasons", "academy");
+        builder.ToTable("Seasons");
         builder.HasKey(e => e.Id);
         builder.Property(e => e.NameEn).IsRequired().HasMaxLength(150);
         builder.Property(e => e.NameAr).IsRequired().HasMaxLength(150);
+        builder.Property(e => e.RowVersion).HasMaxLength(16).IsConcurrencyToken().ValueGeneratedNever();
         builder.HasIndex(e => new { e.TenantId, e.StartDate, e.EndDate });
     }
 }

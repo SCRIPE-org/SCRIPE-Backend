@@ -12,13 +12,33 @@ namespace Academy.Infrastructure.Persistence;
 
 public sealed class TrainingSessionStore(AcademyDbContext db) : ITrainingSessionStore
 {
+    public async Task<IReadOnlyList<Guid>> ListDistinctBranchIdsAsync(Guid tenantId, CancellationToken ct) =>
+        await db.TrainingSessions.AsNoTracking()
+            .Where(s => s.TenantId == tenantId)
+            .Select(s => s.BranchId)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<TrainingSessionsPage> ListAsync(Guid tenantId, SessionPermissionScope scope, Guid? actorStaffId,
+        TrainingSessionFilter filter, CancellationToken ct) =>
+        ListAsync(tenantId, scope, actorStaffId, filter, null, ct);
+
     public async Task<TrainingSessionsPage> ListAsync(Guid tenantId, SessionPermissionScope scope, Guid? actorStaffId,
-        TrainingSessionFilter filter, CancellationToken ct)
+        TrainingSessionFilter filter, IReadOnlyCollection<Guid>? allowedBranchIds, CancellationToken ct)
     {
         var empty = new TrainingSessionsPage([], 0, filter.Page, filter.PageSize);
         var coaches = db.SessionCoaches.AsNoTracking().Where(c => c.TenantId == tenantId);
         var query = db.TrainingSessions.AsNoTracking().Where(s => s.TenantId == tenantId);
-        if (scope.BranchId is { } branch)
+        if (allowedBranchIds is not null)
+        {
+            if (allowedBranchIds.Count == 0 && !(scope.AssignmentGrantsBranch && actorStaffId.HasValue))
+                return empty;
+
+            query = query.Where(s =>
+                allowedBranchIds.Contains(s.BranchId) ||
+                (scope.AssignmentGrantsBranch && actorStaffId.HasValue && coaches.Any(c => c.SessionId == s.Id && c.StaffMemberId == actorStaffId.Value)));
+        }
+        else if (scope.BranchId is { } branch)
             query = query.Where(s => s.BranchId == branch);
         else if (!scope.AllBranches && !(scope.AssignmentGrantsBranch && actorStaffId.HasValue))
             return empty;

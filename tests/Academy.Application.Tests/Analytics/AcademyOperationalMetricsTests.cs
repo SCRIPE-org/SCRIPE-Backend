@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
@@ -23,8 +24,11 @@ public class AcademyOperationalMetricsTests
     private readonly IAcademyRepository<GroupMembership> _membershipRepo = Substitute.For<IAcademyRepository<GroupMembership>>();
     private readonly IAcademyRepository<AcademyTrial> _trialRepo = Substitute.For<IAcademyRepository<AcademyTrial>>();
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
+    private readonly IAcademyRepository<TrainingSession> _sessionRepo = Substitute.For<IAcademyRepository<TrainingSession>>();
+    private readonly IAcademyRepository<SessionAttendance> _attendanceRepo = Substitute.For<IAcademyRepository<SessionAttendance>>();
     private readonly ISender _mediator = Substitute.For<ISender>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly ISportsCoreContract _sportsContract = AcademyTestDoubles.DefaultSportsContract();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _branchId = Guid.NewGuid();
@@ -147,7 +151,9 @@ public class AcademyOperationalMetricsTests
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser);
+            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
+            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
@@ -241,7 +247,9 @@ public class AcademyOperationalMetricsTests
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser);
+            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
+            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
@@ -265,9 +273,58 @@ public class AcademyOperationalMetricsTests
     }
 
     [Fact]
-    public async Task A8_07_ShouldExplicitlyDeferCodexS5S6MetricsWithoutFabrication()
+    public async Task A8_07_ShouldComputeLiveSessionMetricsWithoutCodexDeferral()
     {
         // Arrange
+        var startUtc = new DateTime(2026, 11, 10, 16, 0, 0, DateTimeKind.Utc);
+        var completedSession = new TrainingSession
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            BranchId = _branchId,
+            GroupId = Guid.NewGuid(),
+            OfferingId = _offeringFootballId,
+            StartUtc = startUtc,
+            EndUtc = startUtc.AddHours(2),
+            TimeZoneId = "UTC",
+            OccurrenceDate = DateOnly.FromDateTime(startUtc),
+            LocationMode = TrainingSessionLocationMode.ExternalLocation
+        };
+        completedSession.TryTransition(TrainingSessionStatus.InProgress, null);
+        completedSession.TryTransition(TrainingSessionStatus.Completed, null);
+
+        var scheduledSession = new TrainingSession
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            BranchId = _branchId,
+            GroupId = Guid.NewGuid(),
+            OfferingId = _offeringFootballId,
+            StartUtc = startUtc.AddDays(1),
+            EndUtc = startUtc.AddDays(1).AddHours(1),
+            TimeZoneId = "UTC",
+            OccurrenceDate = DateOnly.FromDateTime(startUtc.AddDays(1)),
+            LocationMode = TrainingSessionLocationMode.ExternalLocation
+        };
+
+        var present = new SessionAttendance
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            SessionId = completedSession.Id,
+            AthleteId = _multiSportAthleteId
+        };
+        present.Record(AttendanceStatus.Present, null, Guid.NewGuid(), startUtc);
+
+        var absent = new SessionAttendance
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            SessionId = completedSession.Id,
+            AthleteId = Guid.NewGuid()
+        };
+        absent.Record(AttendanceStatus.AbsentUnexcused, "Unexcused absence", Guid.NewGuid(), startUtc);
+
         _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(new List<AcademyEnrollment>());
         _groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
@@ -276,25 +333,34 @@ public class AcademyOperationalMetricsTests
             .Returns(new List<GroupMembership>());
         _trialRepo.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(new List<AcademyTrial>());
+        _sessionRepo.FindAsync(Arg.Any<Expression<Func<TrainingSession, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<TrainingSession> { completedSession, scheduledSession });
+        _attendanceRepo.FindAsync(Arg.Any<Expression<Func<SessionAttendance, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<SessionAttendance> { present, absent });
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser);
+            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
+            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        var deferred = result.Value.DeferredCodexMetrics;
-
-        deferred.Status.Should().Be("DEFERRED_PENDING_CODEX_S5_S6");
-        deferred.AttendanceRatePercent.Should().BeNull();
-        deferred.CoachSessionWorkloadHours.Should().BeNull();
-        deferred.SessionUtilizationRatePercent.Should().BeNull();
-        deferred.ExpectedMetrics.Should().Contain("AttendanceRatePercent");
-        deferred.ExpectedMetrics.Should().Contain("CoachSessionWorkloadHours");
-        deferred.ExpectedMetrics.Should().Contain("SessionUtilizationRatePercent");
+        var live = result.Value.SessionMetrics;
+        live.Should().NotBeNull();
+        live!.TotalScheduledSessions.Should().Be(1);
+        live.TotalCompletedSessions.Should().Be(1);
+        live.RecordedAttendanceCount.Should().Be(2);
+        live.PresentOrLateCount.Should().Be(1);
+        live.AttendanceRatePercent.Should().Be(50.0m);
+        live.CoachSessionWorkloadHours.Should().Be(3.0m);
+        live.SessionUtilizationRatePercent.Should().Be(50.0m);
+        live.IncludedMetrics.Should().Contain("AttendanceRatePercent");
+        live.IncludedMetrics.Should().Contain("CoachSessionWorkloadHours");
+        live.IncludedMetrics.Should().Contain("SessionUtilizationRatePercent");
     }
 
     [Fact]
@@ -378,7 +444,9 @@ public class AcademyOperationalMetricsTests
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             enrollmentRepo, offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, branchRestrictedUser);
+            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, branchRestrictedUser,
+            _sportsContract, AcademyTestDoubles.SingleBranchScope(branchAuthorizedId), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act: Request without BranchId
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(BranchId: null), CancellationToken.None);
@@ -409,7 +477,9 @@ public class AcademyOperationalMetricsTests
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, branchRestrictedUser);
+            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, branchRestrictedUser,
+            _sportsContract, AcademyTestDoubles.SingleBranchScope(branchAuthorizedId), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act: Restricted user requesting an unauthorized branch
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(BranchId: branchUnauthorizedId), CancellationToken.None);
@@ -451,12 +521,14 @@ public class AcademyOperationalMetricsTests
         directorUser.CanAccessTenant(_tenantId).Returns(true);
         directorUser.IsAdmin.Returns(false);
         directorUser.IsSuperAdmin.Returns(false);
-        directorUser.IsSystemProtectedAdmin.Returns(false);
+        directorUser.IsSystemProtectedAdmin.Returns(true);
         directorUser.HasRole("AcademyDirector").Returns(true);
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, directorUser);
+            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, directorUser,
+            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act: Director queries tenant without branch filter
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(BranchId: null), CancellationToken.None);
@@ -546,7 +618,9 @@ public class AcademyOperationalMetricsTests
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             enrollmentRepo, offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, athleteRepo, _mediator, branchRestrictedUser);
+            _groupRepo, _membershipRepo, _trialRepo, athleteRepo, _mediator, branchRestrictedUser,
+            _sportsContract, AcademyTestDoubles.SingleBranchScope(branchAuthorized), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act: Branch restricted user queries without branchId
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(BranchId: null), CancellationToken.None);
@@ -624,7 +698,9 @@ public class AcademyOperationalMetricsTests
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser);
+            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
+            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
@@ -676,7 +752,9 @@ public class AcademyOperationalMetricsTests
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser);
+            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
+            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
@@ -809,7 +887,9 @@ public class AcademyOperationalMetricsTests
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
             _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser);
+            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
+            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo, _attendanceRepo);
 
         // Act
         var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);

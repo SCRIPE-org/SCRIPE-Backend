@@ -35,6 +35,7 @@ public static class AcademyRoleTemplateCatalog
             [TenantOwner] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "branches.view",
+                "branches.scope-override",
                 "academy-overview.view",
                 "academy-athletes.view",
                 "academy-athletes.create",
@@ -58,6 +59,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-enrollments.update",
                 "academy-enrollments.cancel",
                 "academy-enrollments.transfer",
+                "academy-enrollments.override",
                 "academy-enrollments.commercial-override",
                 "academy-groups.view",
                 "academy-groups.create",
@@ -84,6 +86,7 @@ public static class AcademyRoleTemplateCatalog
             [TenantAdmin] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "branches.view",
+                "branches.scope-override",
                 "academy-overview.view",
                 "academy-athletes.view",
                 "academy-athletes.create",
@@ -107,6 +110,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-enrollments.update",
                 "academy-enrollments.cancel",
                 "academy-enrollments.transfer",
+                "academy-enrollments.override",
                 "academy-enrollments.commercial-override",
                 "academy-groups.view",
                 "academy-groups.create",
@@ -133,6 +137,7 @@ public static class AcademyRoleTemplateCatalog
             [AcademyDirector] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "branches.view",
+                "branches.scope-override",
                 "academy-overview.view",
                 "academy-athletes.view",
                 "academy-athletes.create",
@@ -156,6 +161,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-enrollments.update",
                 "academy-enrollments.cancel",
                 "academy-enrollments.transfer",
+                "academy-enrollments.override",
                 "academy-enrollments.commercial-override",
                 "academy-groups.view",
                 "academy-groups.create",
@@ -221,6 +227,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-trials.update",
                 "academy-trials.review",
                 "academy-enrollments.view",
+                "academy-enrollments.override",
                 "academy-groups.view",
                 "academy-groups.create",
                 "academy-groups.update",

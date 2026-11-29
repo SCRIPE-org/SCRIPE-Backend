@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 // Core abstractions
+using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
@@ -41,6 +43,7 @@ using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Infrastructure.Persistence;
+using Academy.Infrastructure.Services;
 
 using Finance.Domain.Entities;
 using Finance.Infrastructure.Persistence;
@@ -121,15 +124,30 @@ public static class AcademyUatEnvironmentProvisioner
         // Fail-closed verification of actual approved non-production database identity
         await VerifyNonProductionDatabaseIdentityAsync(serviceProvider, logger, ct);
 
+        // Ensure foundational Core and Identity schemas exist before querying or seeding
+        using (var migrationScope = serviceProvider.CreateScope())
+        {
+            var coreCtx = migrationScope.ServiceProvider.GetRequiredService<CoreDbContext>();
+            await coreCtx.Database.MigrateAsync(ct);
+
+            var idMigrationCtx = migrationScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+            await idMigrationCtx.Database.MigrateAsync(ct);
+        }
+
         if (!force)
         {
             using var probeScope = serviceProvider.CreateScope();
             var idCtx = probeScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            var hasTenant = await idCtx.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Id == UatTenantId, ct);
+            var hasTenant = await idCtx.Tenants.IgnoreQueryFilters()
+                .AnyAsync(t => t.Id == UatTenantId || t.Code == UatTenantCode, ct);
             if (hasTenant)
             {
-                logger.LogInformation("Syncing PBAC permissions and roles for UAT tenant...");
-                await ExecuteRequiredStepAsync("Identity", () => ProvisionIdentityAndPersonasAsync(serviceProvider, logger, ct), logger);
+                logger.LogInformation("Syncing PBAC permissions, branch operational scope grants, and HRMS links for UAT tenant...");
+                using (SeedingScope.Begin())
+                {
+                    await ExecuteRequiredStepAsync("Identity", () => ProvisionIdentityAndPersonasAsync(serviceProvider, logger, ct), logger);
+                    await ExecuteRequiredStepAsync("Hrms", () => ProvisionHrmsAsync(serviceProvider, logger, ct), logger);
+                }
                 logger.LogInformation("✅ [UAT-Provisioner] SCRIPE Academy UAT Environment is active and synced.");
                 return;
             }
@@ -139,6 +157,7 @@ public static class AcademyUatEnvironmentProvisioner
 
         using (SeedingScope.Begin())
         {
+            await ExecuteRequiredStepAsync("Core", () => ProvisionCoreSchemasAsync(serviceProvider, logger, ct), logger);
             await ExecuteRequiredStepAsync("Identity", () => ProvisionIdentityAndPersonasAsync(serviceProvider, logger, ct), logger);
             await ExecuteRequiredStepAsync("Entitlements", () => ProvisionEntitlementsAsync(serviceProvider, logger, ct), logger);
             await ExecuteRequiredStepAsync("OrganizationCore", () => ProvisionOrganizationCoreAsync(serviceProvider, logger, ct), logger);
@@ -187,14 +206,15 @@ public static class AcademyUatEnvironmentProvisioner
 
         bool isApprovedNonProd = host.Contains("localhost") ||
                                  host.Contains("127.0.0.1") ||
-                                 host.Contains("supabase.co") ||
-                                 host.Contains("pooler.supabase.com") ||
+                                 host.Contains("(localdb)") ||
                                  dbName.Contains("postgres") ||
                                  dbName.Contains("uat") ||
                                  dbName.Contains("dev") ||
                                  dbName.Contains("test") ||
                                  dbName.Contains("scripe_shared") ||
-                                 dbName.Contains("scripe_dev");
+                                 dbName.Contains("scripe_dev") ||
+                                 dbName.Contains("scripe_conv") ||
+                                 dbName.Contains("scripe_clean");
 
         if (!isApprovedNonProd)
         {
@@ -219,16 +239,29 @@ public static class AcademyUatEnvironmentProvisioner
         }
     }
 
+    private static async Task ProvisionCoreSchemasAsync(IServiceProvider sp, ILogger logger, CancellationToken ct)
+    {
+        using var scope = sp.CreateScope();
+        var coreContext = scope.ServiceProvider.GetService<CoreDbContext>();
+        if (coreContext != null)
+        {
+            await coreContext.Database.MigrateAsync(ct);
+            logger.LogInformation("  [Core] CoreDbContext migrations verified ✅");
+        }
+    }
+
     // ── 1. Identity & PBAC Personas ──
     private static async Task ProvisionIdentityAndPersonasAsync(IServiceProvider sp, ILogger logger, CancellationToken ct)
     {
         using var scope = sp.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+        try { await context.Database.MigrateAsync(ct); } catch (Exception ex) { logger.LogWarning(ex, "MigrateAsync Identity"); }
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         var passwordHash = hasher.Hash(DevSeedConstants.DefaultPassword);
 
-        // 1a. Ensure Tenant
-        var tenant = await context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == UatTenantId, ct);
+        // 1a. Ensure Tenant (lookup by ID or Code to stay idempotent)
+        var tenant = await context.Tenants.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == UatTenantId || t.Code == UatTenantCode, ct);
         if (tenant == null)
         {
             tenant = new Tenant
@@ -244,7 +277,12 @@ public static class AcademyUatEnvironmentProvisioner
             };
             await context.Tenants.AddAsync(tenant, ct);
             await context.SaveChangesAsync(ct);
-            logger.LogInformation("  [Identity] Seeded UAT Tenant: {TenantId} ({TenantName})", UatTenantId, UatTenantName);
+            logger.LogInformation("  [Identity] Seeded UAT Tenant: {TenantId} ({TenantName})", tenant.Id, UatTenantName);
+        }
+        else if (tenant.Id != UatTenantId)
+        {
+            throw new InvalidOperationException(
+                $"[UAT-Provisioner] Existing tenant code '{UatTenantCode}' has TenantId '{tenant.Id}' instead of expected '{UatTenantId}'.");
         }
 
         // 1b. Ensure Tenant Domains
@@ -296,11 +334,18 @@ public static class AcademyUatEnvironmentProvisioner
             await context.SaveChangesAsync(ct);
         }
 
-        // 1d. Sync Academy and OrganizationCore permissions into global Permissions pool and TenantPermission pool
-        var academyProvider = new Academy.Infrastructure.Providers.AcademyPermissionProvider();
-        var orgCoreProvider = new OrganizationCore.Infrastructure.Providers.OrganizationCorePermissionProvider();
-        var combinedPermDefs = academyProvider.GetPermissions()
-            .Concat(orgCoreProvider.GetPermissions())
+        // 1d. Sync all registered module permissions (Academy, OrganizationCore, SportsCore, DataTransfer, etc.) into Permissions pool
+        var registeredProviders = scope.ServiceProvider.GetServices<IModulePermissionProvider>().ToList();
+        var fallbackProviders = new IModulePermissionProvider[]
+        {
+            new Academy.Infrastructure.Providers.AcademyPermissionProvider(),
+            new OrganizationCore.Infrastructure.Providers.OrganizationCorePermissionProvider()
+        };
+        var combinedPermDefs = registeredProviders
+            .Concat(fallbackProviders)
+            .SelectMany(p => p.GetPermissions())
+            .GroupBy(d => $"{d.Resource}.{d.Action}", StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
             .ToList();
         var existingPerms = await context.Permissions.ToListAsync(ct);
         var existingKeys = existingPerms.ToDictionary(p => $"{p.Resource}.{p.Action}".ToLowerInvariant(), StringComparer.OrdinalIgnoreCase);
@@ -457,7 +502,28 @@ public static class AcademyUatEnvironmentProvisioner
             }
             else if (AcademyRoleTemplateCatalog.RolePermissions.TryGetValue(roleCode, out var allowedKeys))
             {
-                permsToAssign = allowedKeys
+                var effectiveKeys = new HashSet<string>(allowedKeys, StringComparer.OrdinalIgnoreCase)
+                {
+                    "sports-core.sports.view"
+                };
+                if (string.Equals(roleCode, AcademyRoleTemplateCatalog.AcademyDirector, StringComparison.OrdinalIgnoreCase))
+                {
+                    effectiveKeys.Add("branches.scope-override");
+                    effectiveKeys.Add("academy-enrollments.override");
+                    effectiveKeys.Add("datatransfer.jobs.view");
+                    effectiveKeys.Add("datatransfer.jobs.manage");
+                    effectiveKeys.Add("datatransfer.presets.view");
+                    effectiveKeys.Add("datatransfer.presets.manage");
+                }
+                else if (string.Equals(roleCode, AcademyRoleTemplateCatalog.AcademyAdmin, StringComparison.OrdinalIgnoreCase))
+                {
+                    effectiveKeys.Add("datatransfer.jobs.view");
+                    effectiveKeys.Add("datatransfer.jobs.manage");
+                    effectiveKeys.Add("datatransfer.presets.view");
+                    effectiveKeys.Add("datatransfer.presets.manage");
+                }
+
+                permsToAssign = effectiveKeys
                     .Where(k => permMap.ContainsKey(k.ToLowerInvariant()))
                     .Select(k => permMap[k.ToLowerInvariant()])
                     .ToList();
@@ -566,6 +632,50 @@ public static class AcademyUatEnvironmentProvisioner
                     await context.SaveChangesAsync(ct);
                 }
             }
+
+            // Seed explicit branch operational scope grants for branch-scoped personas (never grant branches.scope-override)
+            var grantedBranchIds = p.Username switch
+            {
+                "uat.branchmanager" => new[] { BranchRiyadhId },
+                "uat.frontdesk" => new[] { BranchRiyadhId },
+                "uat.coach" => new[] { BranchRiyadhId },
+                "uat.swimcoach" => new[] { BranchJeddahId },
+                "uat.finance" => new[] { BranchRiyadhId, BranchJeddahId },
+                "uat.auditor" => new[] { BranchRiyadhId, BranchJeddahId },
+                _ => Array.Empty<Guid>()
+            };
+
+            foreach (var branchId in grantedBranchIds)
+            {
+                var hasBranchGrant = await context.OperationalScopeGrants.IgnoreQueryFilters()
+                    .AnyAsync(g =>
+                        g.TenantId == UatTenantId &&
+                        g.AdminId == admin.Id &&
+                        g.TargetKind == OperationalScopeTargetKind.Branch &&
+                        g.TargetId == branchId &&
+                        !g.IsDeleted &&
+                        !g.IsRevoked,
+                        ct);
+
+                if (!hasBranchGrant)
+                {
+                    await context.OperationalScopeGrants.AddAsync(new OperationalScopeGrant
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = UatTenantId,
+                        AdminId = admin.Id,
+                        TargetKind = OperationalScopeTargetKind.Branch,
+                        TargetId = branchId,
+                        GrantedAt = DateTime.UtcNow,
+                        ExpiresAt = null,
+                        Reason = "Academy UAT persona branch operational scope grant",
+                        GrantedByAdminId = superAdmin.Id,
+                        IsRevoked = false,
+                        CreatedAt = DateTime.UtcNow
+                    }, ct);
+                    await context.SaveChangesAsync(ct);
+                }
+            }
         }
 
         // 1h. Ensure End-User Guardian Account
@@ -662,18 +772,20 @@ public static class AcademyUatEnvironmentProvisioner
                 await context.SaveChangesAsync(ct);
             }
 
-            // Ensure Feature Overrides
+            // Ensure Feature Overrides & numeric quota metadata
             var features = await context.Features.IgnoreQueryFilters().ToListAsync(ct);
-            var overridesToSet = new Dictionary<string, string>
+            var overridesToSet = new Dictionary<string, (string Value, FeatureValueType ValueType, string Module)>
             {
-                ["Academy.Enabled"] = "true",
-                ["Venue.Enabled"] = "false",
-                ["Academy.MaxAthletes"] = "500",
-                ["Academy.MaxPrograms"] = "50",
-                ["Academy.MaxTrainingGroups"] = "50"
+                ["Academy.Enabled"] = ("true", FeatureValueType.Boolean, "Academy"),
+                ["Venue.Enabled"] = ("false", FeatureValueType.Boolean, "Venue"),
+                ["SportsCore.Enabled"] = ("true", FeatureValueType.Boolean, "SportsCore"),
+                ["DataTransfer.Access"] = ("true", FeatureValueType.Boolean, "DataTransfer"),
+                ["Academy.MaxAthletes"] = ("500", FeatureValueType.Numeric, "Academy"),
+                ["Academy.MaxPrograms"] = ("50", FeatureValueType.Numeric, "Academy"),
+                ["Academy.MaxTrainingGroups"] = ("50", FeatureValueType.Numeric, "Academy")
             };
 
-            foreach (var (featureName, value) in overridesToSet)
+            foreach (var (featureName, spec) in overridesToSet)
             {
                 var feat = features.FirstOrDefault(f => f.Name.Equals(featureName, StringComparison.OrdinalIgnoreCase));
                 if (feat == null)
@@ -684,9 +796,9 @@ public static class AcademyUatEnvironmentProvisioner
                         Name = featureName,
                         DisplayNameEn = featureName,
                         DisplayNameAr = featureName,
-                        ValueType = FeatureValueType.Boolean,
-                        DefaultValue = value,
-                        Module = "Academy",
+                        ValueType = spec.ValueType,
+                        DefaultValue = spec.Value,
+                        Module = spec.Module,
                         IsSystem = true,
                         IsActive = true,
                         IsVisibleInUI = true
@@ -694,6 +806,11 @@ public static class AcademyUatEnvironmentProvisioner
                     await context.Features.AddAsync(feat, ct);
                     await context.SaveChangesAsync(ct);
                     features.Add(feat);
+                }
+                else if (feat.ValueType != spec.ValueType)
+                {
+                    feat.ValueType = spec.ValueType;
+                    await context.SaveChangesAsync(ct);
                 }
 
                 var existingOverride = await context.TenantFeatureOverrides.IgnoreQueryFilters()
@@ -706,14 +823,14 @@ public static class AcademyUatEnvironmentProvisioner
                         Id = Guid.NewGuid(),
                         TenantId = UatTenantId,
                         FeatureId = feat.Id,
-                        Value = value,
+                        Value = spec.Value,
                         Reason = "SCRIPE Academy Non-Prod UAT Environment Gate",
                         CreatedAt = DateTime.UtcNow
                     }, ct);
                 }
                 else
                 {
-                    existingOverride.Value = value;
+                    existingOverride.Value = spec.Value;
                 }
             }
             await context.SaveChangesAsync(ct);
@@ -1069,21 +1186,32 @@ public static class AcademyUatEnvironmentProvisioner
     {
         using var scope = sp.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<HrmsDbContext>();
+        var idCtx = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
 
         try { await context.Database.MigrateAsync(ct); } catch (Exception ex) { logger.LogWarning(ex, "MigrateAsync Hrms"); }
 
+        var adminsByUsername = (await idCtx.Admins.IgnoreQueryFilters()
+                .Where(a => a.TenantId == UatTenantId && !a.IsDeleted)
+                .Select(a => new { a.Id, a.Username })
+                .ToListAsync(ct))
+            .ToDictionary(a => a.Username, a => a.Id, StringComparer.OrdinalIgnoreCase);
+
         var staff = new[]
         {
-            new { Id = HeadCoachStaffId, First = "Tarek", Last = "El-Sayed", Job = "Head Coach", Email = "tarek.coach@hilal.local" },
-            new { Id = SwimCoachStaffId, First = "Ziad", Last = "Mostafa", Job = "Swimming Coach", Email = "ziad.coach@hilal.local" },
-            new { Id = ExpiredCoachStaffId, First = "Yasser", Last = "Nader", Job = "Assistant Coach", Email = "yasser.coach@hilal.local" },
-            new { Id = FrontDeskStaffId, First = "Mona", Last = "Salem", Job = "Front Desk Officer", Email = "mona.frontdesk@hilal.local" },
-            new { Id = BranchManagerStaffId, First = "Saud", Last = "Al-Otaibi", Job = "Branch Manager", Email = "saud.manager@hilal.local" },
-            new { Id = AcademyDirectorStaffId, First = "Sultan", Last = "Al-Harbi", Job = "Academy Director", Email = "sultan.director@hilal.local" }
+            new { Id = HeadCoachStaffId, First = "Tarek", Last = "El-Sayed", Job = "Head Coach", Email = "tarek.coach@hilal.local", Username = (string?)"uat.coach", Branches = new[] { BranchRiyadhId } },
+            new { Id = SwimCoachStaffId, First = "Ziad", Last = "Mostafa", Job = "Swimming Coach", Email = "ziad.coach@hilal.local", Username = (string?)"uat.swimcoach", Branches = new[] { BranchJeddahId } },
+            new { Id = ExpiredCoachStaffId, First = "Yasser", Last = "Nader", Job = "Assistant Coach", Email = "yasser.coach@hilal.local", Username = (string?)null, Branches = Array.Empty<Guid>() },
+            new { Id = FrontDeskStaffId, First = "Mona", Last = "Salem", Job = "Front Desk Officer", Email = "mona.frontdesk@hilal.local", Username = (string?)"uat.frontdesk", Branches = new[] { BranchRiyadhId } },
+            new { Id = BranchManagerStaffId, First = "Saud", Last = "Al-Otaibi", Job = "Branch Manager", Email = "saud.manager@hilal.local", Username = (string?)"uat.branchmanager", Branches = new[] { BranchRiyadhId } },
+            new { Id = AcademyDirectorStaffId, First = "Sultan", Last = "Al-Harbi", Job = "Academy Director", Email = "sultan.director@hilal.local", Username = (string?)"uat.academydirector", Branches = new[] { BranchRiyadhId, BranchJeddahId } }
         };
 
         foreach (var s in staff)
         {
+            Guid? linkedAdminId = s.Username != null && adminsByUsername.TryGetValue(s.Username, out var adminId)
+                ? adminId
+                : null;
+
             var member = await context.StaffMembers.IgnoreQueryFilters().FirstOrDefaultAsync(sm => sm.Id == s.Id, ct);
             if (member == null)
             {
@@ -1091,6 +1219,7 @@ public static class AcademyUatEnvironmentProvisioner
                 {
                     Id = s.Id,
                     TenantId = UatTenantId,
+                    IdentityUserId = linkedAdminId,
                     FirstName = s.First,
                     LastName = s.Last,
                     JobTitle = s.Job,
@@ -1099,10 +1228,43 @@ public static class AcademyUatEnvironmentProvisioner
                     CreatedAt = DateTime.UtcNow
                 }, ct);
             }
+            else if (member.IdentityUserId != linkedAdminId)
+            {
+                member.IdentityUserId = linkedAdminId;
+            }
+
+            var staffIdStr = s.Id.ToString("D");
+            foreach (var branchId in s.Branches)
+            {
+                var branchIdStr = branchId.ToString("D");
+                var hasAssignment = await context.StaffAssignments.IgnoreQueryFilters()
+                    .AnyAsync(a =>
+                        a.TenantId == UatTenantId &&
+                        a.StaffMemberId == staffIdStr &&
+                        a.OrganizationUnitId == branchIdStr &&
+                        !a.IsDeleted &&
+                        a.ValidTo == null,
+                        ct);
+
+                if (!hasAssignment)
+                {
+                    await context.StaffAssignments.AddAsync(new StaffAssignment
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = UatTenantId,
+                        StaffMemberId = staffIdStr,
+                        OrganizationUnitId = branchIdStr,
+                        AssignmentType = "Branch",
+                        ValidFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                        ValidTo = null,
+                        CreatedAt = DateTime.UtcNow
+                    }, ct);
+                }
+            }
         }
 
         await context.SaveChangesAsync(ct);
-        logger.LogInformation("  [HRMS] Staff members for coaches and management registered ✅");
+        logger.LogInformation("  [HRMS] Staff members, IdentityUserId links, and branch assignments registered ✅");
     }
 
     // ── 7. Academy Domain (Seasons, Programs, Offerings, Groups, Enrollments) ──
@@ -1269,6 +1431,7 @@ public static class AcademyUatEnvironmentProvisioner
         {
             new
             {
+                MembershipNumber = "ATH-00001",
                 PartyId = AthleteTariqPartyId,
                 ProfileId = AthleteProfileTariqId,
                 GuardianId = (Guid?)GuardianFahadPartyId,
@@ -1281,15 +1444,16 @@ public static class AcademyUatEnvironmentProvisioner
                 IsMinor = true,
                 MedicalClearanceSigned = true,
                 GuardianConsentSigned = true,
-                GuardianName = "Fahad Al-Mansour",
-                GuardianPhone = "+966500000001",
-                GuardianRelationship = "Father",
+                GuardianName = (string?)"Fahad Al-Mansour",
+                GuardianPhone = (string?)"+966500000001",
+                GuardianRelationship = (string?)"Father",
                 EmergencyName = "Fahad Al-Mansour",
                 EmergencyPhone = "+966500000001",
                 BranchId = (Guid?)BranchRiyadhId
             },
             new
             {
+                MembershipNumber = "ATH-00002",
                 PartyId = AthleteSaraPartyId,
                 ProfileId = AthleteProfileSaraId,
                 GuardianId = (Guid?)GuardianFahadPartyId,
@@ -1302,15 +1466,16 @@ public static class AcademyUatEnvironmentProvisioner
                 IsMinor = true,
                 MedicalClearanceSigned = false,
                 GuardianConsentSigned = true,
-                GuardianName = "Fahad Al-Mansour",
-                GuardianPhone = "+966500000001",
-                GuardianRelationship = "Father",
+                GuardianName = (string?)"Fahad Al-Mansour",
+                GuardianPhone = (string?)"+966500000001",
+                GuardianRelationship = (string?)"Father",
                 EmergencyName = "Fahad Al-Mansour",
                 EmergencyPhone = "+966500000001",
                 BranchId = (Guid?)BranchJeddahId
             },
             new
             {
+                MembershipNumber = "ATH-00003",
                 PartyId = AthleteKhaledPartyId,
                 ProfileId = AthleteProfileKhaledId,
                 GuardianId = (Guid?)null,
@@ -1346,6 +1511,8 @@ public static class AcademyUatEnvironmentProvisioner
                     AthleteProfileId = a.ProfileId,
                     GuardianPartyId = a.GuardianId,
                     PrimaryBranchId = a.BranchId,
+                    MembershipNumber = a.MembershipNumber,
+                    QrCodeToken = GenerateQrCodeToken(),
                     FirstNameEn = a.FirstEn,
                     LastNameEn = a.LastEn,
                     FirstNameAr = a.FirstAr,
@@ -1369,6 +1536,14 @@ public static class AcademyUatEnvironmentProvisioner
             else
             {
                 // Safely reconcile existing athlete records in UAT without data reset
+                if (string.IsNullOrWhiteSpace(existing.MembershipNumber))
+                {
+                    existing.MembershipNumber = a.MembershipNumber;
+                }
+                if (string.IsNullOrWhiteSpace(existing.QrCodeToken))
+                {
+                    existing.QrCodeToken = GenerateQrCodeToken();
+                }
                 existing.Gender = a.Gender;
                 existing.IsMinor = a.IsMinor;
                 existing.MedicalClearanceSigned = a.MedicalClearanceSigned;
@@ -1383,6 +1558,12 @@ public static class AcademyUatEnvironmentProvisioner
                 await context.SaveChangesAsync(ct);
             }
             academyAthletes[a.PartyId] = existing;
+        }
+
+        var seqGen = scope.ServiceProvider.GetService<ISequenceGenerator>();
+        if (seqGen != null)
+        {
+            await seqGen.EnsureFloorAsync(UatTenantId, AthleteNumberGenerator.SequenceKey, athletes.Length, SequenceResetPeriod.None, ct);
         }
 
         // 7f. Enrollments
@@ -1608,4 +1789,10 @@ public static class AcademyUatEnvironmentProvisioner
             logger.LogInformation("  [Finance] Real Finance-owned invoice created for Tariq's enrollment ✅");
         }
     }
+
+    private static string GenerateQrCodeToken() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .Replace('+', '-')
+            .Replace('/', '_')
+            .TrimEnd('=');
 }

@@ -18,7 +18,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("ACADEMY")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -141,6 +141,12 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("CLOB")
                         .HasColumnName("MEDICAL_NOTES");
 
+                    b.Property<string>("MembershipNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("MEMBERSHIP_NUMBER");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("TIMESTAMP")
                         .HasColumnName("MODIFIED_AT");
@@ -163,9 +169,19 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("PARTY_ID");
 
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("PHONE_NUMBER");
+
                     b.Property<Guid?>("PrimaryBranchId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("PRIMARY_BRANCH_ID");
+
+                    b.Property<string>("QrCodeToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("QR_CODE_TOKEN");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -179,7 +195,15 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasKey("Id");
 
+                    b.HasIndex("QrCodeToken")
+                        .IsUnique()
+                        .HasFilter("\"QR_CODE_TOKEN\" IS NOT NULL");
+
                     b.HasIndex("TenantId", "AthleteProfileId");
+
+                    b.HasIndex("TenantId", "MembershipNumber")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "PartyId")
                         .IsUnique()
@@ -241,6 +265,12 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsAgeOverride")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IS_AGE_OVERRIDE");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("NUMBER(1)")
@@ -425,7 +455,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SportId");
 
-                    b.ToTable("Programs", "academy");
+                    b.ToTable("Programs", "ACADEMY");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AcademySeason", b =>
@@ -488,6 +518,12 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("NOTES");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ROW_VERSION");
+
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("DATE")
                         .HasColumnName("START_DATE");
@@ -504,7 +540,80 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "StartDate", "EndDate");
 
-                    b.ToTable("Seasons", "academy");
+                    b.ToTable("Seasons", "ACADEMY");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.AcademyTenantSport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("CREATED_BY");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DELETED_AT");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("DELETED_BY");
+
+                    b.Property<DateTime?>("DisabledAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DISABLED_AT");
+
+                    b.Property<DateTime>("EnabledAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("ENABLED_AT");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(1)")
+                        .HasDefaultValue(true)
+                        .HasColumnName("IS_ACTIVE");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_DELETED");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("MODIFIED_AT");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("MODIFIED_BY");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("NOTES");
+
+                    b.Property<Guid>("SportId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SPORT_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "IsActive");
+
+                    b.HasIndex("TenantId", "SportId")
+                        .IsUnique()
+                        .HasFilter("\"TENANT_ID\" IS NOT NULL");
+
+                    b.ToTable("TenantSports", "ACADEMY");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AcademyTrial", b =>
@@ -580,9 +689,18 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("OFFERING_ID");
 
+                    b.Property<decimal?>("OverallScore")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("DECIMAL(4,2)")
+                        .HasColumnName("OVERALL_SCORE");
+
                     b.Property<int?>("RecommendedLevel")
                         .HasColumnType("NUMBER(10)")
                         .HasColumnName("RECOMMENDED_LEVEL");
+
+                    b.Property<string>("RubricBreakdownJson")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("RUBRIC_BREAKDOWN_JSON");
 
                     b.Property<DateTime>("ScheduledDate")
                         .HasColumnType("DATE")
@@ -623,51 +741,26 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("Trials", "ACADEMY");
+                    b.ToTable("Trials", "ACADEMY", t =>
+                        {
+                            t.HasCheckConstraint("CK_Trials_OverallScore_Range", "\"OVERALL_SCORE\" IS NULL OR (\"OVERALL_SCORE\" >= 0 AND \"OVERALL_SCORE\" <= 10)");
+                        });
                 });
 
-            modelBuilder.Entity("Academy.Domain.Entities.AttendanceBulkReceipt", b =>
+            modelBuilder.Entity("Academy.Domain.Entities.AthleteNumberSequence", b =>
                 {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ID");
-
-                    b.Property<Guid>("ActorId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("ACTOR_ID");
-
-                    b.Property<string>("Fingerprint")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("VARCHAR2(64)")
-                        .HasColumnName("FINGERPRINT");
-
-                    b.Property<Guid>("IdempotencyKey")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("IDEMPOTENCY_KEY");
-
-                    b.Property<string>("ResponseJson")
-                        .IsRequired()
-                        .HasColumnType("CLOB")
-                        .HasColumnName("RESPONSE_JSON");
-
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("RAW(16)")
-                        .HasColumnName("SESSION_ID");
-
                     b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("RAW(16)")
                         .HasColumnName("TENANT_ID");
 
-                    b.HasKey("Id");
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("LAST_NUMBER");
 
-                    b.HasIndex("SessionId");
+                    b.HasKey("TenantId");
 
-                    b.HasIndex("TenantId", "SessionId", "ActorId", "IdempotencyKey")
-                        .IsUnique();
-
-                    b.ToTable("AttendanceBulkReceipts", "ACADEMY");
+                    b.ToTable("AthleteNumberSequences", "ACADEMY");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AttendanceCorrection", b =>
@@ -811,7 +904,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "BranchId");
 
-                    b.ToTable("ExternalLocations", "academy");
+                    b.ToTable("ExternalLocations", "ACADEMY");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.GroupMembership", b =>
@@ -1034,7 +1127,7 @@ namespace Academy.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "SeasonId");
 
-                    b.ToTable("Offerings", "academy");
+                    b.ToTable("Offerings", "ACADEMY");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.SessionAttendance", b =>
@@ -1208,6 +1301,11 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(8)")
                         .HasColumnName("ROW_VERSION");
 
+                    b.Property<string>("ScheduleDaysOfWeek")
+                        .HasMaxLength(50)
+                        .HasColumnType("VARCHAR2(50)")
+                        .HasColumnName("SCHEDULE_DAYS_OF_WEEK");
+
                     b.Property<string>("ScheduleDescriptionAr")
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
@@ -1217,6 +1315,21 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasMaxLength(500)
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("SCHEDULE_DESCRIPTION_EN");
+
+                    b.Property<string>("ScheduleEndTime")
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("SCHEDULE_END_TIME");
+
+                    b.Property<string>("ScheduleStartTime")
+                        .HasMaxLength(10)
+                        .HasColumnType("VARCHAR2(10)")
+                        .HasColumnName("SCHEDULE_START_TIME");
+
+                    b.Property<string>("ScheduleTimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("VARCHAR2(100)")
+                        .HasColumnName("SCHEDULE_TIME_ZONE_ID");
 
                     b.Property<int>("Status")
                         .HasColumnType("NUMBER(10)")
@@ -1617,6 +1730,82 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     b.ToTable("TrainingSessionSchedulingFences", "ACADEMY");
                 });
 
+            modelBuilder.Entity("Core.Domain.Entities.ModuleIdempotencyReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<string>("ActorKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("ACTOR_KEY");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("COMPLETED_AT_UTC");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT_UTC");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("EXPIRES_AT_UTC");
+
+                    b.Property<bool>("IsEncrypted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IS_ENCRYPTED");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("KEY_HASH");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LEASE_EXPIRES_AT_UTC");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("OPERATION");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("PAYLOAD_HASH");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsUnicode(true)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("SNAPSHOT_JSON");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("NUMBER(5)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_idemp_rcpt_expires_at");
+
+                    b.HasIndex("TenantId", "ActorKey", "Operation", "KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("IX_idemp_rcpt_ten_act_op_key");
+
+                    b.ToTable("IDEMPOTENCY_RECEIPTS", "ACADEMY");
+                });
+
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -1680,15 +1869,6 @@ namespace Academy.Infrastructure.Migrations.Oracle
                         .HasDatabaseName("IX_ACADEMY_OutboxMessages_ProcessedOn");
 
                     b.ToTable("OUTBOX_MESSAGES", "ACADEMY");
-                });
-
-            modelBuilder.Entity("Academy.Domain.Entities.AttendanceBulkReceipt", b =>
-                {
-                    b.HasOne("Academy.Domain.Entities.TrainingSession", null)
-                        .WithMany()
-                        .HasForeignKey("SessionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AttendanceCorrection", b =>

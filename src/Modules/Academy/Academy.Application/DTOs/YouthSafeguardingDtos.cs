@@ -12,7 +12,9 @@ public sealed record YouthAthleteRecord(
     string? NationalId,
     string? MedicalNotes,
     string? GuardianName,
-    string? GuardianPhone
+    string? GuardianPhone,
+    string? EmergencyContactName = null,
+    string? EmergencyContactPhone = null
 );
 
 /// <summary>
@@ -27,5 +29,7 @@ public sealed record SanitizedYouthAthleteView(
     string? NationalId,
     string? MedicalNotes,
     string? GuardianName,
-    string? GuardianPhone
+    string? GuardianPhone,
+    string? EmergencyContactName = null,
+    string? EmergencyContactPhone = null
 );

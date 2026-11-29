@@ -31,7 +31,8 @@ public class OfferingTests
             _locationRepository,
             _unitOfWork,
             _currentUser,
-            _localizer
+            _localizer,
+            AcademyTestDoubles.AllowAllBranches()
         );
     }
 
@@ -113,7 +114,10 @@ public class OfferingTests
         );
 
         // Act
-        var result = await _createHandler.Handle(command, CancellationToken.None);
+        var deniedOfferingHandler = new CreateProgramOfferingCommandHandler(
+            _offeringRepository, _programRepository, _seasonRepository, _locationRepository,
+            _unitOfWork, _currentUser, _localizer, AcademyTestDoubles.SingleBranchScope(otherBranchId));
+        var result = await deniedOfferingHandler.Handle(command, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeFalse();

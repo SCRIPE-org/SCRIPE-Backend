@@ -49,9 +49,9 @@ public class TrainingSessionPolicyTests
     {
         var tenant = Guid.NewGuid(); var branch = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(Guid.NewGuid());
         user.TenantId.Returns(tenant);
         user.HasPermission("academy-sessions.view").Returns(true);
-        user.GetClaim("branch_id").Returns(branch.ToString());
         user.PermissionScopes.Returns(new Dictionary<string, string> { ["academy-sessions.view"] = "own" });
         Assert.False(SessionAccessPolicy.CanAccess(user, tenant, branch, "academy-sessions.view", false));
         Assert.True(SessionAccessPolicy.CanAccess(user, tenant, branch, "academy-sessions.view", true));
@@ -73,6 +73,7 @@ public class TrainingSessionPolicyTests
         var tenant = Guid.NewGuid();
         var branch = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(Guid.NewGuid());
         user.TenantId.Returns(tenant);
         user.HasPermission(SessionAccessPolicy.View).Returns(true);
         user.PermissionScopes.Returns(new Dictionary<string, string> { [SessionAccessPolicy.View] = "own_tenant" });
@@ -82,15 +83,15 @@ public class TrainingSessionPolicyTests
     }
 
     [Fact]
-    public void View_all_does_not_override_its_own_scope_or_the_branch_claim()
+    public void View_all_does_not_override_its_own_scope_and_requires_expanded_grant()
     {
         var tenant = Guid.NewGuid();
         var branch = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(Guid.NewGuid());
         user.TenantId.Returns(tenant);
         user.HasPermission(SessionAccessPolicy.View).Returns(true);
         user.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
-        user.GetClaim("branch_id").Returns(branch.ToString());
         var grants = new Dictionary<string, string>
         {
             [SessionAccessPolicy.View] = "all_tenants",
@@ -101,7 +102,8 @@ public class TrainingSessionPolicyTests
         Assert.False(SessionAccessPolicy.CanAccess(user, tenant, branch, SessionAccessPolicy.View, false));
         grants[SessionAccessPolicy.ViewAll] = "own_tenant";
         Assert.True(SessionAccessPolicy.CanAccess(user, tenant, branch, SessionAccessPolicy.View, false));
-        Assert.False(SessionAccessPolicy.CanAccess(user, tenant, Guid.NewGuid(), SessionAccessPolicy.View, false));
+        user.HasPermission(SessionAccessPolicy.ViewAll).Returns(false);
+        Assert.False(SessionAccessPolicy.CanAccess(user, tenant, branch, SessionAccessPolicy.View, false));
     }
 
     [Fact]

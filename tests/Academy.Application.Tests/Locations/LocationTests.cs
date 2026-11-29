@@ -23,7 +23,8 @@ public class LocationTests
             _locationRepository,
             _unitOfWork,
             _currentUser,
-            _localizer
+            _localizer,
+            AcademyTestDoubles.AllowAllBranches()
         );
     }
 
@@ -33,6 +34,7 @@ public class LocationTests
         // Arrange
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
+        _currentUser.HasPermission("branches.scope-override").Returns(true);
 
         var command = new CreateExternalLocationCommand(
             BranchId: null,
@@ -64,6 +66,7 @@ public class LocationTests
         // Arrange
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
+        _currentUser.HasPermission("branches.scope-override").Returns(true);
 
         var command = new CreateExternalLocationCommand(
             BranchId: null,

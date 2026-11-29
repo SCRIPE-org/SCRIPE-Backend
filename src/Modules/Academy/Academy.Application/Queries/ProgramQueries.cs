@@ -11,20 +11,23 @@ namespace Academy.Application.Queries;
 public sealed record GetProgramsQuery(
     Guid? SportId = null,
     bool? IsPublishedOnly = null
-) : IRequest<Result<IReadOnlyList<ProgramDto>>>;
+) : IQuery<Result<IReadOnlyList<ProgramDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}
 
 public sealed class GetProgramsQueryHandler : IRequestHandler<GetProgramsQuery, Result<IReadOnlyList<ProgramDto>>>
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly IAcademyRepository<ProgramOffering>? _offeringRepository;
-    private readonly IAcademyRepository<TrainingGroup>? _groupRepository;
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyRepository<TrainingGroup> _groupRepository;
 
     public GetProgramsQueryHandler(
         IAcademyRepository<AcademyProgram> programRepository,
         ICurrentUser currentUser,
-        IAcademyRepository<ProgramOffering>? offeringRepository = null,
-        IAcademyRepository<TrainingGroup>? groupRepository = null)
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyRepository<TrainingGroup> groupRepository)
     {
         _programRepository = programRepository;
         _currentUser = currentUser;
@@ -40,8 +43,8 @@ public sealed class GetProgramsQueryHandler : IRequestHandler<GetProgramsQuery, 
         }
 
         var tenantId = _currentUser.TenantId.Value;
-        var programs = await _programRepository.GetAllAsync(ct);
-        var query = programs.Where(p => p.TenantId == tenantId);
+        var programs = await _programRepository.FindAsync(p => p.TenantId == tenantId && !p.IsDeleted, ct);
+        IEnumerable<AcademyProgram> query = programs;
 
         if (request.SportId.HasValue)
         {
@@ -55,23 +58,21 @@ public sealed class GetProgramsQueryHandler : IRequestHandler<GetProgramsQuery, 
 
         // Authoritative reconciliation of distinct group counts per program (DEF-004)
         // Deduplicates groups by distinct GroupId across multi-term / seasonal offerings.
-        Dictionary<Guid, int> groupCountsByProgram = new();
-        if (_offeringRepository != null && _groupRepository != null)
-        {
-            var offerings = await _offeringRepository.FindAsync(o => o.TenantId == tenantId, ct);
-            var offeringToProgram = offerings.ToDictionary(o => o.Id, o => o.ProgramId);
-            var offeringIds = offeringToProgram.Keys.ToHashSet();
+        var offerings = await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted, ct);
+        var offeringToProgram = offerings.ToDictionary(o => o.Id, o => o.ProgramId);
+        var offeringIds = offeringToProgram.Keys.ToHashSet();
 
-            var groups = await _groupRepository.FindAsync(g => g.TenantId == tenantId && offeringIds.Contains(g.OfferingId), ct);
+        var groups = offeringIds.Count == 0
+            ? Array.Empty<TrainingGroup>()
+            : await _groupRepository.FindAsync(g => g.TenantId == tenantId && !g.IsDeleted && offeringIds.Contains(g.OfferingId), ct);
 
-            groupCountsByProgram = groups
-                .Where(g => offeringToProgram.ContainsKey(g.OfferingId))
-                .GroupBy(g => offeringToProgram[g.OfferingId])
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.Select(x => x.Id).Distinct().Count()
-                );
-        }
+        var groupCountsByProgram = groups
+            .Where(g => offeringToProgram.ContainsKey(g.OfferingId))
+            .GroupBy(g => offeringToProgram[g.OfferingId])
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(x => x.Id).Distinct().Count()
+            );
 
         IReadOnlyList<ProgramDto> dtos = query
             .OrderBy(p => p.NameEn)
@@ -98,20 +99,23 @@ public sealed class GetProgramsQueryHandler : IRequestHandler<GetProgramsQuery, 
     }
 }
 
-public sealed record GetProgramByIdQuery(Guid ProgramId) : IRequest<Result<ProgramDto>>;
+public sealed record GetProgramByIdQuery(Guid ProgramId) : IQuery<Result<ProgramDto>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}
 
 public sealed class GetProgramByIdQueryHandler : IRequestHandler<GetProgramByIdQuery, Result<ProgramDto>>
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly ICurrentUser _currentUser;
-    private readonly IAcademyRepository<ProgramOffering>? _offeringRepository;
-    private readonly IAcademyRepository<TrainingGroup>? _groupRepository;
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
+    private readonly IAcademyRepository<TrainingGroup> _groupRepository;
 
     public GetProgramByIdQueryHandler(
         IAcademyRepository<AcademyProgram> programRepository,
         ICurrentUser currentUser,
-        IAcademyRepository<ProgramOffering>? offeringRepository = null,
-        IAcademyRepository<TrainingGroup>? groupRepository = null)
+        IAcademyRepository<ProgramOffering> offeringRepository,
+        IAcademyRepository<TrainingGroup> groupRepository)
     {
         _programRepository = programRepository;
         _currentUser = currentUser;
@@ -128,19 +132,17 @@ public sealed class GetProgramByIdQueryHandler : IRequestHandler<GetProgramByIdQ
 
         var tenantId = _currentUser.TenantId.Value;
         var program = await _programRepository.GetByIdAsync(request.ProgramId, ct);
-        if (program == null || program.TenantId != tenantId)
+        if (program == null || program.TenantId != tenantId || program.IsDeleted)
         {
             return Result.Failure<ProgramDto>(Error.NotFound("Program not found."));
         }
 
-        int groupCount = 0;
-        if (_offeringRepository != null && _groupRepository != null)
-        {
-            var offerings = await _offeringRepository.FindAsync(o => o.TenantId == tenantId && o.ProgramId == program.Id, ct);
-            var offeringIds = offerings.Select(o => o.Id).ToHashSet();
-            var groups = await _groupRepository.FindAsync(g => g.TenantId == tenantId && offeringIds.Contains(g.OfferingId), ct);
-            groupCount = groups.Select(g => g.Id).Distinct().Count();
-        }
+        var offerings = await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted && o.ProgramId == program.Id, ct);
+        var offeringIds = offerings.Select(o => o.Id).ToHashSet();
+        var groups = offeringIds.Count == 0
+            ? Array.Empty<TrainingGroup>()
+            : await _groupRepository.FindAsync(g => g.TenantId == tenantId && !g.IsDeleted && offeringIds.Contains(g.OfferingId), ct);
+        var groupCount = groups.Select(g => g.Id).Distinct().Count();
 
         var dto = new ProgramDto(
             program.Id,

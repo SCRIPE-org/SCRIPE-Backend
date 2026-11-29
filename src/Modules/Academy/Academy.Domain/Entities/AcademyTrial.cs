@@ -27,11 +27,14 @@ public sealed class AcademyTrial : AuditableEntity<Guid>, ITenantAwareEntity
     public ProgramLevel? RecommendedLevel { get; set; }
     public int? TechnicalScore { get; set; }
     public decimal? OverallScore { get; set; }
+    [AuditRedacted]
     public string? RubricBreakdownJson { get; set; }
+    [AuditRedacted]
     public string? TechnicalNotes { get; set; }
     public DateTimeOffset? EvaluatedAt { get; set; }
 
     // Administrative Governance (Admin/Director realm)
+    [AuditRedacted]
     public string? AdminDecisionNotes { get; set; }
     public Guid? DecidedBy { get; set; }
     public DateTimeOffset? DecidedAt { get; set; }

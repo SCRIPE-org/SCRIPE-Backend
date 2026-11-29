@@ -8,10 +8,7 @@ public sealed class AcademyTrialConfiguration : IEntityTypeConfiguration<Academy
 {
     public void Configure(EntityTypeBuilder<AcademyTrial> builder)
     {
-        builder.ToTable("Trials", t =>
-        {
-            t.HasCheckConstraint("CK_Trials_OverallScore_Range", "overall_score IS NULL OR (overall_score >= 0 AND overall_score <= 10)");
-        });
+        builder.ToTable("Trials");
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.ScheduledTime).HasMaxLength(50);
@@ -19,7 +16,7 @@ public sealed class AcademyTrialConfiguration : IEntityTypeConfiguration<Academy
         builder.Property(e => e.TechnicalNotes).HasMaxLength(1000);
         builder.Property(e => e.AdminDecisionNotes).HasMaxLength(1000);
         builder.Property(e => e.OverallScore).HasPrecision(4, 2);
-        builder.Property(e => e.RubricBreakdownJson).HasColumnType("jsonb");
+        // Provider-neutral text/CLOB mapping via DatabaseConventions (never unguarded jsonb in shared config)
 
         builder.HasIndex(e => new { e.TenantId, e.AthleteId });
         builder.HasIndex(e => new { e.TenantId, e.OfferingId });

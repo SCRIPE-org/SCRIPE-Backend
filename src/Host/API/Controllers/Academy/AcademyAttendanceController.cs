@@ -3,8 +3,10 @@ using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Application.Security;
 using API.Extensions;
+using API.Filters;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
@@ -17,53 +19,109 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/academy/attendance")]
 [BelongsToModule("Academy")]
+[Resource("academy-attendance")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
-public sealed class AcademyAttendanceController(ISender mediator) : ControllerBase
+public sealed class AcademyAttendanceController(ISender mediator, IIdEncryptionService idEncryption) : ControllerBase
 {
     [HttpGet]
     [PermissionRequired(AttendanceAccessPolicy.View)]
-    [ProducesResponseType(typeof(TrainingSessionsPage), StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] TrainingSessionFilter filter, CancellationToken ct)
+    [ProducesResponseType(typeof(TrainingSessionsPageWireResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> List([FromQuery] ApiTrainingSessionFilter filter, CancellationToken ct)
     {
-        var result = await mediator.Send(new ListAttendanceSessionsQuery(filter), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        if (!AcademyWireMapping.TryBindSessionFilter(idEncryption, filter, out var bound, out var err))
+        {
+            return this.ErrorResult(err!);
+        }
+
+        var result = await mediator.Send(new ListAttendanceSessionsQuery(bound), ct);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapSessionsPage(idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpGet("{sessionId:guid}")]
+    [HttpGet("{sessionId}")]
     [PermissionRequired(AttendanceAccessPolicy.View)]
-    [ProducesResponseType(typeof(AttendanceRegister), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Get(Guid sessionId, CancellationToken ct)
+    [ProducesResponseType(typeof(AttendanceRegisterWireResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Get(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sessionId,
+        CancellationToken ct)
     {
         var result = await mediator.Send(new GetAttendanceRegisterQuery(sessionId), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapAttendanceRegister(idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpPost("{sessionId:guid}/bulk")]
+    [HttpPost("{sessionId}/bulk")]
     [PermissionRequired(AttendanceAccessPolicy.Record)]
-    [ProducesResponseType(typeof(BulkAttendanceResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Record(Guid sessionId, [FromBody] BulkAttendanceRequest request, CancellationToken ct)
+    [ProducesResponseType(typeof(BulkAttendanceWireResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Record(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sessionId,
+        [FromBody] BulkAttendanceWireRequest request,
+        CancellationToken ct)
     {
-        var result = await mediator.Send(new RecordSessionAttendanceCommand(sessionId, request), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        List<AttendanceEntry?>? entries = null;
+        if (request.Entries != null)
+        {
+            entries = new List<AttendanceEntry?>(request.Entries.Count);
+            foreach (var entry in request.Entries)
+            {
+                if (entry == null)
+                {
+                    entries.Add(null);
+                    continue;
+                }
+
+                if (!AcademyWireMapping.TryDecryptRequired(idEncryption, entry.AthleteId, nameof(entry.AthleteId), out var athleteId, out var err))
+                {
+                    return this.ErrorResult(err!);
+                }
+
+                entries.Add(new AttendanceEntry(athleteId, entry.Status, entry.Reason));
+            }
+        }
+
+        var commandRequest = new BulkAttendanceRequest(request.ExpectedSessionVersion, entries);
+        var result = await mediator.Send(new RecordSessionAttendanceCommand(sessionId, commandRequest), ct);
+        return result.IsSuccess
+            ? Ok(new BulkAttendanceWireResponse(result.Value.Records.Select(r => AcademyWireMapping.MapAttendanceRecord(idEncryption, r)).ToList()))
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpGet("{sessionId:guid}/athletes/{athleteId:guid}/history")]
+    [HttpGet("{sessionId}/athletes/{athleteId}/history")]
     [PermissionRequired(AttendanceAccessPolicy.View)]
-    [ProducesResponseType(typeof(IReadOnlyList<AttendanceHistoryEntry>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> History(Guid sessionId, Guid athleteId, CancellationToken ct)
+    [ProducesResponseType(typeof(IReadOnlyList<AttendanceHistoryEntryWireResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> History(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sessionId,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid athleteId,
+        CancellationToken ct)
     {
         var result = await mediator.Send(new GetAttendanceHistoryQuery(sessionId, athleteId), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(result.Value.Select(h => AcademyWireMapping.MapAttendanceHistoryEntry(idEncryption, h)).ToList())
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpPut("{sessionId:guid}/athletes/{athleteId:guid}")]
+    [HttpPut("{sessionId}/athletes/{athleteId}")]
     [PermissionRequired(AttendanceAccessPolicy.Override)]
-    [ProducesResponseType(typeof(AttendanceRecord), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AttendanceRecordWireResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Correct(
-        Guid sessionId, Guid athleteId, [FromBody] CorrectAttendanceRequest request, CancellationToken ct)
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sessionId,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid athleteId,
+        [FromBody] CorrectAttendanceRequest request,
+        CancellationToken ct)
     {
         var result = await mediator.Send(new CorrectSessionAttendanceCommand(sessionId, athleteId, request), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapAttendanceRecord(idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 }
+
+public sealed record AttendanceEntryWireRequest(string AthleteId, string? Status, string? Reason);
+
+public sealed record BulkAttendanceWireRequest(
+    string? ExpectedSessionVersion,
+    IReadOnlyList<AttendanceEntryWireRequest?>? Entries);

@@ -43,7 +43,9 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             _notificationService,
             _staffReader,
             _adminReader,
-            NullLogger<SessionLifecycleNotificationService>.Instance
+            NullLogger<SessionLifecycleNotificationService>.Instance,
+            AcademyTestDoubles.PassthroughIdEncryption(),
+            AcademyTestDoubles.DefaultTenantInfoResolver()
         );
     }
 
@@ -84,7 +86,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
 
         Assert.Equal(2, count);
 
-        // Verify notification service called for coach and ops admin
+        // Verify notification service called for coach and ops admin with encrypted URLs and deterministic idempotency keys
         await _notificationService.Received(1).SendAsync(
             Arg.Is<string>(t => t.Contains("Upcoming Training Session")),
             Arg.Is<string>(b => b.Contains("10:12 UTC")),
@@ -93,9 +95,14 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             coachUserId,
             _tenantId,
             NotificationCategory.Activity,
-            $"/academy/sessions/{session.Id}",
+            $"/academy/sessions/enc-{session.Id:N}",
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            $"academy:session:{session.Id:N}:reminder15m:{sessionStartUtc:yyyyMMddHHmmss}:{coachUserId:N}",
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>());
 
         await _notificationService.Received(1).SendAsync(
             Arg.Is<string>(t => t.Contains("Upcoming Training Session")),
@@ -105,18 +112,14 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             opsAdminId,
             _tenantId,
             NotificationCategory.Activity,
-            $"/academy/sessions/{session.Id}",
+            $"/academy/sessions/enc-{session.Id:N}",
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>());
-
-        var dispatches = await _db.SessionNotificationDispatches.IgnoreQueryFilters().ToListAsync();
-        Assert.Equal(2, dispatches.Count);
-        Assert.All(dispatches, d =>
-        {
-            Assert.Equal("Reminder15Min", d.NotificationType);
-            Assert.Equal(session.Id, d.SessionId);
-            Assert.Equal(sessionStartUtc, d.ScheduleStartUtc);
-        });
+            Arg.Any<CancellationToken>(),
+            $"academy:session:{session.Id:N}:reminder15m:{sessionStartUtc:yyyyMMddHHmmss}:{opsAdminId:N}",
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>());
     }
 
     [Fact]
@@ -137,7 +140,8 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
         Assert.Equal(0, count);
         await _notificationService.DidNotReceive().SendAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>());
     }
 
     [Fact]
@@ -172,7 +176,8 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
         Assert.Equal(0, countAtOldTime);
         await _notificationService.DidNotReceive().SendAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>());
 
         // 2. Check at 13:48 (12 minutes before the new 14:00 time)
         var countAtNewTime = await _service.ProcessDueRemindersAsync(new DateTime(2026, 11, 11, 13, 48, 0, DateTimeKind.Utc));
@@ -186,9 +191,14 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             coachUserId,
             _tenantId,
             NotificationCategory.Activity,
-            $"/academy/sessions/{session.Id}",
+            $"/academy/sessions/enc-{session.Id:N}",
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>(),
+            $"academy:session:{session.Id:N}:reminder15m:{rescheduledStart:yyyyMMddHHmmss}:{coachUserId:N}",
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>());
     }
 
     [Fact]
@@ -204,7 +214,8 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
         Assert.Equal(0, count);
         await _notificationService.DidNotReceive().SendAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>());
     }
 
     [Theory]
@@ -222,7 +233,8 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
         Assert.Equal(0, count);
         await _notificationService.DidNotReceive().SendAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>());
     }
 
     [Fact]
@@ -251,18 +263,20 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
         _adminReader.GetAdminsWithPermissionAsync(_tenantId, "academy-sessions.view", _branchId, Arg.Any<CancellationToken>())
             .Returns([]);
 
+        var expectedKey = $"academy:session:{session.Id:N}:reminder15m:{sessionStartUtc:yyyyMMddHHmmss}:{coachUserId:N}";
+
         // First sweep
         var firstCount = await _service.ProcessDueRemindersAsync(nowUtc);
         Assert.Equal(1, firstCount);
 
-        // Second sweep at now + 1 minute (still within 15 min window)
+        // Second sweep at now + 1 minute (still within 15 min window): emits identical idempotency key for durable deduplication
         var secondCount = await _service.ProcessDueRemindersAsync(nowUtc.AddMinutes(1));
-        Assert.Equal(0, secondCount);
+        Assert.Equal(1, secondCount);
 
-        // Verify INotificationService was only called ONCE total
-        await _notificationService.Received(1).SendAsync(
+        await _notificationService.Received(2).SendAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            coachUserId, Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            coachUserId, Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            expectedKey, Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>());
     }
 
     [Fact]
@@ -284,7 +298,8 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
 
         await _notificationService.Received(1).SendAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            branchAdminId, _tenantId, Arg.Any<NotificationCategory>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            branchAdminId, _tenantId, Arg.Any<NotificationCategory>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>());
     }
 
     [Fact]
@@ -318,9 +333,14 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             arAdminId,
             _tenantId,
             NotificationCategory.Activity,
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>());
 
         // English recipient check
         await _notificationService.Received(1).SendAsync(
@@ -331,9 +351,14 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             enAdminId,
             _tenantId,
             NotificationCategory.Activity,
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>());
     }
 
     [Fact]
@@ -347,6 +372,7 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
         _adminReader.GetAdminsWithPermissionAsync(_tenantId, "academy-sessions.view", _branchId, Arg.Any<CancellationToken>())
             .Returns([new AdminSummary(opsAdminId, _tenantId, "ops.admin", "ops@test.local", "en")]);
 
+        var expectedKey = $"academy:session:{session.Id:N}:completed:{session.StartUtc:yyyyMMddHHmmss}:{opsAdminId:N}";
         var result = await _service.NotifySessionCompletedAsync(_tenantId, session.Id);
 
         Assert.True(result);
@@ -359,17 +385,23 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
             opsAdminId,
             _tenantId,
             NotificationCategory.Activity,
-            $"/academy/attendance/{session.Id}",
-            Arg.Any<string>(),
-            Arg.Any<CancellationToken>());
+            $"/academy/attendance/enc-{session.Id:N}",
+            Arg.Any<string?>(),
+            Arg.Any<CancellationToken>(),
+            expectedKey,
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>(),
+            Arg.Any<string?>());
 
-        // Verify idempotency: second call does not re-send
+        // Verify durable idempotency key determinism across repeated dispatches
         var secondResult = await _service.NotifySessionCompletedAsync(_tenantId, session.Id);
-        Assert.False(secondResult);
+        Assert.True(secondResult);
 
-        await _notificationService.Received(1).SendAsync(
+        await _notificationService.Received(2).SendAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            opsAdminId, Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            opsAdminId, Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            expectedKey, Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>());
     }
 
     [Fact]
@@ -391,7 +423,8 @@ public sealed class SessionLifecycleNotificationTests : IDisposable
         Assert.False(result);
         await _notificationService.DidNotReceive().SendAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<NotificationCategory>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>(),
+            Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>());
     }
 
     private TrainingSession CreateSession(DateTime startUtc, TrainingSessionStatus status)

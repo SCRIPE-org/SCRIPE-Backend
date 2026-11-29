@@ -34,6 +34,8 @@ public sealed class ProviderSeederParityTests
         typeof(Finance.Infrastructure.Providers.FinanceFeatureProvider).Assembly,
         typeof(CatalogPricing.Infrastructure.Providers.CatalogPricingFeatureProvider).Assembly,
         typeof(DataTransfer.Infrastructure.Providers.DataTransferFeatureProvider).Assembly,
+        typeof(Academy.Infrastructure.DependencyInjection).Assembly,
+        typeof(SportsCore.Infrastructure.DependencyInjection).Assembly,
     };
 
     private static Dictionary<string, Feature> BuildDummyFeatureLookup(

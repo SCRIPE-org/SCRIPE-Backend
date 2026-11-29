@@ -1,8 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
-using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
@@ -13,8 +13,7 @@ namespace Academy.Application.Queries;
 /// <summary>
 /// Authoritative handler for Academy operational metrics and reporting (A8).
 /// Calculates source-backed metrics from verifiable persistence records with effective-dated
-/// group occupancy and multi-sport deduplication.
-/// Never fabricates attendance rates or coach workloads that depend on unfinished Codex S5/S6 modules.
+/// group occupancy, multi-sport deduplication, real bilingual sport names, and live session/attendance metrics.
 /// </summary>
 public sealed class GetAcademyOperationalMetricsQueryHandler
     : IRequestHandler<GetAcademyOperationalMetricsQuery, Result<AcademyOperationalMetricsResponse>>
@@ -29,8 +28,11 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly ISender _mediator;
     private readonly ICurrentUser _currentUser;
-    private readonly IAcademyCodexSessionContract? _sessionContract;
-    private readonly IAcademyCodexAttendanceContract? _attendanceContract;
+    private readonly ISportsCoreContract _sportsContract;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
+    private readonly IAcademyAssignmentScopeGuard _assignmentScopeGuard;
+    private readonly IAcademyRepository<TrainingSession> _sessionRepository;
+    private readonly IAcademyRepository<SessionAttendance> _attendanceRepository;
 
     public GetAcademyOperationalMetricsQueryHandler(
         IAcademyRepository<AcademyEnrollment> enrollmentRepository,
@@ -43,8 +45,11 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         IAcademyRepository<AcademyAthlete> athleteRepository,
         ISender mediator,
         ICurrentUser currentUser,
-        IAcademyCodexSessionContract? sessionContract = null,
-        IAcademyCodexAttendanceContract? attendanceContract = null)
+        ISportsCoreContract sportsContract,
+        IOperationalScopeAccessResolver scopeResolver,
+        IAcademyAssignmentScopeGuard assignmentScopeGuard,
+        IAcademyRepository<TrainingSession> sessionRepository,
+        IAcademyRepository<SessionAttendance> attendanceRepository)
     {
         _enrollmentRepository = enrollmentRepository;
         _offeringRepository = offeringRepository;
@@ -56,13 +61,16 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         _athleteRepository = athleteRepository;
         _mediator = mediator;
         _currentUser = currentUser;
-        _sessionContract = sessionContract;
-        _attendanceContract = attendanceContract;
+        _sportsContract = sportsContract;
+        _scopeResolver = scopeResolver;
+        _assignmentScopeGuard = assignmentScopeGuard;
+        _sessionRepository = sessionRepository;
+        _attendanceRepository = attendanceRepository;
     }
 
     public async Task<Result<AcademyOperationalMetricsResponse>> Handle(GetAcademyOperationalMetricsQuery request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
             return Result.Failure<AcademyOperationalMetricsResponse>(
                 Error.Unauthorized("A valid tenant context is required."));
@@ -70,26 +78,45 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
 
         var tenantId = _currentUser.TenantId.Value;
 
-        // 1. Branch authorization check if specific branch requested
-        if (request.BranchId.HasValue && request.BranchId.Value != Guid.Empty)
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, request.BranchId.Value))
+            return Result.Failure<AcademyOperationalMetricsResponse>(
+                Error.Forbidden("Operational branch scope access resolver is required."));
+        }
+
+        // 1. Branch authorization check if specific branch requested
+        if (request.BranchId.HasValue && request.BranchId.Value != Guid.Empty && !_currentUser.IsSystemProtectedAdmin)
+        {
+            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, request.BranchId.Value, "branches.scope-override", ct))
             {
                 return Result.Failure<AcademyOperationalMetricsResponse>(
                     Error.Forbidden("Access to analytics in this branch is not authorized."));
             }
         }
 
-        // 2. Discover accessible offerings under tenant
-        var allOfferings = await _offeringRepository.FindAsync(o => o.TenantId == tenantId, ct);
-        var accessibleOfferings = allOfferings
-            .Where(o => MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, o.BranchId))
-            .ToList();
+        // 2. Discover accessible offerings and athletes under tenant via IOperationalScopeAccessResolver
+        var allOfferings = (await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted, ct)).ToList();
+        var allAthletes = (await _athleteRepository.FindAsync(a => a.TenantId == tenantId && !a.IsDeleted, ct)).ToList();
 
+        HashSet<Guid>? authorizedBranchIds = null;
         if (request.BranchId.HasValue && request.BranchId.Value != Guid.Empty)
         {
-            accessibleOfferings = accessibleOfferings.Where(o => o.BranchId == request.BranchId.Value).ToList();
+            authorizedBranchIds = new HashSet<Guid> { request.BranchId.Value };
         }
+        else if (!_currentUser.IsSystemProtectedAdmin)
+        {
+            var candidateBranches = allOfferings.Select(o => o.BranchId)
+                .Concat(allAthletes.Where(a => a.PrimaryBranchId.HasValue).Select(a => a.PrimaryBranchId!.Value))
+                .ToHashSet();
+
+            authorizedBranchIds = candidateBranches.Count == 0
+                ? new HashSet<Guid>()
+                : (await _scopeResolver.GetAccessibleBranchIdsAsync(tenantId, candidateBranches.ToList(), "branches.scope-override", ct)).ToHashSet();
+        }
+
+        var accessibleOfferings = authorizedBranchIds == null
+            ? allOfferings
+            : allOfferings.Where(o => authorizedBranchIds.Contains(o.BranchId)).ToList();
 
         if (request.ProgramId.HasValue && request.ProgramId.Value != Guid.Empty)
         {
@@ -125,58 +152,17 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             DenominatorRules: denominatorRules
         );
 
-        var deferredCodexMetrics = new DeferredCodexMetricsDto(
+        var emptySessionMetrics = new SessionAttendanceMetricsDto(
             AttendanceRatePercent: null,
-            CoachSessionWorkloadHours: null,
-            SessionUtilizationRatePercent: null,
-            Status: "DEFERRED_PENDING_CODEX_S5_S6",
-            Reason: "Attendance tracking and coach session workload depend on Codex S5 Training Sessions and S6 Attendance modules currently in development. Metrics remain safely withheld until verified integration contracts are delivered.",
-            ExpectedMetrics: new[] { "AttendanceRatePercent", "CoachSessionWorkloadHours", "SessionUtilizationRatePercent" }
+            CoachSessionWorkloadHours: 0m,
+            SessionUtilizationRatePercent: 0m,
+            TotalScheduledSessions: 0,
+            TotalCompletedSessions: 0,
+            RecordedAttendanceCount: 0,
+            PresentOrLateCount: 0,
+            Status: "NO_SESSIONS",
+            IncludedMetrics: new[] { "AttendanceRatePercent", "CoachSessionWorkloadHours", "SessionUtilizationRatePercent" }
         );
-
-        // Determine authorized operational branch set for the actor
-        bool isExplicitBranchQuery = request.BranchId.HasValue && request.BranchId.Value != Guid.Empty;
-        bool isTenantWideActor = MultiBranchScopeEvaluator.HasTenantWideBranchAccess(_currentUser, tenantId);
-
-        HashSet<Guid>? authorizedBranchIds = null;
-        if (isExplicitBranchQuery)
-        {
-            authorizedBranchIds = new HashSet<Guid> { request.BranchId!.Value };
-        }
-        else if (!isTenantWideActor)
-        {
-            authorizedBranchIds = new HashSet<Guid>();
-            var claimBranch = _currentUser.GetClaim("branch_id");
-            if (!string.IsNullOrWhiteSpace(claimBranch) && Guid.TryParse(claimBranch, out var claimBId))
-            {
-                if (MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, claimBId))
-                {
-                    authorizedBranchIds.Add(claimBId);
-                }
-            }
-
-            foreach (var off in allOfferings)
-            {
-                if (MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, off.BranchId))
-                {
-                    authorizedBranchIds.Add(off.BranchId);
-                }
-            }
-        }
-
-        // Load all athlete records under this tenant
-        var allAthletes = await _athleteRepository.FindAsync(a => a.TenantId == tenantId, ct);
-
-        if (!isExplicitBranchQuery && !isTenantWideActor && authorizedBranchIds != null)
-        {
-            foreach (var ath in allAthletes)
-            {
-                if (ath.PrimaryBranchId.HasValue && MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, ath.PrimaryBranchId.Value))
-                {
-                    authorizedBranchIds.Add(ath.PrimaryBranchId.Value);
-                }
-            }
-        }
 
         if (accessibleOfferings.Count == 0)
         {
@@ -199,19 +185,34 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
                 GroupCapacityUtilization: new GroupUtilizationMetricDto(0, 0, 0, 0m, Array.Empty<GroupDetailMetricDto>()),
                 TrialFunnel: new TrialFunnelMetricDto(0, 0, 0, 0, 0, 0, 0m),
                 FinancialReceivables: new FinancialReceivablesSnapshotDto(Array.Empty<AcademyFeesSummaryByCurrencyDto>(), asOfUtc),
-                DeferredCodexMetrics: deferredCodexMetrics,
-                Metadata: metadata
+                Metadata: metadata,
+                SessionMetrics: emptySessionMetrics
             ));
         }
 
         var offeringIds = accessibleOfferings.Select(o => o.Id).ToHashSet();
         var offeringLookup = accessibleOfferings.ToDictionary(o => o.Id);
 
+        // Assignment scope guard for coaches without view-all permission
+        IReadOnlySet<Guid>? assignedAthleteIds = null;
+        HashSet<Guid>? assignedGroupIds = null;
+        if (!_currentUser.IsSystemProtectedAdmin && _assignmentScopeGuard != null &&
+            _assignmentScopeGuard.IsAssignmentRestricted("academy-overview.view", SessionAccessPolicy.ViewAll))
+        {
+            assignedAthleteIds = await _assignmentScopeGuard.GetAssignedAthleteIdsAsync(tenantId, ct);
+            assignedGroupIds = (await _assignmentScopeGuard.GetAssignedGroupIdsAsync(tenantId, ct)).ToHashSet();
+        }
+
         // 3. Load enrollments
-        var allEnrollments = await _enrollmentRepository.FindAsync(
-            e => e.TenantId == tenantId && offeringIds.Contains(e.OfferingId),
+        var allEnrollments = (await _enrollmentRepository.FindAsync(
+            e => e.TenantId == tenantId && !e.IsDeleted && offeringIds.Contains(e.OfferingId),
             ct
-        );
+        )).ToList();
+
+        if (assignedAthleteIds != null)
+        {
+            allEnrollments = allEnrollments.Where(e => assignedAthleteIds.Contains(e.AthleteId)).ToList();
+        }
 
         if (request.FromUtc.HasValue)
         {
@@ -225,10 +226,21 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
 
         // 4. Compute unique athletes, total enrollments, and active enrollments
         var athleteIdsWithEnrollments = allEnrollments.Select(e => e.AthleteId).ToHashSet();
-        var totalRegisteredAthletes = authorizedBranchIds == null
-            ? allAthletes.Count
-            : allAthletes.Count(a => (a.PrimaryBranchId.HasValue && authorizedBranchIds.Contains(a.PrimaryBranchId.Value)) ||
-                                     athleteIdsWithEnrollments.Contains(a.Id));
+        int totalRegisteredAthletes;
+        if (assignedAthleteIds != null)
+        {
+            totalRegisteredAthletes = allAthletes.Count(a => assignedAthleteIds.Contains(a.Id));
+        }
+        else if (authorizedBranchIds == null)
+        {
+            totalRegisteredAthletes = allAthletes.Count;
+        }
+        else
+        {
+            totalRegisteredAthletes = allAthletes.Count(a =>
+                (a.PrimaryBranchId.HasValue && authorizedBranchIds.Contains(a.PrimaryBranchId.Value)) ||
+                athleteIdsWithEnrollments.Contains(a.Id));
+        }
 
         var totalEnrollmentsCount = allEnrollments.Count;
         var uniqueAthletesWithEnrollments = athleteIdsWithEnrollments.Count;
@@ -242,14 +254,26 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             .GroupBy(e => e.Status.ToString())
             .ToDictionary(g => g.Key, g => g.Count());
 
-        // 6. Programs and Seasons lookup
+        // 6. Programs, Seasons, and Bilingual Sport Catalog lookup
         var programIds = accessibleOfferings.Select(o => o.ProgramId).Distinct().ToHashSet();
-        var programs = (await _programRepository.FindAsync(p => p.TenantId == tenantId && programIds.Contains(p.Id), ct))
+        var programs = (await _programRepository.FindAsync(p => p.TenantId == tenantId && !p.IsDeleted && programIds.Contains(p.Id), ct))
             .ToDictionary(p => p.Id);
 
         var seasonIds = accessibleOfferings.Select(o => o.SeasonId).Distinct().ToHashSet();
-        var seasons = (await _seasonRepository.FindAsync(s => s.TenantId == tenantId && seasonIds.Contains(s.Id), ct))
+        var seasons = (await _seasonRepository.FindAsync(s => s.TenantId == tenantId && !s.IsDeleted && seasonIds.Contains(s.Id), ct))
             .ToDictionary(s => s.Id);
+
+        var sportCatalog = new Dictionary<Guid, SportDto>();
+        var sportsResult = await _sportsContract.GetActiveSportsAsync(ct);
+        if (!sportsResult.IsSuccess)
+        {
+            return Result.Failure<AcademyOperationalMetricsResponse>(sportsResult.Error);
+        }
+
+        foreach (var s in sportsResult.Value)
+        {
+            sportCatalog[s.Id] = s;
+        }
 
         // Compute multi-sport participation count
         var multiSportAthletesCount = activeEnrollments
@@ -286,7 +310,7 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             .OrderByDescending(p => p.EnrollmentCount)
             .ToList();
 
-        // 8. Enrollments by sport
+        // 8. Enrollments by sport (with real bilingual names from SportsCore)
         var enrollmentsBySport = allEnrollments
             .GroupBy(e =>
             {
@@ -300,9 +324,9 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             .Where(g => g.Key != Guid.Empty)
             .Select(g =>
             {
-                var sampleProg = programs.Values.FirstOrDefault(p => p.SportId == g.Key);
-                var sportNameEn = sampleProg?.SportId.ToString() ?? "Sport";
-                var sportNameAr = sampleProg?.SportId.ToString() ?? "الرياضة";
+                sportCatalog.TryGetValue(g.Key, out var sport);
+                var sportNameEn = sport?.NameEn ?? "Sport";
+                var sportNameAr = sport?.NameAr ?? "الرياضة";
 
                 return new SportEnrollmentMetricDto(
                     SportId: g.Key,
@@ -353,18 +377,22 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             .ToList();
 
         // 11. Group capacity utilization with effective-dated active memberships
-        var groups = await _groupRepository.FindAsync(
-            g => g.TenantId == tenantId && offeringIds.Contains(g.OfferingId),
+        var groups = (await _groupRepository.FindAsync(
+            g => g.TenantId == tenantId && !g.IsDeleted && offeringIds.Contains(g.OfferingId),
             ct
-        );
+        )).ToList();
+
+        if (assignedGroupIds != null)
+        {
+            groups = groups.Where(g => assignedGroupIds.Contains(g.Id)).ToList();
+        }
 
         var groupIds = groups.Select(g => g.Id).ToHashSet();
         var allMemberships = await _membershipRepository.FindAsync(
-            m => m.TenantId == tenantId && groupIds.Contains(m.GroupId),
+            m => m.TenantId == tenantId && !m.IsDeleted && groupIds.Contains(m.GroupId),
             ct
         );
 
-        // Effective-dated active memberships: Status is Active and StartDate <= today <= EndDate
         var effectiveActiveMemberships = allMemberships
             .Where(m => m.Status == GroupMembershipStatus.Active &&
                         m.StartDate <= today &&
@@ -402,7 +430,8 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
                 MaxCapacity: group.MaxCapacity,
                 ActiveMembers: activeCount,
                 FillRatePercent: fillRate,
-                Status: group.Status.ToString()
+                Status: group.Status.ToString(),
+                OfferingNameAr: off?.NameAr ?? string.Empty
             ));
         }
 
@@ -419,10 +448,15 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         );
 
         // 12. Trial funnel
-        var trials = await _trialRepository.FindAsync(
-            t => t.TenantId == tenantId && offeringIds.Contains(t.OfferingId),
+        var trials = (await _trialRepository.FindAsync(
+            t => t.TenantId == tenantId && !t.IsDeleted && offeringIds.Contains(t.OfferingId),
             ct
-        );
+        )).ToList();
+
+        if (assignedAthleteIds != null)
+        {
+            trials = trials.Where(t => assignedAthleteIds.Contains(t.AthleteId)).ToList();
+        }
 
         var requestedTrials = trials.Count(t => t.Status == TrialStatus.Requested);
         var scheduledTrials = trials.Count(t => t.Status == TrialStatus.Scheduled);
@@ -430,7 +464,6 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         var acceptedTrials = trials.Count(t => t.Status == TrialStatus.Accepted);
         var rejectedTrials = trials.Count(t => t.Status == TrialStatus.Rejected);
 
-        // Admission decisions conversion rate: Accepted / (Accepted + Rejected)
         var decidedTrials = acceptedTrials + rejectedTrials;
         var conversionRate = decidedTrials > 0
             ? Math.Round((decimal)acceptedTrials * 100m / decidedTrials, 1)
@@ -456,7 +489,7 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             OverdueOnly: null,
             PayerPartyId: null,
             Page: 1,
-            PageSize: 1000
+            PageSize: 100
         );
 
         var feesResult = await _mediator.Send(feesQuery, ct);
@@ -466,55 +499,63 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
 
         var financialReceivables = new FinancialReceivablesSnapshotDto(currencySummaries, asOfUtc);
 
-        // 14. Integrated Codex S5 / S6 metrics (when contracts registered)
-        if (_sessionContract != null && _attendanceContract != null)
+        // 14. Live Training Sessions & Attendance metrics
+        var sessions = (await _sessionRepository.FindAsync(
+            s => s.TenantId == tenantId && !s.IsDeleted && offeringIds.Contains(s.OfferingId),
+            ct
+        )).ToList();
+
+        if (assignedGroupIds != null)
         {
-            var queryFrom = request.FromUtc ?? asOfUtc.AddMonths(-1);
-            var queryTo = request.ToUtc ?? asOfUtc;
-
-            int totalExpectedEntries = 0;
-            int totalPresentEntries = 0;
-            foreach (var group in groups)
-            {
-                var attResult = await _attendanceContract.GetAttendanceRatesByGroupAsync(tenantId, group.Id, queryFrom, queryTo, ct);
-                if (attResult.IsSuccess && attResult.Value != null)
-                {
-                    totalExpectedEntries += attResult.Value.TotalExpectedEntries;
-                    totalPresentEntries += attResult.Value.PresentEntries;
-                }
-            }
-
-            var overallAttendanceRate = totalExpectedEntries > 0
-                ? Math.Round((decimal)totalPresentEntries * 100m / totalExpectedEntries, 1)
-                : 0m;
-
-            int totalSessions = 0;
-            int completedSessions = 0;
-            decimal totalSessionHours = 0m;
-            foreach (var off in accessibleOfferings)
-            {
-                var sessResult = await _sessionContract.GetSessionsByOfferingAsync(tenantId, off.Id, queryFrom, queryTo, ct);
-                if (sessResult.IsSuccess && sessResult.Value != null)
-                {
-                    totalSessions += sessResult.Value.Count;
-                    completedSessions += sessResult.Value.Count(s => s.Status == "Completed");
-                    totalSessionHours += sessResult.Value.Sum(s => (decimal)(s.EndTimeUtc - s.StartTimeUtc).TotalHours);
-                }
-            }
-
-            var sessionUtilizationRate = totalSessions > 0
-                ? Math.Round((decimal)completedSessions * 100m / totalSessions, 1)
-                : 0m;
-
-            deferredCodexMetrics = new DeferredCodexMetricsDto(
-                AttendanceRatePercent: overallAttendanceRate,
-                CoachSessionWorkloadHours: Math.Round(totalSessionHours, 2),
-                SessionUtilizationRatePercent: sessionUtilizationRate,
-                Status: "INTEGRATED",
-                Reason: "Integrated with live Codex S5 Training Sessions and S6 Attendance persistence.",
-                ExpectedMetrics: new[] { "AttendanceRatePercent", "CoachSessionWorkloadHours", "SessionUtilizationRatePercent" }
-            );
+            sessions = sessions.Where(s => assignedGroupIds.Contains(s.GroupId)).ToList();
         }
+
+        if (request.FromUtc.HasValue)
+        {
+            sessions = sessions.Where(s => s.StartUtc >= request.FromUtc.Value).ToList();
+        }
+
+        if (request.ToUtc.HasValue)
+        {
+            sessions = sessions.Where(s => s.StartUtc <= request.ToUtc.Value).ToList();
+        }
+
+        var scheduledCount = sessions.Count(s => s.Status == TrainingSessionStatus.Scheduled);
+        var completedCount = sessions.Count(s => s.Status == TrainingSessionStatus.Completed);
+        var activeSessions = sessions.Where(s => s.Status != TrainingSessionStatus.Cancelled).ToList();
+        var sessionHours = Math.Round(activeSessions.Sum(s => (decimal)(s.EndUtc - s.StartUtc).TotalHours), 2);
+        var sessionUtil = activeSessions.Count > 0
+            ? Math.Round((decimal)completedCount * 100m / activeSessions.Count, 1)
+            : 0m;
+
+        var sessionIds = sessions.Select(s => s.Id).ToHashSet();
+        var attendanceRows = sessionIds.Count == 0
+            ? new List<SessionAttendance>()
+            : (await _attendanceRepository.FindAsync(
+                a => a.TenantId == tenantId && !a.IsDeleted && sessionIds.Contains(a.SessionId),
+                ct)).ToList();
+
+        var recordedRows = attendanceRows.Where(a => a.Status != AttendanceStatus.Scheduled).ToList();
+        var presentOrLate = recordedRows.Count(a =>
+            a.Status == AttendanceStatus.Present ||
+            a.Status == AttendanceStatus.Late ||
+            a.Status == AttendanceStatus.Remote);
+
+        decimal? attendanceRate = recordedRows.Count > 0
+            ? Math.Round((decimal)presentOrLate * 100m / recordedRows.Count, 1)
+            : null;
+
+        var sessionMetrics = new SessionAttendanceMetricsDto(
+            AttendanceRatePercent: attendanceRate,
+            CoachSessionWorkloadHours: sessionHours,
+            SessionUtilizationRatePercent: sessionUtil,
+            TotalScheduledSessions: scheduledCount,
+            TotalCompletedSessions: completedCount,
+            RecordedAttendanceCount: recordedRows.Count,
+            PresentOrLateCount: presentOrLate,
+            Status: sessions.Count > 0 ? "INTEGRATED" : "NO_SESSIONS",
+            IncludedMetrics: new[] { "AttendanceRatePercent", "CoachSessionWorkloadHours", "SessionUtilizationRatePercent" }
+        );
 
         return Result<AcademyOperationalMetricsResponse>.Success(new AcademyOperationalMetricsResponse(
             TotalRegisteredAthletes: totalRegisteredAthletes,
@@ -531,8 +572,8 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
             GroupCapacityUtilization: groupUtilization,
             TrialFunnel: trialFunnel,
             FinancialReceivables: financialReceivables,
-            DeferredCodexMetrics: deferredCodexMetrics,
-            Metadata: metadata
+            Metadata: metadata,
+            SessionMetrics: sessionMetrics
         ));
     }
 }

@@ -19,8 +19,8 @@ public class YouthSafeguardingSecurityTests
         coachUser.CanAccessTenant(tenantId).Returns(true);
         coachUser.HasPermission("academy-athletes.view").Returns(true);
         coachUser.HasPermission("academy-sessions.view").Returns(true);
-        // Does NOT have compliance.dsr.view or academy-safeguarding.view
-        coachUser.HasPermission("compliance.dsr.view").Returns(false);
+        // Does NOT have compliance_dsr.view or academy-safeguarding.view
+        coachUser.HasPermission("compliance_dsr.view").Returns(false);
         coachUser.HasPermission("academy-safeguarding.view").Returns(false);
 
         var athlete = new YouthAthleteRecord(
@@ -55,7 +55,7 @@ public class YouthSafeguardingSecurityTests
         coachUser.CanAccessTenant(tenantId).Returns(true);
         coachUser.HasPermission("academy-sessions.view").Returns(true);
         coachUser.HasPermission("academy-attendance.record").Returns(true);
-        coachUser.HasPermission("compliance.dsr.view").Returns(false);
+        coachUser.HasPermission("compliance_dsr.view").Returns(false);
         coachUser.HasPermission("academy-safeguarding.view").Returns(false);
 
         var athlete = new YouthAthleteRecord(
@@ -87,7 +87,7 @@ public class YouthSafeguardingSecurityTests
 
         var complianceUser = Substitute.For<ICurrentUser>();
         complianceUser.CanAccessTenant(tenantId).Returns(true);
-        complianceUser.HasPermission("compliance.dsr.view").Returns(true);
+        complianceUser.HasPermission("compliance_dsr.view").Returns(true);
         complianceUser.HasPermission("academy-safeguarding.view").Returns(true);
 
         var athlete = new YouthAthleteRecord(
@@ -161,7 +161,7 @@ public class YouthSafeguardingSecurityTests
         var coachUser = Substitute.For<ICurrentUser>();
         coachUser.CanAccessTenant(tenantId).Returns(true);
         coachUser.HasPermission("academy-athletes.view").Returns(true);
-        coachUser.HasPermission("compliance.dsr.view").Returns(false);
+        coachUser.HasPermission("compliance_dsr.view").Returns(false);
         coachUser.HasPermission("academy-safeguarding.view").Returns(false);
 
         // Child athlete (DOB 2016 = age 10), but stored IsMinor was corrupted to false in DB

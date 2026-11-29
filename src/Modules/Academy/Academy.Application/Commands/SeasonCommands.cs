@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
@@ -14,7 +15,12 @@ public sealed record CreateSeasonCommand(
     string NameAr,
     DateOnly StartDate,
     DateOnly EndDate
-) : IRequest<Result<SeasonDto>>;
+) : ICommand<SeasonDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public string RestrictableResource => "academy-programs";
+}
 
 public sealed class CreateSeasonCommandHandler : IRequestHandler<CreateSeasonCommand, Result<SeasonDto>>
 {
@@ -67,6 +73,7 @@ public sealed class CreateSeasonCommandHandler : IRequestHandler<CreateSeasonCom
             EndDate = request.EndDate,
             Status = SeasonStatus.Draft
         };
+        season.AdvanceRowVersion();
 
         await _seasonRepository.AddAsync(season, ct);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -77,7 +84,8 @@ public sealed class CreateSeasonCommandHandler : IRequestHandler<CreateSeasonCom
             season.NameAr,
             season.StartDate,
             season.EndDate,
-            season.Status.ToString()
+            season.Status.ToString(),
+            season.RowVersion is { Length: > 0 } ? Convert.ToBase64String(season.RowVersion) : null
         );
 
         return Result<SeasonDto>.Success(dto);
@@ -90,8 +98,14 @@ public sealed record UpdateSeasonCommand(
     string NameAr,
     DateOnly StartDate,
     DateOnly EndDate,
-    SeasonStatus Status
-) : IRequest<Result<SeasonDto>>;
+    SeasonStatus Status,
+    string? ExpectedVersion = null
+) : ICommand<SeasonDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public string RestrictableResource => "academy-programs";
+}
 
 public sealed class UpdateSeasonCommandHandler : IRequestHandler<UpdateSeasonCommand, Result<SeasonDto>>
 {
@@ -135,9 +149,17 @@ public sealed class UpdateSeasonCommandHandler : IRequestHandler<UpdateSeasonCom
         }
 
         var season = await _seasonRepository.GetByIdAsync(request.Id, ct);
-        if (season == null || season.TenantId != _currentUser.TenantId)
+        if (season == null || season.TenantId != _currentUser.TenantId || season.IsDeleted)
         {
             return Result.Failure<SeasonDto>(Error.NotFound("Season", "The requested season was not found."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ExpectedVersion) && season.RowVersion is { Length: > 0 })
+        {
+            if (!string.Equals(request.ExpectedVersion, Convert.ToBase64String(season.RowVersion), StringComparison.Ordinal))
+            {
+                return Result.Failure<SeasonDto>(Error.Conflict("ConcurrencyConflict", "Season was modified concurrently. Reload and retry."));
+            }
         }
 
         season.NameEn = request.NameEn.Trim();
@@ -145,7 +167,9 @@ public sealed class UpdateSeasonCommandHandler : IRequestHandler<UpdateSeasonCom
         season.StartDate = request.StartDate;
         season.EndDate = request.EndDate;
         season.Status = request.Status;
+        season.AdvanceRowVersion();
 
+        _seasonRepository.Update(season);
         await _unitOfWork.SaveChangesAsync(ct);
 
         var dto = new SeasonDto(
@@ -154,7 +178,8 @@ public sealed class UpdateSeasonCommandHandler : IRequestHandler<UpdateSeasonCom
             season.NameAr,
             season.StartDate,
             season.EndDate,
-            season.Status.ToString()
+            season.Status.ToString(),
+            season.RowVersion is { Length: > 0 } ? Convert.ToBase64String(season.RowVersion) : null
         );
 
         return Result<SeasonDto>.Success(dto);

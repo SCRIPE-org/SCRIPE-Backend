@@ -8,7 +8,7 @@ namespace Academy.Domain.Entities;
 /// Operational term or season within an Academy tenant.
 /// Governs the delivery window for program offerings.
 /// </summary>
-public sealed class AcademySeason : AuditableEntity<Guid>, ITenantAwareEntity
+public sealed class AcademySeason : AuditableEntity<Guid>, ITenantAwareEntity, IConcurrencyAwareEntity
 {
     public Guid? TenantId { get; set; }
     public string NameEn { get; set; } = string.Empty;
@@ -16,4 +16,11 @@ public sealed class AcademySeason : AuditableEntity<Guid>, ITenantAwareEntity
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
     public SeasonStatus Status { get; set; } = SeasonStatus.Draft;
+
+    /// <summary>
+    /// Portable optimistic concurrency token advanced automatically by BaseDbContext on add/modify.
+    /// </summary>
+    public byte[]? RowVersion { get; set; }
+
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

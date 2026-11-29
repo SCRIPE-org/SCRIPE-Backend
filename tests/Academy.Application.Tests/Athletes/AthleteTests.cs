@@ -1,11 +1,12 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
-using Academy.Application.Contracts;
+using Academy.Application.Security;
 using Academy.Domain.Entities;
 using NSubstitute;
 using AstraFlow.Assertions;
@@ -17,7 +18,7 @@ public class AthleteTests
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<IAcademyRepository<AcademyAthlete>>();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
-    private readonly IAcademySportsContract _sportsContract = Substitute.For<IAcademySportsContract>();
+    private readonly ISportsCoreContract _sportsContract = AcademyTestDoubles.DefaultSportsContract();
     private readonly IPartyKernelContract _partyContract = Substitute.For<IPartyKernelContract>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -47,29 +48,44 @@ public class AthleteTests
                 ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(0), "Guardian Person", null, null, null, false, null, null))));
 
         _sportsContract.GetOrCreateAthleteProfileAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(new AthleteProfileDto(
-                Guid.NewGuid(), ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(0), true, Array.Empty<AthleteSportParticipationDto>())));
+            .Returns(ci => Task.FromResult(Result.Success(new AthleteProfileDto(
+                Guid.NewGuid(), ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(0), true, Array.Empty<AthleteSportParticipationDto>()))));
 
         _numberGenerator.NextAthleteNumberAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult("ACA-2026-00001"));
 
+        var featureChecker = AcademyTestDoubles.EnabledFeatures();
+        var scopeResolver = AcademyTestDoubles.AllowAllBranches();
+        var tenantInfoResolver = AcademyTestDoubles.DefaultTenantInfoResolver();
+        var safeguardingEvaluator = AcademyTestDoubles.NoOpContextualEvaluator();
+        var enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
+        var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
+        var programRepo = Substitute.For<IAcademyRepository<AcademyProgram>>();
+        var membershipRepo = Substitute.For<IAcademyRepository<GroupMembership>>();
+        var scopeGuard = AcademyTestDoubles.UnrestrictedScopeGuard();
+
         _registerChildHandler = new RegisterChildAthleteCommandHandler(
-            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser, _localizer);
+            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser, _localizer,
+            featureChecker, scopeResolver, tenantInfoResolver, safeguardingEvaluator);
 
         _registerAdultHandler = new RegisterAdultAthleteCommandHandler(
-            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser);
+            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser,
+            featureChecker, scopeResolver, tenantInfoResolver);
 
         _linkSiblingHandler = new LinkSiblingAthleteCommandHandler(
-            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser);
+            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser,
+            featureChecker, scopeResolver, tenantInfoResolver, safeguardingEvaluator);
 
         _addParticipationHandler = new AddAthleteSportParticipationCommandHandler(
-            _athleteRepository, _sportsContract, _currentUser);
+            _athleteRepository, _sportsContract, _currentUser, scopeResolver);
 
         _getAthletesHandler = new GetAthletesQueryHandler(
-            _athleteRepository, _sportsContract, _currentUser);
+            _athleteRepository, _sportsContract, _currentUser, enrollmentRepo, offeringRepo, programRepo,
+            scopeResolver, scopeGuard, membershipRepo);
 
         _getAthleteByIdHandler = new GetAthleteByIdQueryHandler(
-            _athleteRepository, _sportsContract, _currentUser);
+            _athleteRepository, _sportsContract, _currentUser, enrollmentRepo, offeringRepo, programRepo,
+            scopeResolver, scopeGuard);
     }
 
     [Fact]
@@ -116,12 +132,12 @@ public class AthleteTests
             .Returns(Result.Success(new CanonicalGuardianLinkDto(Guid.NewGuid(), guardianPartyId, childPartyId, "Guardian")));
 
         _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, childPartyId, Arg.Any<CancellationToken>())
-            .Returns(new AthleteProfileDto(profileId, childPartyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>()));
+            .Returns(Result.Success(new AthleteProfileDto(profileId, childPartyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>())));
 
         _sportsContract.AddSportParticipationAsync(
             tenantId, profileId, sportId, null, "Beginner", Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
-            .Returns(new AthleteSportParticipationDto(
-                Guid.NewGuid(), profileId, sportId, "Football", "كرة القدم", null, null, null, "Beginner", DateOnly.FromDateTime(DateTime.UtcNow), true));
+            .Returns(Result.Success(new AthleteSportParticipationDto(
+                Guid.NewGuid(), profileId, sportId, "Football", "كرة القدم", null, null, null, "Beginner", DateOnly.FromDateTime(DateTime.UtcNow), true)));
 
         var command = new RegisterChildAthleteCommand(
             PrimaryBranchId: Guid.NewGuid(),
@@ -213,7 +229,7 @@ public class AthleteTests
             .Returns(Result.Success(adultPartyId));
 
         _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, adultPartyId, Arg.Any<CancellationToken>())
-            .Returns(new AthleteProfileDto(profileId, adultPartyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>()));
+            .Returns(Result.Success(new AthleteProfileDto(profileId, adultPartyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>())));
 
         var command = new RegisterAdultAthleteCommand(
             PrimaryBranchId: Guid.NewGuid(),
@@ -263,7 +279,7 @@ public class AthleteTests
             .Returns(Result.Success(new CanonicalGuardianLinkDto(Guid.NewGuid(), existingGuardianPartyId, siblingPartyId, "Guardian")));
 
         _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, siblingPartyId, Arg.Any<CancellationToken>())
-            .Returns(new AthleteProfileDto(profileId, siblingPartyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>()));
+            .Returns(Result.Success(new AthleteProfileDto(profileId, siblingPartyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>())));
 
         var command = new LinkSiblingAthleteCommand(
             GuardianPartyId: existingGuardianPartyId,
@@ -307,13 +323,14 @@ public class AthleteTests
         // Coach has general attendance/session view, NOT safeguarding or compliance.dsr.view
         _currentUser.HasPermission("academy-sessions.view").Returns(true);
         _currentUser.HasPermission("academy-safeguarding.view").Returns(false);
-        _currentUser.HasPermission("compliance.dsr.view").Returns(false);
+        _currentUser.HasPermission("compliance_dsr.view").Returns(false);
         _currentUser.HasPermission("party.people.manage-pii").Returns(false);
 
         var athlete = new AcademyAthlete
         {
             Id = athleteId,
             TenantId = tenantId,
+            PrimaryBranchId = Guid.NewGuid(),
             PartyId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             FirstNameEn = "Leo",
@@ -331,11 +348,20 @@ public class AthleteTests
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AthleteSportParticipationDto>());
+        _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(Array.Empty<AthleteSportParticipationDto>()));
 
-        // Act
-        var result = await _getAthleteByIdHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+        // Act: unassigned coach without active session assignment
+        var unassignedCoachHandler = new GetAthleteByIdQueryHandler(
+            _athleteRepository,
+            _sportsContract,
+            _currentUser,
+            Substitute.For<IAcademyRepository<AcademyEnrollment>>(),
+            Substitute.For<IAcademyRepository<ProgramOffering>>(),
+            Substitute.For<IAcademyRepository<AcademyProgram>>(),
+            AcademyTestDoubles.AllowAllBranches(),
+            Substitute.For<IAcademyAssignmentScopeGuard>());
+        var result = await unassignedCoachHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
 
         // Assert: Sensitive minor PII is masked fail-closed
         result.IsSuccess.Should().BeTrue();
@@ -352,12 +378,13 @@ public class AthleteTests
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
         _currentUser.HasPermission("academy-safeguarding.view").Returns(true);
-        _currentUser.HasPermission("compliance.dsr.view").Returns(false);
+        _currentUser.HasPermission("compliance_dsr.view").Returns(false);
 
         var athlete = new AcademyAthlete
         {
             Id = athleteId,
             TenantId = tenantId,
+            PrimaryBranchId = Guid.NewGuid(),
             PartyId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             FirstNameEn = "Leo",
@@ -375,11 +402,20 @@ public class AthleteTests
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AthleteSportParticipationDto>());
+        _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(Array.Empty<AthleteSportParticipationDto>()));
 
-        // Act
-        var result = await _getAthleteByIdHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+        // Act: unassigned coach without active session assignment
+        var unassignedCoachHandler = new GetAthleteByIdQueryHandler(
+            _athleteRepository,
+            _sportsContract,
+            _currentUser,
+            Substitute.For<IAcademyRepository<AcademyEnrollment>>(),
+            Substitute.For<IAcademyRepository<ProgramOffering>>(),
+            Substitute.For<IAcademyRepository<AcademyProgram>>(),
+            AcademyTestDoubles.AllowAllBranches(),
+            Substitute.For<IAcademyAssignmentScopeGuard>());
+        var result = await unassignedCoachHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
 
         // Assert: Safeguarding officer sees medical notes, but NationalId is still restricted
         result.IsSuccess.Should().BeTrue();
@@ -390,17 +426,18 @@ public class AthleteTests
     [Fact]
     public async Task ComplianceOfficer_CanSeeMinorNationalId()
     {
-        // Arrange: Compliance officer with compliance.dsr.view
+        // Arrange: Compliance officer with compliance_dsr.view
         var tenantId = Guid.NewGuid();
         var athleteId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.CanAccessTenant(tenantId).Returns(true);
-        _currentUser.HasPermission("compliance.dsr.view").Returns(true);
+        _currentUser.HasPermission("compliance_dsr.view").Returns(true);
 
         var athlete = new AcademyAthlete
         {
             Id = athleteId,
             TenantId = tenantId,
+            PrimaryBranchId = Guid.NewGuid(),
             PartyId = Guid.NewGuid(),
             AthleteProfileId = Guid.NewGuid(),
             FirstNameEn = "Leo",
@@ -418,11 +455,19 @@ public class AthleteTests
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<AthleteSportParticipationDto>());
+        _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, tenantId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(Array.Empty<AthleteSportParticipationDto>()));
 
-        // Act
-        var result = await _getAthleteByIdHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+        var handler = new GetAthleteByIdQueryHandler(
+            _athleteRepository,
+            _sportsContract,
+            _currentUser,
+            Substitute.For<IAcademyRepository<AcademyEnrollment>>(),
+            Substitute.For<IAcademyRepository<ProgramOffering>>(),
+            Substitute.For<IAcademyRepository<AcademyProgram>>(),
+            AcademyTestDoubles.AllowAllBranches(),
+            Substitute.For<IAcademyAssignmentScopeGuard>());
+        var result = await handler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
 
         // Assert: Compliance officer sees NationalId and medical notes
         result.IsSuccess.Should().BeTrue();
@@ -460,8 +505,17 @@ public class AthleteTests
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
 
-        // Act
-        var result = await _getAthleteByIdHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+        // Act: unassigned coach without active session assignment
+        var unassignedCoachHandler = new GetAthleteByIdQueryHandler(
+            _athleteRepository,
+            _sportsContract,
+            _currentUser,
+            Substitute.For<IAcademyRepository<AcademyEnrollment>>(),
+            Substitute.For<IAcademyRepository<ProgramOffering>>(),
+            Substitute.For<IAcademyRepository<AcademyProgram>>(),
+            AcademyTestDoubles.AllowAllBranches(),
+            Substitute.For<IAcademyAssignmentScopeGuard>());
+        var result = await unassignedCoachHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeFalse();
@@ -493,10 +547,20 @@ public class AthleteTests
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
 
-        var result = await _getAthleteByIdHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+        var deniedScopeHandler = new GetAthleteByIdQueryHandler(
+            _athleteRepository,
+            _sportsContract,
+            _currentUser,
+            Substitute.For<IAcademyRepository<AcademyEnrollment>>(),
+            Substitute.For<IAcademyRepository<ProgramOffering>>(),
+            Substitute.For<IAcademyRepository<AcademyProgram>>(),
+            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()),
+            Substitute.For<IAcademyAssignmentScopeGuard>());
+
+        var result = await deniedScopeHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        result.Error.Code.Should().Be("Error.Forbidden");
+        result.Error.Code.Should().Be("Error.NotFound");
     }
 
     [Fact]

@@ -1,25 +1,31 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Core.Application.Localization;
 using Academy.Application.Abstractions;
-using Academy.Application.Contracts;
 using Academy.Domain.Entities;
 
 namespace Academy.Application.Commands;
 
-public sealed record EnableAcademySportCommand(Guid SportId) : IRequest<Result>;
+[NaturallyIdempotent("Toggles a tenant sport flag idempotently to active for the same sport ID")]
+public sealed record EnableAcademySportCommand(Guid SportId) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}
 
 public sealed class EnableAcademySportCommandHandler : IRequestHandler<EnableAcademySportCommand, Result>
 {
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
-    private readonly IAcademySportsContract _sportsContract;
+    private readonly ISportsCoreContract _sportsContract;
     private readonly ICurrentUser _currentUser;
 
     public EnableAcademySportCommandHandler(
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
         IAcademyUnitOfWork unitOfWork,
-        IAcademySportsContract sportsContract,
+        ISportsCoreContract sportsContract,
         ICurrentUser currentUser)
     {
         _tenantSportRepository = tenantSportRepository;
@@ -35,9 +41,20 @@ public sealed class EnableAcademySportCommandHandler : IRequestHandler<EnableAca
             return Result.Failure(Error.Unauthorized("A valid tenant context is required."));
         }
 
+        if (request.SportId == Guid.Empty)
+        {
+            return Result.Failure(Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier."));
+        }
+
         var tenantId = _currentUser.TenantId.Value;
 
-        var sport = await _sportsContract.GetSportByIdAsync(request.SportId, ct);
+        var sportResult = await _sportsContract.GetSportByIdAsync(request.SportId, ct);
+        if (!sportResult.IsSuccess)
+        {
+            return Result.Failure(sportResult.Error);
+        }
+
+        var sport = sportResult.Value;
         if (sport == null || !sport.IsActive)
         {
             return Result.Failure(Error.NotFound("Sport not found in canonical catalog."));
@@ -72,27 +89,28 @@ public sealed class EnableAcademySportCommandHandler : IRequestHandler<EnableAca
     }
 }
 
-public sealed record DisableAcademySportCommand(Guid SportId) : IRequest<Result>;
+[NaturallyIdempotent("Toggles a tenant sport flag idempotently to inactive for the same sport ID")]
+public sealed record DisableAcademySportCommand(Guid SportId) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}
 
 public sealed class DisableAcademySportCommandHandler : IRequestHandler<DisableAcademySportCommand, Result>
 {
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
-    private readonly IAcademySportsContract _sportsContract;
     private readonly ICurrentUser _currentUser;
 
     public DisableAcademySportCommandHandler(
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyUnitOfWork unitOfWork,
-        IAcademySportsContract sportsContract,
         ICurrentUser currentUser)
     {
         _tenantSportRepository = tenantSportRepository;
         _programRepository = programRepository;
         _unitOfWork = unitOfWork;
-        _sportsContract = sportsContract;
         _currentUser = currentUser;
     }
 
@@ -101,6 +119,11 @@ public sealed class DisableAcademySportCommandHandler : IRequestHandler<DisableA
         if (_currentUser.TenantId == null)
         {
             return Result.Failure(Error.Unauthorized("A valid tenant context is required."));
+        }
+
+        if (request.SportId == Guid.Empty)
+        {
+            return Result.Failure(Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier."));
         }
 
         var tenantId = _currentUser.TenantId.Value;

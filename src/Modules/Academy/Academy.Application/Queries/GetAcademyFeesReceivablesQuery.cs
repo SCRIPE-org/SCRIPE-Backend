@@ -1,11 +1,12 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.DTOs;
 
 namespace Academy.Application.Queries;
 
 /// <summary>
-/// Query for Academy Fees & Receivables with strict tenant and branch isolation,
+/// Query for Academy Fees &amp; Receivables with strict tenant and branch isolation,
 /// authoritative Finance status reconciliation, and multi-currency segregation.
 /// </summary>
 public sealed record GetAcademyFeesReceivablesQuery(
@@ -18,4 +19,7 @@ public sealed record GetAcademyFeesReceivablesQuery(
     string? CurrencyCode = null,
     int Page = 1,
     int PageSize = 50
-) : IRequest<Result<AcademyFeesReceivablesResponse>>;
+) : IQuery<Result<AcademyFeesReceivablesResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}

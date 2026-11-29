@@ -84,7 +84,9 @@ public class WeeklyScheduleTests
             _offeringRepository,
             _unitOfWork,
             _currentUser,
-            _branchReader
+            _branchReader,
+            AcademyTestDoubles.EnabledFeatures(),
+            AcademyTestDoubles.AllowAllBranches()
         );
 
         var command = new CreateTrainingGroupCommand(
@@ -128,7 +130,9 @@ public class WeeklyScheduleTests
             _offeringRepository,
             _unitOfWork,
             _currentUser,
-            _branchReader
+            _branchReader,
+            AcademyTestDoubles.EnabledFeatures(),
+            AcademyTestDoubles.AllowAllBranches()
         );
 
         var command = new CreateTrainingGroupCommand(
@@ -157,7 +161,9 @@ public class WeeklyScheduleTests
             _offeringRepository,
             _unitOfWork,
             _currentUser,
-            _branchReader
+            _branchReader,
+            AcademyTestDoubles.EnabledFeatures(),
+            AcademyTestDoubles.AllowAllBranches()
         );
 
         var command = new CreateTrainingGroupCommand(
@@ -204,7 +210,8 @@ public class WeeklyScheduleTests
             _offeringRepository,
             _unitOfWork,
             _currentUser,
-            _branchReader
+            _branchReader,
+            AcademyTestDoubles.AllowAllBranches()
         );
 
         var updateCommand = new UpdateTrainingGroupCommand(

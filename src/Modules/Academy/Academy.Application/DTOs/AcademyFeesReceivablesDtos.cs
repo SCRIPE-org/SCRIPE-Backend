@@ -2,8 +2,16 @@ using Core.Application.Abstractions;
 
 namespace Academy.Application.DTOs;
 
+public sealed record AcademyPaymentAllocationDto(
+    string PaymentId,
+    string? PaymentNumber,
+    decimal Amount,
+    string CurrencyCode,
+    DateTime AllocatedAtUtc,
+    string? ReceiptNumber = null);
+
 /// <summary>
-/// Operational Fee & Receivable item linking Academy enrollment to Finance-owned billing truth.
+/// Operational Fee &amp; Receivable item linking Academy enrollment to Finance-owned billing truth.
 /// </summary>
 public sealed record AcademyFeeReceivableItemDto(
     Guid EnrollmentId,
@@ -32,7 +40,8 @@ public sealed record AcademyFeeReceivableItemDto(
     int DaysOverdue,
     Guid? PayerPartyId,
     string? Notes,
-    IReadOnlyList<FinancePaymentAllocationSummaryDto> Allocations);
+    IReadOnlyList<FinancePaymentAllocationSummaryDto> Allocations,
+    string? ProgramNameAr = null);
 
 /// <summary>
 /// Authoritative financial summary grouped strictly by currency.

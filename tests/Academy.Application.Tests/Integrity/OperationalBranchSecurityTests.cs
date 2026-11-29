@@ -1,97 +1,124 @@
-using Core.Application.Abstractions;
 using Academy.Application.Security;
-using NSubstitute;
+using Academy.Domain.Entities;
+using Academy.Infrastructure.Persistence;
+using Academy.Infrastructure.Security;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 
 namespace Academy.Application.Tests.Integrity;
 
 public class OperationalBranchSecurityTests
 {
+    private static PostgreSqlAcademyDbContext CreateInMemoryDb(ICurrentUser? currentUser = null)
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlAcademyDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .Options;
+        return new PostgreSqlAcademyDbContext(options, new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" }, currentUser);
+    }
+
     [Fact]
-    public void CanAccessBranch_BlanketPermissionsWithoutAdminOrScope_IsDeniedFailClosed()
+    public void AssignmentGuard_BlanketProgramPermissionsWithoutSessionViewAll_IsAssignmentRestricted()
     {
         var tenantId = Guid.NewGuid();
-        var targetBranchId = Guid.NewGuid();
-
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(Guid.NewGuid());
+        user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
-        // Stripped admin roles
         user.IsSystemProtectedAdmin.Returns(false);
-        user.IsSuperAdmin.Returns(false);
-        user.HasRole("TenantAdmin").Returns(false);
-        user.HasRole("TENANT_ADMIN").Returns(false);
-        user.HasRole("TENANT_OWNER").Returns(false);
-
-        // Possesses general view and create permissions, but lacks branch grant / scope
         user.HasPermission("academy-programs.create").Returns(true);
-        user.HasPermission("academy-programs.manage").Returns(true);
-        user.HasPermission("academy-overview.view").Returns(true);
+        user.HasPermission("academy-sessions.view").Returns(true);
+        user.HasPermission(SessionAccessPolicy.ViewAll).Returns(false);
         user.PermissionScopes.Returns(new Dictionary<string, string>());
-        user.GetClaim("branch_id").Returns((string?)null);
 
-        // Act: Evaluate access to unassigned branch without grant or matching home branch
-        var result = MultiBranchScopeEvaluator.CanAccessBranch(
-            user, tenantId, targetBranchId, staffHomeBranchId: null, explicitBranchGrants: null);
+        using var db = CreateInMemoryDb();
+        var guard = new AcademyAssignmentScopeGuard(db, user, Substitute.For<IStaffReader>());
 
-        // Assert: Blanket permissions must NOT grant tenant-wide branch access
-        result.Should().BeFalse("General program permissions do not confer tenant-wide operational branch access");
+        guard.IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
+            .Should().BeTrue("Program/view grants without expanded view-all permission must stay restricted to assigned rosters");
     }
 
     [Fact]
-    public void CanAccessBranch_WithExplicitBranchGrant_IsAllowed()
+    public async Task AssignmentGuard_WithAssignedGroupCoachRecord_AllowsAssignedGroupAndDeniesUnassigned()
     {
         var tenantId = Guid.NewGuid();
-        var targetBranchId = Guid.NewGuid();
-        var otherBranchId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var assignedGroupId = Guid.NewGuid();
+        var otherGroupId = Guid.NewGuid();
 
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(userId);
+        user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
         user.IsSystemProtectedAdmin.Returns(false);
-        user.IsSuperAdmin.Returns(false);
-        user.HasRole("TenantAdmin").Returns(false);
-        user.PermissionScopes.Returns(new Dictionary<string, string>());
 
-        var explicitGrants = new List<Guid> { targetBranchId };
+        await using var db = CreateInMemoryDb(user);
+        db.GroupCoaches.Add(new TrainingGroupCoach
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            GroupId = assignedGroupId,
+            StaffMemberId = staffId,
+            IsActive = true
+        });
+        await db.SaveChangesAsync();
 
-        var result = MultiBranchScopeEvaluator.CanAccessBranch(
-            user, tenantId, targetBranchId, staffHomeBranchId: otherBranchId, explicitBranchGrants: explicitGrants);
+        var staffReader = Substitute.For<IStaffReader>();
+        staffReader.GetActiveStaffIdForUserAsync(tenantId, userId, Arg.Any<CancellationToken>()).Returns(staffId);
+        var guard = new AcademyAssignmentScopeGuard(db, user, staffReader);
 
-        result.Should().BeTrue("Explicit server-resolved operational grant permits access");
+        (await guard.IsAssignedCoachForGroupAsync(tenantId, assignedGroupId))
+            .Should().BeTrue("Explicit active group coach assignment grants access to that group");
+        (await guard.IsAssignedCoachForGroupAsync(tenantId, otherGroupId))
+            .Should().BeFalse("Unassigned groups remain denied fail-closed");
     }
 
     [Fact]
-    public void CanAccessBranch_WithMatchingClaimBranchId_IsAllowed()
+    public void AssignmentGuard_WithAllBranchesExpansionScope_IsNotAssignmentRestricted()
     {
         var tenantId = Guid.NewGuid();
-        var targetBranchId = Guid.NewGuid();
-
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(Guid.NewGuid());
+        user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
         user.IsSystemProtectedAdmin.Returns(false);
-        user.IsSuperAdmin.Returns(false);
-        user.HasRole("TenantAdmin").Returns(false);
-        user.PermissionScopes.Returns(new Dictionary<string, string>());
-        user.GetClaim("branch_id").Returns(targetBranchId.ToString());
+        user.HasPermission("academy-sessions.view").Returns(true);
+        user.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
+        user.PermissionScopes.Returns(new Dictionary<string, string>
+        {
+            ["academy-sessions.view"] = "all",
+            [SessionAccessPolicy.ViewAll] = "all"
+        });
 
-        var result = MultiBranchScopeEvaluator.CanAccessBranch(
-            user, tenantId, targetBranchId, staffHomeBranchId: null, explicitBranchGrants: null);
+        using var db = CreateInMemoryDb();
+        var guard = new AcademyAssignmentScopeGuard(db, user, Substitute.For<IStaffReader>());
 
-        result.Should().BeTrue("User claim branch_id matches target branch");
+        guard.IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
+            .Should().BeFalse("Explicit server-resolved expansion grant with all scope lifts assignment restriction");
     }
 
     [Fact]
-    public void CanAccessBranch_CrossTenantAccess_StrictlyRejectedFailClosed()
+    public async Task AssignmentGuard_CrossTenantAccess_StrictlyRejectedFailClosed()
     {
         var targetTenantId = Guid.NewGuid();
-        var targetBranchId = Guid.NewGuid();
+        var targetGroupId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
 
         var user = Substitute.For<ICurrentUser>();
-        user.CanAccessTenant(targetTenantId).Returns(false); // Horizontal IDOR prevention
+        user.Id.Returns(userId);
+        user.CanAccessTenant(targetTenantId).Returns(false);
         user.IsSuperAdmin.Returns(true);
 
-        var result = MultiBranchScopeEvaluator.CanAccessBranch(
-            user, targetTenantId, targetBranchId);
+        await using var db = CreateInMemoryDb();
+        var staffReader = Substitute.For<IStaffReader>();
+        staffReader.GetActiveStaffIdForUserAsync(targetTenantId, userId, Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        var guard = new AcademyAssignmentScopeGuard(db, user, staffReader);
 
-        result.Should().BeFalse("Cross-tenant access must strictly fail closed");
+        (await guard.IsAssignedCoachForGroupAsync(targetTenantId, targetGroupId))
+            .Should().BeFalse("Cross-tenant access must strictly fail closed even if super admin claim is set");
     }
 }

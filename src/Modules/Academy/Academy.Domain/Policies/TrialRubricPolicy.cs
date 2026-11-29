@@ -65,7 +65,7 @@ public static class TrialRubricPolicy
     public const int CurrentSchemaVersion = 1;
 
     // Canonical Sport IDs from SportsCore taxonomy
-    public static readonly Guid FootballSportId = Guid.Parse("7ef8a28e-9adf-4135-a27f-354720ba0bdc");
+    public static readonly Guid FootballSportId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid BasketballSportId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     public static readonly Guid SwimmingSportId = Guid.Parse("33333333-3333-3333-3333-333333333333");
     public static readonly Guid TennisSportId = Guid.Parse("44444444-4444-4444-4444-444444444444");

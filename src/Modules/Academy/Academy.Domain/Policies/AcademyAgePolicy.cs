@@ -1,7 +1,10 @@
+using Core.Domain.Utilities;
+
 namespace Academy.Domain.Policies;
 
 /// <summary>
 /// Authoritative domain age calculations for SCRIPE Academy.
+/// Delegates exact calendar age to Core's provider-agnostic <see cref="AgePolicy"/>.
 /// </summary>
 public static class AcademyAgePolicy
 {
@@ -17,13 +20,7 @@ public static class AcademyAgePolicy
             return null;
         }
 
-        var dob = dateOfBirth.Value;
-        int age = asOfDate.Year - dob.Year;
-        if (asOfDate < dob.AddYears(age))
-        {
-            age--;
-        }
-        return Math.Max(0, age);
+        return AgePolicy.ExactAge(dateOfBirth.Value, asOfDate);
     }
 
     /// <summary>

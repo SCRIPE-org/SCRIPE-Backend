@@ -1,7 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
-using Core.Application.Localization;
+using Core.Application.Idempotency;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
@@ -16,7 +17,12 @@ public sealed record RequestTrialCommand(
     Guid OfferingId,
     DateOnly ScheduledDate,
     string? ScheduledTime
-) : IRequest<Result<TrialDto>>;
+) : ICommand<TrialDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string RestrictableResource => "academy-trials";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCommand, Result<TrialDto>>
 {
@@ -25,46 +31,56 @@ public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCom
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public RequestTrialCommandHandler(
         IAcademyRepository<AcademyTrial> trialRepository,
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _trialRepository = trialRepository;
         _athleteRepository = athleteRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<TrialDto>> Handle(RequestTrialCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
             return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        {
+            return Result.Failure<TrialDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+        }
+
         var athlete = await _athleteRepository.GetByIdAsync(request.AthleteId, ct);
-        if (athlete == null || athlete.TenantId != tenantId)
+        if (athlete == null || athlete.TenantId != tenantId || athlete.IsDeleted)
         {
             return Result.Failure<TrialDto>(Error.NotFound("Athlete not found."));
         }
 
         var offering = await _offeringRepository.GetByIdAsync(request.OfferingId, ct);
-        if (offering == null || offering.TenantId != tenantId)
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
         {
             return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
         }
 
-        // Branch-level access authorization check (P0-05)
-        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
-            return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            {
+                return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+            }
         }
 
         var trial = new AcademyTrial
@@ -120,16 +136,24 @@ public sealed record SubmitTrialEvaluationCommand(
     int? TechnicalScore,
     string? TechnicalNotes,
     IReadOnlyList<RubricCriterionScoreDto>? RubricScores = null
-) : IRequest<Result<TrialDto>>;
+) : ICommand<TrialDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string RestrictableResource => "academy-trials";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<SubmitTrialEvaluationCommand, Result<TrialDto>>
 {
     private readonly IAcademyRepository<AcademyTrial> _trialRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
-    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
+    private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly ISportsCoreContract _sportsCoreContract;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
+    private readonly IAcademyAssignmentScopeGuard _assignmentScopeGuard;
 
     public SubmitTrialEvaluationCommandHandler(
         IAcademyRepository<AcademyTrial> trialRepository,
@@ -137,7 +161,10 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IAcademyRepository<AcademyProgram>? programRepository = null)
+        IAcademyRepository<AcademyProgram> programRepository,
+        ISportsCoreContract sportsCoreContract,
+        IOperationalScopeAccessResolver scopeResolver,
+        IAcademyAssignmentScopeGuard assignmentScopeGuard)
     {
         _trialRepository = trialRepository;
         _athleteRepository = athleteRepository;
@@ -145,46 +172,72 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
         _programRepository = programRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _sportsCoreContract = sportsCoreContract;
+        _scopeResolver = scopeResolver;
+        _assignmentScopeGuard = assignmentScopeGuard;
     }
 
     public async Task<Result<TrialDto>> Handle(SubmitTrialEvaluationCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
             return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
         }
 
         var tenantId = _currentUser.TenantId.Value;
+
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        {
+            return Result.Failure<TrialDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+        }
+
         var trial = await _trialRepository.GetByIdAsync(request.TrialId, ct);
-        if (trial == null || trial.TenantId != tenantId)
+        if (trial == null || trial.TenantId != tenantId || trial.IsDeleted)
         {
             return Result.Failure<TrialDto>(Error.NotFound("Trial not found."));
         }
 
         var offering = await _offeringRepository.GetByIdAsync(trial.OfferingId, ct);
-        if (offering == null || offering.TenantId != tenantId)
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
         {
             return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
         }
 
-        // Branch-level authorization check (P0-05)
-        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
-            return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            {
+                return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+            }
+        }
+
+        if (_assignmentScopeGuard?.IsAssignmentRestricted("academy-trials.review") == true
+            && !await _assignmentScopeGuard.IsAssignedCoachForTrialAsync(tenantId, trial.Id, ct))
+        {
+            return Result.Failure<TrialDto>(Error.Forbidden("You can only submit evaluations for trials in your assigned groups."));
+        }
+
+        Guid sportId = TrialRubricPolicy.FootballSportId;
+        string? sportCode = null;
+        if (_programRepository != null)
+        {
+            var program = await _programRepository.GetByIdAsync(offering.ProgramId, ct);
+            if (program != null && program.SportId != Guid.Empty)
+            {
+                sportId = program.SportId;
+                if (_sportsCoreContract != null)
+                {
+                    var sportResult = await _sportsCoreContract.GetSportByIdAsync(sportId, ct);
+                    if (sportResult.IsSuccess && sportResult.Value != null)
+                    {
+                        sportCode = sportResult.Value.Code;
+                    }
+                }
+            }
         }
 
         if (request.RubricScores != null && request.RubricScores.Count > 0)
         {
-            Guid sportId = TrialRubricPolicy.FootballSportId;
-            if (_programRepository != null)
-            {
-                var program = await _programRepository.GetByIdAsync(offering.ProgramId, ct);
-                if (program != null && program.SportId != Guid.Empty)
-                {
-                    sportId = program.SportId;
-                }
-            }
-
             var inputs = request.RubricScores.Select(s => new RubricCriterionInput(
                 s.Key,
                 s.LabelEn,
@@ -193,7 +246,7 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
                 s.Score
             )).ToList();
 
-            var evalResult = TrialRubricPolicy.Evaluate(sportId, inputs);
+            var evalResult = TrialRubricPolicy.Evaluate(sportId, inputs, sportCode);
             if (!evalResult.IsSuccess)
             {
                 return Result.Failure<TrialDto>(Error.Validation(evalResult.ErrorCode!, evalResult.ErrorMessage!));
@@ -247,7 +300,9 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
             null,
             null,
             trial.OverallScore,
-            trial.RubricBreakdownJson
+            trial.RubricBreakdownJson,
+            sportId,
+            sportCode
         );
 
         return Result<TrialDto>.Success(dto);
@@ -259,7 +314,12 @@ public sealed record DecideTrialCommand(
     bool Approved,
     bool Waitlisted,
     string? AdminDecisionNotes
-) : IRequest<Result<TrialDto>>;
+) : ICommand<TrialDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string RestrictableResource => "academy-trials";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialCommand, Result<TrialDto>>
 {
@@ -268,48 +328,58 @@ public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialComma
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public DecideTrialCommandHandler(
         IAcademyRepository<AcademyTrial> trialRepository,
         IAcademyRepository<AcademyAthlete> athleteRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _trialRepository = trialRepository;
         _athleteRepository = athleteRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<TrialDto>> Handle(DecideTrialCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
             return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
         }
 
         var tenantId = _currentUser.TenantId.Value;
+
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        {
+            return Result.Failure<TrialDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+        }
+
         var trial = await _trialRepository.GetByIdAsync(request.TrialId, ct);
-        if (trial == null || trial.TenantId != tenantId)
+        if (trial == null || trial.TenantId != tenantId || trial.IsDeleted)
         {
             return Result.Failure<TrialDto>(Error.NotFound("Trial not found."));
         }
 
         var offering = await _offeringRepository.GetByIdAsync(trial.OfferingId, ct);
-        if (offering == null || offering.TenantId != tenantId)
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
         {
             return Result.Failure<TrialDto>(Error.NotFound("Offering not found."));
         }
 
-        // Branch-level access authorization check (P0-05)
-        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (!_currentUser.IsSystemProtectedAdmin)
         {
-            return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            {
+                return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+            }
         }
 
-        // Two-Key State Machine: Administrative approval strictly requires a prior technical evaluation (P1-01)
         if (request.Approved && (trial.Status != TrialStatus.Evaluated || trial.EvaluatingCoachId == null))
         {
             return Result.Failure<TrialDto>(Error.Validation("EvaluationRequired", "Administrative approval requires a prior technical assessment by an authorized coach."));

@@ -3,9 +3,9 @@ using System.Linq;
 using System.Reflection;
 using AstraFlow.Assertions;
 using Academy.Application.Commands;
-using Academy.Application.Contracts;
+using Core.Application.Abstractions.Sports;
 using Academy.Application.Queries;
-using Academy.Infrastructure.Adapters;
+
 using Xunit;
 
 namespace Academy.Application.Tests.Integrity;
@@ -16,8 +16,8 @@ namespace Academy.Application.Tests.Integrity;
 /// </summary>
 public sealed class AcademySportsArchitectureTests
 {
-    private static readonly Assembly AcademyApplicationAssembly = typeof(IAcademySportsContract).Assembly;
-    private static readonly Assembly AcademyInfrastructureAssembly = typeof(AcademySportsAdapter).Assembly;
+    private static readonly Assembly AcademyApplicationAssembly = typeof(RegisterChildAthleteCommandHandler).Assembly;
+    private static readonly Assembly AcademyInfrastructureAssembly = typeof(Academy.Infrastructure.DependencyInjection).Assembly;
 
     [Fact]
     public void AcademyApplication_MustNotReference_SportsCoreApplication()
@@ -73,37 +73,59 @@ public sealed class AcademySportsArchitectureTests
     [Fact]
     public void AcademySportsContract_IsDeclaredIn_AcademyApplicationContracts()
     {
-        typeof(IAcademySportsContract).Namespace.Should().Be("Academy.Application.Contracts");
-        typeof(SportDto).Namespace.Should().Be("Academy.Application.Contracts");
-        typeof(DisciplineDto).Namespace.Should().Be("Academy.Application.Contracts");
-        typeof(AthleteProfileDto).Namespace.Should().Be("Academy.Application.Contracts");
-        typeof(AthleteSportParticipationDto).Namespace.Should().Be("Academy.Application.Contracts");
-        typeof(CoachSportProfileDto).Namespace.Should().Be("Academy.Application.Contracts");
+        typeof(ISportsCoreContract).Namespace.Should().Be("Core.Application.Abstractions.Sports");
+        typeof(SportDto).Namespace.Should().Be("Core.Application.Abstractions.Sports");
+        typeof(DisciplineDto).Namespace.Should().Be("Core.Application.Abstractions.Sports");
+        typeof(AthleteProfileDto).Namespace.Should().Be("Core.Application.Abstractions.Sports");
+        typeof(AthleteSportParticipationDto).Namespace.Should().Be("Core.Application.Abstractions.Sports");
+        typeof(CoachSportProfileDto).Namespace.Should().Be("Core.Application.Abstractions.Sports");
     }
 
     [Fact]
-    public void AcademyApplication_Handlers_DependOn_IAcademySportsContract()
+    public void AcademyApplication_Handlers_DependOn_ISportsCoreContract()
     {
-        // Assert command handlers use IAcademySportsContract
-        AssertConstructorParameterType<RegisterChildAthleteCommandHandler>(typeof(IAcademySportsContract));
-        AssertConstructorParameterType<RegisterAdultAthleteCommandHandler>(typeof(IAcademySportsContract));
-        AssertConstructorParameterType<AddAthleteSportParticipationCommandHandler>(typeof(IAcademySportsContract));
-        AssertConstructorParameterType<AssignGroupCoachCommandHandler>(typeof(IAcademySportsContract));
-        AssertConstructorParameterType<CreateProgramCommandHandler>(typeof(IAcademySportsContract));
-        AssertConstructorParameterType<EnableAcademySportCommandHandler>(typeof(IAcademySportsContract));
-        AssertConstructorParameterType<Academy.Application.Services.TrainingSessionService>(typeof(IAcademySportsContract));
+        // Assert command handlers use Core ISportsCoreContract
+        AssertConstructorParameterType<RegisterChildAthleteCommandHandler>(typeof(ISportsCoreContract));
+        AssertConstructorParameterType<RegisterAdultAthleteCommandHandler>(typeof(ISportsCoreContract));
+        AssertConstructorParameterType<AddAthleteSportParticipationCommandHandler>(typeof(ISportsCoreContract));
+        AssertConstructorParameterType<AssignGroupCoachCommandHandler>(typeof(ISportsCoreContract));
+        AssertConstructorParameterType<CreateProgramCommandHandler>(typeof(ISportsCoreContract));
+        AssertConstructorParameterType<EnableAcademySportCommandHandler>(typeof(ISportsCoreContract));
+        AssertConstructorParameterType<Academy.Application.Services.TrainingSessionService>(typeof(ISportsCoreContract));
 
-        // Assert query handlers use IAcademySportsContract
-        AssertConstructorParameterType<GetAthletesQueryHandler>(typeof(IAcademySportsContract));
-        AssertConstructorParameterType<GetAcademyTenantSportsQueryHandler>(typeof(IAcademySportsContract));
-        AssertConstructorParameterType<GetAcademySetupSportsQueryHandler>(typeof(IAcademySportsContract));
+        // Assert query handlers use Core ISportsCoreContract
+        AssertConstructorParameterType<GetAthletesQueryHandler>(typeof(ISportsCoreContract));
+        AssertConstructorParameterType<GetAcademyTenantSportsQueryHandler>(typeof(ISportsCoreContract));
+        AssertConstructorParameterType<GetAcademySetupSportsQueryHandler>(typeof(ISportsCoreContract));
+        AssertConstructorParameterType<GetAvailableCoachesQueryHandler>(typeof(ISportsCoreContract));
     }
 
     [Fact]
-    public void AcademySportsAdapter_Implements_IAcademySportsContract_InInfrastructure()
+    public void AcademyAssemblies_DoNotRetainRetiredBridgeContractsOrAdapters()
     {
-        typeof(AcademySportsAdapter).Namespace.Should().Be("Academy.Infrastructure.Adapters");
-        typeof(IAcademySportsContract).IsAssignableFrom(typeof(AcademySportsAdapter)).Should().BeTrue();
+        var academyAssemblies = new[]
+        {
+            AcademyApplicationAssembly,
+            typeof(Academy.Infrastructure.DependencyInjection).Assembly
+        };
+
+        var retiredNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "IAcademySportsContract",
+            "AcademySportsAdapter",
+            "IAcademyCodexSessionContract",
+            "IAcademyCodexAttendanceContract",
+            "AcademyCodexIntegrationAdapters",
+            "MultiBranchScopeEvaluator"
+        };
+
+        var residualTypes = academyAssemblies
+            .SelectMany(a => a.GetTypes())
+            .Where(t => retiredNames.Contains(t.Name))
+            .Select(t => t.FullName)
+            .ToList();
+
+        residualTypes.Should().BeEmpty("All legacy bridge shims must remain permanently retired after Lock C3 convergence.");
     }
 
     private static void AssertConstructorParameterType<TConsumer>(Type expectedContractType)

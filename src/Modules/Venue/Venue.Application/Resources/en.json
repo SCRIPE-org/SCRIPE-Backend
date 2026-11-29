@@ -108,5 +108,8 @@
     "slotDurationInvalid": "The requested booking duration does not match the resource's booking slot policy.",
     "slotPolicyTimeZoneMissing": "A valid timezone is required to validate the resource's booking slot policy.",
     "slotPolicyInvalid": "Slot duration and start increment must be at least 1 minute."
+  },
+  "usageType": {
+    "invalidSportId": "The specified sport identifier is invalid or inactive."
   }
 }

@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using API.Security;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
 
 namespace API.Extensions;
 
@@ -133,7 +134,11 @@ public static partial class RateLimitingConfiguration
             context =>
             {
                 var clientIp = ResolveClientIp(context);
-                var endpointKey = (context.Request.Path.Value ?? "unknown")
+                var endpointKey = (
+                    (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText
+                    ?? context.Request.Path.Value
+                    ?? "unknown"
+                )
                     .TrimEnd('/')
                     .ToLowerInvariant();
                 var permitLimit =

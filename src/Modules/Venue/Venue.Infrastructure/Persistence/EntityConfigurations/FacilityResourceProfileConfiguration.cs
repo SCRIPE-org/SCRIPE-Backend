@@ -68,6 +68,7 @@ public class FacilityResourceProfileConfiguration
                 ut.HasKey("Id");
                 ut.Property(x => x.Code).IsRequired().HasMaxLength(50);
                 ut.Property(x => x.Label).IsRequired().HasMaxLength(200);
+                ut.Property(x => x.SportId);
                 ut.HasIndex("FacilityResourceProfileId", nameof(FacilityResourceUsageType.Code))
                     .IsUnique();
             }

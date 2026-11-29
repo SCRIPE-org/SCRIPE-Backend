@@ -525,6 +525,7 @@ public sealed class DistributedRateLimitingAndHostPipelineTests
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = Environments.Production, Args = [] }
         );
+        builder.Configuration.Sources.Clear();
         builder.WebHost.ConfigureKestrel(o => o.Listen(IPAddress.Loopback, 0));
         builder.Services.AddRouting();
         builder.Services

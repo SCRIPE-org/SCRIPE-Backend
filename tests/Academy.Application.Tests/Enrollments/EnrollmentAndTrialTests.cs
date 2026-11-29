@@ -64,29 +64,41 @@ public class EnrollmentAndTrialTests
                 ci.ArgAt<string>(7),
                 DateTime.UtcNow))));
 
+        var scopeResolver = AcademyTestDoubles.AllowAllBranches();
+        var scopeGuard = AcademyTestDoubles.UnrestrictedScopeGuard();
+        var sportsContract = AcademyTestDoubles.DefaultSportsContract();
+        var programRepo = Substitute.For<IAcademyRepository<AcademyProgram>>();
+        var seasonRepo = Substitute.For<IAcademyRepository<AcademySeason>>();
+        var auditService = Substitute.For<IAuditService>();
+        var idEncryption = AcademyTestDoubles.PassthroughIdEncryption();
+
         _requestTrialHandler = new RequestTrialCommandHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser);
+            _trialRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser, scopeResolver);
 
         _evaluationHandler = new SubmitTrialEvaluationCommandHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser);
+            _trialRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser,
+            programRepo, sportsContract, scopeResolver, scopeGuard);
 
         _decideTrialHandler = new DecideTrialCommandHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser);
+            _trialRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser, scopeResolver);
 
         _enrollmentHandler = new CreateGovernedEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser);
+            _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
+            programRepo, seasonRepo, auditService, scopeResolver);
 
         _financeHandoffHandler = new HandoffEnrollmentToFinanceCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _financeContract, _unitOfWork, _currentUser);
+            _enrollmentRepository, _athleteRepository, _offeringRepository, _financeContract, _unitOfWork, _currentUser, scopeResolver);
 
         _activateEnrollmentHandler = new ActivateEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser);
+            _enrollmentRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser,
+            programRepo, sportsContract, scopeResolver, auditService);
 
         _getEnrollmentsHandler = new GetEnrollmentsQueryHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _currentUser);
+            _enrollmentRepository, _athleteRepository, _offeringRepository, _currentUser, scopeResolver, scopeGuard);
 
         _getTrialsHandler = new GetTrialsQueryHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _currentUser);
+            _trialRepository, _athleteRepository, _offeringRepository, _currentUser,
+            programRepo, sportsContract, scopeResolver, scopeGuard, idEncryption);
     }
 
     [Fact]
@@ -957,7 +969,10 @@ public class EnrollmentAndTrialTests
         _currentUser.HasPermission("academy-programs.create").Returns(false);
 
         // Act
-        var result = await _getEnrollmentsHandler.Handle(new GetEnrollmentsQuery(BranchId: branchId), CancellationToken.None);
+        var deniedEnrollmentsHandler = new GetEnrollmentsQueryHandler(
+            _enrollmentRepository, _athleteRepository, _offeringRepository, _currentUser,
+            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()), AcademyTestDoubles.UnrestrictedScopeGuard());
+        var result = await deniedEnrollmentsHandler.Handle(new GetEnrollmentsQuery(BranchId: branchId), CancellationToken.None);
 
         // Assert: Fail closed with Forbidden
         result.IsSuccess.Should().BeFalse();
@@ -981,7 +996,12 @@ public class EnrollmentAndTrialTests
         _currentUser.HasPermission("academy-programs.create").Returns(false);
 
         // Act
-        var result = await _getTrialsHandler.Handle(new GetTrialsQuery(BranchId: branchId), CancellationToken.None);
+        var deniedTrialsHandler = new GetTrialsQueryHandler(
+            _trialRepository, _athleteRepository, _offeringRepository, _currentUser,
+            Substitute.For<IAcademyRepository<AcademyProgram>>(), AcademyTestDoubles.DefaultSportsContract(),
+            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()), AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.PassthroughIdEncryption());
+        var result = await deniedTrialsHandler.Handle(new GetTrialsQuery(BranchId: branchId), CancellationToken.None);
 
         // Assert: Fail closed with Forbidden
         result.IsSuccess.Should().BeFalse();

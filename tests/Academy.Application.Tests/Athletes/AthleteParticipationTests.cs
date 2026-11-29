@@ -5,11 +5,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
-using Academy.Application.Contracts;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using NSubstitute;
 using Xunit;
@@ -24,7 +24,7 @@ public class AthleteParticipationTests
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<IAcademyRepository<AcademyAthlete>>();
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<IAcademyRepository<ProgramOffering>>();
     private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
-    private readonly IAcademySportsContract _sportsContract = Substitute.For<IAcademySportsContract>();
+    private readonly ISportsCoreContract _sportsContract = AcademyTestDoubles.DefaultSportsContract();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
@@ -93,7 +93,8 @@ public class AthleteParticipationTests
 
         var handler = new ActivateEnrollmentCommandHandler(
             _enrollmentRepository, _athleteRepository, _offeringRepository,
-            _unitOfWork, _currentUser, _programRepository, _sportsContract);
+            _unitOfWork, _currentUser, _programRepository, _sportsContract,
+            AcademyTestDoubles.AllowAllBranches(), Substitute.For<IAuditService>());
 
         var command = new ActivateEnrollmentCommand(enrollmentId);
 
@@ -166,7 +167,8 @@ public class AthleteParticipationTests
 
         var handler = new WithdrawEnrollmentCommandHandler(
             _enrollmentRepository, _athleteRepository, _offeringRepository,
-            _programRepository, _sportsContract, _unitOfWork, _currentUser);
+            _programRepository, _sportsContract, _unitOfWork, _currentUser,
+            AcademyTestDoubles.AllowAllBranches());
 
         var command = new WithdrawEnrollmentCommand(enrollmentId, "Relocating abroad");
 

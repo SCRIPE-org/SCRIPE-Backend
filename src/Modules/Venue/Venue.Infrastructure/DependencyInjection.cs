@@ -10,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Venue.Application;
 using Venue.Application.Abstractions;
+using Venue.Application.Contracts;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.BackgroundJobs;
 using Venue.Infrastructure.Persistence;
@@ -64,6 +65,7 @@ namespace Venue.Infrastructure
                 FacilityResourceProfileRepository
             >();
             services.AddScoped<IFacilityResourceProfileReader, FacilityResourceProfileReader>();
+            services.AddScoped<IVenueSportsContract, VenueSportsContract>();
             services.AddScoped<
                 IOperationalScopeTargetOwnershipVerifier,
                 VenueOperationalScopeOwnershipVerifier

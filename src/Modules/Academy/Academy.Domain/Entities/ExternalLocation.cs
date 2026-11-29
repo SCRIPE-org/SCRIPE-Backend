@@ -18,8 +18,11 @@ public sealed class ExternalLocation : AuditableEntity<Guid>, ITenantAwareEntity
 
     public string NameEn { get; set; } = string.Empty;
     public string NameAr { get; set; } = string.Empty;
+    [AuditRedacted]
     public string? Address { get; set; }
+    [AuditRedacted]
     public string? ContactName { get; set; }
+    [AuditRedacted]
     public string? ContactPhone { get; set; }
 
     /// <summary>

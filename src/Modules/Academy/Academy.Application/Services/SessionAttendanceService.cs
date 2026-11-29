@@ -18,7 +18,8 @@ public sealed class SessionAttendanceService(
     IDateTimeProvider clock,
     ITrainingSessionStore sessions,
     ISessionAttendanceStore attendance,
-    IStringLocalizer<SessionAttendanceService> messages)
+    IStringLocalizer<SessionAttendanceService> messages,
+    IOperationalScopeAccessResolver scopeResolver)
 {
     private const int MaxBulkSize = 200;
     private const int MaxReasonLength = 500;
@@ -28,9 +29,19 @@ public sealed class SessionAttendanceService(
         if (!HasGrant(AttendanceAccessPolicy.View)) return Denied();
         if (!filter.IsValid()) return Invalid("filter");
 
+        var tenant = user.TenantId!.Value;
         var scope = AttendanceAccessPolicy.GetScope(user, AttendanceAccessPolicy.View);
-        var staffId = scope.AssignmentOnly ? await StaffIdAsync(ct) : null;
-        return await sessions.ListAsync(user.TenantId!.Value, scope, staffId, filter, ct);
+        var staffId = (scope.AssignmentOnly || scope.AssignmentGrantsBranch) ? await StaffIdAsync(ct) : null;
+        IReadOnlyCollection<Guid>? allowedBranches = null;
+        if (!user.IsSystemProtectedAdmin)
+        {
+            var distinctBranches = await sessions.ListDistinctBranchIdsAsync(tenant, ct);
+            allowedBranches = distinctBranches.Count == 0
+                ? Array.Empty<Guid>()
+                : await scopeResolver.GetAccessibleBranchIdsAsync(tenant, distinctBranches, "branches.scope-override", ct);
+        }
+
+        return await sessions.ListAsync(tenant, scope, staffId, filter, allowedBranches, ct);
     }
 
     public async Task<Result<AttendanceRegister>> GetAsync(Guid sessionId, CancellationToken ct)
@@ -66,7 +77,7 @@ public sealed class SessionAttendanceService(
         var tenant = session.TenantId!.Value;
         var actor = user.Id!.Value;
 
-        if (request.IdempotencyKey == Guid.Empty || !IsValidVersion(request.ExpectedSessionVersion)
+        if (!IsValidVersion(request.ExpectedSessionVersion)
             || request.Entries is not { Count: >= 1 and <= MaxBulkSize })
             return Invalid("bulkRequest");
 
@@ -81,16 +92,11 @@ public sealed class SessionAttendanceService(
                 return Invalid("duplicateAthlete");
         }
 
-        // v1 intent includes the viewed session revision. Entry order and whitespace are immaterial.
-        var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
-            new { SchemaVersion = 1, request.ExpectedSessionVersion, Marks = marks })));
-        var prior = await attendance.FindReceiptAsync(tenant, sessionId, actor, request.IdempotencyKey, ct);
-        if (prior is not null) return Replay(prior, fingerprint);
         if (!IsWritable(session)) return Conflict("sessionClosed");
         if (!VersionMatches(session, request.ExpectedSessionVersion)) return Conflict("conflict");
 
         if (!await attendance.CanRecordAllAsync(session, marks.Keys.ToArray(), ct))
-            return await RetryOrConflictAsync(sessionId, tenant, actor, request.IdempotencyKey, fingerprint, "rosterConflict", ct);
+            return Conflict("rosterConflict");
 
         var now = RecordedTime();
         var entries = new List<SessionAttendance>(marks.Count);
@@ -105,25 +111,9 @@ public sealed class SessionAttendanceService(
         }
 
         var response = new BulkAttendanceResponse(entries.Select(entry => entry.ToDto()).ToArray());
-        var receipt = new AttendanceBulkReceipt
-        {
-            Id = Guid.NewGuid(), TenantId = tenant, SessionId = sessionId, ActorId = actor,
-            IdempotencyKey = request.IdempotencyKey, Fingerprint = fingerprint,
-            ResponseJson = JsonSerializer.Serialize(response)
-        };
-        if (await attendance.SaveBulkAsync(session, entries, receipt, ct)) return response;
+        if (await attendance.SaveBulkAsync(session, entries, ct)) return response;
 
-        // A parallel submission may have committed this exact receipt before our transaction lost.
-        return await RetryOrConflictAsync(sessionId, tenant, actor, request.IdempotencyKey, fingerprint, "conflict", ct);
-    }
-
-    private async Task<Result<BulkAttendanceResponse>> RetryOrConflictAsync(
-        Guid sessionId, Guid tenant, Guid actor, Guid key, string fingerprint, string conflict, CancellationToken ct)
-    {
-        var current = await AuthorizeAsync(sessionId, AttendanceAccessPolicy.Record, false, ct);
-        if (current.IsFailure) return current.Error;
-        var receipt = await attendance.FindReceiptAsync(tenant, sessionId, actor, key, ct);
-        return receipt is null ? Conflict(conflict) : Replay(receipt, fingerprint);
+        return Conflict("conflict");
     }
 
     public async Task<Result<AttendanceRecord>> CorrectAsync(
@@ -185,6 +175,14 @@ public sealed class SessionAttendanceService(
         var assigned = staffId.HasValue && coaches.Any(c => c.StaffMemberId == staffId);
         if (!CanAccess(session, AttendanceAccessPolicy.View, assigned) || !CanAccess(session, permission, assigned))
             return Missing();
+        var viewScope = AttendanceAccessPolicy.GetScope(user, AttendanceAccessPolicy.View);
+        var actionScope = AttendanceAccessPolicy.GetScope(user, permission);
+        if (!user.IsSystemProtectedAdmin
+            && !(assigned && viewScope.AssignmentGrantsBranch && actionScope.AssignmentGrantsBranch)
+            && !await scopeResolver.CanAccessBranchAsync(tenant, session.BranchId, "branches.scope-override", ct))
+        {
+            return Missing();
+        }
         return new AuthorizedSession(session, coaches, assigned);
     }
 
@@ -222,11 +220,6 @@ public sealed class SessionAttendanceService(
             return Invalid("reason");
         return new Mark(code, normalized);
     }
-
-    private Result<BulkAttendanceResponse> Replay(AttendanceBulkReceipt receipt, string fingerprint) =>
-        receipt.Fingerprint == fingerprint
-            ? JsonSerializer.Deserialize<BulkAttendanceResponse>(receipt.ResponseJson)!
-            : Conflict("idempotencyConflict");
 
     private DateTime RecordedTime()
     {

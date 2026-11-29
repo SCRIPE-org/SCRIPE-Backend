@@ -14,6 +14,7 @@ public sealed class AttendanceAccessTests
     {
         var branch = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(Guid.NewGuid());
         user.HasPermission(permission).Returns(true);
         user.PermissionScopes.Returns(new Dictionary<string, string> { [permission] = "own_tenant" });
 
@@ -23,12 +24,13 @@ public sealed class AttendanceAccessTests
     }
 
     [Fact]
-    public void Supervisory_grant_preserves_the_branch_claim()
+    public void Supervisory_grant_allows_unassigned_sessions_while_non_supervisory_remains_restricted()
     {
         var branch = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(Guid.NewGuid());
+        user.HasPermission(AttendanceAccessPolicy.View).Returns(true);
         user.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
-        user.GetClaim("branch_id").Returns(branch.ToString());
         user.PermissionScopes.Returns(new Dictionary<string, string>
         {
             [AttendanceAccessPolicy.View] = "own_tenant",
@@ -37,7 +39,11 @@ public sealed class AttendanceAccessTests
 
         var scope = AttendanceAccessPolicy.GetScope(user, AttendanceAccessPolicy.View);
         Assert.True(scope.Allows(branch, false));
-        Assert.False(scope.Allows(Guid.NewGuid(), true));
+
+        user.HasPermission(SessionAccessPolicy.ViewAll).Returns(false);
+        var restrictedScope = AttendanceAccessPolicy.GetScope(user, AttendanceAccessPolicy.View);
+        Assert.False(restrictedScope.Allows(branch, false));
+        Assert.True(restrictedScope.Allows(branch, true));
     }
 
     [Fact]
@@ -45,6 +51,8 @@ public sealed class AttendanceAccessTests
     {
         var branch = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(Guid.NewGuid());
+        user.HasPermission(AttendanceAccessPolicy.Override).Returns(true);
         user.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
         user.PermissionScopes.Returns(new Dictionary<string, string>
         {

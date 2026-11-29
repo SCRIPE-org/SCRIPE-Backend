@@ -12,7 +12,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
         {
             migrationBuilder.AddColumn<int>(
                 name: "PROCESSED_ROWS",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 table: "data_transfer_jobs",
                 type: "NUMBER(10)",
                 nullable: false,
@@ -25,7 +25,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
         {
             migrationBuilder.DropColumn(
                 name: "PROCESSED_ROWS",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 table: "data_transfer_jobs"
             );
         }

@@ -1,9 +1,15 @@
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using Academy.Application.Security;
+using Academy.Domain.Entities;
+using Academy.Domain.Enums;
+using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Providers;
+using Academy.Infrastructure.Security;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
+using Core.Infrastructure.Database;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
 namespace Academy.Application.Tests.Security;
@@ -166,7 +172,7 @@ public class AcademySecurityMatrixTests
     }
 
     [Fact]
-    public void Persona_TenantAdmin_HasCompleteAcademyDelegation_DeniedCrossTenantAccess()
+    public async Task Persona_TenantAdmin_HasCompleteAcademyDelegation_DeniedCrossTenantAccess()
     {
         var tenantId = Guid.NewGuid();
         var foreignTenantId = Guid.NewGuid();
@@ -177,136 +183,184 @@ public class AcademySecurityMatrixTests
         admin.HasPermission("academy-programs.create").Should().BeTrue();
         admin.HasPermission("academy-safeguarding.view").Should().BeTrue();
 
-        // Cross-tenant access is strictly denied
-        MultiBranchScopeEvaluator.CanAccessBranch(admin, foreignTenantId, Guid.NewGuid())
-            .Should().BeFalse("Tenant Admin cannot access a foreign tenant's branch");
+        // Cross-tenant access is strictly denied fail-closed by scope guard
+        await using var db = CreateInMemoryDb(admin);
+        var staffReader = Substitute.For<IStaffReader>();
+        var guard = new AcademyAssignmentScopeGuard(db, admin, staffReader);
+        (await guard.GetCurrentStaffMemberIdAsync(foreignTenantId)).Should().BeNull(
+            "Tenant Admin cannot resolve staff identity across a foreign tenant boundary");
+    }
+
+    private static PostgreSqlAcademyDbContext CreateInMemoryDb(ICurrentUser? currentUser = null)
+    {
+        var options = new DbContextOptionsBuilder<PostgreSqlAcademyDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .Options;
+        return new PostgreSqlAcademyDbContext(options, new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" }, currentUser);
+    }
+
+    private static ICurrentUser CreateStaffPersonaUser(string roleCode, Guid tenantId, Guid userId)
+    {
+        var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(userId);
+        user.TenantId.Returns(tenantId);
+        user.CanAccessTenant(tenantId).Returns(true);
+        user.CanAccessTenant(Arg.Is<Guid>(g => g != tenantId)).Returns(false);
+        user.IsSystemProtectedAdmin.Returns(false);
+        user.Roles.Returns(new List<string> { roleCode });
+        user.RestrictedFields.Returns(new Dictionary<string, List<string>>());
+        user.PermissionScopes.Returns(new Dictionary<string, string>());
+
+        if (AcademyRoleTemplateCatalog.RolePermissions.TryGetValue(roleCode, out var permissions))
+        {
+            user.HasPermission(Arg.Any<string>()).Returns(callInfo => permissions.Contains(callInfo.Arg<string>()));
+        }
+        else
+        {
+            user.HasPermission(Arg.Any<string>()).Returns(false);
+        }
+
+        return user;
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
-    // 2. MultiBranchScopeEvaluator Verification
+    // 2. AcademyAssignmentScopeGuard & Cross-Tenant Fail-Closed Verification
     // ─────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void MultiBranchScopeEvaluator_AllowsOnlyHomeOrGrantedBranches()
-    {
-        var tenantId = Guid.NewGuid();
-        var homeBranchId = Guid.NewGuid();
-        var grantedBranchId = Guid.NewGuid();
-        var unassignedBranchId = Guid.NewGuid();
-        var explicitGrants = new[] { grantedBranchId };
-
-        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
-
-        // Home branch: allowed when user has operational branch permissions (Coach has academy-sessions.view)
-        MultiBranchScopeEvaluator.CanAccessBranch(coach, tenantId, homeBranchId, homeBranchId, explicitGrants)
-            .Should().BeTrue("Coach can access their canonical home employment branch in HRMS");
-
-        // Explicitly granted branch: allowed
-        MultiBranchScopeEvaluator.CanAccessBranch(coach, tenantId, grantedBranchId, homeBranchId, explicitGrants)
-            .Should().BeTrue("Coach can access explicitly granted operational branch");
-
-        // Unassigned branch: rejected fail-closed
-        MultiBranchScopeEvaluator.CanAccessBranch(coach, tenantId, unassignedBranchId, homeBranchId, explicitGrants)
-            .Should().BeFalse("Coach cannot access branches without explicit grant or matching home branch");
-    }
-
-    [Fact]
-    public void MultiBranchScopeEvaluator_StaffHomeBranchWithoutAcademyPermissions_IsDenied()
-    {
-        var tenantId = Guid.NewGuid();
-        var homeBranchId = Guid.NewGuid();
-
-        // User without operational branch permissions (e.g. standard finance operator)
-        var finance = CreatePersonaUser(AcademyRoleTemplateCatalog.FinanceOperator, tenantId);
-
-        MultiBranchScopeEvaluator.CanAccessBranch(finance, tenantId, homeBranchId, homeBranchId, null)
-            .Should().BeFalse("Home employment branch alone does NOT grant operational delivery branch access without permissions");
-    }
-
-    [Fact]
-    public void MultiBranchScopeEvaluator_CrossTenantAccess_StrictlyRejectedFailClosed()
+    public async Task AssignmentScopeGuard_CrossTenantAccess_StrictlyRejectedFailClosed()
     {
         var userTenantId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
-        var branchId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var director = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, userTenantId, userId);
 
-        var director = CreatePersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, userTenantId);
+        await using var db = CreateInMemoryDb(director);
+        var staffReader = Substitute.For<IStaffReader>();
+        staffReader.GetActiveStaffIdForUserAsync(Arg.Any<Guid>(), userId, Arg.Any<CancellationToken>())
+            .Returns(Guid.NewGuid());
+        var guard = new AcademyAssignmentScopeGuard(db, director, staffReader);
 
-        MultiBranchScopeEvaluator.CanAccessBranch(director, targetTenantId, branchId, branchId, new[] { branchId })
-            .Should().BeFalse("Cross-tenant access must be rejected fail-closed regardless of branch ID matching");
+        (await guard.GetCurrentStaffMemberIdAsync(targetTenantId)).Should().BeNull(
+            "Cross-tenant staff lookups must be rejected fail-closed");
+        (await guard.IsAssignedCoachForGroupAsync(targetTenantId, Guid.NewGuid())).Should().BeFalse(
+            "Cross-tenant group assignment checks must be rejected fail-closed");
     }
 
     [Fact]
-    public void MultiBranchScopeEvaluator_CoachAccessingUnassignedGroup_IsRejectedFailClosed()
+    public async Task AssignmentScopeGuard_CoachAccessingUnassignedGroup_IsRejectedFailClosed()
     {
         var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
         var assignedGroupId = Guid.NewGuid();
         var unassignedGroupId = Guid.NewGuid();
 
-        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
+        var coach = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId, userId);
 
-        // Assigned group -> allowed
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(coach, tenantId, assignedGroupId, new[] { assignedGroupId })
-            .Should().BeTrue("Coach can access assigned training group");
+        await using var db = CreateInMemoryDb(coach);
+        db.GroupCoaches.Add(new TrainingGroupCoach
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            GroupId = assignedGroupId,
+            StaffMemberId = staffId,
+            IsActive = true
+        });
+        await db.SaveChangesAsync();
 
-        // Unassigned group -> denied fail-closed
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(coach, tenantId, unassignedGroupId, new[] { assignedGroupId })
+        var staffReader = Substitute.For<IStaffReader>();
+        staffReader.GetActiveStaffIdForUserAsync(tenantId, userId, Arg.Any<CancellationToken>()).Returns(staffId);
+        var guard = new AcademyAssignmentScopeGuard(db, coach, staffReader);
+
+        (await guard.IsAssignedCoachForGroupAsync(tenantId, assignedGroupId))
+            .Should().BeTrue("Coach can access explicitly assigned training group");
+        (await guard.IsAssignedCoachForGroupAsync(tenantId, unassignedGroupId))
             .Should().BeFalse("Coach cannot access unassigned training group");
     }
 
     [Fact]
-    public void MultiBranchScopeEvaluator_SupervisorBypassesGroupAssignmentViaPBAC()
+    public void AssignmentScopeGuard_SupervisorWithViewAllPermission_IsNotAssignmentRestricted()
     {
         var tenantId = Guid.NewGuid();
-        var unassignedGroupId = Guid.NewGuid();
+        var headCoach = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.HeadCoach, tenantId, Guid.NewGuid());
+        headCoach.PermissionScopes.Returns(new Dictionary<string, string>
+        {
+            [SessionAccessPolicy.View] = "all_branches",
+            [SessionAccessPolicy.ViewAll] = "all_branches"
+        });
 
-        var headCoach = CreatePersonaUser(AcademyRoleTemplateCatalog.HeadCoach, tenantId);
+        using var db = CreateInMemoryDb(headCoach);
+        var guard = new AcademyAssignmentScopeGuard(db, headCoach, Substitute.For<IStaffReader>());
 
-        // Head Coach holds academy-trials.review -> recognized as supervisor server-side
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(headCoach, tenantId, unassignedGroupId, null)
-            .Should().BeTrue("Head Coach / Supervisor bypasses group assignment via server-side PBAC");
+        guard.IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
+            .Should().BeFalse("Head Coach with academy-sessions.view-all bypasses assignment restriction");
+
+        var coach = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId, Guid.NewGuid());
+        var coachGuard = new AcademyAssignmentScopeGuard(db, coach, Substitute.For<IStaffReader>());
+        coachGuard.IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
+            .Should().BeTrue("Standard Coach remains restricted to assigned sessions and groups");
     }
 
     [Fact]
-    public void MultiBranchScopeEvaluator_CoachAccessingUnassignedAthlete_IsRejectedFailClosed()
+    public async Task AssignmentScopeGuard_CoachAccessingUnassignedAthlete_IsRejectedFailClosed()
     {
         var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var staffId = Guid.NewGuid();
+        var assignedGroupId = Guid.NewGuid();
         var enrolledAthleteId = Guid.NewGuid();
         var otherGroupAthleteId = Guid.NewGuid();
 
-        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
+        var coach = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId, userId);
 
-        // Athlete in coach's group roster -> allowed
-        MultiBranchScopeEvaluator.CanCoachAccessAthlete(coach, tenantId, enrolledAthleteId, new[] { enrolledAthleteId })
+        await using var db = CreateInMemoryDb(coach);
+        db.GroupCoaches.Add(new TrainingGroupCoach
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            GroupId = assignedGroupId,
+            StaffMemberId = staffId,
+            IsActive = true
+        });
+        db.GroupMemberships.Add(new GroupMembership
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            GroupId = assignedGroupId,
+            AthleteId = enrolledAthleteId,
+            EnrollmentId = Guid.NewGuid(),
+            Status = GroupMembershipStatus.Active
+        });
+        await db.SaveChangesAsync();
+
+        var staffReader = Substitute.For<IStaffReader>();
+        staffReader.GetActiveStaffIdForUserAsync(tenantId, userId, Arg.Any<CancellationToken>()).Returns(staffId);
+        var guard = new AcademyAssignmentScopeGuard(db, coach, staffReader);
+
+        (await guard.IsAssignedCoachForAthleteAsync(tenantId, enrolledAthleteId))
             .Should().BeTrue("Coach can access athlete in assigned roster");
-
-        // Athlete in different group -> denied fail-closed
-        MultiBranchScopeEvaluator.CanCoachAccessAthlete(coach, tenantId, otherGroupAthleteId, new[] { enrolledAthleteId })
+        (await guard.IsAssignedCoachForAthleteAsync(tenantId, otherGroupAthleteId))
             .Should().BeFalse("Coach cannot access athlete from unassigned group");
     }
 
     [Fact]
-    public void MultiBranchScopeEvaluator_EmptyGuidIdentifiers_StrictlyFailClosed()
+    public async Task AssignmentScopeGuard_EmptyGuidIdentifiers_StrictlyFailClosed()
     {
         var tenantId = Guid.NewGuid();
-        var branchId = Guid.NewGuid();
-        var coach = CreatePersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId);
+        var userId = Guid.NewGuid();
+        var coach = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId, userId);
 
-        // Empty branch
-        MultiBranchScopeEvaluator.CanAccessBranch(coach, tenantId, Guid.Empty, branchId)
-            .Should().BeFalse("Empty target branch must fail closed");
+        await using var db = CreateInMemoryDb(coach);
+        var staffReader = Substitute.For<IStaffReader>();
+        var guard = new AcademyAssignmentScopeGuard(db, coach, staffReader);
 
-        // Empty tenant
-        MultiBranchScopeEvaluator.CanAccessBranch(coach, Guid.Empty, branchId, branchId)
-            .Should().BeFalse("Empty target tenant must fail closed");
-
-        // Empty group
-        MultiBranchScopeEvaluator.CanCoachAccessGroup(coach, tenantId, Guid.Empty, new[] { Guid.Empty })
+        (await guard.IsAssignedCoachForGroupAsync(tenantId, Guid.Empty))
             .Should().BeFalse("Empty target group must fail closed");
-
-        // Empty athlete
-        MultiBranchScopeEvaluator.CanCoachAccessAthlete(coach, tenantId, Guid.Empty, new[] { Guid.Empty })
+        (await guard.IsAssignedCoachForAthleteAsync(tenantId, Guid.Empty))
             .Should().BeFalse("Empty target athlete must fail closed");
+        (await guard.GetCurrentStaffMemberIdAsync(Guid.Empty))
+            .Should().BeNull("Empty target tenant must fail closed");
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -455,7 +509,7 @@ public class AcademySecurityMatrixTests
         var complianceUser = Substitute.For<ICurrentUser>();
         complianceUser.TenantId.Returns(tenantId);
         complianceUser.CanAccessTenant(tenantId).Returns(true);
-        complianceUser.HasPermission("compliance.dsr.view").Returns(true);
+        complianceUser.HasPermission("compliance_dsr.view").Returns(true);
         complianceUser.RestrictedFields.Returns(new Dictionary<string, List<string>>());
 
         var view = YouthSafeguardingPolicy.SanitizeForUser(athlete, complianceUser, tenantId);
@@ -495,7 +549,7 @@ public class AcademySecurityMatrixTests
     }
 
     [Fact]
-    public void YouthSafeguardingPolicy_SystemProtectedAdmin_RequiresAuditedOverride()
+    public async Task YouthSafeguardingPolicy_SystemProtectedAdmin_RequiresAuditedOverride()
     {
         var tenantId = Guid.NewGuid();
         var athlete = new YouthAthleteRecord(
@@ -520,14 +574,23 @@ public class AcademySecurityMatrixTests
         // Without audited platform override, standard minimization applies
         var routineView = YouthSafeguardingPolicy.SanitizeForUser(
             athlete, platformAdmin, tenantId, hasAuditedPlatformOverride: false);
-
         routineView.NationalId.Should().BeNull("Platform admin without audited override does not receive minor National ID");
 
-        // With explicit audited platform override contract
-        var auditedView = YouthSafeguardingPolicy.SanitizeForUser(
+        // Synchronous path without audit service fails closed even when override flag is set
+        var syncOverrideAttempt = YouthSafeguardingPolicy.SanitizeForUser(
             athlete, platformAdmin, tenantId, hasAuditedPlatformOverride: true);
+        syncOverrideAttempt.NationalId.Should().BeNull("Platform override without immutable audit log must fail closed");
+
+        // Async pathway with durable audit log succeeds
+        var auditService = Substitute.For<IAuditService>();
+        var auditedView = await YouthSafeguardingPolicy.SanitizeForUserAsync(
+            athlete, platformAdmin, tenantId, auditService, hasAuditedPlatformOverride: true);
 
         auditedView.NationalId.Should().Be("31408201234567");
+        await auditService.Received(1).LogSecurityEventAsync(
+            "ACADEMY_SAFEGUARDING_PLATFORM_OVERRIDE",
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

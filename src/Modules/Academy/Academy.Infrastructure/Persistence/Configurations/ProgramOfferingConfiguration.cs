@@ -8,7 +8,7 @@ public sealed class ProgramOfferingConfiguration : IEntityTypeConfiguration<Prog
 {
     public void Configure(EntityTypeBuilder<ProgramOffering> builder)
     {
-        builder.ToTable("Offerings", "academy");
+        builder.ToTable("Offerings");
         builder.HasKey(e => e.Id);
         builder.Property(e => e.NameEn).IsRequired().HasMaxLength(150);
         builder.Property(e => e.NameAr).IsRequired().HasMaxLength(150);

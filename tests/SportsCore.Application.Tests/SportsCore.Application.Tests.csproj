@@ -17,6 +17,7 @@
     <PackageReference Include="AstraFlow.Assertions" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="AstraFlow.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
 
   <ItemGroup>

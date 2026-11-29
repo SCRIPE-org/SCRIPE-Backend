@@ -4,9 +4,9 @@ using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Microsoft.Extensions.Localization;
-using Academy.Application.Contracts;
 
 namespace Academy.Application.Services;
 
@@ -19,9 +19,10 @@ public sealed partial class TrainingSessionService(
     IAcademyRepository<ExternalLocation> locations,
     IBranchOperationsReader branches,
     IStaffReader staff,
-    IAcademySportsContract sports,
+    ISportsCoreContract sports,
     IStringLocalizer<TrainingSessionService> messages,
-    ISessionLifecycleNotificationService? notifications = null)
+    ISessionLifecycleNotificationService notifications,
+    IOperationalScopeAccessResolver scopeResolver)
 {
     private const int MaxCoaches = 12;
 
@@ -33,8 +34,17 @@ public sealed partial class TrainingSessionService(
             return Invalid("filter");
 
         var scope = SessionAccessPolicy.GetScope(user, SessionAccessPolicy.View);
-        var actorStaffId = scope.AssignmentOnly ? await ActorStaffIdAsync(tenant, ct) : null;
-        return await store.ListAsync(tenant, scope, actorStaffId, filter, ct);
+        var actorStaffId = (scope.AssignmentOnly || scope.AssignmentGrantsBranch) ? await ActorStaffIdAsync(tenant, ct) : null;
+        IReadOnlyCollection<Guid>? allowedBranches = null;
+        if (!user.IsSystemProtectedAdmin)
+        {
+            var distinctBranches = await store.ListDistinctBranchIdsAsync(tenant, ct);
+            allowedBranches = distinctBranches.Count == 0
+                ? Array.Empty<Guid>()
+                : await scopeResolver.GetAccessibleBranchIdsAsync(tenant, distinctBranches, "branches.scope-override", ct);
+        }
+
+        return await store.ListAsync(tenant, scope, actorStaffId, filter, allowedBranches, ct);
     }
 
     public async Task<Result<TrainingSessionDto>> GetAsync(Guid id, CancellationToken ct)
@@ -50,13 +60,12 @@ public sealed partial class TrainingSessionService(
         if (user.TenantId is not { } tenant || !user.HasPermission(SessionAccessPolicy.View)
             || !(user.HasPermission(SessionAccessPolicy.Create) || user.HasPermission(SessionAccessPolicy.Update)))
             return Denied();
-
         var target = await ResolveGroupAsync(tenant, groupId, ct);
         if (target.IsFailure) return target.Error;
 
         var branchId = target.Value.Offering.BranchId;
-        if (!SessionAccessPolicy.CanAccess(user, tenant, branchId, SessionAccessPolicy.Create, false)
-            && !SessionAccessPolicy.CanAccess(user, tenant, branchId, SessionAccessPolicy.Update, false))
+        if (!user.IsSystemProtectedAdmin
+            && !await scopeResolver.CanAccessBranchAsync(tenant, branchId, "branches.scope-override", ct))
             return Missing();
 
         var branch = await branches.GetActiveByIdAsync(tenant, branchId, ct);
@@ -128,7 +137,7 @@ public sealed partial class TrainingSessionService(
         if (!await store.SaveTransitionAsync(session, ct))
             return Conflict();
 
-        if (target == TrainingSessionStatus.Completed && notifications is not null)
+        if (target == TrainingSessionStatus.Completed)
         {
             await notifications.NotifySessionCompletedAsync(session.TenantId!.Value, session.Id, ct);
         }
@@ -146,14 +155,14 @@ public sealed partial class TrainingSessionService(
         if (session is null) return Missing();
 
         var scope = SessionAccessPolicy.GetScope(user, permission);
-        if (!scope.Allows(session.BranchId, true)) return Missing();
         var coaches = await store.CoachesAsync(tenant, id, ct);
-        if (scope.AssignmentOnly)
-        {
-            var staffId = await ActorStaffIdAsync(tenant, ct);
-            if (!staffId.HasValue || !coaches.Any(c => c.StaffMemberId == staffId))
-                return Missing();
-        }
+        var staffId = (scope.AssignmentOnly || scope.AssignmentGrantsBranch) ? await ActorStaffIdAsync(tenant, ct) : null;
+        var assigned = staffId.HasValue && coaches.Any(c => c.StaffMemberId == staffId);
+        if (scope.AssignmentOnly && !assigned)
+            return Missing();
+        if (!user.IsSystemProtectedAdmin && !(scope.AssignmentGrantsBranch && assigned)
+            && !await scopeResolver.CanAccessBranchAsync(tenant, session.BranchId, "branches.scope-override", ct))
+            return Missing();
 
         return (session, coaches);
     }
@@ -178,7 +187,9 @@ public sealed partial class TrainingSessionService(
         if (groupResult.IsFailure) return groupResult.Error;
         var (group, offering) = groupResult.Value;
 
-        if (!SessionAccessPolicy.CanAccess(user, tenant, offering.BranchId, permission, assigned))
+        var scope = SessionAccessPolicy.GetScope(user, permission);
+        if (!user.IsSystemProtectedAdmin && !(scope.AssignmentGrantsBranch && assigned)
+            && !await scopeResolver.CanAccessBranchAsync(tenant, offering.BranchId, "branches.scope-override", ct))
             return Missing();
         if (group.Status != TrainingGroupStatus.Active || !group.IsActive || !offering.IsActive
             || offering.Status is not (OfferingStatus.OpenForEnrollment or OfferingStatus.InProgress))
@@ -257,8 +268,8 @@ public sealed partial class TrainingSessionService(
             var staffResult = await staff.GetByIdAsync(tenant, id, ct);
             if (staffResult.IsFailure || staffResult.Value.TenantId != tenant || !staffResult.Value.IsActive)
                 return Missing();
-            var profiles = await sports.GetCoachProfilesAsync(id, tenant, ct);
-            if (!profiles.Any(p => p.TenantId == tenant && p.StaffMemberId == id
+            var profilesResult = await sports.GetCoachProfilesAsync(id, tenant, ct);
+            if (profilesResult.IsFailure || !profilesResult.Value.Any(p => p.TenantId == tenant && p.StaffMemberId == id
                 && p.SportId == program.SportId && p.IsActive
                 && (!program.DisciplineId.HasValue || !p.DisciplineId.HasValue || p.DisciplineId == program.DisciplineId)
                 && (!p.LicenseExpiryDate.HasValue || p.LicenseExpiryDate.Value >= localEnd)))

@@ -65,17 +65,9 @@ public sealed class SessionAttendanceStore(AcademyDbContext db) : ISessionAttend
             JsonSerializer.Deserialize<AttendanceRecord>(row.AfterJson)!)).ToArray();
     }
 
-    public Task<AttendanceBulkReceipt?> FindReceiptAsync(
-        Guid tenant, Guid sessionId, Guid actor, Guid key, CancellationToken ct) =>
-        db.Set<AttendanceBulkReceipt>().AsNoTracking().SingleOrDefaultAsync(receipt =>
-            receipt.TenantId == tenant && receipt.SessionId == sessionId
-            && receipt.ActorId == actor && receipt.IdempotencyKey == key, ct);
-
-    public Task<bool> SaveBulkAsync(TrainingSession session, IReadOnlyList<SessionAttendance> entries,
-        AttendanceBulkReceipt receipt, CancellationToken ct)
+    public Task<bool> SaveBulkAsync(TrainingSession session, IReadOnlyList<SessionAttendance> entries, CancellationToken ct)
     {
         db.Set<SessionAttendance>().AddRange(entries);
-        db.Set<AttendanceBulkReceipt>().Add(receipt);
         return SaveAsync(session, ct);
     }
 
@@ -117,7 +109,7 @@ public sealed class SessionAttendanceStore(AcademyDbContext db) : ISessionAttend
             return false;
         }
         catch (DbUpdateException error) when (
-            error.Entries.Any(entry => entry.Entity is SessionAttendance or AttendanceBulkReceipt)
+            error.Entries.Any(entry => entry.Entity is SessionAttendance)
             && TrainingSessionStore.IsUniqueViolation(error.InnerException))
         {
             db.ChangeTracker.Clear();

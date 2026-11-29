@@ -46,6 +46,7 @@ public sealed class AcademyEnrollment : AuditableEntity<Guid>, ITenantAwareEntit
     /// <summary>
     /// Operational enrollment notes.
     /// </summary>
+    [AuditRedacted]
     public new string? Notes { get; set; }
 
     /// <summary>

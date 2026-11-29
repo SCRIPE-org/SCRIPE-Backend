@@ -1,8 +1,8 @@
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
-using Academy.Application.Contracts;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Domain.Entities;
@@ -22,7 +22,7 @@ public class TrainingGroupTests
     private readonly IAcademyRepository<TrainingGroupCoach> _coachRepository = Substitute.For<IAcademyRepository<TrainingGroupCoach>>();
     private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
-    private readonly IAcademySportsContract _sportsCoreContract = Substitute.For<IAcademySportsContract>();
+    private readonly ISportsCoreContract _sportsCoreContract = AcademyTestDoubles.DefaultSportsContract();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
@@ -65,7 +65,8 @@ public class TrainingGroupTests
     {
         // Arrange
         var handler = new CreateTrainingGroupCommandHandler(
-            _groupRepository, _offeringRepository, _unitOfWork, _currentUser);
+            _groupRepository, _offeringRepository, _unitOfWork, _currentUser,
+            Substitute.For<IBranchOperationsReader>(), AcademyTestDoubles.EnabledFeatures(), AcademyTestDoubles.AllowAllBranches());
 
         var command = new CreateTrainingGroupCommand(
             _offeringId,
@@ -138,7 +139,9 @@ public class TrainingGroupTests
 
         var handler = new AssignAthleteToGroupCommandHandler(
             _groupRepository, _enrollmentRepository, _athleteRepository,
-            _membershipRepository, _offeringRepository, _unitOfWork, _currentUser);
+            _membershipRepository, _offeringRepository, _unitOfWork, _currentUser,
+            _programRepository, Substitute.For<IAcademyRepository<AcademySeason>>(), Substitute.For<IAuditService>(),
+            AcademyTestDoubles.AllowAllBranches());
 
         var command = new AssignAthleteToGroupCommand(groupId, enrollmentId);
 
@@ -176,7 +179,9 @@ public class TrainingGroupTests
 
         var handler = new AssignAthleteToGroupCommandHandler(
             _groupRepository, _enrollmentRepository, _athleteRepository,
-            _membershipRepository, _offeringRepository, _unitOfWork, _currentUser);
+            _membershipRepository, _offeringRepository, _unitOfWork, _currentUser,
+            _programRepository, Substitute.For<IAcademyRepository<AcademySeason>>(), Substitute.For<IAuditService>(),
+            AcademyTestDoubles.AllowAllBranches());
 
         var command = new AssignAthleteToGroupCommand(groupId, enrollmentId);
 
@@ -240,10 +245,14 @@ public class TrainingGroupTests
         };
         _membershipRepository.GetAllAsync(Arg.Any<CancellationToken>())
             .Returns(new List<GroupMembership> { existingMembership });
+        _membershipRepository.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<GroupMembership> { existingMembership });
 
         var handler = new AssignAthleteToGroupCommandHandler(
             _groupRepository, _enrollmentRepository, _athleteRepository,
-            _membershipRepository, _offeringRepository, _unitOfWork, _currentUser);
+            _membershipRepository, _offeringRepository, _unitOfWork, _currentUser,
+            _programRepository, Substitute.For<IAcademyRepository<AcademySeason>>(), Substitute.For<IAuditService>(),
+            AcademyTestDoubles.AllowAllBranches());
 
         var command = new AssignAthleteToGroupCommand(groupId, enrollmentId);
 
@@ -314,7 +323,9 @@ public class TrainingGroupTests
 
         var handler = new TransferAthleteGroupCommandHandler(
             _groupRepository, _membershipRepository, _athleteRepository,
-            _offeringRepository, _unitOfWork, _currentUser);
+            _offeringRepository, _unitOfWork, _currentUser,
+            _programRepository, Substitute.For<IAcademyRepository<AcademySeason>>(), Substitute.For<IAuditService>(),
+            AcademyTestDoubles.AllowAllBranches());
 
         var command = new TransferAthleteGroupCommand(
             membershipId,
@@ -380,7 +391,9 @@ public class TrainingGroupTests
 
         var handler = new TransferAthleteGroupCommandHandler(
             _groupRepository, _membershipRepository, _athleteRepository,
-            _offeringRepository, _unitOfWork, _currentUser);
+            _offeringRepository, _unitOfWork, _currentUser,
+            _programRepository, Substitute.For<IAcademyRepository<AcademySeason>>(), Substitute.For<IAuditService>(),
+            AcademyTestDoubles.AllowAllBranches());
 
         var command = new TransferAthleteGroupCommand(membershipId, targetGroupId, "Schedule conflict");
 
@@ -413,7 +426,7 @@ public class TrainingGroupTests
             .Returns(Result.Success(new StaffSummary(staffMemberId, _tenantId, "Coach Ziyad", "ziyad@scripe.com", true)));
 
         _sportsCoreContract.IsCoachQualifiedForSportAsync(_tenantId, staffMemberId, _sportId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(true);
+            .Returns(Task.FromResult(Result.Success(true)));
 
         _coachRepository.GetAllAsync(Arg.Any<CancellationToken>())
             .Returns(new List<TrainingGroupCoach>());
@@ -421,7 +434,7 @@ public class TrainingGroupTests
         var handler = new AssignGroupCoachCommandHandler(
             _groupRepository, _coachRepository, _offeringRepository,
             _programRepository, _staffReader, _sportsCoreContract,
-            _unitOfWork, _currentUser);
+            _unitOfWork, _currentUser, AcademyTestDoubles.AllowAllBranches());
 
         var command = new AssignGroupCoachCommand(groupId, staffMemberId, GroupCoachRole.HeadCoach);
 
@@ -458,12 +471,12 @@ public class TrainingGroupTests
 
         // Not qualified in SportsCore for this sport
         _sportsCoreContract.IsCoachQualifiedForSportAsync(_tenantId, staffMemberId, _sportId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(false);
+            .Returns(Task.FromResult(Result.Success(false)));
 
         var handler = new AssignGroupCoachCommandHandler(
             _groupRepository, _coachRepository, _offeringRepository,
             _programRepository, _staffReader, _sportsCoreContract,
-            _unitOfWork, _currentUser);
+            _unitOfWork, _currentUser, AcademyTestDoubles.AllowAllBranches());
 
         var command = new AssignGroupCoachCommand(groupId, staffMemberId, GroupCoachRole.AssistantCoach);
 
@@ -497,12 +510,12 @@ public class TrainingGroupTests
 
         // SportsCore returns false because license is expired
         _sportsCoreContract.IsCoachQualifiedForSportAsync(_tenantId, staffMemberId, _sportId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(false);
+            .Returns(Task.FromResult(Result.Success(false)));
 
         var handler = new AssignGroupCoachCommandHandler(
             _groupRepository, _coachRepository, _offeringRepository,
             _programRepository, _staffReader, _sportsCoreContract,
-            _unitOfWork, _currentUser);
+            _unitOfWork, _currentUser, AcademyTestDoubles.AllowAllBranches());
 
         var command = new AssignGroupCoachCommand(groupId, staffMemberId, GroupCoachRole.HeadCoach);
 
@@ -537,7 +550,7 @@ public class TrainingGroupTests
         var handler = new AssignGroupCoachCommandHandler(
             _groupRepository, _coachRepository, _offeringRepository,
             _programRepository, _staffReader, _sportsCoreContract,
-            _unitOfWork, _currentUser);
+            _unitOfWork, _currentUser, AcademyTestDoubles.AllowAllBranches());
 
         var command = new AssignGroupCoachCommand(groupId, staffMemberId, GroupCoachRole.HeadCoach);
 

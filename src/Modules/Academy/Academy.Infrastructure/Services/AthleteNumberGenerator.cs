@@ -1,65 +1,35 @@
-using Microsoft.EntityFrameworkCore;
 using Academy.Application.Abstractions;
-using Academy.Infrastructure.Persistence;
+using Core.Application.Abstractions;
+using Core.Domain.Enums;
 
 namespace Academy.Infrastructure.Services;
 
 /// <summary>
-/// Generates tenant-scoped, monotonic, concurrency-safe Academy Athlete Numbers (e.g. ATH-00001).
-/// Uses atomic database upsert-returning sequence on academy."AthleteNumberSequences".
+/// Generates tenant-scoped, monotonic, concurrency-safe Academy Athlete Numbers (e.g. ATH-00001)
+/// by delegating to Core's multi-provider <see cref="ISequenceGenerator"/>.
 /// </summary>
 public sealed class AthleteNumberGenerator : IAthleteNumberGenerator
 {
-    private readonly AcademyDbContext _context;
+    public const string SequenceKey = "academy-athlete";
+    public const string NumberPattern = "ATH-{00000}";
 
-    public AthleteNumberGenerator(AcademyDbContext context)
+    private readonly ISequenceGenerator _sequenceGenerator;
+
+    public AthleteNumberGenerator(ISequenceGenerator sequenceGenerator)
     {
-        _context = context;
+        _sequenceGenerator = sequenceGenerator ?? throw new ArgumentNullException(nameof(sequenceGenerator));
     }
 
-    public async Task<string> NextAthleteNumberAsync(Guid tenantId, CancellationToken ct = default)
+    public Task<string> NextAthleteNumberAsync(Guid tenantId, CancellationToken ct = default)
     {
-        var sql = @"
-            INSERT INTO academy.""AthleteNumberSequences"" (""TenantId"", ""LastNumber"")
-            VALUES ({0}, 1)
-            ON CONFLICT (""TenantId"")
-            DO UPDATE SET ""LastNumber"" = academy.""AthleteNumberSequences"".""LastNumber"" + 1
-            RETURNING ""LastNumber"";
-        ";
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("TenantId is required for athlete number generation.", nameof(tenantId));
 
-        try
-        {
-            var numbers = await _context.Database
-                .SqlQueryRaw<int>(sql, tenantId)
-                .ToListAsync(ct);
-
-            var next = numbers.FirstOrDefault();
-            if (next <= 0) next = 1;
-
-            return $"ATH-{next:D5}";
-        }
-        catch
-        {
-            // Fallback for providers that do not support ON CONFLICT
-            var seq = await _context.AthleteNumberSequences
-                .FirstOrDefaultAsync(s => s.TenantId == tenantId, ct);
-
-            if (seq == null)
-            {
-                seq = new Domain.Entities.AthleteNumberSequence
-                {
-                    TenantId = tenantId,
-                    LastNumber = 1
-                };
-                await _context.AthleteNumberSequences.AddAsync(seq, ct);
-            }
-            else
-            {
-                seq.LastNumber += 1;
-            }
-
-            await _context.SaveChangesAsync(ct);
-            return $"ATH-{seq.LastNumber:D5}";
-        }
+        return _sequenceGenerator.NextAsync(
+            tenantId,
+            SequenceKey,
+            NumberPattern,
+            SequenceResetPeriod.None,
+            ct);
     }
 }

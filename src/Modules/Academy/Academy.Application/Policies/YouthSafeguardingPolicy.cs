@@ -39,26 +39,76 @@ public static class YouthSafeguardingPolicy
         "NationalId",
         "MedicalNotes",
         "GuardianPhone",
-        "GuardianName"
+        "GuardianName",
+        "EmergencyContactName",
+        "EmergencyContactPhone"
     };
 
     /// <summary>
-    /// Authoritative server-side evaluation of whether a person is a minor (< 18 years old)
+    /// Authoritative server-side evaluation of whether a person is a minor (&lt; 18 years old)
     /// based on DateOfBirth relative to today (or optional reference date).
     /// </summary>
     public static bool IsMinorByDateOfBirth(DateOnly dateOfBirth, DateOnly? referenceDate = null)
     {
         var today = referenceDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        var age = today.Year - dateOfBirth.Year;
-        if (dateOfBirth > today.AddYears(-age))
+        return Core.Domain.Utilities.AgePolicy.IsMinor(dateOfBirth, today, 18);
+    }
+
+    /// <summary>
+    /// Determines whether the caller is authorized to inspect private guardian/emergency contact phone numbers.
+    /// </summary>
+    public static bool HasGuardianPhoneAuthority(YouthSafeguardingContext context) =>
+        context.User.HasPermission("compliance_dsr.view") ||
+        context.User.HasPermission("academy-safeguarding.view") ||
+        context.User.HasPermission("academy-enrollments.create") ||
+        context.User.HasPermission("academy-enrollments.update") ||
+        (context.IsAssignedCoachForSession &&
+         context.HasEmergencyCarePurpose &&
+         context.User.HasPermission("academy-attendance.record"));
+
+    /// <summary>
+    /// Sanitizes an athlete record according to the calling user's contextual server-side grants,
+    /// recording an immutable security audit event when a platform override pathway is exercised.
+    /// </summary>
+    public static async Task<SanitizedYouthAthleteView> SanitizeForUserAsync(
+        YouthAthleteRecord athlete,
+        ICurrentUser user,
+        Guid targetTenantId,
+        IAuditService? auditService,
+        bool isAssignedCoachForSession = false,
+        bool hasEmergencyCarePurpose = false,
+        bool hasAuditedPlatformOverride = false,
+        CancellationToken ct = default)
+    {
+        var context = new YouthSafeguardingContext(
+            User: user,
+            TargetTenantId: targetTenantId,
+            TargetAthleteId: athlete.AthleteId,
+            IsAssignedCoachForSession: isAssignedCoachForSession,
+            HasEmergencyCarePurpose: hasEmergencyCarePurpose,
+            HasAuditedPlatformOverride: hasAuditedPlatformOverride
+        );
+
+        var auditVerified = false;
+        if (auditService is not null
+            && context.TargetTenantId != Guid.Empty
+            && context.User.CanAccessTenant(context.TargetTenantId)
+            && context.HasAuditedPlatformOverride
+            && context.User.IsSystemProtectedAdmin)
         {
-            age--;
+            await auditService.LogSecurityEventAsync(
+                "ACADEMY_SAFEGUARDING_PLATFORM_OVERRIDE",
+                $"TenantId={context.TargetTenantId};AthleteId={context.TargetAthleteId};ActorId={context.User.Id}",
+                ct);
+            auditVerified = true;
         }
-        return age < 18;
+
+        return SanitizeWithContextInternal(athlete, context, overrideAuditVerified: auditVerified);
     }
 
     /// <summary>
     /// Sanitizes an athlete record according to the calling user's contextual server-side grants.
+    /// Platform overrides fail closed on this synchronous overload because no audit service is supplied.
     /// </summary>
     public static SanitizedYouthAthleteView SanitizeForUser(
         YouthAthleteRecord athlete,
@@ -74,35 +124,38 @@ public static class YouthSafeguardingPolicy
             TargetAthleteId: athlete.AthleteId,
             IsAssignedCoachForSession: isAssignedCoachForSession,
             HasEmergencyCarePurpose: hasEmergencyCarePurpose,
-            HasAuditedPlatformOverride: hasAuditedPlatformOverride
+            HasAuditedPlatformOverride: false
         );
 
-        return SanitizeWithContext(athlete, context);
+        return SanitizeWithContextInternal(athlete, context, overrideAuditVerified: false);
     }
 
     /// <summary>
     /// Sanitizes an athlete record with an explicit YouthSafeguardingContext.
+    /// Platform overrides fail closed unless executed through <see cref="SanitizeForUserAsync"/> with a durable audit log write.
     /// </summary>
     public static SanitizedYouthAthleteView SanitizeWithContext(
         YouthAthleteRecord athlete,
-        YouthSafeguardingContext context)
+        YouthSafeguardingContext context) =>
+        SanitizeWithContextInternal(athlete, context, overrideAuditVerified: false);
+
+    /// <summary>
+    /// Computes the set of athlete fields restricted for the specified safeguarding context.
+    /// </summary>
+    public static IReadOnlySet<string> GetRestrictedFieldsForContext(YouthSafeguardingContext context)
     {
-        // 0. Boundary fail-closed: unauthenticated, null tenant, or cross-tenant caller
-        if (context.TargetTenantId == Guid.Empty || !context.User.CanAccessTenant(context.TargetTenantId))
-        {
-            return ToRedactedView(athlete, redactAll: true);
-        }
-
-        // 1. Audited platform override pathway (strictly audited; not a routine admin flag)
-        if (context.HasAuditedPlatformOverride && context.User.IsSystemProtectedAdmin)
-        {
-            return ToUnredactedView(athlete);
-        }
-
-        // 2. Build restricted fields set based on purpose-specific grants
         var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // Inherit any explicit user-level Field-Level Security restrictions
+        if (context.TargetTenantId == Guid.Empty || !context.User.CanAccessTenant(context.TargetTenantId))
+        {
+            foreach (var field in SensitiveFields)
+            {
+                restricted.Add(field);
+            }
+
+            return restricted;
+        }
+
         if (context.User.RestrictedFields != null)
         {
             if (context.User.RestrictedFields.TryGetValue(ResourceName, out var athleteRestrictions) && athleteRestrictions != null)
@@ -122,62 +175,57 @@ public static class YouthSafeguardingPolicy
             }
         }
 
-        // 3. Purpose 1: Government National ID (highest sensitivity)
-        // Only compliance officers / explicit DSR / PII managers can view National ID.
-        // General Academy Admin, Director, Coaches, and Tenant Admins are DENIED National ID by default.
-        var canViewNationalId = context.User.HasPermission("compliance.dsr.view") ||
-                                context.User.HasPermission("party.people.manage-pii");
-
+        var canViewNationalId = context.User.HasPermission("compliance_dsr.view");
         if (!canViewNationalId)
         {
             restricted.Add("NationalId");
         }
 
-        // 4. Purpose 2: Medical Notes & Safeguarding Alerts (safety-critical)
-        // Exposed to:
-        // - Safeguarding / compliance officers ("compliance.dsr.view", "academy-safeguarding.view")
-        // - Assigned delivery coach during authorized training/session ("academy-attendance.record" or "academy-sessions.view" + IsAssignedCoachForSession)
-        var canViewMedicalNotes = context.User.HasPermission("compliance.dsr.view") ||
+        var canViewMedicalNotes = context.User.HasPermission("compliance_dsr.view") ||
                                   context.User.HasPermission("academy-safeguarding.view") ||
                                   (context.IsAssignedCoachForSession &&
                                    (context.User.HasPermission("academy-attendance.record") ||
                                     context.User.HasPermission("academy-sessions.view")));
-
         if (!canViewMedicalNotes)
         {
             restricted.Add("MedicalNotes");
         }
 
-        // 5. Purpose 3: Guardian Private Contact (Phone)
-        // Exposed to:
-        // - Safeguarding / compliance officers
-        // - Authorized enrollment intake managers ("academy-enrollments.create", "academy-enrollments.update")
-        // - Assigned coach in emergency care context
-        var canViewGuardianPhone = context.User.HasPermission("compliance.dsr.view") ||
-                                   context.User.HasPermission("academy-safeguarding.view") ||
-                                   context.User.HasPermission("academy-enrollments.create") ||
-                                   context.User.HasPermission("academy-enrollments.update") ||
-                                   (context.IsAssignedCoachForSession && context.HasEmergencyCarePurpose &&
-                                    context.User.HasPermission("academy-attendance.record"));
-
-        if (!canViewGuardianPhone)
+        if (!HasGuardianPhoneAuthority(context))
         {
             restricted.Add("GuardianPhone");
+            restricted.Add("EmergencyContactName");
+            restricted.Add("EmergencyContactPhone");
         }
 
-        // 6. Purpose 4: Guardian Name (Authorized Pickup)
-        // Exposed to:
-        // - Anyone with enrollment/group/attendance view permissions for authorized pickup
         var canViewGuardianName = context.User.HasPermission("academy-enrollments.view") ||
                                   context.User.HasPermission("academy-attendance.view") ||
                                   context.User.HasPermission("academy-groups.view") ||
                                   context.User.HasPermission("academy-overview.view");
-
         if (!canViewGuardianName)
         {
             restricted.Add("GuardianName");
         }
 
+        return restricted;
+    }
+
+    private static SanitizedYouthAthleteView SanitizeWithContextInternal(
+        YouthAthleteRecord athlete,
+        YouthSafeguardingContext context,
+        bool overrideAuditVerified)
+    {
+        if (context.TargetTenantId == Guid.Empty || !context.User.CanAccessTenant(context.TargetTenantId))
+        {
+            return ToRedactedView(athlete, redactAll: true);
+        }
+
+        if (overrideAuditVerified && context.HasAuditedPlatformOverride && context.User.IsSystemProtectedAdmin)
+        {
+            return ToUnredactedView(athlete);
+        }
+
+        var restricted = GetRestrictedFieldsForContext(context);
         return SanitizeForRestrictedFields(athlete, restricted);
     }
 
@@ -193,6 +241,8 @@ public static class YouthSafeguardingPolicy
         var isMedicalRestricted = fields.Contains("MedicalNotes", StringComparer.OrdinalIgnoreCase);
         var isGuardianPhoneRestricted = fields.Contains("GuardianPhone", StringComparer.OrdinalIgnoreCase);
         var isGuardianNameRestricted = fields.Contains("GuardianName", StringComparer.OrdinalIgnoreCase);
+        var isEmergencyNameRestricted = isGuardianPhoneRestricted || fields.Contains("EmergencyContactName", StringComparer.OrdinalIgnoreCase);
+        var isEmergencyPhoneRestricted = isGuardianPhoneRestricted || fields.Contains("EmergencyContactPhone", StringComparer.OrdinalIgnoreCase);
 
         return new SanitizedYouthAthleteView(
             AthleteId: athlete.AthleteId,
@@ -203,7 +253,9 @@ public static class YouthSafeguardingPolicy
             NationalId: isNationalIdRestricted ? null : athlete.NationalId,
             MedicalNotes: isMedicalRestricted ? null : athlete.MedicalNotes,
             GuardianName: isGuardianNameRestricted ? null : athlete.GuardianName,
-            GuardianPhone: isGuardianPhoneRestricted ? null : athlete.GuardianPhone
+            GuardianPhone: isGuardianPhoneRestricted ? null : athlete.GuardianPhone,
+            EmergencyContactName: isEmergencyNameRestricted ? null : athlete.EmergencyContactName,
+            EmergencyContactPhone: isEmergencyPhoneRestricted ? null : athlete.EmergencyContactPhone
         );
     }
 
@@ -220,7 +272,9 @@ public static class YouthSafeguardingPolicy
                 NationalId: null,
                 MedicalNotes: null,
                 GuardianName: null,
-                GuardianPhone: null
+                GuardianPhone: null,
+                EmergencyContactName: null,
+                EmergencyContactPhone: null
             );
         }
 
@@ -237,6 +291,8 @@ public static class YouthSafeguardingPolicy
             NationalId: athlete.NationalId,
             MedicalNotes: athlete.MedicalNotes,
             GuardianName: athlete.GuardianName,
-            GuardianPhone: athlete.GuardianPhone
+            GuardianPhone: athlete.GuardianPhone,
+            EmergencyContactName: athlete.EmergencyContactName,
+            EmergencyContactPhone: athlete.EmergencyContactPhone
         );
 }

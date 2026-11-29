@@ -30,7 +30,7 @@ public sealed class AcademyAthleteConfiguration : IEntityTypeConfiguration<Acade
         builder.Property(e => e.Status).HasMaxLength(30);
 
         builder.HasIndex(e => new { e.TenantId, e.MembershipNumber }).IsUnique();
-        builder.HasIndex(e => e.QrCodeToken);
+        builder.HasIndex(e => e.QrCodeToken).IsUnique();
         builder.HasIndex(e => new { e.TenantId, e.PartyId }).IsUnique();
         builder.HasIndex(e => new { e.TenantId, e.PrimaryBranchId });
         builder.HasIndex(e => new { e.TenantId, e.AthleteProfileId });

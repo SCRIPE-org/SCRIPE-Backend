@@ -1,6 +1,8 @@
 using API.Extensions;
+using API.Filters;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Academy.Application.Commands;
@@ -17,64 +19,96 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/academy/trials")]
 [BelongsToModule("Academy")]
+[Resource("academy-trials")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
 public sealed class AcademyTrialsController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService _idEncryption;
 
-    public AcademyTrialsController(ISender mediator)
+    public AcademyTrialsController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
+        _idEncryption = idEncryption;
+    }
+
+    [HttpGet("rubric")]
+    [PermissionRequired("academy-trials.view")]
+    [ProducesResponseType(typeof(TrialRubricDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetActiveRubric(
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? sportId = null,
+        [FromQuery] string? sportCode = null,
+        CancellationToken ct = default)
+    {
+        var result = await _mediator.Send(new GetActiveTrialRubricQuery(sportId, sportCode), ct);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapTrialRubric(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
     [HttpGet]
     [PermissionRequired("academy-trials.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<TrialDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(IReadOnlyList<TrialWireResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTrials(
-        [FromQuery] Guid? offeringId = null,
-        [FromQuery] Guid? athleteId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? offeringId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? athleteId = null,
         [FromQuery] string? status = null,
-        [FromQuery] Guid? branchId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetTrialsQuery(offeringId, athleteId, status, branchId), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(result.Value.Select(t => AcademyWireMapping.MapTrial(_idEncryption, t)).ToList())
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [PermissionRequired("academy-trials.view")]
-    [ProducesResponseType(typeof(TrialDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(TrialWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetTrialById(Guid id, CancellationToken ct = default)
+    public async Task<IActionResult> GetTrialById(
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
+        CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetTrialByIdQuery(id), ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapTrial(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
     [HttpPost]
     [PermissionRequired("academy-trials.create")]
-    [ProducesResponseType(typeof(TrialDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(TrialWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> RequestTrial([FromBody] RequestTrialRequest request, CancellationToken ct = default)
     {
+        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.AthleteId, nameof(request.AthleteId), out var athleteId, out var err) ||
+            !AcademyWireMapping.TryDecryptRequired(_idEncryption, request.OfferingId, nameof(request.OfferingId), out var offeringId, out err))
+        {
+            return this.ErrorResult(err!);
+        }
+
         var command = new RequestTrialCommand(
-            request.AthleteId,
-            request.OfferingId,
+            athleteId,
+            offeringId,
             request.ScheduledDate,
             request.ScheduledTime
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapTrial(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpPost("{id:guid}/evaluation")]
+    [HttpPost("{id}/evaluation")]
     [PermissionRequired("academy-trials.review")]
-    [ProducesResponseType(typeof(TrialDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(TrialWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SubmitEvaluation(
-        Guid id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] SubmitEvaluationRequest request,
         CancellationToken ct = default)
     {
@@ -88,15 +122,17 @@ public sealed class AcademyTrialsController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapTrial(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
-    [HttpPost("{id:guid}/decision")]
+    [HttpPost("{id}/decision")]
     [PermissionRequired("academy-trials.update")]
-    [ProducesResponseType(typeof(TrialDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(TrialWireResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DecideTrial(
-        Guid id,
+        [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] DecideTrialRequest request,
         CancellationToken ct = default)
     {
@@ -108,13 +144,15 @@ public sealed class AcademyTrialsController : ControllerBase
         );
 
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapTrial(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 }
 
 public sealed record RequestTrialRequest(
-    Guid AthleteId,
-    Guid OfferingId,
+    string AthleteId,
+    string OfferingId,
     DateOnly ScheduledDate,
     string? ScheduledTime
 );

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
@@ -16,7 +17,12 @@ public sealed record CreateExternalLocationCommand(
     string? ContactName,
     string? ContactPhone,
     string? Notes
-) : IRequest<Result<ExternalLocationDto>>;
+) : ICommand<ExternalLocationDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string RestrictableResource => "academy-locations";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class CreateExternalLocationCommandHandler : IRequestHandler<CreateExternalLocationCommand, Result<ExternalLocationDto>>
 {
@@ -24,24 +30,49 @@ public sealed class CreateExternalLocationCommandHandler : IRequestHandler<Creat
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public CreateExternalLocationCommandHandler(
         IAcademyRepository<ExternalLocation> locationRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _locationRepository = locationRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _l = localizer;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<ExternalLocationDto>> Handle(CreateExternalLocationCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
             return Result.Failure<ExternalLocationDto>(Error.Unauthorized("A valid tenant context is required."));
+        }
+
+        var tenantId = _currentUser.TenantId.Value;
+
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+        {
+            return Result.Failure<ExternalLocationDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+        }
+
+        if (!_currentUser.IsSystemProtectedAdmin)
+        {
+            if (request.BranchId.HasValue)
+            {
+                if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, request.BranchId.Value, "branches.scope-override", ct))
+                {
+                    return Result.Failure<ExternalLocationDto>(Error.Forbidden("Access to create locations in this branch is not authorized."));
+                }
+            }
+            else if (!_currentUser.HasPermission("branches.scope-override"))
+            {
+                return Result.Failure<ExternalLocationDto>(Error.Forbidden("Creating tenant-wide shared locations requires branches.scope-override permission."));
+            }
         }
 
         if (string.IsNullOrWhiteSpace(request.NameEn))
@@ -57,7 +88,7 @@ public sealed class CreateExternalLocationCommandHandler : IRequestHandler<Creat
         var location = new ExternalLocation
         {
             Id = Guid.NewGuid(),
-            TenantId = _currentUser.TenantId,
+            TenantId = tenantId,
             BranchId = request.BranchId,
             NameEn = request.NameEn.Trim(),
             NameAr = request.NameAr.Trim(),

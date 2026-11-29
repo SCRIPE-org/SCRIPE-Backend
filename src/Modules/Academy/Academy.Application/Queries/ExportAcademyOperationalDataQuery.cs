@@ -1,4 +1,5 @@
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 
 namespace Academy.Application.Queries;
@@ -8,7 +9,10 @@ public sealed record ExportAcademyOperationalDataQuery(
     Guid? BranchId = null,
     Guid? ProgramId = null,
     Guid? SeasonId = null
-) : IRequest<Result<ExportCsvResultDto>>;
+) : IQuery<Result<ExportCsvResultDto>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}
 
 public sealed record ExportCsvResultDto(
     byte[] CsvBytes,

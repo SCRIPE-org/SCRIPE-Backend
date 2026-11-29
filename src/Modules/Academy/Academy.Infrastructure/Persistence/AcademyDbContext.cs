@@ -23,6 +23,8 @@ public abstract class AcademyDbContext : BaseDbContext
 
     protected override string? Schema => base.Schema ?? "academy";
 
+    protected override bool IncludeOutboxInMigrations => true;
+
     public DbSet<AcademySeason> Seasons => Set<AcademySeason>();
     public DbSet<AcademyProgram> Programs => Set<AcademyProgram>();
     public DbSet<ProgramOffering> Offerings => Set<ProgramOffering>();
@@ -38,14 +40,31 @@ public abstract class AcademyDbContext : BaseDbContext
     public DbSet<TrainingSession> TrainingSessions => Set<TrainingSession>();
     public DbSet<TrainingSessionCoach> SessionCoaches => Set<TrainingSessionCoach>();
     public DbSet<SessionAttendance> SessionAttendances => Set<SessionAttendance>();
-    public DbSet<AttendanceBulkReceipt> AttendanceBulkReceipts => Set<AttendanceBulkReceipt>();
     public DbSet<AttendanceCorrection> AttendanceCorrections => Set<AttendanceCorrection>();
-    public DbSet<SessionNotificationDispatch> SessionNotificationDispatches => Set<SessionNotificationDispatch>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AcademyDbContext).Assembly);
+        ApplyTrialScoreInvariant(modelBuilder);
         ApplyTenantFilters(modelBuilder);
+    }
+
+    private void ApplyTrialScoreInvariant(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<AcademyTrial>();
+
+        var column = entity
+            .Metadata.FindProperty(nameof(AcademyTrial.OverallScore))!
+            .GetColumnName();
+
+        var quoted = Provider == DatabaseProvider.SqlServer ? $"[{column}]" : $"\"{column}\"";
+
+        entity.ToTable(t =>
+            t.HasCheckConstraint(
+                "CK_Trials_OverallScore_Range",
+                $"{quoted} IS NULL OR ({quoted} >= 0 AND {quoted} <= 10)"
+            )
+        );
     }
 }

@@ -3,7 +3,6 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
-using Academy.Application.Security;
 using Academy.Domain.Entities;
 
 namespace Academy.Application.Queries;
@@ -12,42 +11,64 @@ public sealed record GetProgramOfferingsQuery(
     Guid? BranchId = null,
     Guid? SeasonId = null,
     Guid? ProgramId = null
-) : IRequest<Result<IReadOnlyList<ProgramOfferingDto>>>;
+) : IQuery<Result<IReadOnlyList<ProgramOfferingDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}
 
 public sealed class GetProgramOfferingsQueryHandler : IRequestHandler<GetProgramOfferingsQuery, Result<IReadOnlyList<ProgramOfferingDto>>>
 {
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public GetProgramOfferingsQueryHandler(
         IAcademyRepository<ProgramOffering> offeringRepository,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _offeringRepository = offeringRepository;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<IReadOnlyList<ProgramOfferingDto>>> Handle(GetProgramOfferingsQuery request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
             return Result.Failure<IReadOnlyList<ProgramOfferingDto>>(Error.Unauthorized("A valid tenant context is required."));
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
-        // If explicit branch requested, evaluate branch access
-        if (request.BranchId.HasValue && !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, request.BranchId.Value))
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<IReadOnlyList<ProgramOfferingDto>>(Error.Forbidden("You do not have authorization to view offerings for this branch."));
+            return Result.Failure<IReadOnlyList<ProgramOfferingDto>>(Error.Forbidden("Operational branch scope access resolver is required."));
         }
 
-        var offerings = await _offeringRepository.GetAllAsync(ct);
+        if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
+        {
+            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, request.BranchId.Value, "branches.scope-override", ct))
+            {
+                return Result.Failure<IReadOnlyList<ProgramOfferingDto>>(Error.Forbidden("You do not have authorization to view offerings for this branch."));
+            }
+        }
+
+        var offerings = await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted, ct);
         var query = offerings.AsEnumerable();
 
         if (request.BranchId.HasValue)
         {
             query = query.Where(o => o.BranchId == request.BranchId.Value);
+        }
+        else if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
+        {
+            var distinctBranches = offerings.Select(o => o.BranchId).Distinct().ToList();
+            var accessibleBranches = distinctBranches.Count == 0
+                ? new HashSet<Guid>()
+                : (await _scopeResolver.GetAccessibleBranchIdsAsync(tenantId, distinctBranches, "branches.scope-override", ct)).ToHashSet();
+
+            query = query.Where(o => accessibleBranches.Contains(o.BranchId));
         }
 
         if (request.SeasonId.HasValue)

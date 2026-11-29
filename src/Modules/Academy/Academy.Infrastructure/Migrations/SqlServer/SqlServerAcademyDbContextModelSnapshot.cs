@@ -18,7 +18,7 @@ namespace Academy.Infrastructure.Migrations.SqlServer
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("academy")
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -141,6 +141,12 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(max)")
                         .HasColumnName("MedicalNotes");
 
+                    b.Property<string>("MembershipNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("MembershipNumber");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("ModifiedAt");
@@ -163,9 +169,19 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("PartyId");
 
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("PhoneNumber");
+
                     b.Property<Guid?>("PrimaryBranchId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("PrimaryBranchId");
+
+                    b.Property<string>("QrCodeToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("QrCodeToken");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -179,7 +195,15 @@ namespace Academy.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
+                    b.HasIndex("QrCodeToken")
+                        .IsUnique()
+                        .HasFilter("[QrCodeToken] IS NOT NULL");
+
                     b.HasIndex("TenantId", "AthleteProfileId");
+
+                    b.HasIndex("TenantId", "MembershipNumber")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
 
                     b.HasIndex("TenantId", "PartyId")
                         .IsUnique()
@@ -241,6 +265,12 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit")
                         .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsAgeOverride")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsAgeOverride");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit")
@@ -488,6 +518,12 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("Notes");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(16)
+                        .HasColumnType("varbinary(16)")
+                        .HasColumnName("RowVersion");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date")
                         .HasColumnName("StartDate");
@@ -505,6 +541,79 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     b.HasIndex("TenantId", "StartDate", "EndDate");
 
                     b.ToTable("Seasons", "academy");
+                });
+
+            modelBuilder.Entity("Academy.Domain.Entities.AcademyTenantSport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAt");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatedBy");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DeletedAt");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("DeletedBy");
+
+                    b.Property<DateTime?>("DisabledAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("DisabledAt");
+
+                    b.Property<DateTime>("EnabledAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("EnabledAt");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("IsActive");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ModifiedAt");
+
+                    b.Property<Guid?>("ModifiedBy")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("ModifiedBy");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("Notes");
+
+                    b.Property<Guid>("SportId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("SportId");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "IsActive");
+
+                    b.HasIndex("TenantId", "SportId")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL");
+
+                    b.ToTable("TenantSports", "academy");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AcademyTrial", b =>
@@ -580,9 +689,18 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("OfferingId");
 
+                    b.Property<decimal?>("OverallScore")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)")
+                        .HasColumnName("OverallScore");
+
                     b.Property<int?>("RecommendedLevel")
                         .HasColumnType("int")
                         .HasColumnName("RecommendedLevel");
+
+                    b.Property<string>("RubricBreakdownJson")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("RubricBreakdownJson");
 
                     b.Property<DateOnly>("ScheduledDate")
                         .HasColumnType("date")
@@ -623,51 +741,26 @@ namespace Academy.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "Status");
 
-                    b.ToTable("Trials", "academy");
+                    b.ToTable("Trials", "academy", t =>
+                        {
+                            t.HasCheckConstraint("CK_Trials_OverallScore_Range", "[OverallScore] IS NULL OR ([OverallScore] >= 0 AND [OverallScore] <= 10)");
+                        });
                 });
 
-            modelBuilder.Entity("Academy.Domain.Entities.AttendanceBulkReceipt", b =>
+            modelBuilder.Entity("Academy.Domain.Entities.AthleteNumberSequence", b =>
                 {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("Id");
-
-                    b.Property<Guid>("ActorId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("ActorId");
-
-                    b.Property<string>("Fingerprint")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)")
-                        .HasColumnName("Fingerprint");
-
-                    b.Property<Guid>("IdempotencyKey")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("IdempotencyKey");
-
-                    b.Property<string>("ResponseJson")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("ResponseJson");
-
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("uniqueidentifier")
-                        .HasColumnName("SessionId");
-
                     b.Property<Guid>("TenantId")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("TenantId");
 
-                    b.HasKey("Id");
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("int")
+                        .HasColumnName("LastNumber");
 
-                    b.HasIndex("SessionId");
+                    b.HasKey("TenantId");
 
-                    b.HasIndex("TenantId", "SessionId", "ActorId", "IdempotencyKey")
-                        .IsUnique();
-
-                    b.ToTable("AttendanceBulkReceipts", "academy");
+                    b.ToTable("AthleteNumberSequences", "academy");
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AttendanceCorrection", b =>
@@ -1208,6 +1301,11 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasColumnType("rowversion")
                         .HasColumnName("RowVersion");
 
+                    b.Property<string>("ScheduleDaysOfWeek")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("ScheduleDaysOfWeek");
+
                     b.Property<string>("ScheduleDescriptionAr")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
@@ -1217,6 +1315,21 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("ScheduleDescriptionEn");
+
+                    b.Property<string>("ScheduleEndTime")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("ScheduleEndTime");
+
+                    b.Property<string>("ScheduleStartTime")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasColumnName("ScheduleStartTime");
+
+                    b.Property<string>("ScheduleTimeZoneId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ScheduleTimeZoneId");
 
                     b.Property<int>("Status")
                         .HasColumnType("int")
@@ -1617,6 +1730,82 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     b.ToTable("TrainingSessionSchedulingFences", "academy");
                 });
 
+            modelBuilder.Entity("Core.Domain.Entities.ModuleIdempotencyReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("ActorKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("ActorKey");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CompletedAtUtc");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreatedAtUtc");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("ExpiresAtUtc");
+
+                    b.Property<bool>("IsEncrypted")
+                        .HasColumnType("bit")
+                        .HasColumnName("IsEncrypted");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("KeyHash");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("LeaseExpiresAtUtc");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("Operation");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasColumnName("PayloadHash");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("SnapshotJson");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("Status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("TenantId");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_idemp_rcpt_expires_at");
+
+                    b.HasIndex("TenantId", "ActorKey", "Operation", "KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("IX_idemp_rcpt_ten_act_op_key");
+
+                    b.ToTable("IdempotencyReceipts", "academy");
+                });
+
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
@@ -1680,15 +1869,6 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         .HasDatabaseName("IX_academy_OutboxMessages_ProcessedOn");
 
                     b.ToTable("OutboxMessages", "academy");
-                });
-
-            modelBuilder.Entity("Academy.Domain.Entities.AttendanceBulkReceipt", b =>
-                {
-                    b.HasOne("Academy.Domain.Entities.TrainingSession", null)
-                        .WithMany()
-                        .HasForeignKey("SessionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Academy.Domain.Entities.AttendanceCorrection", b =>

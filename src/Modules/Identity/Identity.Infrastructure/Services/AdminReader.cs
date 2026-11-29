@@ -60,70 +60,132 @@ public sealed class AdminReader : IAdminReader
             return [];
         }
 
-        var parts = permission.Split('.', 2);
-        var permResource = parts[0];
-        var permAction = parts.Length > 1 ? parts[1] : string.Empty;
+        var normalizedPermission = permission.Trim().ToLowerInvariant();
+        var permResource = PermissionResourceNormalizer.ExtractResource(normalizedPermission);
+        var permAction =
+            normalizedPermission.Length > permResource.Length + 1
+            && normalizedPermission.StartsWith(permResource + ".", StringComparison.Ordinal)
+                ? normalizedPermission[(permResource.Length + 1)..]
+                : string.Empty;
+
+        if (string.IsNullOrEmpty(permResource) || string.IsNullOrEmpty(permAction))
+        {
+            return [];
+        }
+
+        var activeRoles = _context.Roles
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(r => !r.IsDeleted && r.IsActive && (r.TenantId == null || r.TenantId == tenantId));
 
         var grantingRoleIds = await (
-            from rp in _context.RolePermissions.AsNoTracking()
-            join p in _context.Permissions.AsNoTracking() on rp.PermissionId equals p.Id
-            where !rp.IsDeleted && !p.IsDeleted
-                  && ((p.Resource == permResource && p.Action == permAction) || p.Resource == permission)
+            from rp in _context.RolePermissions.IgnoreQueryFilters().AsNoTracking()
+            join p in _context.Permissions.IgnoreQueryFilters().AsNoTracking() on rp.PermissionId equals p.Id
+            join r in activeRoles on rp.RoleId equals r.Id
+            where !rp.IsDeleted
+                  && rp.IsActive
+                  && !p.IsDeleted
+                  && p.Resource.ToLower() == permResource
+                  && p.Action.ToLower() == permAction
             select rp.RoleId
         ).Distinct().ToListAsync(ct);
 
-        var superRoleIds = await _context.Roles.AsNoTracking()
-            .Where(r => !r.IsDeleted && (r.Code == "SUPER_ADMIN" || r.Code == "TENANT_ADMIN"))
-            .Select(r => r.Id)
-            .ToListAsync(ct);
-
-        var allEligibleRoleIds = grantingRoleIds.Concat(superRoleIds).Distinct().ToList();
-
         var candidateAdmins = await (
-            from a in _context.Admins.AsNoTracking().IgnoreQueryFilters()
+            from a in _context.Admins.IgnoreQueryFilters().AsNoTracking()
             where a.TenantId == tenantId && !a.IsDeleted && a.IsActive
-                  && (a.IsSuperAdmin || _context.AdminRoles.Any(ar =>
+                  && (a.IsSuperAdmin || a.IsProtected || _context.AdminRoles.IgnoreQueryFilters().Any(ar =>
                       ar.AdminId == a.Id
                       && !ar.IsDeleted
                       && ar.IsActive
-                      && allEligibleRoleIds.Contains(ar.RoleId)
+                      && grantingRoleIds.Contains(ar.RoleId)
                       && (ar.TenantId == null || ar.TenantId == tenantId)))
             select a
         ).Distinct().ToListAsync(ct);
 
-        Dictionary<Guid, List<Guid>>? grantsByAdmin = null;
-        if (branchId.HasValue && candidateAdmins.Count > 0)
+        if (candidateAdmins.Count == 0)
         {
-            var nonSuperIds = candidateAdmins.Where(a => !a.IsSuperAdmin).Select(a => a.Id).ToList();
-            if (nonSuperIds.Count > 0)
+            return [];
+        }
+
+        if (!branchId.HasValue)
+        {
+            return candidateAdmins
+                .Select(admin => new AdminSummary(admin.Id, tenantId, admin.Username, admin.Email))
+                .ToList();
+        }
+
+        if (branchId.Value == Guid.Empty)
+        {
+            return [];
+        }
+
+        var restrictedAdminIds = candidateAdmins
+            .Where(a => !a.IsSuperAdmin && !a.IsProtected)
+            .Select(a => a.Id)
+            .ToList();
+
+        var overrideAdminIds = new HashSet<Guid>();
+        var branchGrantedAdminIds = new HashSet<Guid>();
+
+        if (restrictedAdminIds.Count > 0)
+        {
+            var overrideRoleIds = await (
+                from rp in _context.RolePermissions.IgnoreQueryFilters().AsNoTracking()
+                join p in _context.Permissions.IgnoreQueryFilters().AsNoTracking() on rp.PermissionId equals p.Id
+                join r in activeRoles on rp.RoleId equals r.Id
+                where !rp.IsDeleted
+                      && rp.IsActive
+                      && !p.IsDeleted
+                      && p.Resource.ToLower() == "branches"
+                      && p.Action.ToLower() == "scope-override"
+                select rp.RoleId
+            ).Distinct().ToListAsync(ct);
+
+            if (overrideRoleIds.Count > 0)
             {
-                var now = DateTime.UtcNow;
-                var scopeGrants = await _context.OperationalScopeGrants.AsNoTracking()
-                    .Where(g =>
-                        nonSuperIds.Contains(g.AdminId)
-                        && g.TenantId == tenantId
-                        && !g.IsRevoked
-                        && g.TargetKind != Identity.Domain.Enums.OperationalScopeTargetKind.TenantContext
-                        && (g.ExpiresAt == null || g.ExpiresAt > now))
-                    .Select(g => new { g.AdminId, g.TargetId })
+                var overrideMatches = await _context.AdminRoles
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(ar =>
+                        restrictedAdminIds.Contains(ar.AdminId)
+                        && !ar.IsDeleted
+                        && ar.IsActive
+                        && overrideRoleIds.Contains(ar.RoleId)
+                        && (ar.TenantId == null || ar.TenantId == tenantId))
+                    .Select(ar => ar.AdminId)
+                    .Distinct()
                     .ToListAsync(ct);
 
-                grantsByAdmin = scopeGrants
-                    .GroupBy(g => g.AdminId)
-                    .ToDictionary(grp => grp.Key, grp => grp.Select(x => x.TargetId).ToList());
+                overrideAdminIds.UnionWith(overrideMatches);
             }
+
+            var now = DateTime.UtcNow;
+            var branchGrants = await _context.OperationalScopeGrants
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(g =>
+                    restrictedAdminIds.Contains(g.AdminId)
+                    && g.TenantId == tenantId
+                    && !g.IsDeleted
+                    && !g.IsRevoked
+                    && g.TargetKind == Identity.Domain.Enums.OperationalScopeTargetKind.Branch
+                    && g.TargetId == branchId.Value
+                    && (g.ExpiresAt == null || g.ExpiresAt > now))
+                .Select(g => g.AdminId)
+                .Distinct()
+                .ToListAsync(ct);
+
+            branchGrantedAdminIds.UnionWith(branchGrants);
         }
 
         var results = new List<AdminSummary>();
         foreach (var admin in candidateAdmins)
         {
             if (
-                branchId.HasValue
-                && !admin.IsSuperAdmin
-                && grantsByAdmin is not null
-                && grantsByAdmin.TryGetValue(admin.Id, out var adminGrantTargets)
-                && adminGrantTargets.Count > 0
-                && !adminGrantTargets.Contains(branchId.Value)
+                !admin.IsSuperAdmin
+                && !admin.IsProtected
+                && !overrideAdminIds.Contains(admin.Id)
+                && !branchGrantedAdminIds.Contains(admin.Id)
             )
             {
                 continue;

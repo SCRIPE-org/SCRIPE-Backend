@@ -1,12 +1,12 @@
 using System.Text.Json;
-using Academy.Application.Services;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Academy.Application.Abstractions;
-using Academy.Application.Contracts;
 using Academy.Application.DTOs;
-using Academy.Application.Security;
+using Academy.Application.Services;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Domain.Policies;
@@ -29,7 +29,12 @@ public sealed record CreateTrainingGroupCommand(
     string? ScheduleStartTime = null,
     string? ScheduleEndTime = null,
     string? ScheduleTimeZoneId = null
-) : IRequest<Result<TrainingGroupDto>>;
+) : ICommand<TrainingGroupDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string RestrictableResource => "academy-groups";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTrainingGroupCommand, Result<TrainingGroupDto>>
 {
@@ -37,35 +42,61 @@ public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTr
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
-    private readonly IBranchOperationsReader? _branchReader;
+    private readonly IBranchOperationsReader _branchReader;
+    private readonly IFeatureChecker _featureChecker;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public CreateTrainingGroupCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IBranchOperationsReader? branchReader = null)
+        IBranchOperationsReader branchReader,
+        IFeatureChecker featureChecker,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _groupRepository = groupRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _branchReader = branchReader;
+        _featureChecker = featureChecker;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<TrainingGroupDto>> Handle(CreateTrainingGroupCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
             return Result.Failure<TrainingGroupDto>(Error.Unauthorized("A valid tenant context is required."));
 
         var tenantId = _currentUser.TenantId.Value;
 
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+            return Result.Failure<TrainingGroupDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+
         var offering = await _offeringRepository.GetByIdAsync(request.OfferingId, ct);
-        if (offering == null || offering.TenantId != tenantId)
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
             return Result.Failure<TrainingGroupDto>(Error.NotFound("Program offering not found."));
 
-        if (!MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (!_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+        {
             return Result.Failure<TrainingGroupDto>(Error.Forbidden("You do not have authorization to manage groups for this branch."));
+        }
+
+        if (_featureChecker != null)
+        {
+            var maxGroups = await _featureChecker.GetLimitAsync(tenantId, "Academy.MaxTrainingGroups", ct);
+            if (maxGroups >= 0)
+            {
+                var currentCount = await _groupRepository.CountAsync(
+                    g => g.TenantId == tenantId && !g.IsDeleted && g.Status != TrainingGroupStatus.Archived, ct);
+                if (currentCount >= maxGroups)
+                {
+                    return Result.Failure<TrainingGroupDto>(Error.Validation("Quota.MaxTrainingGroups", $"Tenant training group quota ({maxGroups}) has been reached."));
+                }
+            }
+        }
 
         if (request.MaxCapacity < 1)
             return Result.Failure<TrainingGroupDto>(Error.Validation("MaxCapacity must be at least 1."));
@@ -79,6 +110,14 @@ public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTr
         string? timeZoneId = request.ScheduleTimeZoneId?.Trim();
         string? descEn = request.ScheduleDescriptionEn?.Trim();
         string? descAr = request.ScheduleDescriptionAr?.Trim();
+
+        if (!string.IsNullOrEmpty(timeZoneId))
+        {
+            var resolvedZone = TrainingSessionTime.ResolveZone(timeZoneId);
+            if (resolvedZone == null)
+                return Result.Failure<TrainingGroupDto>(Error.Validation("ScheduleTimeZoneId", "Invalid IANA/system timezone identifier."));
+            timeZoneId = resolvedZone.Id;
+        }
 
         if (request.ScheduleDaysOfWeek != null && request.ScheduleDaysOfWeek.Count > 0)
         {
@@ -104,22 +143,16 @@ public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTr
             {
                 if (_branchReader != null && offering.BranchId != Guid.Empty)
                 {
-                    try
+                    var branchRes = await _branchReader.GetActiveByIdAsync(tenantId, offering.BranchId, ct);
+                    if (branchRes.IsSuccess && !string.IsNullOrWhiteSpace(branchRes.Value?.TimeZoneId))
                     {
-                        var branchRes = await _branchReader.GetActiveByIdAsync(tenantId, offering.BranchId, ct);
-                        if (branchRes.IsSuccess && !string.IsNullOrWhiteSpace(branchRes.Value?.TimeZoneId))
-                        {
-                            timeZoneId = branchRes.Value.TimeZoneId;
-                        }
-                    }
-                    catch
-                    {
-                        // Fallback
+                        var branchZone = TrainingSessionTime.ResolveZone(branchRes.Value.TimeZoneId);
+                        timeZoneId = branchZone?.Id ?? branchRes.Value.TimeZoneId;
                     }
                 }
                 if (string.IsNullOrEmpty(timeZoneId))
                 {
-                    timeZoneId = "Asia/Riyadh";
+                    timeZoneId = TimeZoneInfo.Utc.Id;
                 }
             }
 
@@ -179,7 +212,8 @@ public sealed class CreateTrainingGroupCommandHandler : IRequestHandler<CreateTr
             scheduleDays,
             group.ScheduleStartTime,
             group.ScheduleEndTime,
-            group.ScheduleTimeZoneId
+            group.ScheduleTimeZoneId,
+            RowVersion: group.RowVersion is { Length: > 0 } ? Convert.ToBase64String(group.RowVersion) : null
         );
     }
 }
@@ -200,8 +234,14 @@ public sealed record UpdateTrainingGroupCommand(
     IReadOnlyList<int>? ScheduleDaysOfWeek = null,
     string? ScheduleStartTime = null,
     string? ScheduleEndTime = null,
-    string? ScheduleTimeZoneId = null
-) : IRequest<Result<TrainingGroupDto>>;
+    string? ScheduleTimeZoneId = null,
+    string? ExpectedVersion = null
+) : ICommand<TrainingGroupDto>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string RestrictableResource => "academy-groups";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class UpdateTrainingGroupCommandHandler : IRequestHandler<UpdateTrainingGroupCommand, Result<TrainingGroupDto>>
 {
@@ -209,36 +249,54 @@ public sealed class UpdateTrainingGroupCommandHandler : IRequestHandler<UpdateTr
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
-    private readonly IBranchOperationsReader? _branchReader;
+    private readonly IBranchOperationsReader _branchReader;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public UpdateTrainingGroupCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IBranchOperationsReader? branchReader = null)
+        IBranchOperationsReader branchReader,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _groupRepository = groupRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _branchReader = branchReader;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<TrainingGroupDto>> Handle(UpdateTrainingGroupCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
             return Result.Failure<TrainingGroupDto>(Error.Unauthorized("A valid tenant context is required."));
 
         var tenantId = _currentUser.TenantId.Value;
 
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+            return Result.Failure<TrainingGroupDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+
         var group = await _groupRepository.GetByIdAsync(request.Id, ct);
-        if (group == null || group.TenantId != tenantId)
+        if (group == null || group.TenantId != tenantId || group.IsDeleted)
             return Result.Failure<TrainingGroupDto>(Error.NotFound("Training group not found."));
 
         var offering = await _offeringRepository.GetByIdAsync(group.OfferingId, ct);
-        if (offering == null || !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
+            return Result.Failure<TrainingGroupDto>(Error.NotFound("Program offering not found."));
+
+        if (!_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+        {
             return Result.Failure<TrainingGroupDto>(Error.Forbidden("You do not have authorization to manage groups for this branch."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.ExpectedVersion) && group.RowVersion is { Length: > 0 })
+        {
+            if (!string.Equals(request.ExpectedVersion, Convert.ToBase64String(group.RowVersion), StringComparison.Ordinal))
+                return Result.Failure<TrainingGroupDto>(Error.Conflict("ConcurrencyConflict", "Training group was modified concurrently. Reload and retry."));
+        }
 
         if (request.MaxCapacity < group.ActiveMemberCount)
             return Result.Failure<TrainingGroupDto>(Error.Validation($"Cannot reduce MaxCapacity below current active members ({group.ActiveMemberCount})."));
@@ -252,6 +310,14 @@ public sealed class UpdateTrainingGroupCommandHandler : IRequestHandler<UpdateTr
         string? timeZoneId = request.ScheduleTimeZoneId != null ? request.ScheduleTimeZoneId.Trim() : group.ScheduleTimeZoneId;
         string? descEn = request.ScheduleDescriptionEn?.Trim();
         string? descAr = request.ScheduleDescriptionAr?.Trim();
+
+        if (!string.IsNullOrEmpty(timeZoneId))
+        {
+            var resolvedZone = TrainingSessionTime.ResolveZone(timeZoneId);
+            if (resolvedZone == null)
+                return Result.Failure<TrainingGroupDto>(Error.Validation("ScheduleTimeZoneId", "Invalid IANA/system timezone identifier."));
+            timeZoneId = resolvedZone.Id;
+        }
 
         if (request.ScheduleDaysOfWeek != null)
         {
@@ -287,22 +353,16 @@ public sealed class UpdateTrainingGroupCommandHandler : IRequestHandler<UpdateTr
             {
                 if (_branchReader != null && offering.BranchId != Guid.Empty)
                 {
-                    try
+                    var branchRes = await _branchReader.GetActiveByIdAsync(tenantId, offering.BranchId, ct);
+                    if (branchRes.IsSuccess && !string.IsNullOrWhiteSpace(branchRes.Value?.TimeZoneId))
                     {
-                        var branchRes = await _branchReader.GetActiveByIdAsync(tenantId, offering.BranchId, ct);
-                        if (branchRes.IsSuccess && !string.IsNullOrWhiteSpace(branchRes.Value?.TimeZoneId))
-                        {
-                            timeZoneId = branchRes.Value.TimeZoneId;
-                        }
-                    }
-                    catch
-                    {
-                        // Fallback
+                        var branchZone = TrainingSessionTime.ResolveZone(branchRes.Value.TimeZoneId);
+                        timeZoneId = branchZone?.Id ?? branchRes.Value.TimeZoneId;
                     }
                 }
                 if (string.IsNullOrEmpty(timeZoneId))
                 {
-                    timeZoneId = "Asia/Riyadh";
+                    timeZoneId = TimeZoneInfo.Utc.Id;
                 }
             }
 
@@ -360,14 +420,21 @@ public sealed class UpdateTrainingGroupCommandHandler : IRequestHandler<UpdateTr
             scheduleDays,
             group.ScheduleStartTime,
             group.ScheduleEndTime,
-            group.ScheduleTimeZoneId
+            group.ScheduleTimeZoneId,
+            RowVersion: group.RowVersion is { Length: > 0 } ? Convert.ToBase64String(group.RowVersion) : null
         );
     }
 }
 
+// ==========================================
 // 3. Archive Training Group
 // ==========================================
-public sealed record ArchiveTrainingGroupCommand(Guid Id) : IRequest<Result>;
+[NaturallyIdempotent("Archiving an empty training group is naturally idempotent.")]
+public sealed record ArchiveTrainingGroupCommand(Guid Id)
+    : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}
 
 public sealed class ArchiveTrainingGroupCommandHandler : IRequestHandler<ArchiveTrainingGroupCommand, Result>
 {
@@ -375,33 +442,45 @@ public sealed class ArchiveTrainingGroupCommandHandler : IRequestHandler<Archive
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public ArchiveTrainingGroupCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _groupRepository = groupRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(ArchiveTrainingGroupCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
             return Result.Failure(Error.Unauthorized("A valid tenant context is required."));
 
         var tenantId = _currentUser.TenantId.Value;
 
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+            return Result.Failure(Error.Forbidden("Operational branch scope access resolver is required."));
+
         var group = await _groupRepository.GetByIdAsync(request.Id, ct);
-        if (group == null || group.TenantId != tenantId)
+        if (group == null || group.TenantId != tenantId || group.IsDeleted)
             return Result.Failure(Error.NotFound("Training group not found."));
 
         var offering = await _offeringRepository.GetByIdAsync(group.OfferingId, ct);
-        if (offering == null || !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
+            return Result.Failure(Error.NotFound("Program offering not found."));
+
+        if (!_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+        {
             return Result.Failure(Error.Forbidden("You do not have authorization to manage groups for this branch."));
+        }
 
         if (group.ActiveMemberCount > 0)
             return Result.Failure(Error.Validation($"Cannot archive group with {group.ActiveMemberCount} active athletes. Transfer or remove them first."));
@@ -422,7 +501,11 @@ public sealed record AssignAthleteToGroupCommand(
     Guid EnrollmentId,
     DateOnly? StartDate = null,
     string? AgeOverrideJustification = null
-) : IRequest<Result<GroupMembershipDto>>;
+) : ICommand<GroupMembershipDto>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignAthleteToGroupCommand, Result<GroupMembershipDto>>
 {
@@ -431,11 +514,12 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<GroupMembership> _membershipRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
-    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
-    private readonly IAcademyRepository<AcademySeason>? _seasonRepository;
-    private readonly IAuditService? _auditService;
+    private readonly IAcademyRepository<AcademyProgram> _programRepository;
+    private readonly IAcademyRepository<AcademySeason> _seasonRepository;
+    private readonly IAuditService _auditService;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public AssignAthleteToGroupCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
@@ -445,9 +529,10 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IAcademyRepository<AcademyProgram>? programRepository = null,
-        IAcademyRepository<AcademySeason>? seasonRepository = null,
-        IAuditService? auditService = null)
+        IAcademyRepository<AcademyProgram> programRepository,
+        IAcademyRepository<AcademySeason> seasonRepository,
+        IAuditService auditService,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _groupRepository = groupRepository;
         _enrollmentRepository = enrollmentRepository;
@@ -459,22 +544,32 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
         _programRepository = programRepository;
         _seasonRepository = seasonRepository;
         _auditService = auditService;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<GroupMembershipDto>> Handle(AssignAthleteToGroupCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
             return Result.Failure<GroupMembershipDto>(Error.Unauthorized("A valid tenant context is required."));
 
         var tenantId = _currentUser.TenantId.Value;
 
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+            return Result.Failure<GroupMembershipDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+
         var group = await _groupRepository.GetByIdAsync(request.GroupId, ct);
-        if (group == null || group.TenantId != tenantId)
+        if (group == null || group.TenantId != tenantId || group.IsDeleted)
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Training group not found."));
 
         var offering = await _offeringRepository.GetByIdAsync(group.OfferingId, ct);
-        if (offering == null || !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
+            return Result.Failure<GroupMembershipDto>(Error.NotFound("Program offering not found."));
+
+        if (!_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+        {
             return Result.Failure<GroupMembershipDto>(Error.Forbidden("You do not have authorization to manage groups for this branch."));
+        }
 
         if (group.Status != TrainingGroupStatus.Active)
             return Result.Failure<GroupMembershipDto>(Error.Validation("Cannot assign athletes to an inactive or archived training group."));
@@ -483,17 +578,16 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
             return Result.Failure<GroupMembershipDto>(Error.Conflict("CapacityExceeded", $"Training group has reached maximum capacity ({group.MaxCapacity}). Please join the waitlist."));
 
         var enrollment = await _enrollmentRepository.GetByIdAsync(request.EnrollmentId, ct);
-        if (enrollment == null || enrollment.TenantId != tenantId)
+        if (enrollment == null || enrollment.TenantId != tenantId || enrollment.IsDeleted)
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Enrollment not found."));
 
         if (enrollment.OfferingId != group.OfferingId)
             return Result.Failure<GroupMembershipDto>(Error.Validation("Enrollment does not belong to the same program offering as the training group."));
 
         var athlete = await _athleteRepository.GetByIdAsync(enrollment.AthleteId, ct);
-        if (athlete == null || athlete.TenantId != tenantId)
+        if (athlete == null || athlete.TenantId != tenantId || athlete.IsDeleted)
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Athlete not found."));
 
-        // Authoritative Age Eligibility & Season Anchor Check (DEF-003)
         if (_programRepository != null && _seasonRepository != null)
         {
             var program = await _programRepository.GetByIdAsync(offering.ProgramId, ct);
@@ -503,7 +597,6 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
             {
                 var seasonRefYear = AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate);
 
-                // Date of Birth presence check
                 if (athlete.DateOfBirth == default || athlete.DateOfBirth == DateOnly.MinValue)
                 {
                     if (program.MinAge > 0 || program.MaxAge > 0)
@@ -517,7 +610,6 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
                 {
                     var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
 
-                    // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
                     if (program.MaxAge > 0 && competitionAge > program.MaxAge)
                     {
                         return Result.Failure<GroupMembershipDto>(Error.Validation(
@@ -525,17 +617,13 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
                             $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({program.MaxAge}) for group '{group.NameEn}'. Over-age athletes cannot be enrolled."));
                     }
 
-                    // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
                     if (program.MinAge > 0 && competitionAge < program.MinAge)
                     {
-                        var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
-                                                    _currentUser.HasPermission("academy-enrollments.override");
-
-                        if (!hasOverridePermission)
+                        if (!_currentUser.HasPermission("academy-enrollments.override"))
                         {
-                            return Result.Failure<GroupMembershipDto>(Error.Validation(
+                            return Result.Failure<GroupMembershipDto>(Error.Forbidden(
                                 "AgeIneligibleUnderAge",
-                                $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for group '{group.NameEn}'. Under-age assignment requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                                $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for group '{group.NameEn}'. Under-age assignment requires 'academy-enrollments.override' permission."));
                         }
 
                         if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
@@ -580,15 +668,11 @@ public sealed class AssignAthleteToGroupCommandHandler : IRequestHandler<AssignA
             }
         }
 
-        // Check if athlete already has an active membership in this group
-        var existingMemberships = await _membershipRepository.GetAllAsync(ct);
-        var activeInGroup = existingMemberships.FirstOrDefault(m =>
-            m.TenantId == tenantId &&
-            m.GroupId == group.Id &&
-            m.AthleteId == athlete.Id &&
-            m.Status == GroupMembershipStatus.Active);
+        var existingMemberships = await _membershipRepository.FindAsync(
+            m => m.TenantId == tenantId && !m.IsDeleted && m.GroupId == group.Id && m.AthleteId == athlete.Id && m.Status == GroupMembershipStatus.Active,
+            ct);
 
-        if (activeInGroup != null)
+        if (existingMemberships.Any())
             return Result.Failure<GroupMembershipDto>(Error.Conflict("Athlete already has an active membership in this training group."));
 
         var effectiveStartDate = request.StartDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
@@ -635,7 +719,11 @@ public sealed record RemoveAthleteFromGroupCommand(
     Guid GroupId,
     Guid MembershipId,
     string? Reason = null
-) : IRequest<Result>;
+) : ICommand, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class RemoveAthleteFromGroupCommandHandler : IRequestHandler<RemoveAthleteFromGroupCommand, Result>
 {
@@ -644,38 +732,50 @@ public sealed class RemoveAthleteFromGroupCommandHandler : IRequestHandler<Remov
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public RemoveAthleteFromGroupCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<GroupMembership> membershipRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _groupRepository = groupRepository;
         _membershipRepository = membershipRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(RemoveAthleteFromGroupCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
             return Result.Failure(Error.Unauthorized("A valid tenant context is required."));
 
         var tenantId = _currentUser.TenantId.Value;
 
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+            return Result.Failure(Error.Forbidden("Operational branch scope access resolver is required."));
+
         var group = await _groupRepository.GetByIdAsync(request.GroupId, ct);
-        if (group == null || group.TenantId != tenantId)
+        if (group == null || group.TenantId != tenantId || group.IsDeleted)
             return Result.Failure(Error.NotFound("Training group not found."));
 
         var offering = await _offeringRepository.GetByIdAsync(group.OfferingId, ct);
-        if (offering == null || !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
+            return Result.Failure(Error.NotFound("Program offering not found."));
+
+        if (!_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+        {
             return Result.Failure(Error.Forbidden("You do not have authorization to manage groups for this branch."));
+        }
 
         var membership = await _membershipRepository.GetByIdAsync(request.MembershipId, ct);
-        if (membership == null || membership.TenantId != tenantId || membership.GroupId != group.Id)
+        if (membership == null || membership.TenantId != tenantId || membership.GroupId != group.Id || membership.IsDeleted)
             return Result.Failure(Error.NotFound("Membership record not found in this group."));
 
         if (membership.Status != GroupMembershipStatus.Active)
@@ -696,7 +796,7 @@ public sealed class RemoveAthleteFromGroupCommandHandler : IRequestHandler<Remov
 }
 
 // ==========================================
-// 6. Governed Transfer Athlete Between Groups (S4-04)
+// 6. Governed Transfer Athlete Between Groups
 // ==========================================
 public sealed record TransferAthleteGroupCommand(
     Guid CurrentMembershipId,
@@ -704,7 +804,11 @@ public sealed record TransferAthleteGroupCommand(
     string Reason,
     DateOnly? EffectiveDate = null,
     string? AgeOverrideJustification = null
-) : IRequest<Result<GroupMembershipDto>>;
+) : ICommand<GroupMembershipDto>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<TransferAthleteGroupCommand, Result<GroupMembershipDto>>
 {
@@ -712,11 +816,12 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
     private readonly IAcademyRepository<GroupMembership> _membershipRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
-    private readonly IAcademyRepository<AcademyProgram>? _programRepository;
-    private readonly IAcademyRepository<AcademySeason>? _seasonRepository;
-    private readonly IAuditService? _auditService;
+    private readonly IAcademyRepository<AcademyProgram> _programRepository;
+    private readonly IAcademyRepository<AcademySeason> _seasonRepository;
+    private readonly IAuditService _auditService;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public TransferAthleteGroupCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
@@ -725,9 +830,10 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IAcademyRepository<AcademyProgram>? programRepository = null,
-        IAcademyRepository<AcademySeason>? seasonRepository = null,
-        IAuditService? auditService = null)
+        IAcademyRepository<AcademyProgram> programRepository,
+        IAcademyRepository<AcademySeason> seasonRepository,
+        IAuditService auditService,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _groupRepository = groupRepository;
         _membershipRepository = membershipRepository;
@@ -738,45 +844,60 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
         _programRepository = programRepository;
         _seasonRepository = seasonRepository;
         _auditService = auditService;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<GroupMembershipDto>> Handle(TransferAthleteGroupCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
             return Result.Failure<GroupMembershipDto>(Error.Unauthorized("A valid tenant context is required."));
 
         var tenantId = _currentUser.TenantId.Value;
+
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+            return Result.Failure<GroupMembershipDto>(Error.Forbidden("Operational branch scope access resolver is required."));
 
         if (string.IsNullOrWhiteSpace(request.Reason))
             return Result.Failure<GroupMembershipDto>(Error.Validation("A transfer reason is required for governed group transfers."));
 
         var currentMembership = await _membershipRepository.GetByIdAsync(request.CurrentMembershipId, ct);
-        if (currentMembership == null || currentMembership.TenantId != tenantId)
+        if (currentMembership == null || currentMembership.TenantId != tenantId || currentMembership.IsDeleted)
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Current membership record not found."));
 
         if (currentMembership.Status != GroupMembershipStatus.Active)
             return Result.Failure<GroupMembershipDto>(Error.Validation("Only active group memberships can be transferred."));
 
         var currentGroup = await _groupRepository.GetByIdAsync(currentMembership.GroupId, ct);
-        if (currentGroup == null || currentGroup.TenantId != tenantId)
+        if (currentGroup == null || currentGroup.TenantId != tenantId || currentGroup.IsDeleted)
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Source training group not found."));
 
         var currentOffering = await _offeringRepository.GetByIdAsync(currentGroup.OfferingId, ct);
-        if (currentOffering == null || !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, currentOffering.BranchId))
+        if (currentOffering == null || currentOffering.TenantId != tenantId || currentOffering.IsDeleted)
+            return Result.Failure<GroupMembershipDto>(Error.NotFound("Source offering not found."));
+
+        if (!_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver!.CanAccessBranchAsync(tenantId, currentOffering.BranchId, "branches.scope-override", ct))
+        {
             return Result.Failure<GroupMembershipDto>(Error.Forbidden("You do not have authorization to manage groups for the source branch."));
+        }
 
         if (request.TargetGroupId == currentGroup.Id)
             return Result.Failure<GroupMembershipDto>(Error.Validation("Target group cannot be the same as the source group."));
 
         var targetGroup = await _groupRepository.GetByIdAsync(request.TargetGroupId, ct);
-        if (targetGroup == null || targetGroup.TenantId != tenantId)
+        if (targetGroup == null || targetGroup.TenantId != tenantId || targetGroup.IsDeleted)
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Target training group not found."));
 
         var targetOffering = await _offeringRepository.GetByIdAsync(targetGroup.OfferingId, ct);
-        if (targetOffering == null || !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, targetOffering.BranchId))
-            return Result.Failure<GroupMembershipDto>(Error.Forbidden("You do not have authorization to manage groups for the target branch."));
+        if (targetOffering == null || targetOffering.TenantId != tenantId || targetOffering.IsDeleted)
+            return Result.Failure<GroupMembershipDto>(Error.NotFound("Target offering not found."));
 
-        // Both groups must belong to the same program offering for an internal cohort transfer
+        if (!_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver!.CanAccessBranchAsync(tenantId, targetOffering.BranchId, "branches.scope-override", ct))
+        {
+            return Result.Failure<GroupMembershipDto>(Error.Forbidden("You do not have authorization to manage groups for the target branch."));
+        }
+
         if (targetGroup.OfferingId != currentGroup.OfferingId)
             return Result.Failure<GroupMembershipDto>(Error.Validation("Governed group transfers can only be performed between groups belonging to the same program offering."));
 
@@ -787,10 +908,9 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
             return Result.Failure<GroupMembershipDto>(Error.Conflict("CapacityExceeded", $"Target group has reached maximum capacity ({targetGroup.MaxCapacity}). Please join the waitlist."));
 
         var athlete = await _athleteRepository.GetByIdAsync(currentMembership.AthleteId, ct);
-        if (athlete == null || athlete.TenantId != tenantId)
+        if (athlete == null || athlete.TenantId != tenantId || athlete.IsDeleted)
             return Result.Failure<GroupMembershipDto>(Error.NotFound("Athlete not found."));
 
-        // Authoritative Age Eligibility & Season Anchor Check for Target Group (DEF-003)
         if (_programRepository != null && _seasonRepository != null)
         {
             var targetProgram = await _programRepository.GetByIdAsync(targetOffering.ProgramId, ct);
@@ -800,7 +920,6 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
             {
                 var seasonRefYear = AcademyAgePolicy.SeasonReferenceYear(targetSeason.StartDate, targetSeason.EndDate);
 
-                // Date of Birth presence check
                 if (athlete.DateOfBirth == default || athlete.DateOfBirth == DateOnly.MinValue)
                 {
                     if (targetProgram.MinAge > 0 || targetProgram.MaxAge > 0)
@@ -814,7 +933,6 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
                 {
                     var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
 
-                    // Rule 1: Over-age athletes are ALWAYS hard-blocked. Zero override permitted.
                     if (targetProgram.MaxAge > 0 && competitionAge > targetProgram.MaxAge)
                     {
                         return Result.Failure<GroupMembershipDto>(Error.Validation(
@@ -822,17 +940,13 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
                             $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({targetProgram.MaxAge}) for target group '{targetGroup.NameEn}'. Over-age athletes cannot be enrolled."));
                     }
 
-                    // Rule 2: Under-age athletes (playing up) allowed ONLY with ACADEMY_ENROLLMENTS_OVERRIDE permission and mandatory justification.
                     if (targetProgram.MinAge > 0 && competitionAge < targetProgram.MinAge)
                     {
-                        var hasOverridePermission = _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE") ||
-                                                    _currentUser.HasPermission("academy-enrollments.override");
-
-                        if (!hasOverridePermission)
+                        if (!_currentUser.HasPermission("academy-enrollments.override"))
                         {
-                            return Result.Failure<GroupMembershipDto>(Error.Validation(
+                            return Result.Failure<GroupMembershipDto>(Error.Forbidden(
                                 "AgeIneligibleUnderAge",
-                                $"Athlete competition age ({competitionAge}) is below minimum allowed age ({targetProgram.MinAge}) for target group '{targetGroup.NameEn}'. Under-age transfer requires ACADEMY_ENROLLMENTS_OVERRIDE permission."));
+                                $"Athlete competition age ({competitionAge}) is below minimum allowed age ({targetProgram.MinAge}) for target group '{targetGroup.NameEn}'. Under-age transfer requires 'academy-enrollments.override' permission."));
                         }
 
                         if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
@@ -880,13 +994,11 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
 
         var transferDate = request.EffectiveDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
 
-        // 1. Close current membership with full audit reason
         currentMembership.Status = GroupMembershipStatus.Transferred;
         currentMembership.EndDate = transferDate;
         currentMembership.TransferReason = request.Reason.Trim();
         currentGroup.ActiveMemberCount = Math.Max(0, currentGroup.ActiveMemberCount - 1);
 
-        // 2. Open new membership in target group
         var newMembership = new GroupMembership
         {
             Id = Guid.NewGuid(),
@@ -926,14 +1038,18 @@ public sealed class TransferAthleteGroupCommandHandler : IRequestHandler<Transfe
 }
 
 // ==========================================
-// 7. Assign Coach to Group (S4-03)
+// 7. Assign Coach to Group
 // ==========================================
 public sealed record AssignGroupCoachCommand(
     Guid GroupId,
     Guid StaffMemberId,
     GroupCoachRole Role,
     DateOnly? AssignedDate = null
-) : IRequest<Result<GroupCoachDto>>;
+) : ICommand<GroupCoachDto>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class AssignGroupCoachCommandHandler : IRequestHandler<AssignGroupCoachCommand, Result<GroupCoachDto>>
 {
@@ -942,9 +1058,10 @@ public sealed class AssignGroupCoachCommandHandler : IRequestHandler<AssignGroup
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IStaffReader _staffReader;
-    private readonly IAcademySportsContract _sportsCoreContract;
+    private readonly ISportsCoreContract _sportsCoreContract;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public AssignGroupCoachCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
@@ -952,9 +1069,10 @@ public sealed class AssignGroupCoachCommandHandler : IRequestHandler<AssignGroup
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<AcademyProgram> programRepository,
         IStaffReader staffReader,
-        IAcademySportsContract sportsCoreContract,
+        ISportsCoreContract sportsCoreContract,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _groupRepository = groupRepository;
         _coachRepository = coachRepository;
@@ -964,55 +1082,61 @@ public sealed class AssignGroupCoachCommandHandler : IRequestHandler<AssignGroup
         _sportsCoreContract = sportsCoreContract;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<GroupCoachDto>> Handle(AssignGroupCoachCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
             return Result.Failure<GroupCoachDto>(Error.Unauthorized("A valid tenant context is required."));
 
         var tenantId = _currentUser.TenantId.Value;
 
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+            return Result.Failure<GroupCoachDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+
         var group = await _groupRepository.GetByIdAsync(request.GroupId, ct);
-        if (group == null || group.TenantId != tenantId)
+        if (group == null || group.TenantId != tenantId || group.IsDeleted)
             return Result.Failure<GroupCoachDto>(Error.NotFound("Training group not found."));
 
         var offering = await _offeringRepository.GetByIdAsync(group.OfferingId, ct);
-        if (offering == null || !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
+            return Result.Failure<GroupCoachDto>(Error.NotFound("Program offering not found."));
+
+        if (!_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+        {
             return Result.Failure<GroupCoachDto>(Error.Forbidden("You do not have authorization to manage groups for this branch."));
+        }
 
         var program = await _programRepository.GetByIdAsync(offering.ProgramId, ct);
-        if (program == null || program.TenantId != tenantId)
+        if (program == null || program.TenantId != tenantId || program.IsDeleted)
             return Result.Failure<GroupCoachDto>(Error.NotFound("Program definition not found."));
 
-        // 1. Verify staff member identity via IStaffReader
         var staffResult = await _staffReader.GetByIdAsync(tenantId, request.StaffMemberId, ct);
         if (!staffResult.IsSuccess || !staffResult.Value.IsActive)
             return Result.Failure<GroupCoachDto>(Error.NotFound("Staff member not found or inactive in HRMS."));
 
         var staff = staffResult.Value;
 
-        // 2. Verify coach sport suitability and license validity via ISportsCoreContract
-        var isQualified = await _sportsCoreContract.IsCoachQualifiedForSportAsync(
+        var qualifiedResult = await _sportsCoreContract.IsCoachQualifiedForSportAsync(
             tenantId,
             request.StaffMemberId,
             program.SportId,
             program.DisciplineId,
             ct);
 
-        if (!isQualified)
+        if (qualifiedResult.IsFailure)
+            return Result.Failure<GroupCoachDto>(qualifiedResult.Error);
+
+        if (!qualifiedResult.Value)
             return Result.Failure<GroupCoachDto>(Error.Validation($"Staff member '{staff.FullName}' does not possess an active, valid SportsCore qualification or license for this program's sport."));
 
-        // 3. Check for existing active assignment in this group
-        var existingCoaches = await _coachRepository.GetAllAsync(ct);
-        var alreadyAssigned = existingCoaches.Any(c =>
-            c.TenantId == tenantId &&
-            c.GroupId == group.Id &&
-            c.StaffMemberId == request.StaffMemberId &&
-            c.IsActive &&
-            c.UnassignedDate == null);
+        var existingCoaches = await _coachRepository.FindAsync(
+            c => c.TenantId == tenantId && !c.IsDeleted && c.GroupId == group.Id && c.StaffMemberId == request.StaffMemberId && c.IsActive && c.UnassignedDate == null,
+            ct);
 
-        if (alreadyAssigned)
+        if (existingCoaches.Any())
             return Result.Failure<GroupCoachDto>(Error.Conflict($"Coach '{staff.FullName}' is already assigned to this training group."));
 
         var assignedDate = request.AssignedDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
@@ -1049,10 +1173,14 @@ public sealed class AssignGroupCoachCommandHandler : IRequestHandler<AssignGroup
 // ==========================================
 // 8. Remove Coach from Group
 // ==========================================
+[NaturallyIdempotent("Removing a coach assignment from a group is naturally idempotent.")]
 public sealed record RemoveGroupCoachCommand(
     Guid GroupId,
     Guid CoachAssignmentId
-) : IRequest<Result>;
+) : ICommand, IRequireFeature
+{
+    public string RequiredFeatureName => "Academy.Enabled";
+}
 
 public sealed class RemoveGroupCoachCommandHandler : IRequestHandler<RemoveGroupCoachCommand, Result>
 {
@@ -1061,38 +1189,50 @@ public sealed class RemoveGroupCoachCommandHandler : IRequestHandler<RemoveGroup
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver _scopeResolver;
 
     public RemoveGroupCoachCommandHandler(
         IAcademyRepository<TrainingGroup> groupRepository,
         IAcademyRepository<TrainingGroupCoach> coachRepository,
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver scopeResolver)
     {
         _groupRepository = groupRepository;
         _coachRepository = coachRepository;
         _offeringRepository = offeringRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result> Handle(RemoveGroupCoachCommand request, CancellationToken ct)
     {
-        if (_currentUser.TenantId == null)
+        if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
             return Result.Failure(Error.Unauthorized("A valid tenant context is required."));
 
         var tenantId = _currentUser.TenantId.Value;
 
+        if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
+            return Result.Failure(Error.Forbidden("Operational branch scope access resolver is required."));
+
         var group = await _groupRepository.GetByIdAsync(request.GroupId, ct);
-        if (group == null || group.TenantId != tenantId)
+        if (group == null || group.TenantId != tenantId || group.IsDeleted)
             return Result.Failure(Error.NotFound("Training group not found."));
 
         var offering = await _offeringRepository.GetByIdAsync(group.OfferingId, ct);
-        if (offering == null || !MultiBranchScopeEvaluator.CanAccessBranch(_currentUser, tenantId, offering.BranchId))
+        if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
+            return Result.Failure(Error.NotFound("Program offering not found."));
+
+        if (!_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+        {
             return Result.Failure(Error.Forbidden("You do not have authorization to manage groups for this branch."));
+        }
 
         var coach = await _coachRepository.GetByIdAsync(request.CoachAssignmentId, ct);
-        if (coach == null || coach.TenantId != tenantId || coach.GroupId != group.Id)
+        if (coach == null || coach.TenantId != tenantId || coach.GroupId != group.Id || coach.IsDeleted)
             return Result.Failure(Error.NotFound("Coach assignment record not found in this group."));
 
         coach.IsActive = false;

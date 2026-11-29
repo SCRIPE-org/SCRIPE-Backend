@@ -36,6 +36,8 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         typeof(Plugins.Infrastructure.Providers.PluginsFeatureProvider).Assembly,
         typeof(Venue.Infrastructure.Providers.VenueFeatureProvider).Assembly,
         typeof(WorkManagement.Infrastructure.Providers.WorkManagementFeatureProvider).Assembly,
+        typeof(Academy.Infrastructure.DependencyInjection).Assembly,
+        typeof(SportsCore.Infrastructure.DependencyInjection).Assembly,
     ];
 
     /// <summary>
@@ -120,6 +122,8 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
             ["plugins_data_store.manage"] =
                 UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
             ["menus.manage_links"] =
+                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+            ["sports-core.sports.manage"] =
                 UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
 
             // Granular DataExchange or reserved action variants not mapped to active controller routes

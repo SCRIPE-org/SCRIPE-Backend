@@ -1,3 +1,4 @@
+using Academy.Infrastructure.Persistence;
 using Analytics.Infrastructure.Persistence;
 using CatalogPricing.Infrastructure.Persistence;
 using Communication.Infrastructure.Persistence;
@@ -42,6 +43,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
         var services = new ServiceCollection();
 
         // Register all module receipt contexts as configured across monorepo infrastructure
+        services.AddModuleReceiptContext<AcademyDbContext>("Academy");
         services.AddModuleReceiptContext<AnalyticsDbContext>("Analytics");
         services.AddModuleReceiptContext<CatalogPricingDbContext>("CatalogPricing");
         services.AddModuleReceiptContext<CommunicationDbContext>("Communication");
@@ -77,7 +79,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
 
         var registrations = sp.GetServices<ModuleReceiptRegistration>().ToList();
         Assert.NotEmpty(registrations);
-        Assert.Equal(19, registrations.Count); // 18 modules + Core
+        Assert.Equal(20, registrations.Count); // 19 modules + Core
 
         var backendRoot = FindBackendRootDirectory();
         var failureReports = new List<string>();
@@ -176,7 +178,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
 
         // Assert zero missing receipt schemas across all 19 contexts * 3 providers = 57 providers
         Assert.Empty(failureReports);
-        Assert.Equal(19 * 3, verifiedMigrationsCount); // Exactly 57 verified provider migrations
+        Assert.Equal(20 * 3, verifiedMigrationsCount); // Exactly 60 verified provider migrations
     }
 
     /// <summary>
