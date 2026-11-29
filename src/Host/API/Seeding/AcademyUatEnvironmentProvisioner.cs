@@ -146,6 +146,7 @@ public static class AcademyUatEnvironmentProvisioner
                 using (SeedingScope.Begin())
                 {
                     await ExecuteRequiredStepAsync("Identity", () => ProvisionIdentityAndPersonasAsync(serviceProvider, logger, ct), logger);
+                    await ExecuteRequiredStepAsync("Entitlements", () => ProvisionEntitlementsAsync(serviceProvider, logger, ct), logger);
                     await ExecuteRequiredStepAsync("Hrms", () => ProvisionHrmsAsync(serviceProvider, logger, ct), logger);
                 }
                 logger.LogInformation("✅ [UAT-Provisioner] SCRIPE Academy UAT Environment is active and synced.");
@@ -780,6 +781,7 @@ public static class AcademyUatEnvironmentProvisioner
                 ["Venue.Enabled"] = ("false", FeatureValueType.Boolean, "Venue"),
                 ["SportsCore.Enabled"] = ("true", FeatureValueType.Boolean, "SportsCore"),
                 ["DataTransfer.Access"] = ("true", FeatureValueType.Boolean, "DataTransfer"),
+                ["Identity.Require2FA"] = ("false", FeatureValueType.Boolean, "Identity"),
                 ["Academy.MaxAthletes"] = ("500", FeatureValueType.Numeric, "Academy"),
                 ["Academy.MaxPrograms"] = ("50", FeatureValueType.Numeric, "Academy"),
                 ["Academy.MaxTrainingGroups"] = ("50", FeatureValueType.Numeric, "Academy")
