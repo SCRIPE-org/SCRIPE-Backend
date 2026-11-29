@@ -135,7 +135,7 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         );
 
         if (!_currentUser.IsSystemProtectedAdmin && _assignmentScopeGuard != null &&
-            _assignmentScopeGuard.IsAssignmentRestricted("academy-enrollments.view", SessionAccessPolicy.ViewAll))
+            _assignmentScopeGuard.IsAssignmentRestricted("academy-enrollments.view", expansionPermission: null))
         {
             var assignedAthleteIds = await _assignmentScopeGuard.GetAssignedAthleteIdsAsync(tenantId, ct);
             enrollments = enrollments.Where(e => assignedAthleteIds.Contains(e.AthleteId)).ToList();

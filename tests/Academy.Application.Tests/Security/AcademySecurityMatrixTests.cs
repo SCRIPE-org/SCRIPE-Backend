@@ -21,12 +21,15 @@ public class AcademySecurityMatrixTests
     private ICurrentUser CreatePersonaUser(string roleCode, Guid tenantId, Guid? homeBranchId = null)
     {
         var user = Substitute.For<ICurrentUser>();
+        user.Id.Returns(Guid.NewGuid());
+        user.IsAdmin.Returns(true);
         user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
         user.CanAccessTenant(Arg.Is<Guid>(g => g != tenantId)).Returns(false);
         user.IsSystemProtectedAdmin.Returns(false);
         user.Roles.Returns(new List<string> { roleCode });
         user.RestrictedFields.Returns(new Dictionary<string, List<string>>());
+        user.PermissionScopes.Returns(new Dictionary<string, string>());
 
         if (AcademyRoleTemplateCatalog.RolePermissions.TryGetValue(roleCode, out var permissions))
         {
@@ -161,6 +164,7 @@ public class AcademySecurityMatrixTests
 
         // Positive grants
         specialist.HasPermission("academy-sessions.view").Should().BeTrue();
+        specialist.HasPermission("academy-sessions.view-all").Should().BeTrue();
         specialist.HasPermission("academy-attendance.view").Should().BeTrue();
         specialist.HasPermission("academy-assessments.record").Should().BeTrue();
 
@@ -203,6 +207,7 @@ public class AcademySecurityMatrixTests
     {
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(userId);
+        user.IsAdmin.Returns(true);
         user.TenantId.Returns(tenantId);
         user.CanAccessTenant(tenantId).Returns(true);
         user.CanAccessTenant(Arg.Is<Guid>(g => g != tenantId)).Returns(false);
@@ -300,6 +305,89 @@ public class AcademySecurityMatrixTests
         var coachGuard = new AcademyAssignmentScopeGuard(db, coach, Substitute.For<IStaffReader>());
         coachGuard.IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
             .Should().BeTrue("Standard Coach remains restricted to assigned sessions and groups");
+    }
+
+    [Fact]
+    public void AssignmentScopeGuard_OmittedOrNullPermissionScopes_FollowsTenantDefaultAndExplicitOwnOverrides()
+    {
+        var tenantId = Guid.NewGuid();
+        using var db = CreateInMemoryDb();
+        var staffReader = Substitute.For<IStaffReader>();
+
+        var scopeMaps = new IReadOnlyDictionary<string, string>[]
+        {
+            new Dictionary<string, string>(),
+            null!,
+        };
+
+        var expandedRoles = new[]
+        {
+            AcademyRoleTemplateCatalog.TenantAdmin,
+            AcademyRoleTemplateCatalog.AcademyDirector,
+            AcademyRoleTemplateCatalog.AcademyAdmin,
+            AcademyRoleTemplateCatalog.HeadCoach,
+            AcademyRoleTemplateCatalog.SpecialistStaff,
+        };
+
+        foreach (var permissionScopes in scopeMaps)
+        {
+            foreach (var roleCode in expandedRoles)
+            {
+                var actor = CreateStaffPersonaUser(roleCode, tenantId, Guid.NewGuid());
+                actor.PermissionScopes.Returns(permissionScopes);
+                var guard = new AcademyAssignmentScopeGuard(db, actor, staffReader);
+
+                guard.IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
+                    .Should().BeFalse($"{roleCode} with omitted/null PermissionScopes should not be assignment-restricted for academy-sessions.view");
+                guard.IsAssignmentRestricted("academy-groups.view", SessionAccessPolicy.ViewAll)
+                    .Should().BeFalse($"{roleCode} with omitted/null PermissionScopes should not be assignment-restricted for academy-groups.view");
+            }
+
+            var finance = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.FinanceOperator, tenantId, Guid.NewGuid());
+            finance.PermissionScopes.Returns(permissionScopes);
+            var financeGuard = new AcademyAssignmentScopeGuard(db, finance, staffReader);
+
+            financeGuard.IsAssignmentRestricted("academy-enrollments.view", expansionPermission: null)
+                .Should().BeFalse("FinanceOperator with omitted/null PermissionScopes is branch-scoped without coach assignment lock");
+            financeGuard.IsAssignmentRestricted("academy-overview.view", expansionPermission: null)
+                .Should().BeFalse("FinanceOperator with omitted/null PermissionScopes can view tenant overview metrics");
+
+            var coach = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.Coach, tenantId, Guid.NewGuid());
+            coach.PermissionScopes.Returns(permissionScopes);
+            var coachGuard = new AcademyAssignmentScopeGuard(db, coach, staffReader);
+
+            coachGuard.IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
+                .Should().BeTrue("Coach without academy-sessions.view-all stays assignment-restricted");
+            coachGuard.IsAssignmentRestricted("academy-groups.view")
+                .Should().BeTrue("Coach without academy-sessions.view-all stays group-assignment-restricted");
+        }
+
+        var directorOwnPerm = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, tenantId, Guid.NewGuid());
+        directorOwnPerm.PermissionScopes.Returns(new Dictionary<string, string>
+        {
+            ["academy-groups.view"] = "own",
+        });
+        new AcademyAssignmentScopeGuard(db, directorOwnPerm, staffReader)
+            .IsAssignmentRestricted("academy-groups.view")
+            .Should().BeTrue("Explicit 'own' override on primary permission restricts caller to assigned groups");
+
+        var directorOwnExpansion = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.AcademyDirector, tenantId, Guid.NewGuid());
+        directorOwnExpansion.PermissionScopes.Returns(new Dictionary<string, string>
+        {
+            [SessionAccessPolicy.ViewAll] = "own",
+        });
+        new AcademyAssignmentScopeGuard(db, directorOwnExpansion, staffReader)
+            .IsAssignmentRestricted("academy-groups.view", SessionAccessPolicy.ViewAll)
+            .Should().BeTrue("Explicit 'own' override on expansion permission restricts caller to assigned groups");
+
+        var financeOwnPerm = CreateStaffPersonaUser(AcademyRoleTemplateCatalog.FinanceOperator, tenantId, Guid.NewGuid());
+        financeOwnPerm.PermissionScopes.Returns(new Dictionary<string, string>
+        {
+            ["academy-enrollments.view"] = "own",
+        });
+        new AcademyAssignmentScopeGuard(db, financeOwnPerm, staffReader)
+            .IsAssignmentRestricted("academy-enrollments.view", expansionPermission: null)
+            .Should().BeTrue("Explicit 'own' override enforces assignment restriction even when expansionPermission is null");
     }
 
     [Fact]

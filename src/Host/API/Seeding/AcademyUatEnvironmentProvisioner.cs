@@ -499,7 +499,7 @@ public static class AcademyUatEnvironmentProvisioner
             }
             else if (roleCode == "AUDITOR")
             {
-                permsToAssign = allPerms.Where(p => !p.PlatformOnly && (p.Action == "view" || p.Action == "view_details")).ToList();
+                permsToAssign = allPerms.Where(p => !p.PlatformOnly && (p.Action == "view" || p.Action == "view_details" || p.Action == "view-all")).ToList();
             }
             else if (AcademyRoleTemplateCatalog.RolePermissions.TryGetValue(roleCode, out var allowedKeys))
             {

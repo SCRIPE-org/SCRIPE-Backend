@@ -267,6 +267,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-programs.view",
                 "academy-groups.view",
                 "academy-sessions.view",
+                "academy-sessions.view-all",
                 "academy-attendance.view",
                 "academy-locations.view",
                 "academy-assessments.view",

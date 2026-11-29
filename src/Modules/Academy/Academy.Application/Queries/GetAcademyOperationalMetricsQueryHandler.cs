@@ -197,7 +197,7 @@ public sealed class GetAcademyOperationalMetricsQueryHandler
         IReadOnlySet<Guid>? assignedAthleteIds = null;
         HashSet<Guid>? assignedGroupIds = null;
         if (!_currentUser.IsSystemProtectedAdmin && _assignmentScopeGuard != null &&
-            _assignmentScopeGuard.IsAssignmentRestricted("academy-overview.view", SessionAccessPolicy.ViewAll))
+            _assignmentScopeGuard.IsAssignmentRestricted("academy-overview.view", expansionPermission: null))
         {
             assignedAthleteIds = await _assignmentScopeGuard.GetAssignedAthleteIdsAsync(tenantId, ct);
             assignedGroupIds = (await _assignmentScopeGuard.GetAssignedGroupIdsAsync(tenantId, ct)).ToHashSet();

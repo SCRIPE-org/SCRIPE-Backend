@@ -28,13 +28,13 @@ public sealed class AcademyAssignmentScopeGuard(
             return true;
 
         if (string.IsNullOrWhiteSpace(expansionPermission))
-            return scope is null;
+            return false;
 
         if (!currentUser.HasPermission(expansionPermission))
             return true;
 
         var expansionScope = currentUser.PermissionScopes?.GetValueOrDefault(expansionPermission);
-        return expansionScope is null || string.Equals(expansionScope, "own", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(expansionScope, "own", StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<Guid?> GetCurrentStaffMemberIdAsync(Guid tenantId, CancellationToken ct = default)

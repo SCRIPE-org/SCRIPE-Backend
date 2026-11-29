@@ -160,8 +160,11 @@ public sealed class ExportAcademyOperationalDataQueryHandler
 
         IReadOnlySet<Guid>? assignedAthleteIds = null;
         HashSet<Guid>? assignedGroupIds = null;
+        var exportExpansion = string.Equals(normalizedDataset, "enrollments", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : SessionAccessPolicy.ViewAll;
         if (!_currentUser.IsSystemProtectedAdmin && _assignmentScopeGuard != null &&
-            _assignmentScopeGuard.IsAssignmentRestricted(requiredPermission, SessionAccessPolicy.ViewAll))
+            _assignmentScopeGuard.IsAssignmentRestricted(requiredPermission, expansionPermission: exportExpansion))
         {
             assignedAthleteIds = await _assignmentScopeGuard.GetAssignedAthleteIdsAsync(tenantId, ct);
             assignedGroupIds = (await _assignmentScopeGuard.GetAssignedGroupIdsAsync(tenantId, ct)).ToHashSet();

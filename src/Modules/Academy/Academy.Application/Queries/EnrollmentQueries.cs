@@ -104,7 +104,7 @@ public sealed class GetEnrollmentsQueryHandler : IRequestHandler<GetEnrollmentsQ
                 : (await _scopeResolver.GetAccessibleBranchIdsAsync(tenantId, distinctBranches, "branches.scope-override", ct)).ToHashSet();
         }
 
-        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted("academy-enrollments.view") ?? false;
+        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted("academy-enrollments.view", expansionPermission: null) ?? false;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var list = new List<EnrollmentDto>();
 
@@ -227,7 +227,7 @@ public sealed class GetEnrollmentByIdQueryHandler : IRequestHandler<GetEnrollmen
             }
         }
 
-        if (_assignmentScopeGuard?.IsAssignmentRestricted("academy-enrollments.view") == true
+        if (_assignmentScopeGuard?.IsAssignmentRestricted("academy-enrollments.view", expansionPermission: null) == true
             && !await _assignmentScopeGuard.IsAssignedCoachForEnrollmentAsync(tenantId, enrollment.Id, ct))
         {
             return Result.Failure<EnrollmentDto>(Error.NotFound("Enrollment not found."));

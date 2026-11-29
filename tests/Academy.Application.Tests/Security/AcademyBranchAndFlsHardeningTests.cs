@@ -15,6 +15,7 @@ using Academy.Infrastructure.Persistence;
 using Academy.Infrastructure.Security;
 using Academy.Infrastructure.Services;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Behaviors;
@@ -1303,6 +1304,333 @@ public sealed class AcademyBranchAndFlsHardeningTests
             Arg.Is<string>(t => t.Length > 0),
             Arg.Is<string>(b => b.Length > 0),
             Arg.Is<string>(b => b.Length > 0));
+    }
+
+    [Fact]
+    public async Task FinanceOperator_WithOmittedPermissionScopes_ReadsScopedCommercialAndOverviewData_WhileAthletesExportRetainsViewAllGuard()
+    {
+        var financePermissions = AcademyRoleTemplateCatalog.RolePermissions[AcademyRoleTemplateCatalog.FinanceOperator];
+        var financeUser = CreateBackofficeUser(
+            TenantA,
+            Guid.NewGuid(),
+            new Dictionary<string, string>(),
+            financePermissions.ToArray());
+
+        await using var db = CreateInMemoryDb(financeUser);
+        var seasonId = Guid.NewGuid();
+        var programId = Guid.NewGuid();
+        var offeringAId = Guid.NewGuid();
+        var offeringBId = Guid.NewGuid();
+        var athleteAId = Guid.NewGuid();
+        var athleteBId = Guid.NewGuid();
+        var enrollmentAId = Guid.NewGuid();
+        var enrollmentBId = Guid.NewGuid();
+
+        db.Seasons.Add(new AcademySeason
+        {
+            Id = seasonId,
+            TenantId = TenantA,
+            NameEn = "2026 Season",
+            NameAr = "موسم 2026",
+            StartDate = new DateOnly(2026, 9, 1),
+            EndDate = new DateOnly(2027, 5, 31),
+            Status = SeasonStatus.Active,
+        });
+        db.Programs.Add(new AcademyProgram
+        {
+            Id = programId,
+            TenantId = TenantA,
+            SportId = FootballSportId,
+            Code = "FB-ACADEMY",
+            NameEn = "Football Academy",
+            NameAr = "أكاديمية كرة القدم",
+            MinAge = 8,
+            MaxAge = 16,
+            Status = ProgramStatus.Published,
+        });
+        db.Offerings.AddRange(
+            new ProgramOffering
+            {
+                Id = offeringAId,
+                TenantId = TenantA,
+                ProgramId = programId,
+                BranchId = BranchA,
+                SeasonId = seasonId,
+                NameEn = "Riyadh U14",
+                NameAr = "الرياض تحت 14",
+                StartDate = new DateOnly(2026, 9, 1),
+                EndDate = new DateOnly(2026, 12, 31),
+                MaxCapacity = 30,
+                Status = OfferingStatus.OpenForEnrollment,
+            },
+            new ProgramOffering
+            {
+                Id = offeringBId,
+                TenantId = TenantA,
+                ProgramId = programId,
+                BranchId = BranchB,
+                SeasonId = seasonId,
+                NameEn = "Jeddah U14",
+                NameAr = "جدة تحت 14",
+                StartDate = new DateOnly(2026, 9, 1),
+                EndDate = new DateOnly(2026, 12, 31),
+                MaxCapacity = 30,
+                Status = OfferingStatus.OpenForEnrollment,
+            });
+        var athleteA = NewAthlete(athleteAId, TenantA, BranchA);
+        athleteA.FirstNameEn = "Tariq";
+        athleteA.LastNameEn = "Al-Harbi";
+        var athleteB = NewAthlete(athleteBId, TenantA, BranchB);
+        athleteB.FirstNameEn = "Omar";
+        athleteB.LastNameEn = "BranchB";
+        db.Athletes.AddRange(athleteA, athleteB);
+
+        db.Enrollments.AddRange(
+            new AcademyEnrollment
+            {
+                Id = enrollmentAId,
+                TenantId = TenantA,
+                AthleteId = athleteAId,
+                OfferingId = offeringAId,
+                EnrollmentDate = new DateOnly(2026, 9, 5),
+                Status = EnrollmentStatus.Active,
+                PriceAmount = 1500m,
+                PriceCurrency = "SAR",
+                BillingStatus = BillingStatus.Unbilled,
+            },
+            new AcademyEnrollment
+            {
+                Id = enrollmentBId,
+                TenantId = TenantA,
+                AthleteId = athleteBId,
+                OfferingId = offeringBId,
+                EnrollmentDate = new DateOnly(2026, 9, 5),
+                Status = EnrollmentStatus.Active,
+                PriceAmount = 1800m,
+                PriceCurrency = "SAR",
+                BillingStatus = BillingStatus.Unbilled,
+            });
+        await db.SaveChangesAsync();
+
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver.GetAccessibleBranchIdsAsync(TenantA, Arg.Any<IReadOnlyCollection<Guid>>(), "branches.scope-override", Arg.Any<CancellationToken>())
+            .Returns(new[] { BranchA });
+
+        var realGuard = new AcademyAssignmentScopeGuard(db, financeUser, Substitute.For<IStaffReader>());
+        var enrollmentRepo = new AcademyRepository<AcademyEnrollment>(db);
+        var athleteRepo = new AcademyRepository<AcademyAthlete>(db);
+        var offeringRepo = new AcademyRepository<ProgramOffering>(db);
+        var programRepo = new AcademyRepository<AcademyProgram>(db);
+
+        var enrollmentsHandler = new GetEnrollmentsQueryHandler(
+            enrollmentRepo,
+            athleteRepo,
+            offeringRepo,
+            financeUser,
+            scopeResolver,
+            realGuard);
+        var enrollmentsResult = await enrollmentsHandler.Handle(new GetEnrollmentsQuery(), CancellationToken.None);
+        enrollmentsResult.IsSuccess.Should().BeTrue();
+        enrollmentsResult.Value.Should().ContainSingle(e => e.Id == enrollmentAId);
+
+        var financeContract = Substitute.For<IFinanceContract>();
+        financeContract.GetReceivablesBySourceReferencesAsync(TenantA, Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(Array.Empty<FinanceReceivableDetailsDto>()));
+
+        var feesHandler = new GetAcademyFeesReceivablesQueryHandler(
+            enrollmentRepo,
+            offeringRepo,
+            programRepo,
+            athleteRepo,
+            financeContract,
+            financeUser,
+            scopeResolver,
+            realGuard);
+        var feesResult = await feesHandler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
+        feesResult.IsSuccess.Should().BeTrue();
+        feesResult.Value.TotalCount.Should().Be(1);
+        feesResult.Value.Items.Should().ContainSingle(i => i.EnrollmentId == enrollmentAId && i.BranchId == BranchA);
+
+        var mediator = Substitute.For<ISender>();
+        mediator.Send(Arg.Any<GetAcademyFeesReceivablesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(call => feesHandler.Handle(call.Arg<GetAcademyFeesReceivablesQuery>(), CancellationToken.None));
+        var sportsContract = Substitute.For<ISportsCoreContract>();
+        sportsContract.GetActiveSportsAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<SportDto>>(new[]
+            {
+                new SportDto(FootballSportId, "FOOTBALL", "Football", "كرة القدم", null, null, true),
+            }));
+
+        var metricsHandler = new GetAcademyOperationalMetricsQueryHandler(
+            enrollmentRepo,
+            offeringRepo,
+            programRepo,
+            new AcademyRepository<AcademySeason>(db),
+            new AcademyRepository<TrainingGroup>(db),
+            new AcademyRepository<GroupMembership>(db),
+            new AcademyRepository<AcademyTrial>(db),
+            athleteRepo,
+            mediator,
+            financeUser,
+            sportsContract,
+            scopeResolver,
+            realGuard,
+            new AcademyRepository<TrainingSession>(db),
+            new AcademyRepository<SessionAttendance>(db));
+        var metricsResult = await metricsHandler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
+        metricsResult.IsSuccess.Should().BeTrue();
+        metricsResult.Value.TotalEnrollmentsCount.Should().Be(1);
+        metricsResult.Value.EnrollmentsByBranch.Should().ContainSingle(b => b.BranchId == BranchA && b.EnrollmentCount == 1);
+
+        var restrictedResolver = Substitute.For<IRestrictedFieldsResolver>();
+        restrictedResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.Encrypt(Arg.Any<Guid>()).Returns(call => $"enc-{call.Arg<Guid>():N}".Substring(0, 12));
+
+        var financePlusAthletesUser = CreateBackofficeUser(
+            TenantA,
+            Guid.NewGuid(),
+            new Dictionary<string, string>(),
+            financePermissions.Concat(new[] { "academy-athletes.view" }).ToArray());
+        var financeAthletesGuard = new AcademyAssignmentScopeGuard(db, financePlusAthletesUser, Substitute.For<IStaffReader>());
+
+        var exportHandler = new ExportAcademyOperationalDataQueryHandler(
+            enrollmentRepo,
+            offeringRepo,
+            programRepo,
+            athleteRepo,
+            new AcademyRepository<TrainingGroup>(db),
+            new AcademyRepository<GroupMembership>(db),
+            new AcademyRepository<AcademyTrial>(db),
+            financePlusAthletesUser,
+            scopeResolver,
+            financeAthletesGuard,
+            restrictedResolver,
+            idEncryption);
+
+        var enrollmentsExport = await exportHandler.Handle(new ExportAcademyOperationalDataQuery("enrollments"), CancellationToken.None);
+        enrollmentsExport.IsSuccess.Should().BeTrue();
+        enrollmentsExport.Value.RowCount.Should().Be(1);
+        Encoding.UTF8.GetString(enrollmentsExport.Value.CsvBytes).Should().Contain(idEncryption.Encrypt(enrollmentAId));
+
+        var athletesExport = await exportHandler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+        athletesExport.IsSuccess.Should().BeTrue();
+        athletesExport.Value.RowCount.Should().Be(0,
+            "Non-enrollments dataset export must continue requiring academy-sessions.view-all to avoid coach assignment restriction");
+    }
+
+    [Fact]
+    public async Task TenantAdmin_WithOmittedPermissionScopesAndNoCoachAssignments_RetrievesScopedTrainingGroups()
+    {
+        var tenantAdminPermissions = AcademyRoleTemplateCatalog.RolePermissions[AcademyRoleTemplateCatalog.TenantAdmin];
+        var tenantAdmin = CreateBackofficeUser(
+            TenantA,
+            Guid.NewGuid(),
+            new Dictionary<string, string>(),
+            tenantAdminPermissions.ToArray());
+
+        await using var db = CreateInMemoryDb(tenantAdmin);
+        var seasonId = Guid.NewGuid();
+        var programId = Guid.NewGuid();
+        var offeringAId = Guid.NewGuid();
+        var offeringBId = Guid.NewGuid();
+        var groupAId = Guid.NewGuid();
+        var groupBId = Guid.NewGuid();
+
+        db.Seasons.Add(new AcademySeason
+        {
+            Id = seasonId,
+            TenantId = TenantA,
+            NameEn = "Autumn",
+            NameAr = "خريف",
+            StartDate = new DateOnly(2026, 9, 1),
+            EndDate = new DateOnly(2026, 12, 31),
+            Status = SeasonStatus.Active,
+        });
+        db.Programs.Add(new AcademyProgram
+        {
+            Id = programId,
+            TenantId = TenantA,
+            SportId = FootballSportId,
+            Code = "FB-01",
+            NameEn = "Youth Football",
+            NameAr = "كرة قدم",
+            MinAge = 8,
+            MaxAge = 14,
+            Status = ProgramStatus.Published,
+        });
+        db.Offerings.AddRange(
+            new ProgramOffering
+            {
+                Id = offeringAId,
+                TenantId = TenantA,
+                ProgramId = programId,
+                BranchId = BranchA,
+                SeasonId = seasonId,
+                NameEn = "Riyadh Offering",
+                NameAr = "عرض الرياض",
+                StartDate = new DateOnly(2026, 9, 1),
+                EndDate = new DateOnly(2026, 12, 31),
+                MaxCapacity = 25,
+                Status = OfferingStatus.OpenForEnrollment,
+            },
+            new ProgramOffering
+            {
+                Id = offeringBId,
+                TenantId = TenantA,
+                ProgramId = programId,
+                BranchId = BranchB,
+                SeasonId = seasonId,
+                NameEn = "Jeddah Offering",
+                NameAr = "عرض جدة",
+                StartDate = new DateOnly(2026, 9, 1),
+                EndDate = new DateOnly(2026, 12, 31),
+                MaxCapacity = 25,
+                Status = OfferingStatus.OpenForEnrollment,
+            });
+        db.TrainingGroups.AddRange(
+            new TrainingGroup
+            {
+                Id = groupAId,
+                TenantId = TenantA,
+                OfferingId = offeringAId,
+                NameEn = "Riyadh Eagles",
+                NameAr = "صقور الرياض",
+                MaxCapacity = 20,
+                Status = TrainingGroupStatus.Active,
+            },
+            new TrainingGroup
+            {
+                Id = groupBId,
+                TenantId = TenantA,
+                OfferingId = offeringBId,
+                NameEn = "Jeddah Falcons",
+                NameAr = "صقور جدة",
+                MaxCapacity = 20,
+                Status = TrainingGroupStatus.Active,
+            });
+        await db.SaveChangesAsync();
+
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver.GetAccessibleBranchIdsAsync(TenantA, Arg.Any<IReadOnlyCollection<Guid>>(), "branches.scope-override", Arg.Any<CancellationToken>())
+            .Returns(new[] { BranchA });
+
+        var handler = new GetTrainingGroupsQueryHandler(
+            new AcademyRepository<TrainingGroup>(db),
+            new AcademyRepository<ProgramOffering>(db),
+            new AcademyRepository<TrainingGroupCoach>(db),
+            Substitute.For<IStaffReader>(),
+            tenantAdmin,
+            new AcademyRepository<AcademyProgram>(db),
+            new AcademyRepository<AcademySeason>(db),
+            scopeResolver,
+            new AcademyAssignmentScopeGuard(db, tenantAdmin, Substitute.For<IStaffReader>()));
+
+        var result = await handler.Handle(new GetTrainingGroupsQuery(), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle(g => g.Id == groupAId && g.BranchId == BranchA);
     }
 
     private static ICurrentUser CreatePlatformAdminUser(Guid tenantId)
