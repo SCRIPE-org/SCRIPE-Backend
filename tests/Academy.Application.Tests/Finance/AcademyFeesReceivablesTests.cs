@@ -427,4 +427,217 @@ public class AcademyFeesReceivablesTests
         result.Value.Items.Should().ContainSingle(i => i.OfferingId == _offeringId1);
         result.Value.Items.Should().NotContain(i => i.OfferingId == _offeringId2);
     }
+
+    [Fact]
+    public async Task ShouldReconcileIssuedFinanceInvoiceAsInvoicedAndFilterByBillingStatus()
+    {
+        // Arrange
+        var enrollment = CreateEnrollment(_athleteId1, "INV-HILAL-2026-00001", 500m);
+        var details = CreateFinanceDetails(
+            enrollment.Id,
+            "INV-HILAL-2026-00001",
+            status: "Issued",
+            totalAmount: 500m,
+            paidAmount: 0m,
+            outstandingAmount: 500m);
+
+        SetupReceivablesQuery(new[] { enrollment }, new[] { details });
+        var handler = CreateReceivablesHandler();
+
+        // Act
+        var unfiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
+        var invoicedFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Invoiced"), CancellationToken.None);
+        var unbilledFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Unbilled"), CancellationToken.None);
+
+        // Assert
+        unfiltered.IsSuccess.Should().BeTrue();
+        unfiltered.Value.TotalCount.Should().Be(1);
+        var item = unfiltered.Value.Items.Should().ContainSingle().Subject;
+        item.BillingStatus.Should().Be("Invoiced");
+        item.FinanceInvoiceStatus.Should().Be("Issued");
+        item.TotalInvoicedAmount.Should().Be(500m);
+        item.OutstandingAmount.Should().Be(500m);
+
+        invoicedFiltered.IsSuccess.Should().BeTrue();
+        invoicedFiltered.Value.TotalCount.Should().Be(1);
+        invoicedFiltered.Value.Items.Should().ContainSingle(i => i.EnrollmentId == enrollment.Id);
+
+        unbilledFiltered.IsSuccess.Should().BeTrue();
+        unbilledFiltered.Value.TotalCount.Should().Be(0);
+        unbilledFiltered.Value.Items.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Issued")]
+    [InlineData("PartiallyPaid")]
+    public async Task ShouldReconcilePartiallyPaidReceivableFromAmountsAndFilterByBillingStatus(string rawFinanceStatus)
+    {
+        // Arrange
+        var enrollment = CreateEnrollment(_athleteId2, "INV-PARTIAL-0001", 1500m);
+        var details = CreateFinanceDetails(
+            enrollment.Id,
+            "INV-PARTIAL-0001",
+            status: rawFinanceStatus,
+            totalAmount: 1500m,
+            paidAmount: 500m,
+            outstandingAmount: 1000m);
+
+        SetupReceivablesQuery(new[] { enrollment }, new[] { details });
+        var handler = CreateReceivablesHandler();
+
+        // Act
+        var unfiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
+        var partialFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "PartiallyPaid"), CancellationToken.None);
+        var invoicedFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Invoiced"), CancellationToken.None);
+
+        // Assert
+        unfiltered.IsSuccess.Should().BeTrue();
+        var item = unfiltered.Value.Items.Should().ContainSingle().Subject;
+        item.BillingStatus.Should().Be("PartiallyPaid");
+        item.FinanceInvoiceStatus.Should().Be(rawFinanceStatus);
+        item.PaidAmount.Should().Be(500m);
+        item.OutstandingAmount.Should().Be(1000m);
+
+        partialFiltered.IsSuccess.Should().BeTrue();
+        partialFiltered.Value.TotalCount.Should().Be(1);
+        partialFiltered.Value.Items.Should().ContainSingle(i => i.EnrollmentId == enrollment.Id);
+
+        invoicedFiltered.IsSuccess.Should().BeTrue();
+        invoicedFiltered.Value.TotalCount.Should().Be(0);
+        invoicedFiltered.Value.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ShouldNormalizeCreditBalanceDraftAndVoidedFinanceStatuses()
+    {
+        // Arrange
+        var creditEnrollment = CreateEnrollment(_athleteId1, "INV-CREDIT-0001", 1500m);
+        var draftEnrollment = CreateEnrollment(_athleteId2, "INV-DRAFT-0001", 1500m);
+        var voidedEnrollment = CreateEnrollment(_athleteId3, "INV-VOID-0001", 1500m);
+
+        var creditDetails = CreateFinanceDetails(
+            creditEnrollment.Id,
+            "INV-CREDIT-0001",
+            status: "CreditBalance",
+            totalAmount: 1500m,
+            paidAmount: 1600m,
+            outstandingAmount: 0m);
+
+        var draftDetails = CreateFinanceDetails(
+            draftEnrollment.Id,
+            "INV-DRAFT-0001",
+            status: "Draft",
+            totalAmount: 1500m,
+            paidAmount: 0m,
+            outstandingAmount: 1500m);
+
+        var voidedDetails = CreateFinanceDetails(
+            voidedEnrollment.Id,
+            "INV-VOID-0001",
+            status: "Voided",
+            totalAmount: 1500m,
+            paidAmount: 0m,
+            outstandingAmount: 0m);
+
+        SetupReceivablesQuery(
+            new[] { creditEnrollment, draftEnrollment, voidedEnrollment },
+            new[] { creditDetails, draftDetails, voidedDetails });
+        var handler = CreateReceivablesHandler();
+
+        // Act
+        var unfiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
+        var paidFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Paid"), CancellationToken.None);
+        var unbilledFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Unbilled"), CancellationToken.None);
+        var voidedFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Voided"), CancellationToken.None);
+
+        // Assert
+        unfiltered.IsSuccess.Should().BeTrue();
+        unfiltered.Value.TotalCount.Should().Be(3);
+
+        var creditItem = unfiltered.Value.Items.First(i => i.EnrollmentId == creditEnrollment.Id);
+        creditItem.BillingStatus.Should().Be("Paid");
+        creditItem.FinanceInvoiceStatus.Should().Be("CreditBalance");
+
+        var draftItem = unfiltered.Value.Items.First(i => i.EnrollmentId == draftEnrollment.Id);
+        draftItem.BillingStatus.Should().Be("Unbilled");
+        draftItem.FinanceInvoiceStatus.Should().Be("Draft");
+
+        var voidedItem = unfiltered.Value.Items.First(i => i.EnrollmentId == voidedEnrollment.Id);
+        voidedItem.BillingStatus.Should().Be("Voided");
+        voidedItem.FinanceInvoiceStatus.Should().Be("Voided");
+
+        paidFiltered.IsSuccess.Should().BeTrue();
+        paidFiltered.Value.Items.Should().ContainSingle(i => i.EnrollmentId == creditEnrollment.Id);
+
+        unbilledFiltered.IsSuccess.Should().BeTrue();
+        unbilledFiltered.Value.Items.Should().ContainSingle(i => i.EnrollmentId == draftEnrollment.Id);
+
+        voidedFiltered.IsSuccess.Should().BeTrue();
+        voidedFiltered.Value.Items.Should().ContainSingle(i => i.EnrollmentId == voidedEnrollment.Id);
+    }
+
+    private GetAcademyFeesReceivablesQueryHandler CreateReceivablesHandler() =>
+        new(
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _financeContract,
+            _currentUser,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard());
+
+    private AcademyEnrollment CreateEnrollment(Guid athleteId, string invoiceReference, decimal priceAmount) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            AthleteId = athleteId,
+            OfferingId = _offeringId1,
+            EnrollmentDate = new DateOnly(2026, 9, 1),
+            Status = EnrollmentStatus.Active,
+            BillingStatus = BillingStatus.Invoiced,
+            FinanceInvoiceReference = invoiceReference,
+            PriceAmount = priceAmount,
+            PriceCurrency = "SAR"
+        };
+
+    private static FinanceReceivableDetailsDto CreateFinanceDetails(
+        Guid enrollmentId,
+        string invoiceNumber,
+        string status,
+        decimal totalAmount,
+        decimal paidAmount,
+        decimal outstandingAmount,
+        bool isOverdue = false) =>
+        new(
+            InvoiceId: Guid.NewGuid(),
+            InvoiceNumber: invoiceNumber,
+            Status: status,
+            TotalAmount: totalAmount,
+            AdjustmentAmount: 0m,
+            PaidAmount: paidAmount,
+            OutstandingAmount: outstandingAmount,
+            CurrencyCode: "SAR",
+            CustomerPartyId: Guid.NewGuid(),
+            PayerPartyId: Guid.NewGuid(),
+            Source: "AcademyEnrollment",
+            SourceReference: $"enrollment_{enrollmentId}",
+            IssuedAtUtc: DateTime.UtcNow.AddDays(-5),
+            DueAtUtc: DateTime.UtcNow.AddDays(25),
+            IsOverdue: isOverdue,
+            DaysOverdue: 0,
+            AsOfUtc: DateTime.UtcNow,
+            Allocations: Array.Empty<FinancePaymentAllocationSummaryDto>());
+
+    private void SetupReceivablesQuery(
+        IReadOnlyCollection<AcademyEnrollment> enrollments,
+        IReadOnlyList<FinanceReceivableDetailsDto> financeDetails)
+    {
+        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(enrollments.ToList());
+
+        _financeContract.GetReceivablesBySourceReferencesAsync(_tenantId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(financeDetails));
+    }
 }

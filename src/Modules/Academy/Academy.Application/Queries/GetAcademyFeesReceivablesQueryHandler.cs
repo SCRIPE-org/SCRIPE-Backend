@@ -231,22 +231,7 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
                 isOverdue = financeDetails.IsOverdue;
                 daysOverdue = financeDetails.DaysOverdue;
 
-                if (enrollment.BillingStatus == BillingStatus.Waived)
-                {
-                    reconciledBillingStatus = "Waived";
-                }
-                else if (outstandingAmount == 0 && paidAmount > 0)
-                {
-                    reconciledBillingStatus = "Paid";
-                }
-                else if (isOverdue)
-                {
-                    reconciledBillingStatus = "Overdue";
-                }
-                else
-                {
-                    reconciledBillingStatus = financeDetails.Status;
-                }
+                reconciledBillingStatus = ReconcileBillingStatus(enrollment.BillingStatus, financeDetails);
             }
             else
             {
@@ -372,5 +357,53 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             asOfUtc,
             blockedCapabilities
         ));
+    }
+
+    private static string ReconcileBillingStatus(
+        BillingStatus enrollmentBillingStatus,
+        FinanceReceivableDetailsDto financeDetails)
+    {
+        if (enrollmentBillingStatus == BillingStatus.Waived)
+        {
+            return "Waived";
+        }
+
+        var status = financeDetails.Status;
+        if (string.Equals(status, "Voided", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(status, "Void", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Voided";
+        }
+
+        if (string.Equals(status, "Paid", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(status, "CreditBalance", StringComparison.OrdinalIgnoreCase)
+            || (financeDetails.OutstandingAmount <= 0m && financeDetails.PaidAmount > 0m))
+        {
+            return "Paid";
+        }
+
+        if (financeDetails.IsOverdue)
+        {
+            return "Overdue";
+        }
+
+        if (string.Equals(status, "PartiallyPaid", StringComparison.OrdinalIgnoreCase)
+            || (financeDetails.PaidAmount > 0m && financeDetails.OutstandingAmount > 0m))
+        {
+            return "PartiallyPaid";
+        }
+
+        if (string.Equals(status, "Draft", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Unbilled";
+        }
+
+        if (string.Equals(status, "Issued", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(status, "Invoiced", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Invoiced";
+        }
+
+        return status;
     }
 }
