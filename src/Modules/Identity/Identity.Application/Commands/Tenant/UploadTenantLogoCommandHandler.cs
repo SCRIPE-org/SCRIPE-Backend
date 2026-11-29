@@ -1,16 +1,16 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Tenant;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="UploadTenantLogo"/> command.
+/// Executes the business operations for processing the <see cref="UploadTenantLogoCommand"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class UploadTenantLogoCommandHandler
@@ -22,14 +22,21 @@ public sealed class UploadTenantLogoCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
     private readonly IMediaFileRegistrar _mediaFileRegistrar;
+    private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UploadTenantLogoCommandHandler"/> class.
+    /// </summary>
     public UploadTenantLogoCommandHandler(
         ITenantRepository tenantRepository,
         IFileService fileService,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ILocalizer localizer,
-        IMediaFileRegistrar mediaFileRegistrar
+        IMediaFileRegistrar mediaFileRegistrar,
+        ICurrentUser currentUser,
+        IDataScopeService dataScopeService
     )
     {
         _tenantRepository = tenantRepository;
@@ -38,8 +45,13 @@ public sealed class UploadTenantLogoCommandHandler
         _unitOfWork = unitOfWork;
         _l = localizer;
         _mediaFileRegistrar = mediaFileRegistrar;
+        _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Handles the upload tenant logo operation.
+    /// </summary>
     public async Task<Result<string>> Handle(
         UploadTenantLogoCommand request,
         CancellationToken cancellationToken
@@ -57,6 +69,27 @@ public sealed class UploadTenantLogoCommandHandler
         }
         var decryptedId = decryptedIdDecrypted.Value;
 
+        if (
+            !_currentUser.HasPermission("tenants.update")
+            || !_currentUser.CanAccessTenant(decryptedId)
+        )
+        {
+            return Result.Failure<string>(
+                Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"))
+            );
+        }
+
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "tenants.update",
+            cancellationToken
+        );
+        if (accessibleTenantIds is not null && !accessibleTenantIds.Contains(decryptedId))
+        {
+            return Result.Failure<string>(
+                Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"))
+            );
+        }
+
         // Use GetByIdWithSettingsAsync to ensure Settings are loaded
         // This prevents creating a duplicate settings record and violating unique constraints
         var tenant = await _tenantRepository.GetByIdWithSettingsAsync(
@@ -70,9 +103,10 @@ public sealed class UploadTenantLogoCommandHandler
             );
         }
 
-        // Generate filename based on Tenant Code as requested
+        // Tenant codes are user-controlled and can contain path separators. Use
+        // the immutable tenant ID so local storage cannot escape its scheme root.
         var extension = Path.GetExtension(request.FileName).TrimStart('.').ToLowerInvariant();
-        var storedFileName = $"{tenant.Code}_logo.{extension}";
+        var storedFileName = $"{tenant.Id:N}_logo.{extension}";
 
         try
         {
@@ -100,8 +134,10 @@ public sealed class UploadTenantLogoCommandHandler
                     Size: request.FileSize,
                     StoragePath: logoUrl,
                     PublicUrl: logoUrl,
-                    TenantId: null),
-                cancellationToken);
+                    TenantId: null
+                ),
+                cancellationToken
+            );
 
             // Update Tenant Settings
             if (tenant.Settings == null)

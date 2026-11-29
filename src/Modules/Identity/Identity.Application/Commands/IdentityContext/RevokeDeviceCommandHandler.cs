@@ -21,13 +21,17 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
     private readonly IPublisher _publisher;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RevokeDeviceCommandHandler"/> class.
+    /// </summary>
     public RevokeDeviceCommandHandler(
         IDeviceRegistrationRepository devices,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
         IPublisher publisher,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         _devices = devices;
         _unitOfWork = unitOfWork;
@@ -37,6 +41,9 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
         _l = l;
     }
 
+    /// <summary>
+    /// Handles the revoke device operation.
+    /// </summary>
     public async Task<Result> Handle(RevokeDeviceCommand request, CancellationToken ct)
     {
         if (!_currentUser.Id.HasValue)
@@ -47,7 +54,10 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
         var deviceIdDecrypted = _idEncryption.TryDecrypt(request.DeviceRegistrationId);
         if (deviceIdDecrypted is null || deviceIdDecrypted == Guid.Empty)
         {
-            return Error.Validation(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("device") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("device") }]
+            );
         }
         var deviceId = deviceIdDecrypted.Value;
 
@@ -59,8 +69,9 @@ public sealed class RevokeDeviceCommandHandler : IRequestHandler<RevokeDeviceCom
 
         // Owner check: an admin/user may only revoke their own device unless they are a
         // system protected admin managing devices on another admin's behalf.
-        var isOwner = (device.AdminId.HasValue && device.AdminId == _currentUser.Id)
-                   || (device.UserId.HasValue && device.UserId == _currentUser.Id);
+        var isOwner =
+            (device.AdminId.HasValue && device.AdminId == _currentUser.Id)
+            || (device.UserId.HasValue && device.UserId == _currentUser.Id);
         if (!isOwner && !_currentUser.IsSystemProtectedAdmin)
         {
             return Error.Forbidden();

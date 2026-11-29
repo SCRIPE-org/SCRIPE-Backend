@@ -58,33 +58,46 @@ internal static class PartyLookupSearchCandidateTerms
         return terms.ToArray();
     }
 
-    public static IReadOnlyList<(int Version, IReadOnlyList<string> Terms)> BuildVersionedIndexTerms(string? value)
+    public static IReadOnlyList<(
+        int Version,
+        IReadOnlyList<string> Terms
+    )> BuildVersionedIndexTerms(string? value)
     {
         var result = new List<(int, IReadOnlyList<string>)>(2);
         if (MultilingualSearchNormalizer.TryNormalize(value, out var current))
             result.Add((current.ProfileVersion, BuildIndexTerms(current.Tokens)));
 
-        if (MultilingualSearchNormalizer.TryNormalize(
-                value, out var previous, MultilingualSearchNormalizer.PreviousProfileVersion))
+        if (
+            MultilingualSearchNormalizer.TryNormalize(
+                value,
+                out var previous,
+                MultilingualSearchNormalizer.PreviousProfileVersion
+            )
+        )
             result.Add((previous.ProfileVersion, BuildIndexTerms(previous.Tokens)));
 
         return result;
     }
 
-    public static IReadOnlyList<(int Version, IReadOnlyList<string[]> TokenTerms)> BuildVersionedQueryTokenTerms(string value)
+    public static IReadOnlyList<(
+        int Version,
+        IReadOnlyList<string[]> TokenTerms
+    )> BuildVersionedQueryTokenTerms(string value)
     {
         var result = new List<(int, IReadOnlyList<string[]>)>(3);
-        foreach (var version in new[]
-                 {
-                     MultilingualSearchNormalizer.CurrentProfileVersion,
-                     MultilingualSearchNormalizer.PreviousProfileVersion,
-                     MultilingualSearchNormalizer.LegacyProfileVersion,
-                 })
+        foreach (
+            var version in new[]
+            {
+                MultilingualSearchNormalizer.CurrentProfileVersion,
+                MultilingualSearchNormalizer.PreviousProfileVersion,
+                MultilingualSearchNormalizer.LegacyProfileVersion,
+            }
+        )
         {
             if (MultilingualSearchNormalizer.TryNormalize(value, out var normalized, version))
             {
-                var tokenTerms = normalized.Tokens
-                    .Select(token => BuildQueryTerms([token]).ToArray())
+                var tokenTerms = normalized
+                    .Tokens.Select(token => BuildQueryTerms([token]).ToArray())
                     .ToArray();
                 result.Add((version, tokenTerms));
             }
@@ -96,6 +109,8 @@ internal static class PartyLookupSearchCandidateTerms
     private static void AddNgrams(HashSet<string> terms, IReadOnlyList<Rune> runes, int length)
     {
         for (var index = 0; index <= runes.Count - length; index++)
-            terms.Add(string.Concat(runes.Skip(index).Take(length).Select(rune => rune.ToString())));
+            terms.Add(
+                string.Concat(runes.Skip(index).Take(length).Select(rune => rune.ToString()))
+            );
     }
 }

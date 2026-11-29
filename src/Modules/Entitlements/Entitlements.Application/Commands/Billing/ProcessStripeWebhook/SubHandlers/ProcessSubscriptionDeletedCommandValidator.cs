@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 /// <summary>
 /// Validator for ProcessSubscriptionDeletedCommand.
 /// </summary>
-public sealed class ProcessSubscriptionDeletedCommandValidator : AbstractValidator<ProcessSubscriptionDeletedCommand>
+public sealed class ProcessSubscriptionDeletedCommandValidator
+    : AbstractValidator<ProcessSubscriptionDeletedCommand>
 {
     public ProcessSubscriptionDeletedCommandValidator()
     {

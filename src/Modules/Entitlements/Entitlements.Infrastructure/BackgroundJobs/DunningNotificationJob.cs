@@ -1,10 +1,8 @@
-
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using static Core.Application.Emails.ScripeEmailTheme;
@@ -37,7 +35,8 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
 
     public DunningNotificationJob(
         IServiceProvider serviceProvider,
-        ILogger<DunningNotificationJob> logger)
+        ILogger<DunningNotificationJob> logger
+    )
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -52,7 +51,8 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
 
         using var scope = _serviceProvider.CreateScope();
         var subscriptionRepo = scope.ServiceProvider.GetRequiredService<ISubscriptionRepository>();
-        var dunningRepo = scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
+        var dunningRepo =
+            scope.ServiceProvider.GetRequiredService<IDunningNotificationRepository>();
         var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
         var contactResolver = scope.ServiceProvider.GetRequiredService<ITenantAdminEmailResolver>();
         var urlResolver = scope.ServiceProvider.GetRequiredService<ITenantUrlResolver>();
@@ -81,36 +81,62 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
                     if (!alreadySent)
                     {
                         var sent = await SendDunningEmailAsync(
-                            sub, "GraceWarning", (int)Math.Ceiling(daysRemaining),
-                            contactResolver, emailSender, urlResolver, dunningRepo, ct);
-                        if (sent) sentCount++;
+                            sub,
+                            "GraceWarning",
+                            (int)Math.Ceiling(daysRemaining),
+                            contactResolver,
+                            emailSender,
+                            urlResolver,
+                            dunningRepo,
+                            ct
+                        );
+                        if (sent)
+                            sentCount++;
                     }
                 }
 
                 // Stage 2: "GraceFinalWarning" — send when <= 2 days remaining
                 if (daysRemaining <= 2 && daysRemaining > 0)
                 {
-                    var alreadySent = await dunningRepo.ExistsAsync(sub.Id, "GraceFinalWarning", ct);
+                    var alreadySent = await dunningRepo.ExistsAsync(
+                        sub.Id,
+                        "GraceFinalWarning",
+                        ct
+                    );
                     if (!alreadySent)
                     {
                         var sent = await SendDunningEmailAsync(
-                            sub, "GraceFinalWarning", (int)Math.Ceiling(daysRemaining),
-                            contactResolver, emailSender, urlResolver, dunningRepo, ct);
-                        if (sent) sentCount++;
+                            sub,
+                            "GraceFinalWarning",
+                            (int)Math.Ceiling(daysRemaining),
+                            contactResolver,
+                            emailSender,
+                            urlResolver,
+                            dunningRepo,
+                            ct
+                        );
+                        if (sent)
+                            sentCount++;
                     }
                 }
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex,
+                _logger.LogWarning(
+                    ex,
                     "Failed to process dunning notifications for subscription {SubId} (Tenant: {TenantId})",
-                    sub.Id, sub.TenantId);
+                    sub.Id,
+                    sub.TenantId
+                );
             }
         }
 
         _logger.LogInformation(
             "[{JobId}] Completed. Scanned {Total} PastDue subscriptions, sent {Sent} notifications.",
-            JobId, pastDueSubs.Count, sentCount);
+            JobId,
+            pastDueSubs.Count,
+            sentCount
+        );
     }
 
     private async Task<bool> SendDunningEmailAsync(
@@ -121,11 +147,13 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
         IEmailSender emailSender,
         ITenantUrlResolver urlResolver,
         IDunningNotificationRepository dunningRepo,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Resolve tenant admin contact via Core abstraction
         var contact = await contactResolver.ResolveAsync(sub.TenantId, ct);
-        if (contact == null) return false;
+        if (contact == null)
+            return false;
 
         var adminEmail = contact.Email;
         var adminName = contact.DisplayName;
@@ -133,34 +161,62 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
 
         var editionName = sub.Edition?.DisplayNameEn ?? sub.Edition?.Name ?? "Your Plan";
         var billingUrl = await urlResolver.GetTenantUrlAsync(
-            sub.TenantId, contact.TenantCode, "entitlements/billing-hub", ct);
+            sub.TenantId,
+            contact.TenantCode,
+            "entitlements/billing-hub",
+            ct
+        );
         var logoUrl = ScripeEmailTheme.LogoUrl(urlResolver.GetPlatformUrl(""));
 
         var (subject, body) = stage switch
         {
-            "GraceWarning" => BuildGraceWarningEmail(adminName, tenantName, editionName, daysRemaining, billingUrl, logoUrl),
-            "GraceFinalWarning" => BuildFinalWarningEmail(adminName, tenantName, editionName, daysRemaining, billingUrl, logoUrl),
-            _ => (string.Empty, string.Empty)
+            "GraceWarning" => BuildGraceWarningEmail(
+                adminName,
+                tenantName,
+                editionName,
+                daysRemaining,
+                billingUrl,
+                logoUrl
+            ),
+            "GraceFinalWarning" => BuildFinalWarningEmail(
+                adminName,
+                tenantName,
+                editionName,
+                daysRemaining,
+                billingUrl,
+                logoUrl
+            ),
+            _ => (string.Empty, string.Empty),
         };
 
-        if (string.IsNullOrEmpty(subject)) return false;
+        if (string.IsNullOrEmpty(subject))
+            return false;
 
-        await emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(adminEmail, subject, body, ct);
+        await emailSender
+            .ForRole(EmailSenderRole.Billing)
+            .SendEmailAsync(adminEmail, subject, body, ct);
 
         // Record the notification
-        await dunningRepo.AddAsync(new DunningNotification
-        {
-            Id = Guid.NewGuid(),
-            SubscriptionId = sub.Id,
-            TenantId = sub.TenantId,
-            Stage = stage,
-            SentAt = DateTime.UtcNow,
-            SentToEmail = adminEmail
-        }, ct);
+        await dunningRepo.AddAsync(
+            new DunningNotification
+            {
+                Id = Guid.NewGuid(),
+                SubscriptionId = sub.Id,
+                TenantId = sub.TenantId,
+                Stage = stage,
+                SentAt = DateTime.UtcNow,
+                SentToEmail = adminEmail,
+            },
+            ct
+        );
 
         _logger.LogInformation(
             "Sent {Stage} dunning email for Subscription {SubId} (TenantId: {TenantId}, {DaysRemaining}d remaining)",
-            stage, sub.Id, sub.TenantId, daysRemaining);
+            stage,
+            sub.Id,
+            sub.TenantId,
+            daysRemaining
+        );
 
         return true;
     }
@@ -170,42 +226,67 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
     // ────────────────────────────────────────────────────────────────────────────
 
     private static (string Subject, string Body) BuildGraceWarningEmail(
-        string adminName, string tenantName, string editionName, int daysRemaining,
-        string billingUrl, string? logoUrl)
+        string adminName,
+        string tenantName,
+        string editionName,
+        int daysRemaining,
+        string billingUrl,
+        string? logoUrl
+    )
     {
         var subject = $"⚠️ Action Required — Your {editionName} subscription payment is overdue";
         var content =
             P($"Hi {Strong(adminName)},")
-            + P($"We were unable to process the payment for your {Em(editionName)} subscription for {Strong(tenantName)}. Your account is still fully active, but you have {Strong($"{daysRemaining} day(s)")} remaining to resolve the payment.")
-            + Callout($"🕐 If the payment is not resolved within <strong>{daysRemaining} day(s)</strong>, your account features will be downgraded or suspended.", EmailTone.Warning)
+            + P(
+                $"We were unable to process the payment for your {Em(editionName)} subscription for {Strong(tenantName)}. Your account is still fully active, but you have {Strong($"{daysRemaining} day(s)")} remaining to resolve the payment."
+            )
+            + Callout(
+                $"🕐 If the payment is not resolved within <strong>{daysRemaining} day(s)</strong>, your account features will be downgraded or suspended.",
+                EmailTone.Warning
+            )
             + Button(billingUrl, "Update Payment Method →", EmailTone.Warning)
-            + Muted("Already updated your payment method? You can disregard this email — payment retries happen automatically.");
+            + Muted(
+                "Already updated your payment method? You can disregard this email — payment retries happen automatically."
+            );
 
         var body = Page(
             "Payment overdue",
             "Your subscription needs attention",
             content,
             logoUrl,
-            preheader: $"{daysRemaining} day(s) left to update your payment method.");
+            preheader: $"{daysRemaining} day(s) left to update your payment method."
+        );
         return (subject, body);
     }
 
     private static (string Subject, string Body) BuildFinalWarningEmail(
-        string adminName, string tenantName, string editionName, int daysRemaining,
-        string billingUrl, string? logoUrl)
+        string adminName,
+        string tenantName,
+        string editionName,
+        int daysRemaining,
+        string billingUrl,
+        string? logoUrl
+    )
     {
-        var subject = $"🚨 URGENT — Your {editionName} subscription will be suspended in {daysRemaining} day(s)";
+        var subject =
+            $"🚨 URGENT — Your {editionName} subscription will be suspended in {daysRemaining} day(s)";
         var content =
             P($"Hi {Strong(adminName)},")
-            + P($"This is a {Strong("final notice")} regarding the overdue payment for your {Em(editionName)} subscription for {Strong(tenantName)}.")
-            + Callout($"⏰ Your account will be suspended in <strong>{daysRemaining} day(s)</strong> if payment is not received. You will lose access to all premium features.", EmailTone.Danger)
+            + P(
+                $"This is a {Strong("final notice")} regarding the overdue payment for your {Em(editionName)} subscription for {Strong(tenantName)}."
+            )
+            + Callout(
+                $"⏰ Your account will be suspended in <strong>{daysRemaining} day(s)</strong> if payment is not received. You will lose access to all premium features.",
+                EmailTone.Danger
+            )
             + Card(
                 $"<ul style=\"margin:0;padding:0 0 0 20px;font-family:{FontStack};font-size:13px;line-height:2;color:{TextBody};\">"
-                + "<li>All premium features will be disabled</li>"
-                + "<li>Your team's access will be restricted</li>"
-                + "<li>Your account may be downgraded to a free plan</li>"
-                + "</ul>",
-                "What happens if payment fails")
+                    + "<li>All premium features will be disabled</li>"
+                    + "<li>Your team's access will be restricted</li>"
+                    + "<li>Your account may be downgraded to a free plan</li>"
+                    + "</ul>",
+                "What happens if payment fails"
+            )
             + Button(billingUrl, "Update Payment Now →", EmailTone.Danger)
             + Muted("Need help? Reply to this email or contact our support team immediately.");
 
@@ -214,7 +295,8 @@ public sealed class DunningNotificationJob : IAutoRegisteredJob
             "Your account will be suspended unless action is taken",
             content,
             logoUrl,
-            preheader: $"Suspension in {daysRemaining} day(s) — update your payment now.");
+            preheader: $"Suspension in {daysRemaining} day(s) — update your payment now."
+        );
         return (subject, body);
     }
 }

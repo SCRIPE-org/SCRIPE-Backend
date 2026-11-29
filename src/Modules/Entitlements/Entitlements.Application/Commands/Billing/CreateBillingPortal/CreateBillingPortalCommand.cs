@@ -1,7 +1,8 @@
-using Entitlements.Application.Commands.Billing.CreateBillingPortal;
 using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Billing.CreateBillingPortal;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.Billing.CreateBillingPortal;
 
@@ -9,7 +10,10 @@ namespace Entitlements.Application.Commands.Billing.CreateBillingPortal;
 /// Creates a Stripe Billing Portal session for a tenant.
 /// Allows the tenant to manage payment methods, view invoices, and cancel.
 /// </summary>
-public sealed record CreateBillingPortalCommand(
-    string TenantId,
-    string ReturnUrl
-) : ICommand<BillingPortalResponse>;
+public sealed record CreateBillingPortalCommand(string TenantId, string ReturnUrl)
+    : ICommand<BillingPortalResponse>,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

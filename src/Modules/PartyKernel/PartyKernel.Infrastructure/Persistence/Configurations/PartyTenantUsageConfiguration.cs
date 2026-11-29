@@ -13,6 +13,8 @@ public sealed class PartyTenantUsageConfiguration : IEntityTypeConfiguration<Par
         builder.Property(x => x.Used).IsRequired();
         builder.Property(x => x.Revision).IsConcurrencyToken().IsRequired();
         builder.HasIndex(x => x.TenantId).IsUnique();
-        builder.ToTable(table => table.HasCheckConstraint("CK_party_tenant_usages_used_nonnegative", "used >= 0"));
+        builder.ToTable(table =>
+            table.HasCheckConstraint("CK_party_tenant_usages_used_nonnegative", "used >= 0")
+        );
     }
 }

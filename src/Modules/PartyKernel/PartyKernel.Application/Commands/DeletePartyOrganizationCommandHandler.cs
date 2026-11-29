@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Commands;
@@ -9,14 +9,16 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for DeletePartyOrganizationCommand
 /// </summary>
-public sealed class DeletePartyOrganizationCommandHandler : IRequestHandler<DeletePartyOrganizationCommand, Result>
+public sealed class DeletePartyOrganizationCommandHandler
+    : IRequestHandler<DeletePartyOrganizationCommand, Result>
 {
     private readonly IPartyOrganizationRepository _repository;
     private readonly ILocalizer _l;
 
     public DeletePartyOrganizationCommandHandler(
         IPartyOrganizationRepository repository,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _l = localizer;
@@ -28,7 +30,8 @@ public sealed class DeletePartyOrganizationCommandHandler : IRequestHandler<Dele
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]
+            );
         }
         var id = request.Id;
 
@@ -40,6 +43,7 @@ public sealed class DeletePartyOrganizationCommandHandler : IRequestHandler<Dele
 
         return Error.Conflict(
             ErrorCodes.AlreadyExists,
-            "Delete the owning Party to retire this Organization identity without leaving an active Party without its required profile.");
+            "Delete the owning Party to retire this Organization identity without leaving an active Party without its required profile."
+        );
     }
 }

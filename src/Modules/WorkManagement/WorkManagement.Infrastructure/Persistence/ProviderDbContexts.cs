@@ -12,10 +12,9 @@ public sealed class SqlServerWorkManagementDbContext : WorkManagementDbContext
     public SqlServerWorkManagementDbContext(
         DbContextOptions<SqlServerWorkManagementDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -26,10 +25,9 @@ public sealed class OracleWorkManagementDbContext : WorkManagementDbContext
     public OracleWorkManagementDbContext(
         DbContextOptions<OracleWorkManagementDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -40,8 +38,7 @@ public sealed class PostgreSqlWorkManagementDbContext : WorkManagementDbContext
     public PostgreSqlWorkManagementDbContext(
         DbContextOptions<PostgreSqlWorkManagementDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

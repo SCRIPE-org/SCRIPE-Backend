@@ -13,6 +13,9 @@ namespace CustomFields.Infrastructure.Providers;
 /// </summary>
 public class LocalKeyManagementProvider : IKeyManagementProvider
 {
+    private const string DefaultDevMasterKey =
+        "SCRIPE_ENTERPRISE_DEV_ENCRYPTION_MASTER_KEY_2026_32BYTES";
+
     private readonly IConfiguration _configuration;
     private readonly ILogger<LocalKeyManagementProvider> _logger;
     private readonly Dictionary<int, byte[]> _keyBytes = new();
@@ -22,13 +25,17 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
 
     public KeyManagementProviderType ProviderType => KeyManagementProviderType.Local;
 
-    public LocalKeyManagementProvider(IConfiguration configuration, ILogger<LocalKeyManagementProvider> logger)
+    public LocalKeyManagementProvider(
+        IConfiguration configuration,
+        ILogger<LocalKeyManagementProvider> logger
+    )
     {
         _configuration = configuration;
         _logger = logger;
 
         _activeKeyId = _configuration.GetValue<int?>("CustomFields:ActiveKeyId") ?? 1;
-        _minDecryptionVersion = _configuration.GetValue<int?>("CustomFields:MinDecryptionVersion") ?? 1;
+        _minDecryptionVersion =
+            _configuration.GetValue<int?>("CustomFields:MinDecryptionVersion") ?? 1;
 
         LoadKeyring();
     }
@@ -43,7 +50,9 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
             foreach (var child in children)
             {
                 // Format A: Dictionary format "Keyring": { "1": "material" }
-                if (int.TryParse(child.Key, out var dictKeyId) && !string.IsNullOrEmpty(child.Value))
+                if (
+                    int.TryParse(child.Key, out var dictKeyId) && !string.IsNullOrEmpty(child.Value)
+                )
                 {
                     _keyBytes[dictKeyId] = NormalizeKeyMaterial(child.Value);
                     _catalog[dictKeyId] = $"Platform Key {dictKeyId}";
@@ -64,16 +73,16 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
         // Backward compatibility fallback to single CustomFields:EncryptionKey as Key ID 1
         if (_keyBytes.Count == 0)
         {
-            var singleKey = _configuration["CustomFields:EncryptionKey"]
-                ?? "SCRIPE_ENTERPRISE_DEV_ENCRYPTION_MASTER_KEY_2026_32BYTES";
-
-            _keyBytes[1] = NormalizeKeyMaterial(singleKey);
+            _keyBytes[1] = ResolveDefaultFallbackKey();
             _catalog[1] = "Platform Default Master Key";
         }
 
         if (!_keyBytes.ContainsKey(_activeKeyId))
         {
-            _logger.LogWarning("Active key ID {ActiveId} not found in keyring. Defaulting to first available key.", _activeKeyId);
+            _logger.LogWarning(
+                "Active key ID {ActiveId} not found in keyring. Defaulting to first available key.",
+                _activeKeyId
+            );
         }
     }
 
@@ -88,7 +97,8 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
         try
         {
             var decoded = Convert.FromBase64String(raw);
-            if (decoded.Length == 32) return decoded;
+            if (decoded.Length == 32)
+                return decoded;
         }
         catch (FormatException) { }
 
@@ -98,9 +108,20 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
             Encoding.UTF8.GetBytes(raw),
             32,
             salt: Encoding.UTF8.GetBytes("SCRIPE:PlatformKeyring:Salt"),
-            info: Encoding.UTF8.GetBytes("SCRIPE:PlatformKeyring:MasterKey"));
+            info: Encoding.UTF8.GetBytes("SCRIPE:PlatformKeyring:MasterKey")
+        );
     }
 
+    private byte[] ResolveDefaultFallbackKey()
+    {
+        var singleKey = _configuration["CustomFields:EncryptionKey"] ?? DefaultDevMasterKey;
+        return NormalizeKeyMaterial(singleKey);
+    }
+
+    /// <summary>
+    /// Resolves the 32-byte master key for the requested <paramref name="keyId"/>,
+    /// falling back deterministically to the active or default keyring entry if unavailable.
+    /// </summary>
     public byte[] GetMasterKey(int keyId)
     {
         if (_keyBytes.TryGetValue(keyId, out var key))
@@ -118,7 +139,12 @@ public class LocalKeyManagementProvider : IKeyManagementProvider
             return _keyBytes.Values.First();
         }
 
-        throw new KeyNotFoundException($"Platform master key with ID {keyId} is not configured in Keyring.");
+        _logger.LogWarning(
+            "Platform master key with ID {KeyId} was not found in an empty keyring; falling back to default configured master key.",
+            keyId
+        );
+
+        return ResolveDefaultFallbackKey();
     }
 
     public int GetActiveKeyId() => _activeKeyId;

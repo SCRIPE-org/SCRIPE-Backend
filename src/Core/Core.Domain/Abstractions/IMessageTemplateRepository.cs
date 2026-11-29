@@ -1,3 +1,4 @@
+using System.Threading;
 using Core.Domain.Entities;
 
 namespace Core.Domain.Abstractions;
@@ -46,4 +47,11 @@ public interface IMessageTemplateRepository
     /// Delete a template.
     /// </summary>
     Task DeleteAsync(MessageTemplate messageTemplate, CancellationToken ct = default);
+
+    /// <summary>
+    /// Persist pending changes to the store that owns <see cref="MessageTemplate"/>
+    /// (<c>CommunicationDbContext</c>). Callers in <c>Core.Application</c> must use this instead of
+    /// the ambient <c>IUnitOfWork</c>, which is bound to <c>IdentityDbContext</c>.
+    /// </summary>
+    Task SaveChangesAsync(CancellationToken ct = default);
 }

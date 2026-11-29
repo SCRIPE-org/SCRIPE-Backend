@@ -1,16 +1,16 @@
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Services;
-using AstraFlow.Mapper;
-using NSubstitute;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
-using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Queries;
 using CustomFields.Application.ValueTypes;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Interfaces;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Queries;
 
@@ -43,7 +43,8 @@ namespace CustomFields.Application.Tests.Queries;
 public sealed class CustomFieldsMalformedIdTests
 {
     private readonly IIdEncryptionService _realIdEncryption = new IdEncryptionService(
-        Options.Create(new IdEncryptionOptions()));
+        Options.Create(new IdEncryptionOptions())
+    );
 
     private const string MalformedId = "not-a-valid-encrypted-payload!!";
 
@@ -66,8 +67,14 @@ public sealed class CustomFieldsMalformedIdTests
         localizer["entity.invalidId", Arg.Any<object>()].Returns("Invalid id");
 
         var fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
-        var handler = new GetCustomFieldByIdQueryHandler(repository, fieldDefinitions, _realIdEncryption, mapper,
-            localizer, Substitute.For<ICustomFieldScopePolicy>());
+        var handler = new GetCustomFieldByIdQueryHandler(
+            repository,
+            fieldDefinitions,
+            _realIdEncryption,
+            mapper,
+            localizer,
+            Substitute.For<ICustomFieldScopePolicy>()
+        );
         var query = new GetCustomFieldByIdQuery(MalformedId);
 
         // Act: must not throw. A throw here means the handler still calls the
@@ -98,12 +105,32 @@ public sealed class CustomFieldsMalformedIdTests
 
         var fieldGroups = Substitute.For<IFieldGroupRepository>();
         var handler = new UpdateCustomFieldCommandHandler(
-            repository, fieldDefinitions, fieldVersions, fieldOptions, _realIdEncryption, unitOfWork, currentUser,
-            localizer, registry, fieldGroups, Substitute.For<IEntityTypeRegistry>(),
+            repository,
+            fieldDefinitions,
+            fieldVersions,
+            fieldOptions,
+            _realIdEncryption,
+            unitOfWork,
+            currentUser,
+            localizer,
+            registry,
+            fieldGroups,
+            Substitute.For<IEntityTypeRegistry>(),
             Substitute.For<IFieldRestrictionQuery>(),
             Substitute.For<IFieldVisibilityRuleLoader>(),
-            Substitute.For<ICustomFieldScopePolicy>());
-        var command = new UpdateCustomFieldCommand(MalformedId, "Label", null, null, null, false, null, 0, true);
+            Substitute.For<ICustomFieldScopePolicy>()
+        );
+        var command = new UpdateCustomFieldCommand(
+            MalformedId,
+            "Label",
+            null,
+            null,
+            null,
+            false,
+            null,
+            0,
+            true
+        );
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -124,11 +151,17 @@ public sealed class CustomFieldsMalformedIdTests
         localizer["entity.invalidId", Arg.Any<object>()].Returns("Invalid id");
 
         var handler = new DeleteCustomFieldCommandHandler(
-            repository, fieldDefinitions, _realIdEncryption, unitOfWork, currentUser,
+            repository,
+            fieldDefinitions,
+            _realIdEncryption,
+            unitOfWork,
+            currentUser,
             // Wave 6 row 6.3's usage probe. Left unconfigured deliberately: a malformed id
             // fails before the deletion gate is reached, so a substitute that would throw if
             // called is the honest stand-in -- it proves the id check runs first.
-            Substitute.For<CustomFields.Application.Services.IFieldUsageProbe>(), localizer);
+            Substitute.For<CustomFields.Application.Services.IFieldUsageProbe>(),
+            localizer
+        );
         var command = new DeleteCustomFieldCommand(MalformedId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);

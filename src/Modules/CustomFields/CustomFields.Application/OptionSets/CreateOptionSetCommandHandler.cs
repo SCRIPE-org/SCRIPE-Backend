@@ -27,7 +27,8 @@ public sealed class CreateOptionSetCommandHandler
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sets = sets;
         _enc = idEncryption;
@@ -52,7 +53,8 @@ public sealed class CreateOptionSetCommandHandler
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.optionSets.globalRequiresSuperAdmin"]);
+                _l["customFields.optionSets.globalRequiresSuperAdmin"]
+            );
         }
 
         // THE APPLICATION-LEVEL GUARD, and for a platform-owned set it is the ONLY enforcement that
@@ -65,7 +67,8 @@ public sealed class CreateOptionSetCommandHandler
         {
             return Error.Conflict(
                 ErrorCodes.Unique,
-                _l["customFields.optionSets.stableKeyExists", new { key = stableKey }]);
+                _l["customFields.optionSets.stableKeyExists", new { key = stableKey }]
+            );
         }
 
         Guid? resolvedTenantId;
@@ -79,9 +82,7 @@ public sealed class CreateOptionSetCommandHandler
         }
         else
         {
-            return Error.Validation(
-                ErrorCodes.ValidationFailed,
-                _l["customFields.scope.required"]);
+            return Error.Validation(ErrorCodes.ValidationFailed, _l["customFields.scope.required"]);
         }
 
         var entity = new OptionSet

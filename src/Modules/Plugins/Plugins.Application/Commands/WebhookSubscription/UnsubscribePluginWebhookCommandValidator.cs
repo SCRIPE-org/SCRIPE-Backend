@@ -5,7 +5,8 @@ namespace Plugins.Application.Commands.PluginDataStore;
 /// <summary>
 /// Validator for UnsubscribePluginWebhookCommand.
 /// </summary>
-public sealed class UnsubscribePluginWebhookCommandValidator : AbstractValidator<UnsubscribePluginWebhookCommand>
+public sealed class UnsubscribePluginWebhookCommandValidator
+    : AbstractValidator<UnsubscribePluginWebhookCommand>
 {
     public UnsubscribePluginWebhookCommandValidator()
     {

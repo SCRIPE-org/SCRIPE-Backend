@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Overrides.RemoveOverrideCost;
 /// <summary>
 /// Validator for RemoveOverrideCostCommand.
 /// </summary>
-public sealed class RemoveOverrideCostCommandValidator : AbstractValidator<RemoveOverrideCostCommand>
+public sealed class RemoveOverrideCostCommandValidator
+    : AbstractValidator<RemoveOverrideCostCommand>
 {
     public RemoveOverrideCostCommandValidator()
     {

@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -45,9 +45,39 @@ public class PricingRuleRepositoryTests
         var repo = new PricingRuleRepository(context);
         var offeringId = Guid.NewGuid();
 
-        var low = new PricingRule { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, Priority = 1, ConditionJson = "{}", UnitPrice = 1m, CurrencyCode = "USD", EffectiveFromUtc = DateTime.UtcNow };
-        var high = new PricingRule { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, Priority = 99, ConditionJson = "{}", UnitPrice = 2m, CurrencyCode = "USD", EffectiveFromUtc = DateTime.UtcNow };
-        var mid = new PricingRule { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, Priority = 50, ConditionJson = "{}", UnitPrice = 3m, CurrencyCode = "USD", EffectiveFromUtc = DateTime.UtcNow };
+        var low = new PricingRule
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OfferingId = offeringId,
+            Priority = 1,
+            ConditionJson = "{}",
+            UnitPrice = 1m,
+            CurrencyCode = "USD",
+            EffectiveFromUtc = DateTime.UtcNow,
+        };
+        var high = new PricingRule
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OfferingId = offeringId,
+            Priority = 99,
+            ConditionJson = "{}",
+            UnitPrice = 2m,
+            CurrencyCode = "USD",
+            EffectiveFromUtc = DateTime.UtcNow,
+        };
+        var mid = new PricingRule
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantId,
+            OfferingId = offeringId,
+            Priority = 50,
+            ConditionJson = "{}",
+            UnitPrice = 3m,
+            CurrencyCode = "USD",
+            EffectiveFromUtc = DateTime.UtcNow,
+        };
 
         await repo.AddAsync(low);
         await repo.AddAsync(high);

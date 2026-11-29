@@ -5,7 +5,8 @@ namespace Compliance.Application.Commands.Retention;
 /// <summary>
 /// Validator for CreateRetentionPolicyCommand.
 /// </summary>
-public sealed class CreateRetentionPolicyCommandValidator : AbstractValidator<CreateRetentionPolicyCommand>
+public sealed class CreateRetentionPolicyCommandValidator
+    : AbstractValidator<CreateRetentionPolicyCommand>
 {
     public CreateRetentionPolicyCommandValidator()
     {

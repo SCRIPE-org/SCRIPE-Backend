@@ -1,32 +1,37 @@
-using System.Text.Json;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions.Compliance;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
-using Core.Application.Common;
+using CoreSubjectType = Core.Application.Abstractions.Compliance.SubjectType;
 
 namespace Compliance.Infrastructure.BackgroundJobs;
 
 /// <summary>
-/// Executes approved DSRs by fanning out to all registered IUserDataProvider / IUserDataAnonymizer / IUserDataRestrictor.
+/// Executes approved DSRs by fanning out to all registered
+/// <see cref="IUserDataProvider"/> / <see cref="IUserDataAnonymizer"/> / <see cref="IUserDataRestrictor"/>
+/// implementations within each DSR's verified tenant boundary.
 /// Runs every 5 minutes. Batch size: 50. Idempotent.
-/// Per-module execution status tracked via DsrModuleExecution — partial failures are retried on next run.
 /// </summary>
-public class DsrExecutionJob(
+public partial class DsrExecutionJob(
     IDataSubjectRequestRepository dsrRepo,
     IDsrModuleExecutionRepository moduleExecRepo,
     IEnumerable<IUserDataProvider> dataProviders,
     IEnumerable<IUserDataAnonymizer> dataAnonymizers,
     IEnumerable<IUserDataRestrictor> dataRestrictors,
+    IDsrSubjectOwnershipVerifier subjectOwnershipVerifier,
     IComplianceUnitOfWork uow,
     ILogger<DsrExecutionJob> logger
 ) : IAutoRegisteredJob
 {
+    /// <inheritdoc />
     public string JobId => "compliance-dsr-execution";
+
+    /// <inheritdoc />
     public string CronExpression => "*/5 * * * *"; // Every 5 minutes
 
+    /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var dsrs = await dsrRepo.GetApprovedForExecutionAsync(batchSize: 50, ct);
@@ -35,19 +40,48 @@ public class DsrExecutionJob(
         {
             try
             {
-                // Erasure's nuclear-action gate (ErasureConfirmed + grace period) is checked
-                // again inside ExecuteErasureAsync, but checking it here too matters: without
-                // this, every Approved-but-unconfirmed Erasure DSR would flip straight to
-                // Processing -> PartiallyCompleted on this very first tick (ExecuteErasureAsync
-                // returns false because the gate blocks it, not because anything failed) --
-                // and PartiallyCompleted is not a status GetApprovedForExecutionAsync or
-                // ConfirmErasureCommandHandler (which requires Status == Approved) ever look
-                // at again, permanently stranding the DSR. Skip it untouched instead, so it
-                // stays Approved and eligible for both confirmation and the next tick.
-                if (dsr.RequestType == DsrRequestType.Erasure &&
-                    (!dsr.ErasureConfirmed ||
-                     (dsr.ErasureExecuteAfter.HasValue && dsr.ErasureExecuteAfter > DateTime.UtcNow)))
+                if (
+                    dsr.RequestType == DsrRequestType.Erasure
+                    && (
+                        !dsr.ErasureConfirmed
+                        || (
+                            dsr.ErasureExecuteAfter.HasValue
+                            && dsr.ErasureExecuteAfter > DateTime.UtcNow
+                        )
+                    )
+                )
                 {
+                    continue;
+                }
+
+                // Defense-in-depth: re-verify subject ownership and protected-admin guard
+                // before any cross-module export, erasure, or restriction runs.
+                var guardFailure = await VerifyExecutionOwnershipAsync(dsr, ct);
+                if (guardFailure is not null)
+                {
+                    logger.LogWarning(
+                        "[{JobId}] Blocked DSR {DsrId} execution: {Reason}",
+                        JobId,
+                        dsr.Id,
+                        guardFailure
+                    );
+
+                    var prevStatus = dsr.Status;
+                    dsr.Status = DsrStatus.Rejected;
+                    dsr.Resolution = guardFailure;
+                    dsr.StatusHistory.Add(
+                        new DsrStatusHistory
+                        {
+                            Id = Guid.NewGuid(),
+                            DataSubjectRequestId = dsr.Id,
+                            FromStatus = prevStatus,
+                            ToStatus = DsrStatus.Rejected,
+                            Notes = guardFailure,
+                            OccurredAt = DateTime.UtcNow,
+                        }
+                    );
+                    dsrRepo.Update(dsr);
+                    await uow.SaveChangesAsync(ct);
                     continue;
                 }
 
@@ -65,138 +99,66 @@ public class DsrExecutionJob(
                 };
 
                 dsr.Status = allCompleted ? DsrStatus.Completed : DsrStatus.PartiallyCompleted;
-                if (allCompleted) dsr.CompletedAt = DateTime.UtcNow;
+                if (allCompleted)
+                    dsr.CompletedAt = DateTime.UtcNow;
 
-                dsr.StatusHistory.Add(new DsrStatusHistory
-                {
-                    Id = Guid.NewGuid(),
-                    DataSubjectRequestId = dsr.Id,
-                    FromStatus = DsrStatus.Processing,
-                    ToStatus = dsr.Status,
-                    Notes = allCompleted ? "All modules processed successfully" : "Some modules failed — will retry",
-                    OccurredAt = DateTime.UtcNow,
-                });
+                dsr.StatusHistory.Add(
+                    new DsrStatusHistory
+                    {
+                        Id = Guid.NewGuid(),
+                        DataSubjectRequestId = dsr.Id,
+                        FromStatus = DsrStatus.Processing,
+                        ToStatus = dsr.Status,
+                        Notes = allCompleted
+                            ? "All modules processed successfully"
+                            : "Some modules failed — will retry",
+                        OccurredAt = DateTime.UtcNow,
+                    }
+                );
 
                 dsrRepo.Update(dsr);
                 await uow.SaveChangesAsync(ct);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "[{JobId}] Unhandled error processing DSR {DsrId}", JobId, dsr.Id);
+                logger.LogError(
+                    ex,
+                    "[{JobId}] Unhandled error processing DSR {DsrId}",
+                    JobId,
+                    dsr.Id
+                );
             }
         }
     }
 
-    private async Task<bool> ExecuteExportAsync(DataSubjectRequest dsr, CancellationToken ct)
+    private async Task<string?> VerifyExecutionOwnershipAsync(
+        DataSubjectRequest dsr,
+        CancellationToken ct
+    )
     {
-        var allOk = true;
-        var existingExecutions = await moduleExecRepo.GetByDsrAsync(dsr.Id, ct);
-        var exportData = new Dictionary<string, object>();
+        if (dsr.TenantId == Guid.Empty)
+            return "Blocked: DSR has invalid empty tenant context.";
 
-        foreach (var provider in dataProviders)
+        var ownership = await subjectOwnershipVerifier.VerifySubjectAsync(
+            dsr.SubjectId,
+            (CoreSubjectType)dsr.SubjectType,
+            ct
+        );
+
+        if (!ownership.Exists)
+            return "Blocked: target data subject does not exist.";
+
+        if (dsr.TenantId is { } dsrTenantId && ownership.HomeTenantId != dsrTenantId)
+            return "Blocked: target data subject does not belong to the DSR tenant.";
+
+        if (
+            ownership.IsProtectedAdmin
+            && dsr.RequestType is DsrRequestType.Erasure or DsrRequestType.Restriction
+        )
         {
-            bool isNew = existingExecutions.All(e => e.ModuleName != provider.ModuleName);
-            var exec = existingExecutions.FirstOrDefault(e => e.ModuleName == provider.ModuleName)
-                ?? new DsrModuleExecution { Id = Guid.NewGuid(), DataSubjectRequestId = dsr.Id, ModuleName = provider.ModuleName };
-
-            try
-            {
-                var section = await provider.ExportUserDataAsync(dsr.SubjectId, (Core.Application.Abstractions.Compliance.SubjectType)dsr.SubjectType, ct);
-                exportData[provider.ModuleName] = section.Data;
-
-                exec.IsCompleted = true;
-                exec.ProcessedCount = section.Data.Count;
-                exec.CompletedAt = DateTime.UtcNow;
-            }
-            catch (Exception ex)
-            {
-                exec.IsCompleted = false;
-                exec.ErrorMessage = ex.Message;
-                exec.RetryCount++;
-                allOk = false;
-                logger.LogWarning(ex, "[{JobId}] Export failed for module {Module} on DSR {DsrId}", JobId, provider.ModuleName, dsr.Id);
-            }
-
-            if (isNew) await moduleExecRepo.AddAsync(exec, ct);
-            else moduleExecRepo.Update(exec);
+            return "Blocked: protected administrators cannot be erased or restricted.";
         }
 
-        if (allOk)
-        {
-            // Persist the assembled payload so the download endpoint has something real to
-            // serve. ExportFileUrl is kept only as the existing "is it ready" signal other
-            // code already checks (DTOs, cleanup job) -- the download endpoint itself reads
-            // ExportDataJson directly rather than treating this as a real redirect target.
-            dsr.ExportDataJson = JsonSerializer.Serialize(exportData);
-            dsr.ExportFileUrl = $"/api/v1/compliance/dsr/{dsr.Id}/download";
-            dsr.ExportGeneratedAt = DateTime.UtcNow;
-        }
-
-        return allOk;
-    }
-
-    private async Task<bool> ExecuteErasureAsync(DataSubjectRequest dsr, CancellationToken ct)
-    {
-        // Safety gate: erasure must be confirmed and past grace period
-        if (!dsr.ErasureConfirmed) return false;
-        if (dsr.ErasureExecuteAfter.HasValue && dsr.ErasureExecuteAfter > DateTime.UtcNow) return false;
-
-        var anonymizedToken = $"ANONYMIZED-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(dsr.SubjectId.ToByteArray())).ToLowerInvariant()[..16]}";
-        var allOk = true;
-        var existingExecutions = await moduleExecRepo.GetByDsrAsync(dsr.Id, ct);
-
-        foreach (var anonymizer in dataAnonymizers)
-        {
-            bool isNew = existingExecutions.All(e => e.ModuleName != anonymizer.ModuleName);
-            var exec = existingExecutions.FirstOrDefault(e => e.ModuleName == anonymizer.ModuleName)
-                ?? new DsrModuleExecution { Id = Guid.NewGuid(), DataSubjectRequestId = dsr.Id, ModuleName = anonymizer.ModuleName };
-
-            if (exec.IsCompleted) continue;
-
-            try
-            {
-                var result = await anonymizer.AnonymizeUserDataAsync(dsr.SubjectId, (Core.Application.Abstractions.Compliance.SubjectType)dsr.SubjectType, anonymizedToken, ct);
-                exec.IsCompleted = result.Success;
-                exec.ProcessedCount = result.FieldsAnonymized;
-                exec.ErrorMessage = result.Error;
-                exec.CompletedAt = result.Success ? DateTime.UtcNow : null;
-                if (!result.Success) { allOk = false; exec.RetryCount++; }
-            }
-            catch (Exception ex)
-            {
-                exec.IsCompleted = false;
-                exec.ErrorMessage = ex.Message;
-                exec.RetryCount++;
-                allOk = false;
-                logger.LogWarning(ex, "[{JobId}] Anonymization failed for module {Module} on DSR {DsrId}", JobId, anonymizer.ModuleName, dsr.Id);
-            }
-
-            if (isNew) await moduleExecRepo.AddAsync(exec, ct);
-            else moduleExecRepo.Update(exec);
-        }
-
-        return allOk;
-    }
-
-    private async Task<bool> ExecuteRestrictionAsync(DataSubjectRequest dsr, bool unrestrict, CancellationToken ct)
-    {
-        var allOk = true;
-        foreach (var restrictor in dataRestrictors)
-        {
-            try
-            {
-                var result = unrestrict
-                    ? await restrictor.UnrestrictUserDataAsync(dsr.SubjectId, (Core.Application.Abstractions.Compliance.SubjectType)dsr.SubjectType, ct)
-                    : await restrictor.RestrictUserDataAsync(dsr.SubjectId, (Core.Application.Abstractions.Compliance.SubjectType)dsr.SubjectType, ct);
-
-                if (!result.Success) allOk = false;
-            }
-            catch (Exception ex)
-            {
-                allOk = false;
-                logger.LogWarning(ex, "[{JobId}] Restriction failed for module {Module} on DSR {DsrId}", JobId, restrictor.ModuleName, dsr.Id);
-            }
-        }
-        return allOk;
+        return null;
     }
 }

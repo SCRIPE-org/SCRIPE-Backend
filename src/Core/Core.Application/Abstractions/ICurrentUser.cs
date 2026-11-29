@@ -68,6 +68,13 @@ public interface ICurrentUser
     Guid? ContextTenantId { get; }
 
     /// <summary>
+    /// Whether the active <see cref="ContextTenantId"/> was established via a standing
+    /// tenant membership (<c>MembershipMode</c>) rather than parent/platform drill-down.
+    /// Standing membership grants access solely to the explicit member tenant, never descendants.
+    /// </summary>
+    bool IsMembershipContext => false;
+
+    /// <summary>
     /// The effective tenant ID for data operations.
     /// Returns ContextTenantId if set (for system admins), otherwise TenantId.
     /// </summary>
@@ -151,4 +158,37 @@ public interface ICurrentUser
     /// Organizational Department ID resolved from the user's claims (when present).
     /// </summary>
     Guid? DepartmentId => Guid.TryParse(GetClaim("department_id"), out var deptId) ? deptId : null;
+
+    /// <summary>
+    /// Identifier of the administrator currently impersonating this session, parsed from the signed <c>imp</c> JWT claim.
+    /// </summary>
+    Guid? ImpersonatorAdminId => null;
+
+    /// <summary>
+    /// Whether the current session is an active administrator impersonation session.
+    /// </summary>
+    bool IsImpersonating => ImpersonatorAdminId.HasValue;
+
+    /// <summary>
+    /// Whether the current principal carries the <c>mcp=true</c> must-change-password claim.
+    /// </summary>
+    bool MustChangePassword =>
+        string.Equals(GetClaim("mcp"), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the current principal carries the <c>mfa_enroll=true</c> mandatory 2FA enrollment claim.
+    /// </summary>
+    bool RequireMfaEnrollment =>
+        string.Equals(GetClaim("mfa_enroll"), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the current request is authenticated via a Personal Access Token (<c>auth_method=pat</c>).
+    /// </summary>
+    bool IsPersonalAccessToken =>
+        string.Equals(GetClaim("auth_method"), "pat", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Deterministic scope fingerprint for Personal Access Token sessions so different PAT scopes never collide in cache.
+    /// </summary>
+    string? PatScopeKey => null;
 }

@@ -12,12 +12,14 @@ public interface ICustomFieldScopePolicy
 {
     Result<CustomFieldScopeDecision> ResolveCreateScope(
         CustomFieldScope? requestedScope,
-        bool? legacyIsGlobal);
+        bool? legacyIsGlobal
+    );
 
     CustomFieldScopeDecision ResolveExistingScope(Entity field);
 
     Result ValidateUpdateScope(
         Entity field,
         CustomFieldScope? requestedScope,
-        bool? legacyIsGlobal);
+        bool? legacyIsGlobal
+    );
 }

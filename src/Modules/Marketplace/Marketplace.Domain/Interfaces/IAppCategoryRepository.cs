@@ -24,7 +24,10 @@ public interface IAppCategoryRepository : IRepository<AppCategory, Guid>
     /// <param name="ids">Requested category identifiers.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Existing category IDs from the requested set.</returns>
-    Task<IReadOnlyList<Guid>> GetExistingIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetExistingIdsAsync(
+        IEnumerable<Guid> ids,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves a category by ID with its associated app listing count.
@@ -43,5 +46,7 @@ public interface IAppCategoryRepository : IRepository<AppCategory, Guid>
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of (category, app count) tuples ordered by SortOrder.</returns>
-    Task<List<(AppCategory Category, int AppCount)>> GetAllWithAppCountAsync(CancellationToken ct = default);
+    Task<List<(AppCategory Category, int AppCount)>> GetAllWithAppCountAsync(
+        CancellationToken ct = default
+    );
 }

@@ -5,7 +5,8 @@ namespace Finance.Application.Commands;
 /// <summary>
 /// Validator for RecordExternalPaymentCommand.
 /// </summary>
-public sealed class RecordExternalPaymentCommandValidator : AbstractValidator<RecordExternalPaymentCommand>
+public sealed class RecordExternalPaymentCommandValidator
+    : AbstractValidator<RecordExternalPaymentCommand>
 {
     public RecordExternalPaymentCommandValidator()
     {

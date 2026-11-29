@@ -34,7 +34,8 @@
 public sealed record MediaFileDescriptor(
     string? OwnerEntityTypeKey,
     Guid? OwnerEntityId,
-    string ContentType);
+    string ContentType
+);
 
 /// <summary>
 /// Cross-module read access to the ownership of a single Media file, for consumers that must

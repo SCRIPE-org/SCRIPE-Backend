@@ -1,6 +1,6 @@
+using AstraFlow.Assertions;
 using CustomFields.Application.Abstractions;
 using CustomFields.Infrastructure.Providers;
-using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.Abstractions;
 
@@ -9,8 +9,10 @@ public sealed class CustomFieldsCutoverFlagsTests
     [Fact]
     public void FlagNameFor_ShouldComposeExpectedName()
     {
-        CustomFieldsCutoverFlags.FlagNameFor("communication.message-template")
-            .Should().Be("CustomFields.Cutover.communication.message-template");
+        CustomFieldsCutoverFlags
+            .FlagNameFor("communication.message-template")
+            .Should()
+            .Be("CustomFields.Cutover.communication.message-template");
     }
 
     /// <summary>
@@ -25,7 +27,8 @@ public sealed class CustomFieldsCutoverFlagsTests
     [Fact]
     public void GetFeatures_ShouldDefaultEveryCutoverFlagToFalse()
     {
-        var cutoverFlags = new CustomFieldsFeatureProvider().GetFeatures()
+        var cutoverFlags = new CustomFieldsFeatureProvider()
+            .GetFeatures()
             .Where(f => f.Key.StartsWith("CustomFields.Cutover.", StringComparison.Ordinal))
             .ToList();
 

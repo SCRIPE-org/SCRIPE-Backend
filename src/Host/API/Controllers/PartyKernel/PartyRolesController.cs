@@ -1,9 +1,9 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("PartyKernel")]
+[API.Filters.Resource("party-roles")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class PartyRolesController : ControllerBase
@@ -40,11 +41,12 @@ public class PartyRolesController : ControllerBase
     [HttpGet]
     [PermissionRequired("party-roles.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          [FromQuery] string? partyId = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? partyId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -54,7 +56,9 @@ public class PartyRolesController : ControllerBase
         {
             if (!TryDecryptId(partyId, out var pid))
             {
-                return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+                return this.ErrorResult(
+                    Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid.")
+                );
             }
             decryptedPartyId = pid;
         }
@@ -74,7 +78,9 @@ public class PartyRolesController : ControllerBase
     {
         if (!TryDecryptId(id, out var entityId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "PartyRole ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "PartyRole ID is invalid.")
+            );
         }
 
         var query = new GetPartyRoleByIdQuery(entityId);
@@ -89,8 +95,9 @@ public class PartyRolesController : ControllerBase
     [HttpPost]
     [PermissionRequired("party-roles.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreatePartyRoleRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreatePartyRoleRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptId(request.PartyId, out var partyId))
         {
@@ -98,10 +105,10 @@ public class PartyRolesController : ControllerBase
         }
 
         var command = new CreatePartyRoleCommand(
-        partyId,
-        request.RoleType,
-        request.ValidFrom,
-        request.ValidTo
+            partyId,
+            request.RoleType,
+            request.ValidFrom,
+            request.ValidTo
         );
         var result = await _mediator.Send(command, ct);
 
@@ -120,13 +127,16 @@ public class PartyRolesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("party-roles.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdatePartyRoleRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdatePartyRoleRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptId(id, out var entityId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "PartyRole ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "PartyRole ID is invalid.")
+            );
         }
 
         if (!TryDecryptId(request.PartyId, out var partyId))
@@ -135,14 +145,14 @@ public class PartyRolesController : ControllerBase
         }
 
         var command = new UpdatePartyRoleCommand(
-        entityId,
-        partyId,
-        request.RoleType,
-        request.ValidFrom,
-        request.ValidTo
+            entityId,
+            partyId,
+            request.RoleType,
+            request.ValidFrom,
+            request.ValidTo
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
 
@@ -163,7 +173,9 @@ public class PartyRolesController : ControllerBase
     {
         if (!TryDecryptId(id, out var entityId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "PartyRole ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "PartyRole ID is invalid.")
+            );
         }
 
         var command = new DeletePartyRoleCommand(entityId);
@@ -171,11 +183,13 @@ public class PartyRolesController : ControllerBase
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
     private bool TryDecryptId(string? token, out Guid partyId)
     {
-        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > 2048 || Guid.TryParse(token, out _)
-            ? null
-            : _idEncryption.TryDecrypt(token);
+        var decrypted =
+            string.IsNullOrWhiteSpace(token) || token.Length > 2048 || Guid.TryParse(token, out _)
+                ? null
+                : _idEncryption.TryDecrypt(token);
         if (decrypted.HasValue && decrypted.Value != Guid.Empty)
         {
             partyId = decrypted.Value;

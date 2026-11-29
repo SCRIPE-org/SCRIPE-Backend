@@ -1,5 +1,5 @@
-using Compliance.Application.DTOs;
 using AstraFlow.Mediator;
+using Compliance.Application.DTOs;
 using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Dsr;
@@ -10,4 +10,5 @@ namespace Compliance.Application.Queries.Dsr;
 /// DataSubjectRequest is not ITenantAwareEntity, so it carries no automatic tenant query
 /// filter; every by-id read MUST pass and check this explicitly or it is a cross-tenant leak.
 /// </summary>
-public sealed record GetDsrByIdQuery(Guid DsrId, Guid? TenantId) : IQuery<Result<DsrDetailResponse>>;
+public sealed record GetDsrByIdQuery(Guid DsrId, Guid? TenantId)
+    : IQuery<Result<DsrDetailResponse>>;

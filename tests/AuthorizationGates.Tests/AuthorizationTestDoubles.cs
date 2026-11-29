@@ -75,27 +75,43 @@ internal sealed class TwoModuleEntityTypeRegistry : IEntityTypeRegistry
     /// <summary>The permission resource guarding <see cref="MessageTemplateKey"/>.</summary>
     public const string MessageTemplateResource = "message-templates";
 
-    private static readonly EntityTypeItem PartyPerson =
-        new(PartyPersonKey, "PartyKernel", "Party Person", "الشخص", PartyPersonResource);
+    private static readonly EntityTypeItem PartyPerson = new(
+        PartyPersonKey,
+        "PartyKernel",
+        "Party Person",
+        "الشخص",
+        PartyPersonResource
+    );
 
-    private static readonly EntityTypeItem MessageTemplate =
-        new(MessageTemplateKey, "Communication", "Message Template", "قالب الرسالة", MessageTemplateResource);
+    private static readonly EntityTypeItem MessageTemplate = new(
+        MessageTemplateKey,
+        "Communication",
+        "Message Template",
+        "قالب الرسالة",
+        MessageTemplateResource
+    );
 
     public void Register(
-        string key, string owningModule, string displayNameEn, string displayNameAr,
-        string permissionResource, bool hasFrontendScreen = true)
+        string key,
+        string owningModule,
+        string displayNameEn,
+        string displayNameAr,
+        string permissionResource,
+        bool hasFrontendScreen = true
+    )
     {
         // No-op: the two entries are fixed at construction; nothing under test calls Register.
     }
 
     public bool IsRegistered(string key) => Get(key) is not null;
 
-    public EntityTypeItem? Get(string key) => key switch
-    {
-        PartyPersonKey => PartyPerson,
-        MessageTemplateKey => MessageTemplate,
-        _ => null,
-    };
+    public EntityTypeItem? Get(string key) =>
+        key switch
+        {
+            PartyPersonKey => PartyPerson,
+            MessageTemplateKey => MessageTemplate,
+            _ => null,
+        };
 
     public IReadOnlyList<EntityTypeItem> GetAll() => new[] { MessageTemplate, PartyPerson };
 }
@@ -118,7 +134,11 @@ internal sealed class TenantScopedEntityExistenceRegistry : IEntityExistenceRegi
     private readonly Dictionary<(string Key, Guid Id), Guid?> _rows = [];
 
     /// <summary>Seeds one row of <paramref name="entityTypeKey"/> owned by <paramref name="tenantId"/>.</summary>
-    public TenantScopedEntityExistenceRegistry WithRow(string entityTypeKey, Guid entityId, Guid? tenantId)
+    public TenantScopedEntityExistenceRegistry WithRow(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId
+    )
     {
         _rows[(entityTypeKey, entityId)] = tenantId;
         return this;
@@ -127,19 +147,28 @@ internal sealed class TenantScopedEntityExistenceRegistry : IEntityExistenceRegi
     /// <summary>Every (tenant, id) pair this registry was asked about, in call order.</summary>
     public List<(Guid? TenantId, Guid EntityId)> Queries { get; } = [];
 
-    public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         Queries.Add((tenantId, entityId));
 
-        var found = _rows.TryGetValue((entityTypeKey, entityId), out var owner) && owner == tenantId;
+        var found =
+            _rows.TryGetValue((entityTypeKey, entityId), out var owner) && owner == tenantId;
         return Task.FromResult(found);
     }
 
-    public bool CanAnswerFor(string entityTypeKey) =>
-        _rows.Keys.Any(k => k.Key == entityTypeKey);
+    public bool CanAnswerFor(string entityTypeKey) => _rows.Keys.Any(k => k.Key == entityTypeKey);
 
     public Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         var hits = new HashSet<Guid>();
         foreach (var id in entityIds)

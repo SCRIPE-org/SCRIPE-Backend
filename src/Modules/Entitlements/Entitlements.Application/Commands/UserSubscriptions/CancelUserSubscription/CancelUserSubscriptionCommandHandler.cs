@@ -1,11 +1,11 @@
-using Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.UserSubscriptions.CancelUserSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
@@ -47,8 +47,12 @@ public sealed class CancelUserSubscriptionCommandHandler
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid subscription or tenant ID.");
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;
@@ -65,7 +69,8 @@ public sealed class CancelUserSubscriptionCommandHandler
         if (sub.Status == UserSubscriptionStatus.Expired)
             return Error.Validation(ErrorCodes.ValidationFailed, _l["subscription.expired"]);
 
-        var planName = sub.TenantPlan?.Name
+        var planName =
+            sub.TenantPlan?.Name
             ?? (await _plans.GetByIdAsync(sub.TenantPlanId, ct))?.Name
             ?? "Unknown Plan";
 
@@ -85,7 +90,9 @@ public sealed class CancelUserSubscriptionCommandHandler
                     TenantId: tenantId,
                     PlanName: planName
                 )
-            ), ct);
+            ),
+            ct
+        );
 
         return Result.Success();
     }

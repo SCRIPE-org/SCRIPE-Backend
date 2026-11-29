@@ -1,11 +1,11 @@
-using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.UserSubscriptions.CreateUserSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
@@ -54,9 +54,14 @@ public sealed class CreateUserSubscriptionCommandHandler
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
         var decryptedUserId = _enc.TryDecrypt(request.UserId);
         var decryptedPlanId = _enc.TryDecrypt(request.TenantPlanId);
-        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
-            decryptedUserId is null || decryptedUserId == Guid.Empty ||
-            decryptedPlanId is null || decryptedPlanId == Guid.Empty)
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedUserId is null
+            || decryptedUserId == Guid.Empty
+            || decryptedPlanId is null
+            || decryptedPlanId == Guid.Empty
+        )
             return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant, user, or plan ID.");
         var tenantId = decryptedTenantId.Value;
         var userId = decryptedUserId.Value;
@@ -68,8 +73,10 @@ public sealed class CreateUserSubscriptionCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
 
         if (!plan.IsActive)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "plan" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "plan" }]
+            );
 
         // Cross-module reference: User lives in Identity, which Entitlements cannot
         // reference directly. Validated via the read-only IUserReader adapter against
@@ -81,8 +88,10 @@ public sealed class CreateUserSubscriptionCommandHandler
 
         // Parse the billing cycle from the request
         if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "billingCycle" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "billingCycle" }]
+            );
 
         // Validate the plan allows this billing cycle
         var cycleAllowed = billingCycle switch
@@ -94,8 +103,10 @@ public sealed class CreateUserSubscriptionCommandHandler
             _ => false,
         };
         if (!cycleAllowed)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "billingCycle" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "billingCycle" }]
+            );
 
         // Enforce MaxUsers cap (renamed from MaxSubscribers for clarity)
         var effectiveMax = plan.MaxSubscribers ?? plan.MaxUsers;
@@ -103,15 +114,27 @@ public sealed class CreateUserSubscriptionCommandHandler
         {
             var activeCount = await _subs.CountActiveByPlanAsync(planId, ct);
             if (activeCount >= effectiveMax)
-                return Error.Conflict(ErrorCodes.AlreadyExists,
-                    _l["quota.exceeded", new { resource = _l["entities.plan"], current = activeCount, max = effectiveMax }]);
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    _l[
+                        "quota.exceeded",
+                        new
+                        {
+                            resource = _l["entities.plan"],
+                            current = activeCount,
+                            max = effectiveMax,
+                        }
+                    ]
+                );
         }
 
         // Block duplicate active subscriptions for same user+tenant
         var existing = await _subs.GetActiveForUserAsync(userId, tenantId, ct);
         if (existing != null)
-            return Error.Conflict(ErrorCodes.AlreadyExists,
-                _l["entity.alreadyExists", new { entity = _l["entities.subscription"] }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["entity.alreadyExists", new { entity = _l["entities.subscription"] }]
+            );
 
         var now = DateTime.UtcNow;
         var hasTrial = plan.AllowTrial && plan.TrialDays > 0;
@@ -121,11 +144,10 @@ public sealed class CreateUserSubscriptionCommandHandler
         //   Free plans → UserSubscriptionStatus.Free (no payment, no expiry)
         //   Plans with trial → Trial → will convert to Active via reconciliation job
         //   All other plans → Active immediately
-        var initialStatus = isFree
-            ? UserSubscriptionStatus.Free
-            : hasTrial
-                ? UserSubscriptionStatus.Trial
-                : UserSubscriptionStatus.Active;
+        var initialStatus =
+            isFree ? UserSubscriptionStatus.Free
+            : hasTrial ? UserSubscriptionStatus.Trial
+            : UserSubscriptionStatus.Active;
 
         var sub = new UserSubscription
         {
@@ -173,7 +195,9 @@ public sealed class CreateUserSubscriptionCommandHandler
                     PlanName: plan.Name,
                     Status: sub.Status
                 )
-            ), ct);
+            ),
+            ct
+        );
 
         return _enc.Encrypt(sub.Id);
     }

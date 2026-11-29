@@ -1,5 +1,5 @@
-using Core.Application.Events;
 using AstraFlow.Mediator;
+using Core.Application.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -25,7 +25,10 @@ public partial class InProcessEventBus : IEventBus
         _logger = logger;
     }
 
-    public async Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken = default)
+    public async Task PublishAsync<TEvent>(
+        TEvent integrationEvent,
+        CancellationToken cancellationToken = default
+    )
         where TEvent : IIntegrationEvent
     {
         LogPublishingEvent(_logger, integrationEvent.EventType, integrationEvent.EventId);
@@ -38,7 +41,10 @@ public partial class InProcessEventBus : IEventBus
         LogPublishedEvent(_logger, integrationEvent.EventType, integrationEvent.EventId);
     }
 
-    public async Task PublishAsync(IIntegrationEvent integrationEvent, CancellationToken cancellationToken = default)
+    public async Task PublishAsync(
+        IIntegrationEvent integrationEvent,
+        CancellationToken cancellationToken = default
+    )
     {
         LogPublishingEventUntyped(_logger, integrationEvent.EventType, integrationEvent.EventId);
 
@@ -59,13 +65,26 @@ public partial class InProcessEventBus : IEventBus
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Publishing integration event {EventType} ({EventId}) via InProcess bus")]
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Publishing integration event {EventType} ({EventId}) via InProcess bus"
+    )]
     private static partial void LogPublishingEvent(ILogger logger, string eventType, Guid eventId);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Publishing integration event {EventType} ({EventId}) via InProcess bus (untyped)")]
-    private static partial void LogPublishingEventUntyped(ILogger logger, string eventType, Guid eventId);
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Publishing integration event {EventType} ({EventId}) via InProcess bus (untyped)"
+    )]
+    private static partial void LogPublishingEventUntyped(
+        ILogger logger,
+        string eventType,
+        Guid eventId
+    );
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Published integration event {EventType} ({EventId}) successfully")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Published integration event {EventType} ({EventId}) successfully"
+    )]
     private static partial void LogPublishedEvent(ILogger logger, string eventType, Guid eventId);
 
     #endregion

@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Identity.Application.Tests.TestSupport;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence.Repositories;
@@ -73,7 +73,10 @@ public class UserGroupBulkTenantFenceTests
     /// </summary>
     private (Guid ForeignGroupId, Guid ForeignJunctionId, Guid OwnGroupId) Seed()
     {
-        using var seeder = IdentityTestDbContextFactory.Create(tenantId: null, databaseName: _dbName);
+        using var seeder = IdentityTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: _dbName
+        );
 
         var foreign = Group(ForeignTenant, "foreign-group");
         var own = Group(CallerTenant, "own-group");
@@ -112,9 +115,12 @@ public class UserGroupBulkTenantFenceTests
         var deleted = await repository.BulkDeleteAsync([foreignGroupId], cascadeAdmins: false);
 
         deleted.Should().Be(0, "no group the caller may act on was named");
-        (await ForeignJunctionSurvives(foreignJunctionId)).Should().BeTrue(
-            "the junction table carries no tenant filter, so the id list is the only thing "
-            + "standing between another tenant's memberships and a hard delete");
+        (await ForeignJunctionSurvives(foreignJunctionId))
+            .Should()
+            .BeTrue(
+                "the junction table carries no tenant filter, so the id list is the only thing "
+                    + "standing between another tenant's memberships and a hard delete"
+            );
     }
 
     [Fact]
@@ -138,11 +144,13 @@ public class UserGroupBulkTenantFenceTests
         var repository = RepositoryFor(CallerTenant);
 
         var updated = await repository.BulkUpdateStatusAsync(
-            [foreignGroupId], isActive: false, cascadeAdmins: true);
+            [foreignGroupId],
+            isActive: false,
+            cascadeAdmins: true
+        );
 
         updated.Should().Be(0);
-        (await ForeignJunctionSurvives(foreignJunctionId)).Should().BeTrue(
-            "deactivating another tenant's admins is the same boundary crossing as deleting them");
+        (await ForeignJunctionSurvives(foreignJunctionId)).Should().BeTrue();
     }
 
     [Fact]
@@ -182,8 +190,10 @@ public class UserGroupBulkTenantFenceTests
 
         var act = async () => await repository.BulkDeleteAsync([ownGroupId], cascadeAdmins: false);
 
-        await act.Should().ThrowAsync<InvalidOperationException>(
-            "an owned id must survive the fence and reach the bulk write");
+        await act.Should()
+            .ThrowAsync<InvalidOperationException>(
+                "an owned id must survive the fence and reach the bulk write"
+            );
     }
 
     [Fact]

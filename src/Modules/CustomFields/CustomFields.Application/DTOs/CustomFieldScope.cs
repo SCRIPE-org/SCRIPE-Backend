@@ -35,7 +35,8 @@ public sealed record CustomFieldScopeDecision(
     Guid? TenantId,
     bool IsGloballyAvailable,
     bool CanManage,
-    bool IsInherited);
+    bool IsInherited
+);
 
 /// <summary>
 /// Converts between the API scope vocabulary and the existing persistence column pair.
@@ -43,22 +44,21 @@ public sealed record CustomFieldScopeDecision(
 public static class CustomFieldScopeContract
 {
     public static CustomFieldScope FromSource(Guid? tenantId, bool isGloballyAvailable) =>
-        tenantId.HasValue
-            ? CustomFieldScope.Tenant
-            : isGloballyAvailable
-                ? CustomFieldScope.Global
-                : CustomFieldScope.PlatformOnly;
+        tenantId.HasValue ? CustomFieldScope.Tenant
+        : isGloballyAvailable ? CustomFieldScope.Global
+        : CustomFieldScope.PlatformOnly;
 
     public static bool IsGloballyAvailable(CustomFieldScope scope) =>
         scope == CustomFieldScope.Global;
 
-    public static string ToWireToken(CustomFieldScope scope) => scope switch
-    {
-        CustomFieldScope.Tenant => "tenant",
-        CustomFieldScope.PlatformOnly => "platform",
-        CustomFieldScope.Global => "global",
-        _ => throw new JsonException("Unsupported custom-field scope."),
-    };
+    public static string ToWireToken(CustomFieldScope scope) =>
+        scope switch
+        {
+            CustomFieldScope.Tenant => "tenant",
+            CustomFieldScope.PlatformOnly => "platform",
+            CustomFieldScope.Global => "global",
+            _ => throw new JsonException("Unsupported custom-field scope."),
+        };
 }
 
 /// <summary>
@@ -69,7 +69,8 @@ public sealed class CustomFieldScopeJsonConverter : JsonConverter<CustomFieldSco
     public override CustomFieldScope Read(
         ref Utf8JsonReader reader,
         Type typeToConvert,
-        JsonSerializerOptions options)
+        JsonSerializerOptions options
+    )
     {
         if (reader.TokenType != JsonTokenType.String)
         {
@@ -88,6 +89,6 @@ public sealed class CustomFieldScopeJsonConverter : JsonConverter<CustomFieldSco
     public override void Write(
         Utf8JsonWriter writer,
         CustomFieldScope value,
-        JsonSerializerOptions options) =>
-        writer.WriteStringValue(CustomFieldScopeContract.ToWireToken(value));
+        JsonSerializerOptions options
+    ) => writer.WriteStringValue(CustomFieldScopeContract.ToWireToken(value));
 }

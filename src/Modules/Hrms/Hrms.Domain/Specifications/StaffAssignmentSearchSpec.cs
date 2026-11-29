@@ -15,5 +15,5 @@ public sealed class StaffAssignmentSearchSpec : Specification<StaffAssignment>
     public StaffAssignmentSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<StaffAssignment, bool>> ToExpression() =>
-          e => e.AssignmentType.ToLower().Contains(_search);
+        e => e.AssignmentType.ToLower().Contains(_search);
 }

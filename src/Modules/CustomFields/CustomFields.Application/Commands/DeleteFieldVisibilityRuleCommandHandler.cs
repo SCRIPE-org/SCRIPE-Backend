@@ -33,7 +33,8 @@ public sealed class DeleteFieldVisibilityRuleCommandHandler
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _rules = rules;
         _idEncryption = idEncryption;
@@ -49,7 +50,8 @@ public sealed class DeleteFieldVisibilityRuleCommandHandler
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("fieldVisibilityRule") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("fieldVisibilityRule") }]
+            );
         }
 
         var rule = await _rules.GetByIdAsync(decrypted.Value, ct);

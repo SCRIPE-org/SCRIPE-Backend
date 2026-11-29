@@ -1,23 +1,23 @@
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
-
+using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command payload record used to execute state changes for enable2 f a command.
-/// Contains fields such as AdminId, RequiredFeatureName, QrCodeDataUri, ManualEntryKey.
+/// Command payload record used to enable two-factor authentication for an administrator.
 /// </summary>
-public sealed record Enable2FACommand(Guid AdminId) : ICommand<Enable2FAResult>, IRequireFeature
+public sealed record Enable2FACommand(Guid AdminId)
+    : ICommand<Enable2FAResult>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
 {
-    public string RequiredFeatureName => "Identity.2FA.Enabled";
-}
+    /// <summary>Gets the idempotency key for this request.</summary>
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-/// <summary>
-/// Result of enabling 2FA.
-/// </summary>
-public sealed record Enable2FAResult(
-    string QrCodeDataUri,
-    string ManualEntryKey,
-    List<string> BackupCodes
-);
+    /// <summary>Gets the cache key prefixes invalidated when admin 2FA setup is initiated.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AccountDossier:"];
+}

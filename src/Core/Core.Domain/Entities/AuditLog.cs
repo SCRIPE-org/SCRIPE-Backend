@@ -12,7 +12,7 @@ namespace Core.Domain.Entities;
 /// </summary>
 public class AuditLog
 {
-    public Guid Id { get; set; }
+    public Guid Id { get; set; } = Guid.NewGuid();
 
     /// <summary>
     /// Type of audit event: Request, Login, Logout, Create, Update, Delete, Error
@@ -176,6 +176,7 @@ public static class AuditEventTypes
     public const string SessionRevoked = "SessionRevoked";
     public const string PrivilegeEscalationAttempt = "PrivilegeEscalationAttempt";
     public const string PasswordReset = "PasswordReset";
+    public const string PasswordExpired = "PasswordExpired";
     public const string AdminImpersonation = "AdminImpersonation";
     public const string PasswordChanged = "PasswordChanged";
     public const string AdminStatusChanged = "AdminStatusChanged";
@@ -185,7 +186,32 @@ public static class AuditEventTypes
     public const string ProfileUpdated = "ProfileUpdated";
     public const string BackupCodesRegenerated = "BackupCodesRegenerated";
     public const string AllSessionsRevoked = "AllSessionsRevoked";
-    public const string ManualAccountSetup = "ManualAccountSetup";
+    /// <summary>Audit event emitted when reuse of a rotated refresh token triggers full session revocation.</summary>
+    public const string RefreshTokenReuseDetected = "RefreshTokenReuseDetected";
+
+    /// <summary>Audit event emitted when a principal completes account activation setup.</summary>
+    public const string AccountActivated = "AccountActivated";
+
+    /// <summary>Audit event emitted when an administrator initiates a password reset link for another admin.</summary>
+    public const string AdminPasswordResetInitiated = "AdminPasswordResetInitiated";
+
+    /// <summary>Audit event emitted when an administrator resets MFA for another admin.</summary>
+    public const string TwoFactorResetByAdmin = "TwoFactorResetByAdmin";
+
+    /// <summary>Audit event emitted when an SSO-only tenant owner or platform operator uses break-glass local recovery.</summary>
+    public const string BreakGlassLocalLoginUsed = "BreakGlassLocalLoginUsed";
+
+    /// <summary>Audit event emitted when a local password login attempt is denied by SSO-only policy.</summary>
+    public const string BreakGlassLocalLoginDenied = "BreakGlassLocalLoginDenied";
+
+    /// <summary>Audit event emitted when periodic DNS ownership revalidation detects a transient mismatch.</summary>
+    public const string TenantDomainRevalidationFailed = "TenantDomainRevalidationFailed";
+
+    /// <summary>Audit event emitted when a custom domain loses verified status after exhausting its DNS grace period.</summary>
+    public const string TenantDomainDeactivatedDnsLoss = "TenantDomainDeactivatedDnsLoss";
+
+    /// <summary>Audit event emitted when an administrator unlocks a locked-out user account.</summary>
+    public const string UserUnlockedByAdmin = "UserUnlockedByAdmin";
 
     // Guardian Protection Events
     public const string GuardianAdminDeleteBlocked = "GuardianAdminDeleteBlocked";
@@ -196,12 +222,22 @@ public static class AuditEventTypes
     public const string GuardianRolePermissionBlocked = "GuardianRolePermissionBlocked";
     public const string GuardianTenantCreated = "GuardianTenantCreated";
 
+    /// <summary>Audit event emitted when deletion of a protected internal tenant is blocked.</summary>
+    public const string GuardianTenantDeleteBlocked = "GuardianTenantDeleteBlocked";
+
+    /// <summary>Audit event emitted when deactivation of a protected internal tenant is blocked.</summary>
+    public const string GuardianTenantDeactivateBlocked = "GuardianTenantDeactivateBlocked";
+
+    /// <summary>Audit event emitted when direct permission mutation on a protected internal tenant is blocked.</summary>
+    public const string GuardianTenantPermissionsBlocked = "GuardianTenantPermissionsBlocked";
+
     // Tenant Cascade Events
     public const string BulkTenantCascadeDelete = "BulkTenantCascadeDelete";
 
     // Passkey / WebAuthn Events
     public const string PasskeyRegistered = "PasskeyRegistered";
     public const string PasskeyRemoved = "PasskeyRemoved";
+    public const string BiometricSudoVerified = "BiometricSudoVerified";
 
     // QR Login Events
     public const string QrSessionCreated = "QrSessionCreated";

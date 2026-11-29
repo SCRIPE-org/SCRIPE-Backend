@@ -1,11 +1,11 @@
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Authorization;
-using Core.Application.Localization;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -33,7 +33,11 @@ public class ContactPointsController : ControllerBase
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _localizer;
 
-    public ContactPointsController(ISender mediator, IIdEncryptionService idEncryption, ILocalizer localizer)
+    public ContactPointsController(
+        ISender mediator,
+        IIdEncryptionService idEncryption,
+        ILocalizer localizer
+    )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
@@ -46,11 +50,12 @@ public class ContactPointsController : ControllerBase
     [HttpGet]
     [PermissionRequired("contact-points.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          [FromQuery] string? partyId = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? partyId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -60,7 +65,9 @@ public class ContactPointsController : ControllerBase
         {
             if (!TryDecryptPartyId(partyId, out var pid))
             {
-                return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid."));
+                return this.ErrorResult(
+                    Error.NotFound(ErrorCodes.InvalidId, "Party ID is invalid.")
+                );
             }
             decryptedPartyId = pid;
         }
@@ -95,9 +102,9 @@ public class ContactPointsController : ControllerBase
     [HttpPost]
     [PermissionRequired("contact-points.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateContactPointRequest request,
-          [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
-          CancellationToken ct = default)
+        [FromBody] CreateContactPointRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptPartyId(request.PartyId, out var partyId))
         {
@@ -105,11 +112,10 @@ public class ContactPointsController : ControllerBase
         }
 
         var command = new CreateContactPointCommand(
-        partyId,
-        request.Type,
-        request.Value,
-        request.IsPrimary,
-        idempotencyKey
+            partyId,
+            request.Type,
+            request.Value,
+            request.IsPrimary
         );
         var result = await _mediator.Send(command, ct);
 
@@ -119,7 +125,12 @@ public class ContactPointsController : ControllerBase
         }
 
         var encryptedId = _idEncryption.Encrypt(result.Value);
-        return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetById),
+            new { id = encryptedId },
+            new { id = encryptedId }
+        );
     }
 
     /// <summary>
@@ -128,9 +139,10 @@ public class ContactPointsController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("contact-points.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateContactPointRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateContactPointRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptRouteId(id, out var contactPointId))
         {
@@ -143,14 +155,14 @@ public class ContactPointsController : ControllerBase
         }
 
         var command = new UpdateContactPointCommand(
-        contactPointId,
-        partyId,
-        request.Type,
-        request.Value,
-        request.IsPrimary
+            contactPointId,
+            partyId,
+            request.Type,
+            request.Value,
+            request.IsPrimary
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
 
@@ -182,23 +194,29 @@ public class ContactPointsController : ControllerBase
 
     private bool TryDecryptPartyId(string? token, out Guid partyId)
     {
-        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
-            ? null
-            : _idEncryption.TryDecrypt(token);
+        var decrypted =
+            string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
+                ? null
+                : _idEncryption.TryDecrypt(token);
         partyId = decrypted.GetValueOrDefault();
         return decrypted.HasValue && partyId != Guid.Empty;
     }
 
     private bool TryDecryptRouteId(string? token, out Guid id)
     {
-        var decrypted = string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
-            ? null
-            : _idEncryption.TryDecrypt(token);
+        var decrypted =
+            string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
+                ? null
+                : _idEncryption.TryDecrypt(token);
         id = decrypted.GetValueOrDefault();
         return decrypted.HasValue && id != Guid.Empty;
     }
 
-    private IActionResult InvalidContactPointId() => this.ErrorResult(Error.NotFound(
-        ErrorCodes.InvalidId,
-        _localizer["entity.invalidId", new { entity = _localizer.Entity("contactPoint") }]));
+    private IActionResult InvalidContactPointId() =>
+        this.ErrorResult(
+            Error.NotFound(
+                ErrorCodes.InvalidId,
+                _localizer["entity.invalidId", new { entity = _localizer.Entity("contactPoint") }]
+            )
+        );
 }

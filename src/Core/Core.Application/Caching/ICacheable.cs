@@ -37,8 +37,29 @@ public interface IInvalidatesCache
 
     /// <summary>
     /// Cache prefixes to invalidate (removes ALL keys starting with this prefix).
-    /// Example: ["Roles:", "MyMenu:"] → removes Roles:all, Roles:abc, MyMenu:user1, etc.
+    /// Example: ["Roles:", "AuthorizedNavigation:"] → removes Roles:all, Roles:abc, AuthorizedNavigation:user1, etc.
     /// This is the recommended approach for most cache invalidation.
     /// </summary>
     string[] CachePrefixesToInvalidate { get; }
+}
+
+/// <summary>
+/// Optional post-cache hook executed by <see cref="Behaviors.CachingBehavior{TRequest,TResponse}"/>
+/// so unkeyed request arguments (such as Tier 1 deep-link <c>?redirect=</c>) can be evaluated
+/// post-cache without multiplying cache keys or polluting the shared cache entry.
+/// </summary>
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TResponse">The response type.</typeparam>
+public interface ICachePostProcessor<TRequest, TResponse>
+{
+    /// <summary>
+    /// When <paramref name="request"/> carries unkeyed arguments, produces <paramref name="baseRequest"/>
+    /// with those arguments stripped so the shared cache always stores a clean base response.
+    /// </summary>
+    bool TryNormalizeForCache(TRequest request, out TRequest baseRequest);
+
+    /// <summary>
+    /// Applies unkeyed per-request post-cache transformations to <paramref name="baseResponse"/>.
+    /// </summary>
+    TResponse ApplyPostCache(TRequest request, TResponse baseResponse);
 }

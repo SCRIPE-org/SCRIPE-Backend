@@ -1,5 +1,5 @@
 using System.Linq;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Identity.Application.Commands.Signup;
 
 namespace Identity.Application.Tests;
@@ -19,25 +19,27 @@ public sealed class RegisterTenantSelfServiceCommandValidatorTests
 {
     private readonly RegisterTenantSelfServiceCommandValidator _sut = new();
 
-    private static RegisterTenantSelfServiceCommand Valid() => new(
-        EditionId: "enc_edition_123",
-        BillingCycle: "Monthly",
-        Currency: "USD",
-        FullName: "Jane Doe",
-        Email: "jane@acme.com",
-        Password: "SuperSecret123",
-        AcceptTerms: true,
-        MarketingOptIn: false,
-        EmailVerificationToken: "tok_abc123",
-        WorkspaceName: "Acme Inc",
-        Subdomain: "acme",
-        Username: "jane",
-        Region: "US",
-        DefaultLocale: "en",
-        Timezone: "UTC",
-        DeviceInfo: "test-agent",
-        IpAddress: "127.0.0.1",
-        CheckoutMode: "free");
+    private static RegisterTenantSelfServiceCommand Valid() =>
+        new(
+            EditionId: "enc_edition_123",
+            BillingCycle: "Monthly",
+            Currency: "USD",
+            FullName: "Jane Doe",
+            Email: "jane@acme.com",
+            Password: "SuperSecret123",
+            AcceptTerms: true,
+            MarketingOptIn: false,
+            EmailVerificationToken: "tok_abc123",
+            WorkspaceName: "Acme Inc",
+            Subdomain: "acme",
+            Username: "jane",
+            Region: "US",
+            DefaultLocale: "en",
+            Timezone: "UTC",
+            DeviceInfo: "test-agent",
+            IpAddress: "127.0.0.1",
+            CheckoutMode: "free"
+        );
 
     private bool HasErrorFor(RegisterTenantSelfServiceCommand cmd, string property) =>
         _sut.Validate(cmd).Errors.Any(e => e.PropertyName == property);
@@ -51,22 +53,43 @@ public sealed class RegisterTenantSelfServiceCommandValidatorTests
     [Fact]
     public void EditionId_Null_Fails()
     {
-        HasErrorFor(Valid() with { EditionId = null }, nameof(RegisterTenantSelfServiceCommand.EditionId))
-            .Should().BeTrue();
+        HasErrorFor(
+                Valid() with
+                {
+                    EditionId = null,
+                },
+                nameof(RegisterTenantSelfServiceCommand.EditionId)
+            )
+            .Should()
+            .BeTrue();
     }
 
     [Fact]
     public void EditionId_Empty_Fails()
     {
-        HasErrorFor(Valid() with { EditionId = "" }, nameof(RegisterTenantSelfServiceCommand.EditionId))
-            .Should().BeTrue();
+        HasErrorFor(
+                Valid() with
+                {
+                    EditionId = "",
+                },
+                nameof(RegisterTenantSelfServiceCommand.EditionId)
+            )
+            .Should()
+            .BeTrue();
     }
 
     [Fact]
     public void EditionId_Whitespace_Fails()
     {
-        HasErrorFor(Valid() with { EditionId = "   " }, nameof(RegisterTenantSelfServiceCommand.EditionId))
-            .Should().BeTrue();
+        HasErrorFor(
+                Valid() with
+                {
+                    EditionId = "   ",
+                },
+                nameof(RegisterTenantSelfServiceCommand.EditionId)
+            )
+            .Should()
+            .BeTrue();
     }
 
     [Fact]

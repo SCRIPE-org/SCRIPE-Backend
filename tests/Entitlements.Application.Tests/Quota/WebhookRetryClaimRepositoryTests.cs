@@ -1,6 +1,6 @@
+using AstraFlow.Assertions;
 using Entitlements.Domain.Entities;
 using Entitlements.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Application.Tests.Quota;
@@ -17,16 +17,18 @@ public sealed class WebhookRetryClaimRepositoryTests
 
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.PaymobEventLogs.Add(new PaymobEventLog
-            {
-                Id = Guid.NewGuid(),
-                PaymobEventId = eventId,
-                EventType = "paymob.transaction.success",
-                Status = "Failed",
-                AttemptCount = 1,
-                SafeMetadataJson = "{}",
-                ProcessedAt = now.AddMinutes(-1),
-            });
+            seed.PaymobEventLogs.Add(
+                new PaymobEventLog
+                {
+                    Id = Guid.NewGuid(),
+                    PaymobEventId = eventId,
+                    EventType = "paymob.transaction.success",
+                    Status = "Failed",
+                    AttemptCount = 1,
+                    SafeMetadataJson = "{}",
+                    ProcessedAt = now.AddMinutes(-1),
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -34,14 +36,22 @@ public sealed class WebhookRetryClaimRepositoryTests
         await using (var first = database.CreateContext(tenantId))
         {
             firstClaim = await new PaymobEventLogRepository(first).TryClaimForRetryAsync(
-                eventId, now.AddMinutes(-5), "{\"eventType\":\"safe\"}", now);
+                eventId,
+                now.AddMinutes(-5),
+                "{\"eventType\":\"safe\"}",
+                now
+            );
         }
 
         bool secondClaim;
         await using (var second = database.CreateContext(tenantId))
         {
             secondClaim = await new PaymobEventLogRepository(second).TryClaimForRetryAsync(
-                eventId, now.AddMinutes(-5), "{\"eventType\":\"safe\"}", now.AddSeconds(1));
+                eventId,
+                now.AddMinutes(-5),
+                "{\"eventType\":\"safe\"}",
+                now.AddSeconds(1)
+            );
         }
 
         firstClaim.Should().BeTrue();
@@ -66,16 +76,18 @@ public sealed class WebhookRetryClaimRepositoryTests
 
         await using (var seed = database.CreateContext(tenantId))
         {
-            seed.StripeEventLogs.Add(new StripeEventLog
-            {
-                Id = Guid.NewGuid(),
-                StripeEventId = eventId,
-                EventType = "checkout.session.completed",
-                Status = "RecoveryPending",
-                AttemptCount = 3,
-                SafeMetadataJson = "{}",
-                ProcessedAt = now.AddMinutes(-1),
-            });
+            seed.StripeEventLogs.Add(
+                new StripeEventLog
+                {
+                    Id = Guid.NewGuid(),
+                    StripeEventId = eventId,
+                    EventType = "checkout.session.completed",
+                    Status = "RecoveryPending",
+                    AttemptCount = 3,
+                    SafeMetadataJson = "{}",
+                    ProcessedAt = now.AddMinutes(-1),
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
@@ -83,14 +95,22 @@ public sealed class WebhookRetryClaimRepositoryTests
         await using (var first = database.CreateContext(tenantId))
         {
             firstClaim = await new StripeEventLogRepository(first).TryClaimForRetryAsync(
-                eventId, now.AddMinutes(-5), "{\"eventType\":\"safe\"}", now);
+                eventId,
+                now.AddMinutes(-5),
+                "{\"eventType\":\"safe\"}",
+                now
+            );
         }
 
         bool secondClaim;
         await using (var second = database.CreateContext(tenantId))
         {
             secondClaim = await new StripeEventLogRepository(second).TryClaimForRetryAsync(
-                eventId, now.AddMinutes(-5), "{\"eventType\":\"safe\"}", now.AddSeconds(1));
+                eventId,
+                now.AddMinutes(-5),
+                "{\"eventType\":\"safe\"}",
+                now.AddSeconds(1)
+            );
         }
 
         firstClaim.Should().BeTrue();

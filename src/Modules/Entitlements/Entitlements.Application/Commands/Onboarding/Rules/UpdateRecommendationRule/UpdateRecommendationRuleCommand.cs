@@ -2,6 +2,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Onboarding.Rules.UpdateRecommendationRule;
 
@@ -31,8 +32,9 @@ public sealed record UpdateRecommendationRuleCommand(
     string ReasonEn,
     string ReasonAr,
     int Priority
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["RecommendationRules:"];

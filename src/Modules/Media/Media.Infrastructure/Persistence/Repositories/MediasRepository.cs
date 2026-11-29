@@ -15,19 +15,22 @@ using Entity = Media.Domain.Entities.Medias;
 public class MediasRepository : Repository<Entity, Guid>, IMediasRepository
 {
     public MediasRepository(MediaDbContext context)
-    : base(context) { }
+        : base(context) { }
 
     public async Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    )
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
         // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
 
@@ -39,23 +42,21 @@ public class MediasRepository : Repository<Entity, Guid>, IMediasRepository
         var totalCount = await query.CountAsync(ct);
 
         var items = await query
-        .OrderByDescending(e => e.CreatedAt)
-        .Skip((page - 1) * pageSize)
-        .Take(pageSize)
-        .ToListAsync(ct);
+            .OrderByDescending(e => e.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
 
         return (items, totalCount);
     }
 
     public async Task<bool> NameExistsAsync(
-          string name,
-          Guid? excludeId = null,
-          CancellationToken ct = default)
+        string name,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
-        .AnyAsync(
-        e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value),
-        ct
-        );
+            .AnyAsync(e => e.Name == name && (!excludeId.HasValue || e.Id != excludeId.Value), ct);
     }
 }

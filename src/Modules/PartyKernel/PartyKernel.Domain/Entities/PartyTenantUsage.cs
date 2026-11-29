@@ -32,12 +32,13 @@ public sealed class PartyTenantUsage : AuditableEntity<Guid>, ITenantAwareEntity
     public int Used { get; private set; }
     public int Revision { get; private set; }
 
-    public static PartyTenantUsage Initialize(Guid tenantId, int activePartyCount) => new()
-    {
-        Id = tenantId,
-        TenantId = tenantId,
-        Used = activePartyCount
-    };
+    public static PartyTenantUsage Initialize(Guid tenantId, int activePartyCount) =>
+        new()
+        {
+            Id = tenantId,
+            TenantId = tenantId,
+            Used = activePartyCount,
+        };
 
     public bool TryReserve(int maximum)
     {

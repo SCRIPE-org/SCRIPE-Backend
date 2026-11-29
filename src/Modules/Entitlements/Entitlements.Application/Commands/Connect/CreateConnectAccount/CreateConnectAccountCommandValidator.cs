@@ -7,7 +7,8 @@ namespace Entitlements.Application.Commands.Connect.CreateConnectAccount;
 /// <summary>
 /// Validator for CreateConnectAccountCommand.
 /// </summary>
-public sealed class CreateConnectAccountCommandValidator : AbstractValidator<CreateConnectAccountCommand>
+public sealed class CreateConnectAccountCommandValidator
+    : AbstractValidator<CreateConnectAccountCommand>
 {
     public CreateConnectAccountCommandValidator()
     {

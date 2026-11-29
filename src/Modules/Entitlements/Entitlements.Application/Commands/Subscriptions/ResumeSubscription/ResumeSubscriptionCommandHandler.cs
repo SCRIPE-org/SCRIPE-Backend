@@ -1,14 +1,15 @@
 ﻿// FILE-EXCEPTION: file length
-using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -19,7 +20,8 @@ namespace Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 /// <summary>
 /// Represents the ResumeSubscriptionCommandHandler type.
 /// </summary>
-public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSubscriptionCommand, Result>
+public sealed class ResumeSubscriptionCommandHandler
+    : IRequestHandler<ResumeSubscriptionCommand, Result>
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
@@ -31,6 +33,8 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
     private readonly ILogger<ResumeSubscriptionCommandHandler> _logger;
     private readonly ISubscriptionPricingService _pricingService;
     private readonly IFeatureOverrideRepository _overrideRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureRepository? _featureRepo;
 
     public ResumeSubscriptionCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -42,7 +46,9 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
         ILocalizer localizer,
         ILogger<ResumeSubscriptionCommandHandler> logger,
         ISubscriptionPricingService pricingService,
-        IFeatureOverrideRepository overrideRepo
+        IFeatureOverrideRepository overrideRepo,
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureRepository? featureRepo = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -55,6 +61,8 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
         _logger = logger;
         _pricingService = pricingService;
         _overrideRepo = overrideRepo;
+        _tenantInfoResolver = tenantInfoResolver;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Result> Handle(ResumeSubscriptionCommand request, CancellationToken ct)
@@ -63,6 +71,9 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
             return Error.NotFound(ErrorCodes.InvalidId, _l["error.invalidTenantId"]);
         var tenantId = decryptedTenantId.Value;
+
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
 
         // â”€â”€ PATH 1: RESTORE FROM DOWNGRADE â”€â”€
         // Check if the active subscription is a downgraded fallback (Active + DowngradedFromEditionId)
@@ -119,7 +130,6 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
         // issued during suspension and must remain in history for revenue reports.
 
         await _unitOfWork.SaveChangesAsync(ct);
-        _featureCache.InvalidateTenant(tenantId);
 
         // Publish event to reactivate all tenant admins and clear tenant suspension
         await _publisher.Publish(
@@ -130,29 +140,16 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
         );
 
         // C1: Re-sync permissions â€ publish SubscriptionChangedEvent with current edition features
-        var edition = await _editionRepo.GetWithFeaturesAsync(tracked.EditionId, ct);
-        var effectiveFeatures = new Dictionary<string, string>();
-        if (edition?.Features != null)
-        {
-            foreach (var ef in edition.Features)
-            {
-                if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                    effectiveFeatures[ef.Feature.Name] = ef.Value;
-            }
-        }
-
-        await _publisher.Publish(
-            new DomainEventNotification<SubscriptionChangedEvent>(
-                new SubscriptionChangedEvent(
-                    TenantId: tenantId,
-                    EditionId: tracked.EditionId,
-                    EditionName: edition?.Name,
-                    EndDate: tracked.EndDate,
-                    EffectiveFeatures: effectiveFeatures,
-                    BundleExpansions: null
-                )
-            ),
-            ct
+        await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
+            tenantId,
+            _subscriptionRepo,
+            _editionRepo,
+            _overrideRepo,
+            _featureRepo,
+            _featureCache,
+            _publisher,
+            fallbackSubscription: tracked,
+            ct: ct
         );
 
         return Result.Success();
@@ -225,9 +222,10 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
             originalSub = await _subscriptionRepo.GetByIdAsync(originalSubInfo.Id, ct);
         }
 
+        TenantSubscription? effectiveRestoredSub = null;
         if (originalSub != null)
         {
-            // â”€â”€ REVIVE EXISTING SUBSCRIPTION â”€â”€
+            // Revive existing subscription
             originalSub.Status = SubscriptionStatus.Active;
             originalSub.IsActive = true; // G2: re-activate on restore
             originalSub.Type = restoreType;
@@ -245,6 +243,8 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
             originalSub.DowngradedFromEditionId = null;
             originalSub.DowngradedFromType = null;
             originalSub.DowngradedFromEndDate = null;
+
+            effectiveRestoredSub = originalSub;
 
             // We do NOT modify TotalAmount/TotalAmountUsd so that Gross Revenue remains accurate (only collected once).
             // MRR will inherently remain correct because TotalAmountUsd exists.
@@ -307,6 +307,7 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
             }
 
             await _subscriptionRepo.AddAsync(restoredSub, ct);
+            effectiveRestoredSub = restoredSub;
         }
         await _unitOfWork.SaveChangesAsync(ct);
         _featureCache.InvalidateTenant(tenantId);
@@ -318,27 +319,17 @@ public sealed class ResumeSubscriptionCommandHandler : IRequestHandler<ResumeSub
             restoreType
         );
 
-        // Publish SubscriptionChangedEvent to re-sync permissions with the original edition
-        var editionWithFeatures = await _editionRepo.GetWithFeaturesAsync(originalEdition.Id, ct);
-        var features = new Dictionary<string, string>();
-        foreach (var ef in editionWithFeatures?.Features ?? new List<EditionFeature>())
-        {
-            if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                features[ef.Feature.Name] = ef.Value;
-        }
-
-        await _publisher.Publish(
-            new DomainEventNotification<SubscriptionChangedEvent>(
-                new SubscriptionChangedEvent(
-                    TenantId: tenantId,
-                    EditionId: originalEdition.Id,
-                    EditionName: originalEdition.Name,
-                    EndDate: endDate,
-                    EffectiveFeatures: features,
-                    BundleExpansions: null
-                )
-            ),
-            ct
+        // Publish SubscriptionChangedEvent via unified effective feature builder
+        await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
+            tenantId,
+            _subscriptionRepo,
+            _editionRepo,
+            _overrideRepo,
+            _featureRepo,
+            _featureCache,
+            _publisher,
+            fallbackSubscription: effectiveRestoredSub,
+            ct: ct
         );
 
         return Result.Success();

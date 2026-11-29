@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Entities;
@@ -12,7 +12,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Handler for CreateBusinessUnitCommand
 /// </summary>
-public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBusinessUnitCommand, Result<string>>
+public sealed class CreateBusinessUnitCommandHandler
+    : IRequestHandler<CreateBusinessUnitCommand, Result<string>>
 {
     private readonly IBusinessUnitRepository _repository;
     private readonly ILegalEntityRepository _legalEntityRepository;
@@ -27,7 +28,8 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _legalEntityRepository = legalEntityRepository;
@@ -37,7 +39,10 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
         _currentUser = currentUser;
     }
 
-    public async Task<Result<string>> Handle(CreateBusinessUnitCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateBusinessUnitCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
@@ -50,7 +55,8 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("legalEntity") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("legalEntity") }]
+            );
         }
 
         var legalEntity = await _legalEntityRepository.GetByIdAsync(legalEntityId.Value, ct);
@@ -70,7 +76,8 @@ public sealed class CreateBusinessUnitCommandHandler : IRequestHandler<CreateBus
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("businessUnit") }]
+                );
             }
 
             var parent = await _repository.GetByIdAsync(parentBusinessUnitId.Value, ct);

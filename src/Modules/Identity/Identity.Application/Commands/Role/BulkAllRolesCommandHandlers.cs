@@ -1,24 +1,34 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Role;
+using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Role;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="BulkDeleteAllRoles"/> command.
+/// Executes the business operations for processing the <see cref="BulkDeleteAllRolesCommand"/> command.
 /// Integrates with localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
 public sealed class BulkDeleteAllRolesCommandHandler(
     IRoleRepository repository,
     ICurrentUser currentUser,
     IFeatureChecker featureChecker,
-    ILocalizer localizer
+    ILocalizer localizer,
+    IDataScopeService dataScopeService,
+    ITenantGuardianService? guardianService = null,
+    IAdminRepository? adminRepository = null,
+    IAdminPermissionCache? permissionCache = null,
+    IIdEncryptionService? idEncryption = null
 ) : IRequestHandler<BulkDeleteAllRolesCommand, Result<int>>
 {
+    /// <summary>
+    /// Handles the bulk delete all roles operation.
+    /// </summary>
     public async Task<Result<int>> Handle(
         BulkDeleteAllRolesCommand request,
         CancellationToken cancellationToken
@@ -38,29 +48,95 @@ public sealed class BulkDeleteAllRolesCommandHandler(
 
         ArgumentNullException.ThrowIfNull(request.Filter);
 
-        Guid? tenantId = null;
-        if (!string.IsNullOrEmpty(request.Filter.TenantId))
+        if (
+            !EncryptedIdListResolver.TryResolveOptional(
+                request.Filter.TenantId,
+                idEncryption,
+                out var tenantId
+            )
+        )
         {
-            if (!Guid.TryParse(request.Filter.TenantId, out var parsedTenantId))
-                return Error.Validation("Invalid TenantId format.");
-            tenantId = parsedTenantId;
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid TenantId format.");
         }
 
-        var (items, _) = await repository.GetPagedAsync(
-            page: 1,
-            pageSize: int.MaxValue,
-            tenantId: tenantId,
-            search: request.Filter.Search,
-            accessibleTenantIds: null,
-            ct: cancellationToken,
-            strictTenantFilter: !currentUser.IsSystemProtectedAdmin
-        );
+        if (!currentUser.HasPermissionForTenant("roles.delete", tenantId ?? currentUser.TenantId))
+            return Error.NotFound(ErrorCodes.NotFound, "Tenant or role not found");
 
-        // Filter out system roles, undeletable roles
-        var ids = items.Where(r => r.IsDeletable && !r.IsSystem).Select(x => x.Id).ToList();
+        var accessibleTenantIds = await dataScopeService.GetAccessibleTenantIdsAsync(
+            "roles.delete",
+            cancellationToken
+        );
+        if (!tenantId.HasValue && accessibleTenantIds is null && currentUser.TenantId.HasValue)
+            tenantId = currentUser.TenantId;
+
+        if (
+            tenantId.HasValue
+            && accessibleTenantIds != null
+            && !accessibleTenantIds.Contains(tenantId.Value)
+        )
+            return Error.NotFound(ErrorCodes.NotFound, "Tenant or role not found");
+
+        int? callerMinPriority = null;
+        if (!currentUser.IsSystemProtectedAdmin)
+        {
+            callerMinPriority = await RolePriorityPolicyHelper.ResolveCallerMinPriorityAsync(
+                currentUser,
+                adminRepository,
+                repository,
+                cancellationToken
+            );
+        }
+
+        var ids = new List<Guid>();
+        var page = 1;
+        IReadOnlyList<Identity.Domain.Entities.Role> items;
+        do
+        {
+            (items, _) = await repository.GetPagedAsync(
+                page: page,
+                pageSize: 100,
+                tenantId: tenantId,
+                search: request.Filter.Search,
+                accessibleTenantIds: tenantId.HasValue ? null : accessibleTenantIds,
+                ct: cancellationToken
+            );
+
+            foreach (var r in items.Where(r => r.IsDeletable && !r.IsSystem))
+            {
+                if (callerMinPriority.HasValue && r.Priority <= callerMinPriority.Value)
+                    continue;
+
+                if (guardianService != null)
+                {
+                    var guardianResult = await guardianService.ValidateRoleDeletion(
+                        r.Id,
+                        cancellationToken
+                    );
+                    if (guardianResult.IsFailure)
+                        continue;
+                }
+
+                if (await repository.CountAdminsWithRoleAsync(r.Id, cancellationToken) > 0)
+                    continue;
+
+                ids.Add(r.Id);
+            }
+
+            page++;
+        } while (items.Count == 100);
+
         if (ids.Count == 0)
             return 0;
 
-        return await repository.BulkDeleteAsync(ids, cancellationToken);
+        var count = await repository.BulkDeleteAsync(ids, cancellationToken);
+        if (count > 0 && permissionCache != null)
+        {
+            foreach (var deletedId in ids)
+            {
+                permissionCache.InvalidateByRole(deletedId);
+            }
+        }
+
+        return count;
     }
 }

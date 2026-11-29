@@ -9,7 +9,9 @@ namespace Marketplace.Infrastructure.Persistence.Repositories;
 /// EF Core repository implementation for <see cref="DeveloperProfile"/> entities.
 /// Supports tenant-based lookup and paginated search across developer names and emails.
 /// </summary>
-public class DeveloperProfileRepository : Repository<DeveloperProfile, Guid>, IDeveloperProfileRepository
+public class DeveloperProfileRepository
+    : Repository<DeveloperProfile, Guid>,
+        IDeveloperProfileRepository
 {
     /// <summary>Initializes the repository with the Marketplace database context.</summary>
     public DeveloperProfileRepository(MarketplaceDbContext context)
@@ -19,7 +21,10 @@ public class DeveloperProfileRepository : Repository<DeveloperProfile, Guid>, ID
     /// Retrieves a developer profile by the owning tenant ID with eager-loaded app listings.
     /// Returns null if no profile is registered for the tenant.
     /// </summary>
-    public async Task<DeveloperProfile?> GetByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<DeveloperProfile?> GetByTenantIdAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Include(p => p.AppListings)
@@ -31,14 +36,18 @@ public class DeveloperProfileRepository : Repository<DeveloperProfile, Guid>, ID
     /// across developer name and support email. Sorted by creation date descending.
     /// </summary>
     public async Task<(List<DeveloperProfile> Items, int Total)> GetPagedAsync(
-        int page, int pageSize, string? search, CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? search,
+        CancellationToken ct = default
+    )
     {
-        var query = AsNoTracking()
-            .Include(p => p.AppListings)
-            .AsQueryable();
+        var query = AsNoTracking().Include(p => p.AppListings).AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
-            query = query.Where(p => p.DeveloperName.Contains(search) || p.SupportEmail.Contains(search));
+            query = query.Where(p =>
+                p.DeveloperName.Contains(search) || p.SupportEmail.Contains(search)
+            );
 
         var total = await query.CountAsync(ct);
         var items = await query

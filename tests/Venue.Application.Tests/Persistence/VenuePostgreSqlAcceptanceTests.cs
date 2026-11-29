@@ -1,5 +1,5 @@
-using System.Net;
 using System.Data.Common;
+using System.Net;
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -9,8 +9,8 @@ using Core.Domain.Entities;
 using Core.Domain.Events;
 using Core.Domain.Primitives;
 using Core.Infrastructure.Database;
-using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Outbox;
+using Core.Infrastructure.Persistence;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -19,15 +19,15 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using Venue.Application.Commands;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
+using Venue.Application.Commands;
 using Venue.Application.Services;
-using Venue.Domain.Entities;
 using Venue.Domain.ConflictEngine;
+using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
-using Venue.Infrastructure.Persistence;
 using Venue.Infrastructure.BackgroundJobs;
+using Venue.Infrastructure.Persistence;
 using Venue.Infrastructure.Persistence.Repositories;
 
 namespace Venue.Application.Tests.Persistence;
@@ -38,9 +38,12 @@ namespace Venue.Application.Tests.Persistence;
 /// </summary>
 public sealed class VenuePostgreSqlAcceptanceTests
 {
-    private static readonly JsonSerializerOptions OutboxJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions OutboxJsonOptions = new(
+        JsonSerializerDefaults.Web
+    );
     public const string ConnectionVariable = "SCRIPE_VENUE_POSTGRESQL_TEST";
-    public const string ApprovedDevelopmentHostVariable = "SCRIPE_VENUE_POSTGRESQL_APPROVED_TEST_HOST";
+    public const string ApprovedDevelopmentHostVariable =
+        "SCRIPE_VENUE_POSTGRESQL_APPROVED_TEST_HOST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_VENUE_TEST";
     private const string EncryptedReservationId = "venue-postgresql-acceptance-reservation";
 
@@ -60,14 +63,16 @@ public sealed class VenuePostgreSqlAcceptanceTests
         {
             await using (var seed = CreateContext(connectionString, tenantId, actorId))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = "Synthetic idempotency draft resource",
-                    PublicationStatus = PublicationStatus.Published,
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = "Synthetic idempotency draft resource",
+                        PublicationStatus = PublicationStatus.Published,
+                    }
+                );
                 await seed.SaveChangesAsync();
             }
 
@@ -80,10 +85,27 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
                 new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc),
                 1,
-                key);
+                key
+            );
 
-            var firstTask = ExecuteDraftAsync(connectionString, tenantId, actorId, resourceId, partyId, command, saveBarrier);
-            var secondTask = ExecuteDraftAsync(connectionString, tenantId, actorId, resourceId, partyId, command, saveBarrier);
+            var firstTask = ExecuteDraftAsync(
+                connectionString,
+                tenantId,
+                actorId,
+                resourceId,
+                partyId,
+                command,
+                saveBarrier
+            );
+            var secondTask = ExecuteDraftAsync(
+                connectionString,
+                tenantId,
+                actorId,
+                resourceId,
+                partyId,
+                command,
+                saveBarrier
+            );
             var results = await Task.WhenAll(firstTask, secondTask);
 
             Assert.All(results, result => Assert.True(result.IsSuccess));
@@ -91,21 +113,42 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
             await using (var verification = CreateContext(connectionString, tenantId, actorId))
             {
-                var reservations = await verification.Reservations.AsNoTracking()
+                var reservations = await verification
+                    .Reservations.AsNoTracking()
                     .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                     .ToListAsync();
                 Assert.Single(reservations);
-                Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
-                    .Where(row => row.TenantId == tenantId && row.ReservationId == reservations[0].Id && row.TransitionCode == "T01")
-                    .ToListAsync());
-                Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
-                    .Where(row => row.TenantId == tenantId && row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft" && row.Key == key)
-                    .ToListAsync());
+                Assert.Single(
+                    await verification
+                        .BookingStatusHistories.AsNoTracking()
+                        .Where(row =>
+                            row.TenantId == tenantId
+                            && row.ReservationId == reservations[0].Id
+                            && row.TransitionCode == "T01"
+                        )
+                        .ToListAsync()
+                );
+                Assert.Single(
+                    await verification
+                        .BookingIdempotencyRecords.AsNoTracking()
+                        .Where(row =>
+                            row.TenantId == tenantId
+                            && row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft"
+                            && row.Key == key
+                        )
+                        .ToListAsync()
+                );
             }
 
             var changedPayload = command with { Quantity = 2 };
             var conflict = await ExecuteDraftAsync(
-                connectionString, tenantId, actorId, resourceId, partyId, changedPayload);
+                connectionString,
+                tenantId,
+                actorId,
+                resourceId,
+                partyId,
+                changedPayload
+            );
             Assert.False(conflict.IsSuccess);
             Assert.Equal(ErrorCodes.OperationConflict, conflict.Error.Code);
         }
@@ -131,24 +174,41 @@ public sealed class VenuePostgreSqlAcceptanceTests
         {
             await using (var seed = CreateContext(connectionString, tenantId, actorId))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = "Synthetic first-use capacity race resource",
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = "Synthetic first-use capacity race resource",
+                    }
+                );
                 await seed.SaveChangesAsync();
             }
 
             var barrier = new TwoSaveBarrierInterceptor();
-            await using var firstContext = CreateContext(connectionString, tenantId, actorId, barrier);
-            await using var secondContext = CreateContext(connectionString, tenantId, actorId, barrier);
-            async Task<ResourceCapacityBucket> GetOrCreateAndCommitAsync(PostgreSqlVenueDbContext context)
+            await using var firstContext = CreateContext(
+                connectionString,
+                tenantId,
+                actorId,
+                barrier
+            );
+            await using var secondContext = CreateContext(
+                connectionString,
+                tenantId,
+                actorId,
+                barrier
+            );
+            async Task<ResourceCapacityBucket> GetOrCreateAndCommitAsync(
+                PostgreSqlVenueDbContext context
+            )
             {
                 await using var transaction = await context.Database.BeginTransactionAsync();
-                var bucket = await new ResourceCapacityBucketRepository(context)
-                    .GetOrCreateAsync(tenantId, resourceId, bucketStartUtc);
+                var bucket = await new ResourceCapacityBucketRepository(context).GetOrCreateAsync(
+                    tenantId,
+                    resourceId,
+                    bucketStartUtc
+                );
                 await transaction.CommitAsync();
                 return bucket;
             }
@@ -159,27 +219,43 @@ public sealed class VenuePostgreSqlAcceptanceTests
             var winners = await Task.WhenAll(firstTask, secondTask);
 
             Assert.Equal(winners[0].Id, winners[1].Id);
-            Assert.All(winners, winner =>
-            {
-                Assert.Equal(tenantId, winner.TenantId);
-                Assert.Equal(resourceId, winner.ResourceId);
-                Assert.Equal(bucketStartUtc, winner.BucketStartUtc);
-                Assert.Equal(0, winner.ConsumedQuantity);
-                Assert.Equal(0, winner.Version);
-            });
+            Assert.All(
+                winners,
+                winner =>
+                {
+                    Assert.Equal(tenantId, winner.TenantId);
+                    Assert.Equal(resourceId, winner.ResourceId);
+                    Assert.Equal(bucketStartUtc, winner.BucketStartUtc);
+                    Assert.Equal(0, winner.ConsumedQuantity);
+                    Assert.Equal(0, winner.Version);
+                }
+            );
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.Single(await verification.ResourceCapacityBuckets.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId && row.BucketStartUtc == bucketStartUtc)
-                .ToListAsync());
+            Assert.Single(
+                await verification
+                    .ResourceCapacityBuckets.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && row.ResourceId == resourceId
+                        && row.BucketStartUtc == bucketStartUtc
+                    )
+                    .ToListAsync()
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.ResourceCapacityBuckets.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId && row.BucketStartUtc == bucketStartUtc)
+            await cleanup
+                .ResourceCapacityBuckets.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.ResourceId == resourceId
+                    && row.BucketStartUtc == bucketStartUtc
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resourceId)
                 .ExecuteDeleteAsync();
         }
@@ -193,11 +269,16 @@ public sealed class VenuePostgreSqlAcceptanceTests
         var actorId = Guid.NewGuid();
         var resourceId = Guid.NewGuid();
         var reservationIds = new[] { Guid.NewGuid(), Guid.NewGuid() };
-        var idempotencyKeys = new[] { $"pg-first-hold-{Guid.NewGuid():N}", $"pg-first-hold-{Guid.NewGuid():N}" };
+        var idempotencyKeys = new[]
+        {
+            $"pg-first-hold-{Guid.NewGuid():N}",
+            $"pg-first-hold-{Guid.NewGuid():N}",
+        };
         var operationName = "ResourceSchedulingBooking.CreateHold";
         var interval = new TimeInterval(
             new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
-            new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc));
+            new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc)
+        );
 
         await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
             await migrationContext.Database.MigrateAsync();
@@ -206,52 +287,77 @@ public sealed class VenuePostgreSqlAcceptanceTests
         {
             await using (var seed = CreateContext(connectionString, tenantId, actorId))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = "Synthetic concurrent first-use hold resource",
-                    Capacity = new CapacityPolicy { MaxConcurrentUsage = 1 },
-                    PublicationStatus = PublicationStatus.Published,
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = "Synthetic concurrent first-use hold resource",
+                        Capacity = new CapacityPolicy { MaxConcurrentUsage = 1 },
+                        PublicationStatus = PublicationStatus.Published,
+                    }
+                );
 
                 foreach (var reservationId in reservationIds)
                 {
-                    seed.Reservations.Add(new Reservation
-                    {
-                        Id = reservationId,
-                        TenantId = tenantId,
-                        ReservationNumber = $"R{Guid.NewGuid():N}"[..20],
-                        ResourceId = resourceId,
-                        RequestedStartUtc = interval.StartUtc,
-                        RequestedEndUtc = interval.EndUtc,
-                        Quantity = 1,
-                        CustomerPartyId = Guid.NewGuid(),
-                        BookerPartyId = Guid.NewGuid(),
-                        PayerPartyId = Guid.NewGuid(),
-                    });
+                    seed.Reservations.Add(
+                        new Reservation
+                        {
+                            Id = reservationId,
+                            TenantId = tenantId,
+                            ReservationNumber = $"R{Guid.NewGuid():N}"[..20],
+                            ResourceId = resourceId,
+                            RequestedStartUtc = interval.StartUtc,
+                            RequestedEndUtc = interval.EndUtc,
+                            Quantity = 1,
+                            CustomerPartyId = Guid.NewGuid(),
+                            BookerPartyId = Guid.NewGuid(),
+                            PayerPartyId = Guid.NewGuid(),
+                        }
+                    );
                 }
 
                 await seed.SaveChangesAsync();
             }
 
             var barrier = new TwoSaveBarrierInterceptor();
-            await using var firstContext = CreateContext(connectionString, tenantId, actorId, barrier);
-            await using var secondContext = CreateContext(connectionString, tenantId, actorId, barrier);
+            await using var firstContext = CreateContext(
+                connectionString,
+                tenantId,
+                actorId,
+                barrier
+            );
+            await using var secondContext = CreateContext(
+                connectionString,
+                tenantId,
+                actorId,
+                barrier
+            );
             var quota = Substitute.For<IQuotaCounterService>();
-            quota.TryReserveSlotAsync(tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>())
+            quota
+                .TryReserveSlotAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(true);
             var features = Substitute.For<IFeatureChecker>();
-            features.GetLimitAsync(tenantId, "Venue.MaxActiveHolds", Arg.Any<CancellationToken>()).Returns(-1);
+            features
+                .GetLimitAsync(tenantId, "Venue.MaxActiveHolds", Arg.Any<CancellationToken>())
+                .Returns(-1);
             var availability = Substitute.For<IAvailabilityProjectionResolver>();
-            availability.ResolveAsync(resourceId, interval, Arg.Any<CancellationToken>())
+            availability
+                .ResolveAsync(resourceId, interval, Arg.Any<CancellationToken>())
                 .Returns(Result.Success(new AvailabilityProjection(resourceId, [interval])));
             var localizer = Substitute.For<ILocalizer>();
             localizer[Arg.Any<string>()].Returns(call => call.Arg<string>());
             localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
 
-            CreateHoldCommandHandler CreateHandler(PostgreSqlVenueDbContext context, Guid reservationId)
+            CreateHoldCommandHandler CreateHandler(
+                PostgreSqlVenueDbContext context,
+                Guid reservationId
+            )
             {
                 var currentUser = Substitute.For<ICurrentUser>();
                 currentUser.TenantId.Returns(tenantId);
@@ -268,7 +374,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 var allocator = new CapacityBucketAllocator(
                     reservations,
                     new ResourceCapacityBucketRepository(context),
-                    localizer);
+                    localizer
+                );
 
                 return new CreateHoldCommandHandler(
                     reservations,
@@ -287,13 +394,20 @@ public sealed class VenuePostgreSqlAcceptanceTests
                     currentUser,
                     NullLogger<CreateHoldCommandHandler>.Instance,
                     VenueOperationalScopeGuardTestDouble.Allow(),
-                    features);
+                    features
+                );
             }
 
             var firstTask = CreateHandler(firstContext, reservationIds[0])
-                .Handle(new CreateHoldCommand(reservationIds[0].ToString("D"), idempotencyKeys[0]), CancellationToken.None);
+                .Handle(
+                    new CreateHoldCommand(reservationIds[0].ToString("D"), idempotencyKeys[0]),
+                    CancellationToken.None
+                );
             var secondTask = CreateHandler(secondContext, reservationIds[1])
-                .Handle(new CreateHoldCommand(reservationIds[1].ToString("D"), idempotencyKeys[1]), CancellationToken.None);
+                .Handle(
+                    new CreateHoldCommand(reservationIds[1].ToString("D"), idempotencyKeys[1]),
+                    CancellationToken.None
+                );
             var results = await Task.WhenAll(firstTask, secondTask);
 
             Assert.True(barrier.BothArrived);
@@ -302,54 +416,117 @@ public sealed class VenuePostgreSqlAcceptanceTests
             Assert.Equal(ErrorCodes.OperationConflict, rejected.Error.Code);
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.Single(await verification.BookingHolds.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.Status == BookingHoldStatus.Active)
-                .ToListAsync());
-            Assert.Single(await verification.Reservations.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.Status == ReservationStatus.Held)
-                .ToListAsync());
-            Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId) && row.TransitionCode == "T04")
-                .ToListAsync());
-            Assert.Equal(2, await verification.CapacityLedgerEntries.AsNoTracking()
-                .CountAsync(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId) &&
-                                   row.Reason == CapacityLedgerEntryReason.HoldCreated));
-            var buckets = await verification.ResourceCapacityBuckets.AsNoTracking()
+            Assert.Single(
+                await verification
+                    .BookingHolds.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId && row.Status == BookingHoldStatus.Active
+                    )
+                    .ToListAsync()
+            );
+            Assert.Single(
+                await verification
+                    .Reservations.AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.Status == ReservationStatus.Held)
+                    .ToListAsync()
+            );
+            Assert.Single(
+                await verification
+                    .BookingStatusHistories.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && reservationIds.Contains(row.ReservationId)
+                        && row.TransitionCode == "T04"
+                    )
+                    .ToListAsync()
+            );
+            Assert.Equal(
+                2,
+                await verification
+                    .CapacityLedgerEntries.AsNoTracking()
+                    .CountAsync(row =>
+                        row.TenantId == tenantId
+                        && reservationIds.Contains(row.ReservationId)
+                        && row.Reason == CapacityLedgerEntryReason.HoldCreated
+                    )
+            );
+            var buckets = await verification
+                .ResourceCapacityBuckets.AsNoTracking()
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(buckets, bucket =>
-            {
-                Assert.Equal(1, bucket.ConsumedQuantity);
-                Assert.Equal(1, bucket.Version);
-            });
-            Assert.Equal(2, await verification.BookingIdempotencyRecords.AsNoTracking()
-                .CountAsync(row => row.TenantId == tenantId && row.OperationName == operationName && idempotencyKeys.Contains(row.Key)));
-            await quota.Received(2).TryReserveSlotAsync(tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>());
-            await quota.Received(1).ReleaseReservationAsync(tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>());
+            Assert.All(
+                buckets,
+                bucket =>
+                {
+                    Assert.Equal(1, bucket.ConsumedQuantity);
+                    Assert.Equal(1, bucket.Version);
+                }
+            );
+            Assert.Equal(
+                2,
+                await verification
+                    .BookingIdempotencyRecords.AsNoTracking()
+                    .CountAsync(row =>
+                        row.TenantId == tenantId
+                        && row.OperationName == operationName
+                        && idempotencyKeys.Contains(row.Key)
+                    )
+            );
+            await quota
+                .Received(2)
+                .TryReserveSlotAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    Arg.Any<CancellationToken>()
+                );
+            await quota
+                .Received(1)
+                .ReleaseReservationAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    Arg.Any<CancellationToken>()
+                );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.CapacityLedgerEntries.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId))
+            await cleanup
+                .CapacityLedgerEntries.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId && reservationIds.Contains(row.ReservationId)
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.BookingHolds.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId))
+            await cleanup
+                .BookingHolds.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId && reservationIds.Contains(row.ReservationId)
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.BookingIdempotencyRecords.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && idempotencyKeys.Contains(row.Key))
+            await cleanup
+                .BookingIdempotencyRecords.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.OperationName == operationName
+                    && idempotencyKeys.Contains(row.Key)
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.BookingStatusHistories.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId))
+            await cleanup
+                .BookingStatusHistories.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId && reservationIds.Contains(row.ReservationId)
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.ResourceCapacityBuckets.IgnoreQueryFilters()
+            await cleanup
+                .ResourceCapacityBuckets.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ExecuteDeleteAsync();
-            await cleanup.Reservations.IgnoreQueryFilters()
+            await cleanup
+                .Reservations.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.Id))
                 .ExecuteDeleteAsync();
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resourceId)
                 .ExecuteDeleteAsync();
         }
@@ -382,24 +559,40 @@ public sealed class VenuePostgreSqlAcceptanceTests
             await migrationContext.Database.MigrateAsync();
         var quotaCounter = Substitute.For<IQuotaCounterService>();
         var priceSnapshots = Substitute.For<IPriceSnapshotCaptureService>();
-        priceSnapshots.CapturePendingAsync(Arg.Any<PriceSnapshotCaptureRequest>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PriceSnapshotCaptureResult(snapshotId, WasIdempotentReplay: false)));
-        priceSnapshots.MarkBoundAsync(
-                tenantId, snapshotId, reservationId, actorId, Arg.Any<CancellationToken>())
+        priceSnapshots
+            .CapturePendingAsync(
+                Arg.Any<PriceSnapshotCaptureRequest>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new PriceSnapshotCaptureResult(snapshotId, WasIdempotentReplay: false)
+                )
+            );
+        priceSnapshots
+            .MarkBoundAsync(
+                tenantId,
+                snapshotId,
+                reservationId,
+                actorId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success());
 
         try
         {
             await using (var seed = CreateContext(connectionString, tenantId, actorId))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = "Synthetic PostgreSQL confirmation resource",
-                    PublicationStatus = PublicationStatus.Published,
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = "Synthetic PostgreSQL confirmation resource",
+                        PublicationStatus = PublicationStatus.Published,
+                    }
+                );
                 var reservation = new Reservation
                 {
                     Id = reservationId,
@@ -415,15 +608,17 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 };
                 reservation.TransitionTo(ReservationStatus.Held);
                 seed.Reservations.Add(reservation);
-                seed.BookingHolds.Add(new BookingHold
-                {
-                    Id = holdId,
-                    TenantId = tenantId,
-                    ReservationId = reservationId,
-                    IdempotencyKey = $"pg-hold-{Guid.NewGuid():N}",
-                    Status = BookingHoldStatus.Active,
-                    ExpiresAtUtc = nowUtc.AddMinutes(25),
-                });
+                seed.BookingHolds.Add(
+                    new BookingHold
+                    {
+                        Id = holdId,
+                        TenantId = tenantId,
+                        ReservationId = reservationId,
+                        IdempotencyKey = $"pg-hold-{Guid.NewGuid():N}",
+                        Status = BookingHoldStatus.Active,
+                        ExpiresAtUtc = nowUtc.AddMinutes(25),
+                    }
+                );
                 await seed.SaveChangesAsync();
             }
 
@@ -431,88 +626,186 @@ public sealed class VenuePostgreSqlAcceptanceTests
             // Exercise independent request scopes concurrently so the provider-level hold CAS and
             // committed receipt recovery are tested under contention, not only sequential replay.
             var holdConversionBarrier = new HoldConversionCommandBarrier();
-            await using (var concurrentContextA = CreateContext(connectionString, tenantId, actorId, holdConversionBarrier))
-            await using (var concurrentContextB = CreateContext(connectionString, tenantId, actorId, holdConversionBarrier))
+            await using (
+                var concurrentContextA = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    holdConversionBarrier
+                )
+            )
+            await using (
+                var concurrentContextB = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    holdConversionBarrier
+                )
+            )
             {
                 var concurrentResults = await Task.WhenAll(
                     CreateConfirmReservationHandler(
-                            concurrentContextA, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                            concurrentContextA,
+                            tenantId,
+                            actorId,
+                            reservationId,
+                            nowUtc,
+                            quotaCounter,
+                            priceSnapshots
+                        )
                         .Handle(command, CancellationToken.None),
                     CreateConfirmReservationHandler(
-                            concurrentContextB, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
-                        .Handle(command, CancellationToken.None));
+                            concurrentContextB,
+                            tenantId,
+                            actorId,
+                            reservationId,
+                            nowUtc,
+                            quotaCounter,
+                            priceSnapshots
+                        )
+                        .Handle(command, CancellationToken.None)
+                );
 
                 Assert.Equal(2, holdConversionBarrier.ArrivalCount);
-                Assert.All(concurrentResults, result =>
-                {
-                    Assert.True(result.IsSuccess);
-                    Assert.Equal(reservationToken, result.Value.ReservationId);
-                    Assert.Equal(holdId.ToString("D"), result.Value.BookingHoldId);
-                });
+                Assert.All(
+                    concurrentResults,
+                    result =>
+                    {
+                        Assert.True(result.IsSuccess);
+                        Assert.Equal(reservationToken, result.Value.ReservationId);
+                        Assert.Equal(holdId.ToString("D"), result.Value.BookingHoldId);
+                    }
+                );
             }
 
             // A new context models a retry after the first response was lost.
             await using (var replayContext = CreateContext(connectionString, tenantId, actorId))
             {
                 var replayResult = await CreateConfirmReservationHandler(
-                        replayContext, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                        replayContext,
+                        tenantId,
+                        actorId,
+                        reservationId,
+                        nowUtc,
+                        quotaCounter,
+                        priceSnapshots
+                    )
                     .Handle(command, CancellationToken.None);
                 Assert.True(replayResult.IsSuccess);
                 Assert.Equal(reservationToken, replayResult.Value.ReservationId);
 
                 var changedPayload = command with { PriceQuoteId = changedQuoteToken };
                 var conflict = await CreateConfirmReservationHandler(
-                        replayContext, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                        replayContext,
+                        tenantId,
+                        actorId,
+                        reservationId,
+                        nowUtc,
+                        quotaCounter,
+                        priceSnapshots
+                    )
                     .Handle(changedPayload, CancellationToken.None);
                 Assert.False(conflict.IsSuccess);
                 Assert.Equal(ErrorCodes.OperationConflict, conflict.Error.Code);
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            var persistedReservation = await verification.Reservations.AsNoTracking()
+            var persistedReservation = await verification
+                .Reservations.AsNoTracking()
                 .SingleAsync(row => row.TenantId == tenantId && row.Id == reservationId);
             Assert.Equal(ReservationStatus.Confirmed, persistedReservation.Status);
             Assert.Equal(snapshotId, persistedReservation.PriceSnapshotId);
 
-            var persistedHold = await verification.BookingHolds.AsNoTracking()
+            var persistedHold = await verification
+                .BookingHolds.AsNoTracking()
                 .SingleAsync(row => row.TenantId == tenantId && row.Id == holdId);
             Assert.Equal(BookingHoldStatus.Converted, persistedHold.Status);
 
-            Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == key)
-                .ToListAsync());
-            Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId && row.TransitionCode == "T06")
-                .ToListAsync());
-            var conversionLedger = await verification.CapacityLedgerEntries.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId &&
-                              row.Reason == CapacityLedgerEntryReason.HoldConverted)
+            Assert.Single(
+                await verification
+                    .BookingIdempotencyRecords.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && row.OperationName == operationName
+                        && row.Key == key
+                    )
+                    .ToListAsync()
+            );
+            Assert.Single(
+                await verification
+                    .BookingStatusHistories.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && row.ReservationId == reservationId
+                        && row.TransitionCode == "T06"
+                    )
+                    .ToListAsync()
+            );
+            var conversionLedger = await verification
+                .CapacityLedgerEntries.AsNoTracking()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.ReservationId == reservationId
+                    && row.Reason == CapacityLedgerEntryReason.HoldConverted
+                )
                 .ToListAsync();
             var ledgerEntry = Assert.Single(conversionLedger);
             Assert.Equal(0, ledgerEntry.DeltaQuantity);
 
-            var handoffMessages = await verification.OutboxMessages.AsNoTracking()
-                .Where(row => row.Type == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName)
+            var handoffMessages = await verification
+                .OutboxMessages.AsNoTracking()
+                .Where(row =>
+                    row.Type
+                    == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
-            Assert.Single(handoffMessages, row => row.Content.Contains(reservationId.ToString("D")));
-            await quotaCounter.Received(1).ConfirmReservationAsync(
-                tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>());
-            await priceSnapshots.Received(1).CapturePendingAsync(
-                Arg.Is<PriceSnapshotCaptureRequest>(request => request.ReservationId == reservationId &&
-                                                                request.PriceQuoteId == quoteId),
-                Arg.Any<CancellationToken>());
-            await priceSnapshots.Received(1).MarkBoundAsync(
-                tenantId, snapshotId, reservationId, actorId, Arg.Any<CancellationToken>());
+            Assert.Single(
+                handoffMessages,
+                row => row.Content.Contains(reservationId.ToString("D"))
+            );
+            await quotaCounter
+                .Received(1)
+                .ConfirmReservationAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    Arg.Any<CancellationToken>()
+                );
+            await priceSnapshots
+                .Received(1)
+                .CapturePendingAsync(
+                    Arg.Is<PriceSnapshotCaptureRequest>(request =>
+                        request.ReservationId == reservationId && request.PriceQuoteId == quoteId
+                    ),
+                    Arg.Any<CancellationToken>()
+                );
+            await priceSnapshots
+                .Received(1)
+                .MarkBoundAsync(
+                    tenantId,
+                    snapshotId,
+                    reservationId,
+                    actorId,
+                    Arg.Any<CancellationToken>()
+                );
 
             await ExerciseConcurrentConfirmPayloadConflictAsync(
                 (cs, tenant, actor, interceptors) => CreateContext(cs, tenant, actor, interceptors),
-                connectionString, tenantId, actorId, nowUtc, "pg");
+                connectionString,
+                tenantId,
+                actorId,
+                nowUtc,
+                "pg"
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            var handoffMessages = await cleanup.OutboxMessages.AsNoTracking()
-                .Where(row => row.Type == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName)
+            var handoffMessages = await cleanup
+                .OutboxMessages.AsNoTracking()
+                .Where(row =>
+                    row.Type
+                    == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
             var handoffIds = handoffMessages
                 .Where(row => row.Content.Contains(reservationId.ToString("D")))
@@ -520,25 +813,35 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 .ToArray();
             if (handoffIds.Length > 0)
             {
-                await cleanup.OutboxMessages.Where(row => handoffIds.Contains(row.Id)).ExecuteDeleteAsync();
+                await cleanup
+                    .OutboxMessages.Where(row => handoffIds.Contains(row.Id))
+                    .ExecuteDeleteAsync();
             }
 
-            await cleanup.BookingIdempotencyRecords.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == key)
+            await cleanup
+                .BookingIdempotencyRecords.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId && row.OperationName == operationName && row.Key == key
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.CapacityLedgerEntries.IgnoreQueryFilters()
+            await cleanup
+                .CapacityLedgerEntries.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.BookingStatusHistories.IgnoreQueryFilters()
+            await cleanup
+                .BookingStatusHistories.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.BookingHolds.IgnoreQueryFilters()
+            await cleanup
+                .BookingHolds.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == holdId)
                 .ExecuteDeleteAsync();
-            await cleanup.Reservations.IgnoreQueryFilters()
+            await cleanup
+                .Reservations.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resourceId)
                 .ExecuteDeleteAsync();
         }
@@ -551,13 +854,15 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid resourceId,
         Guid partyId,
         CreateBookingDraftCommand command,
-        IInterceptor? interceptor = null)
+        IInterceptor? interceptor = null
+    )
     {
         await using var context = CreateContext(
             connectionString,
             tenantId,
             actorId,
-            interceptor is null ? [] : [interceptor]);
+            interceptor is null ? [] : [interceptor]
+        );
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
@@ -571,11 +876,14 @@ public sealed class VenuePostgreSqlAcceptanceTests
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("D"));
 
         var partyReader = Substitute.For<IPartyReader>();
-        partyReader.GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
+        partyReader
+            .GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new PartySummary(partyId, tenantId, "Synthetic customer")));
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(call => call.Arg<string>());
@@ -592,7 +900,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
             currentUser,
             VenueOperationalScopeGuardTestDouble.Allow(),
             featureChecker,
-            new BookingIdempotencyRecordRepository(context));
+            new BookingIdempotencyRecordRepository(context)
+        );
 
         return await handler.Handle(command, CancellationToken.None);
     }
@@ -604,7 +913,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid reservationId,
         DateTime nowUtc,
         IQuotaCounterService quotaCounter,
-        IPriceSnapshotCaptureService priceSnapshots)
+        IPriceSnapshotCaptureService priceSnapshots
+    )
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
@@ -613,8 +923,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
         currentUser.HasPermission("reservations.confirm").Returns(true);
 
         var ids = Substitute.For<IIdEncryptionService>();
-        ids.TryDecrypt(Arg.Any<string>()).Returns(call =>
-            Guid.TryParse(call.Arg<string>(), out var id) ? id : null);
+        ids.TryDecrypt(Arg.Any<string>())
+            .Returns(call => Guid.TryParse(call.Arg<string>(), out var id) ? id : null);
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("D"));
 
         var clock = Substitute.For<IDateTimeProvider>();
@@ -638,7 +948,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
             NullLogger<ConfirmReservationCommandHandler>.Instance,
             new SchedulableResourceRepository(context),
             VenueOperationalScopeGuardTestDouble.Allow(),
-            priceSnapshots);
+            priceSnapshots
+        );
     }
 
     internal static async Task ExerciseConcurrentConfirmPayloadConflictAsync(
@@ -647,7 +958,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid tenantId,
         Guid actorId,
         DateTime nowUtc,
-        string providerTag)
+        string providerTag
+    )
     {
         var resourceId = Guid.NewGuid();
         var reservationId = Guid.NewGuid();
@@ -662,10 +974,24 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
         var quotaCounter = Substitute.For<IQuotaCounterService>();
         var priceSnapshots = Substitute.For<IPriceSnapshotCaptureService>();
-        priceSnapshots.CapturePendingAsync(Arg.Any<PriceSnapshotCaptureRequest>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PriceSnapshotCaptureResult(snapshotId, WasIdempotentReplay: false)));
-        priceSnapshots.MarkBoundAsync(
-                tenantId, snapshotId, reservationId, actorId, Arg.Any<CancellationToken>())
+        priceSnapshots
+            .CapturePendingAsync(
+                Arg.Any<PriceSnapshotCaptureRequest>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new PriceSnapshotCaptureResult(snapshotId, WasIdempotentReplay: false)
+                )
+            );
+        priceSnapshots
+            .MarkBoundAsync(
+                tenantId,
+                snapshotId,
+                reservationId,
+                actorId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success());
 
         try
@@ -675,14 +1001,16 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
             await using (var seed = createContext(connectionString, tenantId, actorId, []))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = $"Synthetic {providerTag} T06 payload race resource",
-                    PublicationStatus = PublicationStatus.Published,
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = $"Synthetic {providerTag} T06 payload race resource",
+                        PublicationStatus = PublicationStatus.Published,
+                    }
+                );
                 var reservation = new Reservation
                 {
                     Id = reservationId,
@@ -698,29 +1026,57 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 };
                 reservation.TransitionTo(ReservationStatus.Held);
                 seed.Reservations.Add(reservation);
-                seed.BookingHolds.Add(new BookingHold
-                {
-                    Id = holdId,
-                    TenantId = tenantId,
-                    ReservationId = reservationId,
-                    IdempotencyKey = $"{providerTag}-t06-hold-{Guid.NewGuid():N}",
-                    Status = BookingHoldStatus.Active,
-                    ExpiresAtUtc = nowUtc.AddMinutes(25),
-                });
+                seed.BookingHolds.Add(
+                    new BookingHold
+                    {
+                        Id = holdId,
+                        TenantId = tenantId,
+                        ReservationId = reservationId,
+                        IdempotencyKey = $"{providerTag}-t06-hold-{Guid.NewGuid():N}",
+                        Status = BookingHoldStatus.Active,
+                        ExpiresAtUtc = nowUtc.AddMinutes(25),
+                    }
+                );
                 await seed.SaveChangesAsync();
             }
 
-            var commandA = new ConfirmReservationCommand(reservationToken, key, quoteA.ToString("D"));
-            var commandB = new ConfirmReservationCommand(reservationToken, key, quoteB.ToString("D"));
+            var commandA = new ConfirmReservationCommand(
+                reservationToken,
+                key,
+                quoteA.ToString("D")
+            );
+            var commandB = new ConfirmReservationCommand(
+                reservationToken,
+                key,
+                quoteB.ToString("D")
+            );
             var barrier = new HoldConversionCommandBarrier();
-            await using (var contextA = createContext(connectionString, tenantId, actorId, [barrier]))
-            await using (var contextB = createContext(connectionString, tenantId, actorId, [barrier]))
+            await using (
+                var contextA = createContext(connectionString, tenantId, actorId, [barrier])
+            )
+            await using (
+                var contextB = createContext(connectionString, tenantId, actorId, [barrier])
+            )
             {
                 var resultA = CreateConfirmReservationHandler(
-                        contextA, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                        contextA,
+                        tenantId,
+                        actorId,
+                        reservationId,
+                        nowUtc,
+                        quotaCounter,
+                        priceSnapshots
+                    )
                     .Handle(commandA, CancellationToken.None);
                 var resultB = CreateConfirmReservationHandler(
-                        contextB, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                        contextB,
+                        tenantId,
+                        actorId,
+                        reservationId,
+                        nowUtc,
+                        quotaCounter,
+                        priceSnapshots
+                    )
                     .Handle(commandB, CancellationToken.None);
                 var results = await Task.WhenAll(resultA, resultB);
 
@@ -731,9 +1087,21 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 var winnerCommand = results[0].IsSuccess ? commandA : commandB;
                 var winnerQuote = Guid.Parse(winnerCommand.PriceQuoteId);
 
-                await using var replayContext = createContext(connectionString, tenantId, actorId, []);
+                await using var replayContext = createContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    []
+                );
                 var replay = await CreateConfirmReservationHandler(
-                        replayContext, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                        replayContext,
+                        tenantId,
+                        actorId,
+                        reservationId,
+                        nowUtc,
+                        quotaCounter,
+                        priceSnapshots
+                    )
                     .Handle(winnerCommand, CancellationToken.None);
                 Assert.True(replay.IsSuccess);
                 Assert.Equal(reservationToken, replay.Value.ReservationId);
@@ -741,74 +1109,149 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
                 var losingCommand = results[0].IsSuccess ? commandB : commandA;
                 var losingReplay = await CreateConfirmReservationHandler(
-                        replayContext, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                        replayContext,
+                        tenantId,
+                        actorId,
+                        reservationId,
+                        nowUtc,
+                        quotaCounter,
+                        priceSnapshots
+                    )
                     .Handle(losingCommand, CancellationToken.None);
                 Assert.False(losingReplay.IsSuccess);
                 Assert.Equal(ErrorCodes.OperationConflict, losingReplay.Error.Code);
 
-                await using var verification = createContext(connectionString, tenantId, actorId, []);
-                var persistedReservation = await verification.Reservations.AsNoTracking()
+                await using var verification = createContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    []
+                );
+                var persistedReservation = await verification
+                    .Reservations.AsNoTracking()
                     .SingleAsync(row => row.TenantId == tenantId && row.Id == reservationId);
                 Assert.Equal(ReservationStatus.Confirmed, persistedReservation.Status);
                 Assert.Equal(snapshotId, persistedReservation.PriceSnapshotId);
-                Assert.Equal(BookingHoldStatus.Converted, await verification.BookingHolds.AsNoTracking()
-                    .Where(row => row.TenantId == tenantId && row.Id == holdId)
-                    .Select(row => row.Status)
-                    .SingleAsync());
-                Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
-                    .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == key)
-                    .ToListAsync());
-                Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
-                    .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId && row.TransitionCode == "T06")
-                    .ToListAsync());
-                Assert.Single(await verification.CapacityLedgerEntries.AsNoTracking()
-                    .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId &&
-                                  row.Reason == CapacityLedgerEntryReason.HoldConverted)
-                    .ToListAsync());
-                var outboxMessages = await verification.OutboxMessages.AsNoTracking()
-                    .Where(row => row.Type == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName)
+                Assert.Equal(
+                    BookingHoldStatus.Converted,
+                    await verification
+                        .BookingHolds.AsNoTracking()
+                        .Where(row => row.TenantId == tenantId && row.Id == holdId)
+                        .Select(row => row.Status)
+                        .SingleAsync()
+                );
+                Assert.Single(
+                    await verification
+                        .BookingIdempotencyRecords.AsNoTracking()
+                        .Where(row =>
+                            row.TenantId == tenantId
+                            && row.OperationName == operationName
+                            && row.Key == key
+                        )
+                        .ToListAsync()
+                );
+                Assert.Single(
+                    await verification
+                        .BookingStatusHistories.AsNoTracking()
+                        .Where(row =>
+                            row.TenantId == tenantId
+                            && row.ReservationId == reservationId
+                            && row.TransitionCode == "T06"
+                        )
+                        .ToListAsync()
+                );
+                Assert.Single(
+                    await verification
+                        .CapacityLedgerEntries.AsNoTracking()
+                        .Where(row =>
+                            row.TenantId == tenantId
+                            && row.ReservationId == reservationId
+                            && row.Reason == CapacityLedgerEntryReason.HoldConverted
+                        )
+                        .ToListAsync()
+                );
+                var outboxMessages = await verification
+                    .OutboxMessages.AsNoTracking()
+                    .Where(row =>
+                        row.Type
+                        == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName
+                    )
                     .ToListAsync();
-                Assert.Single(outboxMessages, row => row.Content.Contains(reservationId.ToString("D")));
+                Assert.Single(
+                    outboxMessages,
+                    row => row.Content.Contains(reservationId.ToString("D"))
+                );
 
-                await quotaCounter.Received(1).ConfirmReservationAsync(
-                    tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>());
-                await priceSnapshots.Received(1).CapturePendingAsync(
-                    Arg.Is<PriceSnapshotCaptureRequest>(request => request.ReservationId == reservationId &&
-                                                                    request.PriceQuoteId == winnerQuote),
-                    Arg.Any<CancellationToken>());
-                await priceSnapshots.Received(1).MarkBoundAsync(
-                    tenantId, snapshotId, reservationId, actorId, Arg.Any<CancellationToken>());
+                await quotaCounter
+                    .Received(1)
+                    .ConfirmReservationAsync(
+                        tenantId,
+                        QuotaResourceTypes.Reservation,
+                        Arg.Any<CancellationToken>()
+                    );
+                await priceSnapshots
+                    .Received(1)
+                    .CapturePendingAsync(
+                        Arg.Is<PriceSnapshotCaptureRequest>(request =>
+                            request.ReservationId == reservationId
+                            && request.PriceQuoteId == winnerQuote
+                        ),
+                        Arg.Any<CancellationToken>()
+                    );
+                await priceSnapshots
+                    .Received(1)
+                    .MarkBoundAsync(
+                        tenantId,
+                        snapshotId,
+                        reservationId,
+                        actorId,
+                        Arg.Any<CancellationToken>()
+                    );
             }
         }
         finally
         {
             await using var cleanup = createContext(connectionString, tenantId, actorId, []);
-            var messages = await cleanup.OutboxMessages.AsNoTracking()
-                .Where(row => row.Type == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName)
+            var messages = await cleanup
+                .OutboxMessages.AsNoTracking()
+                .Where(row =>
+                    row.Type
+                    == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
             var messageIds = messages
                 .Where(row => row.Content.Contains(reservationId.ToString("D")))
                 .Select(row => row.Id)
                 .ToArray();
             if (messageIds.Length > 0)
-                await cleanup.OutboxMessages.Where(row => messageIds.Contains(row.Id)).ExecuteDeleteAsync();
+                await cleanup
+                    .OutboxMessages.Where(row => messageIds.Contains(row.Id))
+                    .ExecuteDeleteAsync();
 
-            await cleanup.BookingIdempotencyRecords.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == key)
+            await cleanup
+                .BookingIdempotencyRecords.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId && row.OperationName == operationName && row.Key == key
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.CapacityLedgerEntries.IgnoreQueryFilters()
+            await cleanup
+                .CapacityLedgerEntries.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.BookingStatusHistories.IgnoreQueryFilters()
+            await cleanup
+                .BookingStatusHistories.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.BookingHolds.IgnoreQueryFilters()
+            await cleanup
+                .BookingHolds.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == holdId)
                 .ExecuteDeleteAsync();
-            await cleanup.Reservations.IgnoreQueryFilters()
+            await cleanup
+                .Reservations.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resourceId)
                 .ExecuteDeleteAsync();
         }
@@ -818,23 +1261,34 @@ public sealed class VenuePostgreSqlAcceptanceTests
         string connectionString,
         Guid tenantId,
         Guid resourceId,
-        string key)
+        string key
+    )
     {
         await using var context = CreateContext(connectionString, tenantId, Guid.NewGuid());
-        var reservationIds = await context.Reservations.IgnoreQueryFilters().AsNoTracking()
+        var reservationIds = await context
+            .Reservations.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
             .Select(row => row.Id)
             .ToListAsync();
-        await context.BookingIdempotencyRecords.IgnoreQueryFilters()
-            .Where(row => row.TenantId == tenantId && row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft" && row.Key == key)
+        await context
+            .BookingIdempotencyRecords.IgnoreQueryFilters()
+            .Where(row =>
+                row.TenantId == tenantId
+                && row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft"
+                && row.Key == key
+            )
             .ExecuteDeleteAsync();
-        await context.BookingStatusHistories.IgnoreQueryFilters()
+        await context
+            .BookingStatusHistories.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId))
             .ExecuteDeleteAsync();
-        await context.Reservations.IgnoreQueryFilters()
+        await context
+            .Reservations.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.Id))
             .ExecuteDeleteAsync();
-        await context.SchedulableResources.IgnoreQueryFilters()
+        await context
+            .SchedulableResources.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.Id == resourceId)
             .ExecuteDeleteAsync();
     }
@@ -842,14 +1296,17 @@ public sealed class VenuePostgreSqlAcceptanceTests
     private sealed class TwoSaveBarrierInterceptor : SaveChangesInterceptor
     {
         private int _arrivals;
-        private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _bothArrived = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         public bool BothArrived => _bothArrived.Task.IsCompletedSuccessfully;
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             if (Interlocked.Increment(ref _arrivals) == 2)
                 _bothArrived.TrySetResult();
@@ -863,12 +1320,17 @@ public sealed class VenuePostgreSqlAcceptanceTests
     public async Task CheckIn_commits_status_history_and_receipt_once_and_rolls_back_post_CAS_failure()
     {
         var connectionString = RequireApprovedConnection();
-        await using (var migrationContext = CreateContext(connectionString, Guid.NewGuid(), Guid.NewGuid()))
+        await using (
+            var migrationContext = CreateContext(connectionString, Guid.NewGuid(), Guid.NewGuid())
+        )
             await migrationContext.Database.MigrateAsync();
 
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
-        var (resourceId, reservationId) = await SeedConfirmedReservationAsync(connectionString, tenantId);
+        var (resourceId, reservationId) = await SeedConfirmedReservationAsync(
+            connectionString,
+            tenantId
+        );
         var key = $"pg-check-in-{Guid.NewGuid():N}";
 
         try
@@ -883,49 +1345,96 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
             await using (var verification = CreateContext(connectionString, tenantId, actorId))
             {
-                var reservation = await verification.Reservations.AsNoTracking().SingleAsync(row => row.Id == reservationId);
+                var reservation = await verification
+                    .Reservations.AsNoTracking()
+                    .SingleAsync(row => row.Id == reservationId);
                 Assert.Equal(ReservationStatus.CheckedIn, reservation.Status);
-                Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
-                    .Where(row => row.ReservationId == reservationId && row.TransitionCode == "T09")
-                    .ToListAsync());
-                Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
-                    .Where(row => row.TenantId == tenantId && row.OperationName == "ResourceSchedulingBooking.CheckInReservation" && row.Key == key)
-                    .ToListAsync());
+                Assert.Single(
+                    await verification
+                        .BookingStatusHistories.AsNoTracking()
+                        .Where(row =>
+                            row.ReservationId == reservationId && row.TransitionCode == "T09"
+                        )
+                        .ToListAsync()
+                );
+                Assert.Single(
+                    await verification
+                        .BookingIdempotencyRecords.AsNoTracking()
+                        .Where(row =>
+                            row.TenantId == tenantId
+                            && row.OperationName == "ResourceSchedulingBooking.CheckInReservation"
+                            && row.Key == key
+                        )
+                        .ToListAsync()
+                );
             }
 
             var rollbackTenantId = Guid.NewGuid();
             var rollbackActorId = Guid.NewGuid();
-            var (rollbackResourceId, rollbackReservationId) =
-                await SeedConfirmedReservationAsync(connectionString, rollbackTenantId);
+            var (rollbackResourceId, rollbackReservationId) = await SeedConfirmedReservationAsync(
+                connectionString,
+                rollbackTenantId
+            );
             try
             {
-                await using (var context = CreateContext(connectionString, rollbackTenantId, rollbackActorId))
+                await using (
+                    var context = CreateContext(connectionString, rollbackTenantId, rollbackActorId)
+                )
                 {
                     var failingHistory = Substitute.For<IBookingStatusHistoryRepository>();
-                    failingHistory.AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>())
+                    failingHistory
+                        .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>())
                         .ThrowsAsync(new InvalidOperationException("synthetic history failure"));
                     var handler = CreateCheckInHandler(
-                        context, rollbackTenantId, rollbackActorId, rollbackReservationId, failingHistory);
+                        context,
+                        rollbackTenantId,
+                        rollbackActorId,
+                        rollbackReservationId,
+                        failingHistory
+                    );
 
-                    await Assert.ThrowsAsync<InvalidOperationException>(() => handler.Handle(
-                        new CheckInReservationCommand(EncryptedReservationId, $"pg-rollback-{Guid.NewGuid():N}"),
-                        CancellationToken.None));
+                    await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        handler.Handle(
+                            new CheckInReservationCommand(
+                                EncryptedReservationId,
+                                $"pg-rollback-{Guid.NewGuid():N}"
+                            ),
+                            CancellationToken.None
+                        )
+                    );
                 }
 
-                await using var verification = CreateContext(connectionString, rollbackTenantId, rollbackActorId);
-                var reservation = await verification.Reservations.AsNoTracking()
+                await using var verification = CreateContext(
+                    connectionString,
+                    rollbackTenantId,
+                    rollbackActorId
+                );
+                var reservation = await verification
+                    .Reservations.AsNoTracking()
                     .SingleAsync(row => row.Id == rollbackReservationId);
                 Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
-                Assert.Empty(await verification.BookingStatusHistories.AsNoTracking()
-                    .Where(row => row.ReservationId == rollbackReservationId)
-                    .ToListAsync());
-                Assert.Empty(await verification.BookingIdempotencyRecords.IgnoreQueryFilters().AsNoTracking()
-                    .Where(row => row.TenantId == rollbackTenantId)
-                    .ToListAsync());
+                Assert.Empty(
+                    await verification
+                        .BookingStatusHistories.AsNoTracking()
+                        .Where(row => row.ReservationId == rollbackReservationId)
+                        .ToListAsync()
+                );
+                Assert.Empty(
+                    await verification
+                        .BookingIdempotencyRecords.IgnoreQueryFilters()
+                        .AsNoTracking()
+                        .Where(row => row.TenantId == rollbackTenantId)
+                        .ToListAsync()
+                );
             }
             finally
             {
-                await RemoveSyntheticRowsAsync(connectionString, rollbackTenantId, rollbackResourceId, rollbackReservationId);
+                await RemoveSyntheticRowsAsync(
+                    connectionString,
+                    rollbackTenantId,
+                    rollbackResourceId,
+                    rollbackReservationId
+                );
             }
         }
         finally
@@ -940,7 +1449,10 @@ public sealed class VenuePostgreSqlAcceptanceTests
         var connectionString = RequireApprovedConnection();
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
-        var (resourceId, reservationId) = await SeedConfirmedReservationAsync(connectionString, tenantId);
+        var (resourceId, reservationId) = await SeedConfirmedReservationAsync(
+            connectionString,
+            tenantId
+        );
         var operationName = "ResourceSchedulingBooking.MarkReservationNoShow";
         var idempotencyKey = $"pg-no-show-{Guid.NewGuid():N}";
         var slotStart = new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc);
@@ -951,26 +1463,30 @@ public sealed class VenuePostgreSqlAcceptanceTests
             {
                 foreach (var bucketStartUtc in new[] { slotStart, slotStart.AddMinutes(30) })
                 {
-                    seed.ResourceCapacityBuckets.Add(new ResourceCapacityBucket
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        ResourceId = resourceId,
-                        BucketStartUtc = bucketStartUtc,
-                        ConsumedQuantity = 1,
-                        Version = 0,
-                        UpdatedAtUtc = slotStart,
-                    });
-                    seed.CapacityLedgerEntries.Add(new CapacityLedgerEntry
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        ResourceId = resourceId,
-                        ReservationId = reservationId,
-                        BucketStartUtc = bucketStartUtc,
-                        DeltaQuantity = 1,
-                        Reason = CapacityLedgerEntryReason.HoldCreated,
-                    });
+                    seed.ResourceCapacityBuckets.Add(
+                        new ResourceCapacityBucket
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            ResourceId = resourceId,
+                            BucketStartUtc = bucketStartUtc,
+                            ConsumedQuantity = 1,
+                            Version = 0,
+                            UpdatedAtUtc = slotStart,
+                        }
+                    );
+                    seed.CapacityLedgerEntries.Add(
+                        new CapacityLedgerEntry
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            ResourceId = resourceId,
+                            ReservationId = reservationId,
+                            BucketStartUtc = bucketStartUtc,
+                            DeltaQuantity = 1,
+                            Reason = CapacityLedgerEntryReason.HoldCreated,
+                        }
+                    );
                 }
 
                 await seed.SaveChangesAsync();
@@ -983,58 +1499,109 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 reservationId,
                 idempotencyKey,
                 "Customer did not arrive",
-                "Facility closure");
+                "Facility closure"
+            );
             Assert.Single(race, result => result.IsSuccess);
             var conflictResult = Assert.Single(race, result => result.IsFailure);
             Assert.Equal(ErrorCodes.OperationConflict, conflictResult.Error.Code);
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            var reservation = await verification.Reservations.AsNoTracking()
+            var reservation = await verification
+                .Reservations.AsNoTracking()
                 .SingleAsync(row => row.Id == reservationId);
             Assert.Equal(ReservationStatus.NoShow, reservation.Status);
-            var history = await verification.BookingStatusHistories.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId && row.TransitionCode == "T12")
+            var history = await verification
+                .BookingStatusHistories.AsNoTracking()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.ReservationId == reservationId
+                    && row.TransitionCode == "T12"
+                )
                 .ToListAsync();
             var historyRow = Assert.Single(history);
-            Assert.Contains(historyRow.Reason, new[] { "Customer did not arrive", "Facility closure" });
-            Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == idempotencyKey)
-                .ToListAsync());
-            var buckets = await verification.ResourceCapacityBuckets.AsNoTracking()
+            Assert.Contains(
+                historyRow.Reason,
+                new[] { "Customer did not arrive", "Facility closure" }
+            );
+            Assert.Single(
+                await verification
+                    .BookingIdempotencyRecords.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && row.OperationName == operationName
+                        && row.Key == idempotencyKey
+                    )
+                    .ToListAsync()
+            );
+            var buckets = await verification
+                .ResourceCapacityBuckets.AsNoTracking()
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(buckets, bucket =>
-            {
-                Assert.Equal(0, bucket.ConsumedQuantity);
-                Assert.Equal(1, bucket.Version);
-            });
-            var releaseEntries = await verification.CapacityLedgerEntries.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId &&
-                              row.Reason == CapacityLedgerEntryReason.ReservationMarkedNoShow)
+            Assert.All(
+                buckets,
+                bucket =>
+                {
+                    Assert.Equal(0, bucket.ConsumedQuantity);
+                    Assert.Equal(1, bucket.Version);
+                }
+            );
+            var releaseEntries = await verification
+                .CapacityLedgerEntries.AsNoTracking()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.ReservationId == reservationId
+                    && row.Reason == CapacityLedgerEntryReason.ReservationMarkedNoShow
+                )
                 .ToListAsync();
             Assert.Equal(2, releaseEntries.Count);
             Assert.All(releaseEntries, entry => Assert.Equal(-1, entry.DeltaQuantity));
 
             await using (var replayContext = CreateContext(connectionString, tenantId, actorId))
             {
-                var handler = CreateMarkNoShowHandler(replayContext, tenantId, actorId, reservationId);
-                Assert.True((await handler.Handle(
-                    new MarkReservationNoShowCommand(EncryptedReservationId, idempotencyKey,
-                        $"  {historyRow.Reason}  "), CancellationToken.None)).IsSuccess);
-                var losingPayload = historyRow.Reason == "Customer did not arrive"
-                    ? "Facility closure"
-                    : "Customer did not arrive";
+                var handler = CreateMarkNoShowHandler(
+                    replayContext,
+                    tenantId,
+                    actorId,
+                    reservationId
+                );
+                Assert.True(
+                    (
+                        await handler.Handle(
+                            new MarkReservationNoShowCommand(
+                                EncryptedReservationId,
+                                idempotencyKey,
+                                $"  {historyRow.Reason}  "
+                            ),
+                            CancellationToken.None
+                        )
+                    ).IsSuccess
+                );
+                var losingPayload =
+                    historyRow.Reason == "Customer did not arrive"
+                        ? "Facility closure"
+                        : "Customer did not arrive";
                 var changedRetry = await handler.Handle(
-                    new MarkReservationNoShowCommand(EncryptedReservationId, idempotencyKey,
-                        losingPayload), CancellationToken.None);
+                    new MarkReservationNoShowCommand(
+                        EncryptedReservationId,
+                        idempotencyKey,
+                        losingPayload
+                    ),
+                    CancellationToken.None
+                );
                 Assert.False(changedRetry.IsSuccess);
                 Assert.Equal(ErrorCodes.OperationConflict, changedRetry.Error.Code);
             }
         }
         finally
         {
-            await RemoveNoShowRowsAsync(connectionString, tenantId, resourceId, reservationId, idempotencyKey);
+            await RemoveNoShowRowsAsync(
+                connectionString,
+                tenantId,
+                resourceId,
+                reservationId,
+                idempotencyKey
+            );
         }
     }
 
@@ -1045,7 +1612,11 @@ public sealed class VenuePostgreSqlAcceptanceTests
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         return ExerciseConfirmedCancellationAcceptanceAsync(
-            () => CreateContext(connectionString, tenantId, actorId), tenantId, actorId, "pg");
+            () => CreateContext(connectionString, tenantId, actorId),
+            tenantId,
+            actorId,
+            "pg"
+        );
     }
 
     [VenuePostgreSqlFact]
@@ -1055,8 +1626,12 @@ public sealed class VenuePostgreSqlAcceptanceTests
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         return ExerciseConfirmedCancellationAcceptanceAsync(
-            () => CreateContext(connectionString, tenantId, actorId), tenantId, actorId, "pg-held",
-            withActiveHold: true);
+            () => CreateContext(connectionString, tenantId, actorId),
+            tenantId,
+            actorId,
+            "pg-held",
+            withActiveHold: true
+        );
     }
 
     [VenuePostgreSqlFact]
@@ -1070,7 +1645,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
         await EnsureOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var failOnceInterceptor = new FailOnceBeforeSaveInterceptor();
         var resourceId = Guid.NewGuid();
         var resource = new SchedulableResource
@@ -1084,20 +1661,27 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString,
-                             tenantId,
-                             actorId,
-                             auditInterceptor,
-                             failOnceInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    failOnceInterceptor
+                )
+            )
             {
                 context.SchedulableResources.Add(resource);
-                await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    context.SaveChangesAsync()
+                );
                 Assert.Empty(await AuditMessagesForEntity(context, resourceId).ToListAsync());
                 var failedAttemptMessage = Assert.Single(context.OutboxMessages.Local);
-                var failedAttemptEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
-                    failedAttemptMessage.Content,
-                    OutboxJsonOptions);
+                var failedAttemptEvent =
+                    JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                        failedAttemptMessage.Content,
+                        OutboxJsonOptions
+                    );
                 Assert.NotNull(failedAttemptEvent);
                 failedAttemptEventId = failedAttemptEvent.EventId;
 
@@ -1106,22 +1690,40 @@ public sealed class VenuePostgreSqlAcceptanceTests
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.Equal("synthetic retry final value", (await verification.SchedulableResources.AsNoTracking()
-                .SingleAsync(row => row.Id == resourceId)).Name);
+            Assert.Equal(
+                "synthetic retry final value",
+                (
+                    await verification
+                        .SchedulableResources.AsNoTracking()
+                        .SingleAsync(row => row.Id == resourceId)
+                ).Name
+            );
             var message = await AuditMessagesForEntity(verification, resourceId).SingleAsync();
-            var auditEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions);
+            var auditEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                message.Content,
+                OutboxJsonOptions
+            );
             Assert.NotNull(auditEvent);
             Assert.Equal(failedAttemptEventId, message.Id);
             Assert.Equal(message.Id, auditEvent.EventId);
             Assert.Equal(AuditEventTypes.Create, auditEvent.AuditLog.EventType);
             Assert.Equal(resourceId.ToString(), auditEvent.AuditLog.EntityId);
-            Assert.Contains("synthetic retry final value", auditEvent.AuditLog.NewValues, StringComparison.Ordinal);
-            Assert.DoesNotContain("synthetic initial value", auditEvent.AuditLog.NewValues, StringComparison.Ordinal);
+            Assert.Contains(
+                "synthetic retry final value",
+                auditEvent.AuditLog.NewValues,
+                StringComparison.Ordinal
+            );
+            Assert.DoesNotContain(
+                "synthetic initial value",
+                auditEvent.AuditLog.NewValues,
+                StringComparison.Ordinal
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resourceId)
                 .ExecuteDeleteAsync();
             await CleanupAuditOutboxAsync(cleanup, resourceId);
@@ -1143,20 +1745,25 @@ public sealed class VenuePostgreSqlAcceptanceTests
         await EnsureOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
         var failRetryOnce = new FailNamedResourceOnceInterceptor(retriedResource.Name);
         var pendingEventId = Guid.Empty;
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString,
-                             tenantId,
-                             actorId,
-                             auditInterceptor,
-                             transactionInterceptor,
-                             failRetryOnce))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor,
+                    failRetryOnce
+                )
+            )
             {
                 await using (var transaction = await context.Database.BeginTransactionAsync())
                 {
@@ -1164,9 +1771,17 @@ public sealed class VenuePostgreSqlAcceptanceTests
                     await context.SaveChangesAsync();
 
                     context.SchedulableResources.Add(retriedResource);
-                    await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
-                    pendingEventId = context.Set<OutboxMessage>().Local
-                        .Single(message => message.Content.Contains(retriedResource.Id.ToString(), StringComparison.Ordinal))
+                    await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        context.SaveChangesAsync()
+                    );
+                    pendingEventId = context
+                        .Set<OutboxMessage>()
+                        .Local.Single(message =>
+                            message.Content.Contains(
+                                retriedResource.Id.ToString(),
+                                StringComparison.Ordinal
+                            )
+                        )
                         .Id;
 
                     await transaction.CommitAsync();
@@ -1177,32 +1792,57 @@ public sealed class VenuePostgreSqlAcceptanceTests
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id));
-            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == retriedResource.Id));
+            Assert.True(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id)
+            );
+            Assert.True(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == retriedResource.Id)
+            );
 
-            var messages = await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                    (message.Content.Contains($"\"entityId\":\"{committedResource.Id:D}\"") ||
-                     message.Content.Contains($"\"entityId\":\"{retriedResource.Id:D}\"")))
+            var messages = await verification
+                .OutboxMessages.AsNoTracking()
+                .Where(message =>
+                    message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                    && (
+                        message.Content.Contains($"\"entityId\":\"{committedResource.Id:D}\"")
+                        || message.Content.Contains($"\"entityId\":\"{retriedResource.Id:D}\"")
+                    )
+                )
                 .ToListAsync();
             Assert.Equal(2, messages.Count);
             var payloads = messages
-                .Select(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions))
+                .Select(message =>
+                    JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                        message.Content,
+                        OutboxJsonOptions
+                    )
+                )
                 .Where(auditEvent => auditEvent is not null)
                 .Cast<EntityChangeAuditCommittedEvent>()
                 .ToArray();
-            Assert.Single(payloads, auditEvent => auditEvent.AuditLog.EntityId == committedResource.Id.ToString());
-            var retryEvent = Assert.Single(payloads, auditEvent => auditEvent.AuditLog.EntityId == retriedResource.Id.ToString());
+            Assert.Single(
+                payloads,
+                auditEvent => auditEvent.AuditLog.EntityId == committedResource.Id.ToString()
+            );
+            var retryEvent = Assert.Single(
+                payloads,
+                auditEvent => auditEvent.AuditLog.EntityId == retriedResource.Id.ToString()
+            );
             Assert.Equal(pendingEventId, retryEvent.EventId);
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId &&
-                              (row.Id == committedResource.Id || row.Id == retriedResource.Id))
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && (row.Id == committedResource.Id || row.Id == retriedResource.Id)
+                )
                 .ExecuteDeleteAsync();
             await CleanupAuditOutboxAsync(cleanup, committedResource.Id, retriedResource.Id);
         }
@@ -1219,25 +1859,39 @@ public sealed class VenuePostgreSqlAcceptanceTests
         await EnsureOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
         var committedResource = NewResource(tenantId);
         var rolledBackResource = NewResource(tenantId);
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor
+                )
+            )
             {
                 await using (var transaction = await context.Database.BeginTransactionAsync())
                 {
                     context.SchedulableResources.Add(committedResource);
                     await context.SaveChangesAsync();
-                    Assert.Single(await AuditMessagesForEntity(context, committedResource.Id).ToListAsync());
+                    Assert.Single(
+                        await AuditMessagesForEntity(context, committedResource.Id).ToListAsync()
+                    );
 
                     committedResource.Name = "Synthetic transaction audit committed update";
                     await context.SaveChangesAsync();
-                    Assert.Equal(2, await AuditMessagesForEntity(context, committedResource.Id).CountAsync());
+                    Assert.Equal(
+                        2,
+                        await AuditMessagesForEntity(context, committedResource.Id).CountAsync()
+                    );
 
                     await transaction.CommitAsync();
                 }
@@ -1251,32 +1905,62 @@ public sealed class VenuePostgreSqlAcceptanceTests
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id));
-            Assert.False(await verification.SchedulableResources.IgnoreQueryFilters()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == rolledBackResource.Id));
-            var committedAuditMessages = await AuditMessagesForEntity(verification, committedResource.Id)
+            Assert.True(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id)
+            );
+            Assert.False(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == rolledBackResource.Id)
+            );
+            var committedAuditMessages = await AuditMessagesForEntity(
+                    verification,
+                    committedResource.Id
+                )
                 .ToListAsync();
-            Assert.Empty(await AuditMessagesForEntity(verification, rolledBackResource.Id).ToListAsync());
+            Assert.Empty(
+                await AuditMessagesForEntity(verification, rolledBackResource.Id).ToListAsync()
+            );
             Assert.Equal(2, committedAuditMessages.Count);
             var auditPayloads = committedAuditMessages
-                .Select(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions))
+                .Select(message =>
+                    JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                        message.Content,
+                        OutboxJsonOptions
+                    )
+                )
                 .Where(auditEvent => auditEvent is not null)
                 .Cast<EntityChangeAuditCommittedEvent>()
                 .Select(auditEvent => auditEvent.AuditLog)
                 .ToArray();
-            Assert.Contains(auditPayloads, audit => audit.EventType == AuditEventTypes.Create &&
-                audit.EntityId == committedResource.Id.ToString());
-            Assert.Contains(auditPayloads, audit => audit.EventType == AuditEventTypes.Update &&
-                audit.EntityId == committedResource.Id.ToString() &&
-                audit.NewValues!.Contains("Synthetic transaction audit committed update", StringComparison.Ordinal));
+            Assert.Contains(
+                auditPayloads,
+                audit =>
+                    audit.EventType == AuditEventTypes.Create
+                    && audit.EntityId == committedResource.Id.ToString()
+            );
+            Assert.Contains(
+                auditPayloads,
+                audit =>
+                    audit.EventType == AuditEventTypes.Update
+                    && audit.EntityId == committedResource.Id.ToString()
+                    && audit.NewValues!.Contains(
+                        "Synthetic transaction audit committed update",
+                        StringComparison.Ordinal
+                    )
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId &&
-                              (row.Id == committedResource.Id || row.Id == rolledBackResource.Id))
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && (row.Id == committedResource.Id || row.Id == rolledBackResource.Id)
+                )
                 .ExecuteDeleteAsync();
             await CleanupAuditOutboxAsync(cleanup, committedResource.Id, rolledBackResource.Id);
         }
@@ -1294,13 +1978,22 @@ public sealed class VenuePostgreSqlAcceptanceTests
         await EnsureOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor
+                )
+            )
             {
                 using var unitOfWork = new UnitOfWork(context);
                 await unitOfWork.BeginTransactionAsync();
@@ -1318,17 +2011,28 @@ public sealed class VenuePostgreSqlAcceptanceTests
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.False(await verification.SchedulableResources.IgnoreQueryFilters().AsNoTracking()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id));
-            Assert.Empty(await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                                  message.Content.Contains(resource.Id.ToString()))
-                .ToListAsync());
+            Assert.False(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id)
+            );
+            Assert.Empty(
+                await verification
+                    .OutboxMessages.AsNoTracking()
+                    .Where(message =>
+                        message.Type
+                            == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                        && message.Content.Contains(resource.Id.ToString())
+                    )
+                    .ToListAsync()
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resource.Id)
                 .ExecuteDeleteAsync();
             await CleanupAuditOutboxAsync(cleanup, resource.Id);
@@ -1347,13 +2051,22 @@ public sealed class VenuePostgreSqlAcceptanceTests
         await EnsureOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor
+                )
+            )
             {
                 using var unitOfWork = new UnitOfWork(context);
                 await unitOfWork.BeginTransactionAsync();
@@ -1364,23 +2077,35 @@ public sealed class VenuePostgreSqlAcceptanceTests
                 using var cancellation = new CancellationTokenSource();
                 cancellation.Cancel();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                    unitOfWork.CommitTransactionAsync(cancellation.Token));
+                    unitOfWork.CommitTransactionAsync(cancellation.Token)
+                );
 
                 Assert.Empty(context.OutboxMessages.Local);
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.False(await verification.SchedulableResources.IgnoreQueryFilters().AsNoTracking()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id));
-            Assert.Empty(await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                                  message.Content.Contains(resource.Id.ToString()))
-                .ToListAsync());
+            Assert.False(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id)
+            );
+            Assert.Empty(
+                await verification
+                    .OutboxMessages.AsNoTracking()
+                    .Where(message =>
+                        message.Type
+                            == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                        && message.Content.Contains(resource.Id.ToString())
+                    )
+                    .ToListAsync()
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resource.Id)
                 .ExecuteDeleteAsync();
             await CleanupAuditOutboxAsync(cleanup, resource.Id);
@@ -1399,98 +2124,146 @@ public sealed class VenuePostgreSqlAcceptanceTests
         await EnsureOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor
+                )
+            )
             {
                 using var unitOfWork = new UnitOfWork(context);
                 using var cancellation = new CancellationTokenSource();
 
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                    unitOfWork.ExecuteInTransactionAsync(async token =>
-                    {
-                        context.SchedulableResources.Add(resource);
-                        await unitOfWork.SaveChangesAsync(token);
-                        Assert.Single(context.OutboxMessages.Local);
-                        cancellation.Cancel();
-                        throw new OperationCanceledException(cancellation.Token);
-                    }, cancellation.Token));
+                    unitOfWork.ExecuteInTransactionAsync(
+                        async token =>
+                        {
+                            context.SchedulableResources.Add(resource);
+                            await unitOfWork.SaveChangesAsync(token);
+                            Assert.Single(context.OutboxMessages.Local);
+                            cancellation.Cancel();
+                            throw new OperationCanceledException(cancellation.Token);
+                        },
+                        cancellation.Token
+                    )
+                );
 
                 Assert.Empty(context.OutboxMessages.Local);
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.False(await verification.SchedulableResources.IgnoreQueryFilters().AsNoTracking()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id));
-            Assert.Empty(await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                                  message.Content.Contains(resource.Id.ToString()))
-                .ToListAsync());
+            Assert.False(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id)
+            );
+            Assert.Empty(
+                await verification
+                    .OutboxMessages.AsNoTracking()
+                    .Where(message =>
+                        message.Type
+                            == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                        && message.Content.Contains(resource.Id.ToString())
+                    )
+                    .ToListAsync()
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resource.Id)
                 .ExecuteDeleteAsync();
             await CleanupAuditOutboxAsync(cleanup, resource.Id);
         }
     }
 
-    private static async Task CleanupAuditOutboxAsync(VenueDbContext context, params Guid[] entityIds)
+    private static async Task CleanupAuditOutboxAsync(
+        VenueDbContext context,
+        params Guid[] entityIds
+    )
     {
         var entityIdSet = entityIds.Select(id => id.ToString()).ToHashSet(StringComparer.Ordinal);
-        var candidates = await context.OutboxMessages.AsNoTracking()
-            .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+        var candidates = await context
+            .OutboxMessages.AsNoTracking()
+            .Where(message =>
+                message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+            )
             .ToListAsync();
         var messageIds = candidates
             .Where(message =>
             {
-                var auditEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions);
-                return auditEvent is not null && entityIdSet.Contains(auditEvent.AuditLog.EntityId ?? string.Empty);
+                var auditEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                    message.Content,
+                    OutboxJsonOptions
+                );
+                return auditEvent is not null
+                    && entityIdSet.Contains(auditEvent.AuditLog.EntityId ?? string.Empty);
             })
             .Select(message => message.Id)
             .ToArray();
 
         if (messageIds.Length > 0)
         {
-            await context.OutboxMessages
-                .Where(message => messageIds.Contains(message.Id))
+            await context
+                .OutboxMessages.Where(message => messageIds.Contains(message.Id))
                 .ExecuteDeleteAsync();
         }
     }
 
-    private static IQueryable<OutboxMessage> AuditMessagesForEntity(VenueDbContext context, Guid entityId) =>
-        context.OutboxMessages.AsNoTracking()
+    private static IQueryable<OutboxMessage> AuditMessagesForEntity(
+        VenueDbContext context,
+        Guid entityId
+    ) =>
+        context
+            .OutboxMessages.AsNoTracking()
             .Where(message =>
-                message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                message.Content.Contains($"\"entityId\":\"{entityId:D}\""));
+                message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                && message.Content.Contains($"\"entityId\":\"{entityId:D}\"")
+            );
 
-    private static SchedulableResource NewResource(Guid tenantId) => new()
-    {
-        Id = Guid.NewGuid(),
-        TenantId = tenantId,
-        FacilityResourceProfileId = Guid.NewGuid(),
-        Name = $"Synthetic transaction audit {Guid.NewGuid():N}",
-    };
+    private static SchedulableResource NewResource(Guid tenantId) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FacilityResourceProfileId = Guid.NewGuid(),
+            Name = $"Synthetic transaction audit {Guid.NewGuid():N}",
+        };
 
-    private static async Task EnsureOutboxTablesAsync(string connectionString, Guid tenantId, Guid actorId)
+    private static async Task EnsureOutboxTablesAsync(
+        string connectionString,
+        Guid tenantId,
+        Guid actorId
+    )
     {
         var services = new ServiceCollection()
-            .AddScoped<PostgreSqlVenueDbContext>(_ => CreateContext(connectionString, tenantId, actorId))
+            .AddScoped<PostgreSqlVenueDbContext>(_ =>
+                CreateContext(connectionString, tenantId, actorId)
+            )
             .BuildServiceProvider();
         await using (services)
         {
-            var registry = new OutboxContextRegistry(
-                [new OutboxContextRegistration(typeof(PostgreSqlVenueDbContext))]);
+            var registry = new OutboxContextRegistry([
+                new OutboxContextRegistration(typeof(PostgreSqlVenueDbContext)),
+            ]);
             var initializer = new OutboxTableInitializer(
                 services.GetRequiredService<IServiceScopeFactory>(),
                 registry,
-                NullLogger<OutboxTableInitializer>.Instance);
+                NullLogger<OutboxTableInitializer>.Instance
+            );
             await initializer.StartAsync(CancellationToken.None);
         }
     }
@@ -1500,7 +2273,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid tenantId,
         Guid actorId,
         Guid reservationId,
-        IBookingStatusHistoryRepository? history = null)
+        IBookingStatusHistoryRepository? history = null
+    )
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
@@ -1528,14 +2302,16 @@ public sealed class VenuePostgreSqlAcceptanceTests
             currentUser,
             NullLogger<CheckInReservationCommandHandler>.Instance,
             new SchedulableResourceRepository(context),
-            VenueOperationalScopeGuardTestDouble.Allow());
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     internal static MarkReservationNoShowCommandHandler CreateMarkNoShowHandler(
         VenueDbContext context,
         Guid tenantId,
         Guid actorId,
-        Guid reservationId)
+        Guid reservationId
+    )
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
@@ -1563,7 +2339,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
             currentUser,
             NullLogger<MarkReservationNoShowCommandHandler>.Instance,
             new SchedulableResourceRepository(context),
-            VenueOperationalScopeGuardTestDouble.Allow());
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     internal static async Task<Core.Application.Common.Result<ReservationLifecycleActionResult>[]> RunConcurrentNoShowAsync(
@@ -1573,21 +2350,23 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid reservationId,
         string idempotencyKey,
         string firstReason,
-        string secondReason)
+        string secondReason
+    )
     {
         var barrier = new ReservationCompareAndSwapBarrierInterceptor();
-        async Task<Core.Application.Common.Result<ReservationLifecycleActionResult>> ExecuteAsync(string reason)
+        async Task<Core.Application.Common.Result<ReservationLifecycleActionResult>> ExecuteAsync(
+            string reason
+        )
         {
             await using var context = createContext([barrier]);
             var handler = CreateMarkNoShowHandler(context, tenantId, actorId, reservationId);
             return await handler.Handle(
                 new MarkReservationNoShowCommand(EncryptedReservationId, idempotencyKey, reason),
-                CancellationToken.None);
+                CancellationToken.None
+            );
         }
 
-        var results = await Task.WhenAll(
-            ExecuteAsync(firstReason),
-            ExecuteAsync(secondReason));
+        var results = await Task.WhenAll(ExecuteAsync(firstReason), ExecuteAsync(secondReason));
         return results;
     }
 
@@ -1596,7 +2375,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid tenantId,
         Guid actorId,
         string keyPrefix,
-        bool withActiveHold = false)
+        bool withActiveHold = false
+    )
     {
         const string operationName = "ResourceSchedulingBooking.CancelReservation";
         var resourceId = Guid.NewGuid();
@@ -1606,8 +2386,15 @@ public sealed class VenuePostgreSqlAcceptanceTests
         var quota = Substitute.For<IQuotaCounterService>();
         if (withActiveHold)
         {
-            quota.ReleaseReservationAsync(tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>())
-                .Returns<Task>(_ => throw new InvalidOperationException("Synthetic quota provider outage."));
+            quota
+                .ReleaseReservationAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    Arg.Any<CancellationToken>()
+                )
+                .Returns<Task>(_ =>
+                    throw new InvalidOperationException("Synthetic quota provider outage.")
+                );
         }
 
         await using (var migrationContext = createContext())
@@ -1618,14 +2405,16 @@ public sealed class VenuePostgreSqlAcceptanceTests
         {
             await using (var seed = createContext())
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = $"Synthetic Venue cancellation resource {idempotencyKey}",
-                    PublicationStatus = PublicationStatus.Published,
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = $"Synthetic Venue cancellation resource {idempotencyKey}",
+                        PublicationStatus = PublicationStatus.Published,
+                    }
+                );
                 var reservation = new Reservation
                 {
                     Id = reservationId,
@@ -1646,39 +2435,45 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
                 if (withActiveHold)
                 {
-                    seed.BookingHolds.Add(new BookingHold
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        ReservationId = reservationId,
-                        IdempotencyKey = $"{idempotencyKey}-hold",
-                        Status = BookingHoldStatus.Active,
-                        ExpiresAtUtc = slotStart.AddDays(1),
-                    });
+                    seed.BookingHolds.Add(
+                        new BookingHold
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            ReservationId = reservationId,
+                            IdempotencyKey = $"{idempotencyKey}-hold",
+                            Status = BookingHoldStatus.Active,
+                            ExpiresAtUtc = slotStart.AddDays(1),
+                        }
+                    );
                 }
 
                 foreach (var bucketStartUtc in new[] { slotStart, slotStart.AddMinutes(30) })
                 {
-                    seed.ResourceCapacityBuckets.Add(new ResourceCapacityBucket
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        ResourceId = resourceId,
-                        BucketStartUtc = bucketStartUtc,
-                        ConsumedQuantity = 1,
-                        Version = 0,
-                        UpdatedAtUtc = slotStart,
-                    });
-                    seed.CapacityLedgerEntries.Add(new CapacityLedgerEntry
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        ResourceId = resourceId,
-                        ReservationId = reservationId,
-                        BucketStartUtc = bucketStartUtc,
-                        DeltaQuantity = 1,
-                        Reason = CapacityLedgerEntryReason.HoldCreated,
-                    });
+                    seed.ResourceCapacityBuckets.Add(
+                        new ResourceCapacityBucket
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            ResourceId = resourceId,
+                            BucketStartUtc = bucketStartUtc,
+                            ConsumedQuantity = 1,
+                            Version = 0,
+                            UpdatedAtUtc = slotStart,
+                        }
+                    );
+                    seed.CapacityLedgerEntries.Add(
+                        new CapacityLedgerEntry
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            ResourceId = resourceId,
+                            ReservationId = reservationId,
+                            BucketStartUtc = bucketStartUtc,
+                            DeltaQuantity = 1,
+                            Reason = CapacityLedgerEntryReason.HoldCreated,
+                        }
+                    );
                 }
 
                 await seed.SaveChangesAsync();
@@ -1686,28 +2481,63 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
             await using (var firstContext = createContext())
             {
-                var first = await CreateCancelReservationHandler(firstContext, tenantId, actorId, reservationId, quota)
-                    .Handle(new CancelReservationCommand(
-                        EncryptedReservationId, idempotencyKey, "  Customer request  "), CancellationToken.None);
+                var first = await CreateCancelReservationHandler(
+                        firstContext,
+                        tenantId,
+                        actorId,
+                        reservationId,
+                        quota
+                    )
+                    .Handle(
+                        new CancelReservationCommand(
+                            EncryptedReservationId,
+                            idempotencyKey,
+                            "  Customer request  "
+                        ),
+                        CancellationToken.None
+                    );
                 Assert.True(first.IsSuccess, first.IsFailure ? first.Error.Message : null);
             }
 
             await using (var replayContext = createContext())
             {
-                var handler = CreateCancelReservationHandler(replayContext, tenantId, actorId, reservationId, quota);
-                var replay = await handler.Handle(new CancelReservationCommand(
-                    EncryptedReservationId, idempotencyKey, "Customer request"), CancellationToken.None);
+                var handler = CreateCancelReservationHandler(
+                    replayContext,
+                    tenantId,
+                    actorId,
+                    reservationId,
+                    quota
+                );
+                var replay = await handler.Handle(
+                    new CancelReservationCommand(
+                        EncryptedReservationId,
+                        idempotencyKey,
+                        "Customer request"
+                    ),
+                    CancellationToken.None
+                );
                 Assert.True(replay.IsSuccess, replay.IsFailure ? replay.Error.Message : null);
-                var conflict = await handler.Handle(new CancelReservationCommand(
-                    EncryptedReservationId, idempotencyKey, "Facility closure"), CancellationToken.None);
+                var conflict = await handler.Handle(
+                    new CancelReservationCommand(
+                        EncryptedReservationId,
+                        idempotencyKey,
+                        "Facility closure"
+                    ),
+                    CancellationToken.None
+                );
                 Assert.False(conflict.IsSuccess);
                 Assert.Equal(ErrorCodes.OperationConflict, conflict.Error.Code);
             }
 
             if (withActiveHold)
             {
-                await quota.Received(1).ReleaseReservationAsync(
-                    tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>());
+                await quota
+                    .Received(1)
+                    .ReleaseReservationAsync(
+                        tenantId,
+                        QuotaResourceTypes.Reservation,
+                        Arg.Any<CancellationToken>()
+                    );
 
                 await using var reconciliationContext = createContext();
                 var clock = Substitute.For<IDateTimeProvider>();
@@ -1717,40 +2547,65 @@ public sealed class VenuePostgreSqlAcceptanceTests
                     new BookingHoldRepository(reconciliationContext),
                     quota,
                     clock,
-                    NullLogger<BookingQuotaReconciliationJob>.Instance);
+                    NullLogger<BookingQuotaReconciliationJob>.Instance
+                );
                 await reconciliation.ExecuteAsync();
-                await quota.Received(1).ReconcileAsync(
-                    tenantId,
-                    QuotaResourceTypes.Reservation,
-                    used: 0,
-                    reserved: 0,
-                    new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
-                    Arg.Any<CancellationToken>());
+                await quota
+                    .Received(1)
+                    .ReconcileAsync(
+                        tenantId,
+                        QuotaResourceTypes.Reservation,
+                        used: 0,
+                        reserved: 0,
+                        new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
+                        Arg.Any<CancellationToken>()
+                    );
             }
 
             await using var verification = createContext();
-            var persistedReservation = await verification.Reservations.AsNoTracking()
+            var persistedReservation = await verification
+                .Reservations.AsNoTracking()
                 .SingleAsync(row => row.TenantId == tenantId && row.Id == reservationId);
             Assert.Equal(ReservationStatus.Cancelled, persistedReservation.Status);
-            var history = await verification.BookingStatusHistories.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId && row.TransitionCode == "T13")
+            var history = await verification
+                .BookingStatusHistories.AsNoTracking()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.ReservationId == reservationId
+                    && row.TransitionCode == "T13"
+                )
                 .ToListAsync();
             Assert.Equal("Customer request", Assert.Single(history).Reason);
-            Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == idempotencyKey)
-                .ToListAsync());
-            var buckets = await verification.ResourceCapacityBuckets.AsNoTracking()
+            Assert.Single(
+                await verification
+                    .BookingIdempotencyRecords.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && row.OperationName == operationName
+                        && row.Key == idempotencyKey
+                    )
+                    .ToListAsync()
+            );
+            var buckets = await verification
+                .ResourceCapacityBuckets.AsNoTracking()
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(buckets, bucket =>
-            {
-                Assert.Equal(0, bucket.ConsumedQuantity);
-                Assert.Equal(1, bucket.Version);
-            });
-            var releases = await verification.CapacityLedgerEntries.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId &&
-                              row.Reason == CapacityLedgerEntryReason.ReservationCancelled)
+            Assert.All(
+                buckets,
+                bucket =>
+                {
+                    Assert.Equal(0, bucket.ConsumedQuantity);
+                    Assert.Equal(1, bucket.Version);
+                }
+            );
+            var releases = await verification
+                .CapacityLedgerEntries.AsNoTracking()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.ReservationId == reservationId
+                    && row.Reason == CapacityLedgerEntryReason.ReservationCancelled
+                )
                 .ToListAsync();
             Assert.Equal(2, releases.Count);
             Assert.All(releases, entry => Assert.Equal(-1, entry.DeltaQuantity));
@@ -1758,25 +2613,36 @@ public sealed class VenuePostgreSqlAcceptanceTests
         finally
         {
             await using var cleanup = createContext();
-            await cleanup.BookingIdempotencyRecords.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == idempotencyKey)
+            await cleanup
+                .BookingIdempotencyRecords.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.OperationName == operationName
+                    && row.Key == idempotencyKey
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.CapacityLedgerEntries.IgnoreQueryFilters()
+            await cleanup
+                .CapacityLedgerEntries.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.BookingStatusHistories.IgnoreQueryFilters()
+            await cleanup
+                .BookingStatusHistories.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.BookingHolds.IgnoreQueryFilters()
+            await cleanup
+                .BookingHolds.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.ResourceCapacityBuckets.IgnoreQueryFilters()
+            await cleanup
+                .ResourceCapacityBuckets.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ExecuteDeleteAsync();
-            await cleanup.Reservations.IgnoreQueryFilters()
+            await cleanup
+                .Reservations.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resourceId)
                 .ExecuteDeleteAsync();
         }
@@ -1784,43 +2650,66 @@ public sealed class VenuePostgreSqlAcceptanceTests
 
     private static async Task CleanupInterruptedCancellationFixtureAsync(
         Func<VenueDbContext> createContext,
-        string keyPrefix)
+        string keyPrefix
+    )
     {
         // A prior failed test run seeded this exact test-only resource label but failed before
         // cleanup reached its active-hold FK. New fixtures include their unique receipt key in the
         // name; this narrowly removes only leftovers from that earlier fixture version.
         await using var context = createContext();
-        var leftovers = await context.SchedulableResources.IgnoreQueryFilters().AsNoTracking()
+        var leftovers = await context
+            .SchedulableResources.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(resource => resource.Name == "Synthetic Venue cancellation resource")
             .Select(resource => new { resource.Id, resource.TenantId })
             .ToListAsync();
         foreach (var resource in leftovers)
         {
-            var reservationIds = await context.Reservations.IgnoreQueryFilters().AsNoTracking()
-                .Where(reservation => reservation.TenantId == resource.TenantId && reservation.ResourceId == resource.Id)
+            var reservationIds = await context
+                .Reservations.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(reservation =>
+                    reservation.TenantId == resource.TenantId
+                    && reservation.ResourceId == resource.Id
+                )
                 .Select(reservation => reservation.Id)
                 .ToListAsync();
-            await context.BookingIdempotencyRecords.IgnoreQueryFilters()
-                .Where(row => row.TenantId == resource.TenantId &&
-                              row.OperationName == "ResourceSchedulingBooking.CancelReservation" &&
-                              row.Key.StartsWith($"{keyPrefix}-cancel-"))
+            await context
+                .BookingIdempotencyRecords.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == resource.TenantId
+                    && row.OperationName == "ResourceSchedulingBooking.CancelReservation"
+                    && row.Key.StartsWith($"{keyPrefix}-cancel-")
+                )
                 .ExecuteDeleteAsync();
-            await context.CapacityLedgerEntries.IgnoreQueryFilters()
-                .Where(row => row.TenantId == resource.TenantId && reservationIds.Contains(row.ReservationId))
+            await context
+                .CapacityLedgerEntries.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == resource.TenantId && reservationIds.Contains(row.ReservationId)
+                )
                 .ExecuteDeleteAsync();
-            await context.BookingStatusHistories.IgnoreQueryFilters()
-                .Where(row => row.TenantId == resource.TenantId && reservationIds.Contains(row.ReservationId))
+            await context
+                .BookingStatusHistories.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == resource.TenantId && reservationIds.Contains(row.ReservationId)
+                )
                 .ExecuteDeleteAsync();
-            await context.BookingHolds.IgnoreQueryFilters()
-                .Where(row => row.TenantId == resource.TenantId && reservationIds.Contains(row.ReservationId))
+            await context
+                .BookingHolds.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == resource.TenantId && reservationIds.Contains(row.ReservationId)
+                )
                 .ExecuteDeleteAsync();
-            await context.ResourceCapacityBuckets.IgnoreQueryFilters()
+            await context
+                .ResourceCapacityBuckets.IgnoreQueryFilters()
                 .Where(row => row.TenantId == resource.TenantId && row.ResourceId == resource.Id)
                 .ExecuteDeleteAsync();
-            await context.Reservations.IgnoreQueryFilters()
+            await context
+                .Reservations.IgnoreQueryFilters()
                 .Where(row => row.TenantId == resource.TenantId && reservationIds.Contains(row.Id))
                 .ExecuteDeleteAsync();
-            await context.SchedulableResources.IgnoreQueryFilters()
+            await context
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == resource.TenantId && row.Id == resource.Id)
                 .ExecuteDeleteAsync();
         }
@@ -1831,7 +2720,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid tenantId,
         Guid actorId,
         Guid reservationId,
-        IQuotaCounterService quotaCounterService)
+        IQuotaCounterService quotaCounterService
+    )
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
@@ -1861,7 +2751,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
             currentUser,
             NullLogger<CancelReservationCommandHandler>.Instance,
             new SchedulableResourceRepository(context),
-            VenueOperationalScopeGuardTestDouble.Allow());
+            VenueOperationalScopeGuardTestDouble.Allow()
+        );
     }
 
     private static async Task RemoveNoShowRowsAsync(
@@ -1869,34 +2760,44 @@ public sealed class VenuePostgreSqlAcceptanceTests
         Guid tenantId,
         Guid resourceId,
         Guid reservationId,
-        string idempotencyKey)
+        string idempotencyKey
+    )
     {
         await using var context = CreateContext(connectionString, tenantId, Guid.NewGuid());
-        await context.BookingIdempotencyRecords.IgnoreQueryFilters()
-            .Where(row => row.TenantId == tenantId &&
-                          row.OperationName == "ResourceSchedulingBooking.MarkReservationNoShow" &&
-                          row.Key == idempotencyKey)
+        await context
+            .BookingIdempotencyRecords.IgnoreQueryFilters()
+            .Where(row =>
+                row.TenantId == tenantId
+                && row.OperationName == "ResourceSchedulingBooking.MarkReservationNoShow"
+                && row.Key == idempotencyKey
+            )
             .ExecuteDeleteAsync();
-        await context.CapacityLedgerEntries.IgnoreQueryFilters()
+        await context
+            .CapacityLedgerEntries.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
             .ExecuteDeleteAsync();
-        await context.BookingStatusHistories.IgnoreQueryFilters()
+        await context
+            .BookingStatusHistories.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
             .ExecuteDeleteAsync();
-        await context.ResourceCapacityBuckets.IgnoreQueryFilters()
+        await context
+            .ResourceCapacityBuckets.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
             .ExecuteDeleteAsync();
-        await context.Reservations.IgnoreQueryFilters()
+        await context
+            .Reservations.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.Id == reservationId)
             .ExecuteDeleteAsync();
-        await context.SchedulableResources.IgnoreQueryFilters()
+        await context
+            .SchedulableResources.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.Id == resourceId)
             .ExecuteDeleteAsync();
     }
 
     private static async Task<(Guid ResourceId, Guid ReservationId)> SeedConfirmedReservationAsync(
         string connectionString,
-        Guid tenantId)
+        Guid tenantId
+    )
     {
         var resourceId = Guid.NewGuid();
         var reservationId = Guid.NewGuid();
@@ -1904,14 +2805,16 @@ public sealed class VenuePostgreSqlAcceptanceTests
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         await using var context = CreateContext(connectionString, tenantId, Guid.NewGuid());
-        context.SchedulableResources.Add(new SchedulableResource
-        {
-            Id = resourceId,
-            TenantId = tenantId,
-            FacilityResourceProfileId = Guid.NewGuid(),
-            Name = "Synthetic Venue PostgreSQL resource",
-            PublicationStatus = PublicationStatus.Published,
-        });
+        context.SchedulableResources.Add(
+            new SchedulableResource
+            {
+                Id = resourceId,
+                TenantId = tenantId,
+                FacilityResourceProfileId = Guid.NewGuid(),
+                Name = "Synthetic Venue PostgreSQL resource",
+                PublicationStatus = PublicationStatus.Published,
+            }
+        );
 
         var reservation = new Reservation
         {
@@ -1937,19 +2840,27 @@ public sealed class VenuePostgreSqlAcceptanceTests
         string connectionString,
         Guid tenantId,
         Guid resourceId,
-        Guid reservationId)
+        Guid reservationId
+    )
     {
         await using var context = CreateContext(connectionString, tenantId, Guid.NewGuid());
-        await context.BookingIdempotencyRecords.IgnoreQueryFilters()
-            .Where(row => row.TenantId == tenantId && row.OperationName == "ResourceSchedulingBooking.CheckInReservation")
+        await context
+            .BookingIdempotencyRecords.IgnoreQueryFilters()
+            .Where(row =>
+                row.TenantId == tenantId
+                && row.OperationName == "ResourceSchedulingBooking.CheckInReservation"
+            )
             .ExecuteDeleteAsync();
-        await context.BookingStatusHistories.IgnoreQueryFilters()
+        await context
+            .BookingStatusHistories.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
             .ExecuteDeleteAsync();
-        await context.Reservations.IgnoreQueryFilters()
+        await context
+            .Reservations.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.Id == reservationId)
             .ExecuteDeleteAsync();
-        await context.SchedulableResources.IgnoreQueryFilters()
+        await context
+            .SchedulableResources.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.Id == resourceId)
             .ExecuteDeleteAsync();
     }
@@ -1958,24 +2869,33 @@ public sealed class VenuePostgreSqlAcceptanceTests
         string connectionString,
         Guid tenantId,
         Guid actorId,
-        params IInterceptor[] interceptors)
+        params IInterceptor[] interceptors
+    )
     {
-        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlVenueDbContext>()
-            .UseNpgsql(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(PostgreSqlVenueDbContext).Assembly.GetName().Name));
+        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlVenueDbContext>().UseNpgsql(
+            connectionString,
+            provider =>
+                provider.MigrationsAssembly(
+                    typeof(PostgreSqlVenueDbContext).Assembly.GetName().Name
+                )
+        );
         if (interceptors.Length > 0)
             optionsBuilder.AddInterceptors(interceptors);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.Id.Returns(actorId);
-        return new PostgreSqlVenueDbContext(optionsBuilder.Options, new DatabaseOptions
-        {
-            Mode = "Multi",
-            Provider = "PostgreSql",
-            ConnectionString = connectionString,
-            EnableRetryOnFailure = false,
-        }, currentUser);
+        return new PostgreSqlVenueDbContext(
+            optionsBuilder.Options,
+            new DatabaseOptions
+            {
+                Mode = "Multi",
+                Provider = "PostgreSql",
+                ConnectionString = connectionString,
+                EnableRetryOnFailure = false,
+            },
+            currentUser
+        );
     }
 
     /// <summary>
@@ -1985,7 +2905,9 @@ public sealed class VenuePostgreSqlAcceptanceTests
     /// </summary>
     internal sealed class HoldConversionCommandBarrier : DbCommandInterceptor
     {
-        private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _bothArrived = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private int _arrivalCount;
 
         public int ArrivalCount => Volatile.Read(ref _arrivalCount);
@@ -1994,12 +2916,17 @@ public sealed class VenuePostgreSqlAcceptanceTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             var sql = command.CommandText.TrimStart();
-            if (sql.StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase) &&
-                (sql.Contains("BookingHolds", StringComparison.OrdinalIgnoreCase) ||
-                 sql.Contains("booking_holds", StringComparison.OrdinalIgnoreCase)))
+            if (
+                sql.StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase)
+                && (
+                    sql.Contains("BookingHolds", StringComparison.OrdinalIgnoreCase)
+                    || sql.Contains("booking_holds", StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
                 if (Interlocked.Increment(ref _arrivalCount) == 2)
                     _bothArrived.TrySetResult();
@@ -2018,7 +2945,8 @@ public sealed class VenuePostgreSqlAcceptanceTests
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             if (Interlocked.Exchange(ref _shouldFail, 0) == 1)
                 throw new InvalidOperationException("synthetic failure before database commit");
@@ -2027,18 +2955,23 @@ public sealed class VenuePostgreSqlAcceptanceTests
         }
     }
 
-    private sealed class FailNamedResourceOnceInterceptor(string resourceName) : SaveChangesInterceptor
+    private sealed class FailNamedResourceOnceInterceptor(string resourceName)
+        : SaveChangesInterceptor
     {
         private int _hasFailed;
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
-            var shouldFail = eventData.Context?.ChangeTracker
-                .Entries<SchedulableResource>()
-                .Any(entry => entry.State == EntityState.Added && entry.Entity.Name == resourceName) == true;
+            var shouldFail =
+                eventData
+                    .Context?.ChangeTracker.Entries<SchedulableResource>()
+                    .Any(entry =>
+                        entry.State == EntityState.Added && entry.Entity.Name == resourceName
+                    ) == true;
 
             if (shouldFail && Interlocked.Exchange(ref _hasFailed, 1) == 0)
                 throw new InvalidOperationException("Synthetic persistence failure.");
@@ -2051,19 +2984,32 @@ public sealed class VenuePostgreSqlAcceptanceTests
     {
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException($"Set {ConnectionVariable} to the approved disposable PostgreSQL scratch database.");
+            throw new InvalidOperationException(
+                $"Set {ConnectionVariable} to the approved disposable PostgreSQL scratch database."
+            );
 
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
-        var isLoopback = string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
-                         (IPAddress.TryParse(builder.Host, out var address) && IPAddress.IsLoopback(address));
-        var explicitlyApprovedHost = Environment.GetEnvironmentVariable(ApprovedDevelopmentHostVariable);
-        var isAllowlistedDevelopmentHost = !string.IsNullOrWhiteSpace(explicitlyApprovedHost) &&
-            string.Equals(builder.Host, explicitlyApprovedHost, StringComparison.OrdinalIgnoreCase);
-        if ((!isLoopback && !isAllowlistedDevelopmentHost) ||
-            !string.Equals(builder.Database, ApprovedDatabase, StringComparison.Ordinal))
+        var isLoopback =
+            string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(builder.Host, out var address) && IPAddress.IsLoopback(address));
+        var explicitlyApprovedHost = Environment.GetEnvironmentVariable(
+            ApprovedDevelopmentHostVariable
+        );
+        var isAllowlistedDevelopmentHost =
+            !string.IsNullOrWhiteSpace(explicitlyApprovedHost)
+            && string.Equals(
+                builder.Host,
+                explicitlyApprovedHost,
+                StringComparison.OrdinalIgnoreCase
+            );
+        if (
+            (!isLoopback && !isAllowlistedDevelopmentHost)
+            || !string.Equals(builder.Database, ApprovedDatabase, StringComparison.Ordinal)
+        )
         {
             throw new InvalidOperationException(
-                "Venue acceptance requires the exact approved scratch database on loopback or an explicitly allowlisted development host.");
+                "Venue acceptance requires the exact approved scratch database on loopback or an explicitly allowlisted development host."
+            );
         }
 
         return connectionString;
@@ -2074,14 +3020,23 @@ public sealed class VenuePostgreSqlFactAttribute : FactAttribute
 {
     public VenuePostgreSqlFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(VenuePostgreSqlAcceptanceTests.ConnectionVariable)))
-            Skip = $"Set {VenuePostgreSqlAcceptanceTests.ConnectionVariable} to run against the approved disposable PostgreSQL database.";
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable(
+                    VenuePostgreSqlAcceptanceTests.ConnectionVariable
+                )
+            )
+        )
+            Skip =
+                $"Set {VenuePostgreSqlAcceptanceTests.ConnectionVariable} to run against the approved disposable PostgreSQL database.";
     }
 }
 
 public sealed class VenueSqlServerAcceptanceTests
 {
-    private static readonly JsonSerializerOptions OutboxJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions OutboxJsonOptions = new(
+        JsonSerializerDefaults.Web
+    );
     public const string ConnectionVariable = "SCRIPE_VENUE_SQLSERVER_TEST";
     private const string ApprovedDatabase = "SCRIPE_SHARED_SF_VENUE_SQLSERVER_TEST";
 
@@ -2100,13 +3055,15 @@ public sealed class VenueSqlServerAcceptanceTests
         {
             await using (var seed = CreateContext(connectionString, tenantId, actorId))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = "Synthetic schema transfer preservation resource",
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = "Synthetic schema transfer preservation resource",
+                    }
+                );
                 await seed.SaveChangesAsync();
             }
 
@@ -2117,14 +3074,20 @@ public sealed class VenueSqlServerAcceptanceTests
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.True(await verification.SchedulableResources.AsNoTracking()
-                .AnyAsync(resource => resource.TenantId == tenantId && resource.Id == resourceId));
+            Assert.True(
+                await verification
+                    .SchedulableResources.AsNoTracking()
+                    .AnyAsync(resource =>
+                        resource.TenantId == tenantId && resource.Id == resourceId
+                    )
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
             await cleanup.Database.MigrateAsync();
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(resource => resource.TenantId == tenantId && resource.Id == resourceId)
                 .ExecuteDeleteAsync();
         }
@@ -2138,11 +3101,16 @@ public sealed class VenueSqlServerAcceptanceTests
         var actorId = Guid.NewGuid();
         var resourceId = Guid.NewGuid();
         var reservationIds = new[] { Guid.NewGuid(), Guid.NewGuid() };
-        var idempotencyKeys = new[] { $"ss-first-hold-{Guid.NewGuid():N}", $"ss-first-hold-{Guid.NewGuid():N}" };
+        var idempotencyKeys = new[]
+        {
+            $"ss-first-hold-{Guid.NewGuid():N}",
+            $"ss-first-hold-{Guid.NewGuid():N}",
+        };
         const string operationName = "ResourceSchedulingBooking.CreateHold";
         var interval = new TimeInterval(
             new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
-            new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc));
+            new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc)
+        );
 
         await using (var migrationContext = CreateContext(connectionString, tenantId, actorId))
             await migrationContext.Database.MigrateAsync();
@@ -2151,50 +3119,75 @@ public sealed class VenueSqlServerAcceptanceTests
         {
             await using (var seed = CreateContext(connectionString, tenantId, actorId))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = "Synthetic SQL Server concurrent first-use hold resource",
-                    Capacity = new CapacityPolicy { MaxConcurrentUsage = 1 },
-                    PublicationStatus = PublicationStatus.Published,
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = "Synthetic SQL Server concurrent first-use hold resource",
+                        Capacity = new CapacityPolicy { MaxConcurrentUsage = 1 },
+                        PublicationStatus = PublicationStatus.Published,
+                    }
+                );
 
                 foreach (var reservationId in reservationIds)
-                    seed.Reservations.Add(new Reservation
-                    {
-                        Id = reservationId,
-                        TenantId = tenantId,
-                        ReservationNumber = $"R{Guid.NewGuid():N}"[..20],
-                        ResourceId = resourceId,
-                        RequestedStartUtc = interval.StartUtc,
-                        RequestedEndUtc = interval.EndUtc,
-                        Quantity = 1,
-                        CustomerPartyId = Guid.NewGuid(),
-                        BookerPartyId = Guid.NewGuid(),
-                        PayerPartyId = Guid.NewGuid(),
-                    });
+                    seed.Reservations.Add(
+                        new Reservation
+                        {
+                            Id = reservationId,
+                            TenantId = tenantId,
+                            ReservationNumber = $"R{Guid.NewGuid():N}"[..20],
+                            ResourceId = resourceId,
+                            RequestedStartUtc = interval.StartUtc,
+                            RequestedEndUtc = interval.EndUtc,
+                            Quantity = 1,
+                            CustomerPartyId = Guid.NewGuid(),
+                            BookerPartyId = Guid.NewGuid(),
+                            PayerPartyId = Guid.NewGuid(),
+                        }
+                    );
 
                 await seed.SaveChangesAsync();
             }
 
             var barrier = new SqlServerTwoSaveBarrierInterceptor();
-            await using var firstContext = CreateContext(connectionString, tenantId, actorId, barrier);
-            await using var secondContext = CreateContext(connectionString, tenantId, actorId, barrier);
+            await using var firstContext = CreateContext(
+                connectionString,
+                tenantId,
+                actorId,
+                barrier
+            );
+            await using var secondContext = CreateContext(
+                connectionString,
+                tenantId,
+                actorId,
+                barrier
+            );
             var quota = Substitute.For<IQuotaCounterService>();
-            quota.TryReserveSlotAsync(tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>())
+            quota
+                .TryReserveSlotAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(true);
             var features = Substitute.For<IFeatureChecker>();
-            features.GetLimitAsync(tenantId, "Venue.MaxActiveHolds", Arg.Any<CancellationToken>()).Returns(-1);
+            features
+                .GetLimitAsync(tenantId, "Venue.MaxActiveHolds", Arg.Any<CancellationToken>())
+                .Returns(-1);
             var availability = Substitute.For<IAvailabilityProjectionResolver>();
-            availability.ResolveAsync(resourceId, interval, Arg.Any<CancellationToken>())
+            availability
+                .ResolveAsync(resourceId, interval, Arg.Any<CancellationToken>())
                 .Returns(Result.Success(new AvailabilityProjection(resourceId, [interval])));
             var localizer = Substitute.For<ILocalizer>();
             localizer[Arg.Any<string>()].Returns(call => call.Arg<string>());
             localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
 
-            CreateHoldCommandHandler CreateHandler(SqlServerVenueDbContext context, Guid reservationId)
+            CreateHoldCommandHandler CreateHandler(
+                SqlServerVenueDbContext context,
+                Guid reservationId
+            )
             {
                 var currentUser = Substitute.For<ICurrentUser>();
                 currentUser.TenantId.Returns(tenantId);
@@ -2211,7 +3204,8 @@ public sealed class VenueSqlServerAcceptanceTests
                 var allocator = new CapacityBucketAllocator(
                     reservations,
                     new ResourceCapacityBucketRepository(context),
-                    localizer);
+                    localizer
+                );
 
                 return new CreateHoldCommandHandler(
                     reservations,
@@ -2230,15 +3224,29 @@ public sealed class VenueSqlServerAcceptanceTests
                     currentUser,
                     NullLogger<CreateHoldCommandHandler>.Instance,
                     VenueOperationalScopeGuardTestDouble.Allow(),
-                    features);
+                    features
+                );
             }
 
-            async Task<(int Index, Result<CreateHoldResult>? Result, Exception? Exception)> RunFirstAttemptAsync(int index)
+            async Task<(
+                int Index,
+                Result<CreateHoldResult>? Result,
+                Exception? Exception
+            )> RunFirstAttemptAsync(int index)
             {
                 try
                 {
-                    var result = await CreateHandler(index == 0 ? firstContext : secondContext, reservationIds[index])
-                        .Handle(new CreateHoldCommand(reservationIds[index].ToString("D"), idempotencyKeys[index]), CancellationToken.None);
+                    var result = await CreateHandler(
+                            index == 0 ? firstContext : secondContext,
+                            reservationIds[index]
+                        )
+                        .Handle(
+                            new CreateHoldCommand(
+                                reservationIds[index].ToString("D"),
+                                idempotencyKeys[index]
+                            ),
+                            CancellationToken.None
+                        );
                     return (index, result, null);
                 }
                 catch (Exception exception)
@@ -2256,14 +3264,20 @@ public sealed class VenueSqlServerAcceptanceTests
                 // SQL Server may choose one same-key bucket insert transaction as a deadlock
                 // victim while the other commits. The public operation is safe to retry with the
                 // original business-intent key after its transaction is rolled back.
-                var sqlException = Assert.IsType<SqlException>(attempt.Exception!.GetBaseException());
+                var sqlException = Assert.IsType<SqlException>(
+                    attempt.Exception!.GetBaseException()
+                );
                 Assert.Equal(1205, sqlException.Number);
 
                 await using var retryContext = CreateContext(connectionString, tenantId, actorId);
                 var retryResult = await CreateHandler(retryContext, reservationIds[attempt.Index])
-                    .Handle(new CreateHoldCommand(
-                        reservationIds[attempt.Index].ToString("D"),
-                        idempotencyKeys[attempt.Index]), CancellationToken.None);
+                    .Handle(
+                        new CreateHoldCommand(
+                            reservationIds[attempt.Index].ToString("D"),
+                            idempotencyKeys[attempt.Index]
+                        ),
+                        CancellationToken.None
+                    );
                 results[attempt.Index] = (attempt.Index, retryResult, null);
                 retriedCount++;
             }
@@ -2276,50 +3290,123 @@ public sealed class VenueSqlServerAcceptanceTests
             Assert.Equal(ErrorCodes.OperationConflict, rejected.Error.Code);
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.Single(await verification.BookingHolds.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.Status == BookingHoldStatus.Active).ToListAsync());
-            Assert.Single(await verification.Reservations.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.Status == ReservationStatus.Held).ToListAsync());
-            Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId) && row.TransitionCode == "T04")
-                .ToListAsync());
-            Assert.Equal(2, await verification.CapacityLedgerEntries.AsNoTracking()
-                .CountAsync(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId) &&
-                                   row.Reason == CapacityLedgerEntryReason.HoldCreated));
-            var buckets = await verification.ResourceCapacityBuckets.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId).ToListAsync();
+            Assert.Single(
+                await verification
+                    .BookingHolds.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId && row.Status == BookingHoldStatus.Active
+                    )
+                    .ToListAsync()
+            );
+            Assert.Single(
+                await verification
+                    .Reservations.AsNoTracking()
+                    .Where(row => row.TenantId == tenantId && row.Status == ReservationStatus.Held)
+                    .ToListAsync()
+            );
+            Assert.Single(
+                await verification
+                    .BookingStatusHistories.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && reservationIds.Contains(row.ReservationId)
+                        && row.TransitionCode == "T04"
+                    )
+                    .ToListAsync()
+            );
+            Assert.Equal(
+                2,
+                await verification
+                    .CapacityLedgerEntries.AsNoTracking()
+                    .CountAsync(row =>
+                        row.TenantId == tenantId
+                        && reservationIds.Contains(row.ReservationId)
+                        && row.Reason == CapacityLedgerEntryReason.HoldCreated
+                    )
+            );
+            var buckets = await verification
+                .ResourceCapacityBuckets.AsNoTracking()
+                .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
+                .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(buckets, bucket =>
-            {
-                Assert.Equal(1, bucket.ConsumedQuantity);
-                Assert.Equal(1, bucket.Version);
-            });
-            Assert.Equal(2, await verification.BookingIdempotencyRecords.AsNoTracking()
-                .CountAsync(row => row.TenantId == tenantId && row.OperationName == operationName && idempotencyKeys.Contains(row.Key)));
-            await quota.Received(attempts.Length + retriedCount)
-                .TryReserveSlotAsync(tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>());
-            await quota.Received(attempts.Count(attempt => attempt.Result?.IsFailure == true) +
-                                 attempts.Count(attempt => attempt.Exception is not null) + retriedCount)
-                .ReleaseReservationAsync(tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>());
+            Assert.All(
+                buckets,
+                bucket =>
+                {
+                    Assert.Equal(1, bucket.ConsumedQuantity);
+                    Assert.Equal(1, bucket.Version);
+                }
+            );
+            Assert.Equal(
+                2,
+                await verification
+                    .BookingIdempotencyRecords.AsNoTracking()
+                    .CountAsync(row =>
+                        row.TenantId == tenantId
+                        && row.OperationName == operationName
+                        && idempotencyKeys.Contains(row.Key)
+                    )
+            );
+            await quota
+                .Received(attempts.Length + retriedCount)
+                .TryReserveSlotAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    Arg.Any<CancellationToken>()
+                );
+            await quota
+                .Received(
+                    attempts.Count(attempt => attempt.Result?.IsFailure == true)
+                        + attempts.Count(attempt => attempt.Exception is not null)
+                        + retriedCount
+                )
+                .ReleaseReservationAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    Arg.Any<CancellationToken>()
+                );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.CapacityLedgerEntries.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId)).ExecuteDeleteAsync();
-            await cleanup.BookingHolds.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId)).ExecuteDeleteAsync();
-            await cleanup.BookingIdempotencyRecords.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && idempotencyKeys.Contains(row.Key))
+            await cleanup
+                .CapacityLedgerEntries.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId && reservationIds.Contains(row.ReservationId)
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.BookingStatusHistories.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId)).ExecuteDeleteAsync();
-            await cleanup.ResourceCapacityBuckets.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId).ExecuteDeleteAsync();
-            await cleanup.Reservations.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.Id)).ExecuteDeleteAsync();
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.Id == resourceId).ExecuteDeleteAsync();
+            await cleanup
+                .BookingHolds.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId && reservationIds.Contains(row.ReservationId)
+                )
+                .ExecuteDeleteAsync();
+            await cleanup
+                .BookingIdempotencyRecords.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.OperationName == operationName
+                    && idempotencyKeys.Contains(row.Key)
+                )
+                .ExecuteDeleteAsync();
+            await cleanup
+                .BookingStatusHistories.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId && reservationIds.Contains(row.ReservationId)
+                )
+                .ExecuteDeleteAsync();
+            await cleanup
+                .ResourceCapacityBuckets.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
+                .ExecuteDeleteAsync();
+            await cleanup
+                .Reservations.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.Id))
+                .ExecuteDeleteAsync();
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
+                .Where(row => row.TenantId == tenantId && row.Id == resourceId)
+                .ExecuteDeleteAsync();
         }
     }
 
@@ -2338,23 +3425,31 @@ public sealed class VenueSqlServerAcceptanceTests
 
         await using (var seed = CreateContext(connectionString, tenantId, actorId))
         {
-            seed.OutboxMessages.Add(new OutboxMessage
-            {
-                Id = messageId,
-                Type = typeof(SqlServerOutboxRedactionEvent).AssemblyQualifiedName!,
-                Content = JsonSerializer.Serialize(@event, OutboxJsonOptions),
-                OccurredOn = DateTime.UtcNow,
-            });
+            seed.OutboxMessages.Add(
+                new OutboxMessage
+                {
+                    Id = messageId,
+                    Type = typeof(SqlServerOutboxRedactionEvent).AssemblyQualifiedName!,
+                    Content = JsonSerializer.Serialize(@event, OutboxJsonOptions),
+                    OccurredOn = DateTime.UtcNow,
+                }
+            );
             await seed.SaveChangesAsync();
         }
 
         var logger = new SqlServerOutboxFailureLogger();
         var services = new ServiceCollection();
-        services.AddSingleton<IDistributedLock>(new Core.Infrastructure.Locking.InMemoryDistributedLock(
-            NullLogger<Core.Infrastructure.Locking.InMemoryDistributedLock>.Instance));
-        services.AddScoped<SqlServerVenueDbContext>(
-            _ => CreateContext(connectionString, tenantId, actorId));
-        services.AddScoped<IDomainEventPublisher>(_ => new SqlServerFailingDomainEventPublisher(sensitiveSentinel));
+        services.AddSingleton<IDistributedLock>(
+            new Core.Infrastructure.Locking.InMemoryDistributedLock(
+                NullLogger<Core.Infrastructure.Locking.InMemoryDistributedLock>.Instance
+            )
+        );
+        services.AddScoped<SqlServerVenueDbContext>(_ =>
+            CreateContext(connectionString, tenantId, actorId)
+        );
+        services.AddScoped<IDomainEventPublisher>(_ => new SqlServerFailingDomainEventPublisher(
+            sensitiveSentinel
+        ));
         services.AddSingleton<Microsoft.Extensions.Logging.ILogger<OutboxProcessorJob>>(logger);
 
         try
@@ -2363,20 +3458,27 @@ public sealed class VenueSqlServerAcceptanceTests
             {
                 var processor = new OutboxProcessorJob(
                     provider.GetRequiredService<IServiceScopeFactory>(),
-                    new OutboxContextRegistry([new OutboxContextRegistration(typeof(SqlServerVenueDbContext))]),
+                    new OutboxContextRegistry([
+                        new OutboxContextRegistration(typeof(SqlServerVenueDbContext)),
+                    ]),
                     provider.GetRequiredService<IDistributedLock>(),
-                    logger);
+                    logger
+                );
                 await processor.ExecuteAsync();
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            var message = await verification.OutboxMessages.AsNoTracking().SingleAsync(row => row.Id == messageId);
+            var message = await verification
+                .OutboxMessages.AsNoTracking()
+                .SingleAsync(row => row.Id == messageId);
             Assert.Null(message.ProcessedOn);
             Assert.Equal(1, message.RetryCount);
             Assert.Equal("TimeoutException", message.Error);
             Assert.DoesNotContain(sensitiveSentinel, message.Error, StringComparison.Ordinal);
-            Assert.DoesNotContain(logger.Entries,
-                entry => entry.Contains(sensitiveSentinel, StringComparison.Ordinal));
+            Assert.DoesNotContain(
+                logger.Entries,
+                entry => entry.Contains(sensitiveSentinel, StringComparison.Ordinal)
+            );
             Assert.All(logger.Exceptions, exception => Assert.Null(exception));
         }
         finally
@@ -2411,24 +3513,40 @@ public sealed class VenueSqlServerAcceptanceTests
 
         var quotaCounter = Substitute.For<IQuotaCounterService>();
         var priceSnapshots = Substitute.For<IPriceSnapshotCaptureService>();
-        priceSnapshots.CapturePendingAsync(Arg.Any<PriceSnapshotCaptureRequest>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PriceSnapshotCaptureResult(snapshotId, WasIdempotentReplay: false)));
-        priceSnapshots.MarkBoundAsync(
-                tenantId, snapshotId, reservationId, actorId, Arg.Any<CancellationToken>())
+        priceSnapshots
+            .CapturePendingAsync(
+                Arg.Any<PriceSnapshotCaptureRequest>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new PriceSnapshotCaptureResult(snapshotId, WasIdempotentReplay: false)
+                )
+            );
+        priceSnapshots
+            .MarkBoundAsync(
+                tenantId,
+                snapshotId,
+                reservationId,
+                actorId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success());
 
         try
         {
             await using (var seed = CreateContext(connectionString, tenantId, actorId))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = "Synthetic SQL Server confirmation resource",
-                    PublicationStatus = PublicationStatus.Published,
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = "Synthetic SQL Server confirmation resource",
+                        PublicationStatus = PublicationStatus.Published,
+                    }
+                );
                 var reservation = new Reservation
                 {
                     Id = reservationId,
@@ -2444,98 +3562,203 @@ public sealed class VenueSqlServerAcceptanceTests
                 };
                 reservation.TransitionTo(ReservationStatus.Held);
                 seed.Reservations.Add(reservation);
-                seed.BookingHolds.Add(new BookingHold
-                {
-                    Id = holdId,
-                    TenantId = tenantId,
-                    ReservationId = reservationId,
-                    IdempotencyKey = $"sqlserver-hold-{Guid.NewGuid():N}",
-                    Status = BookingHoldStatus.Active,
-                    ExpiresAtUtc = nowUtc.AddMinutes(25),
-                });
+                seed.BookingHolds.Add(
+                    new BookingHold
+                    {
+                        Id = holdId,
+                        TenantId = tenantId,
+                        ReservationId = reservationId,
+                        IdempotencyKey = $"sqlserver-hold-{Guid.NewGuid():N}",
+                        Status = BookingHoldStatus.Active,
+                        ExpiresAtUtc = nowUtc.AddMinutes(25),
+                    }
+                );
                 await seed.SaveChangesAsync();
             }
 
             var command = new ConfirmReservationCommand(reservationToken, key, quoteToken);
             // Exercise independent request scopes concurrently so the provider-level hold CAS and
             // committed receipt recovery are tested under contention, not only sequential replay.
-            var holdConversionBarrier = new VenuePostgreSqlAcceptanceTests.HoldConversionCommandBarrier();
-            await using (var concurrentContextA = CreateContext(connectionString, tenantId, actorId, holdConversionBarrier))
-            await using (var concurrentContextB = CreateContext(connectionString, tenantId, actorId, holdConversionBarrier))
+            var holdConversionBarrier =
+                new VenuePostgreSqlAcceptanceTests.HoldConversionCommandBarrier();
+            await using (
+                var concurrentContextA = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    holdConversionBarrier
+                )
+            )
+            await using (
+                var concurrentContextB = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    holdConversionBarrier
+                )
+            )
             {
                 var concurrentResults = await Task.WhenAll(
-                    VenuePostgreSqlAcceptanceTests.CreateConfirmReservationHandler(
-                            concurrentContextA, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                    VenuePostgreSqlAcceptanceTests
+                        .CreateConfirmReservationHandler(
+                            concurrentContextA,
+                            tenantId,
+                            actorId,
+                            reservationId,
+                            nowUtc,
+                            quotaCounter,
+                            priceSnapshots
+                        )
                         .Handle(command, CancellationToken.None),
-                    VenuePostgreSqlAcceptanceTests.CreateConfirmReservationHandler(
-                            concurrentContextB, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
-                        .Handle(command, CancellationToken.None));
+                    VenuePostgreSqlAcceptanceTests
+                        .CreateConfirmReservationHandler(
+                            concurrentContextB,
+                            tenantId,
+                            actorId,
+                            reservationId,
+                            nowUtc,
+                            quotaCounter,
+                            priceSnapshots
+                        )
+                        .Handle(command, CancellationToken.None)
+                );
 
                 Assert.Equal(2, holdConversionBarrier.ArrivalCount);
-                Assert.All(concurrentResults, result =>
-                {
-                    Assert.True(result.IsSuccess);
-                    Assert.Equal(reservationToken, result.Value.ReservationId);
-                    Assert.Equal(holdId.ToString("D"), result.Value.BookingHoldId);
-                });
+                Assert.All(
+                    concurrentResults,
+                    result =>
+                    {
+                        Assert.True(result.IsSuccess);
+                        Assert.Equal(reservationToken, result.Value.ReservationId);
+                        Assert.Equal(holdId.ToString("D"), result.Value.BookingHoldId);
+                    }
+                );
             }
 
             await using (var replayContext = CreateContext(connectionString, tenantId, actorId))
             {
-                var replayResult = await VenuePostgreSqlAcceptanceTests.CreateConfirmReservationHandler(
-                        replayContext, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                var replayResult = await VenuePostgreSqlAcceptanceTests
+                    .CreateConfirmReservationHandler(
+                        replayContext,
+                        tenantId,
+                        actorId,
+                        reservationId,
+                        nowUtc,
+                        quotaCounter,
+                        priceSnapshots
+                    )
                     .Handle(command, CancellationToken.None);
                 Assert.True(replayResult.IsSuccess);
 
                 var changedPayload = command with { PriceQuoteId = changedQuoteToken };
-                var conflict = await VenuePostgreSqlAcceptanceTests.CreateConfirmReservationHandler(
-                        replayContext, tenantId, actorId, reservationId, nowUtc, quotaCounter, priceSnapshots)
+                var conflict = await VenuePostgreSqlAcceptanceTests
+                    .CreateConfirmReservationHandler(
+                        replayContext,
+                        tenantId,
+                        actorId,
+                        reservationId,
+                        nowUtc,
+                        quotaCounter,
+                        priceSnapshots
+                    )
                     .Handle(changedPayload, CancellationToken.None);
                 Assert.False(conflict.IsSuccess);
                 Assert.Equal(ErrorCodes.OperationConflict, conflict.Error.Code);
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            var persistedReservation = await verification.Reservations.AsNoTracking()
+            var persistedReservation = await verification
+                .Reservations.AsNoTracking()
                 .SingleAsync(row => row.TenantId == tenantId && row.Id == reservationId);
             Assert.Equal(ReservationStatus.Confirmed, persistedReservation.Status);
             Assert.Equal(snapshotId, persistedReservation.PriceSnapshotId);
-            var persistedHold = await verification.BookingHolds.AsNoTracking()
+            var persistedHold = await verification
+                .BookingHolds.AsNoTracking()
                 .SingleAsync(row => row.TenantId == tenantId && row.Id == holdId);
             Assert.Equal(BookingHoldStatus.Converted, persistedHold.Status);
-            Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == key)
-                .ToListAsync());
-            Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId && row.TransitionCode == "T06")
-                .ToListAsync());
-            var conversionLedger = await verification.CapacityLedgerEntries.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId &&
-                              row.Reason == CapacityLedgerEntryReason.HoldConverted)
+            Assert.Single(
+                await verification
+                    .BookingIdempotencyRecords.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && row.OperationName == operationName
+                        && row.Key == key
+                    )
+                    .ToListAsync()
+            );
+            Assert.Single(
+                await verification
+                    .BookingStatusHistories.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && row.ReservationId == reservationId
+                        && row.TransitionCode == "T06"
+                    )
+                    .ToListAsync()
+            );
+            var conversionLedger = await verification
+                .CapacityLedgerEntries.AsNoTracking()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.ReservationId == reservationId
+                    && row.Reason == CapacityLedgerEntryReason.HoldConverted
+                )
                 .ToListAsync();
             Assert.Equal(0, Assert.Single(conversionLedger).DeltaQuantity);
-            var handoffMessages = await verification.OutboxMessages.AsNoTracking()
-                .Where(row => row.Type == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName)
+            var handoffMessages = await verification
+                .OutboxMessages.AsNoTracking()
+                .Where(row =>
+                    row.Type
+                    == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
-            Assert.Single(handoffMessages, row => row.Content.Contains(reservationId.ToString("D")));
-            await quotaCounter.Received(1).ConfirmReservationAsync(
-                tenantId, QuotaResourceTypes.Reservation, Arg.Any<CancellationToken>());
-            await priceSnapshots.Received(1).CapturePendingAsync(
-                Arg.Is<PriceSnapshotCaptureRequest>(request => request.ReservationId == reservationId &&
-                                                                request.PriceQuoteId == quoteId),
-                Arg.Any<CancellationToken>());
-            await priceSnapshots.Received(1).MarkBoundAsync(
-                tenantId, snapshotId, reservationId, actorId, Arg.Any<CancellationToken>());
+            Assert.Single(
+                handoffMessages,
+                row => row.Content.Contains(reservationId.ToString("D"))
+            );
+            await quotaCounter
+                .Received(1)
+                .ConfirmReservationAsync(
+                    tenantId,
+                    QuotaResourceTypes.Reservation,
+                    Arg.Any<CancellationToken>()
+                );
+            await priceSnapshots
+                .Received(1)
+                .CapturePendingAsync(
+                    Arg.Is<PriceSnapshotCaptureRequest>(request =>
+                        request.ReservationId == reservationId && request.PriceQuoteId == quoteId
+                    ),
+                    Arg.Any<CancellationToken>()
+                );
+            await priceSnapshots
+                .Received(1)
+                .MarkBoundAsync(
+                    tenantId,
+                    snapshotId,
+                    reservationId,
+                    actorId,
+                    Arg.Any<CancellationToken>()
+                );
 
             await VenuePostgreSqlAcceptanceTests.ExerciseConcurrentConfirmPayloadConflictAsync(
                 (cs, tenant, actor, interceptors) => CreateContext(cs, tenant, actor, interceptors),
-                connectionString, tenantId, actorId, nowUtc, "sqlserver");
+                connectionString,
+                tenantId,
+                actorId,
+                nowUtc,
+                "sqlserver"
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            var handoffMessages = await cleanup.OutboxMessages.AsNoTracking()
-                .Where(row => row.Type == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName)
+            var handoffMessages = await cleanup
+                .OutboxMessages.AsNoTracking()
+                .Where(row =>
+                    row.Type
+                    == typeof(ReservationCommercialSnapshotBoundEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
             var handoffIds = handoffMessages
                 .Where(row => row.Content.Contains(reservationId.ToString("D")))
@@ -2543,25 +3766,35 @@ public sealed class VenueSqlServerAcceptanceTests
                 .ToArray();
             if (handoffIds.Length > 0)
             {
-                await cleanup.OutboxMessages.Where(row => handoffIds.Contains(row.Id)).ExecuteDeleteAsync();
+                await cleanup
+                    .OutboxMessages.Where(row => handoffIds.Contains(row.Id))
+                    .ExecuteDeleteAsync();
             }
 
-            await cleanup.BookingIdempotencyRecords.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == key)
+            await cleanup
+                .BookingIdempotencyRecords.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId && row.OperationName == operationName && row.Key == key
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.CapacityLedgerEntries.IgnoreQueryFilters()
+            await cleanup
+                .CapacityLedgerEntries.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.BookingStatusHistories.IgnoreQueryFilters()
+            await cleanup
+                .BookingStatusHistories.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.BookingHolds.IgnoreQueryFilters()
+            await cleanup
+                .BookingHolds.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == holdId)
                 .ExecuteDeleteAsync();
-            await cleanup.Reservations.IgnoreQueryFilters()
+            await cleanup
+                .Reservations.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resourceId)
                 .ExecuteDeleteAsync();
         }
@@ -2574,7 +3807,11 @@ public sealed class VenueSqlServerAcceptanceTests
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         return VenuePostgreSqlAcceptanceTests.ExerciseConfirmedCancellationAcceptanceAsync(
-            () => CreateContext(connectionString, tenantId, actorId), tenantId, actorId, "sqlserver");
+            () => CreateContext(connectionString, tenantId, actorId),
+            tenantId,
+            actorId,
+            "sqlserver"
+        );
     }
 
     [VenueSqlServerFact]
@@ -2584,8 +3821,12 @@ public sealed class VenueSqlServerAcceptanceTests
         var tenantId = Guid.NewGuid();
         var actorId = Guid.NewGuid();
         return VenuePostgreSqlAcceptanceTests.ExerciseConfirmedCancellationAcceptanceAsync(
-            () => CreateContext(connectionString, tenantId, actorId), tenantId, actorId, "sqlserver-held",
-            withActiveHold: true);
+            () => CreateContext(connectionString, tenantId, actorId),
+            tenantId,
+            actorId,
+            "sqlserver-held",
+            withActiveHold: true
+        );
     }
 
     [VenueSqlServerFact]
@@ -2607,14 +3848,16 @@ public sealed class VenueSqlServerAcceptanceTests
         {
             await using (var seed = CreateContext(connectionString, tenantId, actorId))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = "Synthetic SQL Server no-show resource",
-                    PublicationStatus = PublicationStatus.Published,
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = "Synthetic SQL Server no-show resource",
+                        PublicationStatus = PublicationStatus.Published,
+                    }
+                );
                 var reservation = new Reservation
                 {
                     Id = reservationId,
@@ -2634,26 +3877,30 @@ public sealed class VenueSqlServerAcceptanceTests
 
                 foreach (var bucketStartUtc in new[] { slotStart, slotStart.AddMinutes(30) })
                 {
-                    seed.ResourceCapacityBuckets.Add(new ResourceCapacityBucket
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        ResourceId = resourceId,
-                        BucketStartUtc = bucketStartUtc,
-                        ConsumedQuantity = 1,
-                        Version = 0,
-                        UpdatedAtUtc = slotStart,
-                    });
-                    seed.CapacityLedgerEntries.Add(new CapacityLedgerEntry
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId,
-                        ResourceId = resourceId,
-                        ReservationId = reservationId,
-                        BucketStartUtc = bucketStartUtc,
-                        DeltaQuantity = 1,
-                        Reason = CapacityLedgerEntryReason.HoldCreated,
-                    });
+                    seed.ResourceCapacityBuckets.Add(
+                        new ResourceCapacityBucket
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            ResourceId = resourceId,
+                            BucketStartUtc = bucketStartUtc,
+                            ConsumedQuantity = 1,
+                            Version = 0,
+                            UpdatedAtUtc = slotStart,
+                        }
+                    );
+                    seed.CapacityLedgerEntries.Add(
+                        new CapacityLedgerEntry
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId,
+                            ResourceId = resourceId,
+                            ReservationId = reservationId,
+                            BucketStartUtc = bucketStartUtc,
+                            DeltaQuantity = 1,
+                            Reason = CapacityLedgerEntryReason.HoldCreated,
+                        }
+                    );
                 }
 
                 await seed.SaveChangesAsync();
@@ -2666,35 +3913,60 @@ public sealed class VenueSqlServerAcceptanceTests
                 reservationId,
                 idempotencyKey,
                 "Customer did not arrive",
-                "Facility closure");
+                "Facility closure"
+            );
             var conflictResult = Assert.Single(race, result => result.IsFailure);
             Assert.Single(race, result => result.IsSuccess);
             Assert.Equal(ErrorCodes.OperationConflict, conflictResult.Error.Code);
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            var reservationAfter = await verification.Reservations.AsNoTracking()
+            var reservationAfter = await verification
+                .Reservations.AsNoTracking()
                 .SingleAsync(row => row.TenantId == tenantId && row.Id == reservationId);
             Assert.Equal(ReservationStatus.NoShow, reservationAfter.Status);
-            var history = await verification.BookingStatusHistories.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId && row.TransitionCode == "T12")
+            var history = await verification
+                .BookingStatusHistories.AsNoTracking()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.ReservationId == reservationId
+                    && row.TransitionCode == "T12"
+                )
                 .ToListAsync();
             var historyRow = Assert.Single(history);
-            Assert.Contains(historyRow.Reason, new[] { "Customer did not arrive", "Facility closure" });
-            Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == idempotencyKey)
-                .ToListAsync());
-            var buckets = await verification.ResourceCapacityBuckets.AsNoTracking()
+            Assert.Contains(
+                historyRow.Reason,
+                new[] { "Customer did not arrive", "Facility closure" }
+            );
+            Assert.Single(
+                await verification
+                    .BookingIdempotencyRecords.AsNoTracking()
+                    .Where(row =>
+                        row.TenantId == tenantId
+                        && row.OperationName == operationName
+                        && row.Key == idempotencyKey
+                    )
+                    .ToListAsync()
+            );
+            var buckets = await verification
+                .ResourceCapacityBuckets.AsNoTracking()
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ToListAsync();
             Assert.Equal(2, buckets.Count);
-            Assert.All(buckets, bucket =>
-            {
-                Assert.Equal(0, bucket.ConsumedQuantity);
-                Assert.Equal(1, bucket.Version);
-            });
-            var releaseEntries = await verification.CapacityLedgerEntries.AsNoTracking()
-                .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId &&
-                              row.Reason == CapacityLedgerEntryReason.ReservationMarkedNoShow)
+            Assert.All(
+                buckets,
+                bucket =>
+                {
+                    Assert.Equal(0, bucket.ConsumedQuantity);
+                    Assert.Equal(1, bucket.Version);
+                }
+            );
+            var releaseEntries = await verification
+                .CapacityLedgerEntries.AsNoTracking()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.ReservationId == reservationId
+                    && row.Reason == CapacityLedgerEntryReason.ReservationMarkedNoShow
+                )
                 .ToListAsync();
             Assert.Equal(2, releaseEntries.Count);
             Assert.All(releaseEntries, entry => Assert.Equal(-1, entry.DeltaQuantity));
@@ -2702,16 +3974,35 @@ public sealed class VenueSqlServerAcceptanceTests
             await using (var replayContext = CreateContext(connectionString, tenantId, actorId))
             {
                 var handler = VenuePostgreSqlAcceptanceTests.CreateMarkNoShowHandler(
-                    replayContext, tenantId, actorId, reservationId);
-                Assert.True((await handler.Handle(
-                    new MarkReservationNoShowCommand("venue-postgresql-acceptance-reservation", idempotencyKey,
-                        $"  {historyRow.Reason}  "), CancellationToken.None)).IsSuccess);
-                var losingPayload = historyRow.Reason == "Customer did not arrive"
-                    ? "Facility closure"
-                    : "Customer did not arrive";
+                    replayContext,
+                    tenantId,
+                    actorId,
+                    reservationId
+                );
+                Assert.True(
+                    (
+                        await handler.Handle(
+                            new MarkReservationNoShowCommand(
+                                "venue-postgresql-acceptance-reservation",
+                                idempotencyKey,
+                                $"  {historyRow.Reason}  "
+                            ),
+                            CancellationToken.None
+                        )
+                    ).IsSuccess
+                );
+                var losingPayload =
+                    historyRow.Reason == "Customer did not arrive"
+                        ? "Facility closure"
+                        : "Customer did not arrive";
                 var changedRetry = await handler.Handle(
-                    new MarkReservationNoShowCommand("venue-postgresql-acceptance-reservation", idempotencyKey,
-                        losingPayload), CancellationToken.None);
+                    new MarkReservationNoShowCommand(
+                        "venue-postgresql-acceptance-reservation",
+                        idempotencyKey,
+                        losingPayload
+                    ),
+                    CancellationToken.None
+                );
                 Assert.False(changedRetry.IsSuccess);
                 Assert.Equal(ErrorCodes.OperationConflict, changedRetry.Error.Code);
             }
@@ -2719,22 +4010,32 @@ public sealed class VenueSqlServerAcceptanceTests
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, Guid.NewGuid());
-            await cleanup.BookingIdempotencyRecords.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId && row.OperationName == operationName && row.Key == idempotencyKey)
+            await cleanup
+                .BookingIdempotencyRecords.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && row.OperationName == operationName
+                    && row.Key == idempotencyKey
+                )
                 .ExecuteDeleteAsync();
-            await cleanup.CapacityLedgerEntries.IgnoreQueryFilters()
+            await cleanup
+                .CapacityLedgerEntries.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.BookingStatusHistories.IgnoreQueryFilters()
+            await cleanup
+                .BookingStatusHistories.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ReservationId == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.ResourceCapacityBuckets.IgnoreQueryFilters()
+            await cleanup
+                .ResourceCapacityBuckets.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                 .ExecuteDeleteAsync();
-            await cleanup.Reservations.IgnoreQueryFilters()
+            await cleanup
+                .Reservations.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == reservationId)
                 .ExecuteDeleteAsync();
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resourceId)
                 .ExecuteDeleteAsync();
         }
@@ -2754,26 +4055,48 @@ public sealed class VenueSqlServerAcceptanceTests
         await InitializeOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor
+                )
+            )
             {
                 await using (var transaction = await context.Database.BeginTransactionAsync())
                 {
                     context.SchedulableResources.Add(committedResource);
                     await context.SaveChangesAsync();
-                    Assert.Single(await context.OutboxMessages.AsNoTracking()
-                        .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
-                        .ToListAsync());
+                    Assert.Single(
+                        await context
+                            .OutboxMessages.AsNoTracking()
+                            .Where(message =>
+                                message.Type
+                                == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                            )
+                            .ToListAsync()
+                    );
 
                     committedResource.Name = "Synthetic SQL Server committed audit update";
                     await context.SaveChangesAsync();
-                    Assert.Equal(2, await context.OutboxMessages.AsNoTracking()
-                        .CountAsync(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName));
+                    Assert.Equal(
+                        2,
+                        await context
+                            .OutboxMessages.AsNoTracking()
+                            .CountAsync(message =>
+                                message.Type
+                                == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                            )
+                    );
                     await transaction.CommitAsync();
                 }
 
@@ -2786,34 +4109,66 @@ public sealed class VenueSqlServerAcceptanceTests
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id));
-            Assert.False(await verification.SchedulableResources.IgnoreQueryFilters()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == rolledBackResource.Id));
+            Assert.True(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id)
+            );
+            Assert.False(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == rolledBackResource.Id)
+            );
 
-            var auditMessages = await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+            var auditMessages = await verification
+                .OutboxMessages.AsNoTracking()
+                .Where(message =>
+                    message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
             Assert.Equal(2, auditMessages.Count);
             var auditLogs = auditMessages
-                .Select(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions))
+                .Select(message =>
+                    JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                        message.Content,
+                        OutboxJsonOptions
+                    )
+                )
                 .Where(auditEvent => auditEvent is not null)
                 .Select(auditEvent => auditEvent!.AuditLog)
                 .ToArray();
-            Assert.Contains(auditLogs, audit => audit.EventType == AuditEventTypes.Create &&
-                audit.EntityId == committedResource.Id.ToString());
-            Assert.Contains(auditLogs, audit => audit.EventType == AuditEventTypes.Update &&
-                audit.EntityId == committedResource.Id.ToString() &&
-                audit.NewValues!.Contains("Synthetic SQL Server committed audit update", StringComparison.Ordinal));
+            Assert.Contains(
+                auditLogs,
+                audit =>
+                    audit.EventType == AuditEventTypes.Create
+                    && audit.EntityId == committedResource.Id.ToString()
+            );
+            Assert.Contains(
+                auditLogs,
+                audit =>
+                    audit.EventType == AuditEventTypes.Update
+                    && audit.EntityId == committedResource.Id.ToString()
+                    && audit.NewValues!.Contains(
+                        "Synthetic SQL Server committed audit update",
+                        StringComparison.Ordinal
+                    )
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId &&
-                              (row.Id == committedResource.Id || row.Id == rolledBackResource.Id))
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && (row.Id == committedResource.Id || row.Id == rolledBackResource.Id)
+                )
                 .ExecuteDeleteAsync();
-            await CleanupSqlServerAuditOutboxAsync(cleanup, committedResource.Id, rolledBackResource.Id);
+            await CleanupSqlServerAuditOutboxAsync(
+                cleanup,
+                committedResource.Id,
+                rolledBackResource.Id
+            );
         }
     }
 
@@ -2829,13 +4184,22 @@ public sealed class VenueSqlServerAcceptanceTests
         await InitializeOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor
+                )
+            )
             {
                 using var unitOfWork = new UnitOfWork(context);
                 await unitOfWork.BeginTransactionAsync();
@@ -2851,17 +4215,28 @@ public sealed class VenueSqlServerAcceptanceTests
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.False(await verification.SchedulableResources.IgnoreQueryFilters().AsNoTracking()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id));
-            Assert.Empty(await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                                  message.Content.Contains(resource.Id.ToString()))
-                .ToListAsync());
+            Assert.False(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id)
+            );
+            Assert.Empty(
+                await verification
+                    .OutboxMessages.AsNoTracking()
+                    .Where(message =>
+                        message.Type
+                            == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                        && message.Content.Contains(resource.Id.ToString())
+                    )
+                    .ToListAsync()
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resource.Id)
                 .ExecuteDeleteAsync();
             await CleanupSqlServerAuditOutboxAsync(cleanup, resource.Id);
@@ -2880,13 +4255,22 @@ public sealed class VenueSqlServerAcceptanceTests
         await InitializeOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor
+                )
+            )
             {
                 using var unitOfWork = new UnitOfWork(context);
                 await unitOfWork.BeginTransactionAsync();
@@ -2897,23 +4281,35 @@ public sealed class VenueSqlServerAcceptanceTests
                 using var cancellation = new CancellationTokenSource();
                 cancellation.Cancel();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                    unitOfWork.CommitTransactionAsync(cancellation.Token));
+                    unitOfWork.CommitTransactionAsync(cancellation.Token)
+                );
 
                 Assert.Empty(context.OutboxMessages.Local);
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.False(await verification.SchedulableResources.IgnoreQueryFilters().AsNoTracking()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id));
-            Assert.Empty(await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                                  message.Content.Contains(resource.Id.ToString()))
-                .ToListAsync());
+            Assert.False(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id)
+            );
+            Assert.Empty(
+                await verification
+                    .OutboxMessages.AsNoTracking()
+                    .Where(message =>
+                        message.Type
+                            == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                        && message.Content.Contains(resource.Id.ToString())
+                    )
+                    .ToListAsync()
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resource.Id)
                 .ExecuteDeleteAsync();
             await CleanupSqlServerAuditOutboxAsync(cleanup, resource.Id);
@@ -2932,42 +4328,66 @@ public sealed class VenueSqlServerAcceptanceTests
         await InitializeOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString, tenantId, actorId, auditInterceptor, transactionInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor
+                )
+            )
             {
                 using var unitOfWork = new UnitOfWork(context);
                 using var cancellation = new CancellationTokenSource();
 
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                    unitOfWork.ExecuteInTransactionAsync(async token =>
-                    {
-                        context.SchedulableResources.Add(resource);
-                        await unitOfWork.SaveChangesAsync(token);
-                        Assert.Single(context.OutboxMessages.Local);
-                        cancellation.Cancel();
-                        throw new OperationCanceledException(cancellation.Token);
-                    }, cancellation.Token));
+                    unitOfWork.ExecuteInTransactionAsync(
+                        async token =>
+                        {
+                            context.SchedulableResources.Add(resource);
+                            await unitOfWork.SaveChangesAsync(token);
+                            Assert.Single(context.OutboxMessages.Local);
+                            cancellation.Cancel();
+                            throw new OperationCanceledException(cancellation.Token);
+                        },
+                        cancellation.Token
+                    )
+                );
 
                 Assert.Empty(context.OutboxMessages.Local);
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.False(await verification.SchedulableResources.IgnoreQueryFilters().AsNoTracking()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id));
-            Assert.Empty(await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                                  message.Content.Contains(resource.Id.ToString()))
-                .ToListAsync());
+            Assert.False(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == resource.Id)
+            );
+            Assert.Empty(
+                await verification
+                    .OutboxMessages.AsNoTracking()
+                    .Where(message =>
+                        message.Type
+                            == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                        && message.Content.Contains(resource.Id.ToString())
+                    )
+                    .ToListAsync()
+            );
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == resource.Id)
                 .ExecuteDeleteAsync();
             await CleanupSqlServerAuditOutboxAsync(cleanup, resource.Id);
@@ -2989,20 +4409,25 @@ public sealed class VenueSqlServerAcceptanceTests
         await InitializeOutboxTablesAsync(connectionString, tenantId, actorId);
 
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
         var failRetryOnce = new FailNamedResourceOnceInterceptor(retriedResource.Name);
         var pendingEventId = Guid.Empty;
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString,
-                             tenantId,
-                             actorId,
-                             auditInterceptor,
-                             transactionInterceptor,
-                             failRetryOnce))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    auditInterceptor,
+                    transactionInterceptor,
+                    failRetryOnce
+                )
+            )
             {
                 await using (var transaction = await context.Database.BeginTransactionAsync())
                 {
@@ -3010,9 +4435,17 @@ public sealed class VenueSqlServerAcceptanceTests
                     await context.SaveChangesAsync();
 
                     context.SchedulableResources.Add(retriedResource);
-                    await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
-                    pendingEventId = context.Set<OutboxMessage>().Local
-                        .Single(message => message.Content.Contains(retriedResource.Id.ToString(), StringComparison.Ordinal))
+                    await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                        context.SaveChangesAsync()
+                    );
+                    pendingEventId = context
+                        .Set<OutboxMessage>()
+                        .Local.Single(message =>
+                            message.Content.Contains(
+                                retriedResource.Id.ToString(),
+                                StringComparison.Ordinal
+                            )
+                        )
                         .Id;
 
                     await transaction.CommitAsync();
@@ -3022,31 +4455,58 @@ public sealed class VenueSqlServerAcceptanceTests
             }
 
             await using var verification = CreateContext(connectionString, tenantId, actorId);
-            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id));
-            Assert.True(await verification.SchedulableResources.IgnoreQueryFilters()
-                .AnyAsync(row => row.TenantId == tenantId && row.Id == retriedResource.Id));
-            var messages = await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+            Assert.True(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == committedResource.Id)
+            );
+            Assert.True(
+                await verification
+                    .SchedulableResources.IgnoreQueryFilters()
+                    .AnyAsync(row => row.TenantId == tenantId && row.Id == retriedResource.Id)
+            );
+            var messages = await verification
+                .OutboxMessages.AsNoTracking()
+                .Where(message =>
+                    message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
             Assert.Equal(2, messages.Count);
             var payloads = messages
-                .Select(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, OutboxJsonOptions))
+                .Select(message =>
+                    JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                        message.Content,
+                        OutboxJsonOptions
+                    )
+                )
                 .Where(auditEvent => auditEvent is not null)
                 .Cast<EntityChangeAuditCommittedEvent>()
                 .ToArray();
-            Assert.Single(payloads, auditEvent => auditEvent.AuditLog.EntityId == committedResource.Id.ToString());
-            var retryEvent = Assert.Single(payloads, auditEvent => auditEvent.AuditLog.EntityId == retriedResource.Id.ToString());
+            Assert.Single(
+                payloads,
+                auditEvent => auditEvent.AuditLog.EntityId == committedResource.Id.ToString()
+            );
+            var retryEvent = Assert.Single(
+                payloads,
+                auditEvent => auditEvent.AuditLog.EntityId == retriedResource.Id.ToString()
+            );
             Assert.Equal(pendingEventId, retryEvent.EventId);
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId, actorId);
-            await cleanup.SchedulableResources.IgnoreQueryFilters()
-                .Where(row => row.TenantId == tenantId &&
-                              (row.Id == committedResource.Id || row.Id == retriedResource.Id))
+            await cleanup
+                .SchedulableResources.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == tenantId
+                    && (row.Id == committedResource.Id || row.Id == retriedResource.Id)
+                )
                 .ExecuteDeleteAsync();
-            await CleanupSqlServerAuditOutboxAsync(cleanup, committedResource.Id, retriedResource.Id);
+            await CleanupSqlServerAuditOutboxAsync(
+                cleanup,
+                committedResource.Id,
+                retriedResource.Id
+            );
         }
     }
 
@@ -3067,13 +4527,15 @@ public sealed class VenueSqlServerAcceptanceTests
         {
             await using (var seed = CreateContext(connectionString, tenantId, actorId))
             {
-                seed.SchedulableResources.Add(new SchedulableResource
-                {
-                    Id = resourceId,
-                    TenantId = tenantId,
-                    FacilityResourceProfileId = Guid.NewGuid(),
-                    Name = "Synthetic SQL Server booking-key resource",
-                });
+                seed.SchedulableResources.Add(
+                    new SchedulableResource
+                    {
+                        Id = resourceId,
+                        TenantId = tenantId,
+                        FacilityResourceProfileId = Guid.NewGuid(),
+                        Name = "Synthetic SQL Server booking-key resource",
+                    }
+                );
                 await seed.SaveChangesAsync();
             }
 
@@ -3086,31 +4548,76 @@ public sealed class VenueSqlServerAcceptanceTests
                 new DateTime(2026, 10, 20, 9, 0, 0, DateTimeKind.Utc),
                 new DateTime(2026, 10, 20, 10, 0, 0, DateTimeKind.Utc),
                 1,
-                key);
+                key
+            );
             var results = await Task.WhenAll(
-                ExecuteDraftAsync(connectionString, tenantId, actorId, resourceId, partyId, command, saveBarrier),
-                ExecuteDraftAsync(connectionString, tenantId, actorId, resourceId, partyId, command, saveBarrier));
+                ExecuteDraftAsync(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    resourceId,
+                    partyId,
+                    command,
+                    saveBarrier
+                ),
+                ExecuteDraftAsync(
+                    connectionString,
+                    tenantId,
+                    actorId,
+                    resourceId,
+                    partyId,
+                    command,
+                    saveBarrier
+                )
+            );
 
-            Assert.All(results, result => Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null));
+            Assert.All(
+                results,
+                result =>
+                    Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null)
+            );
             Assert.Equal(results[0].Value, results[1].Value);
 
             await using (var verification = CreateContext(connectionString, tenantId, actorId))
             {
-                var reservations = await verification.Reservations.AsNoTracking()
+                var reservations = await verification
+                    .Reservations.AsNoTracking()
                     .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
                     .ToListAsync();
                 var reservation = Assert.Single(reservations);
-                Assert.Single(await verification.BookingStatusHistories.AsNoTracking()
-                    .Where(row => row.TenantId == tenantId && row.ReservationId == reservation.Id && row.TransitionCode == "T01")
-                    .ToListAsync());
-                Assert.Single(await verification.BookingIdempotencyRecords.AsNoTracking()
-                    .Where(row => row.TenantId == tenantId &&
-                                  row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft" && row.Key == key)
-                    .ToListAsync());
+                Assert.Single(
+                    await verification
+                        .BookingStatusHistories.AsNoTracking()
+                        .Where(row =>
+                            row.TenantId == tenantId
+                            && row.ReservationId == reservation.Id
+                            && row.TransitionCode == "T01"
+                        )
+                        .ToListAsync()
+                );
+                Assert.Single(
+                    await verification
+                        .BookingIdempotencyRecords.AsNoTracking()
+                        .Where(row =>
+                            row.TenantId == tenantId
+                            && row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft"
+                            && row.Key == key
+                        )
+                        .ToListAsync()
+                );
             }
 
             var conflict = await ExecuteDraftAsync(
-                connectionString, tenantId, actorId, resourceId, partyId, command with { Quantity = 2 });
+                connectionString,
+                tenantId,
+                actorId,
+                resourceId,
+                partyId,
+                command with
+                {
+                    Quantity = 2,
+                }
+            );
             Assert.False(conflict.IsSuccess);
             Assert.Equal(ErrorCodes.OperationConflict, conflict.Error.Code);
         }
@@ -3127,13 +4634,15 @@ public sealed class VenueSqlServerAcceptanceTests
         Guid resourceId,
         Guid partyId,
         CreateBookingDraftCommand command,
-        IInterceptor? interceptor = null)
+        IInterceptor? interceptor = null
+    )
     {
         await using var context = CreateContext(
             connectionString,
             tenantId,
             actorId,
-            interceptor is null ? [] : [interceptor]);
+            interceptor is null ? [] : [interceptor]
+        );
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
@@ -3146,10 +4655,15 @@ public sealed class VenueSqlServerAcceptanceTests
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("D"));
 
         var partyReader = Substitute.For<IPartyReader>();
-        partyReader.GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(partyId, tenantId, "Synthetic SQL Server customer")));
+        partyReader
+            .GetByIdAsync(tenantId, partyId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(new PartySummary(partyId, tenantId, "Synthetic SQL Server customer"))
+            );
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(call => call.Arg<string>());
         localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("localized");
@@ -3165,7 +4679,8 @@ public sealed class VenueSqlServerAcceptanceTests
             currentUser,
             VenueOperationalScopeGuardTestDouble.Allow(),
             featureChecker,
-            new BookingIdempotencyRecordRepository(context));
+            new BookingIdempotencyRecordRepository(context)
+        );
         return await handler.Handle(command, CancellationToken.None);
     }
 
@@ -3173,54 +4688,73 @@ public sealed class VenueSqlServerAcceptanceTests
         string connectionString,
         Guid tenantId,
         Guid resourceId,
-        string key)
+        string key
+    )
     {
         await using var context = CreateContext(connectionString, tenantId, Guid.NewGuid());
-        var reservationIds = await context.Reservations.IgnoreQueryFilters().AsNoTracking()
+        var reservationIds = await context
+            .Reservations.IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(row => row.TenantId == tenantId && row.ResourceId == resourceId)
             .Select(row => row.Id)
             .ToListAsync();
-        await context.BookingIdempotencyRecords.IgnoreQueryFilters()
-            .Where(row => row.TenantId == tenantId &&
-                          row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft" && row.Key == key)
+        await context
+            .BookingIdempotencyRecords.IgnoreQueryFilters()
+            .Where(row =>
+                row.TenantId == tenantId
+                && row.OperationName == "ResourceSchedulingBooking.CreateBookingDraft"
+                && row.Key == key
+            )
             .ExecuteDeleteAsync();
-        await context.BookingStatusHistories.IgnoreQueryFilters()
+        await context
+            .BookingStatusHistories.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.ReservationId))
             .ExecuteDeleteAsync();
-        await context.Reservations.IgnoreQueryFilters()
+        await context
+            .Reservations.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && reservationIds.Contains(row.Id))
             .ExecuteDeleteAsync();
-        await context.SchedulableResources.IgnoreQueryFilters()
+        await context
+            .SchedulableResources.IgnoreQueryFilters()
             .Where(row => row.TenantId == tenantId && row.Id == resourceId)
             .ExecuteDeleteAsync();
     }
 
-    private static SchedulableResource NewSqlServerResource(Guid tenantId) => new()
-    {
-        Id = Guid.NewGuid(),
-        TenantId = tenantId,
-        FacilityResourceProfileId = Guid.NewGuid(),
-        Name = "Synthetic SQL Server transaction audit resource",
-    };
+    private static SchedulableResource NewSqlServerResource(Guid tenantId) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FacilityResourceProfileId = Guid.NewGuid(),
+            Name = "Synthetic SQL Server transaction audit resource",
+        };
 
     private sealed record SqlServerOutboxRedactionEvent(string Payload) : DomainEvent;
 
-    private sealed class SqlServerFailingDomainEventPublisher(string sensitiveSentinel) : IDomainEventPublisher
+    private sealed class SqlServerFailingDomainEventPublisher(string sensitiveSentinel)
+        : IDomainEventPublisher
     {
         public async Task PublishAsync<TEvent>(TEvent domainEvent, CancellationToken ct = default)
             where TEvent : IDomainEvent =>
-            await Task.FromException(new TimeoutException($"Synthetic delivery failure {sensitiveSentinel}."));
+            await Task.FromException(
+                new TimeoutException($"Synthetic delivery failure {sensitiveSentinel}.")
+            );
 
-        public Task PublishAllAsync(IEnumerable<IDomainEvent> domainEvents, CancellationToken ct = default) =>
-            throw new NotSupportedException();
+        public Task PublishAllAsync(
+            IEnumerable<IDomainEvent> domainEvents,
+            CancellationToken ct = default
+        ) => throw new NotSupportedException();
     }
 
-    private sealed class SqlServerOutboxFailureLogger : Microsoft.Extensions.Logging.ILogger<OutboxProcessorJob>
+    private sealed class SqlServerOutboxFailureLogger
+        : Microsoft.Extensions.Logging.ILogger<OutboxProcessorJob>
     {
         public List<string> Entries { get; } = [];
         public List<Exception?> Exceptions { get; } = [];
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
         public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
 
         public void Log<TState>(
@@ -3228,7 +4762,8 @@ public sealed class VenueSqlServerAcceptanceTests
             Microsoft.Extensions.Logging.EventId eventId,
             TState state,
             Exception? exception,
-            Func<TState, Exception?, string> formatter)
+            Func<TState, Exception?, string> formatter
+        )
         {
             Entries.Add(formatter(state, exception));
             Exceptions.Add(exception);
@@ -3238,51 +4773,68 @@ public sealed class VenueSqlServerAcceptanceTests
     private static async Task InitializeOutboxTablesAsync(
         string connectionString,
         Guid tenantId,
-        Guid actorId)
+        Guid actorId
+    )
     {
         var services = new ServiceCollection();
-        services.AddScoped<SqlServerVenueDbContext>(
-            _ => CreateContext(connectionString, tenantId, actorId));
+        services.AddScoped<SqlServerVenueDbContext>(_ =>
+            CreateContext(connectionString, tenantId, actorId)
+        );
         using var provider = services.BuildServiceProvider();
         var initializer = new OutboxTableInitializer(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            new OutboxContextRegistry([new OutboxContextRegistration(typeof(SqlServerVenueDbContext))]),
-            NullLogger<OutboxTableInitializer>.Instance);
+            new OutboxContextRegistry([
+                new OutboxContextRegistration(typeof(SqlServerVenueDbContext)),
+            ]),
+            NullLogger<OutboxTableInitializer>.Instance
+        );
         await initializer.StartAsync(CancellationToken.None);
     }
 
     private static async Task CleanupSqlServerAuditOutboxAsync(
         SqlServerVenueDbContext context,
-        params Guid[] entityIds)
+        params Guid[] entityIds
+    )
     {
         var entityIdSet = entityIds.Select(id => id.ToString()).ToHashSet(StringComparer.Ordinal);
-        var candidates = await context.OutboxMessages.AsNoTracking()
-            .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+        var candidates = await context
+            .OutboxMessages.AsNoTracking()
+            .Where(message =>
+                message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+            )
             .ToListAsync();
         var messageIds = candidates
             .Where(message =>
             {
                 var auditEvent = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
-                    message.Content, OutboxJsonOptions);
-                return auditEvent is not null && entityIdSet.Contains(auditEvent.AuditLog.EntityId ?? string.Empty);
+                    message.Content,
+                    OutboxJsonOptions
+                );
+                return auditEvent is not null
+                    && entityIdSet.Contains(auditEvent.AuditLog.EntityId ?? string.Empty);
             })
             .Select(message => message.Id)
             .ToArray();
         if (messageIds.Length > 0)
-            await context.OutboxMessages.Where(message => messageIds.Contains(message.Id)).ExecuteDeleteAsync();
+            await context
+                .OutboxMessages.Where(message => messageIds.Contains(message.Id))
+                .ExecuteDeleteAsync();
     }
 
     private sealed class SqlServerTwoSaveBarrierInterceptor : SaveChangesInterceptor
     {
         private int _arrivals;
-        private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _bothArrived = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         public bool BothArrived => _bothArrived.Task.IsCompletedSuccessfully;
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             if (Interlocked.Increment(ref _arrivals) == 2)
                 _bothArrived.TrySetResult();
@@ -3296,55 +4848,72 @@ public sealed class VenueSqlServerAcceptanceTests
         string connectionString,
         Guid tenantId,
         Guid actorId,
-        params IInterceptor[] interceptors)
+        params IInterceptor[] interceptors
+    )
     {
-        var optionsBuilder = new DbContextOptionsBuilder<SqlServerVenueDbContext>()
-            .UseSqlServer(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(SqlServerVenueDbContext).Assembly.GetName().Name));
+        var optionsBuilder = new DbContextOptionsBuilder<SqlServerVenueDbContext>().UseSqlServer(
+            connectionString,
+            provider =>
+                provider.MigrationsAssembly(typeof(SqlServerVenueDbContext).Assembly.GetName().Name)
+        );
         if (interceptors.Length > 0)
             optionsBuilder.AddInterceptors(interceptors);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
         currentUser.EffectiveTenantId.Returns(tenantId);
         currentUser.Id.Returns(actorId);
-        return new SqlServerVenueDbContext(optionsBuilder.Options, new DatabaseOptions
-        {
-            Mode = "Multi",
-            Provider = "SqlServer",
-            ConnectionString = connectionString,
-            EnableRetryOnFailure = false,
-        }, currentUser);
+        return new SqlServerVenueDbContext(
+            optionsBuilder.Options,
+            new DatabaseOptions
+            {
+                Mode = "Multi",
+                Provider = "SqlServer",
+                ConnectionString = connectionString,
+                EnableRetryOnFailure = false,
+            },
+            currentUser
+        );
     }
 
     private static string RequireApprovedConnection()
     {
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException($"Set {ConnectionVariable} to the approved disposable LocalDB database.");
+            throw new InvalidOperationException(
+                $"Set {ConnectionVariable} to the approved disposable LocalDB database."
+            );
         var builder = new SqlConnectionStringBuilder(connectionString);
-        if (!builder.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(builder.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal) ||
-            !builder.IntegratedSecurity)
+        if (
+            !builder.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(builder.InitialCatalog, ApprovedDatabase, StringComparison.Ordinal)
+            || !builder.IntegratedSecurity
+        )
         {
             throw new InvalidOperationException(
-                $"{ConnectionVariable} requires LocalDB, integrated security, and database {ApprovedDatabase}.");
+                $"{ConnectionVariable} requires LocalDB, integrated security, and database {ApprovedDatabase}."
+            );
         }
 
         return connectionString;
     }
 
-    private sealed class FailNamedResourceOnceInterceptor(string resourceName) : SaveChangesInterceptor
+    private sealed class FailNamedResourceOnceInterceptor(string resourceName)
+        : SaveChangesInterceptor
     {
         private int _hasFailed;
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
-            var shouldFail = eventData.Context?.ChangeTracker
-                .Entries<SchedulableResource>()
-                .Any(entry => entry.State == EntityState.Added && entry.Entity.Name == resourceName) == true;
+            var shouldFail =
+                eventData
+                    .Context?.ChangeTracker.Entries<SchedulableResource>()
+                    .Any(entry =>
+                        entry.State == EntityState.Added && entry.Entity.Name == resourceName
+                    ) == true;
 
             if (shouldFail && Interlocked.Exchange(ref _hasFailed, 1) == 0)
                 throw new InvalidOperationException("Synthetic persistence failure.");
@@ -3356,12 +4925,15 @@ public sealed class VenueSqlServerAcceptanceTests
     private sealed class TwoSaveBarrierInterceptor : SaveChangesInterceptor
     {
         private int _arrivals;
-        private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _bothArrived = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             if (Interlocked.Increment(ref _arrivals) == 2)
                 _bothArrived.TrySetResult();
@@ -3375,29 +4947,35 @@ public sealed class VenueSqlServerFactAttribute : FactAttribute
 {
     public VenueSqlServerFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
-                VenueSqlServerAcceptanceTests.ConnectionVariable)))
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable(VenueSqlServerAcceptanceTests.ConnectionVariable)
+            )
+        )
         {
-            Skip = "Requires the explicitly configured disposable Venue SQL Server LocalDB database.";
+            Skip =
+                "Requires the explicitly configured disposable Venue SQL Server LocalDB database.";
         }
     }
 }
 
 internal sealed class ReservationCompareAndSwapBarrierInterceptor : DbCommandInterceptor
 {
-    private readonly TaskCompletionSource _bothUpdatesReached =
-        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _bothUpdatesReached = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
     private int _arrivals;
 
     public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
         DbCommand command,
         CommandEventData eventData,
         InterceptionResult<int> result,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var isReservationUpdate =
-            command.CommandText.Contains("UPDATE", StringComparison.OrdinalIgnoreCase) &&
-            command.CommandText.Contains("Reservations", StringComparison.OrdinalIgnoreCase);
+            command.CommandText.Contains("UPDATE", StringComparison.OrdinalIgnoreCase)
+            && command.CommandText.Contains("Reservations", StringComparison.OrdinalIgnoreCase);
 
         if (isReservationUpdate)
         {

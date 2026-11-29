@@ -10,17 +10,25 @@ public sealed class ValueTypeHandlerRegistryTests
     private sealed class FakeHandler : IValueTypeHandler
     {
         public FakeHandler(CustomFieldValueType type) => Type = type;
+
         public CustomFieldValueType Type { get; }
-        public ValueTypeDescriptor Descriptor => new(
-            LabelKey: "customField.valueTypes.fake",
-            BadgeVariant: "default",
-            HasPlaceholder: true,
-            HasOptions: false,
-            FieldConfigType: "text");
+        public ValueTypeDescriptor Descriptor =>
+            new(
+                LabelKey: "customField.valueTypes.fake",
+                BadgeVariant: "default",
+                HasPlaceholder: true,
+                HasOptions: false,
+                FieldConfigType: "text"
+            );
+
         public (object?, bool) Parse(object? raw) => (raw, true);
+
         public bool IsEmpty(object? scalar) => scalar is null;
+
         public Result<object?> Validate(object? scalar, CustomField definition) => scalar;
+
         public void Write(object? v, ValueColumnWriter columns) { }
+
         public object? Project(ValueColumnReader columns) => null;
     }
 
@@ -57,11 +65,14 @@ public sealed class ValueTypeHandlerRegistryTests
     [Fact]
     public void Constructor_ShouldThrow_WhenTwoHandlersRegisterTheSameType()
     {
-        var act = () => new ValueTypeHandlerRegistry(new[]
-        {
-            new FakeHandler(CustomFieldValueType.Text),
-            new FakeHandler(CustomFieldValueType.Text),
-        });
+        var act = () =>
+            new ValueTypeHandlerRegistry(
+                new[]
+                {
+                    new FakeHandler(CustomFieldValueType.Text),
+                    new FakeHandler(CustomFieldValueType.Text),
+                }
+            );
 
         act.Should().Throw<ArgumentException>(); // ToDictionary's own duplicate-key behavior
     }

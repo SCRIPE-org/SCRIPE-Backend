@@ -19,7 +19,8 @@ public sealed partial class FieldEncryptionService : IFieldEncryptionService
 
     public FieldEncryptionService(
         IKeyManagementProvider keyProvider,
-        ILogger<FieldEncryptionService> logger)
+        ILogger<FieldEncryptionService> logger
+    )
     {
         _keyProvider = keyProvider;
         _logger = logger;
@@ -30,15 +31,19 @@ public sealed partial class FieldEncryptionService : IFieldEncryptionService
             HashAlgorithmName.SHA256,
             primaryKey,
             32,
-            info: Encoding.UTF8.GetBytes("SCRIPE:CustomFields:DataAtRest:v1"));
+            info: Encoding.UTF8.GetBytes("SCRIPE:CustomFields:DataAtRest:v1")
+        );
     }
 
-    public bool IsEncrypted(string? value) => DetectFormat(value) != EncryptionPayloadFormat.Plaintext;
+    public bool IsEncrypted(string? value) =>
+        DetectFormat(value) != EncryptionPayloadFormat.Plaintext;
 
     public EncryptionPayloadFormat DetectFormat(string? value)
     {
-        if (string.IsNullOrEmpty(value)) return EncryptionPayloadFormat.Plaintext;
-        if (value.StartsWith(LegacyV1Prefix, StringComparison.Ordinal)) return EncryptionPayloadFormat.LegacyV1Text;
+        if (string.IsNullOrEmpty(value))
+            return EncryptionPayloadFormat.Plaintext;
+        if (value.StartsWith(LegacyV1Prefix, StringComparison.Ordinal))
+            return EncryptionPayloadFormat.LegacyV1Text;
 
         try
         {
@@ -61,16 +66,26 @@ public sealed partial class FieldEncryptionService : IFieldEncryptionService
         Guid fieldDefinitionId,
         int? tenantVersion = null,
         string? customTenantSecret = null,
-        int? platformKeyId = null)
+        int? platformKeyId = null
+    )
     {
-        if (string.IsNullOrEmpty(plainText) || IsEncrypted(plainText)) return plainText;
+        if (string.IsNullOrEmpty(plainText) || IsEncrypted(plainText))
+            return plainText;
 
-        var pKeyId = (uint)(platformKeyId.HasValue && platformKeyId.Value > 0
-            ? platformKeyId.Value
-            : _keyProvider.GetActiveKeyId());
+        var pKeyId = (uint)(
+            platformKeyId.HasValue && platformKeyId.Value > 0
+                ? platformKeyId.Value
+                : _keyProvider.GetActiveKeyId()
+        );
         var tVersion = (ushort)(tenantVersion ?? 1);
 
-        var fieldKey = DeriveFieldKey((int)pKeyId, tVersion, tenantCode, fieldDefinitionId, customTenantSecret);
+        var fieldKey = DeriveFieldKey(
+            (int)pKeyId,
+            tVersion,
+            tenantCode,
+            fieldDefinitionId,
+            customTenantSecret
+        );
         var aad = BuildAad(tenantId, entityId, fieldDefinitionId);
 
         var plainBytes = Encoding.UTF8.GetBytes(plainText);
@@ -89,22 +104,33 @@ public sealed partial class FieldEncryptionService : IFieldEncryptionService
         return Convert.ToBase64String(payload);
     }
 
-
     public int ParsePlatformKeyId(string cipherText)
     {
-        if (DetectFormat(cipherText) != EncryptionPayloadFormat.EnvelopeV2Binary) return -1;
+        if (DetectFormat(cipherText) != EncryptionPayloadFormat.EnvelopeV2Binary)
+            return -1;
         var payload = Convert.FromBase64String(cipherText);
-        return TryUnpackV2Envelope(payload, out var kId, out _, out _, out _, out _) ? (int)kId : -1;
+        return TryUnpackV2Envelope(payload, out var kId, out _, out _, out _, out _)
+            ? (int)kId
+            : -1;
     }
 
     public int ParseTenantKeyVersion(string cipherText)
     {
-        if (DetectFormat(cipherText) != EncryptionPayloadFormat.EnvelopeV2Binary) return -1;
+        if (DetectFormat(cipherText) != EncryptionPayloadFormat.EnvelopeV2Binary)
+            return -1;
         var payload = Convert.FromBase64String(cipherText);
-        return TryUnpackV2Envelope(payload, out _, out var tVer, out _, out _, out _) ? (int)tVer : -1;
+        return TryUnpackV2Envelope(payload, out _, out var tVer, out _, out _, out _)
+            ? (int)tVer
+            : -1;
     }
 
-    private byte[] DeriveFieldKey(int platformKeyId, ushort tenantKeyVersion, string tenantCode, Guid fieldDefinitionId, string? customTenantSecret)
+    private byte[] DeriveFieldKey(
+        int platformKeyId,
+        ushort tenantKeyVersion,
+        string tenantCode,
+        Guid fieldDefinitionId,
+        string? customTenantSecret
+    )
     {
         var rootKey = _keyProvider.GetMasterKey(platformKeyId);
         byte[] tenantSecretBytes;
@@ -115,17 +141,24 @@ public sealed partial class FieldEncryptionService : IFieldEncryptionService
         }
         else
         {
-            tenantSecretBytes = HKDF.Expand(HashAlgorithmName.SHA256, rootKey, 32, Encoding.UTF8.GetBytes("SCRIPE:DefaultTenantSecret"));
+            tenantSecretBytes = HKDF.Expand(
+                HashAlgorithmName.SHA256,
+                rootKey,
+                32,
+                Encoding.UTF8.GetBytes("SCRIPE:DefaultTenantSecret")
+            );
         }
 
         var xorKey = XorBytes(rootKey, tenantSecretBytes);
-        var salt = Encoding.UTF8.GetBytes(string.IsNullOrWhiteSpace(tenantCode) ? "default" : tenantCode.ToLowerInvariant());
+        var salt = Encoding.UTF8.GetBytes(
+            string.IsNullOrWhiteSpace(tenantCode) ? "default" : tenantCode.ToLowerInvariant()
+        );
         var prk = HKDF.Extract(HashAlgorithmName.SHA256, xorKey, salt);
 
         var info = Encoding.UTF8.GetBytes($"SCRIPE:CF:v2:{fieldDefinitionId}:{tenantKeyVersion}");
         return HKDF.Expand(HashAlgorithmName.SHA256, prk, 32, info);
     }
 
-    public string Encrypt(string plainText) => Encrypt(plainText, Guid.Empty, "default", Guid.Empty, Guid.Empty, 1);
+    public string Encrypt(string plainText) =>
+        Encrypt(plainText, Guid.Empty, "default", Guid.Empty, Guid.Empty, 1);
 }
-

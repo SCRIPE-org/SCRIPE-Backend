@@ -1,7 +1,7 @@
-using Core.Infrastructure.Persistence;
 using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
 using Analytics.Infrastructure.Persistence;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Analytics.Infrastructure.Persistence.Repositories;
@@ -15,10 +15,14 @@ public class AnalyticsEventRepository : Repository<AnalyticsEvent, Guid>, IAnaly
     public AnalyticsEventRepository(AnalyticsDbContext context)
         : base(context) { }
 
-    public async Task<AnalyticsEvent?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default)
+    public async Task<AnalyticsEvent?> GetByIdempotencyKeyAsync(
+        string idempotencyKey,
+        CancellationToken ct = default
+    )
     {
         // Tenant filter is applied by the DbContext; a null/empty key never matches.
-        if (string.IsNullOrEmpty(idempotencyKey)) return null;
+        if (string.IsNullOrEmpty(idempotencyKey))
+            return null;
 
         return await AsNoTracking()
             .FirstOrDefaultAsync(e => e.IdempotencyKey == idempotencyKey, ct);
@@ -28,10 +32,13 @@ public class AnalyticsEventRepository : Repository<AnalyticsEvent, Guid>, IAnaly
         int page,
         int pageSize,
         string? eventName = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
 
         var query = AsNoTracking();
 

@@ -1,4 +1,3 @@
-
 using Microsoft.Extensions.Logging;
 
 namespace Core.Infrastructure.BackgroundJobs;
@@ -56,14 +55,22 @@ public abstract partial class RecurringJobBase : IAutoRegisteredJob
     [LoggerMessage(Level = LogLevel.Debug, Message = "[{JobId}] Starting execution at {StartTime}")]
     private static partial void LogJobStarting(ILogger logger, string jobId, DateTime startTime);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "[{JobId}] Completed successfully in {Duration:F2}s")]
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "[{JobId}] Completed successfully in {Duration:F2}s"
+    )]
     private static partial void LogJobCompleted(ILogger logger, string jobId, double duration);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "[{JobId}] Execution was cancelled")]
     private static partial void LogJobCancelled(ILogger logger, string jobId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "[{JobId}] Failed with error: {Message}")]
-    private static partial void LogJobFailed(ILogger logger, Exception ex, string jobId, string message);
+    private static partial void LogJobFailed(
+        ILogger logger,
+        Exception ex,
+        string jobId,
+        string message
+    );
 
     #endregion
 }

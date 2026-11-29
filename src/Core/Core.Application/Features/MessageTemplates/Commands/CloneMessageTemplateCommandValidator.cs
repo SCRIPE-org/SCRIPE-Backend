@@ -5,7 +5,8 @@ namespace Core.Application.Features.MessageTemplates.Commands;
 /// <summary>
 /// Validator for CloneMessageTemplateCommand.
 /// </summary>
-public sealed class CloneMessageTemplateCommandValidator : AbstractValidator<CloneMessageTemplateCommand>
+public sealed class CloneMessageTemplateCommandValidator
+    : AbstractValidator<CloneMessageTemplateCommand>
 {
     public CloneMessageTemplateCommandValidator()
     {

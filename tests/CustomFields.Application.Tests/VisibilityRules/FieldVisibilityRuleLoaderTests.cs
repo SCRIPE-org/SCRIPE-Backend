@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.VisibilityRules;
@@ -31,20 +31,44 @@ public sealed class FieldVisibilityRuleLoaderTests
     public FieldVisibilityRuleLoaderTests()
     {
         _sut = new FieldVisibilityRuleLoader(_versions, _rules);
-        _versions.GetByDefinitionIdsAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>());
-        _rules.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _rules
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVisibilityRule>());
     }
 
     private static List<CustomField> Definitions() =>
-    [
-        new() { Id = StatusFieldId, EntityTypeKey = "party.person", Key = "status", LabelEn = "Status" },
-        new() { Id = ReasonFieldId, EntityTypeKey = "party.person", Key = "reason", LabelEn = "Reason" },
-    ];
+        [
+            new()
+            {
+                Id = StatusFieldId,
+                EntityTypeKey = "party.person",
+                Key = "status",
+                LabelEn = "Status",
+            },
+            new()
+            {
+                Id = ReasonFieldId,
+                EntityTypeKey = "party.person",
+                Key = "reason",
+                LabelEn = "Reason",
+            },
+        ];
 
-    private static FieldVersion Version(Guid id, Guid definitionId, int number, FieldVersionStatus status) =>
+    private static FieldVersion Version(
+        Guid id,
+        Guid definitionId,
+        int number,
+        FieldVersionStatus status
+    ) =>
         new()
         {
             Id = id,
@@ -57,14 +81,16 @@ public sealed class FieldVisibilityRuleLoaderTests
     private static FieldVisibilityRule Rule(
         Guid versionId,
         int priority = 0,
-        FieldVisibilityRuleType type = FieldVisibilityRuleType.Context) =>
+        FieldVisibilityRuleType type = FieldVisibilityRuleType.Context
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
             FieldVersionId = versionId,
             RuleType = type,
             Priority = priority,
-            ExpressionJson = """{"version":1,"visibleWhen":{"fieldKey":"status","operator":"isEmpty"}}""",
+            ExpressionJson =
+                """{"version":1,"visibleWhen":{"fieldKey":"status","operator":"isEmpty"}}""",
         };
 
     [Fact]
@@ -72,12 +98,22 @@ public sealed class FieldVisibilityRuleLoaderTests
     {
         // The load-bearing assertion: FieldDefinition.Id == CustomField.Id is a CONVENTION (ruling D2),
         // not a foreign key, so this is the only thing proving the bridge holds.
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Published),
-            });
-        _rules.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Published),
+                }
+            );
+        _rules
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVisibilityRule> { Rule(ReasonV1, priority: 7) });
 
         var result = await _sut.LoadAsync(Definitions(), null);
@@ -104,25 +140,39 @@ public sealed class FieldVisibilityRuleLoaderTests
         var result = await _sut.LoadAsync(Definitions(), null);
 
         result.Should().BeEmpty();
-        await _rules.DidNotReceive().GetByVersionIdsAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _rules
+            .DidNotReceive()
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task LoadAsync_ShouldIgnoreVersionsThatAreNotPublished()
     {
         // Draft/Deprecated/Archived versions exist in the schema. Only the Published one governs.
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Draft),
-            });
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Draft),
+                }
+            );
 
         var result = await _sut.LoadAsync(Definitions(), null);
 
         result.Should().BeEmpty();
-        await _rules.DidNotReceive().GetByVersionIdsAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _rules
+            .DidNotReceive()
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -131,18 +181,27 @@ public sealed class FieldVisibilityRuleLoaderTests
         // The unique index is (FieldDefinitionId, VersionNumber), so several versions per definition are
         // legal even though only one is minted today. Ruling R2d: rules follow the CURRENTLY Published
         // version, because rules are configuration and editing one must affect existing records.
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Published),
-                Version(ReasonV2, ReasonFieldId, 2, FieldVersionStatus.Published),
-            });
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Published),
+                    Version(ReasonV2, ReasonFieldId, 2, FieldVersionStatus.Published),
+                }
+            );
 
         await _sut.LoadAsync(Definitions(), null);
 
-        await _rules.Received(1).GetByVersionIdsAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(ReasonV2)),
-            Arg.Any<CancellationToken>());
+        await _rules
+            .Received(1)
+            .GetByVersionIdsAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(ReasonV2)),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -154,14 +213,22 @@ public sealed class FieldVisibilityRuleLoaderTests
         {
             [ReasonFieldId] = Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Published),
         };
-        _rules.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _rules
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVisibilityRule> { Rule(ReasonV1) });
 
         var result = await _sut.LoadAsync(Definitions(), provided);
 
         result.Single().TargetFieldKey.Should().Be("reason");
-        await _versions.DidNotReceive().GetByDefinitionIdsAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _versions
+            .DidNotReceive()
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -169,12 +236,22 @@ public sealed class FieldVisibilityRuleLoaderTests
     {
         // Unreachable through the id set the loader itself builds, but a rule with no resolvable target
         // must never be allowed to hide an unrelated field, so it is dropped rather than guessed at.
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Published),
-            });
-        _rules.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Published),
+                }
+            );
+        _rules
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVisibilityRule> { Rule(Guid.NewGuid()) });
 
         (await _sut.LoadAsync(Definitions(), null)).Should().BeEmpty();
@@ -185,16 +262,25 @@ public sealed class FieldVisibilityRuleLoaderTests
     {
         // Not filtered out here: the evaluator hides such a field with an accurate diagnostic. Dropping
         // it at load time would make a Permission row silently SHOW the field instead.
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Published),
-            });
-        _rules.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVisibilityRule>
-            {
-                Rule(ReasonV1, type: FieldVisibilityRuleType.Role),
-            });
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
+                {
+                    Version(ReasonV1, ReasonFieldId, 1, FieldVersionStatus.Published),
+                }
+            );
+        _rules
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVisibilityRule> { Rule(ReasonV1, type: FieldVisibilityRuleType.Role) }
+            );
 
         var result = await _sut.LoadAsync(Definitions(), null);
 

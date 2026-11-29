@@ -15,5 +15,5 @@ public sealed class DepartmentSearchSpec : Specification<Department>
     public DepartmentSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<Department, bool>> ToExpression() =>
-          e => e.Name.ToLower().Contains(_search);
+        e => e.Name.ToLower().Contains(_search);
 }

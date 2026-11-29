@@ -24,7 +24,8 @@ public sealed class GetOptionSetVersionQueryHandler
         IOptionSetItemRepository items,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _versions = versions;
         _items = items;
@@ -34,20 +35,26 @@ public sealed class GetOptionSetVersionQueryHandler
     }
 
     public async Task<Result<OptionSetVersionResponse>> Handle(
-        GetOptionSetVersionQuery request, CancellationToken ct)
+        GetOptionSetVersionQuery request,
+        CancellationToken ct
+    )
     {
         var decrypted = _enc.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.VersionEntity) }]);
+                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.VersionEntity) }]
+            );
         }
 
         var version = await _versions.GetByIdAsync(decrypted.Value, ct);
         if (version is null || version.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.VersionEntity)
+            );
         }
 
         // Platform versions are readable by every tenant; another tenant's are not.
@@ -55,12 +62,18 @@ public sealed class GetOptionSetVersionQueryHandler
         {
             if (version.TenantId is not null && version.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.VersionEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.VersionEntity)
+            );
         }
 
         var items = await _items.GetByVersionIdAsync(version.Id, ct);
@@ -71,14 +84,18 @@ public sealed class GetOptionSetVersionQueryHandler
             version.VersionNumber,
             version.Status,
             version.PublishedAtUtc,
-            items.Select(i => new OptionSetItemResponse(
-                _enc.Encrypt(i.Id),
-                i.Key,
-                i.LabelEn,
-                i.LabelAr,
-                i.Color,
-                i.IconKey,
-                i.SortOrder,
-                i.Status)).ToList());
+            items
+                .Select(i => new OptionSetItemResponse(
+                    _enc.Encrypt(i.Id),
+                    i.Key,
+                    i.LabelEn,
+                    i.LabelAr,
+                    i.Color,
+                    i.IconKey,
+                    i.SortOrder,
+                    i.Status
+                ))
+                .ToList()
+        );
     }
 }

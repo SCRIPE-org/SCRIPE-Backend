@@ -1,4 +1,4 @@
-
+using Core.Application.Abstractions;
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
@@ -11,18 +11,51 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Platform Commission Repository component within the identity, billing, or system layers.
 /// </summary>
-public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>, IPlatformCommissionRepository
+public class PlatformCommissionRepository
+    : Repository<PlatformCommission, Guid>,
+        IPlatformCommissionRepository
 {
-    public PlatformCommissionRepository(EntitlementsDbContext context)
-        : base(context) { }
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
-    public async Task<PlatformCommission?> GetByPaymentIntentIdAsync(string paymentIntentId, CancellationToken ct = default)
+    /// <summary>
+    /// Initializes a new instance of <see cref="PlatformCommissionRepository"/>.
+    /// </summary>
+    /// <param name="context">Entitlements database context.</param>
+    /// <param name="tenantInfoResolver">Optional cross-module resolver used to exclude internal tenants from commission totals and payouts.</param>
+    public PlatformCommissionRepository(
+        EntitlementsDbContext context,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
+        : base(context)
     {
-        return await AsNoTracking()
-            .FirstOrDefaultAsync(c => c.StripePaymentIntentId == paymentIntentId && !c.IsDeleted, ct);
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
-    public async Task<(IReadOnlyList<PlatformCommission> Items, int TotalCount)> GetByTenantIdPagedAsync(
+    private async Task<List<Guid>> GetInternalIdsListAsync(CancellationToken ct)
+    {
+        if (_tenantInfoResolver == null)
+            return [];
+
+        var ids = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
+        return ids.Count == 0 ? [] : ids.ToList();
+    }
+
+    public async Task<PlatformCommission?> GetByPaymentIntentIdAsync(
+        string paymentIntentId,
+        CancellationToken ct = default
+    )
+    {
+        return await AsNoTracking()
+            .FirstOrDefaultAsync(
+                c => c.StripePaymentIntentId == paymentIntentId && !c.IsDeleted,
+                ct
+            );
+    }
+
+    public async Task<(
+        IReadOnlyList<PlatformCommission> Items,
+        int TotalCount
+    )> GetByTenantIdPagedAsync(
         Guid tenantId,
         int page,
         int pageSize,
@@ -54,7 +87,10 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
         CancellationToken ct = default
     )
     {
+        var internalIds = await GetInternalIdsListAsync(ct);
         var query = AsNoTracking().Where(c => !c.IsDeleted);
+        if (internalIds.Count > 0)
+            query = query.Where(c => !internalIds.Contains(c.TenantId));
         query = ApplyFilters(query, status, fromDate, toDate);
 
         var totalCount = await query.CountAsync(ct);
@@ -67,15 +103,19 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
         return (items, totalCount);
     }
 
-    public async Task<(decimal TotalCommission, decimal TotalRefunded, int TotalCount)> GetTenantStatsAsync(
-        Guid tenantId,
-        CancellationToken ct = default
-    )
+    public async Task<(
+        decimal TotalCommission,
+        decimal TotalRefunded,
+        int TotalCount
+    )> GetTenantStatsAsync(Guid tenantId, CancellationToken ct = default)
     {
         var query = AsNoTracking().Where(c => c.TenantId == tenantId && !c.IsDeleted);
 
         var totalCommission = await query
-            .Where(c => c.Status == CommissionStatus.Collected || c.Status == CommissionStatus.PartiallyRefunded)
+            .Where(c =>
+                c.Status == CommissionStatus.Collected
+                || c.Status == CommissionStatus.PartiallyRefunded
+            )
             .SumAsync(c => c.CommissionAmount, ct);
 
         var totalRefunded = await query
@@ -87,14 +127,24 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
         return (totalCommission, totalRefunded, totalCount);
     }
 
-    public async Task<(decimal TotalCommission, decimal TotalRefunded, decimal TotalPending, int TotalCount, int ActiveTenants)> GetPlatformStatsAsync(
-        CancellationToken ct = default
-    )
+    public async Task<(
+        decimal TotalCommission,
+        decimal TotalRefunded,
+        decimal TotalPending,
+        int TotalCount,
+        int ActiveTenants
+    )> GetPlatformStatsAsync(CancellationToken ct = default)
     {
+        var internalIds = await GetInternalIdsListAsync(ct);
         var query = AsNoTracking().Where(c => !c.IsDeleted);
+        if (internalIds.Count > 0)
+            query = query.Where(c => !internalIds.Contains(c.TenantId));
 
         var totalCommission = await query
-            .Where(c => c.Status == CommissionStatus.Collected || c.Status == CommissionStatus.PartiallyRefunded)
+            .Where(c =>
+                c.Status == CommissionStatus.Collected
+                || c.Status == CommissionStatus.PartiallyRefunded
+            )
             .SumAsync(c => c.CommissionAmount, ct);
 
         var totalRefunded = await query
@@ -107,26 +157,28 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
 
         var totalCount = await query.CountAsync(ct);
 
-        var activeTenants = await query
-            .Select(c => c.TenantId)
-            .Distinct()
-            .CountAsync(ct);
+        var activeTenants = await query.Select(c => c.TenantId).Distinct().CountAsync(ct);
 
         return (totalCommission, totalRefunded, totalPending, totalCount, activeTenants);
     }
 
-    public async Task<IReadOnlyList<(DateTime Date, decimal Amount, int Count)>> GetDailyTrendsAsync(
-        int days,
-        Guid? tenantId = null,
-        CancellationToken ct = default
-    )
+    public async Task<
+        IReadOnlyList<(DateTime Date, decimal Amount, int Count)>
+    > GetDailyTrendsAsync(int days, Guid? tenantId = null, CancellationToken ct = default)
     {
         var since = DateTime.UtcNow.AddDays(-days);
-        var query = AsNoTracking()
-            .Where(c => !c.IsDeleted && c.CreatedAt >= since);
+        var query = AsNoTracking().Where(c => !c.IsDeleted && c.CreatedAt >= since);
 
         if (tenantId.HasValue)
+        {
             query = query.Where(c => c.TenantId == tenantId.Value);
+        }
+        else
+        {
+            var internalIds = await GetInternalIdsListAsync(ct);
+            if (internalIds.Count > 0)
+                query = query.Where(c => !internalIds.Contains(c.TenantId));
+        }
 
         var trends = await query
             .GroupBy(c => c.CreatedAt.Date)
@@ -134,7 +186,7 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
             {
                 Date = g.Key,
                 Amount = g.Sum(c => c.CommissionAmount),
-                Count = g.Count()
+                Count = g.Count(),
             })
             .OrderBy(g => g.Date)
             .ToListAsync(ct);
@@ -142,13 +194,14 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
         return trends.Select(t => (t.Date, t.Amount, t.Count)).ToList();
     }
 
-    public async Task<IReadOnlyList<(Guid TenantId, decimal TotalCommission, int TransactionCount)>> GetTopTenantsAsync(
-        int top,
-        DateTime? fromDate = null,
-        CancellationToken ct = default
-    )
+    public async Task<
+        IReadOnlyList<(Guid TenantId, decimal TotalCommission, int TransactionCount)>
+    > GetTopTenantsAsync(int top, DateTime? fromDate = null, CancellationToken ct = default)
     {
+        var internalIds = await GetInternalIdsListAsync(ct);
         var query = AsNoTracking().Where(c => !c.IsDeleted);
+        if (internalIds.Count > 0)
+            query = query.Where(c => !internalIds.Contains(c.TenantId));
 
         if (fromDate.HasValue)
             query = query.Where(c => c.CreatedAt >= fromDate.Value);
@@ -159,7 +212,7 @@ public class PlatformCommissionRepository : Repository<PlatformCommission, Guid>
             {
                 TenantId = g.Key,
                 TotalCommission = g.Sum(c => c.CommissionAmount),
-                TransactionCount = g.Count()
+                TransactionCount = g.Count(),
             })
             .OrderByDescending(g => g.TotalCommission)
             .Take(top)

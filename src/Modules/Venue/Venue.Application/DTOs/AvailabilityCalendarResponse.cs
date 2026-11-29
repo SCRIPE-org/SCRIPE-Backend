@@ -2,10 +2,7 @@
 
 namespace Venue.Application.DTOs;
 
-/// <summary>Response DTO for availabilityCalendar details (GET by ID), including its weekly windows.</summary>
-/// <summary>
-/// Represents the AvailabilityCalendarResponse type.
-/// </summary>
+/// <summary>Response DTO for availability calendar details (GET by ID), including its weekly windows.</summary>
 public sealed record AvailabilityCalendarResponse(
     string Id,
     string ResourceId,
@@ -16,5 +13,6 @@ public sealed record AvailabilityCalendarResponse(
     IReadOnlyList<AvailabilityWindowResponse> Windows,
     long Version,
     DateTime CreatedAt,
-    DateTime? ModifiedAt
+    DateTime? ModifiedAt,
+    byte[]? RowVersion = null
 );

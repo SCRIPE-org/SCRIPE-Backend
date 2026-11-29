@@ -1,9 +1,9 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
-using AwesomeAssertions;
 using Media.Application.Abstractions;
 using Media.Domain.Entities;
 using Media.Infrastructure.Services;
@@ -30,9 +30,13 @@ namespace Media.Application.Tests.Services;
 /// </summary>
 public sealed class MediaFileRegistrarTests
 {
-    private readonly IRepository<MediaFile, Guid> _repository = Substitute.For<IRepository<MediaFile, Guid>>();
+    private readonly IRepository<MediaFile, Guid> _repository = Substitute.For<
+        IRepository<MediaFile, Guid>
+    >();
     private readonly IMediaUnitOfWork _unitOfWork = Substitute.For<IMediaUnitOfWork>();
-    private readonly ILogger<MediaFileRegistrar> _logger = Substitute.For<ILogger<MediaFileRegistrar>>();
+    private readonly ILogger<MediaFileRegistrar> _logger = Substitute.For<
+        ILogger<MediaFileRegistrar>
+    >();
     private readonly MediaFileRegistrar _registrar;
 
     public MediaFileRegistrarTests()
@@ -59,7 +63,8 @@ public sealed class MediaFileRegistrarTests
         MediaFile? captured = null;
         await _repository.AddAsync(
             Arg.Do<MediaFile>(f => captured = f),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>()
+        );
 
         var registration = new MediaFileRegistration(
             Name: "acme_logo",
@@ -68,16 +73,16 @@ public sealed class MediaFileRegistrarTests
             Size: 2048,
             StoragePath: publicUrl,
             PublicUrl: publicUrl,
-            TenantId: tenantId);
+            TenantId: tenantId
+        );
 
         // Act
         await _registrar.RegisterAsync(registration, CancellationToken.None);
 
         // Assert
-        captured.Should().NotBeNull("RegisterAsync must persist a MediaFile row");
+        captured.Should().NotBeNull();
         captured!.TenantId.Should().Be(tenantId);
-        MatchesCanAccessFileQuery(captured, publicUrl).Should().BeTrue(
-            "a caller passing back the exact URL that SaveFileAsync returned must be found by CanAccessFileQuery");
+        MatchesCanAccessFileQuery(captured, publicUrl).Should().BeTrue();
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -95,7 +100,8 @@ public sealed class MediaFileRegistrarTests
         MediaFile? captured = null;
         await _repository.AddAsync(
             Arg.Do<MediaFile>(f => captured = f),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>()
+        );
 
         var registration = new MediaFileRegistration(
             Name: "acme_logo",
@@ -104,7 +110,8 @@ public sealed class MediaFileRegistrarTests
             Size: 2048,
             StoragePath: publicUrl,
             PublicUrl: publicUrl,
-            TenantId: null);
+            TenantId: null
+        );
 
         // Act
         await _registrar.RegisterAsync(registration, CancellationToken.None);
@@ -135,7 +142,8 @@ public sealed class MediaFileRegistrarTests
         MediaFile? captured = null;
         await _repository.AddAsync(
             Arg.Do<MediaFile>(f => captured = f),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>()
+        );
 
         var registration = new MediaFileRegistration(
             Name: "waiver",
@@ -145,7 +153,8 @@ public sealed class MediaFileRegistrarTests
             StoragePath: publicUrl,
             PublicUrl: publicUrl,
             TenantId: tenantId,
-            Owner: new MediaFileOwner("hrms.staff-member", ownerId));
+            Owner: new MediaFileOwner("hrms.staff-member", ownerId)
+        );
 
         await _registrar.RegisterAsync(registration, CancellationToken.None);
 
@@ -177,7 +186,8 @@ public sealed class MediaFileRegistrarTests
         MediaFile? captured = null;
         await _repository.AddAsync(
             Arg.Do<MediaFile>(f => captured = f),
-            Arg.Any<CancellationToken>());
+            Arg.Any<CancellationToken>()
+        );
 
         var registration = new MediaFileRegistration(
             Name: "acme_logo",
@@ -186,7 +196,8 @@ public sealed class MediaFileRegistrarTests
             Size: 2048,
             StoragePath: publicUrl,
             PublicUrl: publicUrl,
-            TenantId: null);
+            TenantId: null
+        );
 
         await _registrar.RegisterAsync(registration, CancellationToken.None);
 
@@ -211,13 +222,19 @@ public sealed class MediaFileRegistrarTests
         // The file save this registers already succeeded and already returned
         // its URL to the original caller — a failure writing the auxiliary ACL
         // row must never bubble up and fail that already-completed operation.
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromException<int>(new InvalidOperationException("db unavailable")));
 
         var registration = new MediaFileRegistration(
-            Name: "x", FileName: "x.png", ContentType: "image/png", Size: 1,
-            StoragePath: "/api/files/images/x.png", PublicUrl: "/api/files/images/x.png",
-            TenantId: Guid.NewGuid());
+            Name: "x",
+            FileName: "x.png",
+            ContentType: "image/png",
+            Size: 1,
+            StoragePath: "/api/files/images/x.png",
+            PublicUrl: "/api/files/images/x.png",
+            TenantId: Guid.NewGuid()
+        );
 
         var act = async () => await _registrar.RegisterAsync(registration, CancellationToken.None);
 

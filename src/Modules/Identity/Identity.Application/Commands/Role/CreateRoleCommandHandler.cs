@@ -1,10 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
-using Identity.Domain.Entities;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Role;
@@ -12,7 +12,7 @@ namespace Identity.Application.Commands.Role;
 /// <summary>
 /// Handler for create role command
 /// </summary>
-public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand, Result<string>>
+public sealed partial class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand, Result<string>>
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IAdminRepository _adminRepository;
@@ -23,7 +23,19 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
     private readonly IDataScopeService _dataScopeService;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly LandingTargetValidator? _landingTargetValidator;
+    private readonly IPermissionRepository? _permissionRepository;
+    private readonly ITenantPermissionRepository? _tenantPermissionRepository;
+    private readonly ICustomFieldRequiredFieldsQuery? _requiredFields;
+    private readonly IRoleAuditService? _roleAuditService;
+    private readonly IAdminPermissionCache? _permissionCache;
+    private readonly ICacheService? _cacheService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly ISudoService? _sudoService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateRoleCommandHandler"/> class.
+    /// </summary>
     public CreateRoleCommandHandler(
         IRoleRepository roleRepository,
         IAdminRepository adminRepository,
@@ -33,7 +45,16 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         ITenantQuotaService quotaService,
         IDataScopeService dataScopeService,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        LandingTargetValidator? landingTargetValidator = null,
+        IPermissionRepository? permissionRepository = null,
+        ITenantPermissionRepository? tenantPermissionRepository = null,
+        ICustomFieldRequiredFieldsQuery? requiredFields = null,
+        IRoleAuditService? roleAuditService = null,
+        IAdminPermissionCache? permissionCache = null,
+        ICacheService? cacheService = null,
+        INavigationCacheStampService? navCacheStampService = null,
+        ISudoService? sudoService = null
     )
     {
         _roleRepository = roleRepository;
@@ -45,36 +66,23 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         _dataScopeService = dataScopeService;
         _currentUser = currentUser;
         _l = localizer;
+        _landingTargetValidator = landingTargetValidator;
+        _permissionRepository = permissionRepository;
+        _tenantPermissionRepository = tenantPermissionRepository;
+        _requiredFields = requiredFields;
+        _roleAuditService = roleAuditService;
+        _permissionCache = permissionCache;
+        _cacheService = cacheService;
+        _navCacheStampService = navCacheStampService;
+        _sudoService = sudoService;
     }
 
+    /// <summary>
+    /// Handles the create role operation, including atomic validation and persistence of optional initial permissions.
+    /// </summary>
     public async Task<Result<string>> Handle(CreateRoleCommand request, CancellationToken ct)
     {
         // NOTE: code prefix logic is applied AFTER tenantId validation below
-
-        // Priority validation: user cannot create roles with higher priority (lower number) than their own
-        if (_currentUser.Id.HasValue)
-        {
-            var admin = await _adminRepository.GetWithRolesAsync(_currentUser.Id.Value, ct);
-            if (admin != null && admin.AdminRoles.Any())
-            {
-                var userMinPriority = admin
-                    .AdminRoles.Where(ar => ar.Role != null)
-                    .Select(ar => ar.Role!.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min();
-
-                if (request.Priority < userMinPriority)
-                {
-                    return Error.Validation(
-                        ErrorCodes.RoleInsufficientPriority,
-                        _l[
-                            "role.insufficientPriority",
-                            new { priority = request.Priority, minPriority = userMinPriority }
-                        ]
-                    );
-                }
-            }
-        }
 
         Guid? tenantId = null;
         if (!string.IsNullOrEmpty(request.TenantId))
@@ -93,16 +101,12 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
                 "roles.create",
                 ct
             );
-            if (accessibleTenantIds != null)
+            if (accessibleTenantIds != null && !accessibleTenantIds.Contains(tenantId.Value))
             {
-                if (!accessibleTenantIds.Contains(tenantId.Value))
-                {
-                    // Disguise as validation issue or not found
-                    return Error.Validation(
-                        ErrorCodes.InvalidId,
-                        _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
-                    );
-                }
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
             }
         }
         else
@@ -114,8 +118,6 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
             );
             if (accessibleTenantIds != null)
             {
-                // Tenant-scope violation, not a role-priority one: this admin is
-                // restricted to specific tenants and global roles have no tenant.
                 return Error.Validation(
                     ErrorCodes.TenantAccessDenied,
                     _l["role.insufficientPermissions"]
@@ -123,62 +125,139 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
             }
         }
 
+        if (!_currentUser.HasPermissionForTenant("roles.create", tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+
+        // Priority validation runs AFTER tenant/scope/permission gates to avoid leaking authority details.
+        var priorityResult = await RolePriorityPolicyHelper.ValidateRequestedPriorityAsync(
+            _adminRepository,
+            _roleRepository,
+            _currentUser,
+            request.Priority,
+            existingRolePriority: null,
+            _l,
+            ct
+        );
+        if (priorityResult.IsFailure)
+            return priorityResult.Error;
+
         // ===== BUILD TENANT CODE PREFIX =====
         string prefix = "System";
         if (tenantId.HasValue)
         {
             var tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ct);
-            if (tenant != null)
-                prefix = tenant.Code;
+            if (tenant == null)
+            {
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+            }
+
+            prefix = tenant.Code;
         }
         var code = $"{prefix}_{request.Code}".ToUpperInvariant();
 
-        // Check for duplicate code AFTER prefix is applied
-        if (await _roleRepository.CodeExistsAsync(code, null, ct))
+        // Check for duplicate code AFTER prefix is applied, scoped explicitly to target tenantId
+        if (await _roleRepository.CodeExistsAsync(code, tenantId, excludeId: null, ct))
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("role"));
         }
 
-        // ===== QUOTA CHECK + CREATE (Transaction with execution strategy support) =====
-        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(async (cancellationToken) =>
-        {
-            // Check role quota inside transaction
-            if (tenantId.HasValue)
+        // Validate initial permissions (fail-closed + Sudo step-up) BEFORE landing check & persistence.
+        var initialPermsResult = await ResolveAndAuthorizeInitialPermissionsAsync(
+            request,
+            tenantId,
+            ct
+        );
+        if (initialPermsResult.IsFailure)
+            return initialPermsResult.Error;
+        var (validAssignments, initialPermissionCodes) = initialPermsResult.Value;
+
+        var landingResult = _landingTargetValidator is not null
+            ? await _landingTargetValidator.ValidateForRoleAsync(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                tenantId,
+                rolePermissionCodes: initialPermissionCodes,
+                isSystemRole: false,
+                ct
+            )
+            : LandingTargetValidator.ValidateSyntaxAndEnforcementOnly(
+                request.DefaultLandingTarget,
+                request.IsLandingEnforced,
+                _l
+            );
+        if (landingResult.IsFailure)
+            return landingResult.Error;
+        var normalizedLandingTarget = landingResult.Value;
+
+        // ===== QUOTA CHECK + CREATE ROLE (+ INITIAL PERMISSIONS IN SAME TX) =====
+        var createdRoleId = Guid.NewGuid();
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result<string>>(
+            async (cancellationToken) =>
             {
-                var quotaResult = await _quotaService.CanCreateRoleAsync(tenantId.Value, cancellationToken);
-                if (quotaResult.IsFailure)
+                if (tenantId.HasValue)
                 {
-                    return Error.Validation(quotaResult.Error.Message);
+                    var quotaResult = await _quotaService.CanCreateRoleAsync(
+                        tenantId.Value,
+                        cancellationToken
+                    );
+                    if (quotaResult.IsFailure)
+                    {
+                        return Error.Validation(quotaResult.Error.Message);
+                    }
                 }
-            }
 
-            var role = new Identity.Domain.Entities.Role
-            {
-                Id = Guid.NewGuid(),
-                NameEn = request.NameEn,
-                NameAr = request.NameAr,
-                Code = code,
-                DescriptionEn = request.DescriptionEn,
-                DescriptionAr = request.DescriptionAr,
-                TenantId = tenantId,
-                Priority = request.Priority,
-                IsActive = true,
-                IsSystem = false,
-                CreatedAt = DateTime.UtcNow,
-            };
+                var role = new Identity.Domain.Entities.Role
+                {
+                    Id = createdRoleId,
+                    NameEn = request.NameEn,
+                    NameAr = request.NameAr,
+                    Code = code,
+                    DescriptionEn = request.DescriptionEn,
+                    DescriptionAr = request.DescriptionAr,
+                    TenantId = tenantId,
+                    Priority = request.Priority,
+                    DefaultLandingTarget = normalizedLandingTarget,
+                    IsLandingEnforced = request.IsLandingEnforced,
+                    IsActive = true,
+                    IsSystem = false,
+                    CreatedAt = DateTime.UtcNow,
+                };
 
-            await _roleRepository.AddAsync(role, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+                await _roleRepository.AddAsync(role, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return _idEncryption.Encrypt(role.Id);
-        }, ct);
+                if (validAssignments.Count > 0)
+                {
+                    var rolePermissions =
+                        RolePermissionAssignmentValidator.BuildRolePermissionEntities(
+                            role.Id,
+                            validAssignments
+                        );
+                    await _roleRepository.AddPermissionsDirectAsync(
+                        rolePermissions,
+                        cancellationToken
+                    );
+                }
+
+                return _idEncryption.Encrypt(role.Id);
+            },
+            ct
+        );
 
         if (txResult.IsFailure)
             return txResult;
 
-        // Notify quota counter system of the new role (outside transaction, after commit)
         if (tenantId.HasValue)
             await _quotaService.OnResourceCreatedAsync(tenantId.Value, "role", ct);
+
+        await PublishInitialPermissionSideEffectsAsync(
+            createdRoleId,
+            tenantId,
+            validAssignments,
+            ct
+        );
 
         return txResult;
     }

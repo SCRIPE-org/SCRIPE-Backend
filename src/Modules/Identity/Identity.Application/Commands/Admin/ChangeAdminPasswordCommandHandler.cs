@@ -1,19 +1,26 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
-using Core.Domain.Entities;
 using Identity.Application.Abstractions;
+using Identity.Application.Commands.Auth;
+using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using AdminEntity = Identity.Domain.Entities.Admin;
 
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Handler for ChangeAdminPasswordCommand
+/// Handles <see cref="ChangeAdminPasswordCommand"/>: enforces non-impersonation, data scope,
+/// current password + serialized TOTP/backup-code verification with lockout tracking, authoritative
+/// password policy/history mutation, sibling session revocation, and in-place session rotation.
 /// </summary>
-public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAdminPasswordCommand, Result>
+public sealed partial class ChangeAdminPasswordCommandHandler
+    : IRequestHandler<ChangeAdminPasswordCommand, Result<TokenResponse>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IIdEncryptionService _idEncryption;
@@ -24,11 +31,24 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
     private readonly IAuditService _auditService;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAccountRevocationCache _revocationCache;
+    private readonly IAuditHubSubscriptionRegistry _auditHubSubscriptions;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<ChangeAdminPasswordCommandHandler> _logger;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
+    private readonly INotificationService? _notificationService;
+    private readonly IPasswordMutationService? _passwordMutationService;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
+    private readonly ISudoService? _sudoService;
+    private readonly IAdminPasskeyRepository? _passkeyRepository;
+    private readonly ITenantRepository? _tenantRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ChangeAdminPasswordCommandHandler"/> class.
+    /// </summary>
     public ChangeAdminPasswordCommandHandler(
         IAdminRepository adminRepository,
         IIdEncryptionService idEncryption,
@@ -39,10 +59,20 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         IAuditService auditService,
         IRefreshTokenRepository refreshTokenRepository,
         IAccountRevocationCache revocationCache,
+        IAuditHubSubscriptionRegistry auditHubSubscriptions,
         IEmailSender emailSender,
         ILogger<ChangeAdminPasswordCommandHandler> logger,
         ILocalizer localizer,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        INotificationService? notificationService = null,
+        IPasswordMutationService? passwordMutationService = null,
+        ISessionIssuerService? sessionIssuerService = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null,
+        ISudoService? sudoService = null,
+        IAdminPasskeyRepository? passkeyRepository = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _adminRepository = adminRepository;
@@ -54,14 +84,36 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
         _auditService = auditService;
         _refreshTokenRepository = refreshTokenRepository;
         _revocationCache = revocationCache;
+        _auditHubSubscriptions = auditHubSubscriptions;
         _emailSender = emailSender;
         _logger = logger;
         _l = localizer;
         _currentUser = currentUser;
+        _notificationService = notificationService;
+        _passwordMutationService = passwordMutationService;
+        _sessionIssuerService = sessionIssuerService;
+        _securityPolicyService = securityPolicyService;
+        _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
+        _sudoService = sudoService;
+        _passkeyRepository = passkeyRepository;
+        _tenantRepository = tenantRepository;
     }
 
-    public async Task<Result> Handle(ChangeAdminPasswordCommand request, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<Result<TokenResponse>> Handle(
+        ChangeAdminPasswordCommand request,
+        CancellationToken ct
+    )
     {
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
+
         var idDecrypted = _idEncryption.TryDecrypt(request.AdminId);
         if (idDecrypted is null || idDecrypted == Guid.Empty)
         {
@@ -70,150 +122,144 @@ public sealed class ChangeAdminPasswordCommandHandler : IRequestHandler<ChangeAd
                 _l["entity.invalidId", new { entity = _l.Entity("admin") }]
             );
         }
+
         var id = idDecrypted.Value;
-
-        // SECURITY: this endpoint is "change YOUR OWN password" (see the doc comment above and
-        // AdminsController's ChangePassword action) — a separate, permission-gated action
-        // (ResetPassword, admins.reset_password) exists for an admin resetting someone else's
-        // password. Without this check, the {id} route parameter was trusted outright: any
-        // authenticated admin could target another admin's id here. The CurrentPassword+2FA
-        // checks below narrow the practical blast radius (the caller still needs the target's
-        // real current password/2FA code), but the endpoint must never process a mismatched id
-        // at all — self-service password change has no reason to accept one.
         if (id != _currentUser.Id)
-        {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["admin.canOnlyChangeOwnPassword"]);
-        }
 
-        var admin = await _adminRepository.GetWithRolesAsync(id, ct);
-        if (admin == null)
-        {
+        var adminWithRoles = await _adminRepository.GetWithRolesAsync(id, ct);
+        if (adminWithRoles == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-        }
 
-        // Validate Data Scope
-        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
-            "admins.update",
+        var scopeError = await ValidateDataScopeAsync(adminWithRoles, ct);
+        if (scopeError is not null)
+            return scopeError;
+
+        var policyTenantId =
+            adminWithRoles.TenantId
+            ?? adminWithRoles.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+
+        await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
+            "admin",
+            id,
+            _distributedLock,
             ct
         );
-        if (accessibleTenantIds != null)
+
+        var targetAdmin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(id, ct) ?? adminWithRoles;
+        if (!ReferenceEquals(targetAdmin, adminWithRoles))
         {
-            var adminTenantIds = admin
-                .AdminRoles.Where(ar => ar.TenantId.HasValue)
-                .Select(ar => ar.TenantId.GetValueOrDefault())
-                .ToList();
-
-            if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (
-                adminTenantIds.Count > 0
-                && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
-            )
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
-
-            if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
-            }
+            targetAdmin.Tenant ??= adminWithRoles.Tenant;
         }
 
-        // Verify current password
-        if (!_passwordHasher.Verify(request.CurrentPassword, admin.PasswordHash))
+        var healthError = ValidateAdminHealth(targetAdmin);
+        if (healthError is not null)
+            return healthError;
+
+        if (
+            await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                targetAdmin.Tenant,
+                targetAdmin.TenantId,
+                _securityPolicyService,
+                _tenantRepository,
+                ct
+            )
+        )
         {
+            return Error.Forbidden(
+                TenantSsoPolicyHelper.SsoRequiredErrorCode,
+                "Single Sign-On (SSO) is required for this workspace. Local password changes are disabled."
+            );
+        }
+
+        var hasLocalPassword = !string.IsNullOrEmpty(targetAdmin.PasswordHash);
+        if (
+            hasLocalPassword
+            && (string.IsNullOrEmpty(request.CurrentPassword) || !_passwordHasher.Verify(request.CurrentPassword, targetAdmin.PasswordHash!))
+        )
+        {
+            await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
+                targetAdmin, policyTenantId, "Invalid current password on admin password change",
+                _securityPolicyService, _unitOfWork, _auditService, ct: ct
+            );
             return Error.Validation(ErrorCodes.PasswordIncorrect, _l["password.incorrect"]);
         }
 
-        // If 2FA is enabled, require a valid code
-        if (admin.IsTwoFactorEnabled)
+        var hasPasskey = _passkeyRepository is not null
+            && (await _passkeyRepository.GetByAdminIdAsync(id, ct)).Any(p => !p.IsDeleted);
+
+        if (targetAdmin.IsTwoFactorEnabled)
         {
-            if (string.IsNullOrEmpty(request.TwoFactorCode))
-            {
-                return Error.Validation(
-                    ErrorCodes.TwoFactorCodeRequired,
-                    _l["twoFactor.codeRequired"]
-                );
-            }
-
-            if (
-                string.IsNullOrEmpty(admin.TwoFactorSecret)
-                || !_tfaService.VerifyCode(admin.TwoFactorSecret, request.TwoFactorCode)
-            )
-            {
-                return Error.Validation(
-                    ErrorCodes.TwoFactorInvalidCode,
-                    _l["twoFactor.invalidCode"]
-                );
-            }
-        }
-
-        admin.PasswordHash = _passwordHasher.Hash(request.NewPassword);
-        admin.PasswordLastChanged = DateTime.UtcNow;
-        admin.MustChangePassword = false; // Clear forced change flag
-
-        // OWASP ASVS V3.3.3: Invalidate ALL active sessions on password change.
-        // If an attacker stole a refresh token before the password change,
-        // revoking all sessions ensures they lose access immediately.
-        await _refreshTokenRepository.RevokeAllForAdminAsync(
-            admin.Id,
-            "Password changed — all sessions revoked (OWASP V3.3.3)",
-            ct
-        );
-        _logger.LogInformation(
-            "All sessions revoked for admin {AdminId} after password change",
-            id
-        );
-
-        // GetWithRolesAsync's projection is .AsNoTracking() — the mutations above are on a
-        // detached instance EF isn't watching. Without this, SaveChangesAsync silently no-ops.
-        //
-        // Tenant/AdminRoles were only needed for the scope/policy checks above — DbSet.Update()
-        // walks the full entity graph and tries to re-attach them, but they're already tracked
-        // elsewhere in this DbContext scope (confirmed live: caused ENTITY_OPERATION_CONFLICT
-        // on Tenant). Clear them first so only the Admin row itself gets attached.
-        admin.Tenant = null;
-        admin.AdminRoles = [];
-        _adminRepository.Update(admin);
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        // Revoking the refresh token alone doesn't touch any access token this admin's other
-        // devices already hold — it would otherwise stay valid for its full remaining lifetime.
-        // Mark the account so the next request with that token is rejected outright, mirroring
-        // AdminResetPasswordWithOtpCommandHandler / ResetPasswordWithOtpCommandHandler.
-        _revocationCache.MarkRevoked(admin.Id);
-
-        await _auditService.LogSecurityEventAsync(
-            AuditEventTypes.PasswordChanged,
-            System.Text.Json.JsonSerializer.Serialize(
-                new { AdminId = id, Username = admin.Username }
-            ),
-            ct
-        );
-
-        // Notify the admin their own password changed. A failed notification must never fail
-        // the password change itself — same non-blocking try/catch used across this codebase's
-        // other password-change paths.
-        try
-        {
-            await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                admin.Email,
-                "PasswordChanged",
-                new Dictionary<string, string>
-                {
-                    { "UserName", admin.FirstName ?? admin.Username }
-                },
-                ct
+            var codeError = await VerifySecondFactorAsync(
+                targetAdmin, policyTenantId, request.TwoFactorCode,
+                allowPasskeySudoFallback: !hasLocalPassword && hasPasskey, ct: ct
             );
+            if (codeError is not null)
+                return codeError;
         }
-        catch (Exception ex)
+        else if (!hasLocalPassword && hasPasskey && _sudoService is not null)
         {
-            _logger.LogError(ex, "Failed to send admin password-changed notification email");
+            var sudo = await _sudoService.ValidateCurrentSessionElevationAsync(id, null, ct);
+            if (!sudo.IsValid)
+                return Error.Forbidden(sudo.FailureCode ?? "Identity.SudoRequired", sudo.FailureMessage ?? "Cryptographic Sudo elevation is required for initial password setup.");
         }
 
-        return Result.Success();
+        if (_passwordMutationService is not null && _sessionIssuerService is not null)
+            return await RotateWithAuthoritativeServicesAsync(targetAdmin, adminWithRoles, policyTenantId, request, ct);
+
+        return await RotateLegacyFallbackAsync(targetAdmin, id, request.NewPassword, ct);
+    }
+
+    private Error? ValidateAdminHealth(AdminEntity admin)
+    {
+        if (admin.IsDeleted || !admin.IsActive)
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        if (!admin.IsAccountActivated)
+            return Error.Unauthorized(ErrorCodes.AccountNotActivated, _l["auth.accountNotActivated"]);
+        if (admin.Tenant is { IsActive: false } or { IsDeleted: true })
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]);
+        if (admin.Tenant is { IsSuspended: true })
+            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantSuspended"]);
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+            return Error.Unauthorized(ErrorCodes.AccountLocked, AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd));
+        return null;
+    }
+
+    private async Task<Error?> VerifySecondFactorAsync(
+        AdminEntity admin,
+        Guid? policyTenantId,
+        string? rawCode,
+        bool allowPasskeySudoFallback,
+        CancellationToken ct
+    )
+    {
+        var code = rawCode?.Trim();
+        if (string.IsNullOrEmpty(code))
+        {
+            if (allowPasskeySudoFallback && _sudoService is not null)
+            {
+                var sudo = await _sudoService.ValidateCurrentSessionElevationAsync(admin.Id, null, ct);
+                if (sudo.IsValid && string.Equals(sudo.MethodUsed, "passkey", StringComparison.OrdinalIgnoreCase))
+                    return null;
+                if (!sudo.IsValid)
+                    return Error.Forbidden(sudo.FailureCode ?? "Identity.SudoRequired", sudo.FailureMessage ?? "Passkey Sudo elevation or TOTP code is required.");
+            }
+            return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
+        }
+
+        var totpStatus = await TotpVerificationGuard.VerifyAndTrackAdminTotpAsync(admin, code, _tfaService, _distributedCache, ct);
+        if (totpStatus == TotpVerificationStatus.Valid)
+            return null;
+        if (totpStatus == TotpVerificationStatus.Replayed)
+            return Error.Validation(ErrorCodes.TwoFactorCodeAlreadyUsed, _l["twoFactor.codeAlreadyUsed"]);
+        if (admin.VerifyAndConsumeBackupCode(code, _tfaService.HashBackupCode))
+            return null;
+
+        await AccountLockoutRecordingHelper.RecordAdminFailureAsync(
+            admin, policyTenantId, "Invalid 2FA code on admin password change",
+            _securityPolicyService, _unitOfWork, _auditService, ct: ct
+        );
+        return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
     }
 }

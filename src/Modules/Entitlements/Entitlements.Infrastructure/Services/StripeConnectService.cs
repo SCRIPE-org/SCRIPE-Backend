@@ -39,31 +39,71 @@ public sealed partial class StripeConnectService : IStripeConnectService
         _logger = logger;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Created Stripe Express account {AccountId} for tenant {TenantId}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Created Stripe Express account {AccountId} for tenant {TenantId}"
+    )]
     private partial void LogCreatedExpressAccount(string accountId, Guid tenantId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Stripe API error creating Connect account for Tenant {TenantId}: {Code} — {Message}")]
-    private partial void LogCreateAccountError(Exception ex, Guid tenantId, string? code, string message);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Stripe API error creating Connect account for Tenant {TenantId}: {Code} — {Message}"
+    )]
+    private partial void LogCreateAccountError(
+        Exception ex,
+        Guid tenantId,
+        string? code,
+        string message
+    );
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Stripe API error creating onboarding link for {AccountId}: {Message}")]
-    private partial void LogCreateOnboardingLinkError(Exception ex, string accountId, string message);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Stripe API error creating onboarding link for {AccountId}: {Message}"
+    )]
+    private partial void LogCreateOnboardingLinkError(
+        Exception ex,
+        string accountId,
+        string message
+    );
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Stripe API error creating dashboard login link for {AccountId}: {Message}")]
-    private partial void LogCreateDashboardLoginLinkError(Exception ex, string accountId, string message);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Stripe API error creating dashboard login link for {AccountId}: {Message}"
+    )]
+    private partial void LogCreateDashboardLoginLinkError(
+        Exception ex,
+        string accountId,
+        string message
+    );
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "No Stripe webhook secrets configured. Set Stripe:ConnectWebhookSecret in appsettings.json.")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "No Stripe webhook secrets configured. Set Stripe:ConnectWebhookSecret in appsettings.json."
+    )]
     private partial void LogNoWebhookSecrets();
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Connect webhook signature verified using {SecretName}")]
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Connect webhook signature verified using {SecretName}"
+    )]
     private partial void LogWebhookSignatureVerified(string secretName);
 
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Connect webhook signature check with {SecretName} failed: {Message}")]
+    [LoggerMessage(
+        Level = LogLevel.Debug,
+        Message = "Connect webhook signature check with {SecretName} failed: {Message}"
+    )]
     private partial void LogWebhookSignatureCheckFailed(string secretName, string message);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid Stripe Connect webhook signature: No configured secret matched. Tried {Count} secret(s). Ensure Stripe:ConnectWebhookSecret in appsettings.json matches the whsec_ shown by `stripe listen`.")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Invalid Stripe Connect webhook signature: No configured secret matched. Tried {Count} secret(s). Ensure Stripe:ConnectWebhookSecret in appsettings.json matches the whsec_ shown by `stripe listen`."
+    )]
     private partial void LogInvalidWebhookSignature(int count);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to retrieve Stripe account {AccountId}: {Message}")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Failed to retrieve Stripe account {AccountId}: {Message}"
+    )]
     private partial void LogRetrieveAccountError(Exception ex, string accountId, string message);
 
     public async Task<ConnectAccountCreationResult> CreateExpressAccountAsync(
@@ -79,26 +119,30 @@ public sealed partial class StripeConnectService : IStripeConnectService
         {
             var prefix = _settings.MetadataPrefix;
             var accountService = new AccountService();
-            var account = await accountService.CreateAsync(new AccountCreateOptions
-            {
-                Type = "express",
-                Settings = new AccountSettingsOptions
+            var account = await accountService.CreateAsync(
+                new AccountCreateOptions
                 {
-                    Payouts = new AccountSettingsPayoutsOptions
+                    Type = "express",
+                    Settings = new AccountSettingsOptions
                     {
-                        Schedule = new AccountSettingsPayoutsScheduleOptions
+                        Payouts = new AccountSettingsPayoutsOptions
                         {
-                            DelayDays = payoutDelayDays,
-                            Interval = "daily"
-                        }
-                    }
+                            Schedule = new AccountSettingsPayoutsScheduleOptions
+                            {
+                                DelayDays = payoutDelayDays,
+                                Interval = "daily",
+                            },
+                        },
+                    },
+                    Metadata = new Dictionary<string, string>
+                    {
+                        [StripeMetadataKeys.TenantId(prefix)] = tenantId.ToString(),
+                        [StripeMetadataKeys.PlatformKey] =
+                            _branding.PlatformName.ToLowerInvariant(),
+                    },
                 },
-                Metadata = new Dictionary<string, string>
-                {
-                    [StripeMetadataKeys.TenantId(prefix)] = tenantId.ToString(),
-                    [StripeMetadataKeys.PlatformKey] = _branding.PlatformName.ToLowerInvariant()
-                }
-            }, cancellationToken: ct);
+                cancellationToken: ct
+            );
 
             LogCreatedExpressAccount(account.Id, tenantId);
 
@@ -121,21 +165,30 @@ public sealed partial class StripeConnectService : IStripeConnectService
     )
     {
         // ASVS V5.1: Validate input format before external call
-        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(stripeAccountId)
+            || !stripeAccountId.StartsWith("acct_", StringComparison.OrdinalIgnoreCase)
+        )
         {
-            throw new ArgumentException("Invalid Stripe account ID format.", nameof(stripeAccountId));
+            throw new ArgumentException(
+                "Invalid Stripe account ID format.",
+                nameof(stripeAccountId)
+            );
         }
 
         try
         {
             var linkService = new AccountLinkService();
-            var link = await linkService.CreateAsync(new AccountLinkCreateOptions
-            {
-                Account = stripeAccountId,
-                RefreshUrl = _settings.ConnectOnboardingRefreshUrl,
-                ReturnUrl = _settings.ConnectOnboardingReturnUrl,
-                Type = "account_onboarding"
-            }, cancellationToken: ct);
+            var link = await linkService.CreateAsync(
+                new AccountLinkCreateOptions
+                {
+                    Account = stripeAccountId,
+                    RefreshUrl = _settings.ConnectOnboardingRefreshUrl,
+                    ReturnUrl = _settings.ConnectOnboardingReturnUrl,
+                    Type = "account_onboarding",
+                },
+                cancellationToken: ct
+            );
 
             return link.Url;
         }
@@ -152,9 +205,15 @@ public sealed partial class StripeConnectService : IStripeConnectService
     )
     {
         // ASVS V5.1: Validate input format
-        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(stripeAccountId)
+            || !stripeAccountId.StartsWith("acct_", StringComparison.OrdinalIgnoreCase)
+        )
         {
-            throw new ArgumentException("Invalid Stripe account ID format.", nameof(stripeAccountId));
+            throw new ArgumentException(
+                "Invalid Stripe account ID format.",
+                nameof(stripeAccountId)
+            );
         }
 
         try
@@ -188,8 +247,10 @@ public sealed partial class StripeConnectService : IStripeConnectService
         var secretsToTry = new List<(string Name, string Secret)>();
         if (!string.IsNullOrWhiteSpace(_settings.ConnectWebhookSecret))
             secretsToTry.Add(("ConnectWebhookSecret", _settings.ConnectWebhookSecret));
-        if (!string.IsNullOrWhiteSpace(_settings.WebhookSecret) &&
-            _settings.WebhookSecret != _settings.ConnectWebhookSecret)
+        if (
+            !string.IsNullOrWhiteSpace(_settings.WebhookSecret)
+            && _settings.WebhookSecret != _settings.ConnectWebhookSecret
+        )
             secretsToTry.Add(("WebhookSecret (fallback)", _settings.WebhookSecret));
 
         if (secretsToTry.Count == 0)
@@ -244,18 +305,14 @@ public sealed partial class StripeConnectService : IStripeConnectService
                     null
                 ),
 
-            "payout.paid" when stripeEvent.Data.Object is Payout payout =>
-                new ConnectWebhookEvent(
-                    stripeEvent.Id,
-                    stripeEvent.Type,
-                    stripeEvent.Account,
-                    null,
-                    new ConnectPayoutEvent(
-                        stripeEvent.Account ?? "",
-                        (decimal)payout.Amount
-                    ),
-                    null
-                ),
+            "payout.paid" when stripeEvent.Data.Object is Payout payout => new ConnectWebhookEvent(
+                stripeEvent.Id,
+                stripeEvent.Type,
+                stripeEvent.Account,
+                null,
+                new ConnectPayoutEvent(stripeEvent.Account ?? "", (decimal)payout.Amount),
+                null
+            ),
 
             // payment_intent.succeeded on a Connected Account — records platform commission
             "payment_intent.succeeded" when stripeEvent.Data.Object is PaymentIntent pi =>
@@ -268,10 +325,11 @@ public sealed partial class StripeConnectService : IStripeConnectService
                     new ConnectPaymentIntentEvent(
                         stripeEvent.Account ?? "",
                         pi.Id,
-                        (decimal)pi.AmountReceived,           // gross in cents
+                        (decimal)pi.AmountReceived, // gross in cents
                         (decimal)(pi.ApplicationFeeAmount ?? 0), // our fee in cents
                         pi.Currency ?? "usd",
-                        pi.Metadata?.ToDictionary(k => k.Key, v => v.Value) ?? new Dictionary<string, string>()
+                        pi.Metadata?.ToDictionary(k => k.Key, v => v.Value)
+                            ?? new Dictionary<string, string>()
                     )
                 ),
 
@@ -282,7 +340,7 @@ public sealed partial class StripeConnectService : IStripeConnectService
                 null,
                 null,
                 null
-            )
+            ),
         };
     }
 
@@ -290,12 +348,19 @@ public sealed partial class StripeConnectService : IStripeConnectService
 
     public async Task<ConnectAccountUpdate> RetrieveAccountAsync(
         string stripeAccountId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // ASVS V5.1: Validate input format before external call
-        if (string.IsNullOrWhiteSpace(stripeAccountId) || !stripeAccountId.StartsWith("acct_", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(stripeAccountId)
+            || !stripeAccountId.StartsWith("acct_", StringComparison.OrdinalIgnoreCase)
+        )
         {
-            throw new ArgumentException("Invalid Stripe account ID format.", nameof(stripeAccountId));
+            throw new ArgumentException(
+                "Invalid Stripe account ID format.",
+                nameof(stripeAccountId)
+            );
         }
 
         try

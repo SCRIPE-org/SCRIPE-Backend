@@ -2,11 +2,11 @@ namespace Identity.Infrastructure.Settings;
 
 /// <summary>
 /// Disposable/temporary email domain blocklist for signup protection.
-/// 
+///
 /// Prevents tenant spam via throwaway email addresses.
 /// Referenced by the signup validation handler to reject signups from
 /// disposable email providers. Update this list periodically.
-/// 
+///
 /// Config: appsettings.json → Signup.BlockDisposableEmails (default: true)
 /// </summary>
 public static class DisposableEmailDomains
@@ -38,7 +38,6 @@ public static class DisposableEmailDomains
         "mailnesia.com",
         "getnada.com",
         "tempinbox.com",
-
         // Additional popular services
         "maildrop.cc",
         "discard.email",
@@ -54,7 +53,6 @@ public static class DisposableEmailDomains
         "spamgourmet.com",
         "burnermail.io",
         "inboxbear.com",
-
         // Other known disposable domains
         "mintemail.com",
         "receiveee.com",

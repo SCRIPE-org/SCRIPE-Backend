@@ -1,11 +1,11 @@
+using System;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
-using System;
 
 namespace PartyKernel.Application.Commands;
 
@@ -25,7 +25,8 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
         IPartyKernelUnitOfWork unitOfWork,
         IAdminReader adminReader,
         IUserReader userReader,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
@@ -40,7 +41,8 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("party") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("party") }]
+            );
         }
         var id = request.Id;
 
@@ -66,7 +68,11 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
         // cannot be safely updated through this tenant-facing command.
         if (request.LinkedAdminId.HasValue)
         {
-            var adminResult = await _adminReader.GetByIdAsync(tenantId, request.LinkedAdminId.Value, ct);
+            var adminResult = await _adminReader.GetByIdAsync(
+                tenantId,
+                request.LinkedAdminId.Value,
+                ct
+            );
             if (adminResult.IsFailure)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -75,7 +81,11 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
 
         if (request.LinkedUserId.HasValue)
         {
-            var userResult = await _userReader.GetByIdAsync(tenantId, request.LinkedUserId.Value, ct);
+            var userResult = await _userReader.GetByIdAsync(
+                tenantId,
+                request.LinkedUserId.Value,
+                ct
+            );
             if (userResult.IsFailure)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
@@ -84,13 +94,18 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
 
         if (entity.Type != request.Type)
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, "Party type is immutable after creation.");
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                "Party type is immutable after creation."
+            );
         }
 
         if (!MatchesCurrentVersion(entity.RowVersion, request.RowVersion))
         {
-            return Error.Conflict(ErrorCodes.ConcurrencyConflict,
-                "The Party was changed after it was read. Reload the profile and retry the update.");
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "The Party was changed after it was read. Reload the profile and retry the update."
+            );
         }
 
         entity.DisplayName = request.DisplayName;
@@ -101,8 +116,10 @@ public sealed class UpdatePartyCommandHandler : IRequestHandler<UpdatePartyComma
         var outcome = await _unitOfWork.SavePartyUpdateChangesAsync(ct);
         return outcome == PartyUpdateSaveOutcome.Saved
             ? Result.Success()
-            : Error.Conflict(ErrorCodes.ConcurrencyConflict,
-                "The Party was changed by another update. Reload the profile and retry.");
+            : Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "The Party was changed by another update. Reload the profile and retry."
+            );
     }
 
     private static bool MatchesCurrentVersion(byte[]? current, byte[]? requested) =>

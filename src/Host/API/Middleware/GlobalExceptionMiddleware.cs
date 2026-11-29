@@ -1,4 +1,3 @@
-
 using System.Net;
 using System.Text.Json;
 using Core.Application.Common;
@@ -12,6 +11,7 @@ namespace API.Middleware;
 /// </summary>
 public class GlobalExceptionMiddleware
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionMiddleware> _logger;
     private readonly IHostEnvironment _env;
@@ -73,6 +73,11 @@ public class GlobalExceptionMiddleware
                 Core.Application.Localization.ErrorCodes.NotFound,
                 "Resource not found"
             ),
+            ServiceUnavailableException => new ErrorResponse(
+                (int)HttpStatusCode.ServiceUnavailable,
+                Core.Application.Localization.ErrorCodes.ServiceUnavailable,
+                "Service temporarily unavailable"
+            ),
             _ => new ErrorResponse(
                 (int)HttpStatusCode.InternalServerError,
                 Core.Application.Localization.ErrorCodes.InternalError,
@@ -82,7 +87,7 @@ public class GlobalExceptionMiddleware
         };
 
         context.Response.StatusCode = response.StatusCode;
-        await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+        await context.Response.WriteAsync(JsonSerializer.Serialize(response, JsonOptions));
     }
 
     /// <summary>

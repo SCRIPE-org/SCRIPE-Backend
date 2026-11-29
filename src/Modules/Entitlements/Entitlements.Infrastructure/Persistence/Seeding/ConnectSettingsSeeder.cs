@@ -1,4 +1,3 @@
-
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -24,8 +23,9 @@ public static class ConnectSettingsSeeder
         var logger = loggerFactory.CreateLogger("ConnectSettingsSeeder");
 
         // Check if the singleton already exists
-        var exists = await db.ConnectPlatformSettings
-            .AnyAsync(s => s.Id == ConnectPlatformSettings.SingletonId);
+        var exists = await db.ConnectPlatformSettings.AnyAsync(s =>
+            s.Id == ConnectPlatformSettings.SingletonId
+        );
 
         if (exists)
         {
@@ -36,7 +36,7 @@ public static class ConnectSettingsSeeder
         var singleton = new ConnectPlatformSettings
         {
             Id = ConnectPlatformSettings.SingletonId,
-            GlobalCommissionRate = 0.10m,   // 10% default
+            GlobalCommissionRate = 0.10m, // 10% default
             DefaultPayoutDelayDays = 7,
             ConnectEnabled = true,
             CreatedAt = DateTime.UtcNow,
@@ -46,8 +46,8 @@ public static class ConnectSettingsSeeder
         await unitOfWork.SaveChangesAsync(CancellationToken.None);
 
         logger.LogInformation(
-            "ConnectSettingsSeeder: Created singleton with GlobalCommissionRate={Rate:P0}, " +
-            "PayoutDelayDays={Days}, ConnectEnabled={Enabled}",
+            "ConnectSettingsSeeder: Created singleton with GlobalCommissionRate={Rate:P0}, "
+                + "PayoutDelayDays={Days}, ConnectEnabled={Enabled}",
             singleton.GlobalCommissionRate,
             singleton.DefaultPayoutDelayDays,
             singleton.ConnectEnabled

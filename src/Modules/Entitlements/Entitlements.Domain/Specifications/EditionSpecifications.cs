@@ -18,9 +18,7 @@ public sealed class EditionSearchSpec : Specification<Edition>
     public EditionSearchSpec(string search) => _search = search;
 
     public override Expression<Func<Edition, bool>> ToExpression() =>
-        e =>
-            e.Name.Contains(_search)
-            || (e.Description != null && e.Description.Contains(_search));
+        e => e.Name.Contains(_search) || (e.Description != null && e.Description.Contains(_search));
 }
 
 /// <summary>

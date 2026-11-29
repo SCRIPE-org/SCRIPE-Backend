@@ -10,8 +10,10 @@ namespace Venue.Application.Tests.Services;
 
 public sealed class BookingSlotPolicyValidatorTests
 {
-    private readonly IAvailabilityCalendarRepository _calendars = Substitute.For<IAvailabilityCalendarRepository>();
-    private readonly IFacilityResourceProfileRepository _profiles = Substitute.For<IFacilityResourceProfileRepository>();
+    private readonly IAvailabilityCalendarRepository _calendars =
+        Substitute.For<IAvailabilityCalendarRepository>();
+    private readonly IFacilityResourceProfileRepository _profiles =
+        Substitute.For<IFacilityResourceProfileRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly BookingSlotPolicyValidator _validator;
 
@@ -34,14 +36,19 @@ public sealed class BookingSlotPolicyValidatorTests
     }
 
     [Theory]
-    [InlineData(13, 0, 14, 0, true)]   // 13:00 - 14:00 (aligned) -> PASS
-    [InlineData(14, 0, 15, 0, true)]   // 14:00 - 15:00 (aligned) -> PASS
+    [InlineData(13, 0, 14, 0, true)] // 13:00 - 14:00 (aligned) -> PASS
+    [InlineData(14, 0, 15, 0, true)] // 14:00 - 15:00 (aligned) -> PASS
     [InlineData(13, 15, 14, 15, false)] // 13:15 - 14:15 (unaligned start) -> FAIL
     [InlineData(13, 30, 14, 30, false)] // 13:30 - 14:30 (unaligned start) -> FAIL
-    [InlineData(13, 0, 14, 30, false)]  // 13:00 - 14:30 (90 min on 60 min single-slot) -> FAIL
-    [InlineData(13, 0, 13, 30, false)]  // 13:00 - 13:30 (30 min on 60 min single-slot) -> FAIL
+    [InlineData(13, 0, 14, 30, false)] // 13:00 - 14:30 (90 min on 60 min single-slot) -> FAIL
+    [InlineData(13, 0, 13, 30, false)] // 13:00 - 13:30 (30 min on 60 min single-slot) -> FAIL
     public void ValidateSlot_SixtyMinuteSlot_EnforcesExactAlignment(
-        int startHour, int startMin, int endHour, int endMin, bool expectedSuccess)
+        int startHour,
+        int startMin,
+        int endHour,
+        int endMin,
+        bool expectedSuccess
+    )
     {
         var policy = new BookingSlotPolicy
         {
@@ -60,12 +67,17 @@ public sealed class BookingSlotPolicyValidatorTests
     }
 
     [Theory]
-    [InlineData(9, 0, 10, 30, true)]   // 09:00 - 10:30 (aligned) -> PASS
-    [InlineData(10, 30, 12, 0, true)]  // 10:30 - 12:00 (aligned) -> PASS
+    [InlineData(9, 0, 10, 30, true)] // 09:00 - 10:30 (aligned) -> PASS
+    [InlineData(10, 30, 12, 0, true)] // 10:30 - 12:00 (aligned) -> PASS
     [InlineData(10, 0, 11, 30, false)] // 10:00 - 11:30 (unaligned start) -> FAIL
-    [InlineData(9, 0, 10, 0, false)]   // 09:00 - 10:00 (60 min on 90 min policy) -> FAIL
+    [InlineData(9, 0, 10, 0, false)] // 09:00 - 10:00 (60 min on 90 min policy) -> FAIL
     public void ValidateSlot_NinetyMinuteSlot_EnforcesNinetyMinuteGrid(
-        int startHour, int startMin, int endHour, int endMin, bool expectedSuccess)
+        int startHour,
+        int startMin,
+        int endHour,
+        int endMin,
+        bool expectedSuccess
+    )
     {
         var policy = new BookingSlotPolicy
         {
@@ -120,14 +132,19 @@ public sealed class BookingSlotPolicyValidatorTests
         };
 
         var startUtc = new DateTime(2026, 10, 10, 17, 0, 0, DateTimeKind.Utc); // 13:00 EDT
-        var endUtc = new DateTime(2026, 10, 10, 18, 0, 0, DateTimeKind.Utc);   // 14:00 EDT
+        var endUtc = new DateTime(2026, 10, 10, 18, 0, 0, DateTimeKind.Utc); // 14:00 EDT
         var result = _validator.ValidateSlot(policy, null, startUtc, endUtc);
         Assert.True(result.IsSuccess);
 
         // 17:15 UTC = 13:15 EDT -> unaligned
         var unalignedStartUtc = new DateTime(2026, 10, 10, 17, 15, 0, DateTimeKind.Utc);
         var unalignedEndUtc = new DateTime(2026, 10, 10, 18, 15, 0, DateTimeKind.Utc);
-        var unalignedResult = _validator.ValidateSlot(policy, null, unalignedStartUtc, unalignedEndUtc);
+        var unalignedResult = _validator.ValidateSlot(
+            policy,
+            null,
+            unalignedStartUtc,
+            unalignedEndUtc
+        );
         Assert.False(unalignedResult.IsSuccess);
     }
 
@@ -175,7 +192,8 @@ public sealed class BookingSlotPolicyValidatorTests
             TimeZoneId = "UTC",
             EffectiveFrom = startUtc,
         };
-        _calendars.GetActiveForResourceAsync(resourceId, startUtc, Arg.Any<CancellationToken>())
+        _calendars
+            .GetActiveForResourceAsync(resourceId, startUtc, Arg.Any<CancellationToken>())
             .Returns(calendar);
 
         var result = await _validator.ValidateSlotAsync(resource, startUtc, endUtc);
@@ -204,20 +222,17 @@ public sealed class BookingSlotPolicyValidatorTests
         var startUtc = new DateTime(2026, 10, 10, 13, 0, 0, DateTimeKind.Utc);
         var endUtc = new DateTime(2026, 10, 10, 14, 0, 0, DateTimeKind.Utc);
 
-        _calendars.GetActiveForResourceAsync(resourceId, startUtc, Arg.Any<CancellationToken>())
+        _calendars
+            .GetActiveForResourceAsync(resourceId, startUtc, Arg.Any<CancellationToken>())
             .Returns((AvailabilityCalendar?)null);
 
         var profile = new FacilityResourceProfile
         {
             Id = profileId,
             Name = "Padel Profile",
-            OperatingPolicy = new OperatingPolicy
-            {
-                TimeZoneId = "UTC",
-            },
+            OperatingPolicy = new OperatingPolicy { TimeZoneId = "UTC" },
         };
-        _profiles.GetByIdAsync(profileId, Arg.Any<CancellationToken>())
-            .Returns(profile);
+        _profiles.GetByIdAsync(profileId, Arg.Any<CancellationToken>()).Returns(profile);
 
         var result = await _validator.ValidateSlotAsync(resource, startUtc, endUtc);
 

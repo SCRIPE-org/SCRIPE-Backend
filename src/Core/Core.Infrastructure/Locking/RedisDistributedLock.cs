@@ -99,7 +99,8 @@ public class RedisDistributedLock : IDistributedLock
         RedisKey lockKey,
         RedisValue lockValue,
         TimeSpan expiry,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -159,4 +160,10 @@ public class DistributedLockOptions
     /// Provider: "InMemory" (default) or "Redis"
     /// </summary>
     public string Provider { get; set; } = "InMemory";
+
+    /// <summary>
+    /// Explicit opt-in allowing <c>InMemoryDistributedLock</c> in single-instance Production deployments
+    /// even when <c>Cache:Mode</c> is <c>Redis</c>. Defaults to <see langword="false"/> (fail-closed).
+    /// </summary>
+    public bool AllowInMemoryForSingleInstance { get; set; } = false;
 }

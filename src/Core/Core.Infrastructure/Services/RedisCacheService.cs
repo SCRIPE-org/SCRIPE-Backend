@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Converters;
+using Core.Infrastructure.Settings;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 namespace Core.Infrastructure.Services;
@@ -15,6 +17,7 @@ public sealed class RedisCacheService : ICacheService
     private readonly IDistributedCache _cache;
     private readonly IConnectionMultiplexer _connectionMultiplexer;
     private readonly ILogger<RedisCacheService> _logger;
+    private readonly string _instanceName;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -25,13 +28,18 @@ public sealed class RedisCacheService : ICacheService
     public RedisCacheService(
         IDistributedCache cache,
         IConnectionMultiplexer connectionMultiplexer,
-        ILogger<RedisCacheService> logger
+        ILogger<RedisCacheService> logger,
+        IOptions<CacheSettings>? cacheSettings = null
     )
     {
         _cache = cache;
         _connectionMultiplexer = connectionMultiplexer;
         _logger = logger;
+        _instanceName = cacheSettings?.Value?.InstanceName ?? "app:";
     }
+
+    private string QualifyKey(string key) =>
+        string.IsNullOrEmpty(_instanceName) ? key : $"{_instanceName}{key}";
 
     public async Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
         where T : class
@@ -80,15 +88,63 @@ public sealed class RedisCacheService : ICacheService
     {
         ct.ThrowIfCancellationRequested();
 
+        var qualifiedKey = QualifyKey(key);
         var serialized = JsonSerializer.Serialize(value, JsonOptions);
         var added = await _connectionMultiplexer
             .GetDatabase()
-            .StringSetAsync(key, serialized, expiration ?? TimeSpan.FromMinutes(30), When.NotExists);
+            .StringSetAsync(
+                qualifiedKey,
+                serialized,
+                expiration ?? TimeSpan.FromMinutes(30),
+                When.NotExists
+            );
 
         if (added)
-            _logger.LogDebug("Redis cache key atomically claimed: {Key}", key);
+            _logger.LogDebug("Redis cache key atomically claimed: {Key}", qualifiedKey);
 
         return added;
+    }
+
+    public async Task<long> SetMaxAsync(
+        string key,
+        long value,
+        TimeSpan? expiration = null,
+        CancellationToken ct = default
+    )
+    {
+        ct.ThrowIfCancellationRequested();
+        const string script = """
+            local current = redis.call('GET', KEYS[1])
+            local candidate = tonumber(ARGV[1])
+            if (not current) or candidate > tonumber(current) then
+                redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+                return candidate
+            end
+            return tonumber(current)
+            """;
+        var ttl = expiration ?? TimeSpan.FromMinutes(30);
+        var qualifiedKey = QualifyKey(key);
+        var result = await _connectionMultiplexer
+            .GetDatabase()
+            .ScriptEvaluateAsync(
+                script,
+                [qualifiedKey],
+                [
+                    value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    Math.Max(1L, (long)ttl.TotalMilliseconds)
+                        .ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ]
+            );
+        return (long)result;
+    }
+
+    public async Task<long?> GetLongAsync(string key, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var value = await _connectionMultiplexer.GetDatabase().StringGetAsync(QualifyKey(key));
+        if (!value.HasValue)
+            return null;
+        return long.Parse(value.ToString(), System.Globalization.CultureInfo.InvariantCulture);
     }
 
     public async Task RemoveAsync(string key, CancellationToken ct = default)
@@ -107,10 +163,11 @@ public sealed class RedisCacheService : ICacheService
             return;
 
         var db = _connectionMultiplexer.GetDatabase();
+        var qualifiedPrefix = QualifyKey(prefix);
 
         // P3.6: Batch scan + single batch delete instead of N individual deletes.
         // StackExchange.Redis translates Keys() to SCAN internally (non-blocking).
-        var keys = server.Keys(pattern: $"{prefix}*").ToArray();
+        var keys = server.Keys(pattern: $"{qualifiedPrefix}*").ToArray();
 
         if (keys.Length > 0)
         {
@@ -118,7 +175,7 @@ public sealed class RedisCacheService : ICacheService
             await db.KeyDeleteAsync(keys);
         }
 
-        _logger.LogDebug("Redis cache cleared prefix: {Prefix}", prefix);
+        _logger.LogDebug("Redis cache cleared prefix: {Prefix}", qualifiedPrefix);
     }
 
     public async Task<bool> ExistsAsync(string key, CancellationToken ct = default)

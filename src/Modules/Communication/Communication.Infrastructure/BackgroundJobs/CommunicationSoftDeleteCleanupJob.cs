@@ -1,5 +1,5 @@
-using Core.Infrastructure.BackgroundJobs;
 using Communication.Infrastructure.Persistence;
+using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -22,10 +22,9 @@ public class CommunicationSoftDeleteCleanupJob : SoftDeleteCleanupJob<Communicat
     public CommunicationSoftDeleteCleanupJob(
         CommunicationDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<CommunicationSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<CommunicationSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "communication-soft-delete-cleanup";
 

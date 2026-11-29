@@ -1,5 +1,5 @@
-using Compliance.Application.DTOs;
 using AstraFlow.Mediator;
+using Compliance.Application.DTOs;
 using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Retention;
@@ -8,4 +8,5 @@ namespace Compliance.Application.Queries.Retention;
 /// Query criteria record used to fetch records for get retention policies query.
 /// Contains fields such as TenantId.
 /// </summary>
-public sealed record GetRetentionPoliciesQuery(Guid TenantId) : IQuery<Result<List<RetentionPolicyResponse>>>;
+public sealed record GetRetentionPoliciesQuery(Guid TenantId)
+    : IQuery<Result<List<RetentionPolicyResponse>>>;

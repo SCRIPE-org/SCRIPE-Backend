@@ -1,8 +1,9 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using WorkManagement.Application.Abstractions;
+using WorkManagement.Application.Queries;
 using WorkManagement.Domain.Enums;
 using WorkManagement.Domain.Interfaces;
 
@@ -31,7 +32,8 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         IAdminReader adminReader,
         IUserReader userReader,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -49,7 +51,8 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -63,18 +66,18 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
         }
 
-        // Ownership guard: a tenant principal must only mutate its OWN tenant's rows —
-        // never a shared global (TenantId=null) or another tenant's task. Treat as
-        // NotFound to avoid leaking existence. System principals (no TenantId) may
+        // Ownership & "own" data-scope guard: a tenant principal must only mutate its OWN
+        // tenant's rows — never a shared global (TenantId=null) or another tenant's task.
+        // When work-items.update is scoped to "own", the caller must be creator or assignee.
+        // Treat as NotFound to avoid leaking existence. System principals (no TenantId) may
         // manage global tasks.
-        if (_currentUser.TenantId.HasValue)
-        {
-            if (entity.TenantId != _currentUser.TenantId)
-            {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
-            }
-        }
-        else if (!_currentUser.IsSuperAdmin)
+        if (
+            !WorkItemAccessGuard.CanAccessTenant(
+                _currentUser.TenantId,
+                _currentUser.IsSuperAdmin,
+                entity
+            ) || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.update", entity)
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
         }
@@ -89,10 +92,18 @@ public sealed class UpdateWorkItemCommandHandler : IRequestHandler<UpdateWorkIte
         // validates against that task's real tenant instead of skipping the check.
         if (request.AssignedToId.HasValue && entity.TenantId.HasValue)
         {
-            var adminResult = await _adminReader.GetByIdAsync(entity.TenantId.Value, request.AssignedToId.Value, ct);
+            var adminResult = await _adminReader.GetByIdAsync(
+                entity.TenantId.Value,
+                request.AssignedToId.Value,
+                ct
+            );
             if (adminResult.IsFailure)
             {
-                var userResult = await _userReader.GetByIdAsync(entity.TenantId.Value, request.AssignedToId.Value, ct);
+                var userResult = await _userReader.GetByIdAsync(
+                    entity.TenantId.Value,
+                    request.AssignedToId.Value,
+                    ct
+                );
                 if (userResult.IsFailure)
                 {
                     return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("assignee"));

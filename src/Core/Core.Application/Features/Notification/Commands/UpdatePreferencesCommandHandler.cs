@@ -1,26 +1,28 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Notification.Commands;
 
-
 /// <summary>
 /// Update user's notification preferences (upsert pattern).
 /// </summary>
-public sealed class UpdatePreferencesCommandHandler : IRequestHandler<UpdatePreferencesCommand, Result>
+public sealed class UpdatePreferencesCommandHandler
+    : IRequestHandler<UpdatePreferencesCommand, Result>
 {
     private readonly INotificationPreferenceRepository _prefRepo;
 
     public UpdatePreferencesCommandHandler(INotificationPreferenceRepository prefRepo) =>
         _prefRepo = prefRepo;
 
-    public async Task<Result> Handle(UpdatePreferencesCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        UpdatePreferencesCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var existing = await _prefRepo.GetByUserIdAsync(request.UserId, cancellationToken);
 

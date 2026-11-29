@@ -1,0 +1,18 @@
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using Core.Application.Common;
+using Venue.Application.DTOs;
+
+namespace Venue.Application.Queries;
+
+/// <summary>Get bookingRequest by ID — cached for 10 minutes.</summary>
+public sealed record GetBookingRequestByIdQuery(string Id)
+    : IQuery<Result<BookingRequestResponse>>,
+        ICacheable
+{
+    /// <inheritdoc />
+    public string CacheKey => $"BookingRequests:{Id}";
+
+    /// <inheritdoc />
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+}

@@ -1,14 +1,28 @@
 using AstraFlow.Mediator;
-using Identity.Application.DTOs.Auth;
+using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Identity.Application.DTOs.Auth;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Refresh token command
+/// Refresh token command.
 /// </summary>
 public sealed record RefreshTokenCommand(
     string RefreshToken,
     string? DeviceInfo,
-    string? IpAddress
-) : ICommand<TokenResponse>;
+    string? IpAddress,
+    string? RequestOrigin = null
+)
+    : ICommand<TokenResponse>,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse
+{
+    /// <summary>Gets the idempotency key for this request.</summary>
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated when a session token is refreshed.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:"];
+}

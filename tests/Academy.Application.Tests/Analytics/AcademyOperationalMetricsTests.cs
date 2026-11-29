@@ -7,7 +7,7 @@ using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using System.Linq.Expressions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using NSubstitute;
 using Xunit;
 

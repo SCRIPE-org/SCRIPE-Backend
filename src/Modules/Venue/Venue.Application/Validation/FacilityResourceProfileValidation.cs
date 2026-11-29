@@ -24,7 +24,8 @@ public static class FacilityResourceProfileValidation
         TimeOnly? closesAt,
         int setupBufferMinutes,
         int cleanupBufferMinutes,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         if (string.IsNullOrWhiteSpace(timeZoneId))
         {
@@ -42,9 +43,18 @@ public static class FacilityResourceProfileValidation
             return Error.Validation(ErrorCodes.Required, l["operatingPolicy.hoursRequired"]);
         }
 
-        if (opensAt.Value >= closesAt.Value)
+        var effectiveClosesAt = closesAt.Value;
+        if (effectiveClosesAt == TimeOnly.MinValue && opensAt.Value > TimeOnly.MinValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, l["operatingPolicy.opensBeforeCloses"]);
+            effectiveClosesAt = new TimeOnly(23, 59, 59);
+        }
+
+        if (opensAt.Value >= effectiveClosesAt)
+        {
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                l["operatingPolicy.opensBeforeCloses"]
+            );
         }
 
         if (setupBufferMinutes < 0 || cleanupBufferMinutes < 0)
@@ -62,7 +72,7 @@ public static class FacilityResourceProfileValidation
             TimeZoneId = timeZoneId,
             Days = days,
             OpensAt = opensAt.Value,
-            ClosesAt = closesAt.Value,
+            ClosesAt = effectiveClosesAt,
             SetupBufferMinutes = setupBufferMinutes,
             CleanupBufferMinutes = cleanupBufferMinutes,
         };
@@ -82,14 +92,19 @@ public static class FacilityResourceProfileValidation
     /// </summary>
     private const int MaxUsageTypesPerProfile = 50;
 
+    /// <summary>
+    /// Validates and builds normalized usage-type definitions for a facility resource profile.
+    /// </summary>
     public static Result<List<FacilityResourceUsageType>> BuildUsageTypes(
-        IReadOnlyList<UsageTypeInput>? inputs, ILocalizer l)
+        IReadOnlyList<UsageTypeInput>? inputs,
+        ILocalizer l
+    )
     {
         if (inputs == null || inputs.Count == 0)
         {
             return new List<FacilityResourceUsageType>
             {
-                new() { Code = "STANDARD", Label = "Standard Match" }
+                new() { Code = "STANDARD", Label = "Standard Match" },
             };
         }
 
@@ -97,7 +112,8 @@ public static class FacilityResourceProfileValidation
         {
             return Error.Validation(
                 ErrorCodes.Range,
-                l["operatingPolicy.tooManyUsageTypes", new { max = MaxUsageTypesPerProfile }]);
+                l["operatingPolicy.tooManyUsageTypes", new { max = MaxUsageTypesPerProfile }]
+            );
         }
 
         var seenCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -107,17 +123,29 @@ public static class FacilityResourceProfileValidation
         {
             if (string.IsNullOrWhiteSpace(input.Code) || string.IsNullOrWhiteSpace(input.Label))
             {
-                return Error.Validation(ErrorCodes.Required, l["operatingPolicy.usageTypeCodeAndLabelRequired"]);
+                return Error.Validation(
+                    ErrorCodes.Required,
+                    l["operatingPolicy.usageTypeCodeAndLabelRequired"]
+                );
             }
 
-            if (input.Code.Length > UsageTypeCodeMaxLength || input.Label.Length > UsageTypeLabelMaxLength)
+            if (
+                input.Code.Length > UsageTypeCodeMaxLength
+                || input.Label.Length > UsageTypeLabelMaxLength
+            )
             {
-                return Error.Validation(ErrorCodes.MaxLength, l["operatingPolicy.usageTypeTooLong"]);
+                return Error.Validation(
+                    ErrorCodes.MaxLength,
+                    l["operatingPolicy.usageTypeTooLong"]
+                );
             }
 
             if (!seenCodes.Add(input.Code))
             {
-                return Error.Validation(ErrorCodes.Unique, l["operatingPolicy.usageTypeCodeDuplicated", new { code = input.Code }]);
+                return Error.Validation(
+                    ErrorCodes.Unique,
+                    l["operatingPolicy.usageTypeCodeDuplicated", new { code = input.Code }]
+                );
             }
 
             result.Add(new FacilityResourceUsageType { Code = input.Code, Label = input.Label });

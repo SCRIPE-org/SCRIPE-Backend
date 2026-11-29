@@ -1,4 +1,3 @@
-
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
@@ -10,26 +9,39 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Onboarding Question Repository component within the identity, billing, or system layers.
 /// </summary>
-public class OnboardingQuestionRepository : Repository<OnboardingQuestion, Guid>, IOnboardingQuestionRepository
+public class OnboardingQuestionRepository
+    : Repository<OnboardingQuestion, Guid>,
+        IOnboardingQuestionRepository
 {
     public OnboardingQuestionRepository(EntitlementsDbContext context)
         : base(context) { }
 
     public async Task<IReadOnlyList<OnboardingQuestion>> GetFlowAsync(
         Guid? categoryId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(new NotDeletedSpec<OnboardingQuestion>())
-            .Where(q => q.IsActive && (categoryId == null ? q.EditionCategoryId == null : q.EditionCategoryId == categoryId))
-            .Include(q => q.Options.Where(o => o.IsActive && !o.IsDeleted).OrderBy(o => o.SortOrder))
+            .Where(q =>
+                q.IsActive
+                && (
+                    categoryId == null
+                        ? q.EditionCategoryId == null
+                        : q.EditionCategoryId == categoryId
+                )
+            )
+            .Include(q =>
+                q.Options.Where(o => o.IsActive && !o.IsDeleted).OrderBy(o => o.SortOrder)
+            )
                 .ThenInclude(o => o.Conditions.Where(c => c.IsActive && !c.IsDeleted))
             .OrderBy(q => q.SortOrder)
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<OnboardingQuestion>> GetFullFlowAsync(
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // Full-graph signup mode: every active question across ALL verticals (globals +
         // every category) in ONE round-trip. No category filter — only IsActive + not-deleted.
@@ -37,7 +49,9 @@ public class OnboardingQuestionRepository : Repository<OnboardingQuestion, Guid>
         return await AsNoTracking()
             .Where(new NotDeletedSpec<OnboardingQuestion>())
             .Where(q => q.IsActive)
-            .Include(q => q.Options.Where(o => o.IsActive && !o.IsDeleted).OrderBy(o => o.SortOrder))
+            .Include(q =>
+                q.Options.Where(o => o.IsActive && !o.IsDeleted).OrderBy(o => o.SortOrder)
+            )
                 .ThenInclude(o => o.Conditions.Where(c => c.IsActive && !c.IsDeleted))
             .OrderBy(q => q.SortOrder)
             .ToListAsync(ct);
@@ -45,11 +59,14 @@ public class OnboardingQuestionRepository : Repository<OnboardingQuestion, Guid>
 
     public async Task<OnboardingQuestion?> GetByKeyAsync(string key, CancellationToken ct = default)
     {
-        return await AsNoTracking()
-            .FirstOrDefaultAsync(q => q.Key == key && !q.IsDeleted, ct);
+        return await AsNoTracking().FirstOrDefaultAsync(q => q.Key == key && !q.IsDeleted, ct);
     }
 
-    public async Task<bool> KeyExistsAsync(string key, Guid? excludeId = null, CancellationToken ct = default)
+    public async Task<bool> KeyExistsAsync(
+        string key,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
         // No !IsDeleted filter: the DB unique index on Key (OnboardingQuestionConfiguration)
         // has no filter either, so it applies to soft-deleted rows too — matching here
@@ -64,7 +81,8 @@ public class OnboardingQuestionRepository : Repository<OnboardingQuestion, Guid>
         string? search = null,
         Guid? categoryId = null,
         bool includeInactive = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking().Where(new NotDeletedSpec<OnboardingQuestion>());
 
@@ -80,7 +98,8 @@ public class OnboardingQuestionRepository : Repository<OnboardingQuestion, Guid>
             query = query.Where(q =>
                 EF.Functions.Like(q.Key, pattern)
                 || EF.Functions.Like(q.LabelEn, pattern)
-                || EF.Functions.Like(q.LabelAr, pattern));
+                || EF.Functions.Like(q.LabelAr, pattern)
+            );
         }
 
         var totalCount = await query.CountAsync(ct);

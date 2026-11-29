@@ -15,12 +15,21 @@ public static class DependencyInjection
     /// <returns>The service collection for chaining.</returns>
     public static IServiceCollection AddPluginsApplication(this IServiceCollection services)
     {
-        services.AddSingleton<Core.Application.Abstractions.IWebhookEventCatalog, PluginsWebhookEventCatalog>();
+        services.AddSingleton<
+            Core.Application.Abstractions.IWebhookEventCatalog,
+            PluginsWebhookEventCatalog
+        >();
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
-        services.AddSingleton<Core.Application.Abstractions.IEntityTypeCatalog, PluginsEntityTypeCatalog>();
-        services.AddScoped<Core.Application.Abstractions.IEntityExistenceChecker, PluginsEntityExistenceChecker>();
+        services.AddSingleton<
+            Core.Application.Abstractions.IEntityTypeCatalog,
+            PluginsEntityTypeCatalog
+        >();
+        services.AddScoped<
+            Core.Application.Abstractions.IEntityExistenceChecker,
+            PluginsEntityExistenceChecker
+        >();
 
         return services;
     }

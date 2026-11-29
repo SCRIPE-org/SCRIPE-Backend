@@ -1,43 +1,73 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
-using Identity.Domain.Entities;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for AuthenticateExternalSamlUserCommand.
+/// Handler for <see cref="AuthenticateExternalSamlUserCommand"/>.
 /// </summary>
-public sealed class AuthenticateExternalSamlUserCommandHandler
+/// <remarks>
+/// The assertion signature and the single-use state ticket are verified by <see cref="ISamlClientService"/> before this runs.
+/// Security rules enforced here:
+/// <list type="bullet">
+/// <item>The <see cref="Identity.Domain.Entities.ExternalLogin"/> is resolved FIRST by
+/// <c>(IdentityProviderId, ProviderKey)</c> (with a tenant-scoped legacy fallback for pre-migration rows); an account that
+/// already has a login for this provider with a different NameID is rejected (blocks subject-swap takeover).</item>
+/// <item>E-mail auto-linking is tenant-scoped (<c>IAdminRepository.GetByEmailAsync(email, tenantId)</c>) and never sets both
+/// <c>AdminId</c> and <c>UserId</c>.</item>
+/// <item>Admin lockout, suspension, deactivation, hybrid IdP MFA trust and set-based <c>LastLoginAt</c> updates delegate to
+/// the shared <see cref="IExternalAdminSessionService"/> so SAML and OIDC security rules never drift.</item>
+/// <item><see cref="ExternalAuthPurposes.Link"/> attaches the identity to the admin recorded in the server-side ticket and
+/// issues no tokens.</item>
+/// </list>
+/// </remarks>
+public sealed partial class AuthenticateExternalSamlUserCommandHandler
     : IRequestHandler<AuthenticateExternalSamlUserCommand, Result<SamlAuthResult>>
 {
+    private const string TwoFactorSource = "saml";
+
     private readonly IExternalLoginRepository _externalLoginRepository;
     private readonly IAdminRepository _adminRepository;
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IJwtService _jwtService;
-    private readonly IAdminSecurityService _adminSecurityService;
-    private readonly IAdminPermissionCache _permissionCache;
+    private readonly IExternalAdminSessionService _adminSessionService;
+    private readonly ITwoFactorPendingTicketService _twoFactorTickets;
     private readonly IIdentityUnitOfWork _unitOfWork;
-    private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly IIdentityProviderRepository _idpRepository;
     private readonly ILocalizer _l;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IAuditService? _auditService;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly ICacheService? _cache;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AuthenticateExternalSamlUserCommandHandler"/> class.
+    /// </summary>
     public AuthenticateExternalSamlUserCommandHandler(
         IExternalLoginRepository externalLoginRepository,
         IAdminRepository adminRepository,
         IUserRepository userRepository,
         IRefreshTokenRepository refreshTokenRepository,
         IJwtService jwtService,
-        IAdminSecurityService adminSecurityService,
-        IAdminPermissionCache permissionCache,
+        IExternalAdminSessionService adminSessionService,
+        ITwoFactorPendingTicketService twoFactorTickets,
         IIdentityUnitOfWork unitOfWork,
-        ISubscriptionStatusProvider subscriptionStatusProvider,
         IIdentityProviderRepository idpRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null,
+        ITenantDomainRepository? tenantDomainRepository = null,
+        ICacheService? cache = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _externalLoginRepository = externalLoginRepository;
@@ -45,210 +75,179 @@ public sealed class AuthenticateExternalSamlUserCommandHandler
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _jwtService = jwtService;
-        _adminSecurityService = adminSecurityService;
-        _permissionCache = permissionCache;
+        _adminSessionService = adminSessionService;
+        _twoFactorTickets = twoFactorTickets;
         _unitOfWork = unitOfWork;
-        _subscriptionStatusProvider = subscriptionStatusProvider;
         _idpRepository = idpRepository;
         _l = localizer;
+        _sessionIssuerService = sessionIssuerService;
+        _auditService = auditService;
+        _tenantDomainRepository = tenantDomainRepository;
+        _cache = cache;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
+    /// <summary>
+    /// Handles the authenticate external SAML user operation (login or sudo-gated link).
+    /// </summary>
     public async Task<Result<SamlAuthResult>> Handle(
         AuthenticateExternalSamlUserCommand request,
         CancellationToken ct
     )
     {
-        // Load the provider to get the ProviderName
         var provider = await _idpRepository.GetByIdAsync(request.ProviderId, ct);
-        if (provider == null || !provider.IsActive)
+        if (provider is null || !provider.IsActive)
         {
             return Result.Failure<SamlAuthResult>(
                 Error.NotFound(ErrorCodes.NotFound, _l.NotFound("provider"))
             );
         }
-        var providerName = provider.Name;
 
-        // 1. Find existing External Login mapping
-        var externalLogin = await _externalLoginRepository.GetByProviderAsync(
-            providerName,
-            request.Subject,
-            ct
-        );
+        var email = NormalizeEmail(request.Email);
 
+        if (string.Equals(request.Purpose, ExternalAuthPurposes.Link, StringComparison.Ordinal))
+            return await LinkAsync(provider, request, email, ct);
 
-        // 2. Auto-Linking Engine
-        if (externalLogin == null)
+        if (!provider.EnabledForAdmins && !provider.EnabledForUsers)
         {
-            // Scope the auto-link search to the tenant that registered this Identity
-            // Provider. provider.TenantId is null only for system-wide providers, which
-            // are creatable only by an already-trusted platform admin
-            // (CreateIdentityProviderCommandHandler stamps TenantId from the caller's own
-            // ICurrentUser.TenantId, never client-supplied) — so the broader search that
-            // GetByEmailAsync falls back to when tenantId is null is safe in that case. A
-            // tenant-registered custom IdP must never resolve to an account outside its
-            // own tenant. See SCRIPE_System_Recovery_Master_Ledger.md SF-1.
-            var existingAdmin = await _adminRepository.GetByEmailAsync(request.Email, provider.TenantId);
-            var existingUser = await _userRepository.GetByEmailAsync(request.Email, provider.TenantId);
+            return Result.Failure<SamlAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
+        }
 
-            if (existingAdmin != null || existingUser != null)
+        if (
+            provider.TenantId.HasValue
+            && request.TargetTenantId.HasValue
+            && request.TargetTenantId.Value != provider.TenantId.Value
+        )
+        {
+            return Result.Failure<SamlAuthResult>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
+        }
+
+        // 1. Resolve the ExternalLogin FIRST by (IdentityProviderId, ProviderKey == NameID).
+        var matchedLogin = await FindExistingLoginAsync(provider, request.Subject, ct);
+        if (matchedLogin is { AdminId: not null, UserId: not null })
+        {
+            return Result.Failure<SamlAuthResult>(
+                Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["sso.invalidExternalLogin"])
+            );
+        }
+
+        Guid? adminId = matchedLogin?.AdminId;
+        Guid? userId = matchedLogin?.UserId;
+        var needsLink = false;
+
+        if (provider.TenantId is null)
+        {
+            if (matchedLogin is null && email is null)
+                return NoLinkedAccount();
+
+            var globalResolution = await ResolveGlobalSamlAsync(
+                provider,
+                request,
+                email ?? string.Empty,
+                matchedLogin,
+                ct
+            );
+            if (globalResolution.ImmediateResult is not null)
+                return globalResolution.ImmediateResult;
+
+            if (globalResolution.Handled)
             {
-                externalLogin = new ExternalLogin
-                {
-                    Id = Guid.NewGuid(),
-                    ProviderName = providerName,
-                    ProviderKey = request.Subject,
-                    AdminId = existingAdmin?.Id,
-                    UserId = existingUser?.Id,
-                    LinkedAt = DateTime.UtcNow,
-                };
+                adminId = globalResolution.AdminId;
+                matchedLogin = globalResolution.MatchedLogin;
+                needsLink = globalResolution.NeedsLink;
+            }
+        }
 
-                await _externalLoginRepository.AddAsync(externalLogin);
-                await _unitOfWork.SaveChangesAsync(ct);
+        // 2. Signature-validated, tenant-scoped e-mail auto-link when no subject link exists yet.
+        if (matchedLogin is null && !adminId.HasValue)
+        {
+            if (email is null)
+                return NoLinkedAccount();
+
+            var existingAdmin =
+                provider.EnabledForAdmins && provider.TenantId.HasValue
+                    ? await _adminRepository.GetByEmailAsync(email, provider.TenantId, ct)
+                    : null;
+            if (existingAdmin is not null)
+            {
+                var existingForAdmin = await FindAdminLoginAsync(existingAdmin.Id, provider, ct);
+                if (
+                    existingForAdmin is not null
+                    && !string.Equals(
+                        existingForAdmin.ProviderKey,
+                        request.Subject,
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    // Account already bound to a different external subject: block subject-swap takeover.
+                    return Result.Failure<SamlAuthResult>(
+                        Error.Unauthorized("SSO_SUBJECT_MISMATCH", _l["sso.subjectMismatch"])
+                    );
+                }
+
+                adminId = existingAdmin.Id;
+                needsLink = existingForAdmin is null;
+                matchedLogin = existingForAdmin;
+            }
+            else if (provider.EnabledForUsers)
+            {
+                var (existingUser, userLookupError) =
+                    await ExternalProviderTenantPolicy.ResolveUserForAutoLinkAsync(
+                        _userRepository,
+                        _tenantRepository,
+                        email,
+                        provider.TenantId,
+                        request.TargetTenantId,
+                        _l["auth.forbidden"],
+                        ct,
+                        provider.Slug,
+                        _idpRepository
+                    );
+                if (userLookupError is not null)
+                    return Result.Failure<SamlAuthResult>(userLookupError);
+                if (existingUser is null)
+                    return NoLinkedAccount();
+
+                var existingForUser = await FindUserLoginAsync(existingUser.Id, provider, ct);
+                if (
+                    existingForUser is not null
+                    && !string.Equals(
+                        existingForUser.ProviderKey,
+                        request.Subject,
+                        StringComparison.Ordinal
+                    )
+                )
+                {
+                    return Result.Failure<SamlAuthResult>(
+                        Error.Unauthorized("SSO_SUBJECT_MISMATCH", _l["sso.subjectMismatch"])
+                    );
+                }
+
+                userId = existingUser.Id;
+                needsLink = existingForUser is null;
+                matchedLogin = existingForUser;
             }
             else
             {
-                // No account found. Return a specific error code to signify redirection target
-                return Result.Failure<SamlAuthResult>(
-                    Error.Unauthorized("NO_LINKED_ACCOUNT", _l["sso.noLinkedAccount"])
-                );
+                return NoLinkedAccount();
             }
         }
 
-        // 3. Authenticate and Generate JWTs
-        if (externalLogin.AdminId.HasValue)
-        {
-            var admin = await _adminRepository.GetWithRolesAsync(
-                externalLogin.AdminId.Value,
-                ct
-            );
-            if (admin == null)
-            {
-                return Result.Failure<SamlAuthResult>(
-                    Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
-                );
-            }
-
-            if (admin.Tenant != null && admin.Tenant.IsSuspended)
-            {
-                var isCanceled = admin.Tenant.SuspensionType == "Canceled";
-                var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
-                return Result.Failure<SamlAuthResult>(
-                    Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey])
-                );
-            }
-
-            if (!admin.IsActive)
-            {
-                return Result.Failure<SamlAuthResult>(
-                    Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
-                );
-            }
-
-            var tokenData = _adminSecurityService.ExtractTokenData(admin);
-
-            _permissionCache.PrimeCache(
-                admin.Id,
-                tokenData.Roles,
-                tokenData.Permissions,
-                tokenData.RestrictedFields,
-                tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin
-            );
-
-            var accessToken = _jwtService.GenerateAdminToken(
-                admin.Id,
-                admin.Username,
-                tokenData.TenantId,
-                tokenData.HierarchyPath
-            );
-            var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-            var refreshToken = new RefreshToken
-            {
-                Id = Guid.NewGuid(),
-                AdminId = admin.Id,
-                Token = refreshTokenValue,
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(7),
-                IpAddress = request.IpAddress,
-            };
-
-            await _refreshTokenRepository.AddAsync(refreshToken);
-
-            admin.LastLoginAt = DateTime.UtcNow;
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            // Query subscription status for tenant-scoped admins
-            string? subscriptionStatus = null;
-            string? gracePhase = null;
-            string? editionName = null;
-
-            if (admin.TenantId.HasValue)
-            {
-                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                    admin.TenantId.Value,
-                    ct
-                );
-                if (subInfo != null)
-                {
-                    subscriptionStatus = subInfo.Status;
-                    gracePhase = subInfo.GracePhase;
-                    editionName = subInfo.EditionName;
-                }
-            }
-
-            return new SamlAuthResult(
-                AccessToken: accessToken,
-                RefreshToken: refreshTokenValue,
-                Type: "admin",
-                SubscriptionStatus: subscriptionStatus,
-                GracePhase: gracePhase,
-                EditionName: editionName
-            );
-        }
-        else if (externalLogin.UserId.HasValue)
-        {
-            var user = await _userRepository.GetByIdAsync(
-                externalLogin.UserId.Value,
-                ct
-            );
-            if (user == null || !user.IsActive)
-            {
-                return Result.Failure<SamlAuthResult>(
-                    Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"])
-                );
-            }
-
-            var accessToken = _jwtService.GenerateUserToken(user.Id, user.Username);
-            var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-            var refreshToken = new RefreshToken
-            {
-                Id = Guid.NewGuid(),
-                UserId = user.Id,
-                Token = refreshTokenValue,
-                CreatedAt = DateTime.UtcNow,
-                ExpiresAt = DateTime.UtcNow.AddDays(7),
-                IpAddress = request.IpAddress,
-            };
-
-            await _refreshTokenRepository.AddAsync(refreshToken);
-
-            user.LastLoginAt = DateTime.UtcNow;
-            await _unitOfWork.SaveChangesAsync(ct);
-
-            return new SamlAuthResult(
-                AccessToken: accessToken,
-                RefreshToken: refreshTokenValue,
-                Type: "user",
-                SubscriptionStatus: null,
-                GracePhase: null,
-                EditionName: null
-            );
-        }
-
-        return Result.Failure<SamlAuthResult>(
-            Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["sso.invalidExternalLogin"])
+        return await CompleteResolvedSamlPrincipalAsync(
+            provider,
+            request,
+            email,
+            adminId,
+            userId,
+            matchedLogin,
+            needsLink,
+            ct
         );
     }
 }

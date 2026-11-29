@@ -22,28 +22,37 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         IReadOnlyList<CustomField> definitions,
         bool useCutover,
         Dictionary<Guid, Dictionary<Guid, EntityFieldValue>> entityValuesByOwner,
-        Dictionary<Guid, Dictionary<Guid, CustomFieldValue>> valuesByOwner)
+        Dictionary<Guid, Dictionary<Guid, CustomFieldValue>> valuesByOwner
+    )
     {
         var exportRows = new List<CustomFieldValueExportRow>(ownerItems.Count * definitions.Count);
         foreach (var owner in ownerItems)
         {
             if (useCutover)
             {
-                var fieldMap = entityValuesByOwner.GetValueOrDefault(owner.Id)
+                var fieldMap =
+                    entityValuesByOwner.GetValueOrDefault(owner.Id)
                     ?? new Dictionary<Guid, EntityFieldValue>();
                 foreach (var definition in definitions)
                 {
-                    var scalar = ProjectScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
+                    var scalar = ProjectScalar(
+                        definition,
+                        fieldMap.GetValueOrDefault(definition.Id)
+                    );
                     exportRows.Add(BuildRow(entityTypeKey, owner, definition, scalar));
                 }
             }
             else
             {
-                var fieldMap = valuesByOwner.GetValueOrDefault(owner.Id)
+                var fieldMap =
+                    valuesByOwner.GetValueOrDefault(owner.Id)
                     ?? new Dictionary<Guid, CustomFieldValue>();
                 foreach (var definition in definitions)
                 {
-                    var scalar = ProjectScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
+                    var scalar = ProjectScalar(
+                        definition,
+                        fieldMap.GetValueOrDefault(definition.Id)
+                    );
                     exportRows.Add(BuildRow(entityTypeKey, owner, definition, scalar));
                 }
             }
@@ -56,7 +65,11 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
     /// Instantiates an individual export row from owner metadata, field definition, and projected scalar.
     /// </summary>
     private CustomFieldValueExportRow BuildRow(
-        string entityTypeKey, EntityLookupItem owner, CustomField definition, object? scalar) =>
+        string entityTypeKey,
+        EntityLookupItem owner,
+        CustomField definition,
+        object? scalar
+    ) =>
         new(
             entityTypeKey,
             owner.DisplayName,
@@ -67,7 +80,8 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             definition.LabelAr,
             definition.ValueType.ToString(),
             definition.Sensitivity.ToString(),
-            FormatValue(scalar));
+            FormatValue(scalar)
+        );
 
     /// <summary>
     /// Projects a scalar value from a legacy CustomFieldValue using the registered value type handler.
@@ -75,15 +89,21 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
     /// </summary>
     private object? ProjectScalar(CustomField definition, CustomFieldValue? value)
     {
-        if (value is null || !_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+        if (
+            value is null
+            || !_registry.TryGet(definition.ValueType, out var handler)
+            || handler is null
+        )
         {
             return null;
         }
 
         var scalar = handler.Project(value.ToReader());
-        if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
+        if (
+            definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
             && scalar is not null
-            && !string.IsNullOrEmpty(scalar.ToString()))
+            && !string.IsNullOrEmpty(scalar.ToString())
+        )
         {
             return "••••••••";
         }
@@ -97,15 +117,21 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
     /// </summary>
     private object? ProjectScalar(CustomField definition, EntityFieldValue? value)
     {
-        if (value is null || !_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+        if (
+            value is null
+            || !_registry.TryGet(definition.ValueType, out var handler)
+            || handler is null
+        )
         {
             return null;
         }
 
         var scalar = handler.Project(value.ToReader());
-        if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
+        if (
+            definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
             && scalar is not null
-            && !string.IsNullOrEmpty(scalar.ToString()))
+            && !string.IsNullOrEmpty(scalar.ToString())
+        )
         {
             return "••••••••";
         }
@@ -129,18 +155,19 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
     /// export of thousands of unrelated rows.
     /// </para>
     /// </summary>
-    private static string FormatValue(object? scalar) => scalar switch
-    {
-        null => string.Empty,
-        string s => s,
-        bool b => b ? "Yes" : "No",
-        DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        DateTime dt => dt.ToString("u", CultureInfo.InvariantCulture),
-        TimeOnly t => t.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
-        IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
-        IEnumerable<string> many => string.Join("\n", many),
-        _ => JsonSerializer.Serialize(scalar, scalar.GetType()),
-    };
+    private static string FormatValue(object? scalar) =>
+        scalar switch
+        {
+            null => string.Empty,
+            string s => s,
+            bool b => b ? "Yes" : "No",
+            DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            DateTime dt => dt.ToString("u", CultureInfo.InvariantCulture),
+            TimeOnly t => t.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+            IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+            IEnumerable<string> many => string.Join("\n", many),
+            _ => JsonSerializer.Serialize(scalar, scalar.GetType()),
+        };
 
     /// <summary>
     /// Same belt-and-braces filename guard as

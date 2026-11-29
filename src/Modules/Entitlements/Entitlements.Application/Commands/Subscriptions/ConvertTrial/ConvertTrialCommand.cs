@@ -1,10 +1,11 @@
-﻿using Entitlements.Application.Commands.Subscriptions.ConvertTrial;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Core.Domain.Enums;
-using Entitlements.Domain.Entities;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Core.Domain.Enums;
+using Entitlements.Application.Commands.Subscriptions.ConvertTrial;
+using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands.Subscriptions.ConvertTrial;
 
@@ -15,8 +16,10 @@ namespace Entitlements.Application.Commands.Subscriptions.ConvertTrial;
 public sealed record ConvertTrialCommand(string TenantId, SubscriptionType NewType)
     : ICommand,
         IInvalidatesCache,
-        IWebhookEmitter
+        IWebhookEmitter,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Features:"];
     public string WebhookEventType => "subscription.trial_converted";
 }

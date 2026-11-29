@@ -15,7 +15,19 @@ public sealed class IntegrationsEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("integrations.api-key", "Integrations", "API Key", "مفتاح واجهة برمجة التطبيقات", "apikeys");
-        registry.Register("integrations.webhook-subscription", "Integrations", "Webhook Subscription", "اشتراك الويب هوك", "webhooks");
+        registry.Register(
+            "integrations.api-key",
+            "Integrations",
+            "API Key",
+            "مفتاح واجهة برمجة التطبيقات",
+            "apikeys"
+        );
+        registry.Register(
+            "integrations.webhook-subscription",
+            "Integrations",
+            "Webhook Subscription",
+            "اشتراك الويب هوك",
+            "webhooks"
+        );
     }
 }

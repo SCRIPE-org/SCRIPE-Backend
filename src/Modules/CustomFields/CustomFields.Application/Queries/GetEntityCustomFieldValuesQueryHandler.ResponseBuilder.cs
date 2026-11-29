@@ -21,11 +21,14 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
     /// unreadable expression to the client would only let it draw a different conclusion from the same
     /// broken data. The field stays hidden and the operator sees the reason in the logs.
     /// </summary>
-    private static Dictionary<string, IReadOnlyList<FieldVisibilityRuleDescriptor>>
-        BuildDescriptorsByTargetKey(IReadOnlyList<FieldVisibilityRuleInput> ruleInputs)
+    private static Dictionary<
+        string,
+        IReadOnlyList<FieldVisibilityRuleDescriptor>
+    > BuildDescriptorsByTargetKey(IReadOnlyList<FieldVisibilityRuleInput> ruleInputs)
     {
         var byKey = new Dictionary<string, IReadOnlyList<FieldVisibilityRuleDescriptor>>(
-            StringComparer.OrdinalIgnoreCase);
+            StringComparer.OrdinalIgnoreCase
+        );
 
         foreach (var input in ruleInputs)
         {
@@ -34,7 +37,9 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
                 continue;
             }
 
-            if (!FieldVisibilityExpression.TryParse(input.ExpressionJson, out var expression, out _))
+            if (
+                !FieldVisibilityExpression.TryParse(input.ExpressionJson, out var expression, out _)
+            )
             {
                 continue;
             }
@@ -43,7 +48,8 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
                 expression!.VisibleWhen.FieldKey,
                 FieldVisibilityExpression.ToWireOperator(expression.VisibleWhen.Operator),
                 expression.VisibleWhen.Value,
-                input.Priority);
+                input.Priority
+            );
 
             if (byKey.TryGetValue(input.TargetFieldKey, out var existing))
             {
@@ -51,7 +57,10 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
             }
             else
             {
-                byKey[input.TargetFieldKey] = new List<FieldVisibilityRuleDescriptor> { descriptor };
+                byKey[input.TargetFieldKey] = new List<FieldVisibilityRuleDescriptor>
+                {
+                    descriptor,
+                };
             }
         }
 
@@ -66,7 +75,9 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
     /// <param name="value">The custom field value record, if present.</param>
     /// <returns>The projected scalar value, or null.</returns>
     private object? ProjectScalar(CustomField definition, CustomFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
+        value is not null
+        && _registry.TryGet(definition.ValueType, out var handler)
+        && handler is not null
             ? handler.Project(value.ToReader())
             : null;
 
@@ -78,7 +89,9 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
     /// <param name="value">The entity field value record, if present.</param>
     /// <returns>The projected scalar value, or null.</returns>
     private object? ProjectScalar(CustomField definition, EntityFieldValue? value) =>
-        value is not null && _registry.TryGet(definition.ValueType, out var handler) && handler is not null
+        value is not null
+        && _registry.TryGet(definition.ValueType, out var handler)
+        && handler is not null
             ? handler.Project(value.ToReader())
             : null;
 
@@ -95,7 +108,8 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
         CustomField definition,
         object? scalar,
         bool isHidden,
-        IReadOnlyList<FieldVisibilityRuleDescriptor>? rules)
+        IReadOnlyList<FieldVisibilityRuleDescriptor>? rules
+    )
     {
         // Options list is always derived from CustomField.Options definition, regardless of which
         // storage model provided the scalar, because option definitions are authoritative.
@@ -109,7 +123,12 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
 
         var isMasked = false;
         var displayValue = isHidden ? null : scalar;
-        if (!isHidden && definition.Sensitivity >= FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
+        if (
+            !isHidden
+            && definition.Sensitivity >= FieldSensitivity.Confidential
+            && scalar is not null
+            && !string.IsNullOrEmpty(scalar.ToString())
+        )
         {
             isMasked = true;
             displayValue = "••••••••";
@@ -134,8 +153,12 @@ public sealed partial class GetEntityCustomFieldValuesQueryHandler
             rules,
             // Entity reference picker hints: resolved through the registry capability helper.
             // Null for non-reference types, and preserved when hidden so clients can render controls once revealed.
-            _registry.ResolveTargetEntityType(definition.ValueType, definition.ReferenceTargetEntityTypeKey),
+            _registry.ResolveTargetEntityType(
+                definition.ValueType,
+                definition.ReferenceTargetEntityTypeKey
+            ),
             definition.Sensitivity,
-            isMasked);
+            isMasked
+        );
     }
 }

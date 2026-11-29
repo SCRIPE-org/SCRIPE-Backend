@@ -32,23 +32,36 @@ public sealed class HrmsEntityExistenceChecker(
         "hrms.staff-availability",
     ];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
             "hrms.staff-member" => await staffMembers.GetByIdAsync(entityId, ct) is not null,
-            "hrms.employment-record" => await employmentRecords.GetByIdAsync(entityId, ct) is not null,
-            "hrms.staff-assignment" => await staffAssignments.GetByIdAsync(entityId, ct) is not null,
-            "hrms.staff-competency" => await staffCompetencies.GetByIdAsync(entityId, ct) is not null,
+            "hrms.employment-record" => await employmentRecords.GetByIdAsync(entityId, ct)
+                is not null,
+            "hrms.staff-assignment" => await staffAssignments.GetByIdAsync(entityId, ct)
+                is not null,
+            "hrms.staff-competency" => await staffCompetencies.GetByIdAsync(entityId, ct)
+                is not null,
             "hrms.qualification" => await qualifications.GetByIdAsync(entityId, ct) is not null,
             "hrms.certification" => await certifications.GetByIdAsync(entityId, ct) is not null,
-            "hrms.staff-availability" => await staffAvailabilities.GetByIdAsync(entityId, ct) is not null,
+            "hrms.staff-availability" => await staffAvailabilities.GetByIdAsync(entityId, ct)
+                is not null,
             _ => false,
         };
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -58,19 +71,38 @@ public sealed class HrmsEntityExistenceChecker(
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
             "hrms.staff-member" => (await staffMembers.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "hrms.employment-record" => (await employmentRecords.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "hrms.staff-assignment" => (await staffAssignments.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "hrms.staff-competency" => (await staffCompetencies.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "hrms.qualification" => (await qualifications.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "hrms.certification" => (await certifications.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "hrms.staff-availability" => (await staffAvailabilities.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
+            "hrms.employment-record" => (
+                await employmentRecords.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "hrms.staff-assignment" => (
+                await staffAssignments.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "hrms.staff-competency" => (
+                await staffCompetencies.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "hrms.qualification" => (
+                await qualifications.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "hrms.certification" => (
+                await certifications.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "hrms.staff-availability" => (
+                await staffAvailabilities.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             _ => [],
         };
 

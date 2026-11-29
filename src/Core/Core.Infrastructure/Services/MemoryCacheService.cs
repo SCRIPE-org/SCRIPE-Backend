@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
-using Core.Application.Common;
 
 namespace Core.Infrastructure.Services;
 
@@ -17,12 +17,17 @@ public sealed class MemoryCacheService : ICacheService
     private readonly ILogger<MemoryCacheService> _logger;
     private readonly ConcurrentDictionary<string, byte> _keys = new();
 
-    // P0.5: Per-key lock to prevent cache stampede
-    private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new();
+    // P0.5: Striped async lock pool to prevent cache stampede without eviction-dispose races
+    private static readonly SemaphoreSlim[] GetOrCreateLockStripes = Enumerable
+        .Range(0, 256)
+        .Select(static _ => new SemaphoreSlim(1, 1))
+        .ToArray();
 
     // Keep the atomic-add lock set bounded while allowing unrelated keys to proceed concurrently.
-    private static readonly object[] AtomicAddLockStripes =
-        Enumerable.Range(0, 256).Select(static _ => new object()).ToArray();
+    private static readonly object[] AtomicAddLockStripes = Enumerable
+        .Range(0, 256)
+        .Select(static _ => new object())
+        .ToArray();
 
     // P3.8: Max tracked keys — prevents unbounded growth in long-running processes
     private const int MaxTrackedKeys = 10_000;
@@ -63,7 +68,8 @@ public sealed class MemoryCacheService : ICacheService
     {
         ct.ThrowIfCancellationRequested();
         var stripe = AtomicAddLockStripes[
-            (StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % AtomicAddLockStripes.Length];
+            (StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % AtomicAddLockStripes.Length
+        ];
 
         lock (stripe)
         {
@@ -75,6 +81,36 @@ public sealed class MemoryCacheService : ICacheService
             return Task.FromResult(true);
         }
     }
+
+    public Task<long> SetMaxAsync(
+        string key,
+        long value,
+        TimeSpan? expiration = null,
+        CancellationToken ct = default
+    )
+    {
+        ct.ThrowIfCancellationRequested();
+        var stripe = AtomicAddLockStripes[
+            (StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % AtomicAddLockStripes.Length
+        ];
+        lock (stripe)
+        {
+            ct.ThrowIfCancellationRequested();
+            var current = _cache.Get<NumericValue>(key)?.Value;
+            var maximum = current.HasValue ? Math.Max(current.Value, value) : value;
+            if (!current.HasValue || maximum != current.Value)
+                SetValue(key, new NumericValue(maximum), expiration);
+            return Task.FromResult(maximum);
+        }
+    }
+
+    public Task<long?> GetLongAsync(string key, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(_cache.Get<NumericValue>(key)?.Value);
+    }
+
+    private sealed record NumericValue(long Value);
 
     private void SetValue<T>(string key, T value, TimeSpan? expiration)
         where T : class
@@ -95,11 +131,6 @@ public sealed class MemoryCacheService : ICacheService
             {
                 var keyStr = k.ToString()!;
                 _keys.TryRemove(keyStr, out _);
-                // Clean up lock when entry is evicted
-                if (_locks.TryRemove(keyStr, out var semaphore))
-                {
-                    semaphore.Dispose();
-                }
             }
         );
 
@@ -169,8 +200,10 @@ public sealed class MemoryCacheService : ICacheService
             return cached;
         }
 
-        // Slow path: acquire per-key lock to prevent stampede
-        var semaphore = _locks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        // Slow path: acquire striped lock to prevent stampede without eviction-dispose races
+        var semaphore = GetOrCreateLockStripes[
+            (StringComparer.Ordinal.GetHashCode(key) & int.MaxValue) % GetOrCreateLockStripes.Length
+        ];
         await semaphore.WaitAsync(ct);
         try
         {

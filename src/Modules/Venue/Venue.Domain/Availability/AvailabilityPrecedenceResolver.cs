@@ -22,6 +22,21 @@ namespace Venue.Domain.Availability;
 /// </summary>
 public static class AvailabilityPrecedenceResolver
 {
+    /// <summary>
+    /// Resolves whether a resource is open over <paramref name="requestedUtc"/> by matching the
+    /// local day/time span against base <paramref name="windows"/> and applying exceptions,
+    /// blackouts, and maintenance blocks in precedence order.
+    /// </summary>
+    /// <param name="requestedUtc">The requested UTC half-open interval.</param>
+    /// <param name="requestedLocalDayOfWeek">The local day of week corresponding to the request.</param>
+    /// <param name="requestedLocalStart">The local start time of the request.</param>
+    /// <param name="requestedLocalEnd">The local end time of the request.</param>
+    /// <param name="windows">The recurring weekly availability windows for the resource.</param>
+    /// <param name="exceptions">Dated availability exceptions overlapping or adjacent to the interval.</param>
+    /// <param name="blackouts">Blackout intervals affecting the resource.</param>
+    /// <param name="maintenanceBlocks">Maintenance block intervals affecting the resource.</param>
+    /// <param name="privilegedOverride">Whether a privileged caller may bypass hard safety blocks.</param>
+    /// <returns>The resolved <see cref="AvailabilityResolution"/> across the requested interval.</returns>
     public static AvailabilityResolution Resolve(
         TimeInterval requestedUtc,
         DayOfWeek requestedLocalDayOfWeek,
@@ -31,17 +46,23 @@ public static class AvailabilityPrecedenceResolver
         IReadOnlyList<AvailabilityException> exceptions,
         IReadOnlyList<Blackout> blackouts,
         IReadOnlyList<MaintenanceBlock> maintenanceBlocks,
-        bool privilegedOverride = false)
+        bool privilegedOverride = false
+    )
     {
         var baseOpen = AvailabilityWindowMatcher.IsOpen(
-            windows, requestedLocalDayOfWeek, requestedLocalStart, requestedLocalEnd);
+            windows,
+            requestedLocalDayOfWeek,
+            requestedLocalStart,
+            requestedLocalEnd
+        );
         return Resolve(
             requestedUtc,
             baseOpen ? [requestedUtc] : [],
             exceptions,
             blackouts,
             maintenanceBlocks,
-            privilegedOverride);
+            privilegedOverride
+        );
     }
 
     /// <summary>
@@ -54,12 +75,17 @@ public static class AvailabilityPrecedenceResolver
         IReadOnlyList<AvailabilityException> exceptions,
         IReadOnlyList<Blackout> blackouts,
         IReadOnlyList<MaintenanceBlock> maintenanceBlocks,
-        bool privilegedOverride = false)
+        bool privilegedOverride = false
+    )
     {
         var boundaries = new SortedSet<DateTime> { requestedUtc.StartUtc, requestedUtc.EndUtc };
         AddBoundaries(boundaries, requestedUtc, exceptions.Select(e => (e.StartUtc, e.EndUtc)));
         AddBoundaries(boundaries, requestedUtc, blackouts.Select(e => (e.StartUtc, e.EndUtc)));
-        AddBoundaries(boundaries, requestedUtc, maintenanceBlocks.Select(e => (e.StartUtc, e.EndUtc)));
+        AddBoundaries(
+            boundaries,
+            requestedUtc,
+            maintenanceBlocks.Select(e => (e.StartUtc, e.EndUtc))
+        );
         foreach (var interval in baseOpenIntervals)
         {
             if (interval.Overlaps(requestedUtc))
@@ -74,11 +100,17 @@ public static class AvailabilityPrecedenceResolver
         var ordered = boundaries.ToArray();
         for (var i = 0; i < ordered.Length - 1; i++)
         {
-            if (ordered[i] >= ordered[i + 1]) continue;
+            if (ordered[i] >= ordered[i + 1])
+                continue;
             var segment = new TimeInterval(ordered[i], ordered[i + 1]);
             var resolution = ResolveSegment(
-                segment, baseOpenIntervals, exceptions, blackouts, maintenanceBlocks,
-                privilegedOverride);
+                segment,
+                baseOpenIntervals,
+                exceptions,
+                blackouts,
+                maintenanceBlocks,
+                privilegedOverride
+            );
 
             if (resolution.Decision == AvailabilityDecision.Closed)
                 strongestClosed = Stronger(strongestClosed, resolution);
@@ -86,9 +118,15 @@ public static class AvailabilityPrecedenceResolver
                 strongestOpen = Stronger(strongestOpen, resolution);
         }
 
-        return strongestClosed ?? strongestOpen ??
-            new AvailabilityResolution(
-                AvailabilityDecision.Closed, AvailabilitySourceLayer.BaseCalendar, null, false, false);
+        return strongestClosed
+            ?? strongestOpen
+            ?? new AvailabilityResolution(
+                AvailabilityDecision.Closed,
+                AvailabilitySourceLayer.BaseCalendar,
+                null,
+                false,
+                false
+            );
     }
 
     private static AvailabilityResolution ResolveSegment(
@@ -97,9 +135,12 @@ public static class AvailabilityPrecedenceResolver
         IReadOnlyList<AvailabilityException> exceptions,
         IReadOnlyList<Blackout> blackouts,
         IReadOnlyList<MaintenanceBlock> maintenanceBlocks,
-        bool privilegedOverride)
+        bool privilegedOverride
+    )
     {
-        var decision = baseOpenIntervals.Any(i => i.StartUtc <= segment.StartUtc && i.EndUtc >= segment.EndUtc)
+        var decision = baseOpenIntervals.Any(i =>
+            i.StartUtc <= segment.StartUtc && i.EndUtc >= segment.EndUtc
+        )
             ? AvailabilityDecision.Open
             : AvailabilityDecision.Closed;
         var layer = AvailabilitySourceLayer.BaseCalendar;
@@ -114,20 +155,31 @@ public static class AvailabilityPrecedenceResolver
             .FirstOrDefault();
         if (chosen is not null)
         {
-            decision = chosen.Mode == AvailabilityExceptionMode.Open
-                ? AvailabilityDecision.Open
-                : AvailabilityDecision.Closed;
+            decision =
+                chosen.Mode == AvailabilityExceptionMode.Open
+                    ? AvailabilityDecision.Open
+                    : AvailabilityDecision.Closed;
             layer = AvailabilitySourceLayer.Exception;
             reason = chosen.Reason;
         }
 
-        foreach (var blackout in blackouts.Where(b => Overlaps(b.StartUtc, b.EndUtc, segment)).OrderBy(b => b.Id))
+        foreach (
+            var blackout in blackouts
+                .Where(b => Overlaps(b.StartUtc, b.EndUtc, segment))
+                .OrderBy(b => b.Id)
+        )
         {
             if (blackout.HardBlock)
             {
                 hardEncountered = true;
                 if (!privilegedOverride)
-                    return new AvailabilityResolution(AvailabilityDecision.Closed, AvailabilitySourceLayer.Blackout, blackout.Reason, true, false);
+                    return new AvailabilityResolution(
+                        AvailabilityDecision.Closed,
+                        AvailabilitySourceLayer.Blackout,
+                        blackout.Reason,
+                        true,
+                        false
+                    );
                 hardOverridden = true;
                 continue;
             }
@@ -136,13 +188,23 @@ public static class AvailabilityPrecedenceResolver
             reason = blackout.Reason;
         }
 
-        foreach (var block in maintenanceBlocks.Where(b => Overlaps(b.StartUtc, b.EndUtc, segment)).OrderBy(b => b.Id))
+        foreach (
+            var block in maintenanceBlocks
+                .Where(b => Overlaps(b.StartUtc, b.EndUtc, segment))
+                .OrderBy(b => b.Id)
+        )
         {
             if (block.HardBlock)
             {
                 hardEncountered = true;
                 if (!privilegedOverride)
-                    return new AvailabilityResolution(AvailabilityDecision.Closed, AvailabilitySourceLayer.Maintenance, block.Reason, true, false);
+                    return new AvailabilityResolution(
+                        AvailabilityDecision.Closed,
+                        AvailabilitySourceLayer.Maintenance,
+                        block.Reason,
+                        true,
+                        false
+                    );
                 hardOverridden = true;
                 continue;
             }
@@ -155,27 +217,33 @@ public static class AvailabilityPrecedenceResolver
     }
 
     private static AvailabilityResolution Stronger(
-        AvailabilityResolution? current, AvailabilityResolution candidate) =>
+        AvailabilityResolution? current,
+        AvailabilityResolution candidate
+    ) =>
         current is null || Rank(candidate.DecidingLayer) > Rank(current.Value.DecidingLayer)
             ? candidate
             : current.Value with
             {
-                HardBlockEncountered = current.Value.HardBlockEncountered || candidate.HardBlockEncountered,
-                HardBlockOverridden = current.Value.HardBlockOverridden || candidate.HardBlockOverridden,
+                HardBlockEncountered =
+                    current.Value.HardBlockEncountered || candidate.HardBlockEncountered,
+                HardBlockOverridden =
+                    current.Value.HardBlockOverridden || candidate.HardBlockOverridden,
             };
 
-    private static int Rank(AvailabilitySourceLayer layer) => layer switch
-    {
-        AvailabilitySourceLayer.Maintenance => 4,
-        AvailabilitySourceLayer.Blackout => 3,
-        AvailabilitySourceLayer.Exception => 2,
-        _ => 1,
-    };
+    private static int Rank(AvailabilitySourceLayer layer) =>
+        layer switch
+        {
+            AvailabilitySourceLayer.Maintenance => 4,
+            AvailabilitySourceLayer.Blackout => 3,
+            AvailabilitySourceLayer.Exception => 2,
+            _ => 1,
+        };
 
     private static void AddBoundaries(
         SortedSet<DateTime> boundaries,
         TimeInterval requested,
-        IEnumerable<(DateTime Start, DateTime End)> candidates)
+        IEnumerable<(DateTime Start, DateTime End)> candidates
+    )
     {
         foreach (var (startRaw, endRaw) in candidates)
         {
@@ -190,13 +258,15 @@ public static class AvailabilityPrecedenceResolver
     }
 
     private static DateTime Max(DateTime a, DateTime b) => a >= b ? a : b;
+
     private static DateTime Min(DateTime a, DateTime b) => a <= b ? a : b;
 
     private static bool Overlaps(DateTime startUtc, DateTime endUtc, TimeInterval requested)
     {
         var interval = new TimeInterval(
             DateTime.SpecifyKind(startUtc, DateTimeKind.Utc),
-            DateTime.SpecifyKind(endUtc, DateTimeKind.Utc));
+            DateTime.SpecifyKind(endUtc, DateTimeKind.Utc)
+        );
         return interval.Overlaps(requested);
     }
 }

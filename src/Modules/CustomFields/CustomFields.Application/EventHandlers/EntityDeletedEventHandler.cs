@@ -56,7 +56,10 @@ public sealed class EntityDeletedEventHandler(
     public async Task Handle(EntityDeletedEvent notification, CancellationToken cancellationToken)
     {
         var result = await cleanup.ClearReferencesToAsync(
-            notification.EntityTypeKey, notification.EntityId, cancellationToken);
+            notification.EntityTypeKey,
+            notification.EntityId,
+            cancellationToken
+        );
 
         if (result.Total == 0)
         {
@@ -67,7 +70,8 @@ public sealed class EntityDeletedEventHandler(
                 "No custom-field references pointed at deleted {EntityTypeKey}/{EntityId} (tenant {TenantId}).",
                 notification.EntityTypeKey,
                 notification.EntityId,
-                notification.TenantId);
+                notification.TenantId
+            );
             return;
         }
 
@@ -78,6 +82,7 @@ public sealed class EntityDeletedEventHandler(
             notification.EntityTypeKey,
             notification.EntityId,
             notification.TenantId,
-            notification.WasSoftDeleted);
+            notification.WasSoftDeleted
+        );
     }
 }

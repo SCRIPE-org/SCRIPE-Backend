@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -70,8 +70,28 @@ public class DiscountRuleRepositoryTests
         var repo = new DiscountRuleRepository(context);
         var offeringId = Guid.NewGuid();
 
-        await repo.AddAsync(new DiscountRule { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, Priority = 1, Value = 0.05m, EffectiveFromUtc = DateTime.UtcNow });
-        await repo.AddAsync(new DiscountRule { Id = Guid.NewGuid(), TenantId = TenantId, OfferingId = offeringId, Priority = 20, Value = 0.20m, EffectiveFromUtc = DateTime.UtcNow });
+        await repo.AddAsync(
+            new DiscountRule
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                OfferingId = offeringId,
+                Priority = 1,
+                Value = 0.05m,
+                EffectiveFromUtc = DateTime.UtcNow,
+            }
+        );
+        await repo.AddAsync(
+            new DiscountRule
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                OfferingId = offeringId,
+                Priority = 20,
+                Value = 0.20m,
+                EffectiveFromUtc = DateTime.UtcNow,
+            }
+        );
         await context.SaveChangesAsync();
 
         var results = await repo.GetByOfferingIdAsync(offeringId);

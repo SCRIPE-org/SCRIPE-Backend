@@ -6,7 +6,7 @@ using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Domain.Policies;
 using Core.Application.Abstractions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using NSubstitute;
 using Xunit;
 

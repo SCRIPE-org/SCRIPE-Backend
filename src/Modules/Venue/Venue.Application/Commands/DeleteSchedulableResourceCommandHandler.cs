@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
@@ -12,7 +12,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Handler for DeleteSchedulableResourceCommand
 /// </summary>
-public sealed class DeleteSchedulableResourceCommandHandler : IRequestHandler<DeleteSchedulableResourceCommand, Result>
+public sealed class DeleteSchedulableResourceCommandHandler
+    : IRequestHandler<DeleteSchedulableResourceCommand, Result>
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -20,12 +21,16 @@ public sealed class DeleteSchedulableResourceCommandHandler : IRequestHandler<De
     private readonly ILocalizer _l;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteSchedulableResourceCommandHandler"/>.
+    /// </summary>
     public DeleteSchedulableResourceCommandHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -34,6 +39,9 @@ public sealed class DeleteSchedulableResourceCommandHandler : IRequestHandler<De
         _scope = scope;
     }
 
+    /// <summary>
+    /// Soft-deletes the specified schedulable resource after enforcing scope and dependency checks.
+    /// </summary>
     public async Task<Result> Handle(DeleteSchedulableResourceCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
@@ -41,7 +49,8 @@ public sealed class DeleteSchedulableResourceCommandHandler : IRequestHandler<De
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -56,12 +65,18 @@ public sealed class DeleteSchedulableResourceCommandHandler : IRequestHandler<De
 
         if (await _repository.HasChildrenAsync(id, ct))
         {
-            return Error.Conflict(ErrorCodes.HasDependentChildren, _l["schedulableResource.hasChildren"]);
+            return Error.Conflict(
+                ErrorCodes.HasDependentChildren,
+                _l["schedulableResource.hasChildren"]
+            );
         }
 
         if (await _repository.HasReservationsAsync(id, ct))
         {
-            return Error.Conflict(ErrorCodes.HasDependentChildren, _l["schedulableResource.hasReservations"]);
+            return Error.Conflict(
+                ErrorCodes.HasDependentChildren,
+                _l["schedulableResource.hasReservations"]
+            );
         }
 
         _repository.Delete(entity);

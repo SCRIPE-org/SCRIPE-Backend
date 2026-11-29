@@ -18,11 +18,11 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class UrlValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private UrlValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
-    public void Type_ShouldBeUrl() =>
-        CreateHandler().Type.Should().Be(CustomFieldValueType.Url);
+    public void Type_ShouldBeUrl() => CreateHandler().Type.Should().Be(CustomFieldValueType.Url);
 
     [Fact]
     public void Descriptor_ShouldMatchFrontendCatalog()
@@ -135,12 +135,31 @@ public sealed class UrlValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetTextColumnOnly()
     {
-        string? text = null; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        string? text = null;
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write("https://example.com", new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                "https://example.com",
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().Be("https://example.com");
         number.Should().BeNull();
@@ -155,8 +174,23 @@ public sealed class UrlValueTypeHandlerTests
     [Fact]
     public void Project_ShouldReturnTextColumn()
     {
-        CreateHandler().Project(new ValueColumnReader("https://example.com", null, null, null, null, null, null, null, null, null))
-            .Should().Be("https://example.com");
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    "https://example.com",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                )
+            )
+            .Should()
+            .Be("https://example.com");
     }
 
     [Fact]

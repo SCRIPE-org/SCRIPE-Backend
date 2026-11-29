@@ -62,7 +62,8 @@ public static class CloudflareOriginVerifier
         bool enforce,
         PathString path,
         string? presentedSecret,
-        string? expectedSecret)
+        string? expectedSecret
+    )
     {
         if (!enforce)
             return OriginVerificationDecision.Allowed;

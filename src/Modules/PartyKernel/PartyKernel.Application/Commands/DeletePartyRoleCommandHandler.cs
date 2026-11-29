@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
@@ -22,7 +22,8 @@ public sealed class DeletePartyRoleCommandHandler : IRequestHandler<DeletePartyR
         IPartyRoleRepository repository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
@@ -42,7 +43,8 @@ public sealed class DeletePartyRoleCommandHandler : IRequestHandler<DeletePartyR
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("partyRole") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("partyRole") }]
+            );
         }
         var id = request.Id;
 

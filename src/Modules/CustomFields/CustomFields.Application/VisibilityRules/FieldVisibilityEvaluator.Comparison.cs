@@ -24,38 +24,44 @@ public sealed partial class FieldVisibilityEvaluator
         {
             case JsonValueKind.True:
             case JsonValueKind.False:
+            {
+                var wanted = comparand.ValueKind == JsonValueKind.True;
+                if (operand is bool actual)
                 {
-                    var wanted = comparand.ValueKind == JsonValueKind.True;
-                    if (operand is bool actual)
-                    {
-                        return actual == wanted;
-                    }
-                    return bool.TryParse(AsString(operand), out var parsed) && parsed == wanted;
+                    return actual == wanted;
                 }
+                return bool.TryParse(AsString(operand), out var parsed) && parsed == wanted;
+            }
 
             case JsonValueKind.Number:
-                {
-                    return TryAsDecimal(operand, out var actual)
-                        && comparand.TryGetDecimal(out var wanted)
-                        && actual == wanted;
-                }
+            {
+                return TryAsDecimal(operand, out var actual)
+                    && comparand.TryGetDecimal(out var wanted)
+                    && actual == wanted;
+            }
 
             case JsonValueKind.String:
+            {
+                var wantedText = comparand.GetString();
+                if (wantedText is null)
                 {
-                    var wantedText = comparand.GetString();
-                    if (wantedText is null)
-                    {
-                        return false;
-                    }
-
-                    if (TryAsDateTime(operand, out var actualDate)
-                        && TryParseDateTime(wantedText, out var wantedDate))
-                    {
-                        return actualDate == wantedDate;
-                    }
-
-                    return string.Equals(AsString(operand).Trim(), wantedText.Trim(), StringComparison.OrdinalIgnoreCase);
+                    return false;
                 }
+
+                if (
+                    TryAsDateTime(operand, out var actualDate)
+                    && TryParseDateTime(wantedText, out var wantedDate)
+                )
+                {
+                    return actualDate == wantedDate;
+                }
+
+                return string.Equals(
+                    AsString(operand).Trim(),
+                    wantedText.Trim(),
+                    StringComparison.OrdinalIgnoreCase
+                );
+            }
 
             case JsonValueKind.Null:
                 return false;
@@ -68,7 +74,11 @@ public sealed partial class FieldVisibilityEvaluator
     /// <summary>
     /// Attempts to compare two values that support ordering (numeric or date values).
     /// </summary>
-    private static bool TryCompareOrdered(object? operand, JsonElement comparand, out int comparison)
+    private static bool TryCompareOrdered(
+        object? operand,
+        JsonElement comparand,
+        out int comparison
+    )
     {
         comparison = 0;
         if (operand is null)
@@ -76,17 +86,21 @@ public sealed partial class FieldVisibilityEvaluator
             return false;
         }
 
-        if (comparand.ValueKind == JsonValueKind.Number
+        if (
+            comparand.ValueKind == JsonValueKind.Number
             && TryAsDecimal(operand, out var actualNumber)
-            && comparand.TryGetDecimal(out var wantedNumber))
+            && comparand.TryGetDecimal(out var wantedNumber)
+        )
         {
             comparison = actualNumber.CompareTo(wantedNumber);
             return true;
         }
 
-        if (comparand.ValueKind == JsonValueKind.String
+        if (
+            comparand.ValueKind == JsonValueKind.String
             && TryAsDateTime(operand, out var actualDate)
-            && TryParseDateTime(comparand.GetString(), out var wantedDate))
+            && TryParseDateTime(comparand.GetString(), out var wantedDate)
+        )
         {
             comparison = actualDate.CompareTo(wantedDate);
             return true;
@@ -113,16 +127,34 @@ public sealed partial class FieldVisibilityEvaluator
     {
         switch (operand)
         {
-            case decimal d: value = d; return true;
-            case int i: value = i; return true;
-            case long l: value = l; return true;
-            case short s: value = s; return true;
-            case double dbl: value = (decimal)dbl; return true;
-            case float f: value = (decimal)f; return true;
-            case bool: value = 0; return false;
+            case decimal d:
+                value = d;
+                return true;
+            case int i:
+                value = i;
+                return true;
+            case long l:
+                value = l;
+                return true;
+            case short s:
+                value = s;
+                return true;
+            case double dbl:
+                value = (decimal)dbl;
+                return true;
+            case float f:
+                value = (decimal)f;
+                return true;
+            case bool:
+                value = 0;
+                return false;
             default:
                 return decimal.TryParse(
-                    AsString(operand), NumberStyles.Any, CultureInfo.InvariantCulture, out value);
+                    AsString(operand),
+                    NumberStyles.Any,
+                    CultureInfo.InvariantCulture,
+                    out value
+                );
         }
     }
 
@@ -133,9 +165,15 @@ public sealed partial class FieldVisibilityEvaluator
     {
         switch (operand)
         {
-            case DateTime dt: value = dt; return true;
-            case DateOnly d: value = d.ToDateTime(TimeOnly.MinValue); return true;
-            case DateTimeOffset dto: value = dto.UtcDateTime; return true;
+            case DateTime dt:
+                value = dt;
+                return true;
+            case DateOnly d:
+                value = d.ToDateTime(TimeOnly.MinValue);
+                return true;
+            case DateTimeOffset dto:
+                value = dto.UtcDateTime;
+                return true;
             default:
                 value = default;
                 return operand is string text && TryParseDateTime(text, out value);
@@ -153,6 +191,7 @@ public sealed partial class FieldVisibilityEvaluator
                 text,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.RoundtripKind | DateTimeStyles.AllowWhiteSpaces,
-                out value);
+                out value
+            );
     }
 }

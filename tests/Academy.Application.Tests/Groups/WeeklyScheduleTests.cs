@@ -10,7 +10,7 @@ using Academy.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using NSubstitute;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Xunit;
 
 namespace Academy.Application.Tests.Groups;

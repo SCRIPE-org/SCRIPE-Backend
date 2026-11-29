@@ -25,7 +25,8 @@ public class WebhookDeliveryLogConfiguration : IEntityTypeConfiguration<WebhookD
         builder.HasIndex(x => x.CreatedAt);
         builder.HasIndex(x => new { x.SubscriptionId, x.CreatedAt });
 
-        builder.HasOne(x => x.Subscription)
+        builder
+            .HasOne(x => x.Subscription)
             .WithMany()
             .HasForeignKey(x => x.SubscriptionId)
             .OnDelete(DeleteBehavior.Cascade);

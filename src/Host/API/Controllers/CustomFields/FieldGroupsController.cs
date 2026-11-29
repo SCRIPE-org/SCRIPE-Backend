@@ -1,13 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using CustomFields.Application.Commands;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -26,6 +26,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/custom-fields/field-groups")]
 [BelongsToModule("CustomFields")]
+[API.Filters.Resource("custom-field-groups")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -45,8 +46,9 @@ public class FieldGroupsController : ControllerBase
     [PermissionRequired("custom-field-groups.view")]
     [ProducesResponseType(typeof(IReadOnlyList<FieldGroupResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetFieldGroups(
-        [FromQuery][Required] string entityTypeKey,
-        CancellationToken ct = default)
+        [FromQuery] [Required] string entityTypeKey,
+        CancellationToken ct = default
+    )
     {
         var query = new GetFieldGroupsQuery(entityTypeKey);
         var result = await _mediator.Send(query, ct);
@@ -64,7 +66,8 @@ public class FieldGroupsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateFieldGroup(
         [FromBody] CreateFieldGroupRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateFieldGroupCommand(
             request.EntityTypeKey,
@@ -75,12 +78,16 @@ public class FieldGroupsController : ControllerBase
             request.LabelEn,
             request.LabelAr,
             request.SortOrder,
-            request.IsGlobal);
+            request.IsGlobal
+        );
 
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess
-            ? Created($"/api/v1/custom-fields/field-groups/{result.Value}", new { id = result.Value })
+            ? Created(
+                $"/api/v1/custom-fields/field-groups/{result.Value}",
+                new { id = result.Value }
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -95,9 +102,15 @@ public class FieldGroupsController : ControllerBase
     public async Task<IActionResult> UpdateFieldGroup(
         string id,
         [FromBody] UpdateFieldGroupRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var command = new UpdateFieldGroupCommand(id, request.LabelEn, request.LabelAr, request.SortOrder);
+        var command = new UpdateFieldGroupCommand(
+            id,
+            request.LabelEn,
+            request.LabelAr,
+            request.SortOrder
+        );
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -129,10 +142,11 @@ public class FieldGroupsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ReorderFieldGroups(
         [FromBody] ReorderFieldGroupsRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var items = request.Items
-            .Select(i => new FieldGroupReorderItem(i.Id, i.SortOrder))
+        var items = request
+            .Items.Select(i => new FieldGroupReorderItem(i.Id, i.SortOrder))
             .ToList();
         var result = await _mediator.Send(new ReorderFieldGroupsCommand(items), ct);
 

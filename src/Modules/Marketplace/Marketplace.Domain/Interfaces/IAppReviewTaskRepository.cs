@@ -8,6 +8,4 @@ namespace Marketplace.Domain.Interfaces;
 /// Inherits standard CRUD from the base repository. No custom queries needed —
 /// review tasks are always accessed via their parent <see cref="AppSubmission"/>.
 /// </summary>
-public interface IAppReviewTaskRepository : IRepository<AppReviewTask, Guid>
-{
-}
+public interface IAppReviewTaskRepository : IRepository<AppReviewTask, Guid> { }

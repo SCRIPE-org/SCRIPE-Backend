@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Entities;
@@ -12,7 +12,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Handler for CreateStaffAssignmentCommand
 /// </summary>
-public sealed class CreateStaffAssignmentCommandHandler : IRequestHandler<CreateStaffAssignmentCommand, Result<string>>
+public sealed class CreateStaffAssignmentCommandHandler
+    : IRequestHandler<CreateStaffAssignmentCommand, Result<string>>
 {
     private readonly IStaffAssignmentRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -31,7 +32,8 @@ public sealed class CreateStaffAssignmentCommandHandler : IRequestHandler<Create
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry entityExistence,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -43,7 +45,10 @@ public sealed class CreateStaffAssignmentCommandHandler : IRequestHandler<Create
         _currentUser = currentUser;
     }
 
-    public async Task<Result<string>> Handle(CreateStaffAssignmentCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateStaffAssignmentCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.TenantId;
         if (!tenantId.HasValue)
@@ -64,12 +69,17 @@ public sealed class CreateStaffAssignmentCommandHandler : IRequestHandler<Create
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         if (_currentUser.TenantId.HasValue)
         {
-            var staffResult = await _staffReader.GetByIdAsync(_currentUser.TenantId.Value, staffMemberId.Value, ct);
+            var staffResult = await _staffReader.GetByIdAsync(
+                _currentUser.TenantId.Value,
+                staffMemberId.Value,
+                ct
+            );
             if (staffResult.IsFailure)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
@@ -86,13 +96,19 @@ public sealed class CreateStaffAssignmentCommandHandler : IRequestHandler<Create
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("organizationUnit") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("organizationUnit") }]
+            );
         }
 
         if (_currentUser.TenantId.HasValue)
         {
             var exists = await OrganizationUnitValidator.ExistsAsync(
-                organizationUnitId.Value, _entityTypes, _entityExistence, _currentUser.EffectiveTenantId, ct);
+                organizationUnitId.Value,
+                _entityTypes,
+                _entityExistence,
+                _currentUser.EffectiveTenantId,
+                ct
+            );
             if (!exists)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("organizationUnit"));

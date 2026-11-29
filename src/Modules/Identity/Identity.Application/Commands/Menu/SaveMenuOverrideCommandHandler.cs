@@ -1,32 +1,38 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="SaveMenuOverride"/> command.
+/// Executes the business operations for processing the <see cref="SaveMenuOverrideCommand"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class SaveMenuOverrideCommandHandler : IRequestHandler<SaveMenuOverrideCommand, Result<Guid>>
+public sealed class SaveMenuOverrideCommandHandler
+    : IRequestHandler<SaveMenuOverrideCommand, Result<Guid>>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SaveMenuOverrideCommandHandler"/> class.
+    /// </summary>
     public SaveMenuOverrideCommandHandler(
         ITenantMenuOverrideRepository overrideRepository,
         IMenuItemRepository menuItemRepository,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _overrideRepository = overrideRepository;
@@ -34,8 +40,12 @@ public sealed class SaveMenuOverrideCommandHandler : IRequestHandler<SaveMenuOve
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _navCacheStampService = navCacheStampService;
     }
 
+    /// <summary>
+    /// Handles the save menu override operation.
+    /// </summary>
     public async Task<Result<Guid>> Handle(SaveMenuOverrideCommand request, CancellationToken ct)
     {
         // 1. Validate menu item exists
@@ -126,6 +136,7 @@ public sealed class SaveMenuOverrideCommandHandler : IRequestHandler<SaveMenuOve
 
             _overrideRepository.Update(existing);
             await _unitOfWork.SaveChangesAsync(ct);
+            await BumpNavStampAsync(request.Scope, adminId, tenantId, ct);
             return existing.Id;
         }
 
@@ -147,6 +158,26 @@ public sealed class SaveMenuOverrideCommandHandler : IRequestHandler<SaveMenuOve
 
         await _overrideRepository.AddAsync(newOverride, ct);
         await _unitOfWork.SaveChangesAsync(ct);
+        await BumpNavStampAsync(request.Scope, adminId, tenantId, ct);
         return newOverride.Id;
+    }
+
+    private Task BumpNavStampAsync(
+        MenuOverrideScope scope,
+        Guid? adminId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
+    {
+        if (_navCacheStampService is null)
+            return Task.CompletedTask;
+
+        if (scope == MenuOverrideScope.User && adminId.HasValue)
+            return _navCacheStampService.BumpUserAsync(adminId.Value, ct);
+
+        if (scope == MenuOverrideScope.Tenant && tenantId.HasValue)
+            return _navCacheStampService.BumpTenantAsync(tenantId.Value, ct);
+
+        return _navCacheStampService.BumpGlobalAsync(ct);
     }
 }

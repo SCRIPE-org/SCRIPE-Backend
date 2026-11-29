@@ -4,8 +4,8 @@ namespace Hrms.Application.DTOs;
 /// StaffCompetency list response DTO (used in paginated lists)
 /// </summary>
 public sealed record StaffCompetencyListResponse(
-string Id,
-string StaffMemberId,
-string CompetencyName,
-string Level
+    string Id,
+    string StaffMemberId,
+    string CompetencyName,
+    string Level
 );

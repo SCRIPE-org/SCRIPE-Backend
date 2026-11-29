@@ -47,7 +47,8 @@ public class EntityReferenceValueTypeHandlerTests
     protected readonly ILocalizer Localizer = Substitute.For<ILocalizer>();
     protected readonly IEntityTypeRegistry EntityTypes = new EntityTypeRegistry();
     protected readonly IIdEncryptionService IdEncryption = Substitute.For<IIdEncryptionService>();
-    protected readonly IEntityReadAuthorizer ReadAuthorizer = Substitute.For<IEntityReadAuthorizer>();
+    protected readonly IEntityReadAuthorizer ReadAuthorizer =
+        Substitute.For<IEntityReadAuthorizer>();
 
     public EntityReferenceValueTypeHandlerTests()
     {
@@ -58,7 +59,8 @@ public class EntityReferenceValueTypeHandlerTests
         // Permissive by default so each test below has to opt IN to the denial it is about, rather
         // than every happy-path test having to remember to grant. The two denial tests set it false
         // explicitly and are the ones that matter.
-        ReadAuthorizer.CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        ReadAuthorizer
+            .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         // A deliberately transparent, reversible stand-in for real id encryption: the point of these
@@ -66,14 +68,17 @@ public class EntityReferenceValueTypeHandlerTests
         // that the cipher works. "enc:" makes an accidentally-unencrypted id visible in an assertion
         // instead of the two forms being indistinguishable Guids.
         IdEncryption.Encrypt(Arg.Any<Guid>()).Returns(c => "enc:" + c.Arg<Guid>());
-        _ = IdEncryption.TryDecrypt(Arg.Any<string>()).Returns(c =>
-        {
-            var raw = c.Arg<string>();
-            return raw?.StartsWith("enc:", StringComparison.Ordinal) is true
-                && Guid.TryParse(raw[4..], out var id)
+        _ = IdEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(c =>
+            {
+                var raw = c.Arg<string>();
+                return
+                    raw?.StartsWith("enc:", StringComparison.Ordinal) is true
+                    && Guid.TryParse(raw[4..], out var id)
                     ? id
                     : (Guid?)null;
-        });
+            });
     }
 
     protected virtual EntityReferenceValueTypeHandler CreateHandler() =>
@@ -137,11 +142,11 @@ public class EntityReferenceValueTypeHandlerTests
     [Fact]
     public void Parse_ShouldReadBothPieces_FromAJsonObject()
     {
-        var (scalar, wasExtractable) = CreateHandler().Parse(
-            Json($$"""{"entityTypeKey":"{{StaffKey}}","entityId":"enc:abc"}"""));
+        var (scalar, wasExtractable) = CreateHandler()
+            .Parse(Json($$"""{"entityTypeKey":"{{StaffKey}}","entityId":"enc:abc"}"""));
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<EntityReferenceInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<EntityReferenceInput>().Subject;
         input.EntityTypeKey.Should().Be(StaffKey);
         input.EncryptedEntityId.Should().Be("enc:abc");
     }
@@ -177,8 +182,8 @@ public class EntityReferenceValueTypeHandlerTests
     {
         // No JSON number can ever be an encrypted id. Coercing it would push a guaranteed failure
         // downstream and report it with the wrong message.
-        var (_, wasExtractable) = CreateHandler().Parse(
-            Json($$"""{"entityTypeKey":"{{StaffKey}}","entityId":12345}"""));
+        var (_, wasExtractable) = CreateHandler()
+            .Parse(Json($$"""{"entityTypeKey":"{{StaffKey}}","entityId":12345}"""));
 
         wasExtractable.Should().BeFalse();
     }
@@ -211,7 +216,8 @@ public class EntityReferenceValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldRejectAHalfBlankSubmission()
     {
-        var result = CreateHandler().Validate(new EntityReferenceInput(AllowedKey, null), Definition());
+        var result = CreateHandler()
+            .Validate(new EntityReferenceInput(AllowedKey, null), Definition());
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -225,8 +231,8 @@ public class EntityReferenceValueTypeHandlerTests
         // waved through and cannot be checked later.
         var id = Guid.NewGuid();
 
-        var result = CreateHandler().Validate(
-            new EntityReferenceInput("not.a.registered.key", "enc:" + id), Definition());
+        var result = CreateHandler()
+            .Validate(new EntityReferenceInput("not.a.registered.key", "enc:" + id), Definition());
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.UnknownEntityType);
@@ -237,8 +243,8 @@ public class EntityReferenceValueTypeHandlerTests
     {
         // A stale bookmark or a tampered value must be a clean refusal for this one field, never an
         // exception that fails the caller's entire save.
-        var result = CreateHandler().Validate(
-            new EntityReferenceInput(AllowedKey, "not-an-encrypted-id"), Definition());
+        var result = CreateHandler()
+            .Validate(new EntityReferenceInput(AllowedKey, "not-an-encrypted-id"), Definition());
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
@@ -249,11 +255,14 @@ public class EntityReferenceValueTypeHandlerTests
     {
         var id = Guid.NewGuid();
 
-        var result = CreateHandler().Validate(
-            new EntityReferenceInput(AllowedKey.ToUpperInvariant(), "enc:" + id), Definition());
+        var result = CreateHandler()
+            .Validate(
+                new EntityReferenceInput(AllowedKey.ToUpperInvariant(), "enc:" + id),
+                Definition()
+            );
 
         result.IsSuccess.Should().BeTrue();
-        var value = result.Value.Should().BeOfType<EntityReferenceValue>().Subject;
+        var value = result.Value.Should().BeOfTypeAndWhich<EntityReferenceValue>().Subject;
         value.EntityId.Should().Be(id);
         // The registry's own casing, not the caller's -- so two writes of the same target through
         // differently-cased keys produce the same stored row and the same index entry.
@@ -272,10 +281,18 @@ public class EntityReferenceValueTypeHandlerTests
         ReadAuthorizer.CanReadAsync(AllowedKey, id, Arg.Any<CancellationToken>()).Returns(false);
         var handler = CreateHandler();
 
-        var validated = handler.Validate(new EntityReferenceInput(AllowedKey, "enc:" + id), Definition());
+        var validated = handler.Validate(
+            new EntityReferenceInput(AllowedKey, "enc:" + id),
+            Definition()
+        );
         validated.IsSuccess.Should().BeTrue();
 
-        var authorized = await handler.ValidateReferenceAsync(validated.Value, Definition(), Owner, default);
+        var authorized = await handler.ValidateReferenceAsync(
+            validated.Value,
+            Definition(),
+            Owner,
+            default
+        );
 
         authorized.IsFailure.Should().BeTrue();
         authorized.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -290,7 +307,10 @@ public class EntityReferenceValueTypeHandlerTests
         var id = Guid.NewGuid();
         var handler = CreateHandler();
 
-        var validated = handler.Validate(new EntityReferenceInput(AllowedKey, "enc:" + id), Definition());
+        var validated = handler.Validate(
+            new EntityReferenceInput(AllowedKey, "enc:" + id),
+            Definition()
+        );
         await handler.ValidateReferenceAsync(validated.Value, Definition(), Owner, default);
 
         await ReadAuthorizer.Received(1).CanReadAsync(AllowedKey, id, Arg.Any<CancellationToken>());
@@ -301,9 +321,17 @@ public class EntityReferenceValueTypeHandlerTests
     {
         var id = Guid.NewGuid();
         var handler = CreateHandler();
-        var validated = handler.Validate(new EntityReferenceInput(AllowedKey, "enc:" + id), Definition());
+        var validated = handler.Validate(
+            new EntityReferenceInput(AllowedKey, "enc:" + id),
+            Definition()
+        );
 
-        var authorized = await handler.ValidateReferenceAsync(validated.Value, Definition(), Owner, default);
+        var authorized = await handler.ValidateReferenceAsync(
+            validated.Value,
+            Definition(),
+            Owner,
+            default
+        );
 
         authorized.IsSuccess.Should().BeTrue();
         authorized.Value.Should().BeSameAs(validated.Value);
@@ -313,7 +341,8 @@ public class EntityReferenceValueTypeHandlerTests
     public async Task ValidateReferenceAsync_ShouldFailClosed_ForAnUnvalidatedShape()
     {
         // Only reachable if a caller skips Validate. It must not be treated as "nothing to authorize".
-        var authorized = await CreateHandler().ValidateReferenceAsync("some string", Definition(), Owner, default);
+        var authorized = await CreateHandler()
+            .ValidateReferenceAsync("some string", Definition(), Owner, default);
 
         authorized.IsFailure.Should().BeTrue();
     }
@@ -324,16 +353,33 @@ public class EntityReferenceValueTypeHandlerTests
     public void Write_ShouldSetTheTargetPairAndNullEveryOtherColumn()
     {
         var id = Guid.NewGuid();
-        string? text = "x"; decimal? number = 1m; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "x"; string? longText = "x";
-        string? currencyCode = "x"; string? targetKey = null; Guid? targetId = null;
+        string? text = "x";
+        decimal? number = 1m;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "x";
+        string? longText = "x";
+        string? currencyCode = "x";
+        string? targetKey = null;
+        Guid? targetId = null;
 
-        CreateHandler().Write(
-            new EntityReferenceValue(AllowedKey, id),
-            new ValueColumnWriter(
-                v => text = v, v => number = v, v => boolean = v, v => date = v,
-                v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v,
-                v => targetKey = v, v => targetId = v));
+        CreateHandler()
+            .Write(
+                new EntityReferenceValue(AllowedKey, id),
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    v => targetKey = v,
+                    v => targetId = v
+                )
+            );
 
         targetKey.Should().Be(AllowedKey);
         targetId.Should().Be(id);
@@ -355,16 +401,20 @@ public class EntityReferenceValueTypeHandlerTests
         // the database holds a real foreign id and not an opaque blob nothing else can join to.
         var id = Guid.NewGuid();
         var handler = CreateHandler();
-        string? targetKey = null; Guid? targetId = null;
+        string? targetKey = null;
+        Guid? targetId = null;
 
-        var validated = handler.Validate(new EntityReferenceInput(AllowedKey, "enc:" + id), Definition());
+        var validated = handler.Validate(
+            new EntityReferenceInput(AllowedKey, "enc:" + id),
+            Definition()
+        );
         handler.Write(validated.Value, Writer(v => targetKey = v, v => targetId = v));
 
         targetId.Should().Be(id);
 
         var projected = handler.Project(Reader(targetKey, targetId));
 
-        var projection = projected.Should().BeOfType<EntityReferenceProjection>().Subject;
+        var projection = projected.Should().BeOfTypeAndWhich<EntityReferenceProjection>().Subject;
         projection.EntityTypeKey.Should().Be(AllowedKey);
         projection.EntityId.Should().Be("enc:" + id);
         // And never the raw Guid: a client must not be able to read another module's primary key off
@@ -386,8 +436,11 @@ public class EntityReferenceValueTypeHandlerTests
         var projected = CreateHandler().Project(Reader(AllowedKey, id));
 
         projected.Should().NotBeNull();
-        projected.Should().BeOfType<EntityReferenceProjection>()
-            .Which.EntityId.Should().Be("enc:" + id);
+        projected
+            .Should()
+            .BeOfTypeAndWhich<EntityReferenceProjection>()
+            .Which.EntityId.Should()
+            .Be("enc:" + id);
     }
 
     [Fact]
@@ -411,7 +464,18 @@ public class EntityReferenceValueTypeHandlerTests
     }
 
     private static ValueColumnWriter Writer(Action<string?> setKey, Action<Guid?> setId) =>
-        new(_ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, setKey, setId);
+        new(
+            _ => { },
+            _ => { },
+            _ => { },
+            _ => { },
+            _ => { },
+            _ => { },
+            _ => { },
+            _ => { },
+            setKey,
+            setId
+        );
 
     private static ValueColumnReader Reader(string? key, Guid? id) =>
         new(null, null, null, null, null, null, null, null, key, id);

@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;

@@ -9,21 +9,24 @@ namespace CustomFields.Infrastructure;
 /// <summary>
 /// Base Design-time factory for CustomFields Module DbContexts.
 /// </summary>
-public abstract class BaseCustomFieldsDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
-            where TContext : DbContext
+public abstract class BaseCustomFieldsDbContextFactory<TContext>
+    : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
             .SetBasePath(hostDir)
-            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.json", optional: true)
             .AddJsonFile($"appsettings.{environment}.json", optional: true);
 
         if (isLocalOrDev)
@@ -36,8 +39,10 @@ public abstract class BaseCustomFieldsDbContextFactory<TContext> : IDesignTimeDb
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -46,7 +51,8 @@ public abstract class BaseCustomFieldsDbContextFactory<TContext> : IDesignTimeDb
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -57,7 +63,8 @@ public abstract class BaseCustomFieldsDbContextFactory<TContext> : IDesignTimeDb
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("CustomFields");
@@ -68,7 +75,7 @@ public abstract class BaseCustomFieldsDbContextFactory<TContext> : IDesignTimeDb
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -86,12 +93,19 @@ public abstract class BaseCustomFieldsDbContextFactory<TContext> : IDesignTimeDb
 
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions,
-        null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -124,50 +138,67 @@ public abstract class BaseCustomFieldsDbContextFactory<TContext> : IDesignTimeDb
 /// <summary>
 /// Represents the SqlServerCustomFieldsDbContextFactory type.
 /// </summary>
-public class SqlServerCustomFieldsDbContextFactory : BaseCustomFieldsDbContextFactory
-<SqlServerCustomFieldsDbContext>
+public class SqlServerCustomFieldsDbContextFactory
+    : BaseCustomFieldsDbContextFactory<SqlServerCustomFieldsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-        o.MigrationsAssembly(typeof(SqlServerCustomFieldsDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(typeof(SqlServerCustomFieldsDbContext).Assembly.GetName().Name)
+        );
     }
 }
 
 /// <summary>
 /// Represents the OracleCustomFieldsDbContextFactory type.
 /// </summary>
-public class OracleCustomFieldsDbContextFactory : BaseCustomFieldsDbContextFactory
-<OracleCustomFieldsDbContext>
+public class OracleCustomFieldsDbContextFactory
+    : BaseCustomFieldsDbContextFactory<OracleCustomFieldsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleCustomFieldsDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OracleCustomFieldsDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
 /// <summary>
 /// Represents the PostgreSqlCustomFieldsDbContextFactory type.
 /// </summary>
-public class PostgreSqlCustomFieldsDbContextFactory :
-BaseCustomFieldsDbContextFactory<PostgreSqlCustomFieldsDbContext>
+public class PostgreSqlCustomFieldsDbContextFactory
+    : BaseCustomFieldsDbContextFactory<PostgreSqlCustomFieldsDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder,
-    string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-        o.MigrationsAssembly(typeof(PostgreSqlCustomFieldsDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(
+                    typeof(PostgreSqlCustomFieldsDbContext).Assembly.GetName().Name
+                )
+        );
     }
 }

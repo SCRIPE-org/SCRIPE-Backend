@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -6,7 +7,6 @@ using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -95,14 +95,32 @@ public class FieldVersionDiscardAndReadTests
 
     private sealed class RealUnitOfWork(CustomFieldsDbContext db) : ICustomFieldsUnitOfWork
     {
-        public Task<int> SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
+        public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
+            db.SaveChangesAsync(ct);
+
         public Task BeginTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public Task BeginTransactionAsync(System.Data.IsolationLevel l, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task BeginTransactionAsync(
+            System.Data.IsolationLevel l,
+            CancellationToken ct = default
+        ) => Task.CompletedTask;
+
         public Task CommitTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
+
         public Task RollbackTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public Task ExecuteInTransactionAsync(Func<CancellationToken, Task> op, CancellationToken ct = default) => op(ct);
-        public Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> op, CancellationToken ct = default) => op(ct);
+
+        public Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> op,
+            CancellationToken ct = default
+        ) => op(ct);
+
+        public Task<T> ExecuteInTransactionAsync<T>(
+            Func<CancellationToken, Task<T>> op,
+            CancellationToken ct = default
+        ) => op(ct);
+
         public void Dispose() { }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
@@ -110,67 +128,95 @@ public class FieldVersionDiscardAndReadTests
     {
         var db = NewDb();
         return new(
-            new CustomFieldRepository(db), new FieldDefinitionRepository(db),
-            new FieldVersionRepository(db), new FieldOptionRepository(db),
-            new FieldVisibilityRuleRepository(db), new RealUnitOfWork(db),
-            _enc, _currentUser,
-            NullLogger<CreateFieldVersionDraftCommandHandler>.Instance, Substitute.For<ILocalizer>());
+            new CustomFieldRepository(db),
+            new FieldDefinitionRepository(db),
+            new FieldVersionRepository(db),
+            new FieldOptionRepository(db),
+            new FieldVisibilityRuleRepository(db),
+            new RealUnitOfWork(db),
+            _enc,
+            _currentUser,
+            NullLogger<CreateFieldVersionDraftCommandHandler>.Instance,
+            Substitute.For<ILocalizer>()
+        );
     }
 
     private DiscardFieldVersionDraftCommandHandler Discard()
     {
         var db = NewDb();
         return new(
-            new CustomFieldRepository(db), new FieldDefinitionRepository(db),
-            new FieldVersionRepository(db), new FieldOptionRepository(db),
-            new FieldVisibilityRuleRepository(db), new RealUnitOfWork(db),
-            _enc, _currentUser,
-            NullLogger<DiscardFieldVersionDraftCommandHandler>.Instance, Substitute.For<ILocalizer>());
+            new CustomFieldRepository(db),
+            new FieldDefinitionRepository(db),
+            new FieldVersionRepository(db),
+            new FieldOptionRepository(db),
+            new FieldVisibilityRuleRepository(db),
+            new RealUnitOfWork(db),
+            _enc,
+            _currentUser,
+            NullLogger<DiscardFieldVersionDraftCommandHandler>.Instance,
+            Substitute.For<ILocalizer>()
+        );
     }
 
     private PublishFieldVersionCommandHandler Publish()
     {
         var db = NewDb();
         return new(
-            new CustomFieldRepository(db), new FieldDefinitionRepository(db),
-            new FieldVersionRepository(db), new FieldVisibilityRuleRepository(db),
-            new RealUnitOfWork(db), _enc, _currentUser, _clock,
-            NullLogger<PublishFieldVersionCommandHandler>.Instance, Substitute.For<ILocalizer>());
+            new CustomFieldRepository(db),
+            new FieldDefinitionRepository(db),
+            new FieldVersionRepository(db),
+            new FieldVisibilityRuleRepository(db),
+            new RealUnitOfWork(db),
+            _enc,
+            _currentUser,
+            _clock,
+            NullLogger<PublishFieldVersionCommandHandler>.Instance,
+            Substitute.For<ILocalizer>()
+        );
     }
 
     private GetFieldVersionsQueryHandler Read()
     {
         var db = NewDb();
         return new(
-            new CustomFieldRepository(db), new FieldDefinitionRepository(db),
-            new FieldVersionRepository(db), new FieldOptionRepository(db),
+            new CustomFieldRepository(db),
+            new FieldDefinitionRepository(db),
+            new FieldVersionRepository(db),
+            new FieldOptionRepository(db),
             new FieldVisibilityRuleRepository(db),
-            _enc, _currentUser, Substitute.For<ILocalizer>());
+            _enc,
+            _currentUser,
+            Substitute.For<ILocalizer>()
+        );
     }
 
     private FieldVersion Seed(Guid? fieldTenant = null)
     {
-        _db.CustomFields.Add(new CustomField
-        {
-            Id = _fieldId,
-            TenantId = fieldTenant,
-            EntityTypeKey = "party.person",
-            Key = "note",
-            LabelEn = "Note",
-            ValueType = CustomFieldValueType.Select,
-            // Scope contract is fail-closed since CorrectCustomFieldScopeSemantics: a
-            // platform-owned fixture must say GLOBAL explicitly or the tenant-filtered
-            // handler reads can no longer see it.
-            IsGloballyAvailable = fieldTenant == null,
-        });
-        _db.FieldDefinitions.Add(new FieldDefinition
-        {
-            Id = _twinId,
-            TenantId = fieldTenant,
-            EntityTypeKey = "party.person",
-            StableKey = "note",
-            LabelEn = "Note",
-        });
+        _db.CustomFields.Add(
+            new CustomField
+            {
+                Id = _fieldId,
+                TenantId = fieldTenant,
+                EntityTypeKey = "party.person",
+                Key = "note",
+                LabelEn = "Note",
+                ValueType = CustomFieldValueType.Select,
+                // Scope contract is fail-closed since CorrectCustomFieldScopeSemantics: a
+                // platform-owned fixture must say GLOBAL explicitly or the tenant-filtered
+                // handler reads can no longer see it.
+                IsGloballyAvailable = fieldTenant == null,
+            }
+        );
+        _db.FieldDefinitions.Add(
+            new FieldDefinition
+            {
+                Id = _twinId,
+                TenantId = fieldTenant,
+                EntityTypeKey = "party.person",
+                StableKey = "note",
+                LabelEn = "Note",
+            }
+        );
         var v1 = new FieldVersion
         {
             Id = Guid.NewGuid(),
@@ -187,35 +233,42 @@ public class FieldVersionDiscardAndReadTests
 
     private void SeedRule(Guid versionId, Guid? tenantId, int priority = 0)
     {
-        _db.FieldVisibilityRules.Add(new FieldVisibilityRule
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            FieldVersionId = versionId,
-            RuleType = FieldVisibilityRuleType.Permission,
-            ExpressionJson = """{"op":"eq","field":"x","value":"1"}""",
-            Priority = priority,
-        });
+        _db.FieldVisibilityRules.Add(
+            new FieldVisibilityRule
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FieldVersionId = versionId,
+                RuleType = FieldVisibilityRuleType.Permission,
+                ExpressionJson = """{"op":"eq","field":"x","value":"1"}""",
+                Priority = priority,
+            }
+        );
         _db.SaveChanges();
     }
 
     private void SeedOption(Guid versionId, Guid? tenantId, string key)
     {
-        _db.FieldOptions.Add(new FieldOption
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            FieldVersionId = versionId,
-            Key = key,
-            LabelEn = key,
-            Status = FieldOptionStatus.Active,
-        });
+        _db.FieldOptions.Add(
+            new FieldOption
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FieldVersionId = versionId,
+                Key = key,
+                LabelEn = key,
+                Status = FieldOptionStatus.Active,
+            }
+        );
         _db.SaveChanges();
     }
 
     private static CreateFieldVersionDraftCommand DraftCmd() => new(EncryptedFieldId);
+
     private static DiscardFieldVersionDraftCommand DiscardCmd() => new(EncryptedFieldId);
+
     private static PublishFieldVersionCommand PublishCmd() => new(EncryptedFieldId);
+
     private static GetFieldVersionsQuery ReadQuery() => new(EncryptedFieldId);
 
     // ── Discard: the dead end it closes ─────────────────────────────────────────────────────
@@ -230,13 +283,13 @@ public class FieldVersionDiscardAndReadTests
         first.IsSuccess.Should().BeTrue();
 
         var blocked = await Draft().Handle(DraftCmd(), default);
-        blocked.IsSuccess.Should().BeFalse("one draft at a time is the existing invariant");
+        blocked.IsSuccess.Should().BeFalse();
 
         var discarded = await Discard().Handle(DiscardCmd(), default);
         discarded.IsSuccess.Should().BeTrue();
 
         var second = await Draft().Handle(DraftCmd(), default);
-        second.IsSuccess.Should().BeTrue("the field is free for a new draft again");
+        second.IsSuccess.Should().BeTrue();
     }
 
     [Fact]
@@ -253,10 +306,10 @@ public class FieldVersionDiscardAndReadTests
 
         var publish = await Publish().Handle(PublishCmd(), default);
 
-        publish.IsSuccess.Should().BeFalse(
-            "a discarded draft is not a publishable draft");
+        publish.IsSuccess.Should().BeFalse();
 
-        var stillPublished = await _db.FieldVersions.IgnoreQueryFilters()
+        var stillPublished = await _db
+            .FieldVersions.IgnoreQueryFilters()
             .Where(v => v.FieldDefinitionId == _twinId && v.Status == FieldVersionStatus.Published)
             .Select(v => v.VersionNumber)
             .ToListAsync();
@@ -271,13 +324,13 @@ public class FieldVersionDiscardAndReadTests
 
         await Discard().Handle(DiscardCmd(), default);
 
-        var row = await _db.FieldVersions.IgnoreQueryFilters()
+        var row = await _db
+            .FieldVersions.IgnoreQueryFilters()
             .SingleAsync(v => v.Id == draft.Value!.DraftVersionId);
 
         row.Status.Should().Be(FieldVersionStatus.Archived);
-        row.IsDeleted.Should().BeFalse(
-            "discard is a status transition; a soft delete would still be found by the publish handler");
-        row.PublishedAtUtc.Should().BeNull("it was never published");
+        row.IsDeleted.Should().BeFalse();
+        row.PublishedAtUtc.Should().BeNull();
     }
 
     [Fact]
@@ -295,7 +348,9 @@ public class FieldVersionDiscardAndReadTests
 
         var second = await Draft().Handle(DraftCmd(), default);
 
-        second.Value!.VersionNumber.Should().Be(3, "one past the HIGHEST that exists, archived included");
+        second
+            .Value!.VersionNumber.Should()
+            .Be(3, "one past the HIGHEST that exists, archived included");
     }
 
     [Fact]
@@ -314,12 +369,16 @@ public class FieldVersionDiscardAndReadTests
 
         var result = await Discard().Handle(DiscardCmd(), default);
 
-        result.Value!.RulesRetained.Should().Be(2, "counted across every tenant, like the clone was");
+        result
+            .Value!.RulesRetained.Should()
+            .Be(2, "counted across every tenant, like the clone was");
         result.Value.OptionsRetained.Should().Be(1);
 
-        var rulesLeft = await _db.FieldVisibilityRules.IgnoreQueryFilters()
+        var rulesLeft = await _db
+            .FieldVisibilityRules.IgnoreQueryFilters()
             .CountAsync(r => r.FieldVersionId == draftId);
-        var optionsLeft = await _db.FieldOptions.IgnoreQueryFilters()
+        var optionsLeft = await _db
+            .FieldOptions.IgnoreQueryFilters()
             .CountAsync(o => o.FieldVersionId == draftId);
 
         rulesLeft.Should().Be(2);
@@ -351,8 +410,11 @@ public class FieldVersionDiscardAndReadTests
 
         result.IsSuccess.Should().BeFalse();
 
-        var stillDraft = await _db.FieldVersions.IgnoreQueryFilters()
-            .CountAsync(v => v.FieldDefinitionId == _twinId && v.Status == FieldVersionStatus.Draft);
+        var stillDraft = await _db
+            .FieldVersions.IgnoreQueryFilters()
+            .CountAsync(v =>
+                v.FieldDefinitionId == _twinId && v.Status == FieldVersionStatus.Draft
+            );
         stillDraft.Should().Be(1, "the refusal must not have half-applied");
     }
 
@@ -407,7 +469,9 @@ public class FieldVersionDiscardAndReadTests
 
         var byNumber = chain.Value!.Versions.ToDictionary(v => v.VersionNumber, v => v.Status);
         byNumber[1].Should().Be(FieldVersionStatus.Published);
-        byNumber[2].Should().Be(FieldVersionStatus.Archived, "the discarded draft is still reported");
+        byNumber[2]
+            .Should()
+            .Be(FieldVersionStatus.Archived, "the discarded draft is still reported");
         byNumber[3].Should().Be(FieldVersionStatus.Draft);
     }
 
@@ -421,8 +485,10 @@ public class FieldVersionDiscardAndReadTests
         var chain = await Read().Handle(ReadQuery(), default);
 
         chain.Value!.PublishedVersionNumber.Should().Be(2);
-        chain.Value.Versions.Single(v => v.VersionNumber == 1)
-            .Status.Should().Be(FieldVersionStatus.Deprecated);
+        chain
+            .Value.Versions.Single(v => v.VersionNumber == 1)
+            .Status.Should()
+            .Be(FieldVersionStatus.Deprecated);
     }
 
     [Fact]
@@ -438,8 +504,10 @@ public class FieldVersionDiscardAndReadTests
 
         var chain = await Read().Handle(ReadQuery(), default);
 
-        chain.Value!.Versions.Single(v => v.VersionNumber == 1)
-            .RuleCount.Should().Be(3, "a filtered count would have found one");
+        chain
+            .Value!.Versions.Single(v => v.VersionNumber == 1)
+            .RuleCount.Should()
+            .Be(3, "a filtered count would have found one");
     }
 
     [Fact]
@@ -454,8 +522,13 @@ public class FieldVersionDiscardAndReadTests
         var chain = await Read().Handle(ReadQuery(), default);
 
         chain.Value!.Versions.Single(v => v.VersionNumber == 1).OptionCount.Should().Be(2);
-        chain.Value.Versions.Single(v => v.VersionNumber == 2).OptionCount.Should().Be(2,
-            "the clone carried both forward, and the counts are per version rather than pooled");
+        chain
+            .Value.Versions.Single(v => v.VersionNumber == 2)
+            .OptionCount.Should()
+            .Be(
+                2,
+                "the clone carried both forward, and the counts are per version rather than pooled"
+            );
     }
 
     [Fact]
@@ -473,15 +546,17 @@ public class FieldVersionDiscardAndReadTests
     {
         // An empty chain, not a missing resource. The create handler refuses the same condition with a
         // conflict because it is being asked to EXTEND a chain, which a reader is not.
-        _db.CustomFields.Add(new CustomField
-        {
-            Id = _fieldId,
-            TenantId = TenantId,
-            EntityTypeKey = "party.person",
-            Key = "orphan",
-            LabelEn = "Orphan",
-            ValueType = CustomFieldValueType.Text,
-        });
+        _db.CustomFields.Add(
+            new CustomField
+            {
+                Id = _fieldId,
+                TenantId = TenantId,
+                EntityTypeKey = "party.person",
+                Key = "orphan",
+                LabelEn = "Orphan",
+                ValueType = CustomFieldValueType.Text,
+            }
+        );
         _db.SaveChanges();
 
         var chain = await Read().Handle(ReadQuery(), default);

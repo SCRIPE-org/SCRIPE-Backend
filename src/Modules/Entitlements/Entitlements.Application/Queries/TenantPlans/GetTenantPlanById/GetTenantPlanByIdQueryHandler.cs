@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.TenantPlans.GetTenantPlanById;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.TenantPlans.GetTenantPlanById;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -44,8 +44,12 @@ public sealed class GetTenantPlanByIdQueryHandler
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid plan or tenant ID.");
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;
@@ -86,30 +90,33 @@ public sealed class GetTenantPlanByIdQueryHandler
             IsContactSalesOnly: plan.IsContactSalesOnly,
             TrialDays: plan.TrialDays,
             GracePeriodDays: plan.GracePeriodDays,
-            FallbackPlanId: plan.FallbackPlanId != null ? _enc.Encrypt(plan.FallbackPlanId.Value) : null,
+            FallbackPlanId: plan.FallbackPlanId != null
+                ? _enc.Encrypt(plan.FallbackPlanId.Value)
+                : null,
             TierLevel: plan.TierLevel,
             CurrentVersion: plan.CurrentVersion,
             ActiveSubscriberCount: activeCount,
             CreatedAt: plan.CreatedAt,
             UpdatedAt: plan.ModifiedAt,
             Features: plan.Features.Select(f => new TenantPlanFeatureResponse(
-                Id: _enc.Encrypt(f.Id),
-                FeatureDefinitionId: _enc.Encrypt(f.TenantFeatureDefinitionId),
-                Key: f.TenantFeatureDefinition?.Key ?? string.Empty,
-                Value: f.Value,
-                ValueType: f.TenantFeatureDefinition?.ValueType.ToString() ?? "Boolean",
-                DisplayNameEn: f.TenantFeatureDefinition?.DisplayNameEn,
-                DisplayNameAr: f.TenantFeatureDefinition?.DisplayNameAr,
-                Category: f.TenantFeatureDefinition?.Category
-            )).ToList(),
+                    Id: _enc.Encrypt(f.Id),
+                    FeatureDefinitionId: _enc.Encrypt(f.TenantFeatureDefinitionId),
+                    Key: f.TenantFeatureDefinition?.Key ?? string.Empty,
+                    Value: f.Value,
+                    ValueType: f.TenantFeatureDefinition?.ValueType.ToString() ?? "Boolean",
+                    DisplayNameEn: f.TenantFeatureDefinition?.DisplayNameEn,
+                    DisplayNameAr: f.TenantFeatureDefinition?.DisplayNameAr,
+                    Category: f.TenantFeatureDefinition?.Category
+                ))
+                .ToList(),
             Prices: plan.Prices.Select(p => new TenantPlanPriceResponse(
-                Id: _enc.Encrypt(p.Id),
-                Currency: p.Currency,
-                BillingCycle: p.BillingCycle.ToString(),
-                Amount: p.Amount
-            )).ToList(),
-            Versions: plan.Versions
-                .OrderByDescending(v => v.VersionNumber)
+                    Id: _enc.Encrypt(p.Id),
+                    Currency: p.Currency,
+                    BillingCycle: p.BillingCycle.ToString(),
+                    Amount: p.Amount
+                ))
+                .ToList(),
+            Versions: plan.Versions.OrderByDescending(v => v.VersionNumber)
                 .Select(v => new TenantPlanVersionResponse(
                     Id: _enc.Encrypt(v.Id),
                     VersionNumber: v.VersionNumber,
@@ -120,6 +127,7 @@ public sealed class GetTenantPlanByIdQueryHandler
                     PublishedAt: v.PublishedAt,
                     PublishedBy: v.PublishedBy?.ToString(),
                     CreatedAt: v.CreatedAt
-                )).ToList()
+                ))
+                .ToList()
         );
 }

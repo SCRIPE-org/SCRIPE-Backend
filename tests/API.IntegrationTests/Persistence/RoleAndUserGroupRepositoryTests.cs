@@ -1,6 +1,5 @@
-
+using AstraFlow.Assertions;
 using Core.Infrastructure.Database;
-using AwesomeAssertions;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
@@ -12,9 +11,8 @@ namespace API.IntegrationTests.Persistence;
 [Collection("DatabaseCollection")]
 public sealed class RoleAndUserGroupRepositoryTests : BaseIntegrationTest
 {
-    public RoleAndUserGroupRepositoryTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public RoleAndUserGroupRepositoryTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task RoleGetExistingIdsAsync_ShouldReturnOnlyDistinctActiveIdsWithoutTracking()

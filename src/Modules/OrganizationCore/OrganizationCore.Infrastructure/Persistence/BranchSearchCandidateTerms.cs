@@ -75,7 +75,9 @@ internal static class BranchSearchCandidateTerms
     /// Writes current and immediately previous profile terms. The previous profile is retained
     /// during the manual backfill window and supports rollback to the prior application version.
     /// </summary>
-    public static IReadOnlyList<(int ProfileVersion, string[] Terms)> BuildVersionedIndexTerms(string? input)
+    public static IReadOnlyList<(int ProfileVersion, string[] Terms)> BuildVersionedIndexTerms(
+        string? input
+    )
     {
         var profiles = new List<(int ProfileVersion, string[] Terms)>(capacity: 2);
         if (MultilingualSearchNormalizer.TryNormalize(input, out var current))
@@ -84,13 +86,18 @@ internal static class BranchSearchCandidateTerms
         }
         else
         {
-            profiles.Add((MultilingualSearchNormalizer.CurrentProfileVersion, BuildIndexTerms([]).ToArray()));
+            profiles.Add(
+                (MultilingualSearchNormalizer.CurrentProfileVersion, BuildIndexTerms([]).ToArray())
+            );
         }
 
-        if (MultilingualSearchNormalizer.TryNormalize(
+        if (
+            MultilingualSearchNormalizer.TryNormalize(
                 input,
                 out var previous,
-                MultilingualSearchNormalizer.PreviousProfileVersion))
+                MultilingualSearchNormalizer.PreviousProfileVersion
+            )
+        )
         {
             profiles.Add((previous.ProfileVersion, BuildIndexTerms(previous.Tokens).ToArray()));
         }
@@ -102,7 +109,9 @@ internal static class BranchSearchCandidateTerms
     {
         for (var index = 0; index <= runes.Count - length; index++)
         {
-            terms.Add(string.Concat(runes.Skip(index).Take(length).Select(rune => rune.ToString())));
+            terms.Add(
+                string.Concat(runes.Skip(index).Take(length).Select(rune => rune.ToString()))
+            );
         }
     }
 }

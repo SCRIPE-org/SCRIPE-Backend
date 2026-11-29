@@ -113,7 +113,8 @@ public class OnboardingQuestion : AuditableEntity<Guid>
     /// <summary>
     /// The answer options available for this question.
     /// </summary>
-    public virtual ICollection<OnboardingAnswerOption> Options { get; set; } = new List<OnboardingAnswerOption>();
+    public virtual ICollection<OnboardingAnswerOption> Options { get; set; } =
+        new List<OnboardingAnswerOption>();
 }
 
 /// <summary>
@@ -125,5 +126,5 @@ public enum QuestionType
     SingleSelect = 0,
 
     /// <summary>User selects one or more options (within MinSelections / MaxSelections bounds).</summary>
-    MultiSelect = 1
+    MultiSelect = 1,
 }

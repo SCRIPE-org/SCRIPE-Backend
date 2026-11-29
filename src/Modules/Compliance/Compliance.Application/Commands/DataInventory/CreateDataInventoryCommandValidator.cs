@@ -5,7 +5,8 @@ namespace Compliance.Application.Commands.DataInventory;
 /// <summary>
 /// Validator for CreateDataInventoryCommand.
 /// </summary>
-public sealed class CreateDataInventoryCommandValidator : AbstractValidator<CreateDataInventoryCommand>
+public sealed class CreateDataInventoryCommandValidator
+    : AbstractValidator<CreateDataInventoryCommand>
 {
     public CreateDataInventoryCommandValidator()
     {

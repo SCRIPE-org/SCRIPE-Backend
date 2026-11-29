@@ -20,7 +20,8 @@ public sealed class MediaFileRegistrar : IMediaFileRegistrar
     public MediaFileRegistrar(
         IRepository<MediaFile, Guid> mediaFiles,
         IMediaUnitOfWork unitOfWork,
-        ILogger<MediaFileRegistrar> logger)
+        ILogger<MediaFileRegistrar> logger
+    )
     {
         _mediaFiles = mediaFiles;
         _unitOfWork = unitOfWork;
@@ -28,7 +29,10 @@ public sealed class MediaFileRegistrar : IMediaFileRegistrar
     }
 
     /// <inheritdoc />
-    public async Task RegisterAsync(MediaFileRegistration registration, CancellationToken ct = default)
+    public async Task RegisterAsync(
+        MediaFileRegistration registration,
+        CancellationToken ct = default
+    )
     {
         try
         {
@@ -86,7 +90,8 @@ public sealed class MediaFileRegistrar : IMediaFileRegistrar
                 ex,
                 "Failed to register MediaFile for {PublicUrl} (tenant {TenantId}) — the file was saved but will not be discoverable via CanAccessFileQuery/DownloadsController.",
                 registration.PublicUrl,
-                registration.TenantId);
+                registration.TenantId
+            );
         }
     }
 }

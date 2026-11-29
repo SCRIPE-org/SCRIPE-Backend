@@ -5,7 +5,8 @@ namespace Plugins.Application.Commands.UpdatePluginSettings;
 /// <summary>
 /// Validator for UpdatePluginSettingsCommand.
 /// </summary>
-public sealed class UpdatePluginSettingsCommandValidator : AbstractValidator<UpdatePluginSettingsCommand>
+public sealed class UpdatePluginSettingsCommandValidator
+    : AbstractValidator<UpdatePluginSettingsCommand>
 {
     public UpdatePluginSettingsCommandValidator()
     {

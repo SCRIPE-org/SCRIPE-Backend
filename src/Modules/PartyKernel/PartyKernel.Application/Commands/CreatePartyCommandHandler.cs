@@ -1,5 +1,5 @@
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Application.Localization;
 using PartyKernel.Domain.Enums;
 
@@ -31,17 +31,24 @@ public sealed class CreatePartyCommandHandler : IRequestHandler<CreatePartyComma
                     FamilyName: null,
                     IdempotencyKey: request.IdempotencyKey,
                     LinkedAdminId: request.LinkedAdminId,
-                    LinkedUserId: request.LinkedUserId),
-                ct),
+                    LinkedUserId: request.LinkedUserId
+                ),
+                ct
+            ),
             PartyType.Organization => await _sender.Send(
                 new CreateOrganizationCommand(
                     request.DisplayName,
                     request.DisplayName,
                     request.IdempotencyKey,
                     request.LinkedAdminId,
-                    request.LinkedUserId),
-                ct),
-            _ => Error.Validation(ErrorCodes.ValidationFailed, "A supported Party type is required.")
+                    request.LinkedUserId
+                ),
+                ct
+            ),
+            _ => Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "A supported Party type is required."
+            ),
         };
     }
 }

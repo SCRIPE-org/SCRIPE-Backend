@@ -15,7 +15,7 @@ public sealed class MediasSearchSpec : Specification<Medias>
     public MediasSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<Medias, bool>> ToExpression() =>
-          e =>
-          e.Name.ToLower().Contains(_search)
-          || (e.Description != null && e.Description.ToLower().Contains(_search));
+        e =>
+            e.Name.ToLower().Contains(_search)
+            || (e.Description != null && e.Description.ToLower().Contains(_search));
 }

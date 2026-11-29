@@ -42,7 +42,8 @@ public interface IOptionSetRepository : IRepository<OptionSet, Guid>
     Task<bool> StableKeyExistsAsync(
         string stableKey,
         Guid? excludeId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every non-deleted set visible to the caller -- own-tenant plus platform-owned -- ordered for

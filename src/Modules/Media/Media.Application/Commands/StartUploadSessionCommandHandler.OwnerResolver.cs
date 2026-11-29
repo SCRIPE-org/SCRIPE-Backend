@@ -34,7 +34,8 @@ public sealed partial class StartUploadSessionCommandHandler
     private async Task<ResolvedOwner> ResolveOwnerAsync(
         StartUploadSessionCommand request,
         Guid tenantId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var hasType = !string.IsNullOrWhiteSpace(request.OwnerEntityTypeKey);
         var hasId = !string.IsNullOrWhiteSpace(request.OwnerEntityId);
@@ -52,7 +53,11 @@ public sealed partial class StartUploadSessionCommandHandler
             var missingField = hasType ? "ownerEntityId" : "ownerEntityTypeKey";
             return new ResolvedOwner(
                 null,
-                Error.Validation(ErrorCodes.Required, l["validation.required", new { field = missingField }]));
+                Error.Validation(
+                    ErrorCodes.Required,
+                    l["validation.required", new { field = missingField }]
+                )
+            );
         }
 
         var entityType = entityTypes.Get(request.OwnerEntityTypeKey!);
@@ -62,12 +67,35 @@ public sealed partial class StartUploadSessionCommandHandler
                 null,
                 Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    l["customFields.unknownEntityType", new { key = request.OwnerEntityTypeKey! }]));
+                    l["customFields.unknownEntityType", new { key = request.OwnerEntityTypeKey! }]
+                )
+            );
         }
 
-        if (!currentUser.HasPermission($"{entityType.PermissionResource}.update"))
+        var ownerUpdatePermission = $"{entityType.PermissionResource}.update";
+        if (
+            permissionCatalog is not null
+            && tenantId != Guid.Empty
+            && !await permissionCatalog.IsPermissionFeatureEnabledAsync(
+                ownerUpdatePermission,
+                featureChecker,
+                tenantId,
+                ct
+            )
+        )
         {
-            return new ResolvedOwner(null, Error.Forbidden(ErrorCodes.Forbidden, l["auth.forbidden"]));
+            return new ResolvedOwner(
+                null,
+                Error.Forbidden(ErrorCodes.Forbidden, l["auth.forbidden"])
+            );
+        }
+
+        if (!currentUser.HasPermission(ownerUpdatePermission))
+        {
+            return new ResolvedOwner(
+                null,
+                Error.Forbidden(ErrorCodes.Forbidden, l["auth.forbidden"])
+            );
         }
 
         var decrypted = idEncryption.TryDecrypt(request.OwnerEntityId!);
@@ -75,20 +103,24 @@ public sealed partial class StartUploadSessionCommandHandler
         {
             return new ResolvedOwner(
                 null,
-                Error.NotFound(ErrorCodes.InvalidId, l["customFields.values.invalidOwnerId"]));
+                Error.NotFound(ErrorCodes.InvalidId, l["customFields.values.invalidOwnerId"])
+            );
         }
 
         var ownerId = decrypted.Value;
         if (!await existence.ExistsAsync(entityType.Key, ownerId, tenantId, ct))
         {
-            var entityDisplayName = currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
-                ? entityType.DisplayNameAr
-                : entityType.DisplayNameEn;
+            var entityDisplayName =
+                currentUser.Language == "ar" && !string.IsNullOrEmpty(entityType.DisplayNameAr)
+                    ? entityType.DisplayNameAr
+                    : entityType.DisplayNameEn;
             return new ResolvedOwner(
                 null,
                 Error.NotFound(
                     ErrorCodes.NotFound,
-                    l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]));
+                    l["customFields.values.recordNotFound", new { entityType = entityDisplayName }]
+                )
+            );
         }
 
         return new ResolvedOwner(new MediaFileOwner(entityType.Key, ownerId), null);

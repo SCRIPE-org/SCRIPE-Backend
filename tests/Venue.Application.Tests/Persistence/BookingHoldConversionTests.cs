@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.Tests.Persistence;
@@ -27,14 +27,23 @@ public sealed class BookingHoldConversionTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         var holdId = await harness.SeedHoldAsync(tenantId, reservationId, BookingHoldStatus.Active);
 
         await using var ctx = harness.CreateContext(tenantId);
-        var rows = await harness.CreateHoldRepository(ctx).TryConvertAsync(tenantId, holdId, ConversionNow);
+        var rows = await harness
+            .CreateHoldRepository(ctx)
+            .TryConvertAsync(tenantId, holdId, ConversionNow);
 
         rows.Should().Be(1);
-        (await harness.ReadHoldAsync(tenantId, holdId))!.Status.Should().Be(BookingHoldStatus.Converted);
+        (await harness.ReadHoldAsync(tenantId, holdId))!
+            .Status.Should()
+            .Be(BookingHoldStatus.Converted);
     }
 
     [Theory]
@@ -50,14 +59,23 @@ public sealed class BookingHoldConversionTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         var holdId = await harness.SeedHoldAsync(tenantId, reservationId, status);
 
         await using var ctx = harness.CreateContext(tenantId);
-        var rows = await harness.CreateHoldRepository(ctx).TryConvertAsync(tenantId, holdId, ConversionNow);
+        var rows = await harness
+            .CreateHoldRepository(ctx)
+            .TryConvertAsync(tenantId, holdId, ConversionNow);
 
         rows.Should().Be(0);
-        (await harness.ReadHoldAsync(tenantId, holdId))!.Status.Should().Be(status, "a refused CAS must not mutate");
+        (await harness.ReadHoldAsync(tenantId, holdId))!
+            .Status.Should()
+            .Be(status, "a refused CAS must not mutate");
     }
 
     [Fact]
@@ -71,16 +89,26 @@ public sealed class BookingHoldConversionTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         var holdId = await harness.SeedHoldAsync(tenantId, reservationId, BookingHoldStatus.Active);
 
         var start = new TaskCompletionSource();
-        var tasks = Enumerable.Range(0, callers).Select(async _ =>
-        {
-            await start.Task;
-            await using var ctx = harness.CreateContext(tenantId);
-            return await harness.CreateHoldRepository(ctx).TryConvertAsync(tenantId, holdId, ConversionNow);
-        }).ToList();
+        var tasks = Enumerable
+            .Range(0, callers)
+            .Select(async _ =>
+            {
+                await start.Task;
+                await using var ctx = harness.CreateContext(tenantId);
+                return await harness
+                    .CreateHoldRepository(ctx)
+                    .TryConvertAsync(tenantId, holdId, ConversionNow);
+            })
+            .ToList();
 
         start.SetResult();
         var results = await Task.WhenAll(tasks);
@@ -98,14 +126,27 @@ public sealed class BookingHoldConversionTests
         var ownerTenant = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(ownerTenant);
         var reservationId = await harness.SeedReservationAsync(
-            ownerTenant, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
-        var holdId = await harness.SeedHoldAsync(ownerTenant, reservationId, BookingHoldStatus.Active);
+            ownerTenant,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
+        var holdId = await harness.SeedHoldAsync(
+            ownerTenant,
+            reservationId,
+            BookingHoldStatus.Active
+        );
 
         await using var ctx = harness.CreateContext(Guid.NewGuid());
-        var rows = await harness.CreateHoldRepository(ctx).TryConvertAsync(Guid.NewGuid(), holdId, ConversionNow);
+        var rows = await harness
+            .CreateHoldRepository(ctx)
+            .TryConvertAsync(Guid.NewGuid(), holdId, ConversionNow);
 
         rows.Should().Be(0);
-        (await harness.ReadHoldAsync(ownerTenant, holdId))!.Status.Should().Be(BookingHoldStatus.Active);
+        (await harness.ReadHoldAsync(ownerTenant, holdId))!
+            .Status.Should()
+            .Be(BookingHoldStatus.Active);
     }
 
     [Theory]
@@ -117,21 +158,31 @@ public sealed class BookingHoldConversionTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         var holdId = await harness.SeedHoldAsync(
             tenantId,
             reservationId,
             BookingHoldStatus.Active,
-            ConversionNow.AddSeconds(expiryOffsetSeconds));
+            ConversionNow.AddSeconds(expiryOffsetSeconds)
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
-        var rows = await harness.CreateHoldRepository(ctx)
+        var rows = await harness
+            .CreateHoldRepository(ctx)
             .TryConvertAsync(tenantId, holdId, ConversionNow);
 
         rows.Should().Be(0);
-        (await harness.ReadHoldAsync(tenantId, holdId))!.Status.Should().Be(
-            BookingHoldStatus.Active,
-            "an expired-but-unswept hold belongs to the expiry path, not T06");
+        (await harness.ReadHoldAsync(tenantId, holdId))!
+            .Status.Should()
+            .Be(
+                BookingHoldStatus.Active,
+                "an expired-but-unswept hold belongs to the expiry path, not T06"
+            );
     }
 
     [Fact]
@@ -141,19 +192,28 @@ public sealed class BookingHoldConversionTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         var holdId = await harness.SeedHoldAsync(
             tenantId,
             reservationId,
             BookingHoldStatus.Active,
-            ConversionNow.AddTicks(1));
+            ConversionNow.AddTicks(1)
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
-        var rows = await harness.CreateHoldRepository(ctx)
+        var rows = await harness
+            .CreateHoldRepository(ctx)
             .TryConvertAsync(tenantId, holdId, ConversionNow);
 
         rows.Should().Be(1);
-        (await harness.ReadHoldAsync(tenantId, holdId))!.Status.Should().Be(BookingHoldStatus.Converted);
+        (await harness.ReadHoldAsync(tenantId, holdId))!
+            .Status.Should()
+            .Be(BookingHoldStatus.Converted);
     }
 
     // ─────────────── expiry must skip a converted hold ───────────────
@@ -168,12 +228,22 @@ public sealed class BookingHoldConversionTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
         await harness.SeedHoldAsync(
-            tenantId, reservationId, BookingHoldStatus.Converted, expiresAtUtc: SlotStart.AddMinutes(-5));
+            tenantId,
+            reservationId,
+            BookingHoldStatus.Converted,
+            expiresAtUtc: SlotStart.AddMinutes(-5)
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
-        var expired = await harness.CreateHoldRepository(ctx)
+        var expired = await harness
+            .CreateHoldRepository(ctx)
             .GetExpiredActiveHoldsForTenantAsync(tenantId, SlotStart.AddHours(1));
 
         expired.Should().BeEmpty("a converted hold is no longer the expiry job's business");
@@ -188,12 +258,22 @@ public sealed class BookingHoldConversionTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         await harness.SeedHoldAsync(
-            tenantId, reservationId, BookingHoldStatus.Active, expiresAtUtc: SlotStart.AddMinutes(-5));
+            tenantId,
+            reservationId,
+            BookingHoldStatus.Active,
+            expiresAtUtc: SlotStart.AddMinutes(-5)
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
-        var expired = await harness.CreateHoldRepository(ctx)
+        var expired = await harness
+            .CreateHoldRepository(ctx)
             .GetExpiredActiveHoldsForTenantAsync(tenantId, SlotStart.AddHours(1));
 
         expired.Should().ContainSingle();
@@ -208,11 +288,18 @@ public sealed class BookingHoldConversionTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         var holdId = await harness.SeedHoldAsync(tenantId, reservationId, BookingHoldStatus.Active);
 
         await using var ctx = harness.CreateContext(tenantId);
-        var hold = await harness.CreateHoldRepository(ctx).GetActiveByReservationIdAsync(reservationId);
+        var hold = await harness
+            .CreateHoldRepository(ctx)
+            .GetActiveByReservationIdAsync(reservationId);
 
         hold.Should().NotBeNull();
         hold!.Id.Should().Be(holdId);
@@ -230,13 +317,19 @@ public sealed class BookingHoldConversionTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         await harness.SeedHoldAsync(tenantId, reservationId, status);
 
         await using var ctx = harness.CreateContext(tenantId);
-        var hold = await harness.CreateHoldRepository(ctx).GetActiveByReservationIdAsync(reservationId);
+        var hold = await harness
+            .CreateHoldRepository(ctx)
+            .GetActiveByReservationIdAsync(reservationId);
 
         hold.Should().BeNull();
     }
 }
-

@@ -10,4 +10,3 @@ public enum PaymentStatus
     Allocated = 2,
     Voided = 3,
 }
-

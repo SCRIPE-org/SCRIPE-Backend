@@ -16,7 +16,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 /// Handles incoming Stripe webhook events. Verification and idempotency gate.
 /// Dispatches specific event handling logic via AstraFlow Mediator to keep sub-handlers isolated.
 /// </summary>
-public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<ProcessStripeWebhookCommand, Result>
+public sealed class ProcessStripeWebhookCommandHandler
+    : IRequestHandler<ProcessStripeWebhookCommand, Result>
 {
     private readonly IPaymentGatewayResolver _paymentGatewayResolver;
     private readonly IStripeEventLogRepository _stripeEventLogRepo;
@@ -29,7 +30,8 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         IStripeEventLogRepository stripeEventLogRepo,
         IEntitlementsUnitOfWork unitOfWork,
         IStripeWebhookEventProcessor processor,
-        ILogger<ProcessStripeWebhookCommandHandler> logger)
+        ILogger<ProcessStripeWebhookCommandHandler> logger
+    )
     {
         _paymentGatewayResolver = paymentGatewayResolver;
         _stripeEventLogRepo = stripeEventLogRepo;
@@ -42,14 +44,17 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
     {
         var stripeGateway = _paymentGatewayResolver.Resolve(PaymentGatewayType.Stripe);
         var verification = await stripeGateway.VerifyWebhookAsync(
-            request.Payload, request.SignatureHeader, ct);
+            request.Payload,
+            request.SignatureHeader,
+            ct
+        );
 
         if (!verification.IsValid)
         {
             _logger.LogWarning("Stripe webhook signature verification failed");
-            return Result.Failure(Error.Validation(
-                "Webhook.InvalidSignature",
-                "Invalid webhook signature"));
+            return Result.Failure(
+                Error.Validation("Webhook.InvalidSignature", "Invalid webhook signature")
+            );
         }
 
         var eventRegistration = await TryRegisterStripeEventAsync(verification, ct);
@@ -59,27 +64,37 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         if (eventRegistration.Status == StripeEventRegistrationStatus.AlreadyProcessing)
             return Error.Problem(
                 "Webhook.EventAlreadyProcessing",
-                "Stripe event is already being processed; retry later.");
+                "Stripe event is already being processed; retry later."
+            );
 
         var eventLog = eventRegistration.EventLog!;
 
         _logger.LogInformation(
             "Stripe webhook received: {EventType} (EventId: {EventId})",
-            verification.EventType, verification.EventId);
+            verification.EventType,
+            verification.EventId
+        );
 
         return await _processor.ProcessAsync(verification, eventLog, ct);
     }
 
     private async Task<StripeEventRegistration> TryRegisterStripeEventAsync(
         WebhookVerificationResult verification,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var existing = await _stripeEventLogRepo.GetByEventIdAsync(verification.EventId, ct);
         if (existing is not null)
         {
-            if (string.Equals(existing.Status, "Failed", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(existing.Status, "RecoveryPending", StringComparison.OrdinalIgnoreCase) ||
-                IsStaleProcessingEvent(existing))
+            if (
+                string.Equals(existing.Status, "Failed", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    existing.Status,
+                    "RecoveryPending",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || IsStaleProcessingEvent(existing)
+            )
             {
                 var previousStatus = existing.Status;
                 var claimedAtUtc = DateTime.UtcNow;
@@ -89,12 +104,14 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                     claimedAtUtc.AddMinutes(-5),
                     safeMetadataJson,
                     claimedAtUtc,
-                    ct);
+                    ct
+                );
                 if (!claimed)
                 {
                     _logger.LogWarning(
                         "Concurrent Stripe retry claim was lost. EventId={EventId}",
-                        verification.EventId);
+                        verification.EventId
+                    );
                     return StripeEventRegistration.AlreadyProcessing();
                 }
 
@@ -108,7 +125,9 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
 
                 _logger.LogWarning(
                     "Retrying Stripe event. EventId={EventId}, PreviousStatus={Status}",
-                    verification.EventId, previousStatus);
+                    verification.EventId,
+                    previousStatus
+                );
                 return StripeEventRegistration.Accepted(existing);
             }
 
@@ -116,13 +135,16 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
             {
                 _logger.LogWarning(
                     "Duplicate Stripe event is already processing. EventId={EventId}",
-                    verification.EventId);
+                    verification.EventId
+                );
                 return StripeEventRegistration.AlreadyProcessing();
             }
 
             _logger.LogInformation(
                 "Duplicate Stripe event skipped. EventId={EventId}, Status={Status}",
-                verification.EventId, existing.Status);
+                verification.EventId,
+                existing.Status
+            );
             return StripeEventRegistration.DuplicateTerminal();
         }
 
@@ -151,17 +173,26 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 existing = await _stripeEventLogRepo.GetByEventIdAsync(verification.EventId, ct);
                 if (existing is not null)
                 {
-                    if (string.Equals(existing.Status, "Processing", StringComparison.OrdinalIgnoreCase))
+                    if (
+                        string.Equals(
+                            existing.Status,
+                            "Processing",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                     {
                         _logger.LogWarning(
                             "Concurrent duplicate Stripe event is already processing. EventId={EventId}",
-                            verification.EventId);
+                            verification.EventId
+                        );
                         return StripeEventRegistration.AlreadyProcessing();
                     }
 
                     _logger.LogInformation(
                         "Concurrent duplicate Stripe event skipped. EventId={EventId}, Status={Status}",
-                        verification.EventId, existing.Status);
+                        verification.EventId,
+                        existing.Status
+                    );
                     return StripeEventRegistration.DuplicateTerminal();
                 }
             }
@@ -170,16 +201,18 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
                 // Preserve the original persistence failure below.
             }
 
-            _logger.LogError(ex,
+            _logger.LogError(
+                ex,
                 "Failed to durably register Stripe event before side effects. EventId={EventId}",
-                verification.EventId);
+                verification.EventId
+            );
             throw;
         }
     }
 
     private static bool IsStaleProcessingEvent(StripeEventLog existing) =>
-        string.Equals(existing.Status, "Processing", StringComparison.OrdinalIgnoreCase) &&
-        existing.ProcessedAt < DateTime.UtcNow.AddMinutes(-5);
+        string.Equals(existing.Status, "Processing", StringComparison.OrdinalIgnoreCase)
+        && existing.ProcessedAt < DateTime.UtcNow.AddMinutes(-5);
 
     private enum StripeEventRegistrationStatus
     {
@@ -190,7 +223,8 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
 
     private sealed record StripeEventRegistration(
         StripeEventRegistrationStatus Status,
-        StripeEventLog? EventLog)
+        StripeEventLog? EventLog
+    )
     {
         public static StripeEventRegistration Accepted(StripeEventLog eventLog) =>
             new(StripeEventRegistrationStatus.Accepted, eventLog);
@@ -201,5 +235,4 @@ public sealed class ProcessStripeWebhookCommandHandler : IRequestHandler<Process
         public static StripeEventRegistration AlreadyProcessing() =>
             new(StripeEventRegistrationStatus.AlreadyProcessing, null);
     }
-
 }

@@ -33,31 +33,44 @@ public sealed class FieldUsageProbeTests
 
     public FieldUsageProbeTests()
     {
-        _values.CountByEntityTypeForDefinitionAsync(FieldId, Arg.Any<CancellationToken>())
-            .Returns(new[]
-            {
-                new FieldUsageByEntityType("staff", 100),
-                new FieldUsageByEntityType("player", 30),
-            });
-        _values.CountByEntityTypeForDefinitionIgnoringTenantAsync(FieldId, Arg.Any<CancellationToken>())
+        _values
+            .CountByEntityTypeForDefinitionAsync(FieldId, Arg.Any<CancellationToken>())
+            .Returns(
+                new[]
+                {
+                    new FieldUsageByEntityType("staff", 100),
+                    new FieldUsageByEntityType("player", 30),
+                }
+            );
+        _values
+            .CountByEntityTypeForDefinitionIgnoringTenantAsync(
+                FieldId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { new FieldUsageByEntityType("staff", 40_000) });
-        _values.CountDistinctTenantsForDefinitionIgnoringTenantAsync(
-                FieldId, Arg.Any<CancellationToken>())
+        _values
+            .CountDistinctTenantsForDefinitionIgnoringTenantAsync(
+                FieldId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(12);
         _legacy.CountForFieldAsync(FieldId, Arg.Any<CancellationToken>()).Returns(3);
-        _legacy.CountForFieldIgnoringTenantAsync(FieldId, Arg.Any<CancellationToken>()).Returns(900);
+        _legacy
+            .CountForFieldIgnoringTenantAsync(FieldId, Arg.Any<CancellationToken>())
+            .Returns(900);
 
         _sut = new FieldUsageProbe(_values, _legacy);
     }
 
-    private static CustomField Field(Guid? tenantId) => new()
-    {
-        Id = FieldId,
-        TenantId = tenantId,
-        EntityTypeKey = "staff",
-        Key = "jersey_size",
-        ValueType = CustomFieldValueType.Text,
-    };
+    private static CustomField Field(Guid? tenantId) =>
+        new()
+        {
+            Id = FieldId,
+            TenantId = tenantId,
+            EntityTypeKey = "staff",
+            Key = "jersey_size",
+            ValueType = CustomFieldValueType.Text,
+        };
 
     // ── Caller-scoped ───────────────────────────────────────────────────────────────────────────
 
@@ -88,12 +101,21 @@ public sealed class FieldUsageProbeTests
         // tenant another tenant's row counts, and the flag above would label it as their own.
         await _sut.ProbeCallerScopedAsync(Field(TenantId));
 
-        await _values.DidNotReceive().CountByEntityTypeForDefinitionIgnoringTenantAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _values.DidNotReceive().CountDistinctTenantsForDefinitionIgnoringTenantAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _legacy.DidNotReceive().CountForFieldIgnoringTenantAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _values
+            .DidNotReceive()
+            .CountByEntityTypeForDefinitionIgnoringTenantAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _values
+            .DidNotReceive()
+            .CountDistinctTenantsForDefinitionIgnoringTenantAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _legacy
+            .DidNotReceive()
+            .CountForFieldIgnoringTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -138,10 +160,12 @@ public sealed class FieldUsageProbeTests
         // wave through the most destructive delete the product offers.
         await _sut.ProbePlatformWideAsync(Field(tenantId: null));
 
-        await _values.DidNotReceive().CountByEntityTypeForDefinitionAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _legacy.DidNotReceive().CountForFieldAsync(
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _values
+            .DidNotReceive()
+            .CountByEntityTypeForDefinitionAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _legacy
+            .DidNotReceive()
+            .CountForFieldAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     // ── Ownership is reported independently of scope ─────────────────────────────────────────────
@@ -169,7 +193,8 @@ public sealed class FieldUsageProbeTests
     {
         // The shape of a definition created before Wave 1's twin backfill. A gate reading only the
         // new table would report the delete as free.
-        _values.CountByEntityTypeForDefinitionAsync(FieldId, Arg.Any<CancellationToken>())
+        _values
+            .CountByEntityTypeForDefinitionAsync(FieldId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<FieldUsageByEntityType>());
 
         var snapshot = await _sut.ProbeCallerScopedAsync(Field(TenantId));
@@ -181,7 +206,8 @@ public sealed class FieldUsageProbeTests
     [Fact]
     public async Task HasValues_ShouldBeFalse_OnlyWhenBothTablesAreEmpty()
     {
-        _values.CountByEntityTypeForDefinitionAsync(FieldId, Arg.Any<CancellationToken>())
+        _values
+            .CountByEntityTypeForDefinitionAsync(FieldId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<FieldUsageByEntityType>());
         _legacy.CountForFieldAsync(FieldId, Arg.Any<CancellationToken>()).Returns(0);
 

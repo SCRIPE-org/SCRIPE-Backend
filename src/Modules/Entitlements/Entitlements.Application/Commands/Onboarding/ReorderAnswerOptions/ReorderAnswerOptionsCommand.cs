@@ -1,5 +1,6 @@
 using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
 
@@ -9,4 +10,8 @@ namespace Entitlements.Application.Commands.Onboarding.ReorderAnswerOptions;
 public sealed record ReorderAnswerOptionsCommand(
     string QuestionId,
     IReadOnlyList<string> OrderedOptionIds
-) : ICommand;
+) : ICommand, IIdempotentCommand
+{
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}

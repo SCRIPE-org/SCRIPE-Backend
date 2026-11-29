@@ -15,7 +15,8 @@ public class AppInstallCountConfiguration : IEntityTypeConfiguration<AppInstallC
     {
         builder.HasKey(x => x.Id);
 
-        builder.HasOne(x => x.AppListing)
+        builder
+            .HasOne(x => x.AppListing)
             .WithMany(x => x.InstallCounts)
             .HasForeignKey(x => x.AppListingId)
             .OnDelete(DeleteBehavior.Cascade);

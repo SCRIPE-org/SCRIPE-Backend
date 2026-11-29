@@ -2,6 +2,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Entities;
@@ -25,8 +26,10 @@ public record UpdateApiKeyCommand(
     string? IpWhitelist,
     string ChangedByUserId,
     string ChangedByUserName
-) : ICommand, IRequireFeature, IHasRestrictableFields, IInvalidatesCache
+) : ICommand, IRequireFeature, IHasRestrictableFields, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -65,7 +68,8 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
         IRepository<ApiKey, Guid> repository,
         IRepository<ApiKeyScopeChangeLog, Guid> scopeLogRepo,
         IIntegrationsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repository = repository;
         _scopeLogRepo = scopeLogRepo;
@@ -97,22 +101,28 @@ public sealed class UpdateApiKeyCommandHandler : IRequestHandler<UpdateApiKeyCom
                 NewScopes = request.Scopes,
                 ChangedAt = DateTime.UtcNow,
                 ChangedByUserId = request.ChangedByUserId,
-                ChangedByUserName = request.ChangedByUserName
+                ChangedByUserName = request.ChangedByUserName,
             };
             await _scopeLogRepo.AddAsync(changeLog, ct);
             key.Scopes = request.Scopes;
         }
 
-        if (request.Name != null) key.Name = request.Name;
-        if (request.Description != null) key.Description = request.Description;
-        if (request.RateLimitPerMinute.HasValue) key.RateLimitPerMinute = request.RateLimitPerMinute;
-        if (request.BurstAllowancePercent.HasValue) key.BurstAllowancePercent = request.BurstAllowancePercent;
-        if (request.MonthlyQuota.HasValue) key.MonthlyQuota = request.MonthlyQuota;
+        if (request.Name != null)
+            key.Name = request.Name;
+        if (request.Description != null)
+            key.Description = request.Description;
+        if (request.RateLimitPerMinute.HasValue)
+            key.RateLimitPerMinute = request.RateLimitPerMinute;
+        if (request.BurstAllowancePercent.HasValue)
+            key.BurstAllowancePercent = request.BurstAllowancePercent;
+        if (request.MonthlyQuota.HasValue)
+            key.MonthlyQuota = request.MonthlyQuota;
         if (request.QuotaResetDay.HasValue)
             key.QuotaResetDay = Math.Clamp(request.QuotaResetDay.Value, 1, 28); // Safety clamp
         if (request.AlertThresholdPercent.HasValue)
             key.AlertThresholdPercent = Math.Clamp(request.AlertThresholdPercent.Value, 0, 100);
-        if (request.IpWhitelist != null) key.IpWhitelist = request.IpWhitelist;
+        if (request.IpWhitelist != null)
+            key.IpWhitelist = request.IpWhitelist;
 
         await _unitOfWork.SaveChangesAsync(ct);
 

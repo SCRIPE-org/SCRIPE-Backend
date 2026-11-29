@@ -10,7 +10,10 @@ public interface ICustomerInvoiceRepository : IRepository<CustomerInvoice, Guid>
 {
     Task<bool> InvoiceNumberExistsAsync(string invoiceNumber, CancellationToken ct = default);
 
-    Task<CustomerInvoice?> GetByReservationIdAsync(Guid reservationId, CancellationToken ct = default);
+    Task<CustomerInvoice?> GetByReservationIdAsync(
+        Guid reservationId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Explicit system-consumer lookup for an outbox event that already carries a trusted tenant
@@ -19,7 +22,8 @@ public interface ICustomerInvoiceRepository : IRepository<CustomerInvoice, Guid>
     Task<CustomerInvoice?> GetByReservationIdForTenantAsync(
         Guid tenantId,
         Guid reservationId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<CustomerInvoice?> GetBySourceReferenceAsync(
         Guid tenantId,
@@ -42,7 +46,10 @@ public interface ICustomerInvoiceRepository : IRepository<CustomerInvoice, Guid>
         Guid? reservationId = null,
         Guid? payerPartyId = null,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
-    Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(
+        CancellationToken ct = default
+    );
 }

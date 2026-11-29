@@ -12,14 +12,18 @@ namespace Venue.Application.Services;
 /// </summary>
 public static class BookingIdempotencyRecordMapper
 {
+    /// <summary>
+    /// Deserializes a previously stored idempotency record into a typed result.
+    /// </summary>
     public static Result<TResult> Deserialize<TResult>(BookingIdempotencyRecord record)
     {
         if (record.ValueTypeName is not null && record.ValueTypeName != typeof(TResult).FullName)
         {
             throw new InvalidOperationException(
-                $"Idempotency key '{record.OperationName}:{record.Key}' was already used with a " +
-                $"different result type ({record.ValueTypeName} vs {typeof(TResult).FullName}). " +
-                "An idempotency key must be unique per operation shape.");
+                $"Idempotency key '{record.OperationName}:{record.Key}' was already used with a "
+                    + $"different result type ({record.ValueTypeName} vs {typeof(TResult).FullName}). "
+                    + "An idempotency key must be unique per operation shape."
+            );
         }
 
         if (record.IsSuccess)
@@ -33,12 +37,22 @@ public static class BookingIdempotencyRecordMapper
         var error = new Error(
             record.ErrorCode ?? string.Empty,
             record.ErrorMessage ?? string.Empty,
-            record.ErrorType is not null ? Enum.Parse<ErrorType>(record.ErrorType) : ErrorType.Failure);
+            record.ErrorType is not null
+                ? Enum.Parse<ErrorType>(record.ErrorType)
+                : ErrorType.Failure
+        );
         return Result.Failure<TResult>(error);
     }
 
+    /// <summary>
+    /// Converts an operation result into a persistable idempotency record.
+    /// </summary>
     public static BookingIdempotencyRecord ToRecord<TResult>(
-        Guid tenantId, string operationName, string key, Result<TResult> result)
+        Guid tenantId,
+        string operationName,
+        string key,
+        Result<TResult> result
+    )
     {
         var record = new BookingIdempotencyRecord
         {

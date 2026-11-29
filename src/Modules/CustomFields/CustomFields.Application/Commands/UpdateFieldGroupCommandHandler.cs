@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Interfaces;
 
@@ -12,7 +12,8 @@ namespace CustomFields.Application.Commands;
 /// EntityTypeKey and tenant scope are immutable after creation, same convention as
 /// UpdateCustomFieldCommandHandler.
 /// </summary>
-public sealed class UpdateFieldGroupCommandHandler : IRequestHandler<UpdateFieldGroupCommand, Result>
+public sealed class UpdateFieldGroupCommandHandler
+    : IRequestHandler<UpdateFieldGroupCommand, Result>
 {
     private readonly IFieldGroupRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -25,7 +26,8 @@ public sealed class UpdateFieldGroupCommandHandler : IRequestHandler<UpdateField
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -41,7 +43,8 @@ public sealed class UpdateFieldGroupCommandHandler : IRequestHandler<UpdateField
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]
+            );
         }
         var id = decrypted.Value;
 

@@ -20,11 +20,16 @@ public sealed record AdminSummary(Guid AdminId, Guid TenantId, string Username, 
 /// </summary>
 public interface IAdminReader
 {
-    Task<Result<AdminSummary>> GetByIdAsync(Guid tenantId, Guid adminId, CancellationToken ct = default);
+    Task<Result<AdminSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid adminId,
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<AdminSummary>> GetAdminsWithPermissionAsync(
         Guid tenantId,
         string permission,
         Guid? branchId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

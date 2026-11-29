@@ -17,6 +17,12 @@ public interface ITfaService
     bool VerifyCode(string secret, string code);
 
     /// <summary>
+    /// Verifies a TOTP code against the secret and outputs the matched 30-second UNIX time-step
+    /// for monotonic cross-request replay protection.
+    /// </summary>
+    bool VerifyCodeWithStep(string secret, string code, out long matchedStep);
+
+    /// <summary>
     /// Generates backup codes for account recovery.
     /// </summary>
     List<string> GenerateBackupCodes(int count = 10);
@@ -35,9 +41,14 @@ public interface ITfaService
     /// Hashes a 2FA code to prevent replay attacks.
     /// </summary>
     string HashCode(string code);
-}
 
-/// <summary>
-/// Result of 2FA setup containing secret and QR code.
-/// </summary>
-public record TfaSetupResult(string Secret, string QrCodeDataUri, string ManualEntryKey);
+    /// <summary>
+    /// Encrypts a plaintext Base32 TOTP secret using the <c>$tfa1$</c> envelope prefix when configured.
+    /// </summary>
+    string ProtectSecret(string secret);
+
+    /// <summary>
+    /// Decrypts a <c>$tfa1$</c>-protected TOTP secret, or returns legacy unprefixed Base32 secrets as-is.
+    /// </summary>
+    string UnprotectSecret(string protectedOrPlainSecret);
+}

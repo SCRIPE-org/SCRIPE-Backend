@@ -1,20 +1,18 @@
-using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
-using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
-using Entitlements.Application.Queries.Features.GetResolvedFeatures;
-using Entitlements.Application.Queries.Overrides.GetTenantOverrides;
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Authorization;
-using Core.Infrastructure.Architecture;
-
-using Entitlements.Application.DTOs;
-
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
+using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
+using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Features.GetResolvedFeatures;
+using Entitlements.Application.Queries.Overrides.GetTenantOverrides;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -24,6 +22,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/tenants/{tenantId}/features")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("features")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]

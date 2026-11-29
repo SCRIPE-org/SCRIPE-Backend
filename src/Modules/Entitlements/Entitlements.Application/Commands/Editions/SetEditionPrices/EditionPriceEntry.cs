@@ -1,10 +1,10 @@
-﻿using Entitlements.Application.Commands.Editions.SetEditionPrices;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Core.Domain.Enums;
-using Entitlements.Domain.Entities;
 using Core.Application.Common;
+using Core.Domain.Enums;
+using Entitlements.Application.Commands.Editions.SetEditionPrices;
+using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands.Editions.SetEditionPrices;
 
@@ -18,4 +18,3 @@ public sealed record EditionPriceEntry(
     BillingCycle BillingCycle,
     decimal Amount
 );
-

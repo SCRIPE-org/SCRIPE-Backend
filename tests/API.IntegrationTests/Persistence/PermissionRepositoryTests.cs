@@ -1,6 +1,5 @@
-
+using AstraFlow.Assertions;
 using Core.Infrastructure.Database;
-using AwesomeAssertions;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Persistence.Repositories;
@@ -12,9 +11,8 @@ namespace API.IntegrationTests.Persistence;
 [Collection("DatabaseCollection")]
 public sealed class PermissionRepositoryTests : BaseIntegrationTest
 {
-    public PermissionRepositoryTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public PermissionRepositoryTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task GetByIdsAsync_ShouldReturnOnlyDistinctActivePermissionsWithoutTracking()
@@ -52,7 +50,8 @@ public sealed class PermissionRepositoryTests : BaseIntegrationTest
                 }
             );
 
-            permissions.Select(permission => permission.Id)
+            permissions
+                .Select(permission => permission.Id)
                 .Should()
                 .BeEquivalentTo(new[] { permissionAId, permissionBId });
             context.ChangeTracker.Entries<Permission>().Should().BeEmpty();

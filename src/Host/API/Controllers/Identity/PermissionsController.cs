@@ -9,6 +9,7 @@ using global::Identity.Application.DTOs.Permission;
 using global::Identity.Application.Queries.Permission;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -22,12 +23,15 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [AdminOnly]
 [BelongsToModule("Identity")]
-public class PermissionsController : ControllerBase
+[API.Filters.Resource("permissions")]
+[EnableRateLimiting("per-user")]
+public sealed class PermissionsController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IPermissionReader _permissionReader;
     private readonly IAdminPermissionCache _permissionCache;
 
+    /// <summary>Initializes a new instance of <see cref="PermissionsController"/>.</summary>
     public PermissionsController(
         ISender mediator,
         IPermissionReader permissionReader,
@@ -59,14 +63,14 @@ public class PermissionsController : ControllerBase
     /// <summary>
     /// Get current user's assigned permissions with optional filtering
     /// </summary>
-    [HttpGet("my")]
+    [HttpGet("effective")]
     [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyPermissions(
+    public async Task<IActionResult> GetEffectivePermissions(
         [FromQuery] string? category = null,
         [FromQuery] string? search = null
     )
     {
-        var query = new GetMyPermissionsQuery(category, search);
+        var query = new GetEffectivePermissionsQuery(category, search);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -119,6 +123,7 @@ public class PermissionsController : ControllerBase
 
     // ─── Internal Cross-Module Endpoints (Microservices) ──────
 
+    /// <summary>Internal service endpoint retrieving permission IDs for a module.</summary>
     [HttpGet("internal/by-module/{moduleName}")]
     [AllowAnonymous]
     [InternalServiceOnly]
@@ -132,6 +137,7 @@ public class PermissionsController : ControllerBase
         return Ok(ids);
     }
 
+    /// <summary>Internal service endpoint retrieving permission IDs across multiple modules.</summary>
     [HttpPost("internal/by-modules")]
     [AllowAnonymous]
     [InternalServiceOnly]
@@ -145,6 +151,7 @@ public class PermissionsController : ControllerBase
         return Ok(ids);
     }
 
+    /// <summary>Internal service endpoint retrieving cached permissions for an administrator.</summary>
     [HttpGet("internal/admin/{adminId}/permissions")]
     [AllowAnonymous]
     [InternalServiceOnly]
@@ -155,6 +162,7 @@ public class PermissionsController : ControllerBase
         return Ok(permissions);
     }
 
+    /// <summary>Internal service endpoint retrieving cached role codes for an administrator.</summary>
     [HttpGet("internal/admin/{adminId}/roles")]
     [AllowAnonymous]
     [InternalServiceOnly]
@@ -165,6 +173,7 @@ public class PermissionsController : ControllerBase
         return Ok(roles);
     }
 
+    /// <summary>Internal service endpoint retrieving restricted fields for an administrator.</summary>
     [HttpGet("internal/admin/{adminId}/restricted-fields")]
     [AllowAnonymous]
     [InternalServiceOnly]
@@ -175,6 +184,7 @@ public class PermissionsController : ControllerBase
         return Ok(fields);
     }
 
+    /// <summary>Internal service endpoint retrieving permission scope overrides for an administrator.</summary>
     [HttpGet("internal/admin/{adminId}/permission-scopes")]
     [AllowAnonymous]
     [InternalServiceOnly]
@@ -185,6 +195,7 @@ public class PermissionsController : ControllerBase
         return Ok(scopes);
     }
 
+    /// <summary>Internal service endpoint checking whether an administrator is system-protected.</summary>
     [HttpGet("internal/admin/{adminId}/is-system-protected")]
     [AllowAnonymous]
     [InternalServiceOnly]
@@ -195,6 +206,7 @@ public class PermissionsController : ControllerBase
         return Ok(isProtected);
     }
 
+    /// <summary>Internal service endpoint retrieving platform-only permission codes.</summary>
     [HttpGet("internal/platform-only-codes")]
     [AllowAnonymous]
     [InternalServiceOnly]

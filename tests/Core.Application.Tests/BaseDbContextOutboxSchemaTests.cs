@@ -10,11 +10,7 @@ public sealed class BaseDbContextOutboxSchemaTests
     [Fact]
     public void BaseDbContext_maps_outbox_and_inbox_tables_to_module_schema()
     {
-        var dbOptions = new DatabaseOptions
-        {
-            Mode = "Single",
-            Provider = "PostgreSql"
-        };
+        var dbOptions = new DatabaseOptions { Mode = "Single", Provider = "PostgreSql" };
 
         var builder = new DbContextOptionsBuilder<TestDefaultModuleDbContext>();
         builder.UseNpgsql("Host=localhost;Database=test;Username=postgres;Password=test");
@@ -39,10 +35,16 @@ public sealed class BaseDbContextOutboxSchemaTests
 
         // Verify indexes are schema-scoped
         var outboxIndexes = outboxEntity.GetIndexes().ToList();
-        Assert.Contains(outboxIndexes, idx => idx.GetDatabaseName() == "IX_testdefaultmodule_OutboxMessages_ProcessedOn");
+        Assert.Contains(
+            outboxIndexes,
+            idx => idx.GetDatabaseName() == "IX_testdefaultmodule_OutboxMessages_ProcessedOn"
+        );
 
         var inboxIndexes = inboxEntity.GetIndexes().ToList();
-        Assert.Contains(inboxIndexes, idx => idx.GetDatabaseName() == "IX_testdefaultmodule_InboxMessages_ProcessedOn");
+        Assert.Contains(
+            inboxIndexes,
+            idx => idx.GetDatabaseName() == "IX_testdefaultmodule_InboxMessages_ProcessedOn"
+        );
     }
 
     [Fact]
@@ -56,9 +58,9 @@ public sealed class BaseDbContextOutboxSchemaTests
             {
                 ["TestCustomModule"] = new ModuleDatabaseOptions
                 {
-                    Schema = "custom_orders_schema"
-                }
-            }
+                    Schema = "custom_orders_schema",
+                },
+            },
         };
 
         var builder = new DbContextOptionsBuilder<TestCustomModuleDbContext>();
@@ -78,10 +80,9 @@ public sealed class BaseDbContextOutboxSchemaTests
     {
         public TestDefaultModuleDbContext(
             DbContextOptions<TestDefaultModuleDbContext> options,
-            DatabaseOptions databaseOptions)
-            : base(options, databaseOptions)
-        {
-        }
+            DatabaseOptions databaseOptions
+        )
+            : base(options, databaseOptions) { }
 
         protected override string? ModuleName => "TestDefaultModule";
     }
@@ -90,10 +91,9 @@ public sealed class BaseDbContextOutboxSchemaTests
     {
         public TestCustomModuleDbContext(
             DbContextOptions<TestCustomModuleDbContext> options,
-            DatabaseOptions databaseOptions)
-            : base(options, databaseOptions)
-        {
-        }
+            DatabaseOptions databaseOptions
+        )
+            : base(options, databaseOptions) { }
 
         protected override string? ModuleName => "TestCustomModule";
     }

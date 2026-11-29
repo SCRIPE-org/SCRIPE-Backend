@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using Media.Application.Abstractions;
 using Media.Application.Commands;
 using Media.Domain.Entities;
 using Media.Domain.Interfaces;
-using Media.Application.Abstractions;
+using NSubstitute;
 
 namespace Media.Application.Tests.Commands;
 
@@ -23,7 +23,13 @@ public sealed class CreateMediasCommandHandlerTests
 
     public CreateMediasCommandHandlerTests()
     {
-        _handler = new CreateMediasCommandHandler(_repository, _idEncryption, _unitOfWork, _currentUser, _l);
+        _handler = new CreateMediasCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _currentUser,
+            _l
+        );
     }
 
     [Fact]
@@ -32,7 +38,9 @@ public sealed class CreateMediasCommandHandlerTests
         // Arrange
         _currentUser.TenantId.Returns(Guid.NewGuid());
         var command = new CreateMediasCommand("Test Name", "Test Description");
-        _repository.NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>())
+            .Returns(false);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         // Act
@@ -61,7 +69,9 @@ public sealed class CreateMediasCommandHandlerTests
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         var command = new CreateMediasCommand("Test Name", "Test Description");
-        _repository.NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
@@ -109,7 +119,9 @@ public sealed class CreateMediasCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
 
-        await _repository.DidNotReceive().NameExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .NameExistsAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

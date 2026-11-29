@@ -1,8 +1,7 @@
-
+using Core.Application.Abstractions.Seeding;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Core.Application.Abstractions.Seeding;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -25,16 +24,18 @@ public static class FeatureSeeder
         using var scope = serviceProvider.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IFeatureRepository>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
-        var logger = scope.ServiceProvider
-                               .GetRequiredService<ILoggerFactory>()
-                               .CreateLogger("FeatureSeeder");
+        var logger = scope
+            .ServiceProvider.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("FeatureSeeder");
 
         // ── 1. Collect features from all registered IModuleFeatureProvider instances ──
         var providers = scope.ServiceProvider.GetServices<IModuleFeatureProvider>().ToList();
 
         if (providers.Count == 0)
         {
-            logger.LogWarning("FeatureSeeder: No IModuleFeatureProvider registrations found — seeding skipped.");
+            logger.LogWarning(
+                "FeatureSeeder: No IModuleFeatureProvider registrations found — seeding skipped."
+            );
             return;
         }
 
@@ -47,14 +48,17 @@ public static class FeatureSeeder
 
         logger.LogDebug(
             "FeatureSeeder: {ProviderCount} provider(s) supplied {FeatureCount} unique feature definition(s)",
-            providers.Count, featureDefs.Count);
+            providers.Count,
+            featureDefs.Count
+        );
 
         // ── 2. Upsert (insert-only) each feature ──
         var created = 0;
 
         foreach (var def in featureDefs)
         {
-            var isInternal = def.Key == "Identity.AdminPoolMode"
+            var isInternal =
+                def.Key == "Identity.AdminPoolMode"
                 || def.Key == "Identity.TotalAdminPool"
                 || def.Key == "Identity.TotalTenantPool"
                 || def.Key.StartsWith("Entitlements.", StringComparison.OrdinalIgnoreCase);
@@ -70,23 +74,25 @@ public static class FeatureSeeder
                 continue;
             }
 
-            await repo.AddAsync(new Feature
-            {
-                Id = Guid.NewGuid(),
-                Name = def.Key,
-                DisplayNameEn = def.NameEn,
-                DisplayNameAr = def.NameAr,
-                Description = def.DescriptionEn,
-                ValueType = ParseValueType(def.ValueType),
-                DefaultValue = def.DefaultValue,
-                Module = DeriveModule(def.Key),
-                Category = def.Category,
-                SortOrder = def.SortOrder,
-                IsVisibleInUI = !isInternal,
-                IsSystem = true,
-                IsActive = true,
-                IsMarketingOnly = def.IsMarketingOnly,
-            });
+            await repo.AddAsync(
+                new Feature
+                {
+                    Id = Guid.NewGuid(),
+                    Name = def.Key,
+                    DisplayNameEn = def.NameEn,
+                    DisplayNameAr = def.NameAr,
+                    Description = def.DescriptionEn,
+                    ValueType = ParseValueType(def.ValueType),
+                    DefaultValue = def.DefaultValue,
+                    Module = DeriveModule(def.Key),
+                    Category = def.Category,
+                    SortOrder = def.SortOrder,
+                    IsVisibleInUI = !isInternal,
+                    IsSystem = true,
+                    IsActive = true,
+                    IsMarketingOnly = def.IsMarketingOnly,
+                }
+            );
 
             created++;
         }
@@ -97,13 +103,16 @@ public static class FeatureSeeder
             await unitOfWork.SaveChangesAsync();
             logger.LogInformation(
                 "FeatureSeeder: Created {Created} new feature(s) out of {Total} defined",
-                created, featureDefs.Count);
+                created,
+                featureDefs.Count
+            );
         }
         else
         {
             logger.LogDebug(
                 "FeatureSeeder: All {Total} feature(s) already exist — nothing to do",
-                featureDefs.Count);
+                featureDefs.Count
+            );
         }
     }
 

@@ -1,6 +1,7 @@
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.Regulations;
 
@@ -16,7 +17,8 @@ public sealed record CreateRegulationCommand(
     string? DefaultRetentionJson,
     string? ReferenceUrl,
     bool IsActive
-) : ICommand<Guid>, IRequireFeature
+) : ICommand<Guid>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Compliance.Enabled";
 }

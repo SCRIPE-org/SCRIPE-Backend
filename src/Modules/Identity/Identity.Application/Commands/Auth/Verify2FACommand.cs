@@ -1,30 +1,27 @@
 using AstraFlow.Mediator;
-
+using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Command payload record used to execute state changes for verify2 f a command.
-/// Contains fields such as Identifier, Password, TwoFactorCode, TenantId.
+/// Command payload record used to verify two-factor authentication during administrator login.
 /// </summary>
 public sealed record Verify2FACommand(
     string Identifier,
-    string Password,
+    string? Password,
     string TwoFactorCode,
-    string? TenantId = null
-) : ICommand<Verify2FAResult>;
+    string? TenantId = null,
+    string? TwoFactorPendingToken = null,
+    bool StaySignedIn = false,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null
+) : ICommand<Verify2FAResult>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
+{
+    /// <summary>Gets the idempotency key for this request.</summary>
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 
-/// <summary>
-/// Result of 2FA verification during login.
-/// </summary>
-public sealed record Verify2FAResult(
-    string AccessToken,
-    string RefreshToken,
-    DateTime ExpiresAt,
-    Identity.Application.DTOs.Admin.AdminResponse? UserProfile = null,
-    /// <summary>When true, admin must change their password before accessing the system.</summary>
-    bool MustChangePassword = false,
-    string? SubscriptionStatus = null,
-    string? GracePhase = null,
-    string? EditionName = null
-);
+    /// <summary>Gets the cache key prefixes invalidated when administrator 2FA login succeeds.</summary>
+    public string[] CachePrefixesToInvalidate => ["Auth:", "Admin:", "AuthorizedNavigation:"];
+}

@@ -1,25 +1,24 @@
+﻿using System.Text.RegularExpressions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using System.Text.RegularExpressions;
 
 namespace Identity.Application.Commands.DashboardPreset;
-
 
 // ═══════════════════════════════════════════════════════════
 // SAVE CURRENT DASHBOARD AS PRESET
 // ═══════════════════════════════════════════════════════════
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="SaveDashboardPreset"/> command.
+/// Executes the business operations for processing the <see cref="SaveDashboardPresetCommand"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class SaveDashboardPresetCommandHandler
+public sealed partial class SaveDashboardPresetCommandHandler
     : IRequestHandler<SaveDashboardPresetCommand, Result<string>>
 {
     private readonly ICustomizationRepository _customizationRepo;
@@ -29,13 +28,17 @@ public sealed class SaveDashboardPresetCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SaveDashboardPresetCommandHandler"/> class.
+    /// </summary>
     public SaveDashboardPresetCommandHandler(
         ICustomizationRepository customizationRepo,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customizationRepo = customizationRepo;
         _tenantRepository = tenantRepository;
@@ -45,7 +48,13 @@ public sealed class SaveDashboardPresetCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result<string>> Handle(SaveDashboardPresetCommand request, CancellationToken ct)
+    /// <summary>
+    /// Handles the save dashboard preset operation.
+    /// </summary>
+    public async Task<Result<string>> Handle(
+        SaveDashboardPresetCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.TenantId;
 
@@ -68,8 +77,11 @@ public sealed class SaveDashboardPresetCommandHandler
         }
 
         if (string.IsNullOrEmpty(themeDataJson))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["dashboardPreset.noThemeToSave"] ?? "No dashboard theme configured to save as a preset.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["dashboardPreset.noThemeToSave"]
+                    ?? "No dashboard theme configured to save as a preset."
+            );
 
         // Generate slug from name
         var slug = GenerateSlug(request.Name);
@@ -99,10 +111,19 @@ public sealed class SaveDashboardPresetCommandHandler
     private static string GenerateSlug(string name)
     {
         var slug = name.ToLowerInvariant();
-        slug = Regex.Replace(slug, @"[^a-z0-9\s-]", "");
-        slug = Regex.Replace(slug, @"\s+", "-");
-        slug = Regex.Replace(slug, @"-+", "-").Trim('-');
+        slug = MyRegex().Replace(slug, "");
+        slug = MyRegex1().Replace(slug, "-");
+        slug = MyRegex2().Replace(slug, "-").Trim('-');
         // Add timestamp suffix for uniqueness
         return $"{slug}-{DateTime.UtcNow:yyyyMMddHHmmss}";
     }
+
+    [GeneratedRegex(@"[^a-z0-9\s-]")]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(@"-+")]
+    private static partial Regex MyRegex2();
 }

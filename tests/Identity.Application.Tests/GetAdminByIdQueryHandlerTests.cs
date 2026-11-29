@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.DTOs.Admin;
 using Identity.Application.Queries.Admin;
 using Identity.Domain.Entities;
@@ -32,23 +32,92 @@ public sealed class GetAdminByIdQueryHandlerTests
     {
         _idEncryption.TryDecrypt("encrypted-admin-id").Returns(_adminId);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
-        _handler = new GetAdminByIdQueryHandler(_adminRepository, _idEncryption, _dataScopeService, _mapper, _l);
+        _handler = new GetAdminByIdQueryHandler(
+            _adminRepository,
+            _idEncryption,
+            _dataScopeService,
+            _mapper,
+            _l
+        );
     }
 
     private Admin BuildMultiTenantAdmin()
     {
-        var permissionA = new Permission { Id = Guid.NewGuid(), Resource = "tenantA_resource", Action = "view" };
-        var permissionB = new Permission { Id = Guid.NewGuid(), Resource = "tenantB_resource", Action = "view" };
+        var permissionA = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "tenantA_resource",
+            Action = "view",
+        };
+        var permissionB = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "tenantB_resource",
+            Action = "view",
+        };
 
-        var roleA = new Role { Id = Guid.NewGuid(), NameEn = "Role A", NameAr = "Role A", Code = "ROLE_A", TenantId = _tenantA };
-        roleA.RolePermissions.Add(new RolePermission { RoleId = roleA.Id, Role = roleA, PermissionId = permissionA.Id, Permission = permissionA });
+        var roleA = new Role
+        {
+            Id = Guid.NewGuid(),
+            NameEn = "Role A",
+            NameAr = "Role A",
+            Code = "ROLE_A",
+            TenantId = _tenantA,
+        };
+        roleA.RolePermissions.Add(
+            new RolePermission
+            {
+                RoleId = roleA.Id,
+                Role = roleA,
+                PermissionId = permissionA.Id,
+                Permission = permissionA,
+            }
+        );
 
-        var roleB = new Role { Id = Guid.NewGuid(), NameEn = "Role B", NameAr = "Role B", Code = "ROLE_B", TenantId = _tenantB };
-        roleB.RolePermissions.Add(new RolePermission { RoleId = roleB.Id, Role = roleB, PermissionId = permissionB.Id, Permission = permissionB });
+        var roleB = new Role
+        {
+            Id = Guid.NewGuid(),
+            NameEn = "Role B",
+            NameAr = "Role B",
+            Code = "ROLE_B",
+            TenantId = _tenantB,
+        };
+        roleB.RolePermissions.Add(
+            new RolePermission
+            {
+                RoleId = roleB.Id,
+                Role = roleB,
+                PermissionId = permissionB.Id,
+                Permission = permissionB,
+            }
+        );
 
-        var admin = new Admin { Id = _adminId, Username = "multi-tenant-admin", TenantId = null };
-        admin.AdminRoles.Add(new AdminRole { AdminId = _adminId, RoleId = roleA.Id, Role = roleA, TenantId = _tenantA, IsActive = true });
-        admin.AdminRoles.Add(new AdminRole { AdminId = _adminId, RoleId = roleB.Id, Role = roleB, TenantId = _tenantB, IsActive = true });
+        var admin = new Admin
+        {
+            Id = _adminId,
+            Username = "multi-tenant-admin",
+            TenantId = null,
+        };
+        admin.AdminRoles.Add(
+            new AdminRole
+            {
+                AdminId = _adminId,
+                RoleId = roleA.Id,
+                Role = roleA,
+                TenantId = _tenantA,
+                IsActive = true,
+            }
+        );
+        admin.AdminRoles.Add(
+            new AdminRole
+            {
+                AdminId = _adminId,
+                RoleId = roleB.Id,
+                Role = roleB,
+                TenantId = _tenantB,
+                IsActive = true,
+            }
+        );
 
         return admin;
     }
@@ -59,52 +128,78 @@ public sealed class GetAdminByIdQueryHandlerTests
     /// return this as-is for a tenant-restricted caller -- only its own post-mapping
     /// re-derivation (computed from real domain data, not the mapper) may narrow it.
     /// </summary>
-    private static AdminResponse StubUnfilteredResponse(Admin admin) => new(
-        Id: "encrypted-admin-id",
-        Username: admin.Username,
-        FirstName: null,
-        LastName: null,
-        PhoneNumber: null,
-        Email: null,
-        ProfileImageUrl: null,
-        IsActive: true,
-        LastLoginAt: null,
-        CreatedAt: admin.CreatedAt,
-        ModifiedAt: null,
-        Notes: null,
-        Roles: [],
-        Permissions: ["tenantA_resource.view", "tenantB_resource.view"],
-        TenantId: null,
-        TenantName: null,
-        IsSuperAdmin: false,
-        IsProtected: false,
-        IsAccountActivated: true,
-        MustChangePassword: false
-    );
+    private static AdminResponse StubUnfilteredResponse(Admin admin) =>
+        new(
+            Id: "encrypted-admin-id",
+            Username: admin.Username,
+            FirstName: null,
+            LastName: null,
+            PhoneNumber: null,
+            Email: null,
+            ProfileImageUrl: null,
+            IsActive: true,
+            LastLoginAt: null,
+            CreatedAt: admin.CreatedAt,
+            ModifiedAt: null,
+            Notes: null,
+            Roles: [],
+            Permissions: ["tenantA_resource.view", "tenantB_resource.view"],
+            TenantId: null,
+            TenantName: null,
+            IsSuperAdmin: false,
+            IsProtected: false,
+            IsAccountActivated: true,
+            MustChangePassword: false
+        );
 
     [Fact]
     public async Task Handle_ShouldOnlyExposeRolesAndPermissions_FromTenantsTheCallerCanAccess()
     {
         var admin = BuildMultiTenantAdmin();
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        _dataScopeService.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantA });
         _mapper.Map<AdminResponse>(admin).Returns(StubUnfilteredResponse(admin));
-        _mapper.Map<IReadOnlyList<AdminRoleResponse>>(Arg.Any<IReadOnlyList<AdminRole>>())
-            .Returns(new List<AdminRoleResponse>
-            {
-                new("encrypted-role-a", "Role A", "Role A", "ROLE_A", "encrypted-tenant-a", "Tenant A", false, null)
-            });
+        _mapper
+            .Map<IReadOnlyList<AdminRoleResponse>>(Arg.Any<IReadOnlyList<AdminRole>>())
+            .Returns(
+                new List<AdminRoleResponse>
+                {
+                    new(
+                        "encrypted-role-a",
+                        "Role A",
+                        "Role A",
+                        "ROLE_A",
+                        "encrypted-tenant-a",
+                        "Tenant A",
+                        false,
+                        null
+                    ),
+                }
+            );
 
-        var result = await _handler.Handle(new GetAdminByIdQuery("encrypted-admin-id"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAdminByIdQuery("encrypted-admin-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Permissions.Should().ContainSingle().Which.Should().Be("tenantA_resource.view");
+        result
+            .Value.Permissions.Should()
+            .ContainSingle()
+            .Which.Should()
+            .Be("tenantA_resource.view");
         result.Value.Permissions.Should().NotContain("tenantB_resource.view");
         result.Value.Roles.Should().ContainSingle();
 
-        _mapper.Received(1).Map<IReadOnlyList<AdminRoleResponse>>(
-            Arg.Is<IReadOnlyList<AdminRole>>(roles => roles.Count == 1 && roles[0].TenantId == _tenantA));
+        _mapper
+            .Received(1)
+            .Map<IReadOnlyList<AdminRoleResponse>>(
+                Arg.Is<IReadOnlyList<AdminRole>>(roles =>
+                    roles.Count == 1 && roles[0].TenantId == _tenantA
+                )
+            );
     }
 
     [Fact]
@@ -113,16 +208,22 @@ public sealed class GetAdminByIdQueryHandlerTests
         var admin = BuildMultiTenantAdmin();
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         // null accessibleTenantIds == global/super-admin caller: no restriction, no re-derivation.
-        _dataScopeService.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
         var unfiltered = StubUnfilteredResponse(admin);
         _mapper.Map<AdminResponse>(admin).Returns(unfiltered);
 
-        var result = await _handler.Handle(new GetAdminByIdQuery("encrypted-admin-id"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAdminByIdQuery("encrypted-admin-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(unfiltered);
-        _mapper.DidNotReceive().Map<IReadOnlyList<AdminRoleResponse>>(Arg.Any<IReadOnlyList<AdminRole>>());
+        _mapper
+            .DidNotReceive()
+            .Map<IReadOnlyList<AdminRoleResponse>>(Arg.Any<IReadOnlyList<AdminRole>>());
     }
 
     [Fact]
@@ -131,10 +232,14 @@ public sealed class GetAdminByIdQueryHandlerTests
         var admin = BuildMultiTenantAdmin();
         _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(admin);
         // Caller can access neither Tenant A nor Tenant B -- admin must be entirely hidden.
-        _dataScopeService.GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("admins.view", Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { Guid.NewGuid() });
 
-        var result = await _handler.Handle(new GetAdminByIdQuery("encrypted-admin-id"), CancellationToken.None);
+        var result = await _handler.Handle(
+            new GetAdminByIdQuery("encrypted-admin-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         _mapper.DidNotReceiveWithAnyArgs().Map<AdminResponse>(default!);

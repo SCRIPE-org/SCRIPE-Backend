@@ -19,7 +19,8 @@ public class AppReviewConfiguration : IEntityTypeConfiguration<AppReview>
         builder.Property(x => x.Title).HasMaxLength(200);
         builder.Property(x => x.Content).HasMaxLength(2000).IsRequired();
 
-        builder.HasOne(x => x.AppListing)
+        builder
+            .HasOne(x => x.AppListing)
             .WithMany(x => x.Reviews)
             .HasForeignKey(x => x.AppListingId)
             .OnDelete(DeleteBehavior.Cascade);

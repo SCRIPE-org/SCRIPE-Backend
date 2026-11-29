@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Hrms.Application.Commands;
 
@@ -8,13 +9,14 @@ namespace Hrms.Application.Commands;
 /// Create a new certification
 /// </summary>
 public sealed record CreateCertificationCommand(
-string StaffMemberId,
-string Name,
-string? Issuer,
-DateTime IssuedOn,
-DateTime? ExpiresOn
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+    string StaffMemberId,
+    string Name,
+    string? Issuer,
+    DateTime IssuedOn,
+    DateTime? ExpiresOn
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Certifications:"];
 }
@@ -29,8 +31,10 @@ public sealed record UpdateCertificationCommand(
     string? Issuer,
     DateTime IssuedOn,
     DateTime? ExpiresOn
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -53,8 +57,13 @@ public sealed record UpdateCertificationCommand(
 /// <summary>
 /// Delete a certification (soft delete)
 /// </summary>
-public sealed record DeleteCertificationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteCertificationCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Certifications:"];
 }

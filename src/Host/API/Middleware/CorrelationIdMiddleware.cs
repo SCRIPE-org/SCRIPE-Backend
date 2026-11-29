@@ -1,4 +1,3 @@
-
 using System.Diagnostics;
 using Serilog.Context;
 
@@ -23,8 +22,8 @@ public class CorrelationIdMiddleware
     {
         // Get existing correlation ID from header or generate new one
         var correlationId =
-            context.Request.Headers[CorrelationIdHeader].FirstOrDefault() ?? Guid.NewGuid()
-                .ToString("N")[..8]; // Short 8-char ID
+            context.Request.Headers[CorrelationIdHeader].FirstOrDefault()
+            ?? Guid.NewGuid().ToString("N")[..8]; // Short 8-char ID
 
         // Store in HttpContext for downstream access
         context.Items["CorrelationId"] = correlationId;
@@ -36,7 +35,10 @@ public class CorrelationIdMiddleware
         var activity = Activity.Current;
         if (activity != null)
         {
-            activity.SetTag($"{Core.Infrastructure.Observability.ScripeDiagnostics.MetricsPrefix}.correlation_id", correlationId);
+            activity.SetTag(
+                $"{Core.Infrastructure.Observability.ScripeDiagnostics.MetricsPrefix}.correlation_id",
+                correlationId
+            );
         }
 
         // Push to Serilog context - ALL logs in this request will include this ID

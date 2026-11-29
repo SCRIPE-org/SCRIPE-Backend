@@ -4,10 +4,10 @@ namespace Hrms.Application.DTOs;
 /// StaffAssignment list response DTO (used in paginated lists)
 /// </summary>
 public sealed record StaffAssignmentListResponse(
-string Id,
-string StaffMemberId,
-string OrganizationUnitId,
-string AssignmentType,
-DateTime ValidFrom,
-DateTime? ValidTo
+    string Id,
+    string StaffMemberId,
+    string OrganizationUnitId,
+    string AssignmentType,
+    DateTime ValidFrom,
+    DateTime? ValidTo
 );

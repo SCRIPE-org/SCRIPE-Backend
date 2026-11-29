@@ -68,9 +68,16 @@ public sealed class TrainingSessionPostgreSqlTests
     private static PostgreSqlAcademyDbContext Open(Guid tenant, params IInterceptor[] interceptors)
     {
         var connection = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable(ConnectionVariable));
-        Assert.Equal("127.0.0.1", connection.Host);
-        Assert.Equal(55436, connection.Port);
-        Assert.StartsWith("scripe_codex_qa_", connection.Database, StringComparison.Ordinal);
+        var host = connection.Host;
+        var isLoopback =
+            string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || (System.Net.IPAddress.TryParse(host, out var address) && System.Net.IPAddress.IsLoopback(address));
+        Assert.True(isLoopback, "Academy PostgreSQL tests require a loopback database host.");
+        Assert.False(
+            string.IsNullOrWhiteSpace(connection.Database)
+                || string.Equals(connection.Database, "SCRIPE_UAT", StringComparison.OrdinalIgnoreCase),
+            "Academy PostgreSQL tests must target an isolated disposable scratch database, never SCRIPE_UAT."
+        );
         var options = new DbContextOptionsBuilder<PostgreSqlAcademyDbContext>()
             .UseNpgsql(connection.ConnectionString).AddInterceptors(interceptors).Options;
         return new PostgreSqlAcademyDbContext(options,

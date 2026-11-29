@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,6 +22,11 @@ public class QuotaCounterConfiguration : IEntityTypeConfiguration<QuotaCounter>
         builder.HasIndex(q => q.IsDeleted);
 
         // Composite index for pool aggregation queries
-        builder.HasIndex(q => new { q.PoolRootTenantId, q.ResourceType, q.IsDeleted });
+        builder.HasIndex(q => new
+        {
+            q.PoolRootTenantId,
+            q.ResourceType,
+            q.IsDeleted,
+        });
     }
 }

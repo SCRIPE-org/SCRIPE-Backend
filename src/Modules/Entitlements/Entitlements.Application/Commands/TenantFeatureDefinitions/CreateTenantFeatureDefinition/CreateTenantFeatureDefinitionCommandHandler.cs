@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -25,7 +25,8 @@ public sealed class CreateTenantFeatureDefinitionCommandHandler
         ITenantFeatureDefinitionRepository repo,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repo = repo;
         _enc = enc;
@@ -33,20 +34,30 @@ public sealed class CreateTenantFeatureDefinitionCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result<string>> Handle(CreateTenantFeatureDefinitionCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateTenantFeatureDefinitionCommand request,
+        CancellationToken ct
+    )
     {
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("tenant") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+            );
         var tenantId = decryptedTenantId.Value;
 
         if (await _repo.KeyExistsAsync(tenantId, request.Key, null, ct))
-            return Error.Conflict(ErrorCodes.AlreadyExists,
-                _l["validation.unique", new { field = "Key" }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["validation.unique", new { field = "Key" }]
+            );
 
         if (!Enum.TryParse<FeatureValueType>(request.ValueType, true, out var valueType))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "ValueType" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "ValueType" }]
+            );
 
         var definition = new TenantFeatureDefinition
         {

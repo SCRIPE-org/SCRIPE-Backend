@@ -11,7 +11,7 @@ using Venue.Domain.Interfaces;
 namespace Venue.Application.Commands;
 
 /// <summary>
-/// Represents the ReplaceAvailabilityCalendarCommandHandler type.
+/// Handles <see cref="ReplaceAvailabilityCalendarCommand"/> with distributed locking and optimistic concurrency.
 /// </summary>
 public sealed class ReplaceAvailabilityCalendarCommandHandler
     : IRequestHandler<ReplaceAvailabilityCalendarCommand, Result>
@@ -25,6 +25,9 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
     private readonly IDistributedLock _distributedLock;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ReplaceAvailabilityCalendarCommandHandler"/> class.
+    /// </summary>
     public ReplaceAvailabilityCalendarCommandHandler(
         IAvailabilityCalendarRepository calendars,
         ISchedulableResourceRepository resources,
@@ -33,7 +36,8 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDistributedLock distributedLock,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _calendars = calendars;
         _resources = resources;
@@ -45,11 +49,22 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
         _scope = scope;
     }
 
-    public async Task<Result> Handle(ReplaceAvailabilityCalendarCommand request, CancellationToken ct)
+    /// <summary>
+    /// Replaces the calendar's effective range and recurring weekly windows atomically.
+    /// </summary>
+    public async Task<Result> Handle(
+        ReplaceAvailabilityCalendarCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
             return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+
+        if (request.RowVersion is { Length: 0 })
+        {
+            return Error.Validation(ErrorCodes.Range, _l["availability.calendarStale"]);
+        }
 
         var calendarId = _ids.TryDecrypt(request.CalendarId);
         if (!calendarId.HasValue)
@@ -59,9 +74,21 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
         if (snapshot is null || snapshot.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
 
+        if (
+            request.RowVersion is { Length: > 0 }
+            && snapshot.RowVersion is { Length: > 0 }
+            && !snapshot.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["availability.calendarStale"]);
+        }
+
         var scopedResource = await _resources.GetByIdAsync(snapshot.ResourceId, ct);
-        if (scopedResource is null || scopedResource.IsDeleted
-            || !(await _scope.EnsureCanAccessAsync(scopedResource, ct)).IsSuccess)
+        if (
+            scopedResource is null
+            || scopedResource.IsDeleted
+            || !(await _scope.EnsureCanAccessAsync(scopedResource, ct)).IsSuccess
+        )
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("availabilityCalendar"));
 
         IAsyncDisposable calendarLock;
@@ -69,7 +96,10 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
         {
             calendarLock = await _distributedLock.AcquireAsync(
                 $"availability-calendar:{tenantId.Value}:{snapshot.ResourceId}",
-                TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(5), ct);
+                TimeSpan.FromSeconds(15),
+                TimeSpan.FromSeconds(5),
+                ct
+            );
         }
         catch (TimeoutException)
         {
@@ -85,14 +115,23 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
                 // before the tracked calendar is loaded so the tracker sees the advanced version;
                 // the transaction rolls the claim back if any validation or child write fails.
                 var advanced = await _calendars.TryAdvanceVersionAsync(
-                    calendarId.Value, request.ExpectedVersion, ct);
+                    calendarId.Value,
+                    request.ExpectedVersion,
+                    ct
+                );
                 if (advanced == 0)
                 {
                     await _unitOfWork.RollbackTransactionAsync(ct);
-                    return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["availability.calendarStale"]);
+                    return Error.Conflict(
+                        ErrorCodes.ConcurrencyConflict,
+                        _l["availability.calendarStale"]
+                    );
                 }
 
-                var calendar = await _calendars.GetByIdWithWindowsForUpdateAsync(calendarId.Value, ct);
+                var calendar = await _calendars.GetByIdWithWindowsForUpdateAsync(
+                    calendarId.Value,
+                    ct
+                );
                 if (calendar is null || calendar.IsDeleted)
                 {
                     await _unitOfWork.RollbackTransactionAsync(ct);
@@ -107,39 +146,55 @@ public sealed class ReplaceAvailabilityCalendarCommandHandler
                 }
 
                 var validation = AvailabilityCalendarValidation.Validate(
-                    request.TimeZoneId, request.EffectiveFrom, request.EffectiveTo, request.Windows,
-                    resource.Capacity?.MaxConcurrentUsage, _l);
+                    request.TimeZoneId,
+                    request.EffectiveFrom,
+                    request.EffectiveTo,
+                    request.Windows,
+                    resource.Capacity?.MaxConcurrentUsage,
+                    _l
+                );
                 if (!validation.IsSuccess)
                 {
                     await _unitOfWork.RollbackTransactionAsync(ct);
                     return validation.Error;
                 }
 
-                if (await _calendars.HasOverlappingActiveCalendarAsync(
-                        calendar.ResourceId, validation.Value.EffectiveFromUtc,
-                        validation.Value.EffectiveToUtc, calendar.Id, ct))
+                if (
+                    await _calendars.HasOverlappingActiveCalendarAsync(
+                        calendar.ResourceId,
+                        validation.Value.EffectiveFromUtc,
+                        validation.Value.EffectiveToUtc,
+                        calendar.Id,
+                        ct
+                    )
+                )
                 {
                     await _unitOfWork.RollbackTransactionAsync(ct);
-                    return Error.Conflict(ErrorCodes.OperationConflict, _l["availability.calendarOverlap"]);
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        _l["availability.calendarOverlap"]
+                    );
                 }
 
                 calendar.TimeZoneId = request.TimeZoneId;
                 calendar.EffectiveFrom = validation.Value.EffectiveFromUtc;
                 calendar.EffectiveTo = validation.Value.EffectiveToUtc;
                 calendar.Windows.Clear();
-                foreach (var input in request.Windows)
+                foreach (var input in validation.Value.NormalizedWindows)
                 {
-                    calendar.Windows.Add(new AvailabilityWindow
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = tenantId.Value,
-                        ResourceId = calendar.ResourceId,
-                        AvailabilityCalendarId = calendar.Id,
-                        DayOfWeek = input.DayOfWeek,
-                        StartLocal = input.StartLocal,
-                        EndLocal = input.EndLocal,
-                        CapacityOverride = input.CapacityOverride,
-                    });
+                    calendar.Windows.Add(
+                        new AvailabilityWindow
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = tenantId.Value,
+                            ResourceId = calendar.ResourceId,
+                            AvailabilityCalendarId = calendar.Id,
+                            DayOfWeek = input.DayOfWeek,
+                            StartLocal = input.StartLocal,
+                            EndLocal = input.EndLocal,
+                            CapacityOverride = input.CapacityOverride,
+                        }
+                    );
                 }
 
                 await _unitOfWork.CommitTransactionAsync(ct);

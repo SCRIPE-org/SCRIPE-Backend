@@ -1,6 +1,4 @@
-﻿
-
-namespace Entitlements.Application.DTOs;
+﻿namespace Entitlements.Application.DTOs;
 
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // PUBLIC (CLIENT-FACING) TENANT PLAN DTOs
@@ -58,20 +56,13 @@ public sealed record PublicPlanFeatureResponse(
 /// <summary>
 /// Represents the PublicPlanPriceResponse type.
 /// </summary>
-public sealed record PublicPlanPriceResponse(
-    string Currency,
-    string BillingCycle,
-    decimal Amount
-);
+public sealed record PublicPlanPriceResponse(string Currency, string BillingCycle, decimal Amount);
 
 /// <summary>
 /// Lightweight tenant info returned alongside public plans.
 /// Allows the client app to show the tenant name and branding.
 /// </summary>
-public sealed record PublicTenantInfoResponse(
-    string Name,
-    string Code
-);
+public sealed record PublicTenantInfoResponse(string Name, string Code);
 
 /// <summary>Wrapper response for the public plans endpoint.</summary>
 /// <summary>

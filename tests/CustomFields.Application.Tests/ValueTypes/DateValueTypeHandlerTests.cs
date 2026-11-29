@@ -9,11 +9,11 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class DateValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private DateValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
-    public void Type_ShouldBeDate() =>
-        CreateHandler().Type.Should().Be(CustomFieldValueType.Date);
+    public void Type_ShouldBeDate() => CreateHandler().Type.Should().Be(CustomFieldValueType.Date);
 
     [Fact]
     public void Descriptor_ShouldMatchFrontendCatalog()
@@ -58,13 +58,32 @@ public sealed class DateValueTypeHandlerTests
         // Date write always nulls it, same "exactly one Value* column
         // populated per row" invariant every other Wave 3.1 handler enforces
         // explicitly (see LongTextValueTypeHandlerTests's own Write test).
-        string? text = "x"; decimal? number = 1; bool? boolean = true; DateTime? date = new(2020, 1, 1);
-        DateOnly? dateOnly = null; string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        string? text = "x";
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = new(2020, 1, 1);
+        DateOnly? dateOnly = null;
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
         var value = new DateTime(2026, 8, 17, 0, 0, 0, DateTimeKind.Utc);
 
-        CreateHandler().Write(value, new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                value,
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         dateOnly.Should().Be(new DateOnly(2026, 8, 17));
         text.Should().BeNull();
@@ -84,8 +103,22 @@ public sealed class DateValueTypeHandlerTests
         // scalar (e.g. a field being cleared).
         DateOnly? dateOnly = new(2020, 1, 1);
 
-        CreateHandler().Write(null, new ValueColumnWriter(
-            _ => { }, _ => { }, _ => { }, _ => { }, v => dateOnly = v, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                null,
+                new ValueColumnWriter(
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    v => dateOnly = v,
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         dateOnly.Should().BeNull();
     }
@@ -100,8 +133,23 @@ public sealed class DateValueTypeHandlerTests
         var residue = new DateTime(1999, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var trueDate = new DateOnly(2026, 8, 17);
 
-        CreateHandler().Project(new ValueColumnReader(null, null, null, residue, trueDate, null, null, null, null, null))
-            .Should().Be(trueDate);
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    null,
+                    null,
+                    null,
+                    residue,
+                    trueDate,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                )
+            )
+            .Should()
+            .Be(trueDate);
     }
 
     [Fact]
@@ -119,7 +167,10 @@ public sealed class DateValueTypeHandlerTests
         // byte-identical.
         var residue = new DateTime(2026, 8, 17, 23, 30, 0, DateTimeKind.Utc);
 
-        var result = CreateHandler().Project(new ValueColumnReader(null, null, null, residue, null, null, null, null, null, null));
+        var result = CreateHandler()
+            .Project(
+                new ValueColumnReader(null, null, null, residue, null, null, null, null, null, null)
+            );
 
         result.Should().BeOfType<DateOnly>();
         result.Should().Be(new DateOnly(2026, 8, 17));
@@ -127,8 +178,12 @@ public sealed class DateValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnNull_WhenBothColumnsAreNull() =>
-        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, null, null, null, null))
-            .Should().BeNull();
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(null, null, null, null, null, null, null, null, null, null)
+            )
+            .Should()
+            .BeNull();
 
     [Fact]
     public void IsEmpty_ShouldBeTrue_ForNull() => CreateHandler().IsEmpty(null).Should().BeTrue();

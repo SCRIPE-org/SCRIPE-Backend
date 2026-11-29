@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -41,14 +41,16 @@ public class CatalogItemRepositoryTests
     {
         await using var context = CatalogPricingTestDbContextFactory.Create(TenantId);
         var repo = new CatalogItemRepository(context);
-        await repo.AddAsync(new CatalogItem
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            Name = "Court Rental",
-            Code = "COURT-STD",
-            Status = CatalogItemStatus.Active,
-        });
+        await repo.AddAsync(
+            new CatalogItem
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                Name = "Court Rental",
+                Code = "COURT-STD",
+                Status = CatalogItemStatus.Active,
+            }
+        );
         await context.SaveChangesAsync();
 
         (await repo.CodeExistsAsync("COURT-STD")).Should().BeTrue();
@@ -76,6 +78,8 @@ public class CatalogItemRepositoryTests
 
         // Repository.Delete is a soft delete (BaseDbContext.HandleAuditableEntities downgrades the
         // EF Remove to Modified + IsDeleted=true) -- GetByIdAsync must not return it afterward.
-        (await repo.GetByIdAsync(item.Id)).Should().BeNull();
+        (await repo.GetByIdAsync(item.Id))
+            .Should()
+            .BeNull();
     }
 }

@@ -13,10 +13,12 @@ namespace Venue.Application.Services;
 public sealed class SchedulableResourceReader(ISchedulableResourceRepository resources)
     : ISchedulableResourceReader
 {
+    /// <inheritdoc />
     public async Task<Result<SchedulableResourceSummary>> GetByIdAsync(
         Guid tenantId,
         Guid schedulableResourceId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var resource = await resources.GetByIdAsync(schedulableResourceId, ct);
         if (resource is null || resource.IsDeleted || resource.TenantId != tenantId)
@@ -26,8 +28,9 @@ public sealed class SchedulableResourceReader(ISchedulableResourceRepository res
             resource.Id,
             tenantId,
             resource.FacilityResourceProfileId,
-            resource.PublicationStatus == PublicationStatus.Published &&
-            !resource.ArchivedAtUtc.HasValue &&
-            !resource.IsComposite);
+            resource.PublicationStatus == PublicationStatus.Published
+                && !resource.ArchivedAtUtc.HasValue
+                && !resource.IsComposite
+        );
     }
 }

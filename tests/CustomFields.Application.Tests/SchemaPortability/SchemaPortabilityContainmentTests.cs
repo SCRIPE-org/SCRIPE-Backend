@@ -1,6 +1,6 @@
 using System.Text.Json;
+using AstraFlow.Assertions;
 using CustomFields.Application.SchemaPortability;
-using AwesomeAssertions;
 
 namespace CustomFields.Application.Tests.SchemaPortability;
 
@@ -10,7 +10,8 @@ public sealed class SchemaPortabilityContainmentTests
     public void Containment_ShouldBeFailClosedAndExposeOneStableCode()
     {
         SchemaPortabilityContainment.IsTemporarilyDisabled.Should().BeTrue();
-        SchemaPortabilityContainment.ErrorCode.Should()
+        SchemaPortabilityContainment
+            .ErrorCode.Should()
             .Be("CUSTOM_FIELDS_SCHEMA_PORTABILITY_TEMPORARILY_DISABLED");
     }
 
@@ -20,8 +21,11 @@ public sealed class SchemaPortabilityContainmentTests
         var english = ReadMessage("en.json");
         var arabic = ReadMessage("ar.json");
 
-        english.Should().Be(
-            "Schema portability is temporarily unavailable while its scope contract is upgraded.");
+        english
+            .Should()
+            .Be(
+                "Schema portability is temporarily unavailable while its scope contract is upgraded."
+            );
         arabic.Should().NotBeNullOrWhiteSpace();
         arabic.Should().NotBe(english);
         arabic.Should().NotContain("{");
@@ -37,13 +41,14 @@ public sealed class SchemaPortabilityContainmentTests
             "CustomFields",
             "CustomFields.Application",
             "Resources",
-            fileName);
+            fileName
+        );
 
-        File.Exists(path).Should().BeTrue($"expected {path} to exist");
+        File.Exists(path).Should().BeTrue();
         using var document = JsonDocument.Parse(File.ReadAllText(path));
 
-        return document.RootElement
-            .GetProperty("customFields")
+        return document
+            .RootElement.GetProperty("customFields")
             .GetProperty("schemaPortability")
             .GetProperty("temporarilyDisabled")
             .GetString();
@@ -52,14 +57,17 @@ public sealed class SchemaPortabilityContainmentTests
     private static string FindBackendRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null
-               && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx")))
+        while (
+            directory is not null
+            && !File.Exists(Path.Combine(directory.FullName, "SCRIPE-Backend.slnx"))
+        )
         {
             directory = directory.Parent;
         }
 
         return directory?.FullName
             ?? throw new InvalidOperationException(
-                $"Could not locate SCRIPE-Backend.slnx from {AppContext.BaseDirectory}.");
+                $"Could not locate SCRIPE-Backend.slnx from {AppContext.BaseDirectory}."
+            );
     }
 }

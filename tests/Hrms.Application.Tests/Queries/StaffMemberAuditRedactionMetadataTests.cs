@@ -17,7 +17,9 @@ public sealed class StaffMemberAuditRedactionMetadataTests
     {
         var property = typeof(StaffMember).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), inherit: true),
-            $"StaffMember.{propertyName} must not be copied into entity-change audit payloads.");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), inherit: true),
+            $"StaffMember.{propertyName} must not be copied into entity-change audit payloads."
+        );
     }
 }

@@ -1,14 +1,14 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -37,7 +37,8 @@ public sealed class ConfigureTenantGatewayFieldRestrictionTests
     private static ILocalizer BuildLocalizer()
     {
         var localizer = Substitute.For<ILocalizer>();
-        localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
+        localizer[Arg.Any<string>(), Arg.Any<object>()]
+            .Returns("Field is restricted for this resource");
         return localizer;
     }
 
@@ -59,7 +60,12 @@ public sealed class ConfigureTenantGatewayFieldRestrictionTests
         public required ConfigureTenantGatewayCommandHandler Handler { get; init; }
     }
 
-    private static Fixture BuildFixture(Guid tenantId, string originalApiKey, string originalSecretKey, string? originalWebhookSecret)
+    private static Fixture BuildFixture(
+        Guid tenantId,
+        string originalApiKey,
+        string originalSecretKey,
+        string? originalWebhookSecret
+    )
     {
         var existingConfig = new TenantPaymentGateway
         {
@@ -93,7 +99,8 @@ public sealed class ConfigureTenantGatewayFieldRestrictionTests
             repository,
             uow,
             encryption,
-            Substitute.For<ILogger<ConfigureTenantGatewayCommandHandler>>());
+            Substitute.For<ILogger<ConfigureTenantGatewayCommandHandler>>()
+        );
 
         return new Fixture
         {
@@ -104,7 +111,12 @@ public sealed class ConfigureTenantGatewayFieldRestrictionTests
         };
     }
 
-    private static ConfigureTenantGatewayCommand BuildCommand(Guid tenantId, string apiKey, string secretKey, string? webhookSecret) =>
+    private static ConfigureTenantGatewayCommand BuildCommand(
+        Guid tenantId,
+        string apiKey,
+        string secretKey,
+        string? webhookSecret
+    ) =>
         new(
             tenantId,
             PaymentGatewayType.PayPal,
@@ -113,7 +125,8 @@ public sealed class ConfigureTenantGatewayFieldRestrictionTests
             webhookSecret,
             MerchantId: "new-merchant",
             DisplayLabel: "New Label",
-            IsTestMode: true);
+            IsTestMode: true
+        );
 
     // ──────────────────────────────────────────────
     // (a) Field NOT restricted → update succeeds normally, unchanged behavior from today
@@ -123,20 +136,40 @@ public sealed class ConfigureTenantGatewayFieldRestrictionTests
     public async Task Handle_NoFieldRestricted_UpdatesApiKeySuccessfully()
     {
         var tenantId = Guid.NewGuid();
-        var fixture = BuildFixture(tenantId, originalApiKey: "encrypted:old-api-key", originalSecretKey: "encrypted:old-secret", originalWebhookSecret: "encrypted:old-webhook");
-        var resolver = BuildResolver(/* nothing restricted */);
-        var behavior = new FieldRestrictionEnforcementBehavior<ConfigureTenantGatewayCommand, Result<Guid>>(resolver, BuildLocalizer());
+        var fixture = BuildFixture(
+            tenantId,
+            originalApiKey: "encrypted:old-api-key",
+            originalSecretKey: "encrypted:old-secret",
+            originalWebhookSecret: "encrypted:old-webhook"
+        );
+        var resolver =
+            BuildResolver( /* nothing restricted */
+            );
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            ConfigureTenantGatewayCommand,
+            Result<Guid>
+        >(resolver, BuildLocalizer());
 
-        var command = BuildCommand(tenantId, apiKey: "new-real-api-key", secretKey: "new-real-secret", webhookSecret: "new-real-webhook");
+        var command = BuildCommand(
+            tenantId,
+            apiKey: "new-real-api-key",
+            secretKey: "new-real-secret",
+            webhookSecret: "new-real-webhook"
+        );
 
         var result = await behavior.Handle(
             command,
             () => fixture.Handler.Handle(command, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.ShouldBeSuccess();
-        fixture.ExistingConfig.EncryptedApiKey.Should().Be("encrypted:new-real-api-key",
-            "with nothing restricted, the write must go through exactly as before this fix");
+        fixture
+            .ExistingConfig.EncryptedApiKey.Should()
+            .Be(
+                "encrypted:new-real-api-key",
+                "with nothing restricted, the write must go through exactly as before this fix"
+            );
         fixture.Repository.Received(1).Update(fixture.ExistingConfig);
     }
 
@@ -149,22 +182,40 @@ public sealed class ConfigureTenantGatewayFieldRestrictionTests
     {
         var tenantId = Guid.NewGuid();
         const string originalApiKey = "encrypted:old-api-key";
-        var fixture = BuildFixture(tenantId, originalApiKey: originalApiKey, originalSecretKey: "encrypted:old-secret", originalWebhookSecret: "encrypted:old-webhook");
+        var fixture = BuildFixture(
+            tenantId,
+            originalApiKey: originalApiKey,
+            originalSecretKey: "encrypted:old-secret",
+            originalWebhookSecret: "encrypted:old-webhook"
+        );
         var resolver = BuildResolver("ApiKey");
-        var behavior = new FieldRestrictionEnforcementBehavior<ConfigureTenantGatewayCommand, Result<Guid>>(resolver, BuildLocalizer());
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            ConfigureTenantGatewayCommand,
+            Result<Guid>
+        >(resolver, BuildLocalizer());
 
-        var command = BuildCommand(tenantId, apiKey: "attacker-supplied-api-key", secretKey: "new-real-secret", webhookSecret: "new-real-webhook");
+        var command = BuildCommand(
+            tenantId,
+            apiKey: "attacker-supplied-api-key",
+            secretKey: "new-real-secret",
+            webhookSecret: "new-real-webhook"
+        );
 
         var result = await behavior.Handle(
             command,
             () => fixture.Handler.Handle(command, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
 
-        fixture.ExistingConfig.EncryptedApiKey.Should().Be(originalApiKey,
-            "a caller forbidden to read ApiKey must not be able to overwrite it either -- the whole write is refused before the handler runs");
+        fixture
+            .ExistingConfig.EncryptedApiKey.Should()
+            .Be(
+                originalApiKey,
+                "a caller forbidden to read ApiKey must not be able to overwrite it either -- the whole write is refused before the handler runs"
+            );
         fixture.Repository.DidNotReceiveWithAnyArgs().Update(default!);
         fixture.Encryption.DidNotReceiveWithAnyArgs().EncryptString(default!);
     }
@@ -178,22 +229,40 @@ public sealed class ConfigureTenantGatewayFieldRestrictionTests
     {
         var tenantId = Guid.NewGuid();
         const string originalSecretKey = "encrypted:old-secret";
-        var fixture = BuildFixture(tenantId, originalApiKey: "encrypted:old-api-key", originalSecretKey: originalSecretKey, originalWebhookSecret: "encrypted:old-webhook");
+        var fixture = BuildFixture(
+            tenantId,
+            originalApiKey: "encrypted:old-api-key",
+            originalSecretKey: originalSecretKey,
+            originalWebhookSecret: "encrypted:old-webhook"
+        );
         var resolver = BuildResolver("SecretKey");
-        var behavior = new FieldRestrictionEnforcementBehavior<ConfigureTenantGatewayCommand, Result<Guid>>(resolver, BuildLocalizer());
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            ConfigureTenantGatewayCommand,
+            Result<Guid>
+        >(resolver, BuildLocalizer());
 
-        var command = BuildCommand(tenantId, apiKey: "new-real-api-key", secretKey: "attacker-supplied-secret-key", webhookSecret: "new-real-webhook");
+        var command = BuildCommand(
+            tenantId,
+            apiKey: "new-real-api-key",
+            secretKey: "attacker-supplied-secret-key",
+            webhookSecret: "new-real-webhook"
+        );
 
         var result = await behavior.Handle(
             command,
             () => fixture.Handler.Handle(command, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
 
-        fixture.ExistingConfig.EncryptedSecretKey.Should().Be(originalSecretKey,
-            "a caller forbidden to read SecretKey must not be able to overwrite it either -- proven independently of the ApiKey guard");
+        fixture
+            .ExistingConfig.EncryptedSecretKey.Should()
+            .Be(
+                originalSecretKey,
+                "a caller forbidden to read SecretKey must not be able to overwrite it either -- proven independently of the ApiKey guard"
+            );
         fixture.Repository.DidNotReceiveWithAnyArgs().Update(default!);
     }
 
@@ -206,22 +275,40 @@ public sealed class ConfigureTenantGatewayFieldRestrictionTests
     {
         var tenantId = Guid.NewGuid();
         const string originalWebhookSecret = "encrypted:old-webhook";
-        var fixture = BuildFixture(tenantId, originalApiKey: "encrypted:old-api-key", originalSecretKey: "encrypted:old-secret", originalWebhookSecret: originalWebhookSecret);
+        var fixture = BuildFixture(
+            tenantId,
+            originalApiKey: "encrypted:old-api-key",
+            originalSecretKey: "encrypted:old-secret",
+            originalWebhookSecret: originalWebhookSecret
+        );
         var resolver = BuildResolver("WebhookSecret");
-        var behavior = new FieldRestrictionEnforcementBehavior<ConfigureTenantGatewayCommand, Result<Guid>>(resolver, BuildLocalizer());
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            ConfigureTenantGatewayCommand,
+            Result<Guid>
+        >(resolver, BuildLocalizer());
 
-        var command = BuildCommand(tenantId, apiKey: "new-real-api-key", secretKey: "new-real-secret", webhookSecret: "attacker-supplied-webhook-secret");
+        var command = BuildCommand(
+            tenantId,
+            apiKey: "new-real-api-key",
+            secretKey: "new-real-secret",
+            webhookSecret: "attacker-supplied-webhook-secret"
+        );
 
         var result = await behavior.Handle(
             command,
             () => fixture.Handler.Handle(command, CancellationToken.None),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
 
-        fixture.ExistingConfig.EncryptedWebhookSecret.Should().Be(originalWebhookSecret,
-            "a caller forbidden to read WebhookSecret must not be able to overwrite it either -- proven independently of the other two guards");
+        fixture
+            .ExistingConfig.EncryptedWebhookSecret.Should()
+            .Be(
+                originalWebhookSecret,
+                "a caller forbidden to read WebhookSecret must not be able to overwrite it either -- proven independently of the other two guards"
+            );
         fixture.Repository.DidNotReceiveWithAnyArgs().Update(default!);
     }
 }

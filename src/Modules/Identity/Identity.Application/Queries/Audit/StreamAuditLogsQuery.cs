@@ -1,11 +1,11 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Queries.Audit;
 
 /// <summary>
-/// Streams audit log list items matching the filter criteria using AstraFlow v1.6.0
+/// Streams audit log list items matching the filter criteria using AstraFlow.Mediator.
 /// <see cref="IStreamRequest{TResponse}"/>.
 ///
 /// <para>
@@ -30,6 +30,6 @@ public sealed record StreamAuditLogsQuery(
     bool? IsSuccess = null
 ) : IStreamQuery<AuditLogListResponse>, IRequireFeature // Complies with BE-005: IQuery
 {
+    /// <summary>Gets the feature flag name required to execute this query.</summary>
     public string RequiredFeatureName => "Identity.Audit.Enabled";
 }
-

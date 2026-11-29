@@ -46,6 +46,21 @@ public class WebAuthnChallenge : AuditableEntity<Guid>
     [MaxLength(200)]
     public string? Origin { get; set; }
 
+    /// <summary>Relying Party ID (<c>rp.id</c>) bound to this WebAuthn ceremony.</summary>
+    [MaxLength(253)]
+    public string? RpId { get; set; }
+
+    /// <summary>Opaque token correlating client completion requests to the server-side challenge state.</summary>
+    [AuditRedacted]
+    [MaxLength(128)]
+    public string? ChallengeToken { get; set; }
+
+    /// <summary>Serialized Fido2NetLib CredentialCreateOptions or AssertionOptions JSON.</summary>
+    [AuditRedacted]
+    [MaxLength(50000)]
+    public string? OptionsJson { get; set; }
+
     // Navigation
+    /// <summary>Navigation property to the administrator associated with this ceremony, if known.</summary>
     public virtual Admin? Admin { get; set; }
 }

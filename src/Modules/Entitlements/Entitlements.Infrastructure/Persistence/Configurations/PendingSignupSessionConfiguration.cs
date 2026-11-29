@@ -14,7 +14,11 @@ public class PendingSignupSessionConfiguration : IEntityTypeConfiguration<Pendin
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.SessionId).IsRequired().HasMaxLength(200);
-        builder.Property(s => s.PaymentGateway).IsRequired().HasMaxLength(40).HasDefaultValue("Stripe");
+        builder
+            .Property(s => s.PaymentGateway)
+            .IsRequired()
+            .HasMaxLength(40)
+            .HasDefaultValue("Stripe");
         builder.Property(s => s.EditionId).IsRequired().HasMaxLength(200);
         builder.Property(s => s.BillingCycle).IsRequired().HasMaxLength(20);
         builder.Property(s => s.Currency).IsRequired().HasMaxLength(10);
@@ -27,7 +31,17 @@ public class PendingSignupSessionConfiguration : IEntityTypeConfiguration<Pendin
         builder.HasIndex(s => s.SessionId);
         builder.HasIndex(s => s.ContactEmail);
         builder.HasIndex(s => s.IsDeleted);
-        builder.HasIndex(s => new { s.Status, s.ExpiresAt, s.IsDeleted });
-        builder.HasIndex(s => new { s.Status, s.ModifiedAt, s.CreatedAt });
+        builder.HasIndex(s => new
+        {
+            s.Status,
+            s.ExpiresAt,
+            s.IsDeleted,
+        });
+        builder.HasIndex(s => new
+        {
+            s.Status,
+            s.ModifiedAt,
+            s.CreatedAt,
+        });
     }
 }

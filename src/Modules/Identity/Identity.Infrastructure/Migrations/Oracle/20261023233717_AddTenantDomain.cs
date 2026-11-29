@@ -13,42 +13,49 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropForeignKey(
                 name: "FK_TENANT_DOMAIN_TENANTS_TENANT_ID",
                 schema: "IDENTITY",
-                table: "TENANT_DOMAIN");
+                table: "TENANT_DOMAIN"
+            );
 
             migrationBuilder.DropPrimaryKey(
                 name: "PK_TENANT_DOMAIN",
                 schema: "IDENTITY",
-                table: "TENANT_DOMAIN");
+                table: "TENANT_DOMAIN"
+            );
 
             migrationBuilder.RenameTable(
                 name: "TENANT_DOMAIN",
                 schema: "IDENTITY",
                 newName: "TENANT_DOMAINS",
-                newSchema: "IDENTITY");
+                newSchema: "IDENTITY"
+            );
 
             migrationBuilder.RenameIndex(
                 name: "IX_TENANT_DOMAIN_TENANT_ID_IS_PRIMARY",
                 schema: "IDENTITY",
                 table: "TENANT_DOMAINS",
-                newName: "IX_TENANT_DOMAINS_TENANT_ID_IS_PRIMARY");
+                newName: "IX_TENANT_DOMAINS_TENANT_ID_IS_PRIMARY"
+            );
 
             migrationBuilder.RenameIndex(
                 name: "IX_TENANT_DOMAIN_TENANT_ID",
                 schema: "IDENTITY",
                 table: "TENANT_DOMAINS",
-                newName: "IX_TENANT_DOMAINS_TENANT_ID");
+                newName: "IX_TENANT_DOMAINS_TENANT_ID"
+            );
 
             migrationBuilder.RenameIndex(
                 name: "IX_TENANT_DOMAIN_DOMAIN",
                 schema: "IDENTITY",
                 table: "TENANT_DOMAINS",
-                newName: "IX_TENANT_DOMAINS_DOMAIN");
+                newName: "IX_TENANT_DOMAINS_DOMAIN"
+            );
 
             migrationBuilder.AddPrimaryKey(
                 name: "PK_TENANT_DOMAINS",
                 schema: "IDENTITY",
                 table: "TENANT_DOMAINS",
-                column: "ID");
+                column: "ID"
+            );
 
             migrationBuilder.AddForeignKey(
                 name: "FK_TENANT_DOMAINS_TENANTS_TENANT_ID",
@@ -58,7 +65,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 principalSchema: "IDENTITY",
                 principalTable: "TENANTS",
                 principalColumn: "ID",
-                onDelete: ReferentialAction.Cascade);
+                onDelete: ReferentialAction.Cascade
+            );
         }
 
         /// <inheritdoc />
@@ -67,42 +75,49 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropForeignKey(
                 name: "FK_TENANT_DOMAINS_TENANTS_TENANT_ID",
                 schema: "IDENTITY",
-                table: "TENANT_DOMAINS");
+                table: "TENANT_DOMAINS"
+            );
 
             migrationBuilder.DropPrimaryKey(
                 name: "PK_TENANT_DOMAINS",
                 schema: "IDENTITY",
-                table: "TENANT_DOMAINS");
+                table: "TENANT_DOMAINS"
+            );
 
             migrationBuilder.RenameTable(
                 name: "TENANT_DOMAINS",
                 schema: "IDENTITY",
                 newName: "TENANT_DOMAIN",
-                newSchema: "IDENTITY");
+                newSchema: "IDENTITY"
+            );
 
             migrationBuilder.RenameIndex(
                 name: "IX_TENANT_DOMAINS_TENANT_ID_IS_PRIMARY",
                 schema: "IDENTITY",
                 table: "TENANT_DOMAIN",
-                newName: "IX_TENANT_DOMAIN_TENANT_ID_IS_PRIMARY");
+                newName: "IX_TENANT_DOMAIN_TENANT_ID_IS_PRIMARY"
+            );
 
             migrationBuilder.RenameIndex(
                 name: "IX_TENANT_DOMAINS_TENANT_ID",
                 schema: "IDENTITY",
                 table: "TENANT_DOMAIN",
-                newName: "IX_TENANT_DOMAIN_TENANT_ID");
+                newName: "IX_TENANT_DOMAIN_TENANT_ID"
+            );
 
             migrationBuilder.RenameIndex(
                 name: "IX_TENANT_DOMAINS_DOMAIN",
                 schema: "IDENTITY",
                 table: "TENANT_DOMAIN",
-                newName: "IX_TENANT_DOMAIN_DOMAIN");
+                newName: "IX_TENANT_DOMAIN_DOMAIN"
+            );
 
             migrationBuilder.AddPrimaryKey(
                 name: "PK_TENANT_DOMAIN",
                 schema: "IDENTITY",
                 table: "TENANT_DOMAIN",
-                column: "ID");
+                column: "ID"
+            );
 
             migrationBuilder.AddForeignKey(
                 name: "FK_TENANT_DOMAIN_TENANTS_TENANT_ID",
@@ -112,7 +127,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 principalSchema: "IDENTITY",
                 principalTable: "TENANTS",
                 principalColumn: "ID",
-                onDelete: ReferentialAction.Cascade);
+                onDelete: ReferentialAction.Cascade
+            );
         }
     }
 }

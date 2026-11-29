@@ -1,8 +1,7 @@
-
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Core.Application.Common;
 
 namespace Entitlements.Infrastructure.Services;
 
@@ -14,18 +13,52 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly IEditionRepository _editionRepo;
+    private readonly FeatureCache? _featureCache;
 
     public SubscriptionStatusProvider(
         ISubscriptionRepository subscriptionRepo,
-        IEditionRepository editionRepo)
+        IEditionRepository editionRepo,
+        FeatureCache? featureCache = null
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _editionRepo = editionRepo;
+        _featureCache = featureCache;
     }
 
     public async Task<TenantSubscriptionInfo?> GetTenantSubscriptionInfoAsync(
         Guid tenantId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
+    {
+        if (_featureCache is null)
+            return await LoadTenantSubscriptionInfoAsync(tenantId, ct);
+
+        if (_featureCache.TryGetSubscriptionStatus(tenantId, out var cached))
+            return cached;
+
+        var gate = _featureCache.GetSubscriptionLock(tenantId);
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (_featureCache.TryGetSubscriptionStatus(tenantId, out cached))
+                return cached;
+
+            var version = _featureCache.CaptureVersion(tenantId);
+            var resolved = await LoadTenantSubscriptionInfoAsync(tenantId, ct);
+            _featureCache.TrySetSubscriptionStatusIfUnchanged(tenantId, resolved, version);
+            return resolved;
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<TenantSubscriptionInfo?> LoadTenantSubscriptionInfoAsync(
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
         // Get the most relevant subscription (active/trialing/pending/past-due first)
         var subscriptions = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
@@ -37,15 +70,17 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
         if (subscription == null)
             return null;
 
-        var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+        var edition =
+            subscription.Edition ?? await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
         var gracePeriodDays = edition?.GracePeriodDays ?? 0;
 
         string? gracePhase = null;
-        if (subscription.Status == SubscriptionStatus.PastDue && subscription.GracePeriodEndsAt.HasValue)
+        if (
+            subscription.Status == SubscriptionStatus.PastDue
+            && subscription.GracePeriodEndsAt.HasValue
+        )
         {
-            gracePhase = CalculateGracePhase(
-                subscription.GracePeriodEndsAt.Value,
-                gracePeriodDays);
+            gracePhase = CalculateGracePhase(subscription.GracePeriodEndsAt.Value, gracePeriodDays);
         }
 
         return new TenantSubscriptionInfo(
@@ -80,9 +115,9 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
 
         return progress switch
         {
-            < 0.50 => "Warning",   // Stage 1: 0-50%
-            < 0.80 => "Reduced",   // Stage 2: 50-80%
-            _ => "Fallback",  // Stage 3: 80-100%
+            < 0.50 => "Warning", // Stage 1: 0-50%
+            < 0.80 => "Reduced", // Stage 2: 50-80%
+            _ => "Fallback", // Stage 3: 80-100%
         };
     }
 
@@ -93,7 +128,8 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
     /// </summary>
     public async Task<Dictionary<Guid, string>> GetBatchSubscriptionStatusAsync(
         IReadOnlyList<Guid> tenantIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (tenantIds.Count == 0)
             return new Dictionary<Guid, string>();
@@ -121,15 +157,16 @@ public sealed class SubscriptionStatusProvider : ISubscriptionStatusProvider
     /// Priority ordering for selecting the "most relevant" subscription.
     /// Lower number = higher priority.
     /// </summary>
-    private static int GetStatusPriority(SubscriptionStatus status) => status switch
-    {
-        SubscriptionStatus.Active => 0,
-        SubscriptionStatus.Trialing => 1,
-        SubscriptionStatus.PastDue => 2,
-        SubscriptionStatus.PendingPayment => 3,
-        SubscriptionStatus.Suspended => 4,
-        SubscriptionStatus.Canceled => 5,
-        SubscriptionStatus.Expired => 6,
-        _ => 99,
-    };
+    private static int GetStatusPriority(SubscriptionStatus status) =>
+        status switch
+        {
+            SubscriptionStatus.Active => 0,
+            SubscriptionStatus.Trialing => 1,
+            SubscriptionStatus.PastDue => 2,
+            SubscriptionStatus.PendingPayment => 3,
+            SubscriptionStatus.Suspended => 4,
+            SubscriptionStatus.Canceled => 5,
+            SubscriptionStatus.Expired => 6,
+            _ => 99,
+        };
 }

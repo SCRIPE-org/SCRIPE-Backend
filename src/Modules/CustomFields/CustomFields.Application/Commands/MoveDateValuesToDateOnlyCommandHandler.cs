@@ -119,7 +119,8 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
         ICurrentUser currentUser,
         IServiceScopeFactory scopeFactory,
         ILogger<MoveDateValuesToDateOnlyCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customFields = customFields;
         _fieldVersions = fieldVersions;
@@ -130,7 +131,9 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
     }
 
     public async Task<Result<MoveDateValuesToDateOnlyResult>> Handle(
-        MoveDateValuesToDateOnlyCommand request, CancellationToken ct)
+        MoveDateValuesToDateOnlyCommand request,
+        CancellationToken ct
+    )
     {
         // Defense in depth: the endpoint is [PermissionRequired] + [AdminOnly],
         // but a dangerous one-shot data operation re-checks server-side
@@ -138,7 +141,10 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
         // command in this module uses.
         if (!_currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.backfill.forbiddenNotSuperAdmin"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+            );
         }
 
         // Small, bounded reference-data reads (definition/version COUNT, not
@@ -166,10 +172,14 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
             .Select(v => v.Id)
             .ToHashSet();
 
-        var (customFieldValueMoved, customFieldValueFailures) =
-            await MoveCustomFieldValueRowsAsync(dateDefinitionIds, ct);
-        var (entityFieldValueMoved, entityFieldValueFailures) =
-            await MoveEntityFieldValueRowsAsync(dateVersionIds, ct);
+        var (customFieldValueMoved, customFieldValueFailures) = await MoveCustomFieldValueRowsAsync(
+            dateDefinitionIds,
+            ct
+        );
+        var (entityFieldValueMoved, entityFieldValueFailures) = await MoveEntityFieldValueRowsAsync(
+            dateVersionIds,
+            ct
+        );
 
         return new MoveDateValuesToDateOnlyResult(
             customFieldValueMoved,
@@ -177,7 +187,7 @@ public sealed partial class MoveDateValuesToDateOnlyCommandHandler
             customFieldValueFailures,
             entityFieldValueMoved,
             entityFieldValueFailures.Count,
-            entityFieldValueFailures);
+            entityFieldValueFailures
+        );
     }
 }
-

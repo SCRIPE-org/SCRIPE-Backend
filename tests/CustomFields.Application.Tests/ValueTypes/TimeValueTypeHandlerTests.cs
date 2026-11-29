@@ -17,11 +17,11 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class TimeValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private TimeValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
-    public void Type_ShouldBeTime() =>
-        CreateHandler().Type.Should().Be(CustomFieldValueType.Time);
+    public void Type_ShouldBeTime() => CreateHandler().Type.Should().Be(CustomFieldValueType.Time);
 
     [Fact]
     public void Descriptor_ShouldMatchFrontendCatalog()
@@ -58,7 +58,10 @@ public sealed class TimeValueTypeHandlerTests
     [InlineData("09:5:00", "09:05:00")]
     [InlineData("09:05:0", "09:05:00")]
     [InlineData("0:0:0", "00:00:00")]
-    public void Validate_NormalisesUnpaddedComponents_ToZeroPaddedCanonicalForm(string input, string expected)
+    public void Validate_NormalisesUnpaddedComponents_ToZeroPaddedCanonicalForm(
+        string input,
+        string expected
+    )
     {
         var definition = new CustomField { ValueType = CustomFieldValueType.Time };
 
@@ -91,7 +94,11 @@ public sealed class TimeValueTypeHandlerTests
     [InlineData("-1:00:00")] // negative hour
     public void Validate_Rejects_OutOfRangeComponents(string time)
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Time, Key = "openTime" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Time,
+            Key = "openTime",
+        };
         _localizer["customFields.values.timeInvalid", Arg.Any<object>()].Returns("Invalid time");
 
         var result = CreateHandler().Validate(time, definition);
@@ -110,7 +117,11 @@ public sealed class TimeValueTypeHandlerTests
     [InlineData("")] // empty string
     public void Validate_Rejects_MalformedGrammar(string time)
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Time, Key = "openTime" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Time,
+            Key = "openTime",
+        };
         _localizer["customFields.values.timeInvalid", Arg.Any<object>()].Returns("Invalid time");
 
         var result = CreateHandler().Validate(time, definition);
@@ -133,12 +144,31 @@ public sealed class TimeValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetTextColumnOnly()
     {
-        string? text = null; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        string? text = null;
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write("09:05:00", new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                "09:05:00",
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().Be("09:05:00");
         number.Should().BeNull();
@@ -152,8 +182,23 @@ public sealed class TimeValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnTextColumn() =>
-        CreateHandler().Project(new ValueColumnReader("09:05:00", null, null, null, null, null, null, null, null, null))
-            .Should().Be("09:05:00");
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    "09:05:00",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                )
+            )
+            .Should()
+            .Be("09:05:00");
 
     [Fact]
     public void IsEmpty_ShouldBeTrue_ForNullOrWhitespace()

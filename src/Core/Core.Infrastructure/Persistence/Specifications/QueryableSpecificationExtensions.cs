@@ -10,14 +10,18 @@ public static class QueryableSpecificationExtensions
 {
     public static IQueryable<T> WithQuerySpecification<T>(
         this IQueryable<T> query,
-        ISpecification<T> specification) where T : class
+        ISpecification<T> specification
+    )
+        where T : class
     {
         return SpecificationEvaluator.Default.GetQuery(query, specification);
     }
 
     public static IQueryable<TResult> WithQuerySpecification<T, TResult>(
         this IQueryable<T> query,
-        ISpecification<T, TResult> specification) where T : class
+        ISpecification<T, TResult> specification
+    )
+        where T : class
     {
         return SpecificationEvaluator.Default.GetQuery(query, specification);
     }

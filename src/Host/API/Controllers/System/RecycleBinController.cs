@@ -1,53 +1,59 @@
-﻿
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.RecycleBin;
 using global::Identity.Application.Queries.RecycleBin;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
-/// Recycle Bin - View and restore soft-deleted entities
+/// Endpoints for viewing and restoring soft-deleted entities from the recycle bin.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/recycle-bin")]
 [AdminOnly]
 [BelongsToModule("System")]
-public class RecycleBinController : ControllerBase
+[EnableRateLimiting("per-user")]
+public sealed class RecycleBinController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RecycleBinController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
     public RecycleBinController(ISender mediator)
     {
         _mediator = mediator;
     }
 
     /// <summary>
-    /// Get all soft-deleted items grouped by entity type
+    /// Gets all soft-deleted items grouped by entity type.
     /// </summary>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The grouped list of recoverable soft-deleted records.</returns>
     [HttpGet]
     [PermissionRequired("recycle_bin.view")]
     public async Task<IActionResult> GetDeletedItems(CancellationToken ct)
     {
         var result = await _mediator.Send(new GetDeletedItemsQuery(), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
-    /// Restore a soft-deleted item
+    /// Restores a single soft-deleted item by entity type and encrypted identifier.
     /// </summary>
-    /// <param name="entityType">Entity type: tenant, admin, user, role</param>
-    /// <param name="id">Encrypted entity ID</param>
-    /// <param name="restoreAdmins"></param>
-    /// <param name="ct"></param>
+    /// <param name="entityType">Entity type: tenant, admin, user, or role.</param>
+    /// <param name="id">Encrypted entity identifier.</param>
+    /// <param name="restoreAdmins">Whether associated tenant administrators should also be restored.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>An empty 200 OK response when restoration succeeds.</returns>
     [HttpPost("{entityType}/{id}/restore")]
     [PermissionRequired("recycle_bin.restore")]
     public async Task<IActionResult> RestoreItem(
@@ -61,13 +67,16 @@ public class RecycleBinController : ControllerBase
             new RestoreDeletedItemCommand(entityType, id, restoreAdmins),
             ct
         );
-        return result.IsSuccess ? Ok() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
-    /// Bulk restore soft-deleted items
+    /// Restores multiple soft-deleted items in a single bulk operation.
     /// </summary>
-    [HttpPost("bulk-restore")]
+    /// <param name="items">The list of soft-deleted items to restore.</param>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>An object containing the count of restored items.</returns>
+    [HttpPost("bulk-restore"), EnableRateLimiting("mutation-api")]
     [PermissionRequired("recycle_bin.restore")]
     public async Task<IActionResult> BulkRestoreItems(
         [FromBody] List<BulkRestoreItemRequest> items,
@@ -78,13 +87,6 @@ public class RecycleBinController : ControllerBase
             items.Select(i => new BulkRestoreItem(i.EntityType, i.Id, i.RestoreAdmins)).ToList()
         );
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess
-            ? Ok(new { restoredCount = result.Value })
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result, restoredCount => new { restoredCount });
     }
 }
-
-/// <summary>
-/// Represents the BulkRestoreItemRequest type.
-/// </summary>
-public record BulkRestoreItemRequest(string EntityType, string Id, bool RestoreAdmins = false);

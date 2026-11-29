@@ -1,8 +1,8 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.EventHandlers;
@@ -30,7 +30,8 @@ namespace Entitlements.Application.EventHandlers;
 /// (VEN-01A / D-Q4), and <c>RevokeAsync</c> is a plain assignment. Adding a dedupe store here would
 /// buy nothing and introduce a second source of truth about what a tenant is entitled to.
 /// </summary>
-public sealed class SubscriptionQuotaProvisioningHandler : IDomainEventHandler<SubscriptionChangedEvent>
+public sealed class SubscriptionQuotaProvisioningHandler
+    : IDomainEventHandler<SubscriptionChangedEvent>
 {
     private readonly IQuotaCounterProvisioner _quotaProvisioner;
     private readonly ITenantHierarchyService _hierarchyService;
@@ -39,7 +40,8 @@ public sealed class SubscriptionQuotaProvisioningHandler : IDomainEventHandler<S
     public SubscriptionQuotaProvisioningHandler(
         IQuotaCounterProvisioner quotaProvisioner,
         ITenantHierarchyService hierarchyService,
-        ILogger<SubscriptionQuotaProvisioningHandler> logger)
+        ILogger<SubscriptionQuotaProvisioningHandler> logger
+    )
     {
         _quotaProvisioner = quotaProvisioner;
         _hierarchyService = hierarchyService;
@@ -48,7 +50,8 @@ public sealed class SubscriptionQuotaProvisioningHandler : IDomainEventHandler<S
 
     public async Task Handle(
         DomainEventNotification<SubscriptionChangedEvent> notification,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var e = notification.Event;
 
@@ -66,10 +69,17 @@ public sealed class SubscriptionQuotaProvisioningHandler : IDomainEventHandler<S
 
             // The event carries everything except the parent, which pool mode (shared/separate)
             // depends on — resolved the same way AssignEditionCommandHandler does.
-            var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(e.TenantId, cancellationToken);
+            var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(
+                e.TenantId,
+                cancellationToken
+            );
 
             await _quotaProvisioner.ProvisionAsync(
-                e.TenantId, e.EffectiveFeatures, parentTenantId, cancellationToken);
+                e.TenantId,
+                e.EffectiveFeatures,
+                parentTenantId,
+                cancellationToken
+            );
         }
         catch (Exception ex)
         {
@@ -83,13 +93,14 @@ public sealed class SubscriptionQuotaProvisioningHandler : IDomainEventHandler<S
             // while values are commercial terms that do not belong in an error log.
             _logger.LogError(
                 ex,
-                "Quota provisioning failed for Tenant {TenantId} (status {SubscriptionStatus}, edition {EditionName}). " +
-                "Features: {FeatureNames}. The subscription change itself succeeded; quota limits for this " +
-                "tenant are now stale and must be re-provisioned.",
+                "Quota provisioning failed for Tenant {TenantId} (status {SubscriptionStatus}, edition {EditionName}). "
+                    + "Features: {FeatureNames}. The subscription change itself succeeded; quota limits for this "
+                    + "tenant are now stale and must be re-provisioned.",
                 e.TenantId,
                 e.SubscriptionStatus,
                 e.EditionName ?? "(unnamed)",
-                string.Join(", ", e.EffectiveFeatures.Keys));
+                string.Join(", ", e.EffectiveFeatures.Keys)
+            );
         }
     }
 }

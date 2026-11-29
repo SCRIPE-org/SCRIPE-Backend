@@ -56,13 +56,13 @@ public interface ICustomizationRepository
     /// </summary>
     Task<IReadOnlyList<DashboardPreset>> GetDashboardPresetsAsync(
         Guid? tenantId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get a dashboard preset by ID.
     /// </summary>
-    Task<DashboardPreset?> GetDashboardPresetByIdAsync(
-        Guid id, CancellationToken ct = default);
+    Task<DashboardPreset?> GetDashboardPresetByIdAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
     /// Add a new dashboard preset.
@@ -79,4 +79,3 @@ public interface ICustomizationRepository
     /// </summary>
     Task<int> CountTenantPresetsAsync(Guid tenantId, CancellationToken ct = default);
 }
-

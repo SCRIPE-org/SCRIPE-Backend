@@ -36,17 +36,17 @@ public sealed class MediaMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Media";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "admin",
-        NameEn: "Administration",
-        NameAr: "الإدارة",
-        Icon: "ShieldCheck",
-        SortOrder: 1,
-        ColorHue: 270,
-        ColorChroma: 0.22,
-        HomeRoute: "/overview"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "admin",
+            NameEn: "Administration",
+            NameAr: "الإدارة",
+            Icon: "ShieldCheck",
+            SortOrder: 1,
+            ColorHue: 270,
+            ColorChroma: 0.22,
+            HomeRoute: "/overview"
+        );
 
-    public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
-        Array.Empty<MenuItemDefinition>();
+    public IReadOnlyList<MenuItemDefinition> GetMenuItems() => Array.Empty<MenuItemDefinition>();
 }

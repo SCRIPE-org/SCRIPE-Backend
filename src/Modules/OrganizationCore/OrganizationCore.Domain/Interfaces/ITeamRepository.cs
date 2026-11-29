@@ -12,10 +12,11 @@ public interface ITeamRepository : IRepository<Team, Guid>
     /// Get paginated list of teams with optional search
     /// </summary>
     Task<(IReadOnlyList<Team> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>Lookup-specific page whose tenant predicate is applied before count and pagination.</summary>
     Task<(IReadOnlyList<Team> Items, int TotalCount)> GetLookupPagedAsync(
@@ -24,7 +25,8 @@ public interface ITeamRepository : IRepository<Team, Guid>
         string? search,
         IReadOnlyList<Guid>? tenantIds,
         bool includePlatformRows,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Resolve a team only within the tenant set authorized by the entity lookup registry.
@@ -32,5 +34,6 @@ public interface ITeamRepository : IRepository<Team, Guid>
     Task<Team?> GetLookupByIdAsync(
         Guid teamId,
         IReadOnlyList<Guid>? tenantIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

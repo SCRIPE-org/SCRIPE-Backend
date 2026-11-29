@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -39,7 +39,16 @@ public class PriceBookRepositoryTests
     {
         await using var context = CatalogPricingTestDbContextFactory.Create(TenantId);
         var repo = new PriceBookRepository(context);
-        await repo.AddAsync(new PriceBook { Id = Guid.NewGuid(), TenantId = TenantId, Name = "Weekend Rates", Code = "WEEKEND", DefaultCurrencyCode = "USD" });
+        await repo.AddAsync(
+            new PriceBook
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                Name = "Weekend Rates",
+                Code = "WEEKEND",
+                DefaultCurrencyCode = "USD",
+            }
+        );
         await context.SaveChangesAsync();
 
         (await repo.CodeExistsAsync("WEEKEND")).Should().BeTrue();

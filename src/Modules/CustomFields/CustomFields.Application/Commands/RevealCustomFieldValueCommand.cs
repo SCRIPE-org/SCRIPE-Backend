@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -13,14 +14,13 @@ public sealed record RevealCustomFieldValueCommand(
     string EntityTypeKey,
     string OwnerId,
     string FieldKey
-) : ICommand<RevealCustomFieldValueResponse>, IRequireFeature
+) : ICommand<RevealCustomFieldValueResponse>, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
 }
 
 /// <summary>
 /// Response containing the unmasked, decrypted custom field value.
 /// </summary>
-public sealed record RevealCustomFieldValueResponse(
-    object? Value
-);
+public sealed record RevealCustomFieldValueResponse(object? Value);

@@ -1,7 +1,7 @@
-using Core.Application.Common;
-using Core.Application.Abstractions;
-using Core.Application.Localization;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for UpdateContactPointCommand
 /// </summary>
-public sealed class UpdateContactPointCommandHandler : IRequestHandler<UpdateContactPointCommand, Result>
+public sealed class UpdateContactPointCommandHandler
+    : IRequestHandler<UpdateContactPointCommand, Result>
 {
     private readonly IContactPointRepository _repository;
     private readonly IPartyRepository _partyRepository;
@@ -24,7 +25,8 @@ public sealed class UpdateContactPointCommandHandler : IRequestHandler<UpdateCon
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _partyRepository = partyRepository;

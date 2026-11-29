@@ -1,7 +1,6 @@
-
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Plugins.Domain.Entities;
@@ -15,9 +14,8 @@ namespace API.IntegrationTests.Persistence;
 [Collection("DatabaseCollection")]
 public sealed class PluginRepositoryReadPathTests : BaseIntegrationTest
 {
-    public PluginRepositoryReadPathTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public PluginRepositoryReadPathTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task DefinitionReadOnlyMethods_ShouldNotTrackEntities()
@@ -108,13 +106,9 @@ public sealed class PluginRepositoryReadPathTests : BaseIntegrationTest
     /// permission, so nothing is granted.
     /// </summary>
     private static FakeCurrentUser PluginReadPathUser(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
-            .WithUsername("plugin-read-path-test")
-            .ForTenant(tenantId);
+        FakeCurrentUser.Authenticated().WithUsername("plugin-read-path-test").ForTenant(tenantId);
 
-    private PostgreSqlPluginsDbContext CreateContext(
-        Guid? tenantId = null
-    )
+    private PostgreSqlPluginsDbContext CreateContext(Guid? tenantId = null)
     {
         var options = new DbContextOptionsBuilder<PostgreSqlPluginsDbContext>()
             .UseNpgsql(Factory.ConnectionString)

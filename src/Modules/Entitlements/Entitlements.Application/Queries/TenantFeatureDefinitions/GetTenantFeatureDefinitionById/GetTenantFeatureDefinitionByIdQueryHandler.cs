@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitionById;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitionById;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitionById;
@@ -22,7 +22,8 @@ public sealed class GetTenantFeatureDefinitionByIdQueryHandler
     public GetTenantFeatureDefinitionByIdQueryHandler(
         ITenantFeatureDefinitionRepository repo,
         IIdEncryptionService enc,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repo = repo;
         _enc = enc;
@@ -30,12 +31,18 @@ public sealed class GetTenantFeatureDefinitionByIdQueryHandler
     }
 
     public async Task<Result<TenantFeatureDefinitionResponse>> Handle(
-        GetTenantFeatureDefinitionByIdQuery request, CancellationToken ct)
+        GetTenantFeatureDefinitionByIdQuery request,
+        CancellationToken ct
+    )
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid feature definition or tenant ID.");
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;

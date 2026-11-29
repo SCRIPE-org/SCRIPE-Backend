@@ -12,7 +12,6 @@ namespace Marketplace.Infrastructure.Persistence;
 public sealed class MarketplaceUnitOfWork : UnitOfWork, IMarketplaceUnitOfWork
 {
     /// <summary>Initializes the unit of work with the Marketplace database context.</summary>
-    public MarketplaceUnitOfWork(MarketplaceDbContext context) : base(context)
-    {
-    }
+    public MarketplaceUnitOfWork(MarketplaceDbContext context)
+        : base(context) { }
 }

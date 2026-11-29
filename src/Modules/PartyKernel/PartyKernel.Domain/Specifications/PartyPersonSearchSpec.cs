@@ -15,7 +15,8 @@ public sealed class PartyPersonSearchSpec : Specification<PartyPerson>
     public PartyPersonSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<PartyPerson, bool>> ToExpression() =>
-          e => (e.FullName ?? string.Empty).ToLower().Contains(_search)
-              || (e.FirstName ?? string.Empty).ToLower().Contains(_search)
-              || (e.LastName ?? string.Empty).ToLower().Contains(_search);
+        e =>
+            (e.FullName ?? string.Empty).ToLower().Contains(_search)
+            || (e.FirstName ?? string.Empty).ToLower().Contains(_search)
+            || (e.LastName ?? string.Empty).ToLower().Contains(_search);
 }

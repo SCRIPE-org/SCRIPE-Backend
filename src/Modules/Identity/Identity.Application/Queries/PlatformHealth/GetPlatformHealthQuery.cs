@@ -9,5 +9,3 @@ namespace Identity.Application.Queries.PlatformHealth;
 /// Strictly accessible to global platform superadmins with observability.view permission.
 /// </summary>
 public sealed record GetPlatformHealthQuery : IQuery<PlatformHealthResponse>;
-
-

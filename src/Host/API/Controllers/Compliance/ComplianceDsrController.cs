@@ -1,15 +1,15 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Compliance.Application.Commands.Dsr;
-using Compliance.Application.Queries.Dsr;
+using Compliance.Application.Common;
 using Compliance.Application.DTOs;
+using Compliance.Application.Queries.Dsr;
 using Compliance.Domain.Enums;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -23,9 +23,14 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/dsr")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_dsr")]
 [Authorize]
 [EnableRateLimiting("per-user")]
-public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser, IIdEncryptionService idEnc) : ControllerBase
+public class ComplianceDsrController(
+    ISender mediator,
+    ICurrentUser currentUser,
+    IIdEncryptionService idEnc
+) : ControllerBase
 {
     /// <summary>Get paginated list of DSRs with filters.</summary>
     [HttpGet]
@@ -37,11 +42,15 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
-        var result = await mediator.Send(new GetDsrListQuery(tenantId, status, requestType, page, pageSize, search), ct);
+        var tenantId = ResolveScopedTenantId();
+        var result = await mediator.Send(
+            new GetDsrListQuery(tenantId, status, requestType, page, pageSize, search),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -53,12 +62,11 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SubmitDsr(
         [FromBody] SubmitDsrRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        // No coalescing to Guid.Empty: a genuine platform-level caller (no TenantId) submits a
-        // real global DSR (see DataSubjectRequest.TenantId), not a fake Guid.Empty-tenant one.
         var command = new SubmitDsrCommand(
-            TenantId: currentUser.TenantId,
+            TenantId: ResolveScopedTenantId(),
             SubjectType: request.SubjectType ?? SubjectType.Admin,
             SubjectId: request.SubjectId ?? currentUser.Id ?? Guid.Empty,
             SubjectEmail: request.SubjectEmail ?? currentUser.GetClaim("email") ?? string.Empty,
@@ -74,22 +82,23 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     }
 
     /// <summary>Self-service: authenticated user submits a DSR for their own data.</summary>
-    [HttpPost("me")]
+    [HttpPost("self-service")]
     [ProducesResponseType(typeof(object), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> SubmitDsrSelf(
+    public async Task<IActionResult> SubmitSelfServiceDsr(
         [FromBody] SubmitDsrRequest request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Determine the subject type from the caller's JWT role.
         // Admins (users with tenant-admin JWT) have SubjectType.Admin;
         // end users (client-facing JWT) have SubjectType.User.
         var subjectType = currentUser.IsAdmin ? SubjectType.Admin : SubjectType.User;
 
-        // No coalescing to Guid.Empty: see SubmitDsr above.
+        var selfServiceTenantId = ResolveSelfServiceTenantId();
         var command = new SubmitDsrCommand(
-            TenantId: currentUser.TenantId,
+            TenantId: selfServiceTenantId,
             SubjectType: subjectType,
             SubjectId: currentUser.Id ?? Guid.Empty,
             SubjectEmail: currentUser.GetClaim("email") ?? currentUser.Username ?? string.Empty,
@@ -113,8 +122,8 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+            return this.BadRequestError("Invalid DSR ID format.");
+        var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(new GetDsrByIdQuery(dsrId, tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -125,12 +134,21 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ReviewDsr(string id, [FromBody] ReviewDsrRequest request, CancellationToken ct)
+    public async Task<IActionResult> ReviewDsr(
+        string id,
+        [FromBody] ReviewDsrRequest request,
+        CancellationToken ct
+    )
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
-        var command = new ReviewDsrCommand(dsrId, request.IsApproved, currentUser.Id ?? Guid.Empty, request.Resolution);
+            return this.BadRequestError("Invalid DSR ID format.");
+        var command = new ReviewDsrCommand(
+            dsrId,
+            request.IsApproved,
+            currentUser.Id ?? Guid.Empty,
+            request.Resolution
+        );
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -145,8 +163,11 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
-        var result = await mediator.Send(new ConfirmErasureCommand(dsrId, currentUser.Id ?? Guid.Empty), ct);
+            return this.BadRequestError("Invalid DSR ID format.");
+        var result = await mediator.Send(
+            new ConfirmErasureCommand(dsrId, currentUser.Id ?? Guid.Empty),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -159,10 +180,11 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+            return this.BadRequestError("Invalid DSR ID format.");
+        var tenantId = ResolveScopedTenantId();
         var result = await mediator.Send(new GetDsrExportDownloadQuery(dsrId, tenantId), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return File(result.Value.Content, result.Value.ContentType, result.Value.FileName);
     }
 
@@ -172,12 +194,37 @@ public class ComplianceDsrController(ISender mediator, ICurrentUser currentUser,
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> CancelDsr(string id, [FromBody] string? reason, CancellationToken ct)
+    public async Task<IActionResult> CancelDsr(
+        string id,
+        [FromBody] string? reason,
+        CancellationToken ct
+    )
     {
         var dsrId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (dsrId == Guid.Empty)
-            return BadRequest(new { error = "Invalid DSR ID format." });
-        var result = await mediator.Send(new CancelDsrCommand(dsrId, currentUser.Id ?? Guid.Empty, reason), ct);
+            return this.BadRequestError("Invalid DSR ID format.");
+        var result = await mediator.Send(
+            new CancelDsrCommand(dsrId, currentUser.Id ?? Guid.Empty, reason),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+    }
+
+    private Guid? ResolveScopedTenantId() =>
+        ComplianceTenantScopeHelper.ResolveScopedTenantId(currentUser);
+
+    private Guid? ResolveSelfServiceTenantId()
+    {
+        if (currentUser.ClaimTenantId.HasValue)
+        {
+            return currentUser.ClaimTenantId;
+        }
+
+        if (ComplianceTenantScopeHelper.IsPlatformCaller(currentUser))
+        {
+            return null;
+        }
+
+        return currentUser.TenantId ?? Guid.Empty;
     }
 }

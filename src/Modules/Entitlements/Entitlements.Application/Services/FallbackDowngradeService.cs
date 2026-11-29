@@ -1,13 +1,12 @@
-﻿using Entitlements.Application.Commands.Subscriptions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Domain.Enums;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
-
+using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 
 namespace Entitlements.Application.Services;
@@ -26,6 +25,8 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
     private readonly IFeatureOverrideRepository _overrideRepo;
     private readonly IPublisher _publisher;
     private readonly ILogger<FallbackDowngradeService> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureRepository? _featureRepo;
 
     public FallbackDowngradeService(
         ISubscriptionRepository subscriptionRepo,
@@ -35,7 +36,10 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         ISubscriptionPricingService pricingService,
         IFeatureOverrideRepository overrideRepo,
         IPublisher publisher,
-        ILogger<FallbackDowngradeService> logger)
+        ILogger<FallbackDowngradeService> logger,
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureRepository? featureRepo = null
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _editionRepo = editionRepo;
@@ -45,6 +49,8 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         _overrideRepo = overrideRepo;
         _publisher = publisher;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Result> TryDowngradeToFallbackAsync(
@@ -53,10 +59,16 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         RefundType refundType,
         decimal? customRefundAmount,
         string? reason,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
+        if (await InternalProtectionGuard.IsInternalTenantAsync(tenantId, _tenantInfoResolver, ct))
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
+
         // â”€â”€ Resolve fallback edition â”€â”€
         var edition = await _editionRepo.GetByIdAsync(subscription.EditionId, ct);
+        if (edition?.IsInternal == true)
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
         if (edition?.FallbackEditionId == null)
             return Error.Validation("NO_FALLBACK", "No fallback edition configured");
 
@@ -84,7 +96,8 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
                     trackedCurrent,
                     refundType,
                     customRefundAmount,
-                    originalEndDate);
+                    originalEndDate
+                );
             }
         }
 
@@ -94,7 +107,9 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
         // â”€â”€ Flush soft-delete to DB so pricing query sees updated state â”€â”€
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var resolvedType = fallbackEdition.IsFree ? SubscriptionType.Free : SubscriptionType.Lifetime;
+        var resolvedType = fallbackEdition.IsFree
+            ? SubscriptionType.Free
+            : SubscriptionType.Lifetime;
 
         // â”€â”€ Calculate pricing for the fallback edition â”€â”€
         var fbPricing = await _pricingService.CalculateAsync(
@@ -102,7 +117,8 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
             subscription.Currency,
             resolvedType,
             tenantId,
-            ct);
+            ct
+        );
 
         // â”€â”€ Create new Lifetime/Free subscription on fallback edition â”€â”€
         var fallbackSub = new TenantSubscription
@@ -124,7 +140,8 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
             TotalAmountUsd = fbPricing.TotalAmountUsd,
             ExchangeRateToUsd = fbPricing.ExchangeRateToUsd,
             // Downgrade tracking (?? preserves original plan through cascading downgrades)
-            DowngradedFromEditionId = subscription.DowngradedFromEditionId ?? subscription.EditionId,
+            DowngradedFromEditionId =
+                subscription.DowngradedFromEditionId ?? subscription.EditionId,
             DowngradedFromType = subscription.DowngradedFromType ?? subscription.Type,
             DowngradedFromEndDate = subscription.DowngradedFromEndDate ?? subscription.EndDate,
             DowngradedAt = subscription.DowngradedAt ?? DateTime.UtcNow,
@@ -137,33 +154,26 @@ public sealed class FallbackDowngradeService : IFallbackDowngradeService
 
         await _subscriptionRepo.AddAsync(fallbackSub, ct);
         await _unitOfWork.SaveChangesAsync(ct);
-        _featureCache.InvalidateTenant(tenantId);
 
         _logger.LogInformation(
             "Subscription for tenant {TenantId} downgraded to fallback edition {FallbackEditionId}. Reason: {Reason}",
             tenantId,
             fallbackEdition.Id,
-            reason ?? "N/A");
+            reason ?? "N/A"
+        );
 
-        // â”€â”€ Publish event to sync permissions to fallback edition features â”€â”€
-        var fallbackWithFeatures = await _editionRepo.GetWithFeaturesAsync(fallbackEdition.Id, ct);
-        var features = new Dictionary<string, string>();
-        foreach (var ef in fallbackWithFeatures?.Features ?? new List<EditionFeature>())
-        {
-            if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                features[ef.Feature.Name] = ef.Value;
-        }
-
-        await _publisher.Publish(
-            new DomainEventNotification<SubscriptionChangedEvent>(
-                new SubscriptionChangedEvent(
-                    TenantId: tenantId,
-                    EditionId: fallbackEdition.Id,
-                    EditionName: fallbackEdition.Name,
-                    EndDate: null,
-                    EffectiveFeatures: features,
-                    BundleExpansions: null)),
-            ct);
+        // Recompute merged effective features across fallback subscription + pack defaults + overrides
+        await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
+            tenantId,
+            _subscriptionRepo,
+            _editionRepo,
+            _overrideRepo,
+            _featureRepo,
+            _featureCache,
+            _publisher,
+            fallbackSubscription: fallbackSub,
+            ct: ct
+        );
 
         return Result.Success();
     }

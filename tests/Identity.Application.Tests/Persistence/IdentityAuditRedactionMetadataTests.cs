@@ -74,7 +74,9 @@ public sealed class IdentityAuditRedactionMetadataTests
     {
         var property = typeof(T).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), inherit: true),
-            $"{typeof(T).Name}.{propertyName} must not be copied into entity-change audit payloads.");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), inherit: true),
+            $"{typeof(T).Name}.{propertyName} must not be copied into entity-change audit payloads."
+        );
     }
 }

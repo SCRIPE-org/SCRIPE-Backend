@@ -67,8 +67,10 @@ public partial class EntityReferenceValueTypeHandler
             return (null, false);
         }
 
-        if (!TryReadStringProperty(element, "entityTypeKey", out var entityTypeKey)
-            || !TryReadStringProperty(element, "entityId", out var encryptedId))
+        if (
+            !TryReadStringProperty(element, "entityTypeKey", out var entityTypeKey)
+            || !TryReadStringProperty(element, "entityId", out var encryptedId)
+        )
         {
             return (null, false);
         }
@@ -86,8 +88,10 @@ public partial class EntityReferenceValueTypeHandler
     {
         value = null;
 
-        if (!element.TryGetProperty(name, out var property)
-            || property.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        if (
+            !element.TryGetProperty(name, out var property)
+            || property.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+        )
         {
             return true;
         }

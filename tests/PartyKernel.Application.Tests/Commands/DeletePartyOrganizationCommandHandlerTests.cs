@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
@@ -13,7 +13,8 @@ using Entity = PartyKernel.Domain.Entities.PartyOrganization;
 
 public sealed class DeletePartyOrganizationCommandHandlerTests
 {
-    private readonly IPartyOrganizationRepository _repository = Substitute.For<IPartyOrganizationRepository>();
+    private readonly IPartyOrganizationRepository _repository =
+        Substitute.For<IPartyOrganizationRepository>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeletePartyOrganizationCommandHandler _handler;
 
@@ -30,8 +31,9 @@ public sealed class DeletePartyOrganizationCommandHandlerTests
         var decryptedGuid = command.Id;
         var existingEntity = new Entity { Id = decryptedGuid };
 
-
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -48,7 +50,6 @@ public sealed class DeletePartyOrganizationCommandHandlerTests
     {
         // Arrange
         var command = new DeletePartyOrganizationCommand(Guid.Empty);
-
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -67,8 +68,9 @@ public sealed class DeletePartyOrganizationCommandHandlerTests
         var command = new DeletePartyOrganizationCommand(Guid.NewGuid());
         var decryptedGuid = command.Id;
 
-
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

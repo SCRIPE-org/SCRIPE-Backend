@@ -82,12 +82,14 @@ public sealed class MultiSelectValueTypeHandler : IValueTypeHandler
     /// grouped DateTime with Date's "warning"); MultiSelect is the same
     /// options-owning family as Select.
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.multiSelect",
-        BadgeVariant: "default",
-        HasPlaceholder: true,
-        HasOptions: true,
-        FieldConfigType: "multi-select");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.multiSelect",
+            BadgeVariant: "default",
+            HasPlaceholder: true,
+            HasOptions: true,
+            FieldConfigType: "multi-select"
+        );
 
     /// <summary>
     /// MultiSelect's only valid wire shape is a JSON array of strings -- per
@@ -188,8 +190,11 @@ public sealed class MultiSelectValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.MaxLength,
-                _l["customFields.values.multiSelectTooManySelections",
-                    new { key = definition.Key, max = MaxSelections }]);
+                _l[
+                    "customFields.values.multiSelectTooManySelections",
+                    new { key = definition.Key, max = MaxSelections }
+                ]
+            );
         }
 
         var allowed = CustomFieldOptionsParser.ParseOptions(definition.Options);
@@ -204,15 +209,22 @@ public sealed class MultiSelectValueTypeHandler : IValueTypeHandler
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["customFields.values.selectInvalidOption", new { value = trimmed, key = definition.Key }]);
+                    _l[
+                        "customFields.values.selectInvalidOption",
+                        new { value = trimmed, key = definition.Key }
+                    ]
+                );
             }
 
             if (!seen.Add(trimmed))
             {
                 return Error.Validation(
                     ErrorCodes.Unique,
-                    _l["customFields.values.multiSelectDuplicateOption",
-                        new { value = trimmed, key = definition.Key }]);
+                    _l[
+                        "customFields.values.multiSelectDuplicateOption",
+                        new { value = trimmed, key = definition.Key }
+                    ]
+                );
             }
 
             validated.Add(trimmed);
@@ -267,5 +279,7 @@ public sealed class MultiSelectValueTypeHandler : IValueTypeHandler
     /// this handler's -- and this task's -- scope, see the task report).
     /// </summary>
     public object? Project(ValueColumnReader columns) =>
-        string.IsNullOrEmpty(columns.ValueText) ? null : CustomFieldOptionsParser.ParseOptions(columns.ValueText);
+        string.IsNullOrEmpty(columns.ValueText)
+            ? null
+            : CustomFieldOptionsParser.ParseOptions(columns.ValueText);
 }

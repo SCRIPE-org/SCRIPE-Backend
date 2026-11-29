@@ -5,7 +5,8 @@ namespace Core.Application.Features.MessageTemplates.Commands;
 /// <summary>
 /// Validator for ArchiveMessageTemplateCommand.
 /// </summary>
-public sealed class ArchiveMessageTemplateCommandValidator : AbstractValidator<ArchiveMessageTemplateCommand>
+public sealed class ArchiveMessageTemplateCommandValidator
+    : AbstractValidator<ArchiveMessageTemplateCommand>
 {
     public ArchiveMessageTemplateCommandValidator()
     {

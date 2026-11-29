@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.InstallPlugin;
-using Xunit;
 using Plugins.Domain.Interfaces;
+using Xunit;
 
 namespace Plugins.Application.Tests;
 

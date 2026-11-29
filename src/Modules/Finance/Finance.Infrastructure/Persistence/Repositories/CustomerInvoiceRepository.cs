@@ -8,24 +8,33 @@ namespace Finance.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Represents the CustomerInvoiceRepository type.
 /// </summary>
-public sealed class CustomerInvoiceRepository : Repository<CustomerInvoice, Guid>, ICustomerInvoiceRepository
+public sealed class CustomerInvoiceRepository
+    : Repository<CustomerInvoice, Guid>,
+        ICustomerInvoiceRepository
 {
-    public CustomerInvoiceRepository(FinanceDbContext context) : base(context)
-    {
-    }
+    public CustomerInvoiceRepository(FinanceDbContext context)
+        : base(context) { }
 
-    public Task<bool> InvoiceNumberExistsAsync(string invoiceNumber, CancellationToken ct = default) =>
-        AsNoTracking().AnyAsync(e => e.InvoiceNumber == invoiceNumber, ct);
+    public Task<bool> InvoiceNumberExistsAsync(
+        string invoiceNumber,
+        CancellationToken ct = default
+    ) => AsNoTracking().AnyAsync(e => e.InvoiceNumber == invoiceNumber, ct);
 
-    public Task<CustomerInvoice?> GetByReservationIdAsync(Guid reservationId, CancellationToken ct = default) =>
-        AsQueryable().FirstOrDefaultAsync(e => e.ReservationId == reservationId, ct);
+    public Task<CustomerInvoice?> GetByReservationIdAsync(
+        Guid reservationId,
+        CancellationToken ct = default
+    ) => AsQueryable().FirstOrDefaultAsync(e => e.ReservationId == reservationId, ct);
 
     public Task<CustomerInvoice?> GetByReservationIdForTenantAsync(
         Guid tenantId,
         Guid reservationId,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         AsQueryableIgnoreFilters()
-            .FirstOrDefaultAsync(e => e.TenantId == tenantId && e.ReservationId == reservationId, ct);
+            .FirstOrDefaultAsync(
+                e => e.TenantId == tenantId && e.ReservationId == reservationId,
+                ct
+            );
 
     public Task<CustomerInvoice?> GetBySourceReferenceAsync(
         Guid tenantId,
@@ -60,7 +69,8 @@ public sealed class CustomerInvoiceRepository : Repository<CustomerInvoice, Guid
         Guid? reservationId = null,
         Guid? payerPartyId = null,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking();
 
@@ -72,8 +82,10 @@ public sealed class CustomerInvoiceRepository : Repository<CustomerInvoice, Guid
 
         if (accessibleFacilityResourceProfileIds is not null)
         {
-            query = query.Where(e => !e.FacilityResourceProfileId.HasValue ||
-                accessibleFacilityResourceProfileIds.Contains(e.FacilityResourceProfileId.Value));
+            query = query.Where(e =>
+                !e.FacilityResourceProfileId.HasValue
+                || accessibleFacilityResourceProfileIds.Contains(e.FacilityResourceProfileId.Value)
+            );
         }
 
         var total = await query.CountAsync(ct);
@@ -93,7 +105,9 @@ public sealed class CustomerInvoiceRepository : Repository<CustomerInvoice, Guid
         return (items, total);
     }
 
-    public async Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(
+        CancellationToken ct = default
+    ) =>
         await AsNoTracking()
             .Where(e => e.FacilityResourceProfileId.HasValue)
             .Select(e => e.FacilityResourceProfileId!.Value)

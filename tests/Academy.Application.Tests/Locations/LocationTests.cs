@@ -4,7 +4,7 @@ using Academy.Application.Abstractions;
 using Academy.Application.Commands;
 using Academy.Domain.Entities;
 using NSubstitute;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace Academy.Application.Tests.Locations;
 

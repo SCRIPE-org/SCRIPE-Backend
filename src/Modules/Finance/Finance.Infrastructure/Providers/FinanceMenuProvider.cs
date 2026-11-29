@@ -10,20 +10,20 @@ public sealed class FinanceMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Finance";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "venue",
-        NameEn: "Venue",
-        NameAr: "المنشآت",
-        Icon: "LayoutGrid",
-        SortOrder: 30,
-        ColorHue: 342,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "Finance.Enabled",
-        HomeRoute: "/venue"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "venue",
+            NameEn: "Venue",
+            NameAr: "المنشآت",
+            Icon: "Landmark",
+            SortOrder: 30,
+            ColorHue: 342,
+            ColorChroma: 0.18,
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "Finance.Enabled",
+            HomeRoute: "/venue"
+        );
 
-    public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
-        Array.Empty<MenuItemDefinition>();
+    public IReadOnlyList<MenuItemDefinition> GetMenuItems() => Array.Empty<MenuItemDefinition>();
 }

@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using Core.Domain.Events;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.EventHandlers;
 using Identity.Domain.Entities;
@@ -12,15 +12,23 @@ namespace Identity.Application.Tests;
 
 public class SignupCheckoutExpiredEventHandlerTests
 {
-    private readonly ISignupSessionRepository _sessions = Substitute.For<ISignupSessionRepository>();
+    private readonly ISignupSessionRepository _sessions =
+        Substitute.For<ISignupSessionRepository>();
     private readonly ITenantRepository _tenantRepository = Substitute.For<ITenantRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly ILogger<SignupCheckoutExpiredEventHandler> _logger = Substitute.For<ILogger<SignupCheckoutExpiredEventHandler>>();
+    private readonly ILogger<SignupCheckoutExpiredEventHandler> _logger = Substitute.For<
+        ILogger<SignupCheckoutExpiredEventHandler>
+    >();
     private readonly SignupCheckoutExpiredEventHandler _sut;
 
     public SignupCheckoutExpiredEventHandlerTests()
     {
-        _sut = new SignupCheckoutExpiredEventHandler(_sessions, _tenantRepository, _unitOfWork, _logger);
+        _sut = new SignupCheckoutExpiredEventHandler(
+            _sessions,
+            _tenantRepository,
+            _unitOfWork,
+            _logger
+        );
     }
 
     [Fact]
@@ -29,19 +37,22 @@ public class SignupCheckoutExpiredEventHandlerTests
         // Arrange
         var checkoutSessionId = "cs_test_123";
         var tenantId = Guid.NewGuid();
-        var session = new SignupSession
+        var session = SignupSession.Create(
+            tenantId: tenantId,
+            status: SignupSessionStatus.AwaitingPayment,
+            activeCheckoutSessionId: checkoutSessionId
+        );
+        var tenant = new Tenant
         {
-            Id = Guid.NewGuid(),
-            ActiveCheckoutSessionId = checkoutSessionId,
-            TenantId = tenantId,
-            Status = SignupSessionStatus.AwaitingPayment
+            Id = tenantId,
+            Name = "Acme Preserved",
+            Code = "ACME",
         };
-        var tenant = new Tenant { Id = tenantId, Name = "Acme Preserved", Code = "ACME" };
 
-        _sessions.GetByCheckoutSessionIdAsync(checkoutSessionId, Arg.Any<CancellationToken>())
+        _sessions
+            .GetByCheckoutSessionIdAsync(checkoutSessionId, Arg.Any<CancellationToken>())
             .Returns(session);
-        _tenantRepository.GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(tenant);
+        _tenantRepository.GetByIdAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
 
         var notification = new SignupCheckoutExpiredEvent(checkoutSessionId);
 

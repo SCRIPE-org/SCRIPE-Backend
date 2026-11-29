@@ -19,21 +19,28 @@ public sealed class ContactPointQueryCachePolicyTests
         var behavior = new CachingBehavior<GetContactPointByIdQuery, Result<ContactPointResponse>>(
             cache,
             currentUser,
-            NullLogger<CachingBehavior<GetContactPointByIdQuery, Result<ContactPointResponse>>>.Instance);
-        var response = Result.Success(new ContactPointResponse(
-            "opaque-contact-id",
-            "opaque-party-id",
-            "Email",
-            null,
-            false,
-            DateTime.UtcNow,
-            null));
+            NullLogger<
+                CachingBehavior<GetContactPointByIdQuery, Result<ContactPointResponse>>
+            >.Instance
+        );
+        var response = Result.Success(
+            new ContactPointResponse(
+                "opaque-contact-id",
+                "opaque-party-id",
+                "Email",
+                null,
+                false,
+                DateTime.UtcNow,
+                null
+            )
+        );
         RequestHandlerDelegate<Result<ContactPointResponse>> next = () => Task.FromResult(response);
 
         var actual = await behavior.Handle(
             new GetContactPointByIdQuery(Guid.NewGuid()),
             next,
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         actual.Should().BeSameAs(response);
         cache.ReceivedCalls().Should().BeEmpty();

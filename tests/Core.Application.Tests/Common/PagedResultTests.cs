@@ -15,7 +15,9 @@ public sealed class PagedResultTests
     public void Default_completeness_metadata_is_omitted_from_the_wire_shape()
     {
         var json = JsonSerializer.Serialize(
-            new PagedResult<string>(["item"], 1, 1, 20), ApiJsonOptions);
+            new PagedResult<string>(["item"], 1, 1, 20),
+            ApiJsonOptions
+        );
 
         Assert.DoesNotContain("mayHaveMoreResults", json, StringComparison.Ordinal);
     }

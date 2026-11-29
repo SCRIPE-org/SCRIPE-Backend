@@ -9,7 +9,6 @@ namespace CustomFields.Infrastructure.Persistence;
 /// </summary>
 public sealed class CustomFieldsUnitOfWork : UnitOfWork, ICustomFieldsUnitOfWork
 {
-    public CustomFieldsUnitOfWork(CustomFieldsDbContext context) : base(context)
-    {
-    }
+    public CustomFieldsUnitOfWork(CustomFieldsDbContext context)
+        : base(context) { }
 }

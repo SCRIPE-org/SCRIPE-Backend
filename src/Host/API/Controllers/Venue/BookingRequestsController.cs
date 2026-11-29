@@ -1,15 +1,15 @@
 ﻿using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
@@ -22,13 +22,18 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Venue")]
+[API.Filters.Resource("booking-requests")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class BookingRequestsController : ControllerBase
+public sealed class BookingRequestsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BookingRequestsController"/> class.
+    /// </summary>
+    /// <param name="mediator">AstraFlow request sender used to dispatch booking request queries and commands.</param>
     public BookingRequestsController(ISender mediator)
     {
         _mediator = mediator;
@@ -41,10 +46,11 @@ public class BookingRequestsController : ControllerBase
     [PermissionRequired("booking-requests.view")]
     [ProducesResponseType(typeof(PagedResult<BookingRequestListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBookingRequests(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? reservationId = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? reservationId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -52,9 +58,7 @@ public class BookingRequestsController : ControllerBase
         var query = new GetBookingRequestsQuery(page, pageSize, reservationId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -69,9 +73,7 @@ public class BookingRequestsController : ControllerBase
         var query = new GetBookingRequestByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -86,18 +88,18 @@ public class BookingRequestsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> RequestBooking(
-          [FromBody] RequestBookingRequest request,
-          CancellationToken ct = default)
+        [FromBody] RequestBookingRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new RequestBookingCommand(request.ReservationId);
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Created($"/api/v1/booking-requests/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/booking-requests/{result.Value}" : string.Empty,
+            result.IsSuccess ? new { id = result.Value } : null
+        );
     }
 }

@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class VerifyEmailCommandValidator : AbstractValidator<VerifyEmailCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyEmailCommandValidator"/> class.
+    /// </summary>
     public VerifyEmailCommandValidator()
     {
         RuleFor(v => v.Email).NotEmpty().MaximumLength(200);

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
@@ -12,7 +12,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for CreatePartyRelationshipCommand
 /// </summary>
-public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<CreatePartyRelationshipCommand, Result<Guid>>
+public sealed class CreatePartyRelationshipCommandHandler
+    : IRequestHandler<CreatePartyRelationshipCommand, Result<Guid>>
 {
     private readonly IPartyRelationshipRepository _repository;
     private readonly IPartyRepository _partyRepository;
@@ -25,7 +26,8 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _partyRepository = partyRepository;
@@ -34,7 +36,10 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
         _currentUser = currentUser;
     }
 
-    public async Task<Result<Guid>> Handle(CreatePartyRelationshipCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(
+        CreatePartyRelationshipCommand request,
+        CancellationToken ct
+    )
     {
         // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
         // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
@@ -49,7 +54,10 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
 
         if (!Enum.IsDefined(request.RelationshipType))
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, "Unsupported Party relationship type.");
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Unsupported Party relationship type."
+            );
         }
 
         // Self-reference guard: a party can never have a relationship with itself.
@@ -57,7 +65,8 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "A party cannot have a relationship with itself.");
+                "A party cannot have a relationship with itself."
+            );
         }
 
         var sourceParty = await _partyRepository.GetByIdAsync(request.SourcePartyId, ct);
@@ -72,12 +81,18 @@ public sealed class CreatePartyRelationshipCommandHandler : IRequestHandler<Crea
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }
 
-        if (request.RelationshipType == Domain.Enums.PartyRelationshipType.Guardian &&
-            (sourceParty.Type == Domain.Enums.PartyType.Organization || targetParty.Type == Domain.Enums.PartyType.Organization))
+        if (
+            request.RelationshipType == Domain.Enums.PartyRelationshipType.Guardian
+            && (
+                sourceParty.Type == Domain.Enums.PartyType.Organization
+                || targetParty.Type == Domain.Enums.PartyType.Organization
+            )
+        )
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "A Guardian relationship requires both parties to be of type Person.");
+                "A Guardian relationship requires both parties to be of type Person."
+            );
         }
 
         var entity = new PartyRelationship

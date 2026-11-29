@@ -18,7 +18,8 @@ public sealed record TenantBrandPalette(
     string SecondaryColor,
     string PrimaryForeground,
     string? LogoUrl,
-    string BrandName);
+    string BrandName
+);
 
 /// <summary>
 /// Generates white-label, client-hardened HTML email markup styled with tenant branding.
@@ -53,10 +54,9 @@ public static partial class TenantBrandedEmailTheme
 
     private static string End(bool rtl) => rtl ? "left" : "right";
 
-    private static readonly Regex CommentRx =
-        new(@"(?<!\]>)<!--(?!\[if|<!\[endif)[\s\S]*?-->", RegexOptions.Compiled);
+    private static readonly Regex CommentRx = MyRegex();
 
-    private static readonly Regex IndentRx = new(@">\s*\n\s*<", RegexOptions.Compiled);
+    private static readonly Regex IndentRx = MyRegex1();
 
     /// <summary>
     /// Minifies rendered HTML email markup while preserving critical conditional comments for Outlook.
@@ -84,7 +84,8 @@ public static partial class TenantBrandedEmailTheme
         string contentHtml,
         bool rtl = false,
         string? footerNote = null,
-        string? preheader = null)
+        string? preheader = null
+    )
     {
         var lang = rtl ? "ar" : "en";
         var dir = Dir(rtl);
@@ -93,11 +94,11 @@ public static partial class TenantBrandedEmailTheme
 
         var logoHtml = !string.IsNullOrWhiteSpace(brand.LogoUrl)
             ? $"""
-              <img src="{brand.LogoUrl}" alt="{brand.BrandName}" width="180" border="0" style="display:block;border:0;outline:none;max-height:48px;max-width:180px;margin:0 auto 16px;font-family:{FontStack};font-size:16px;font-weight:700;color:{brand.PrimaryForeground};" />
-              """
+                <img src="{brand.LogoUrl}" alt="{brand.BrandName}" width="180" border="0" style="display:block;border:0;outline:none;max-height:48px;max-width:180px;margin:0 auto 16px;font-family:{FontStack};font-size:16px;font-weight:700;color:{brand.PrimaryForeground};" />
+                """
             : $"""
-              <div style="font-family:{FontStack};font-size:28px;font-weight:800;color:{brand.PrimaryForeground};letter-spacing:-1px;margin:0 0 16px;">{brand.BrandName}</div>
-              """;
+                <div style="font-family:{FontStack};font-size:28px;font-weight:800;color:{brand.PrimaryForeground};letter-spacing:-1px;margin:0 0 16px;">{brand.BrandName}</div>
+                """;
 
         var preheaderBlock = string.IsNullOrWhiteSpace(preheader)
             ? ""
@@ -177,4 +178,10 @@ public static partial class TenantBrandedEmailTheme
 
         return Minify(document);
     }
+
+    [GeneratedRegex(@"(?<!\]>)<!--(?!\[if|<!\[endif)[\s\S]*?-->", RegexOptions.Compiled)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@">\s*\n\s*<", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
 }

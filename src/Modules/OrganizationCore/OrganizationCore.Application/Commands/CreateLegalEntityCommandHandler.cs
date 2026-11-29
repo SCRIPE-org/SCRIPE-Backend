@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Entities;
@@ -12,7 +12,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Handler for CreateLegalEntityCommand
 /// </summary>
-public sealed class CreateLegalEntityCommandHandler : IRequestHandler<CreateLegalEntityCommand, Result<string>>
+public sealed class CreateLegalEntityCommandHandler
+    : IRequestHandler<CreateLegalEntityCommand, Result<string>>
 {
     private readonly ILegalEntityRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -25,7 +26,8 @@ public sealed class CreateLegalEntityCommandHandler : IRequestHandler<CreateLega
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;

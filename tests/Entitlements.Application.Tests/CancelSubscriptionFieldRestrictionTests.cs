@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -8,7 +9,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Subscriptions.CancelSubscription;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -35,20 +35,28 @@ namespace Entitlements.Application.Tests;
 /// </summary>
 public sealed class CancelSubscriptionFieldRestrictionTests
 {
-    private readonly ISubscriptionRepository _subscriptionRepo = Substitute.For<ISubscriptionRepository>();
+    private readonly ISubscriptionRepository _subscriptionRepo =
+        Substitute.For<ISubscriptionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly IFeatureCache _featureCache = Substitute.For<IFeatureCache>();
     private readonly IPublisher _publisher = Substitute.For<IPublisher>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IFallbackDowngradeService _fallbackService = Substitute.For<IFallbackDowngradeService>();
-    private readonly IEditionPromotionRepository _promoRepo = Substitute.For<IEditionPromotionRepository>();
-    private readonly IFeatureOverrideRepository _overrideRepo = Substitute.For<IFeatureOverrideRepository>();
+    private readonly IFallbackDowngradeService _fallbackService =
+        Substitute.For<IFallbackDowngradeService>();
+    private readonly IEditionPromotionRepository _promoRepo =
+        Substitute.For<IEditionPromotionRepository>();
+    private readonly IFeatureOverrideRepository _overrideRepo =
+        Substitute.For<IFeatureOverrideRepository>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly CancelSubscriptionCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<CancelSubscriptionCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        CancelSubscriptionCommand,
+        Result
+    > _behavior;
     private readonly TenantSubscription _subscription;
 
     private static readonly Guid TenantId = Guid.NewGuid();
@@ -72,8 +80,12 @@ public sealed class CancelSubscriptionFieldRestrictionTests
             EndDate = DateTime.UtcNow.AddDays(20),
             TotalAmount = 100m,
         };
-        _subscriptionRepo.GetActiveBaseAsync(TenantId, Arg.Any<CancellationToken>()).Returns(_subscription);
-        _subscriptionRepo.GetByIdAsync(_subscription.Id, Arg.Any<CancellationToken>()).Returns(_subscription);
+        _subscriptionRepo
+            .GetActiveBaseAsync(TenantId, Arg.Any<CancellationToken>())
+            .Returns(_subscription);
+        _subscriptionRepo
+            .GetByIdAsync(_subscription.Id, Arg.Any<CancellationToken>())
+            .Returns(_subscription);
 
         _handler = new CancelSubscriptionCommandHandler(
             _subscriptionRepo,

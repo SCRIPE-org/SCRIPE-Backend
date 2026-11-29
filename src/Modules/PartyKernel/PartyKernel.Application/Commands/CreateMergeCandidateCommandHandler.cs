@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
@@ -12,7 +12,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for CreateMergeCandidateCommand
 /// </summary>
-public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateMergeCandidateCommand, Result<Guid>>
+public sealed class CreateMergeCandidateCommandHandler
+    : IRequestHandler<CreateMergeCandidateCommand, Result<Guid>>
 {
     private readonly IMergeCandidateRepository _repository;
     private readonly IPartyRepository _partyRepository;
@@ -25,7 +26,8 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _partyRepository = partyRepository;
@@ -34,7 +36,10 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
         _currentUser = currentUser;
     }
 
-    public async Task<Result<Guid>> Handle(CreateMergeCandidateCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(
+        CreateMergeCandidateCommand request,
+        CancellationToken ct
+    )
     {
         // Guard against a null tenant context (e.g. a platform Super Admin who hasn't drilled
         // into/impersonated a tenant): BaseDbContext's global tenant query filter treats a NULL
@@ -54,7 +59,8 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "A party cannot be recorded as its own merge duplicate.");
+                "A party cannot be recorded as its own merge duplicate."
+            );
         }
 
         var primaryParty = await _partyRepository.GetByIdAsync(request.PrimaryPartyId, ct);
@@ -64,7 +70,11 @@ public sealed class CreateMergeCandidateCommandHandler : IRequestHandler<CreateM
         }
 
         var duplicateParty = await _partyRepository.GetByIdAsync(request.DuplicatePartyId, ct);
-        if (duplicateParty == null || duplicateParty.IsDeleted || duplicateParty.TenantId != tenantId)
+        if (
+            duplicateParty == null
+            || duplicateParty.IsDeleted
+            || duplicateParty.TenantId != tenantId
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }

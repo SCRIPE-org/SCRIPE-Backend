@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
@@ -20,12 +20,16 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteFacilityCommandHandler"/>.
+    /// </summary>
     public DeleteFacilityCommandHandler(
         IFacilityRepository repository,
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -34,6 +38,9 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Soft-deletes the specified facility after enforcing scope and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(DeleteFacilityCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
@@ -41,7 +48,8 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("facility") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("facility") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -57,7 +65,10 @@ public sealed class DeleteFacilityCommandHandler : IRequestHandler<DeleteFacilit
 
         if (await _repository.HasResourceProfilesAsync(id, ct))
         {
-            return Error.Conflict(ErrorCodes.HasDependentChildren, _l["facility.hasResourceProfiles"]);
+            return Error.Conflict(
+                ErrorCodes.HasDependentChildren,
+                _l["facility.hasResourceProfiles"]
+            );
         }
 
         _repository.Delete(entity);

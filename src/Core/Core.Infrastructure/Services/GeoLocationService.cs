@@ -32,7 +32,8 @@ public sealed class GeoLocationService : IGeoLocationService
         HttpClient httpClient,
         IMemoryCache cache,
         ILogger<GeoLocationService> logger,
-        IOptions<GeoIpOptions> options)
+        IOptions<GeoIpOptions> options
+    )
     {
         _httpClient = httpClient;
         _cache = cache;
@@ -40,7 +41,10 @@ public sealed class GeoLocationService : IGeoLocationService
         _options = options.Value;
     }
 
-    public async Task<string?> GetCountryFromIpAsync(string? ipAddress, CancellationToken ct = default)
+    public async Task<string?> GetCountryFromIpAsync(
+        string? ipAddress,
+        CancellationToken ct = default
+    )
     {
         if (!_options.EnableIpApiFallback)
             return null;
@@ -65,7 +69,9 @@ public sealed class GeoLocationService : IGeoLocationService
 
             // Honor the configurable per-request timeout (linked to the caller's token).
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _options.RequestTimeoutSeconds)));
+            timeoutCts.CancelAfter(
+                TimeSpan.FromSeconds(Math.Max(1, _options.RequestTimeoutSeconds))
+            );
 
             var response = await _httpClient.SendAsync(request, timeoutCts.Token);
             if (response.IsSuccessStatusCode)
@@ -73,13 +79,22 @@ public sealed class GeoLocationService : IGeoLocationService
                 var json = await response.Content.ReadAsStringAsync(ct);
                 var data = JsonSerializer.Deserialize<IpGeoResponse>(
                     json,
-                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+                );
 
                 if (data is { Success: true } && !string.IsNullOrWhiteSpace(data.CountryCode))
                 {
                     var code = data.CountryCode.Trim().ToUpperInvariant();
-                    _cache.Set(cacheKey, code, TimeSpan.FromHours(Math.Max(1, _options.CacheHours)));
-                    _logger.LogDebug("GeoIP resolved country {Country} via {Provider}", code, _options.IpApiProviderUrl);
+                    _cache.Set(
+                        cacheKey,
+                        code,
+                        TimeSpan.FromHours(Math.Max(1, _options.CacheHours))
+                    );
+                    _logger.LogDebug(
+                        "GeoIP resolved country {Country} via {Provider}",
+                        code,
+                        _options.IpApiProviderUrl
+                    );
                     return code;
                 }
 
@@ -93,7 +108,10 @@ public sealed class GeoLocationService : IGeoLocationService
         catch (Exception ex)
         {
             // UX-only — never surface; just fall back to USD.
-            _logger.LogWarning("GeoIP lookup failed ({Reason}); falling back to default currency", ex.Message);
+            _logger.LogWarning(
+                "GeoIP lookup failed ({Reason}); falling back to default currency",
+                ex.Message
+            );
         }
 
         // Negative cache so a flaky/blocked provider doesn't get hit on every request.
@@ -110,11 +128,11 @@ public sealed class GeoLocationService : IGeoLocationService
         if (ip.AddressFamily == AddressFamily.InterNetwork)
         {
             var b = ip.GetAddressBytes();
-            return b[0] == 10                                   // 10.0.0.0/8
-                || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)    // 172.16.0.0/12
-                || (b[0] == 192 && b[1] == 168)                 // 192.168.0.0/16
-                || (b[0] == 169 && b[1] == 254)                 // 169.254.0.0/16 link-local
-                || b[0] == 0;                                   // 0.0.0.0/8
+            return b[0] == 10 // 10.0.0.0/8
+                || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) // 172.16.0.0/12
+                || (b[0] == 192 && b[1] == 168) // 192.168.0.0/16
+                || (b[0] == 169 && b[1] == 254) // 169.254.0.0/16 link-local
+                || b[0] == 0; // 0.0.0.0/8
         }
 
         if (ip.AddressFamily == AddressFamily.InterNetworkV6)

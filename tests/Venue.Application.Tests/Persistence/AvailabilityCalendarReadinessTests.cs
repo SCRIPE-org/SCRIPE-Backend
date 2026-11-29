@@ -1,12 +1,11 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.Tests.Persistence;
 
 public sealed class AvailabilityCalendarReadinessTests
 {
-    private static readonly DateTime InstantUtc =
-        new(2026, 9, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime InstantUtc = new(2026, 9, 1, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
     public async Task FutureActiveCalendar_DoesNotSatisfyCurrentPublicationReadiness()
@@ -25,20 +24,23 @@ public sealed class AvailabilityCalendarReadinessTests
             Status = AvailabilityCalendarStatus.Active,
             EffectiveFrom = InstantUtc.AddDays(1),
         };
-        calendar.Windows.Add(new AvailabilityWindow
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            ResourceId = resourceId,
-            AvailabilityCalendarId = calendar.Id,
-            DayOfWeek = DayOfWeek.Monday,
-            StartLocal = new TimeOnly(9, 0),
-            EndLocal = new TimeOnly(17, 0),
-        });
+        calendar.Windows.Add(
+            new AvailabilityWindow
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ResourceId = resourceId,
+                AvailabilityCalendarId = calendar.Id,
+                DayOfWeek = DayOfWeek.Monday,
+                StartLocal = new TimeOnly(9, 0),
+                EndLocal = new TimeOnly(17, 0),
+            }
+        );
         context.AvailabilityCalendars.Add(calendar);
         await context.SaveChangesAsync();
 
-        var usable = await harness.CreateCalendarRepository(context)
+        var usable = await harness
+            .CreateCalendarRepository(context)
             .HasAnyUsableActiveCalendarAsync(resourceId, InstantUtc);
 
         usable.Should().BeFalse();
@@ -69,7 +71,10 @@ public sealed class AvailabilityCalendarReadinessTests
     }
 
     private static async Task<bool> IsUsableAsync(
-        DateTime effectiveFrom, DateTime? effectiveTo, bool withWindow)
+        DateTime effectiveFrom,
+        DateTime? effectiveTo,
+        bool withWindow
+    )
     {
         await using var harness = new ReservationRepositoryTestHarness();
         var tenantId = Guid.NewGuid();
@@ -87,22 +92,24 @@ public sealed class AvailabilityCalendarReadinessTests
         };
         if (withWindow)
         {
-            calendar.Windows.Add(new AvailabilityWindow
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                ResourceId = resourceId,
-                AvailabilityCalendarId = calendar.Id,
-                DayOfWeek = DayOfWeek.Monday,
-                StartLocal = new TimeOnly(9, 0),
-                EndLocal = new TimeOnly(17, 0),
-            });
+            calendar.Windows.Add(
+                new AvailabilityWindow
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    ResourceId = resourceId,
+                    AvailabilityCalendarId = calendar.Id,
+                    DayOfWeek = DayOfWeek.Monday,
+                    StartLocal = new TimeOnly(9, 0),
+                    EndLocal = new TimeOnly(17, 0),
+                }
+            );
         }
         context.AvailabilityCalendars.Add(calendar);
         await context.SaveChangesAsync();
 
-        return await harness.CreateCalendarRepository(context)
+        return await harness
+            .CreateCalendarRepository(context)
             .HasAnyUsableActiveCalendarAsync(resourceId, InstantUtc);
     }
 }
-

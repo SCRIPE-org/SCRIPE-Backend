@@ -39,6 +39,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
     /// Payloads exceeding this are truncated with a "payload_truncated" flag.
     /// </summary>
     private const int MaxPayloadSizeBytes = 65_536;
+    private const int MaxResponseBodyChars = 2_048;
 
     public WebhookDeliveryEngine(
         IHttpClientFactory httpClientFactory,
@@ -59,7 +60,8 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         Guid eventDeliveryId,
         int attemptNumber,
         Guid? eventTenantId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var logId = Guid.NewGuid();
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -74,10 +76,23 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         if (!await IsAllowedWebhookUrlAsync(subscription.Url))
         {
             _logger.LogWarning("Webhook URL blocked by SSRF protection: {Url}", subscription.Url);
-            return CreateLog(logId, subscription.Id, eventDeliveryId, eventType, payloadJson,
-                subscription.Url, null, 0, null, attemptNumber, 0,
-                false, "URL blocked: private/internal addresses are not allowed.",
-                DeliveryStatus.Pending, eventTenantId);
+            return CreateLog(
+                logId,
+                subscription.Id,
+                eventDeliveryId,
+                eventType,
+                payloadJson,
+                subscription.Url,
+                null,
+                0,
+                null,
+                attemptNumber,
+                0,
+                false,
+                "URL blocked: private/internal addresses are not allowed.",
+                DeliveryStatus.Pending,
+                eventTenantId
+            );
         }
 
         // ─── 1. HMAC-SHA256 signature: sign "{timestamp}.{payload}" ───
@@ -88,7 +103,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         var signature = $"sha256={Convert.ToHexString(hashBytes).ToLowerInvariant()}";
 
         // ─── 2. Build request ───
-        var request = new HttpRequestMessage(HttpMethod.Post, subscription.Url)
+        using var request = new HttpRequestMessage(HttpMethod.Post, subscription.Url)
         {
             Content = new StringContent(payloadJson, Encoding.UTF8, "application/json"),
         };
@@ -122,44 +137,95 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
             var client = _httpClientFactory.CreateClient("WebhookDelivery");
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(30));
-            var response = await client.SendAsync(request, cts.Token);
+            using var response = await client.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                cts.Token
+            );
+            var responseBody = await ReadResponseBodyPreviewAsync(response.Content, cts.Token);
             sw.Stop();
 
-            var responseBody = await response.Content.ReadAsStringAsync(ct);
-            if (responseBody.Length > 2048)
-                responseBody = responseBody[..2048];
-
-            return CreateLog(logId, subscription.Id, eventDeliveryId, eventType, payloadJson,
-                subscription.Url, headersJson, (int)response.StatusCode, responseBody,
-                attemptNumber, sw.Elapsed.TotalMilliseconds, response.IsSuccessStatusCode,
-                null, DeliveryStatus.Pending, eventTenantId);
+            return CreateLog(
+                logId,
+                subscription.Id,
+                eventDeliveryId,
+                eventType,
+                payloadJson,
+                subscription.Url,
+                headersJson,
+                (int)response.StatusCode,
+                responseBody,
+                attemptNumber,
+                sw.Elapsed.TotalMilliseconds,
+                response.IsSuccessStatusCode,
+                null,
+                DeliveryStatus.Pending,
+                eventTenantId
+            );
         }
         catch (OperationCanceledException)
         {
             sw.Stop();
-            return CreateLog(logId, subscription.Id, eventDeliveryId, eventType, payloadJson,
-                subscription.Url, headersJson, 0, null, attemptNumber,
-                sw.Elapsed.TotalMilliseconds, false, "Request timed out (30s)",
-                DeliveryStatus.Pending, eventTenantId);
+            return CreateLog(
+                logId,
+                subscription.Id,
+                eventDeliveryId,
+                eventType,
+                payloadJson,
+                subscription.Url,
+                headersJson,
+                0,
+                null,
+                attemptNumber,
+                sw.Elapsed.TotalMilliseconds,
+                false,
+                "Request timed out (30s)",
+                DeliveryStatus.Pending,
+                eventTenantId
+            );
         }
         catch (Exception ex)
         {
             sw.Stop();
-            return CreateLog(logId, subscription.Id, eventDeliveryId, eventType, payloadJson,
-                subscription.Url, headersJson, 0, null, attemptNumber,
-                sw.Elapsed.TotalMilliseconds, false, ex.Message,
-                DeliveryStatus.Pending, eventTenantId);
+            return CreateLog(
+                logId,
+                subscription.Id,
+                eventDeliveryId,
+                eventType,
+                payloadJson,
+                subscription.Url,
+                headersJson,
+                0,
+                null,
+                attemptNumber,
+                sw.Elapsed.TotalMilliseconds,
+                false,
+                ex.Message,
+                DeliveryStatus.Pending,
+                eventTenantId
+            );
         }
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────
 
     private static WebhookDeliveryLog CreateLog(
-        Guid id, Guid subscriptionId, Guid eventDeliveryId, string eventType,
-        string payloadJson, string requestUrl, string? requestHeaders,
-        int httpStatusCode, string? responseBody, int attemptNumber,
-        double latencyMs, bool isSuccess, string? errorMessage,
-        DeliveryStatus status, Guid? eventTenantId)
+        Guid id,
+        Guid subscriptionId,
+        Guid eventDeliveryId,
+        string eventType,
+        string payloadJson,
+        string requestUrl,
+        string? requestHeaders,
+        int httpStatusCode,
+        string? responseBody,
+        int attemptNumber,
+        double latencyMs,
+        bool isSuccess,
+        string? errorMessage,
+        DeliveryStatus status,
+        Guid? eventTenantId
+    )
     {
         return new WebhookDeliveryLog
         {
@@ -190,8 +256,9 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
         try
         {
             var doc = JsonDocument.Parse(payloadJson);
-            var dict = JsonSerializer.Deserialize<Dictionary<string, object>>(payloadJson, JsonOptions)
-                       ?? new Dictionary<string, object>();
+            var dict =
+                JsonSerializer.Deserialize<Dictionary<string, object>>(payloadJson, JsonOptions)
+                ?? new Dictionary<string, object>();
             dict["payload_truncated"] = true;
             dict["original_size_bytes"] = Encoding.UTF8.GetByteCount(payloadJson);
             var truncated = JsonSerializer.Serialize(dict, JsonOptions);
@@ -208,25 +275,7 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
 
     /// <summary>
     /// Hostnames that map to cloud metadata services.
-    /// These may not resolve to link-local IPs on all cloud providers.
-    /// </summary>
-    private static readonly HashSet<string> BlockedHosts = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "metadata.google.internal",
-        "metadata.goog",
-        "kubernetes.default.svc",
-        "kubernetes.default.svc.cluster.local",
-    };
-
-    /// <summary>
-    /// SSRF protection — blocks private/internal URLs.
-    /// Scheme + always-blocked-host check delegates to <see cref="WebhookUrlPolicy"/> — the
-    /// same structural rule the creation/update validators enforce — so this, the strictest
-    /// and most-authoritative check (it decides whether delivery actually happens), stays the
-    /// single source of truth those two agree with, instead of three independently-drifting
-    /// copies of "what's a valid webhook URL."
-    /// Uses async DNS resolution (BUG-07 fix) + cloud metadata hostname blocklist for the
-    /// additional, delivery-time-only private-IP check that requires I/O.
+    /// Kept synchronized via <see cref="WebhookUrlPolicy.AlwaysBlockedHosts"/>.
     /// </summary>
     private static async Task<bool> IsAllowedWebhookUrlAsync(string url)
     {
@@ -235,32 +284,12 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
 
         var host = uri.Host.ToLowerInvariant();
 
-        // Block cloud metadata endpoints by hostname
-        if (BlockedHosts.Contains(host))
-            return false;
-
         try
         {
             // BUG-07 fix: use async DNS resolution
             var addresses = await System.Net.Dns.GetHostAddressesAsync(host);
-            foreach (var ip in addresses)
-            {
-                var bytes = ip.GetAddressBytes();
-                if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && bytes.Length == 4)
-                {
-                    if (bytes[0] == 10) return false;
-                    if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) return false;
-                    if (bytes[0] == 192 && bytes[1] == 168) return false;
-                    if (bytes[0] == 127) return false;
-                    if (bytes[0] == 169 && bytes[1] == 254) return false;
-                    if (bytes[0] == 0) return false;
-                }
-                else if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
-                {
-                    if (System.Net.IPAddress.IsLoopback(ip)) return false;
-                    if (ip.IsIPv6LinkLocal) return false;
-                }
-            }
+            if (addresses.Length == 0 || addresses.Any(IsPrivateOrReservedIp))
+                return false;
         }
         catch
         {
@@ -272,25 +301,40 @@ public sealed class WebhookDeliveryEngine : IWebhookDeliveryEngine
 
     /// <summary>
     /// Checks if an IP address is private or reserved.
-    /// Used both by the pre-flight SSRF check and by the SocketsHttpHandler connect-time validation.
+    /// Delegates to <see cref="PrivateNetworkIpPolicy.IsPrivateOrReservedIp"/>.
     /// </summary>
-    public static bool IsPrivateOrReservedIp(System.Net.IPAddress ip)
+    public static bool IsPrivateOrReservedIp(System.Net.IPAddress ip) =>
+        PrivateNetworkIpPolicy.IsPrivateOrReservedIp(ip);
+
+    private static async Task<string> ReadResponseBodyPreviewAsync(
+        HttpContent content,
+        CancellationToken ct
+    )
     {
-        var bytes = ip.GetAddressBytes();
-        if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && bytes.Length == 4)
+        await using var stream = await content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(
+            stream,
+            Encoding.UTF8,
+            detectEncodingFromByteOrderMarks: true,
+            bufferSize: 1024,
+            leaveOpen: true
+        );
+
+        // Read one extra character to detect truncation without buffering an untrusted
+        // response body into memory. ResponseHeadersRead keeps HttpClient from pre-buffering it.
+        var preview = new char[MaxResponseBodyChars + 1];
+        var length = 0;
+        while (length < preview.Length)
         {
-            if (bytes[0] == 10) return true;   // 10.0.0.0/8
-            if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) return true; // 172.16.0.0/12
-            if (bytes[0] == 192 && bytes[1] == 168) return true; // 192.168.0.0/16
-            if (bytes[0] == 127) return true;  // 127.0.0.0/8
-            if (bytes[0] == 169 && bytes[1] == 254) return true; // 169.254.0.0/16 (link-local + metadata)
-            if (bytes[0] == 0) return true;    // 0.0.0.0/8
+            var read = await reader.ReadAsync(
+                preview.AsMemory(length, preview.Length - length),
+                ct
+            );
+            if (read == 0)
+                break;
+            length += read;
         }
-        else if (ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
-        {
-            if (System.Net.IPAddress.IsLoopback(ip)) return true;
-            if (ip.IsIPv6LinkLocal) return true;
-        }
-        return false;
+
+        return new string(preview, 0, Math.Min(length, MaxResponseBodyChars));
     }
 }

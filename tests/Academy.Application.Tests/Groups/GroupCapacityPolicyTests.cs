@@ -1,5 +1,5 @@
 using Academy.Domain.Policies;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Xunit;
 
 namespace Academy.Application.Tests.Groups;

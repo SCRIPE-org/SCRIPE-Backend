@@ -43,6 +43,7 @@ public class AuditArchivalJob(
     ILogger<AuditArchivalJob> logger
 ) : IAutoRegisteredJob
 {
+    /// <inheritdoc />
     public string JobId => "identity-audit-archival";
 
     /// <summary>03:00 daily — after the outbox cleanup (00:05) and the retention job (02:00), so a
@@ -55,12 +56,14 @@ public class AuditArchivalJob(
     private const int DefaultArchiveAfterDays = 90;
     private const int DefaultPurgeAfterDays = 730;
 
+    /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var archiveAfterDays = configuration.GetValue(
-            "Audit:ArchiveAfterDays", DefaultArchiveAfterDays);
-        var purgeAfterDays = configuration.GetValue(
-            "Audit:PurgeAfterDays", DefaultPurgeAfterDays);
+            "Audit:ArchiveAfterDays",
+            DefaultArchiveAfterDays
+        );
+        var purgeAfterDays = configuration.GetValue("Audit:PurgeAfterDays", DefaultPurgeAfterDays);
 
         // Refused rather than clamped. A purge window shorter than the archive window would delete
         // records the archive pass has not yet tagged, making the effective retention silently
@@ -70,16 +73,22 @@ public class AuditArchivalJob(
         {
             logger.LogError(
                 "[{JobId}] Refusing to run: Audit:PurgeAfterDays ({Purge}) must be greater than "
-                + "Audit:ArchiveAfterDays ({Archive}), or the purge would remove records the archive "
-                + "pass has not tagged yet.",
-                JobId, purgeAfterDays, archiveAfterDays);
+                    + "Audit:ArchiveAfterDays ({Archive}), or the purge would remove records the archive "
+                    + "pass has not tagged yet.",
+                JobId,
+                purgeAfterDays,
+                archiveAfterDays
+            );
             return;
         }
 
         var now = DateTime.UtcNow;
 
         var archived = await auditLogs.ArchiveOldRecordsAsync(
-            now.AddDays(-archiveAfterDays), ColdTier, ct);
+            now.AddDays(-archiveAfterDays),
+            ColdTier,
+            ct
+        );
 
         var purged = await auditLogs.PurgeExpiredArchivesAsync(now.AddDays(-purgeAfterDays), ct);
 
@@ -88,7 +97,13 @@ public class AuditArchivalJob(
         // uncalled for long enough that silence is not a safe default here.
         logger.LogInformation(
             "[{JobId}] Archived {Archived} audit records older than {ArchiveDays}d to tier {Tier}; "
-            + "purged {Purged} cold records older than {PurgeDays}d.",
-            JobId, archived, archiveAfterDays, ColdTier, purged, purgeAfterDays);
+                + "purged {Purged} cold records older than {PurgeDays}d.",
+            JobId,
+            archived,
+            archiveAfterDays,
+            ColdTier,
+            purged,
+            purgeAfterDays
+        );
     }
 }

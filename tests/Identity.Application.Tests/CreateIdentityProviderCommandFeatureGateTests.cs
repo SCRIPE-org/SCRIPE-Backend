@@ -1,9 +1,9 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using AstraFlow.Mediator;
 using Identity.Application.Commands.IdentityProvider;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -45,7 +45,11 @@ public sealed class CreateIdentityProviderCommandFeatureGateTests
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.IsSuperAdmin.Returns(false);
         _featureChecker
-            .IsEnabledAsync(TenantId, "Identity.IdentityProviders.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantId,
+                "Identity.IdentityProviders.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         var behavior = CreateBehavior();
@@ -65,7 +69,11 @@ public sealed class CreateIdentityProviderCommandFeatureGateTests
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.IsSuperAdmin.Returns(false);
         _featureChecker
-            .IsEnabledAsync(TenantId, "Identity.IdentityProviders.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantId,
+                "Identity.IdentityProviders.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         var behavior = CreateBehavior();

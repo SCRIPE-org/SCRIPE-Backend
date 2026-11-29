@@ -9,7 +9,8 @@ public interface IPaymobEventLogRepository : IRepository<Entities.PaymobEventLog
 {
     Task<Entities.PaymobEventLog?> GetByEventIdAsync(
         string paymobEventId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Atomically claims a failed, recovery-pending, or stale-processing event for one retry.
@@ -20,11 +21,10 @@ public interface IPaymobEventLogRepository : IRepository<Entities.PaymobEventLog
         DateTime staleProcessingCutoffUtc,
         string safeMetadataJson,
         DateTime claimedAtUtc,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<int> CountByStatusAsync(string status, CancellationToken ct = default);
 
-    Task<int> CountProcessingOlderThanAsync(
-        DateTime cutoffUtc,
-        CancellationToken ct = default);
+    Task<int> CountProcessingOlderThanAsync(DateTime cutoffUtc, CancellationToken ct = default);
 }

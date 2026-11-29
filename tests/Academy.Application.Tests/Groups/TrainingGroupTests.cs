@@ -8,7 +8,7 @@ using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using NSubstitute;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace Academy.Application.Tests.Groups;
 

@@ -41,7 +41,8 @@ public interface ILoginThemeRepository
         ThemeMarketplaceFilter filter,
         int page,
         int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get featured themes for the hero carousel.
@@ -79,7 +80,10 @@ public interface ILoginThemeRepository
     /// <summary>
     /// Get all theme IDs favorited by a specific admin (for batch enrichment).
     /// </summary>
-    Task<IReadOnlyList<Guid>> GetFavoriteThemeIdsAsync(Guid adminId, CancellationToken ct = default);
+    Task<IReadOnlyList<Guid>> GetFavoriteThemeIdsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get all favorite themes for an admin with full theme data (paginated).
@@ -88,7 +92,8 @@ public interface ILoginThemeRepository
         Guid adminId,
         int page,
         int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     // ─── Apply Log ─────────────────────────────────────────
 
@@ -121,73 +126,14 @@ public interface ILoginThemeRepository
     /// <summary>
     /// Get a specific purchase record for a tenant + theme combination.
     /// </summary>
-    Task<LoginThemePurchase?> GetPurchaseAsync(Guid tenantId, Guid themeId, CancellationToken ct = default);
+    Task<LoginThemePurchase?> GetPurchaseAsync(
+        Guid tenantId,
+        Guid themeId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Add a new purchase record.
     /// </summary>
     Task AddPurchaseAsync(LoginThemePurchase purchase, CancellationToken ct = default);
-}
-
-/// <summary>
-/// Filter object for marketplace theme queries.
-/// All filtering is performed server-side in the repository.
-/// </summary>
-public record ThemeMarketplaceFilter
-{
-    /// <summary>
-    /// Full-text search across Name, Description, and Tags.
-    /// </summary>
-    public string? Search { get; init; }
-
-    /// <summary>
-    /// Filter by category (e.g., "corporate", "creative", "minimal").
-    /// </summary>
-    public string? Category { get; init; }
-
-    /// <summary>
-    /// Filter by target industry (e.g., "healthcare", "finance").
-    /// </summary>
-    public string? TargetIndustry { get; init; }
-
-    /// <summary>
-    /// Filter by tags (theme must match at least one).
-    /// </summary>
-    public string[]? Tags { get; init; }
-
-    /// <summary>
-    /// Tenant's edition tier level (int). Used for EditionGated theme filtering.
-    /// Null = show all themes (no tier-based filtering, e.g. system admin).
-    /// </summary>
-    public int? TenantTierLevel { get; init; }
-
-    /// <summary>
-    /// Filter for free-only themes.
-    /// </summary>
-    public bool? IsFree { get; init; }
-
-    /// <summary>
-    /// Filter for themes with dark mode support.
-    /// </summary>
-    public bool? HasDarkMode { get; init; }
-
-    /// <summary>
-    /// Filter for WCAG-accessible themes.
-    /// </summary>
-    public bool? HasAccessibility { get; init; }
-
-    /// <summary>
-    /// Filter for featured themes only.
-    /// </summary>
-    public bool? IsFeatured { get; init; }
-
-    /// <summary>
-    /// Filter for themes compatible with a specific layout.
-    /// </summary>
-    public string? CompatibleLayout { get; init; }
-
-    /// <summary>
-    /// Sort order: "popular" (default), "newest", "name", "usage", "likes".
-    /// </summary>
-    public string SortBy { get; init; } = "popular";
 }

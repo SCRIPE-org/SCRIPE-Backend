@@ -1,10 +1,9 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 
 namespace Core.Application.Features.Notification.Queries;
-
 
 /// <summary>
 /// Get unread count for the bell badge.

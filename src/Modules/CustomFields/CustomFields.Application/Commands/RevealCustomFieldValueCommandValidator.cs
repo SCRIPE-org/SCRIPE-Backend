@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for RevealCustomFieldValueCommand.
 /// </summary>
-public sealed class RevealCustomFieldValueCommandValidator : AbstractValidator<RevealCustomFieldValueCommand>
+public sealed class RevealCustomFieldValueCommandValidator
+    : AbstractValidator<RevealCustomFieldValueCommand>
 {
     public RevealCustomFieldValueCommandValidator()
     {

@@ -1,9 +1,9 @@
+using System.Net;
 using Core.Application.Abstractions.Plugins;
 using Core.Infrastructure.Services;
 using Microsoft.Extensions.Logging;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Interfaces;
-using System.Net;
 
 namespace Plugins.Infrastructure.PluginHost;
 
@@ -19,7 +19,10 @@ public sealed class Tier2PluginGateway(
     ILogger<Tier2PluginGateway> logger
 ) : IPluginGateway
 {
-    public async Task<PluginApiResponse> ForwardAsync(PluginApiRequest request, CancellationToken ct)
+    public async Task<PluginApiResponse> ForwardAsync(
+        PluginApiRequest request,
+        CancellationToken ct
+    )
     {
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
 
@@ -40,19 +43,29 @@ public sealed class Tier2PluginGateway(
         // G11: Enforce per-tenant rate limit via Redis-backed PluginSandbox
         var allowed = await sandbox.IsAllowedAsync(request.InstallationId, request.TenantId, ct);
         if (!allowed)
-            return new PluginApiResponse(429, null, false, "Plugin API rate limit exceeded. Please try again later.");
+            return new PluginApiResponse(
+                429,
+                null,
+                false,
+                "Plugin API rate limit exceeded. Please try again later."
+            );
 
         var plugin = installation.PluginDefinition;
         if (string.IsNullOrEmpty(plugin.BaseUrl))
             return new PluginApiResponse(400, null, false, "Plugin has no BaseUrl configured");
 
-        var (targetUri, validationError) = await BuildValidatedTargetUriAsync(plugin.BaseUrl, request.Path, ct);
+        var (targetUri, validationError) = await BuildValidatedTargetUriAsync(
+            plugin.BaseUrl,
+            request.Path,
+            ct
+        );
         if (targetUri is null)
         {
             logger.LogWarning(
                 "Plugin gateway blocked unsafe target for installation {InstallationId}: {Reason}",
                 request.InstallationId,
-                validationError);
+                validationError
+            );
 
             await LogExecutionAsync(
                 request.InstallationId,
@@ -63,7 +76,8 @@ public sealed class Tier2PluginGateway(
                 0,
                 false,
                 validationError,
-                ct);
+                ct
+            );
 
             return new PluginApiResponse(400, null, false, validationError);
         }
@@ -73,9 +87,7 @@ public sealed class Tier2PluginGateway(
         try
         {
             var client = httpClientFactory.CreateClient("PluginGateway");
-            var httpRequest = new HttpRequestMessage(
-                new HttpMethod(request.HttpMethod),
-                targetUri);
+            var httpRequest = new HttpRequestMessage(new HttpMethod(request.HttpMethod), targetUri);
 
             if (request.Headers is not null)
                 foreach (var (key, value) in request.Headers)
@@ -83,24 +95,56 @@ public sealed class Tier2PluginGateway(
                         httpRequest.Headers.TryAddWithoutValidation(key, value);
 
             if (request.BodyJson is not null)
-                httpRequest.Content = new StringContent(request.BodyJson, System.Text.Encoding.UTF8, "application/json");
+                httpRequest.Content = new StringContent(
+                    request.BodyJson,
+                    System.Text.Encoding.UTF8,
+                    "application/json"
+                );
 
             var response = await client.SendAsync(httpRequest, ct);
             var body = await response.Content.ReadAsStringAsync(ct);
             var durationMs = (int)(DateTime.UtcNow - startTime).TotalMilliseconds;
 
-            await LogExecutionAsync(request.InstallationId, request.TenantId,
-                request.Path, request.HttpMethod, (int)response.StatusCode, durationMs, response.IsSuccessStatusCode, null, ct);
+            await LogExecutionAsync(
+                request.InstallationId,
+                request.TenantId,
+                request.Path,
+                request.HttpMethod,
+                (int)response.StatusCode,
+                durationMs,
+                response.IsSuccessStatusCode,
+                null,
+                ct
+            );
 
-            return new PluginApiResponse((int)response.StatusCode, body, response.IsSuccessStatusCode, null);
+            return new PluginApiResponse(
+                (int)response.StatusCode,
+                body,
+                response.IsSuccessStatusCode,
+                null
+            );
         }
         catch (Exception ex)
         {
             var durationMs = (int)(DateTime.UtcNow - startTime).TotalMilliseconds;
-            logger.LogWarning("Plugin gateway request failed for {InstallationId} → {Path}: {Reason}", request.InstallationId, request.Path, ex.Message);
+            logger.LogWarning(
+                "Plugin gateway request failed for {InstallationId} → {Path}: {Reason}",
+                request.InstallationId,
+                request.Path,
+                ex.Message
+            );
 
-            await LogExecutionAsync(request.InstallationId, request.TenantId,
-                request.Path, request.HttpMethod, 0, durationMs, false, ex.Message, ct);
+            await LogExecutionAsync(
+                request.InstallationId,
+                request.TenantId,
+                request.Path,
+                request.HttpMethod,
+                0,
+                durationMs,
+                false,
+                ex.Message,
+                ct
+            );
 
             return new PluginApiResponse(502, null, false, "Plugin gateway error");
         }
@@ -109,7 +153,8 @@ public sealed class Tier2PluginGateway(
     private static async Task<(Uri? TargetUri, string? Error)> BuildValidatedTargetUriAsync(
         string baseUrl,
         string path,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!Uri.TryCreate(baseUrl.TrimEnd('/') + "/", UriKind.Absolute, out var baseUri))
             return (null, "Plugin BaseUrl is not a valid absolute URL");
@@ -151,18 +196,27 @@ public sealed class Tier2PluginGateway(
     }
 
     private static bool IsSensitiveForwardedHeader(string headerName) =>
-        headerName.Equals("Connection", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Keep-Alive", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Upgrade", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Host", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Authorization", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Cookie", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase) ||
-        headerName.Equals("X-CSRF-Token", StringComparison.OrdinalIgnoreCase);
+        headerName.Equals("Connection", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Keep-Alive", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Upgrade", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Host", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Authorization", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Cookie", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase)
+        || headerName.Equals("X-CSRF-Token", StringComparison.OrdinalIgnoreCase);
 
-    private async Task LogExecutionAsync(Guid installationId, Guid tenantId, string path, string method,
-        int statusCode, int durationMs, bool isSuccess, string? error, CancellationToken ct)
+    private async Task LogExecutionAsync(
+        Guid installationId,
+        Guid tenantId,
+        string path,
+        string method,
+        int statusCode,
+        int durationMs,
+        bool isSuccess,
+        string? error,
+        CancellationToken ct
+    )
     {
         var log = new PluginExecutionLog
         {

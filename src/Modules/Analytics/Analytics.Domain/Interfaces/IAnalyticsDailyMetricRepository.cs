@@ -1,5 +1,5 @@
-using Core.Domain.Abstractions;
 using Analytics.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace Analytics.Domain.Interfaces;
 
@@ -17,7 +17,8 @@ public interface IAnalyticsDailyMetricRepository : IRepository<AnalyticsDailyMet
     Task<AnalyticsDailyMetric?> GetBucketAsync(
         string eventName,
         DateTime bucketDateUtc,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get daily-metric buckets for the current tenant for an event name within an
@@ -27,5 +28,6 @@ public interface IAnalyticsDailyMetricRepository : IRepository<AnalyticsDailyMet
         string eventName,
         DateTime fromDateUtc,
         DateTime toDateUtc,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

@@ -1,12 +1,12 @@
-using Core.Application.Abstractions;
-using Core.Application.Behaviors;
-using Core.Application.Common;
-using Core.Application.Localization;
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.Retention;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
-using AwesomeAssertions;
+using Core.Application.Abstractions;
+using Core.Application.Behaviors;
+using Core.Application.Common;
+using Core.Application.Localization;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -31,14 +31,18 @@ namespace Compliance.Application.Tests;
 /// </summary>
 public sealed class UpdateRetentionPolicyFieldRestrictionTests
 {
-    private readonly IRetentionPolicyRepository _policyRepo = Substitute.For<IRetentionPolicyRepository>();
+    private readonly IRetentionPolicyRepository _policyRepo =
+        Substitute.For<IRetentionPolicyRepository>();
     private readonly IComplianceUnitOfWork _uow = Substitute.For<IComplianceUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateRetentionPolicyCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateRetentionPolicyCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateRetentionPolicyCommand,
+        Result
+    > _behavior;
     private readonly RetentionPolicy _policy;
 
     private static readonly Guid TenantId = Guid.NewGuid();

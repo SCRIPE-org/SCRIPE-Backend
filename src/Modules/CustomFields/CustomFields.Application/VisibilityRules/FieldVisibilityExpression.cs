@@ -6,10 +6,10 @@ namespace CustomFields.Application.VisibilityRules;
 
 /// <summary>
 /// Parsed expression representing a dynamic context visibility rule for custom fields.
-/// 
+///
 /// A visibility rule specifies when a target field is visible based on another field's value:
 /// { "version": 1, "visibleWhen": { "fieldKey": "status", "operator": "equals", "value": "active" } }
-/// 
+///
 /// Rules specify visibility conditions rather than hiding conditions so that multiple rules
 /// compose conjunctively (AND logic): all conditions must be satisfied for the field to remain visible.
 /// </summary>
@@ -30,7 +30,8 @@ public sealed record FieldVisibilityExpression(int Version, FieldVisibilityCondi
     public static bool TryParse(
         string? expressionJson,
         out FieldVisibilityExpression? expression,
-        out string? failureReason)
+        out string? failureReason
+    )
     {
         expression = null;
         failureReason = null;
@@ -45,7 +46,9 @@ public sealed record FieldVisibilityExpression(int Version, FieldVisibilityCondi
         try
         {
             payload = JsonSerializer.Deserialize<FieldVisibilityExpressionPayload>(
-                expressionJson, ParseOptions);
+                expressionJson,
+                ParseOptions
+            );
         }
         catch (JsonException ex)
         {
@@ -86,7 +89,9 @@ public sealed record FieldVisibilityExpression(int Version, FieldVisibilityCondi
         }
 
         var arity = OperatorArity(op);
-        var hasValue = condition.Value is { ValueKind: not JsonValueKind.Undefined and not JsonValueKind.Null };
+        var hasValue =
+            condition.Value is
+            { ValueKind: not JsonValueKind.Undefined and not JsonValueKind.Null };
 
         switch (arity)
         {
@@ -96,11 +101,13 @@ public sealed record FieldVisibilityExpression(int Version, FieldVisibilityCondi
             case ConditionArity.Single when !hasValue:
                 failureReason = $"operator '{condition.Operator}' requires a 'value'";
                 return false;
-            case ConditionArity.List when !hasValue || condition.Value!.Value.ValueKind != JsonValueKind.Array:
+            case ConditionArity.List
+                when !hasValue || condition.Value!.Value.ValueKind != JsonValueKind.Array:
                 failureReason = $"operator '{condition.Operator}' requires 'value' to be an array";
                 return false;
             case ConditionArity.List when condition.Value!.Value.GetArrayLength() == 0:
-                failureReason = $"operator '{condition.Operator}' requires a non-empty 'value' array";
+                failureReason =
+                    $"operator '{condition.Operator}' requires a non-empty 'value' array";
                 return false;
         }
 
@@ -109,7 +116,9 @@ public sealed record FieldVisibilityExpression(int Version, FieldVisibilityCondi
             new FieldVisibilityCondition(
                 condition.FieldKey!.Trim(),
                 op,
-                hasValue ? condition.Value!.Value.Clone() : null));
+                hasValue ? condition.Value!.Value.Clone() : null
+            )
+        );
         return true;
     }
 
@@ -125,21 +134,40 @@ public sealed record FieldVisibilityExpression(int Version, FieldVisibilityCondi
                     Operator = ToWireOperator(VisibleWhen.Operator),
                     Value = VisibleWhen.Value,
                 },
-            });
+            }
+        );
 
     private static bool TryParseOperator(string? wire, out FieldVisibilityOperator op)
     {
         switch (wire?.Trim().ToLowerInvariant())
         {
-            case "equals": op = FieldVisibilityOperator.Equals; return true;
-            case "notequals": op = FieldVisibilityOperator.NotEquals; return true;
-            case "isempty": op = FieldVisibilityOperator.IsEmpty; return true;
-            case "isnotempty": op = FieldVisibilityOperator.IsNotEmpty; return true;
-            case "in": op = FieldVisibilityOperator.In; return true;
-            case "notin": op = FieldVisibilityOperator.NotIn; return true;
-            case "greaterthan": op = FieldVisibilityOperator.GreaterThan; return true;
-            case "lessthan": op = FieldVisibilityOperator.LessThan; return true;
-            default: op = default; return false;
+            case "equals":
+                op = FieldVisibilityOperator.Equals;
+                return true;
+            case "notequals":
+                op = FieldVisibilityOperator.NotEquals;
+                return true;
+            case "isempty":
+                op = FieldVisibilityOperator.IsEmpty;
+                return true;
+            case "isnotempty":
+                op = FieldVisibilityOperator.IsNotEmpty;
+                return true;
+            case "in":
+                op = FieldVisibilityOperator.In;
+                return true;
+            case "notin":
+                op = FieldVisibilityOperator.NotIn;
+                return true;
+            case "greaterthan":
+                op = FieldVisibilityOperator.GreaterThan;
+                return true;
+            case "lessthan":
+                op = FieldVisibilityOperator.LessThan;
+                return true;
+            default:
+                op = default;
+                return false;
         }
     }
 
@@ -155,14 +183,19 @@ public sealed record FieldVisibilityExpression(int Version, FieldVisibilityCondi
             FieldVisibilityOperator.NotIn => "notIn",
             FieldVisibilityOperator.GreaterThan => "greaterThan",
             FieldVisibilityOperator.LessThan => "lessThan",
-            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "unmapped visibility operator"),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(op),
+                op,
+                "unmapped visibility operator"
+            ),
         };
 
     /// <summary>Returns the comparand arity expected by the operator.</summary>
     public static ConditionArity OperatorArity(FieldVisibilityOperator op) =>
         op switch
         {
-            FieldVisibilityOperator.IsEmpty or FieldVisibilityOperator.IsNotEmpty => ConditionArity.None,
+            FieldVisibilityOperator.IsEmpty or FieldVisibilityOperator.IsNotEmpty =>
+                ConditionArity.None,
             FieldVisibilityOperator.In or FieldVisibilityOperator.NotIn => ConditionArity.List,
             _ => ConditionArity.Single,
         };

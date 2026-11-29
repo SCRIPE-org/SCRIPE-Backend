@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CatalogPricing.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
@@ -16,14 +16,20 @@ public class CustomerAgreementRateConfiguration : IEntityTypeConfiguration<Custo
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.OfferingId).IsRequired();
-        builder.HasOne<Offering>()
+        builder
+            .HasOne<Offering>()
             .WithMany()
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);
 
         // Cross-module id (PartyKernel PartyId) — indexed, never FK'd (AGENTS.md Â§6.1).
         builder.Property(e => e.PartyId).IsRequired();
-        builder.HasIndex(e => new { e.TenantId, e.PartyId, e.OfferingId });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.PartyId,
+            e.OfferingId,
+        });
 
         // Cross-module id (FacilityOperations.BookingAgreement) — indexed, never FK'd. Nullable.
         builder.Property(e => e.AgreementId).IsRequired(false);

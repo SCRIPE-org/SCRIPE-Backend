@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using CustomFields.Application.TypeChange;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
-using AwesomeAssertions;
 using Xunit;
 
 namespace CustomFields.Application.Tests.TypeChange;
@@ -16,14 +16,15 @@ public class ValueTypeConversionTests
     private static readonly CustomFieldValueType[] AllTypes =
         Enum.GetValues<CustomFieldValueType>();
 
-    private static EntityFieldValue Value() => new()
-    {
-        Id = Guid.NewGuid(),
-        EntityTypeKey = "party.person",
-        OwnerEntityId = Guid.NewGuid(),
-        FieldDefinitionId = Guid.NewGuid(),
-        FieldVersionId = Guid.NewGuid(),
-    };
+    private static EntityFieldValue Value() =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            EntityTypeKey = "party.person",
+            OwnerEntityId = Guid.NewGuid(),
+            FieldDefinitionId = Guid.NewGuid(),
+            FieldVersionId = Guid.NewGuid(),
+        };
 
     // ── The allowlist is closed ──────────────────────────────────────────────────────────────
 
@@ -58,8 +59,10 @@ public class ValueTypeConversionTests
             {
                 if (from == to)
                 {
-                    ValueTypeConversion.Classify(from, to)
-                        .Should().Be(ConversionKind.NoChange, $"{from} to itself");
+                    ValueTypeConversion
+                        .Classify(from, to)
+                        .Should()
+                        .Be(ConversionKind.NoChange, $"{from} to itself");
                     continue;
                 }
 
@@ -102,11 +105,12 @@ public class ValueTypeConversionTests
     [InlineData(CustomFieldValueType.Boolean, CustomFieldValueType.Currency)]
     [InlineData(CustomFieldValueType.Email, CustomFieldValueType.Date)]
     public void A_nonsense_conversion_is_refused_outright(
-        CustomFieldValueType from, CustomFieldValueType to)
+        CustomFieldValueType from,
+        CustomFieldValueType to
+    )
     {
         ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Impossible);
-        ValueTypeConversion.RequiresConfirmation(from, to).Should().BeFalse(
-            "an impossible conversion must never be offered behind a force flag");
+        ValueTypeConversion.RequiresConfirmation(from, to).Should().BeFalse();
     }
 
     [Fact]
@@ -114,8 +118,10 @@ public class ValueTypeConversionTests
     {
         var value = Value();
 
-        ValueTypeConversion.Convert(value, CustomFieldValueType.Text, CustomFieldValueType.Text, [])
-            .Converted.Should().BeFalse();
+        ValueTypeConversion
+            .Convert(value, CustomFieldValueType.Text, CustomFieldValueType.Text, [])
+            .Converted.Should()
+            .BeFalse();
     }
 
     // ── Confirmation is required exactly for lossy ────────────────────────────────────────────
@@ -128,11 +134,13 @@ public class ValueTypeConversionTests
         var v = Value();
         v.ValueText = "hello";
 
-        ValueTypeConversion.Convert(v, CustomFieldValueType.Text, CustomFieldValueType.LongText, [])
-            .Converted.Should().BeTrue();
+        ValueTypeConversion
+            .Convert(v, CustomFieldValueType.Text, CustomFieldValueType.LongText, [])
+            .Converted.Should()
+            .BeTrue();
 
         v.ValueLongText.Should().Be("hello");
-        v.ValueText.Should().BeNull("leaving both populated would break the one-column-per-value rule");
+        v.ValueText.Should().BeNull();
     }
 
     [Fact]
@@ -141,8 +149,10 @@ public class ValueTypeConversionTests
         var v = Value();
         v.ValueLongText = new string('x', ValueTypeConversion.TextMaxLength);
 
-        ValueTypeConversion.Convert(v, CustomFieldValueType.LongText, CustomFieldValueType.Text, [])
-            .Converted.Should().BeTrue();
+        ValueTypeConversion
+            .Convert(v, CustomFieldValueType.LongText, CustomFieldValueType.Text, [])
+            .Converted.Should()
+            .BeTrue();
 
         v.ValueText.Should().HaveLength(ValueTypeConversion.TextMaxLength);
         v.ValueLongText.Should().BeNull();
@@ -158,7 +168,11 @@ public class ValueTypeConversionTests
         v.ValueLongText = original;
 
         var result = ValueTypeConversion.Convert(
-            v, CustomFieldValueType.LongText, CustomFieldValueType.Text, []);
+            v,
+            CustomFieldValueType.LongText,
+            CustomFieldValueType.Text,
+            []
+        );
 
         result.Converted.Should().BeFalse();
         result.Reason.Should().Contain(ValueTypeConversion.TextMaxLength.ToString());
@@ -176,7 +190,8 @@ public class ValueTypeConversionTests
 
         ValueTypeConversion.Convert(v, CustomFieldValueType.Number, CustomFieldValueType.Text, []);
 
-        v.ValueText.Should().Be("1234.56", "a comma separator would not parse back on another host");
+        v.ValueText.Should()
+            .Be("1234.56", "a comma separator would not parse back on another host");
         v.ValueNumber.Should().BeNull();
     }
 
@@ -189,8 +204,10 @@ public class ValueTypeConversionTests
         var v = Value();
         v.ValueText = text;
 
-        ValueTypeConversion.Convert(v, CustomFieldValueType.Text, CustomFieldValueType.Number, [])
-            .Converted.Should().BeTrue();
+        ValueTypeConversion
+            .Convert(v, CustomFieldValueType.Text, CustomFieldValueType.Number, [])
+            .Converted.Should()
+            .BeTrue();
 
         v.ValueNumber.Should().Be((decimal)expected);
         v.ValueText.Should().BeNull();
@@ -212,7 +229,11 @@ public class ValueTypeConversionTests
         v.ValueText = text;
 
         var result = ValueTypeConversion.Convert(
-            v, CustomFieldValueType.Text, CustomFieldValueType.Number, []);
+            v,
+            CustomFieldValueType.Text,
+            CustomFieldValueType.Number,
+            []
+        );
 
         result.Converted.Should().BeFalse();
         v.ValueText.Should().Be(text);
@@ -230,8 +251,10 @@ public class ValueTypeConversionTests
         var v = Value();
         v.ValueText = text;
 
-        ValueTypeConversion.Convert(v, CustomFieldValueType.Text, CustomFieldValueType.Number, [])
-            .Converted.Should().BeTrue();
+        ValueTypeConversion
+            .Convert(v, CustomFieldValueType.Text, CustomFieldValueType.Number, [])
+            .Converted.Should()
+            .BeTrue();
 
         v.ValueNumber.Should().BeNull();
     }
@@ -244,7 +267,9 @@ public class ValueTypeConversionTests
     [InlineData(CustomFieldValueType.LongText, CustomFieldValueType.Text)]
     [InlineData(CustomFieldValueType.Text, CustomFieldValueType.Number)]
     public void A_lossy_conversion_requires_confirmation(
-        CustomFieldValueType from, CustomFieldValueType to)
+        CustomFieldValueType from,
+        CustomFieldValueType to
+    )
     {
         ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Lossy);
         ValueTypeConversion.RequiresConfirmation(from, to).Should().BeTrue();
@@ -255,7 +280,9 @@ public class ValueTypeConversionTests
     [InlineData(CustomFieldValueType.Percent, CustomFieldValueType.Number)]
     [InlineData(CustomFieldValueType.Rating, CustomFieldValueType.Number)]
     public void A_lossless_conversion_needs_no_confirmation(
-        CustomFieldValueType from, CustomFieldValueType to)
+        CustomFieldValueType from,
+        CustomFieldValueType to
+    )
     {
         ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Lossless);
         ValueTypeConversion.RequiresConfirmation(from, to).Should().BeFalse();
@@ -267,8 +294,10 @@ public class ValueTypeConversionTests
         var v = Value();
         v.ValueNumber = 55m;
 
-        ValueTypeConversion.Convert(v, CustomFieldValueType.Percent, CustomFieldValueType.Number, [])
-            .Converted.Should().BeTrue();
+        ValueTypeConversion
+            .Convert(v, CustomFieldValueType.Percent, CustomFieldValueType.Number, [])
+            .Converted.Should()
+            .BeTrue();
 
         v.ValueNumber.Should().Be(55m);
     }
@@ -277,18 +306,19 @@ public class ValueTypeConversionTests
     // Each of these was on the first cut's allowlist and each was withdrawn for a specific defect
     // rather than out of caution. Named individually so re-admitting one has to delete a line here,
     // instead of slipping back in unnoticed.
-    [InlineData(CustomFieldValueType.Number, CustomFieldValueType.Percent)]     // no 0..100 check, and classified Lossless so nothing warned
-    [InlineData(CustomFieldValueType.Text, CustomFieldValueType.Percent)]       // no 0..100 check
-    [InlineData(CustomFieldValueType.Number, CustomFieldValueType.Rating)]      // checked wholeness, never the 1..5 bound
+    [InlineData(CustomFieldValueType.Number, CustomFieldValueType.Percent)] // no 0..100 check, and classified Lossless so nothing warned
+    [InlineData(CustomFieldValueType.Text, CustomFieldValueType.Percent)] // no 0..100 check
+    [InlineData(CustomFieldValueType.Number, CustomFieldValueType.Rating)] // checked wholeness, never the 1..5 bound
     [InlineData(CustomFieldValueType.Select, CustomFieldValueType.MultiSelect)] // cannot create the child rows
     [InlineData(CustomFieldValueType.MultiSelect, CustomFieldValueType.Select)] // cannot delete them, and rollback cannot restore them
-    [InlineData(CustomFieldValueType.Date, CustomFieldValueType.DateTime)]      // reads ValueDateOnly; a legacy row holds ValueDate
-    [InlineData(CustomFieldValueType.DateTime, CustomFieldValueType.Date)]      // same, in reverse
+    [InlineData(CustomFieldValueType.Date, CustomFieldValueType.DateTime)] // reads ValueDateOnly; a legacy row holds ValueDate
+    [InlineData(CustomFieldValueType.DateTime, CustomFieldValueType.Date)] // same, in reverse
     public void A_withdrawn_conversion_stays_refused(
-        CustomFieldValueType from, CustomFieldValueType to)
+        CustomFieldValueType from,
+        CustomFieldValueType to
+    )
     {
         ValueTypeConversion.Classify(from, to).Should().Be(ConversionKind.Impossible);
         ValueTypeConversion.Convert(Value(), from, to, []).Converted.Should().BeFalse();
     }
-
 }

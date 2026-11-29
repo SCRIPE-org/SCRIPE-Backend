@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Application.Services;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using OrganizationCore.Application.Services;
@@ -40,21 +40,30 @@ public class OrganizationBranchLookupProviderTests
     private static readonly Guid CallerTenant = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ForeignTenant = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
-    private static readonly EntityLookupScope TenantScope =
-        EntityLookupScope.ForTenants([CallerTenant]);
+    private static readonly EntityLookupScope TenantScope = EntityLookupScope.ForTenants([
+        CallerTenant,
+    ]);
 
     private readonly IBranchRepository _branches = Substitute.For<IBranchRepository>();
-    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly IRestrictedFieldsResolver _restrictedFields =
+        Substitute.For<IRestrictedFieldsResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IDataScopeService _dataScope = Substitute.For<IDataScopeService>();
     private readonly IEntityTypeRegistry _entityTypes = new EntityTypeRegistry();
 
     public OrganizationBranchLookupProviderTests()
     {
-        _restrictedFields.GetRestrictedFieldsAsync(BranchResource, Arg.Any<CancellationToken>())
+        _restrictedFields
+            .GetRestrictedFieldsAsync(BranchResource, Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
-        _entityTypes.Register(BranchKey, "OrganizationCore", "Branch", "الفرع", BranchResource,
-            hasFrontendScreen: false);
+        _entityTypes.Register(
+            BranchKey,
+            "OrganizationCore",
+            "Branch",
+            "الفرع",
+            BranchResource,
+            hasFrontendScreen: false
+        );
 
         // The strict case by default -- an unstubbed IDataScopeService would make every test here the
         // platform-principal case and assert nothing about tenancy.
@@ -64,33 +73,46 @@ public class OrganizationBranchLookupProviderTests
     private OrganizationBranchLookupProvider Provider() => new(_branches, _restrictedFields);
 
     private void Restrict(params string[] fields) =>
-        _restrictedFields.GetRestrictedFieldsAsync(BranchResource, Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
+        _restrictedFields
+            .GetRestrictedFieldsAsync(BranchResource, Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase))
+            );
 
-    private EntityLookupRegistry Registry() => new(
-        [Provider()], _entityTypes, _currentUser, _dataScope,
-        NullLogger<EntityLookupRegistry>.Instance);
+    private EntityLookupRegistry Registry() =>
+        new(
+            [Provider()],
+            _entityTypes,
+            _currentUser,
+            _dataScope,
+            NullLogger<EntityLookupRegistry>.Instance
+        );
 
     private void ScopedTo(string scope, params Guid[] tenantIds)
     {
-        _dataScope.GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(scope);
-        _dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)tenantIds);
     }
 
     private void ScopedToPlatform()
     {
-        _dataScope.GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetEffectiveScopeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(DataScope.AllTenants);
-        _dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
     }
 
     private static Branch MakeBranch(
         string name = "Maadi Branch",
         string? timeZone = "Africa/Cairo",
-        Guid? tenantId = null) =>
+        Guid? tenantId = null
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -113,9 +135,15 @@ public class OrganizationBranchLookupProviderTests
     private void Paged(int totalCount, params Branch[] items) => Paged(totalCount, false, items);
 
     private void Paged(int totalCount, bool mayHaveMoreResults, params Branch[] items) =>
-        _branches.GetFuzzyLookupPagedAsync(
-                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(),
-                Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _branches
+            .GetFuzzyLookupPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Branch>)items, totalCount, mayHaveMoreResults));
 
     // ── The provider's own contract ───────────────────────────────────────────────────────────
@@ -133,11 +161,19 @@ public class OrganizationBranchLookupProviderTests
         // Scope is carried to the owner repository before bounded candidate retrieval and ranking.
         Paged(MakeBranch());
 
-        await Provider().SearchAsync(new EntityLookupRequest(BranchKey, "maa", 2, 15), TenantScope, default);
+        await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, "maa", 2, 15), TenantScope, default);
 
-        await _branches.Received(1).GetFuzzyLookupPagedAsync(
-            2, 15, "maa", Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { CallerTenant })),
-            false, Arg.Any<CancellationToken>());
+        await _branches
+            .Received(1)
+            .GetFuzzyLookupPagedAsync(
+                2,
+                15,
+                "maa",
+                Arg.Is<IReadOnlyList<Guid>?>(ids => ids!.SequenceEqual(new[] { CallerTenant })),
+                false,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -145,8 +181,8 @@ public class OrganizationBranchLookupProviderTests
     {
         Paged(MakeBranch());
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.TenantId.Should().Be(CallerTenant);
     }
@@ -159,8 +195,8 @@ public class OrganizationBranchLookupProviderTests
         // genuinely admits this row to every tenant -- the shape is real, not hypothetical.
         Paged(PlatformBranch());
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.TenantId.Should().BeNull();
     }
@@ -170,8 +206,8 @@ public class OrganizationBranchLookupProviderTests
     {
         Paged(412, MakeBranch());
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
 
         page.TotalCount.Should().Be(412);
     }
@@ -181,8 +217,8 @@ public class OrganizationBranchLookupProviderTests
     {
         Paged(500, true, MakeBranch());
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, "main", 25, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, "main", 25, 20), TenantScope, default);
 
         page.TotalCount.Should().Be(500);
         page.MayHaveMoreResults.Should().BeTrue();
@@ -193,13 +229,24 @@ public class OrganizationBranchLookupProviderTests
     {
         // organization.team specifically: the sibling provider registered immediately before this one,
         // and therefore the key a copy-paste would most plausibly leave behind.
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest("organization.team", null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(
+                new EntityLookupRequest("organization.team", null, 1, 20),
+                TenantScope,
+                default
+            );
 
         page.Items.Should().BeEmpty();
-        await _branches.DidNotReceive().GetFuzzyLookupPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
-            Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _branches
+            .DidNotReceive()
+            .GetFuzzyLookupPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -214,8 +261,12 @@ public class OrganizationBranchLookupProviderTests
     {
         Paged(MakeBranch());
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest("ORGANIZATION.BRANCH", null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(
+                new EntityLookupRequest("ORGANIZATION.BRANCH", null, 1, 20),
+                TenantScope,
+                default
+            );
 
         page.Items.Should().ContainSingle();
     }
@@ -231,8 +282,8 @@ public class OrganizationBranchLookupProviderTests
         // what tells two branches called "Main" apart.
         Paged(MakeBranch("Main", "Africa/Cairo"));
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
 
         var item = page.Items.Should().ContainSingle().Subject.Item;
         item.DisplayName.Should().Be("Main");
@@ -242,19 +293,32 @@ public class OrganizationBranchLookupProviderTests
     [Theory]
     [InlineData(nameof(Branch.Name))]
     [InlineData(nameof(Branch.IsActive))]
-    public async Task Search_fails_closed_before_matching_or_counting_restricted_lookup_fields(string field)
+    public async Task Search_fails_closed_before_matching_or_counting_restricted_lookup_fields(
+        string field
+    )
     {
         Restrict(field);
         Paged(MakeBranch("Restricted Branch"));
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, "restricted", 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(
+                new EntityLookupRequest(BranchKey, "restricted", 1, 20),
+                TenantScope,
+                default
+            );
 
         page.Items.Should().BeEmpty();
         page.TotalCount.Should().Be(0);
-        await _branches.DidNotReceive().GetFuzzyLookupPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
-            Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _branches
+            .DidNotReceive()
+            .GetFuzzyLookupPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -262,13 +326,24 @@ public class OrganizationBranchLookupProviderTests
     {
         Restrict(nameof(Branch.Name));
         var branch = MakeBranch();
-        _branches.GetLookupByIdAsync(branch.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(branch);
+        _branches
+            .GetLookupByIdAsync(
+                branch.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(branch);
 
         var row = await Provider().ResolveAsync(BranchKey, branch.Id, TenantScope, default);
 
         row.Should().BeNull();
-        await _branches.DidNotReceive().GetLookupByIdAsync(
-            Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+        await _branches
+            .DidNotReceive()
+            .GetLookupByIdAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -277,10 +352,16 @@ public class OrganizationBranchLookupProviderTests
         Restrict(nameof(Branch.TimeZone));
         var branch = MakeBranch("Main", "Africa/Cairo");
         Paged(branch);
-        _branches.GetLookupByIdAsync(branch.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(branch);
+        _branches
+            .GetLookupByIdAsync(
+                branch.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(branch);
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
         var resolved = await Provider().ResolveAsync(BranchKey, branch.Id, TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.Item.Secondary.Should().BeNull();
@@ -293,8 +374,8 @@ public class OrganizationBranchLookupProviderTests
     {
         Paged(MakeBranch("Main", "   "));
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.Item.Secondary.Should().BeNull();
     }
@@ -310,8 +391,8 @@ public class OrganizationBranchLookupProviderTests
         branch.ModifiedBy = Guid.NewGuid();
         Paged(branch);
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
 
         var item = page.Items.Should().ContainSingle().Subject.Item;
         var rendered = $"{item.DisplayName}|{item.Secondary}";
@@ -329,8 +410,8 @@ public class OrganizationBranchLookupProviderTests
         var branch = MakeBranch("   ", "Africa/Cairo");
         Paged(branch);
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
 
         var item = page.Items.Should().ContainSingle().Subject.Item;
         item.DisplayName.Should().Be(branch.Id.ToString());
@@ -344,8 +425,8 @@ public class OrganizationBranchLookupProviderTests
         branch.IsActive = false;
         Paged(branch);
 
-        var page = await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
+        var page = await Provider()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default);
 
         page.Items.Should().ContainSingle().Which.Item.IsActive.Should().BeFalse();
     }
@@ -356,15 +437,28 @@ public class OrganizationBranchLookupProviderTests
     public async Task Resolve_reads_through_the_same_repository_and_projects_the_same_shape()
     {
         var branch = MakeBranch("Maadi Branch", "Africa/Cairo");
-        _branches.GetLookupByIdAsync(branch.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(branch);
+        _branches
+            .GetLookupByIdAsync(
+                branch.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(branch);
         Paged(branch);
 
-        var pagedItem = (await Provider().SearchAsync(
-            new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default)).Items[0].Item;
-        var resolvedItem = (await Provider().ResolveAsync(BranchKey, branch.Id, TenantScope, default))!.Item;
+        var pagedItem = (
+            await Provider()
+                .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), TenantScope, default)
+        )
+            .Items[0]
+            .Item;
+        var resolvedItem = (
+            await Provider().ResolveAsync(BranchKey, branch.Id, TenantScope, default)
+        )!.Item;
 
-        await _branches.Received(1).GetLookupByIdAsync(
-            branch.Id, TenantScope.TenantIds, Arg.Any<CancellationToken>());
+        await _branches
+            .Received(1)
+            .GetLookupByIdAsync(branch.Id, TenantScope.TenantIds, Arg.Any<CancellationToken>());
         resolvedItem.Should().BeEquivalentTo(pagedItem);
     }
 
@@ -372,7 +466,13 @@ public class OrganizationBranchLookupProviderTests
     public async Task Resolve_reports_the_tenant_that_owns_the_row_too()
     {
         var branch = PlatformBranch();
-        _branches.GetLookupByIdAsync(branch.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(branch);
+        _branches
+            .GetLookupByIdAsync(
+                branch.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(branch);
 
         var row = await Provider().ResolveAsync(BranchKey, branch.Id, TenantScope, default);
 
@@ -382,7 +482,13 @@ public class OrganizationBranchLookupProviderTests
     [Fact]
     public async Task Resolve_returns_null_when_the_repository_does_not_return_the_row()
     {
-        _branches.GetLookupByIdAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns((Branch?)null);
+        _branches
+            .GetLookupByIdAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((Branch?)null);
 
         var row = await Provider().ResolveAsync(BranchKey, Guid.NewGuid(), TenantScope, default);
 
@@ -392,11 +498,17 @@ public class OrganizationBranchLookupProviderTests
     [Fact]
     public async Task Resolve_declines_a_key_it_does_not_handle_without_querying()
     {
-        var row = await Provider().ResolveAsync("organization.team", Guid.NewGuid(), TenantScope, default);
+        var row = await Provider()
+            .ResolveAsync("organization.team", Guid.NewGuid(), TenantScope, default);
 
         row.Should().BeNull();
-        await _branches.DidNotReceive().GetLookupByIdAsync(
-            Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>());
+        await _branches
+            .DidNotReceive()
+            .GetLookupByIdAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>
@@ -409,9 +521,16 @@ public class OrganizationBranchLookupProviderTests
     public async Task Resolve_matches_its_key_without_regard_to_case()
     {
         var branch = MakeBranch();
-        _branches.GetLookupByIdAsync(branch.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(branch);
+        _branches
+            .GetLookupByIdAsync(
+                branch.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(branch);
 
-        var row = await Provider().ResolveAsync("ORGANIZATION.BRANCH", branch.Id, TenantScope, default);
+        var row = await Provider()
+            .ResolveAsync("ORGANIZATION.BRANCH", branch.Id, TenantScope, default);
 
         row.Should().NotBeNull();
         row!.Item.DisplayName.Should().Be("Maadi Branch");
@@ -429,7 +548,8 @@ public class OrganizationBranchLookupProviderTests
         var mine = MakeBranch("Mine");
         Paged(mine);
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(mine.Id);
@@ -443,7 +563,8 @@ public class OrganizationBranchLookupProviderTests
         var platform = PlatformBranch();
         Paged(platform);
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(platform.Id);
@@ -456,7 +577,8 @@ public class OrganizationBranchLookupProviderTests
         var mine = MakeBranch("Mine");
         Paged(mine);
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Items.Should().ContainSingle().Which.Id.Should().Be(mine.Id);
@@ -468,13 +590,21 @@ public class OrganizationBranchLookupProviderTests
         _currentUser.HasPermission(Arg.Any<string>()).Returns(false);
         Paged(MakeBranch());
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _branches.DidNotReceive().GetFuzzyLookupPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<IReadOnlyList<Guid>?>(),
-            Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await _branches
+            .DidNotReceive()
+            .GetFuzzyLookupPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -483,7 +613,8 @@ public class OrganizationBranchLookupProviderTests
         _currentUser.HasPermission(BranchPermission).Returns(true);
         ScopedTo(DataScope.Own);
 
-        var result = await Registry().SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
+        var result = await Registry()
+            .SearchAsync(new EntityLookupRequest(BranchKey, null, 1, 20), default);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -494,7 +625,13 @@ public class OrganizationBranchLookupProviderTests
     {
         _currentUser.HasPermission(BranchPermission).Returns(true);
         var platform = PlatformBranch();
-        _branches.GetLookupByIdAsync(platform.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(platform);
+        _branches
+            .GetLookupByIdAsync(
+                platform.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(platform);
 
         var result = await Registry().ResolveAsync(BranchKey, platform.Id, default);
 
@@ -507,8 +644,19 @@ public class OrganizationBranchLookupProviderTests
     {
         _currentUser.HasPermission(BranchPermission).Returns(true);
         var theirs = MakeBranch("Theirs", "Asia/Riyadh", ForeignTenant);
-        _branches.GetLookupByIdAsync(theirs.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(theirs);
-        _branches.GetLookupByIdAsync(Arg.Is<Guid>(id => id != theirs.Id), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+        _branches
+            .GetLookupByIdAsync(
+                theirs.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(theirs);
+        _branches
+            .GetLookupByIdAsync(
+                Arg.Is<Guid>(id => id != theirs.Id),
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((Branch?)null);
 
         var foreign = await Registry().ResolveAsync(BranchKey, theirs.Id, default);
@@ -525,7 +673,13 @@ public class OrganizationBranchLookupProviderTests
     {
         _currentUser.HasPermission(BranchPermission).Returns(true);
         var mine = MakeBranch("Maadi Branch", "Africa/Cairo");
-        _branches.GetLookupByIdAsync(mine.Id, Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>()).Returns(mine);
+        _branches
+            .GetLookupByIdAsync(
+                mine.Id,
+                Arg.Any<IReadOnlyList<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(mine);
 
         var result = await Registry().ResolveAsync(BranchKey, mine.Id, default);
 

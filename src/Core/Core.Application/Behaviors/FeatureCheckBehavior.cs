@@ -1,7 +1,7 @@
-﻿using Core.Application.Abstractions;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 
 namespace Core.Application.Behaviors;
 
@@ -55,8 +55,8 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             return await next();
         }
 
-        // The one fully-protected system admin bypasses everything
-        if (_currentUser.IsSystemProtectedAdmin)
+        // Platform-host system-protected admin bypasses tenant feature gates only outside tenant scope
+        if (!_currentUser.TenantId.HasValue && _currentUser.IsSystemProtectedAdmin)
         {
             return await next();
         }
@@ -69,10 +69,25 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
             return await next();
         }
 
+        // Authenticated Platform Admins (no home tenant and not operating under standing membership)
+        // may run platform-level identity-provider management commands even while X-Tenant-Context
+        // points to a target tenant. PBAC (identity_providers.*) is still enforced at the controller.
+        if (
+            !_currentUser.ClaimTenantId.HasValue
+            && !_currentUser.IsMembershipContext
+            && _currentUser.IsAuthenticated
+            && _currentUser.IsAdmin
+            && IsPlatformLevelFeature(featureRequest.RequiredFeatureName)
+        )
+        {
+            return await next();
+        }
+
         if (!_currentUser.TenantId.HasValue)
         {
             return CreateFailureResult(
-                Error.Forbidden("Tenant context is required for feature-gated requests."));
+                Error.Forbidden("Tenant context is required for feature-gated requests.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -113,6 +128,18 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
         return await next();
     }
 
+    /// <summary>
+    /// Feature gates that describe platform-level (tenant-independent) capabilities which a Platform Admin
+    /// may exercise without a tenant context.
+    /// </summary>
+    private static readonly string[] PlatformLevelFeaturePrefixes = ["Identity.IdentityProviders"];
+
+    private static bool IsPlatformLevelFeature(string? featureName) =>
+        !string.IsNullOrEmpty(featureName)
+        && PlatformLevelFeaturePrefixes.Any(prefix =>
+            featureName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        );
+
     private static TResponse CreateFailureResult(Error error)
     {
         if (typeof(TResponse) == typeof(Result))
@@ -121,10 +148,7 @@ public sealed class FeatureCheckBehavior<TRequest, TResponse>
         }
 
         var resultType = typeof(TResponse);
-        if (
-            resultType.IsGenericType
-            && resultType.GetGenericTypeDefinition() == typeof(Result<>)
-        )
+        if (resultType.IsGenericType && resultType.GetGenericTypeDefinition() == typeof(Result<>))
         {
             var valueType = resultType.GetGenericArguments()[0];
             var failureMethod = typeof(Result)

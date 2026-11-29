@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Identity.Application.Abstractions;
@@ -9,14 +10,23 @@ using Microsoft.Extensions.Options;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// External OAuth authentication service implementation.
+/// External OAuth / OIDC authentication service implementation for built-in social providers
+/// (Google, Facebook, Apple, Microsoft). All outbound requests use per-request
+/// <see cref="HttpRequestMessage"/> instances so the shared <see cref="HttpClient"/> is never mutated.
 /// </summary>
-public sealed class ExternalAuthService : IExternalAuthService
+public sealed partial class ExternalAuthService : IExternalAuthService
 {
+    private const string GoogleTokenInfoEndpoint = "https://oauth2.googleapis.com/tokeninfo";
+    private const string FacebookDebugTokenEndpoint = "https://graph.facebook.com/debug_token";
+    private const string FacebookMeEndpoint = "https://graph.facebook.com/me";
+
     private readonly HttpClient _httpClient;
     private readonly ExternalAuthSettings _settings;
     private readonly ILogger<ExternalAuthService> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ExternalAuthService"/>.
+    /// </summary>
     public ExternalAuthService(
         HttpClient httpClient,
         IOptions<ExternalAuthSettings> settings,
@@ -28,13 +38,19 @@ public sealed class ExternalAuthService : IExternalAuthService
         _logger = logger;
     }
 
+    /// <inheritdoc />
     public async Task<ExternalUserInfo?> ValidateTokenAsync(
         string provider,
         string token,
         CancellationToken cancellationToken = default
     )
     {
-        return provider.ToLowerInvariant() switch
+        if (string.IsNullOrWhiteSpace(provider) || string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        return provider.Trim().ToLowerInvariant() switch
         {
             "google" => await ValidateGoogleTokenAsync(token, cancellationToken),
             "facebook" => await ValidateFacebookTokenAsync(token, cancellationToken),
@@ -49,10 +65,18 @@ public sealed class ExternalAuthService : IExternalAuthService
         CancellationToken ct
     )
     {
+        var expectedClientId = _settings.Google?.ClientId;
+        if (string.IsNullOrWhiteSpace(expectedClientId))
+        {
+            _logger.LogWarning("Google OAuth ClientId is not configured; rejecting token");
+            return null;
+        }
+
         try
         {
-            var url = $"https://oauth2.googleapis.com/tokeninfo?id_token={token}";
-            var response = await _httpClient.GetAsync(url, ct);
+            var url = $"{GoogleTokenInfoEndpoint}?id_token={Uri.EscapeDataString(token)}";
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var response = await _httpClient.SendAsync(request, ct);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -61,24 +85,48 @@ public sealed class ExternalAuthService : IExternalAuthService
             }
 
             var json = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            if (json.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
 
-            // Verify audience matches our client ID
-            var aud = json.GetProperty("aud").GetString();
-            if (aud != _settings.Google?.ClientId)
+            var aud = TryGetJsonString(json, "aud");
+            if (!string.Equals(aud, expectedClientId, StringComparison.Ordinal))
             {
                 _logger.LogWarning("Google token audience mismatch");
                 return null;
             }
 
+            var iss = TryGetJsonString(json, "iss");
+            if (
+                iss is not null
+                && !string.Equals(iss, "https://accounts.google.com", StringComparison.Ordinal)
+                && !string.Equals(iss, "accounts.google.com", StringComparison.Ordinal)
+            )
+            {
+                _logger.LogWarning("Google token issuer mismatch");
+                return null;
+            }
+
+            var sub = TryGetJsonString(json, "sub");
+            if (string.IsNullOrWhiteSpace(sub))
+            {
+                _logger.LogWarning("Google token missing subject claim");
+                return null;
+            }
+
+            var email = TryGetJsonString(json, "email");
+            var emailVerified =
+                !string.IsNullOrWhiteSpace(email) && IsTrueJsonClaim(json, "email_verified");
+
             return new ExternalUserInfo(
-                ProviderId: json.GetProperty("sub").GetString() ?? "",
+                ProviderId: sub,
                 Provider: AuthProvider.Google,
-                Email: json.TryGetProperty("email", out var email) ? email.GetString() : null,
-                EmailVerified: json.TryGetProperty("email_verified", out var ev)
-                    && (ev.ValueKind == JsonValueKind.True || ev.GetString() == "true"),
-                FirstName: json.TryGetProperty("given_name", out var fn) ? fn.GetString() : null,
-                LastName: json.TryGetProperty("family_name", out var ln) ? ln.GetString() : null,
-                ImageUrl: json.TryGetProperty("picture", out var pic) ? pic.GetString() : null
+                Email: email,
+                EmailVerified: emailVerified,
+                FirstName: TryGetJsonString(json, "given_name"),
+                LastName: TryGetJsonString(json, "family_name"),
+                ImageUrl: TryGetJsonString(json, "picture")
             );
         }
         catch (Exception ex)
@@ -93,37 +141,120 @@ public sealed class ExternalAuthService : IExternalAuthService
         CancellationToken ct
     )
     {
+        var appId = _settings.Facebook?.AppId;
+        var appSecret = _settings.Facebook?.AppSecret;
+        if (string.IsNullOrWhiteSpace(appId) || string.IsNullOrWhiteSpace(appSecret))
+        {
+            _logger.LogWarning("Facebook AppId/AppSecret are not configured; rejecting token");
+            return null;
+        }
+
         try
         {
-            var url =
-                $"https://graph.facebook.com/me?fields=id,email,first_name,last_name,picture&access_token={token}";
-            var response = await _httpClient.GetAsync(url, ct);
+            // Step 1: Verify the token was minted for THIS Facebook application via debug_token.
+            var appAccessToken = $"{appId}|{appSecret}";
+            var debugUrl = $"{FacebookDebugTokenEndpoint}?input_token={Uri.EscapeDataString(token)}";
+            using var debugRequest = new HttpRequestMessage(HttpMethod.Get, debugUrl);
+            debugRequest.Headers.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                appAccessToken
+            );
+            using var debugResponse = await _httpClient.SendAsync(debugRequest, ct);
 
-            if (!response.IsSuccessStatusCode)
+            if (!debugResponse.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Facebook token validation failed");
+                _logger.LogWarning("Facebook debug_token verification failed");
                 return null;
             }
 
-            var json = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            var debugJson = await debugResponse.Content.ReadFromJsonAsync<JsonElement>(ct);
+            if (
+                debugJson.ValueKind != JsonValueKind.Object
+                || !debugJson.TryGetProperty("data", out var data)
+                || data.ValueKind != JsonValueKind.Object
+            )
+            {
+                _logger.LogWarning("Facebook debug_token response missing data payload");
+                return null;
+            }
+
+            var isValid =
+                data.TryGetProperty("is_valid", out var isValidEl)
+                && isValidEl.ValueKind == JsonValueKind.True;
+            var tokenAppId = TryGetJsonStringOrNumber(data, "app_id");
+            if (!isValid || !string.Equals(tokenAppId, appId, StringComparison.Ordinal))
+            {
+                _logger.LogWarning("Facebook token is invalid or belongs to another app");
+                return null;
+            }
+
+            if (
+                data.TryGetProperty("expires_at", out var expiresAtEl)
+                && expiresAtEl.ValueKind == JsonValueKind.Number
+                && expiresAtEl.TryGetInt64(out var expiresAt)
+                && expiresAt > 0
+                && expiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+            )
+            {
+                _logger.LogWarning("Facebook token has expired");
+                return null;
+            }
+
+            var debugUserId = TryGetJsonStringOrNumber(data, "user_id");
+
+            // Step 2: Fetch user profile from Facebook Graph /me using the verified token.
+            var meUrl = $"{FacebookMeEndpoint}?fields=id,email,first_name,last_name,picture";
+            using var meRequest = new HttpRequestMessage(HttpMethod.Get, meUrl);
+            meRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var meResponse = await _httpClient.SendAsync(meRequest, ct);
+
+            if (!meResponse.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Facebook /me lookup failed");
+                return null;
+            }
+
+            var json = await meResponse.Content.ReadFromJsonAsync<JsonElement>(ct);
+            if (json.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            var providerId = TryGetJsonStringOrNumber(json, "id");
+            if (string.IsNullOrWhiteSpace(providerId))
+            {
+                _logger.LogWarning("Facebook profile missing id claim");
+                return null;
+            }
+
+            if (
+                !string.IsNullOrWhiteSpace(debugUserId)
+                && !string.Equals(providerId, debugUserId, StringComparison.Ordinal)
+            )
+            {
+                _logger.LogWarning("Facebook /me id does not match debug_token user_id");
+                return null;
+            }
 
             string? imageUrl = null;
             if (
                 json.TryGetProperty("picture", out var picture)
-                && picture.TryGetProperty("data", out var data)
-                && data.TryGetProperty("url", out var url2)
+                && picture.ValueKind == JsonValueKind.Object
+                && picture.TryGetProperty("data", out var picData)
+                && picData.ValueKind == JsonValueKind.Object
             )
             {
-                imageUrl = url2.GetString();
+                imageUrl = TryGetJsonString(picData, "url");
             }
 
+            // Facebook Graph does not expose an email verification guarantee; never trust email for auto-linking.
             return new ExternalUserInfo(
-                ProviderId: json.GetProperty("id").GetString() ?? "",
+                ProviderId: providerId,
                 Provider: AuthProvider.Facebook,
-                Email: json.TryGetProperty("email", out var email) ? email.GetString() : null,
-                EmailVerified: true, // Facebook emails are verified
-                FirstName: json.TryGetProperty("first_name", out var fn) ? fn.GetString() : null,
-                LastName: json.TryGetProperty("last_name", out var ln) ? ln.GetString() : null,
+                Email: TryGetJsonString(json, "email"),
+                EmailVerified: false,
+                FirstName: TryGetJsonString(json, "first_name"),
+                LastName: TryGetJsonString(json, "last_name"),
                 ImageUrl: imageUrl
             );
         }
@@ -134,87 +265,31 @@ public sealed class ExternalAuthService : IExternalAuthService
         }
     }
 
-    private async Task<ExternalUserInfo?> ValidateAppleTokenAsync(
-        string token,
-        CancellationToken ct
-    )
+    private static string? TryGetJsonString(JsonElement root, string propertyName) =>
+        root.TryGetProperty(propertyName, out var el) && el.ValueKind == JsonValueKind.String
+            ? el.GetString()
+            : null;
+
+    private static string? TryGetJsonStringOrNumber(JsonElement root, string propertyName)
     {
-        // Apple uses JWT ID tokens - validate signature and claims
-        try
-        {
-            // For Apple, the token is a JWT that needs to be validated
-            // This is a simplified implementation - production should validate signature
-            var parts = token.Split('.');
-            if (parts.Length != 3)
-            {
-                return null;
-            }
-
-            var payload = parts[1];
-            var paddedPayload = payload.PadRight(
-                payload.Length + (4 - payload.Length % 4) % 4,
-                '='
-            );
-            var jsonBytes = Convert.FromBase64String(
-                paddedPayload.Replace('-', '+').Replace('_', '/')
-            );
-            var json = JsonSerializer.Deserialize<JsonElement>(jsonBytes);
-
-            return new ExternalUserInfo(
-                ProviderId: json.GetProperty("sub").GetString() ?? "",
-                Provider: AuthProvider.Apple,
-                Email: json.TryGetProperty("email", out var email) ? email.GetString() : null,
-                EmailVerified: json.TryGetProperty("email_verified", out var ev)
-                    && (ev.ValueKind == JsonValueKind.True || ev.GetString() == "true"),
-                FirstName: null, // Apple doesn't always provide name
-                LastName: null,
-                ImageUrl: null
-            );
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning("Error validating Apple token: {Reason}", ex.Message);
+        if (!root.TryGetProperty(propertyName, out var el))
             return null;
-        }
+
+        return el.ValueKind switch
+        {
+            JsonValueKind.String => el.GetString(),
+            JsonValueKind.Number => el.GetRawText(),
+            _ => null,
+        };
     }
 
-    private async Task<ExternalUserInfo?> ValidateMicrosoftTokenAsync(
-        string token,
-        CancellationToken ct
-    )
-    {
-        try
-        {
-            var url = "https://graph.microsoft.com/v1.0/me";
-            _httpClient.DefaultRequestHeaders.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-
-            var response = await _httpClient.GetAsync(url, ct);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                _logger.LogWarning("Microsoft token validation failed");
-                return null;
-            }
-
-            var json = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
-
-            return new ExternalUserInfo(
-                ProviderId: json.GetProperty("id").GetString() ?? "",
-                Provider: AuthProvider.Microsoft,
-                Email: json.TryGetProperty("mail", out var mail) ? mail.GetString()
-                    : json.TryGetProperty("userPrincipalName", out var upn) ? upn.GetString()
-                    : null,
-                EmailVerified: true,
-                FirstName: json.TryGetProperty("givenName", out var fn) ? fn.GetString() : null,
-                LastName: json.TryGetProperty("surname", out var ln) ? ln.GetString() : null,
-                ImageUrl: null
-            );
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning("Error validating Microsoft token: {Reason}", ex.Message);
-            return null;
-        }
-    }
+    private static bool IsTrueJsonClaim(JsonElement root, string propertyName) =>
+        root.TryGetProperty(propertyName, out var el)
+        && (
+            el.ValueKind == JsonValueKind.True
+            || (
+                el.ValueKind == JsonValueKind.String
+                && string.Equals(el.GetString(), "true", StringComparison.OrdinalIgnoreCase)
+            )
+        );
 }

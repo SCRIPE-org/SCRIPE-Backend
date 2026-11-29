@@ -9,7 +9,6 @@ namespace Plugins.Infrastructure.Persistence;
 /// </summary>
 public sealed class PluginsUnitOfWork : UnitOfWork, IPluginsUnitOfWork
 {
-    public PluginsUnitOfWork(PluginsDbContext context) : base(context)
-    {
-    }
+    public PluginsUnitOfWork(PluginsDbContext context)
+        : base(context) { }
 }

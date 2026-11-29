@@ -1,4 +1,5 @@
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,6 +10,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Tenant> builder)
     {
         builder.HasKey(t => t.Id);
@@ -21,7 +23,14 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.CountryCode).HasMaxLength(2);
         builder.Property(t => t.TimeZone).HasMaxLength(50);
 
+        builder
+            .Property(t => t.Kind)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(TenantKind.Customer);
+
         builder.HasIndex(t => t.Code).IsUnique();
+        builder.HasIndex(t => t.Kind);
         builder.HasIndex(t => t.ParentTenantId);
         builder.HasIndex(t => t.HierarchyPath);
         builder.HasIndex(t => t.IsDeleted);

@@ -1,6 +1,5 @@
-
+using AstraFlow.Assertions;
 using AstraFlow.Testing;
-using AwesomeAssertions;
 
 namespace Core.Application.Tests;
 
@@ -20,8 +19,7 @@ public sealed class FakeSenderTests
     [Fact]
     public async Task FakeSender_ReturnsConfiguredResponse()
     {
-        var fakeSender = new FakeSender()
-            .RespondWith<PingRequest, string>("pong");
+        var fakeSender = new FakeSender().RespondWith<PingRequest, string>("pong");
 
         var result = await fakeSender.Send(new PingRequest());
 
@@ -34,8 +32,7 @@ public sealed class FakeSenderTests
     [Fact]
     public async Task FakeSender_TracksSentRequests()
     {
-        var fakeSender = new FakeSender()
-            .RespondWith<PingRequest, string>("ok");
+        var fakeSender = new FakeSender().RespondWith<PingRequest, string>("ok");
 
         await fakeSender.Send(new PingRequest());
         await fakeSender.Send(new PingRequest());
@@ -49,13 +46,16 @@ public sealed class FakeSenderTests
     public async Task FakeSender_ThrowsConfiguredException()
     {
         var expectedException = new InvalidOperationException("downstream-unavailable");
-        var fakeSender = new FakeSender()
-            .RespondWith<PingRequest, string>(async (_, _) =>
+        var fakeSender = new FakeSender().RespondWith<PingRequest, string>(
+            async (_, _) =>
             {
                 await Task.CompletedTask;
-                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(expectedException).Throw();
+                System
+                    .Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(expectedException)
+                    .Throw();
                 return string.Empty; // unreachable — satisfies compiler
-            });
+            }
+        );
 
         var act = () => fakeSender.Send(new PingRequest());
 

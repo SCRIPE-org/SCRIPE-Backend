@@ -1,6 +1,5 @@
-
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Tests;
@@ -44,7 +43,10 @@ public sealed class StreamingPipelineTests
         services.AddSingleton(log);
         // CountingStreamHandler is auto-discovered; behaviors must be registered explicitly.
         services.AddAstraFlowMediator(typeof(StreamingPipelineTests));
-        services.AddScoped<IStreamPipelineBehavior<CountToFiveStream, int>, CountingStreamBehavior>();
+        services.AddScoped<
+            IStreamPipelineBehavior<CountToFiveStream, int>,
+            CountingStreamBehavior
+        >();
 
         await using var provider = services.BuildServiceProvider();
         var streamSender = provider.GetRequiredService<IStreamSender>();
@@ -70,7 +72,8 @@ public sealed class StreamingPipelineTests
     {
         public async IAsyncEnumerable<int> Handle(
             CountToFiveStream request,
-            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct
+        )
         {
             for (var i = 1; i <= 5; i++)
             {
@@ -86,7 +89,8 @@ public sealed class StreamingPipelineTests
         public async IAsyncEnumerable<int> Handle(
             CountToFiveStream request,
             StreamHandlerDelegate<int> next,
-            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct
+        )
         {
             var count = 0;
             await foreach (var item in next().WithCancellation(ct))

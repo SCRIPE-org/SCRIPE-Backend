@@ -5,7 +5,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Validator for UpdateContactPointCommand.
 /// </summary>
-public sealed class UpdateContactPointCommandValidator : AbstractValidator<UpdateContactPointCommand>
+public sealed class UpdateContactPointCommandValidator
+    : AbstractValidator<UpdateContactPointCommand>
 {
     public UpdateContactPointCommandValidator()
     {

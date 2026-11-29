@@ -12,20 +12,27 @@ public partial class TenantKeyRewrapJob
     /// <summary>
     /// Processes a single batch of records for a tenant-specific rewrap migration session.
     /// </summary>
-    private async Task ProcessTenantRewrapBatchAsync(CustomFieldMigrationSession session, CancellationToken ct)
+    private async Task ProcessTenantRewrapBatchAsync(
+        CustomFieldMigrationSession session,
+        CancellationToken ct
+    )
     {
         var tenantKey = session.TenantId.HasValue
-            ? await context.CustomFieldTenantEncryptionKeys
-                .IgnoreQueryFilters()
+            ? await context
+                .CustomFieldTenantEncryptionKeys.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(k => k.TenantId == session.TenantId.Value, ct)
             : null;
 
-        var rawSecret = tenantKey != null && !string.IsNullOrEmpty(tenantKey.EncryptedTenantSecret)
-            ? encryptionService.DecryptTenantSecret(tenantKey.EncryptedTenantSecret, session.ToPlatformKeyId)
-            : null;
+        var rawSecret =
+            tenantKey != null && !string.IsNullOrEmpty(tenantKey.EncryptedTenantSecret)
+                ? encryptionService.DecryptTenantSecret(
+                    tenantKey.EncryptedTenantSecret,
+                    session.ToPlatformKeyId
+                )
+                : null;
 
-        var query = context.EntityFieldValues
-            .IgnoreQueryFilters()
+        var query = context
+            .EntityFieldValues.IgnoreQueryFilters()
             .Where(v => v.TenantId == session.TenantId && v.ValueText != null && v.ValueText != "");
 
         if (session.TotalRecords == 0)
@@ -56,7 +63,8 @@ public partial class TenantKeyRewrapJob
 
         foreach (var valueRow in candidateValues)
         {
-            if (ct.IsCancellationRequested) return;
+            if (ct.IsCancellationRequested)
+                return;
 
             if (!encryptionService.IsEncrypted(valueRow.ValueText))
             {
@@ -67,7 +75,10 @@ public partial class TenantKeyRewrapJob
             var currentKeyId = encryptionService.ParsePlatformKeyId(valueRow.ValueText!);
             var currentTenantVer = encryptionService.ParseTenantKeyVersion(valueRow.ValueText!);
 
-            if (currentKeyId == session.ToPlatformKeyId && currentTenantVer == session.ToTenantVersion)
+            if (
+                currentKeyId == session.ToPlatformKeyId
+                && currentTenantVer == session.ToTenantVersion
+            )
             {
                 session.ProcessedRecords++;
                 continue;
@@ -79,7 +90,8 @@ public partial class TenantKeyRewrapJob
                 session.TenantCode,
                 valueRow.OwnerEntityId,
                 valueRow.FieldDefinitionId,
-                rawSecret);
+                rawSecret
+            );
 
             if (decrypted == "[ENCRYPTED_VALUE_UNREADABLE]" || decrypted == "[KEY_DECOMMISSIONED]")
             {
@@ -95,7 +107,8 @@ public partial class TenantKeyRewrapJob
                 valueRow.FieldDefinitionId,
                 session.ToTenantVersion,
                 rawSecret,
-                session.ToPlatformKeyId);
+                session.ToPlatformKeyId
+            );
 
             valueRow.ValueText = rewrapped;
             session.ProcessedRecords++;
@@ -110,7 +123,8 @@ public partial class TenantKeyRewrapJob
             session.CompletedAt = DateTime.UtcNow;
             if (session.FailedRecords > 0)
             {
-                session.ErrorMessage = $"{session.FailedRecords} records failed verification during rewrap.";
+                session.ErrorMessage =
+                    $"{session.FailedRecords} records failed verification during rewrap.";
             }
             await context.SaveChangesAsync(ct);
         }

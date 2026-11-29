@@ -16,34 +16,92 @@ public static partial class DashboardThemeJsonValidator
     private static readonly HashSet<string> KnownSettingsKeys = new(StringComparer.Ordinal)
     {
         // Color and theme
-        "colorTheme", "lightBackgroundTheme", "darkBackgroundTheme", "shadowIntensity",
-        "secondaryColorTheme", "gradientDirection", "lightGradientTheme", "darkGradientTheme",
-        "customPrimaryColor", "customSecondaryColor", "customLightBgColor", "customDarkBgColor",
-        "activePalette", "backgroundMode", "gradientStartColor", "gradientEndColor",
-        "layoutTemplate", "cardStyle", "animationLevel", "fontSize",
-        "showDetailPanel", "borderRadius", "sidebarPosition",
+        "colorTheme",
+        "lightBackgroundTheme",
+        "darkBackgroundTheme",
+        "shadowIntensity",
+        "secondaryColorTheme",
+        "gradientDirection",
+        "lightGradientTheme",
+        "darkGradientTheme",
+        "customPrimaryColor",
+        "customSecondaryColor",
+        "customLightBgColor",
+        "customDarkBgColor",
+        "activePalette",
+        "backgroundMode",
+        "gradientStartColor",
+        "gradientEndColor",
+        "layoutTemplate",
+        "cardStyle",
+        "animationLevel",
+        "fontSize",
+        "showDetailPanel",
+        "borderRadius",
+        "sidebarPosition",
         // Component styles
-        "headerStyle", "sidebarStyle", "buttonStyle", "navigationStyle",
-        "spacingSize", "iconStyle", "inputStyle", "tableStyle", "badgeStyle", "avatarStyle",
+        "headerStyle",
+        "sidebarStyle",
+        "buttonStyle",
+        "navigationStyle",
+        "spacingSize",
+        "iconStyle",
+        "inputStyle",
+        "tableStyle",
+        "badgeStyle",
+        "avatarStyle",
         // Logo
-        "logoType", "logoAnimation", "logoSize", "logoText",
+        "logoType",
+        "logoAnimation",
+        "logoSize",
+        "logoText",
         // App controls
-        "showBreadcrumbs", "showUserAvatar", "showNotifications", "compactMode",
-        "highContrast", "reducedMotion", "stickyHeader", "collapsibleSidebar",
-        "showFooter", "autoSave", "showLogo",
+        "showBreadcrumbs",
+        "showUserAvatar",
+        "showNotifications",
+        "compactMode",
+        "highContrast",
+        "reducedMotion",
+        "stickyHeader",
+        "collapsibleSidebar",
+        "showFooter",
+        "autoSave",
+        "showLogo",
         // Additional component styles
-        "formStyle", "loadingStyle", "tooltipStyle", "modalStyle", "treeStyle",
-        "datePickerStyle", "calendarStyle", "selectStyle", "switchStyle",
-        "checkboxStyle", "radioStyle",
+        "formStyle",
+        "loadingStyle",
+        "tooltipStyle",
+        "modalStyle",
+        "treeStyle",
+        "datePickerStyle",
+        "calendarStyle",
+        "selectStyle",
+        "switchStyle",
+        "checkboxStyle",
+        "radioStyle",
         // Toast
-        "toastStyle", "showToastIcons", "toastDuration",
+        "toastStyle",
+        "showToastIcons",
+        "toastDuration",
         // Hover effects
-        "hoverEffectType", "hoverEffectIntensity",
+        "hoverEffectType",
+        "hoverEffectIntensity",
         // Basic prefs (backward compat — present in tenant-level DashboardThemeJson)
-        "theme", "language", "sidebarCollapsed",
+        "theme",
+        "language",
+        "sidebarCollapsed",
         // Dashboard Builder & Overview Layout (M9 + M11 + Overview Customization)
-        "greeting", "kpiCards", "charts", "sections", "layout",
-        "builderCanvas", "overviewLayout", "widgets", "gridRows", "enabled", "_schemaVersion",
+        "greeting",
+        "kpiCards",
+        "charts",
+        "sections",
+        "layout",
+        "builderCanvas",
+        "overviewLayout",
+        "widgets",
+        "gridRows",
+        "enabled",
+        "_schemaVersion",
     };
 
     /// <summary>
@@ -51,9 +109,12 @@ public static partial class DashboardThemeJsonValidator
     /// </summary>
     private static readonly HashSet<string> HexColorKeys = new(StringComparer.Ordinal)
     {
-        "customPrimaryColor", "customSecondaryColor",
-        "customLightBgColor", "customDarkBgColor",
-        "gradientStartColor", "gradientEndColor",
+        "customPrimaryColor",
+        "customSecondaryColor",
+        "customLightBgColor",
+        "customDarkBgColor",
+        "gradientStartColor",
+        "gradientEndColor",
     };
 
     /// <summary>
@@ -115,7 +176,9 @@ public static partial class DashboardThemeJsonValidator
                         // Allow empty string (means "no custom color")
                         if (colorValue.Length > 0 && !HexColorRegex().IsMatch(colorValue))
                         {
-                            errors.Add($"Invalid hex color for \"{prop.Name}\": \"{colorValue}\" (expected #RRGGBB)");
+                            errors.Add(
+                                $"Invalid hex color for \"{prop.Name}\": \"{colorValue}\" (expected #RRGGBB)"
+                            );
                             continue; // Strip invalid color
                         }
                     }
@@ -127,7 +190,9 @@ public static partial class DashboardThemeJsonValidator
                     var strValue = prop.Value.GetString();
                     if (strValue != null && strValue.Length > MaxStringValueLength)
                     {
-                        errors.Add($"Value too long for \"{prop.Name}\": {strValue.Length} chars (max {MaxStringValueLength})");
+                        errors.Add(
+                            $"Value too long for \"{prop.Name}\": {strValue.Length} chars (max {MaxStringValueLength})"
+                        );
                         continue; // Strip oversized value
                     }
                 }

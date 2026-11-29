@@ -1,9 +1,8 @@
-
+using AstraFlow.Assertions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -13,9 +12,8 @@ namespace API.IntegrationTests.Persistence;
 [Collection("DatabaseCollection")]
 public sealed class NotificationRepositoryTests : BaseIntegrationTest
 {
-    public NotificationRepositoryTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public NotificationRepositoryTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task MarkAsReadAsync_ShouldUpdateSingleUnreadNotification()
@@ -84,11 +82,12 @@ public sealed class NotificationRepositoryTests : BaseIntegrationTest
 
         await using (var context = CreateContext())
         {
-            var userNotifications = await context.UserNotifications
-                .Where(notification => notification.UserId == userId)
+            var userNotifications = await context
+                .UserNotifications.Where(notification => notification.UserId == userId)
                 .ToListAsync();
-            var otherUserNotification = await context.UserNotifications
-                .SingleAsync(notification => notification.UserId == otherUserId);
+            var otherUserNotification = await context.UserNotifications.SingleAsync(notification =>
+                notification.UserId == otherUserId
+            );
 
             userNotifications.Should().OnlyContain(notification => notification.IsRead);
             userNotifications
@@ -107,7 +106,9 @@ public sealed class NotificationRepositoryTests : BaseIntegrationTest
 
         await using (var context = CreateContext())
         {
-            context.UserNotifications.Add(CreateNotification(Guid.NewGuid(), userId, isRead: false));
+            context.UserNotifications.Add(
+                CreateNotification(Guid.NewGuid(), userId, isRead: false)
+            );
             await context.SaveChangesAsync();
         }
 
@@ -115,7 +116,11 @@ public sealed class NotificationRepositoryTests : BaseIntegrationTest
         {
             var repository = new NotificationRepository(context);
 
-            var (items, totalCount) = await repository.GetByUserIdAsync(userId, page: 1, pageSize: 10);
+            var (items, totalCount) = await repository.GetByUserIdAsync(
+                userId,
+                page: 1,
+                pageSize: 10
+            );
 
             totalCount.Should().Be(1);
             items.Should().ContainSingle();
@@ -152,11 +157,11 @@ public sealed class NotificationRepositoryTests : BaseIntegrationTest
 
         await using (var context = CreateContext())
         {
-            var deletedExists = await context.UserNotifications.AnyAsync(
-                notification => notification.Id == sharedNotificationId
+            var deletedExists = await context.UserNotifications.AnyAsync(notification =>
+                notification.Id == sharedNotificationId
             );
-            var otherExists = await context.UserNotifications.AnyAsync(
-                notification => notification.Id == otherNotificationId
+            var otherExists = await context.UserNotifications.AnyAsync(notification =>
+                notification.Id == otherNotificationId
             );
 
             deletedExists.Should().BeFalse();
@@ -191,8 +196,8 @@ public sealed class NotificationRepositoryTests : BaseIntegrationTest
 
         await using (var context = CreateContext())
         {
-            var notificationExists = await context.UserNotifications.AnyAsync(
-                notification => notification.Id == notificationId
+            var notificationExists = await context.UserNotifications.AnyAsync(notification =>
+                notification.Id == notificationId
             );
 
             notificationExists.Should().BeTrue();

@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.Tests.Persistence;
@@ -34,13 +34,29 @@ public sealed class QuotaUsageCountingTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
-        await harness.SeedHistoryAsync(tenantId, reservationId, "T06", createdAtUtc: new DateTime(2026, 3, 5, 12, 0, 0, DateTimeKind.Utc));
-        await harness.SeedHistoryAsync(tenantId, reservationId, "T06", createdAtUtc: new DateTime(2026, 3, 20, 8, 0, 0, DateTimeKind.Utc));
+        await harness.SeedHistoryAsync(
+            tenantId,
+            reservationId,
+            "T06",
+            createdAtUtc: new DateTime(2026, 3, 5, 12, 0, 0, DateTimeKind.Utc)
+        );
+        await harness.SeedHistoryAsync(
+            tenantId,
+            reservationId,
+            "T06",
+            createdAtUtc: new DateTime(2026, 3, 20, 8, 0, 0, DateTimeKind.Utc)
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
-        var used = await harness.CreateHistoryRepository(ctx)
+        var used = await harness
+            .CreateHistoryRepository(ctx)
             .CountTransitionsForTenantAsync(tenantId, "T06", PeriodStart, PeriodEnd);
 
         used.Should().Be(2);
@@ -53,13 +69,29 @@ public sealed class QuotaUsageCountingTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
-        await harness.SeedHistoryAsync(tenantId, reservationId, "T06", createdAtUtc: new DateTime(2026, 2, 28, 23, 59, 59, DateTimeKind.Utc));
-        await harness.SeedHistoryAsync(tenantId, reservationId, "T06", createdAtUtc: new DateTime(2026, 4, 1, 0, 0, 1, DateTimeKind.Utc));
+        await harness.SeedHistoryAsync(
+            tenantId,
+            reservationId,
+            "T06",
+            createdAtUtc: new DateTime(2026, 2, 28, 23, 59, 59, DateTimeKind.Utc)
+        );
+        await harness.SeedHistoryAsync(
+            tenantId,
+            reservationId,
+            "T06",
+            createdAtUtc: new DateTime(2026, 4, 1, 0, 0, 1, DateTimeKind.Utc)
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
-        var used = await harness.CreateHistoryRepository(ctx)
+        var used = await harness
+            .CreateHistoryRepository(ctx)
             .CountTransitionsForTenantAsync(tenantId, "T06", PeriodStart, PeriodEnd);
 
         used.Should().Be(0);
@@ -75,13 +107,19 @@ public sealed class QuotaUsageCountingTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         await harness.SeedHistoryAsync(tenantId, reservationId, "T06", createdAtUtc: PeriodStart);
         await harness.SeedHistoryAsync(tenantId, reservationId, "T06", createdAtUtc: PeriodEnd);
 
         await using var ctx = harness.CreateContext(tenantId);
-        var used = await harness.CreateHistoryRepository(ctx)
+        var used = await harness
+            .CreateHistoryRepository(ctx)
             .CountTransitionsForTenantAsync(tenantId, "T06", PeriodStart, PeriodEnd);
 
         used.Should().Be(1, "start is inclusive, end is exclusive");
@@ -95,7 +133,12 @@ public sealed class QuotaUsageCountingTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         foreach (var code in new[] { "T01", "T02", "T03", "T04", "T08" })
         {
@@ -104,7 +147,8 @@ public sealed class QuotaUsageCountingTests
         await harness.SeedHistoryAsync(tenantId, reservationId, "T06", createdAtUtc: SlotStart);
 
         await using var ctx = harness.CreateContext(tenantId);
-        var used = await harness.CreateHistoryRepository(ctx)
+        var used = await harness
+            .CreateHistoryRepository(ctx)
             .CountTransitionsForTenantAsync(tenantId, "T06", PeriodStart, PeriodEnd);
 
         used.Should().Be(1);
@@ -118,16 +162,27 @@ public sealed class QuotaUsageCountingTests
         var otherTenant = Guid.NewGuid();
 
         var r1 = await harness.SeedReservationAsync(
-            tenantId, await harness.SeedResourceAsync(tenantId), SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            await harness.SeedResourceAsync(tenantId),
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
         var r2 = await harness.SeedReservationAsync(
-            otherTenant, await harness.SeedResourceAsync(otherTenant), SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            otherTenant,
+            await harness.SeedResourceAsync(otherTenant),
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         await harness.SeedHistoryAsync(tenantId, r1, "T06", createdAtUtc: SlotStart);
         await harness.SeedHistoryAsync(otherTenant, r2, "T06", createdAtUtc: SlotStart);
         await harness.SeedHistoryAsync(otherTenant, r2, "T06", createdAtUtc: SlotStart);
 
         await using var ctx = harness.CreateContext(tenantId);
-        var used = await harness.CreateHistoryRepository(ctx)
+        var used = await harness
+            .CreateHistoryRepository(ctx)
             .CountTransitionsForTenantAsync(tenantId, "T06", PeriodStart, PeriodEnd);
 
         used.Should().Be(1, "another tenant's confirmations are not this tenant's usage");
@@ -142,7 +197,12 @@ public sealed class QuotaUsageCountingTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
 
         await harness.SeedHoldAsync(tenantId, reservationId, BookingHoldStatus.Active);
         await harness.SeedHoldAsync(tenantId, reservationId, BookingHoldStatus.Active);
@@ -164,16 +224,26 @@ public sealed class QuotaUsageCountingTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
 
         await harness.SeedHoldAsync(
-            tenantId, reservationId, BookingHoldStatus.Active,
-            expiresAtUtc: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            tenantId,
+            reservationId,
+            BookingHoldStatus.Active,
+            expiresAtUtc: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
         var reserved = await harness.CreateHoldRepository(ctx).CountActiveForTenantAsync(tenantId);
 
-        reserved.Should().Be(1, "still Active means still holding capacity, expiry instant notwithstanding");
+        reserved
+            .Should()
+            .Be(1, "still Active means still holding capacity, expiry instant notwithstanding");
     }
 
     [Theory]
@@ -186,7 +256,12 @@ public sealed class QuotaUsageCountingTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
 
         await harness.SeedHoldAsync(tenantId, reservationId, status);
 
@@ -204,9 +279,19 @@ public sealed class QuotaUsageCountingTests
         var otherTenant = Guid.NewGuid();
 
         var r1 = await harness.SeedReservationAsync(
-            tenantId, await harness.SeedResourceAsync(tenantId), SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            await harness.SeedResourceAsync(tenantId),
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         var r2 = await harness.SeedReservationAsync(
-            otherTenant, await harness.SeedResourceAsync(otherTenant), SlotStart, SlotEnd, ReservationStatus.Held);
+            otherTenant,
+            await harness.SeedResourceAsync(otherTenant),
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
 
         await harness.SeedHoldAsync(tenantId, r1, BookingHoldStatus.Active);
         await harness.SeedHoldAsync(otherTenant, r2, BookingHoldStatus.Active);
@@ -226,12 +311,17 @@ public sealed class QuotaUsageCountingTests
         await using var harness = new ReservationRepositoryTestHarness();
         var withConfirmation = Guid.NewGuid();
         var r = await harness.SeedReservationAsync(
-            withConfirmation, await harness.SeedResourceAsync(withConfirmation),
-            SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            withConfirmation,
+            await harness.SeedResourceAsync(withConfirmation),
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
         await harness.SeedHistoryAsync(withConfirmation, r, "T06", createdAtUtc: SlotStart);
 
         await using var ctx = harness.CreateContext(Guid.Empty);
-        var tenants = await harness.CreateHistoryRepository(ctx)
+        var tenants = await harness
+            .CreateHistoryRepository(ctx)
             .GetDistinctTenantIdsWithActivityAsync();
 
         tenants.Should().Contain(withConfirmation);
@@ -243,16 +333,30 @@ public sealed class QuotaUsageCountingTests
         await using var harness = new ReservationRepositoryTestHarness();
         var tenantId = Guid.NewGuid();
         var r = await harness.SeedReservationAsync(
-            tenantId, await harness.SeedResourceAsync(tenantId), SlotStart, SlotEnd, ReservationStatus.Confirmed);
-        await harness.SeedHistoryAsync(tenantId, r, "T06", createdAtUtc: new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc));
+            tenantId,
+            await harness.SeedResourceAsync(tenantId),
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
+        await harness.SeedHistoryAsync(
+            tenantId,
+            r,
+            "T06",
+            createdAtUtc: new DateTime(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc)
+        );
 
         await using var ctx = harness.CreateContext(Guid.Empty);
-        var tenants = await harness.CreateHistoryRepository(ctx)
+        var tenants = await harness
+            .CreateHistoryRepository(ctx)
             .GetDistinctTenantIdsWithActivityAsync();
 
-        tenants.Should().Contain(
-            tenantId,
-            "a tenant with only prior-period activity still needs the current month's Used=0 applied");
+        tenants
+            .Should()
+            .Contain(
+                tenantId,
+                "a tenant with only prior-period activity still needs the current month's Used=0 applied"
+            );
     }
 
     [Fact]
@@ -262,11 +366,18 @@ public sealed class QuotaUsageCountingTests
         await using var harness = new ReservationRepositoryTestHarness();
         var tenantId = Guid.NewGuid();
         var r = await harness.SeedReservationAsync(
-            tenantId, await harness.SeedResourceAsync(tenantId), SlotStart, SlotEnd, ReservationStatus.Held);
+            tenantId,
+            await harness.SeedResourceAsync(tenantId),
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
         await harness.SeedHoldAsync(tenantId, r, BookingHoldStatus.Active);
 
         await using var ctx = harness.CreateContext(Guid.Empty);
-        var tenants = await harness.CreateHoldRepository(ctx).GetDistinctTenantIdsWithActivityAsync();
+        var tenants = await harness
+            .CreateHoldRepository(ctx)
+            .GetDistinctTenantIdsWithActivityAsync();
 
         tenants.Should().Contain(tenantId);
     }
@@ -277,16 +388,24 @@ public sealed class QuotaUsageCountingTests
         await using var harness = new ReservationRepositoryTestHarness();
         var tenantId = Guid.NewGuid();
         var r = await harness.SeedReservationAsync(
-            tenantId, await harness.SeedResourceAsync(tenantId),
-            SlotStart, SlotEnd, ReservationStatus.Expired);
+            tenantId,
+            await harness.SeedResourceAsync(tenantId),
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Expired
+        );
         await harness.SeedHoldAsync(tenantId, r, BookingHoldStatus.Expired);
 
         await using var ctx = harness.CreateContext(Guid.Empty);
-        var tenants = await harness.CreateHoldRepository(ctx).GetDistinctTenantIdsWithActivityAsync();
+        var tenants = await harness
+            .CreateHoldRepository(ctx)
+            .GetDistinctTenantIdsWithActivityAsync();
 
-        tenants.Should().Contain(
-            tenantId,
-            "a failed post-expiry quota release leaves no active hold but still needs Reserved=0 reconciled");
+        tenants
+            .Should()
+            .Contain(
+                tenantId,
+                "a failed post-expiry quota release leaves no active hold but still needs Reserved=0 reconciled"
+            );
     }
 }
-

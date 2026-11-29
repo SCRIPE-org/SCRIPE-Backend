@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
@@ -12,7 +12,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for CreatePartyRoleCommand
 /// </summary>
-public sealed class CreatePartyRoleCommandHandler : IRequestHandler<CreatePartyRoleCommand, Result<Guid>>
+public sealed class CreatePartyRoleCommandHandler
+    : IRequestHandler<CreatePartyRoleCommand, Result<Guid>>
 {
     private readonly IPartyRoleRepository _repository;
     private readonly IPartyRepository _partyRepository;
@@ -25,7 +26,8 @@ public sealed class CreatePartyRoleCommandHandler : IRequestHandler<CreatePartyR
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _partyRepository = partyRepository;

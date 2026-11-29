@@ -33,7 +33,8 @@ public sealed class GetFieldUsageQueryHandlerTests
 
     private readonly ICustomFieldRepository _fields = Substitute.For<ICustomFieldRepository>();
     private readonly IFieldUsageProbe _usage = Substitute.For<IFieldUsageProbe>();
-    private readonly IFieldVisibilityRuleLoader _rules = Substitute.For<IFieldVisibilityRuleLoader>();
+    private readonly IFieldVisibilityRuleLoader _rules =
+        Substitute.For<IFieldVisibilityRuleLoader>();
     private readonly IIdEncryptionService _ids = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _user = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -44,16 +45,21 @@ public sealed class GetFieldUsageQueryHandlerTests
     {
         _ids.TryDecrypt("enc").Returns(FieldId);
         _user.IsSuperAdmin.Returns(false);
-        _fields.GetActiveByEntityTypeAsync("staff", Arg.Any<CancellationToken>())
+        _fields
+            .GetActiveByEntityTypeAsync("staff", Arg.Any<CancellationToken>())
             .Returns(Array.Empty<CustomField>());
-        _rules.LoadAsync(
+        _rules
+            .LoadAsync(
                 Arg.Any<IReadOnlyList<CustomField>>(),
                 Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Array.Empty<FieldVisibilityRuleInput>());
-        _usage.ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
+        _usage
+            .ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
             .Returns(Snapshot(platformWide: false));
-        _usage.ProbePlatformWideAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
+        _usage
+            .ProbePlatformWideAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
             .Returns(Snapshot(platformWide: true, total: 40_000, tenants: 12));
         _l[Arg.Any<string>()].Returns(c => c.Arg<string>());
 
@@ -61,14 +67,19 @@ public sealed class GetFieldUsageQueryHandlerTests
     }
 
     private static FieldUsageSnapshot Snapshot(
-        bool platformWide, int total = 300, int legacy = 0, int tenants = 0) =>
+        bool platformWide,
+        int total = 300,
+        int legacy = 0,
+        int tenants = 0
+    ) =>
         new(
             TotalValueCount: total,
             ByEntityType: new[] { new FieldUsageByEntityType("staff", total) },
             LegacyValueCount: legacy,
             IsPlatformOwned: platformWide,
             IsPlatformWideScope: platformWide,
-            AffectedTenantCount: platformWide ? tenants : null);
+            AffectedTenantCount: platformWide ? tenants : null
+        );
 
     private CustomField FieldExists(Guid? tenantId, string? options = null, bool deleted = false)
     {
@@ -89,16 +100,20 @@ public sealed class GetFieldUsageQueryHandlerTests
     private static FieldVisibilityRuleInput Rule(string target, string operandKey) =>
         new(
             target,
-            "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"" + operandKey
+            "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\""
+                + operandKey
                 + "\",\"operator\":\"isNotEmpty\"}}",
             0,
-            Guid.NewGuid());
+            Guid.NewGuid()
+        );
 
     private void RulesAre(params FieldVisibilityRuleInput[] rules) =>
-        _rules.LoadAsync(
+        _rules
+            .LoadAsync(
                 Arg.Any<IReadOnlyList<CustomField>>(),
                 Arg.Any<IReadOnlyDictionary<Guid, FieldVersion>?>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(rules);
 
     // ── Resolution ──────────────────────────────────────────────────────────────────────────────
@@ -138,10 +153,12 @@ public sealed class GetFieldUsageQueryHandlerTests
 
         result.Value.IsPlatformWideScope.Should().BeFalse();
         result.Value.AffectedTenantCount.Should().BeNull();
-        await _usage.Received(1).ProbeCallerScopedAsync(
-            Arg.Any<CustomField>(), Arg.Any<CancellationToken>());
-        await _usage.DidNotReceive().ProbePlatformWideAsync(
-            Arg.Any<CustomField>(), Arg.Any<CancellationToken>());
+        await _usage
+            .Received(1)
+            .ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>());
+        await _usage
+            .DidNotReceive()
+            .ProbePlatformWideAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -170,8 +187,9 @@ public sealed class GetFieldUsageQueryHandlerTests
         result.Value.IsPlatformWideScope.Should().BeFalse();
         result.Value.AffectedTenantCount.Should().BeNull();
         result.Value.TotalValueCount.Should().Be(300);
-        await _usage.DidNotReceive().ProbePlatformWideAsync(
-            Arg.Any<CustomField>(), Arg.Any<CancellationToken>());
+        await _usage
+            .DidNotReceive()
+            .ProbePlatformWideAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -180,10 +198,18 @@ public sealed class GetFieldUsageQueryHandlerTests
         // Otherwise a tenant admin has no way to know the field is inherited rather than theirs, and
         // would read a caller-scoped count as the whole picture.
         FieldExists(tenantId: null);
-        _usage.ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
-            .Returns(new FieldUsageSnapshot(
-                300, new[] { new FieldUsageByEntityType("staff", 300) }, 0,
-                IsPlatformOwned: true, IsPlatformWideScope: false, AffectedTenantCount: null));
+        _usage
+            .ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new FieldUsageSnapshot(
+                    300,
+                    new[] { new FieldUsageByEntityType("staff", 300) },
+                    0,
+                    IsPlatformOwned: true,
+                    IsPlatformWideScope: false,
+                    AffectedTenantCount: null
+                )
+            );
 
         var result = await _sut.Handle(new GetFieldUsageQuery("enc"), default);
 
@@ -199,10 +225,18 @@ public sealed class GetFieldUsageQueryHandlerTests
         // A definition created before Wave 1's twin backfill can have rows only in the legacy table.
         // A flag reading the new table alone would tell an admin the delete is free.
         FieldExists(TenantId);
-        _usage.ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
-            .Returns(new FieldUsageSnapshot(
-                0, Array.Empty<FieldUsageByEntityType>(), LegacyValueCount: 7,
-                IsPlatformOwned: false, IsPlatformWideScope: false, AffectedTenantCount: null));
+        _usage
+            .ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new FieldUsageSnapshot(
+                    0,
+                    Array.Empty<FieldUsageByEntityType>(),
+                    LegacyValueCount: 7,
+                    IsPlatformOwned: false,
+                    IsPlatformWideScope: false,
+                    AffectedTenantCount: null
+                )
+            );
 
         var result = await _sut.Handle(new GetFieldUsageQuery("enc"), default);
 
@@ -215,9 +249,18 @@ public sealed class GetFieldUsageQueryHandlerTests
     public async Task Handle_ShouldNotFlagDataDestruction_ForAnUnusedField()
     {
         FieldExists(TenantId);
-        _usage.ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
-            .Returns(new FieldUsageSnapshot(
-                0, Array.Empty<FieldUsageByEntityType>(), 0, false, false, null));
+        _usage
+            .ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new FieldUsageSnapshot(
+                    0,
+                    Array.Empty<FieldUsageByEntityType>(),
+                    0,
+                    false,
+                    false,
+                    null
+                )
+            );
 
         var result = await _sut.Handle(new GetFieldUsageQuery("enc"), default);
 
@@ -246,7 +289,8 @@ public sealed class GetFieldUsageQueryHandlerTests
         FieldExists(TenantId);
         RulesAre(
             Rule(target: "shirt_number", operandKey: "jersey_size"),
-            Rule(target: "kit_notes", operandKey: "jersey_size"));
+            Rule(target: "kit_notes", operandKey: "jersey_size")
+        );
 
         var result = await _sut.Handle(new GetFieldUsageQuery("enc"), default);
 
@@ -262,7 +306,8 @@ public sealed class GetFieldUsageQueryHandlerTests
         FieldExists(TenantId);
         RulesAre(
             Rule(target: "shirt_number", operandKey: "jersey_size"),
-            Rule(target: "shirt_number", operandKey: "jersey_size"));
+            Rule(target: "shirt_number", operandKey: "jersey_size")
+        );
 
         var result = await _sut.Handle(new GetFieldUsageQuery("enc"), default);
 
@@ -318,7 +363,10 @@ public sealed class GetFieldUsageQueryHandlerTests
     [InlineData("Small", 1)]
     [InlineData("Small\nMedium\nLarge", 3)]
     [InlineData("Small\n\n  Medium  \n", 2)]
-    public async Task Handle_ShouldCountOptionsTheSameWayTheParserDoes(string? options, int expected)
+    public async Task Handle_ShouldCountOptionsTheSameWayTheParserDoes(
+        string? options,
+        int expected
+    )
     {
         // Counted through CustomFieldOptionsParser rather than a hand-rolled split, so the number
         // matches what validation will actually accept as a legal value.
@@ -335,15 +383,22 @@ public sealed class GetFieldUsageQueryHandlerTests
     public async Task Handle_ShouldProjectThePerEntityTypeBreakdown()
     {
         FieldExists(TenantId);
-        _usage.ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
-            .Returns(new FieldUsageSnapshot(
-                130,
-                new[]
-                {
-                    new FieldUsageByEntityType("staff", 100),
-                    new FieldUsageByEntityType("player", 30),
-                },
-                0, false, false, null));
+        _usage
+            .ProbeCallerScopedAsync(Arg.Any<CustomField>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new FieldUsageSnapshot(
+                    130,
+                    new[]
+                    {
+                        new FieldUsageByEntityType("staff", 100),
+                        new FieldUsageByEntityType("player", 30),
+                    },
+                    0,
+                    false,
+                    false,
+                    null
+                )
+            );
 
         var result = await _sut.Handle(new GetFieldUsageQuery("enc"), default);
 

@@ -34,7 +34,11 @@
     "onlyCanResumeSuspended": "Only suspended or downgraded subscriptions can be resumed.",
     "expiredWhileSuspended": "Cannot resume — subscription expired while suspended. Please renew or change plan.",
     "noActiveToResync": "Tenant has no active subscription to resync from.",
-    "noAllowedTypes": "This edition has no allowed subscription types configured."
+    "noAllowedTypes": "This edition has no allowed subscription types configured.",
+    "internalTenantProtected": "Internal company tenant subscriptions cannot be modified or canceled via commercial billing workflows."
+  },
+  "edition": {
+    "internalProtected": "Internal company editions are platform-protected and cannot be modified or deleted."
   },
   "fields": {
     "tenantId": "Tenant ID",
@@ -65,7 +69,9 @@
     "notFullyOnboarded": "Connect account is not fully onboarded yet.",
     "commissionRateOutOfRange": "Commission rate must be between 0.00 and 1.00.",
     "globalCommissionRateOutOfRange": "Commission rate must be between 0% and 50%.",
-    "invalidWebhookSignature": "Invalid webhook signature."
+    "invalidWebhookSignature": "Invalid webhook signature.",
+    "tenantNotFound": "Tenant not found.",
+    "internalTenantNotEligible": "Internal platform tenants are not eligible for Stripe Connect onboarding."
   },
   "onboarding": {
     "recommendation": {

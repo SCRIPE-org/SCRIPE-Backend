@@ -30,13 +30,19 @@ public sealed class MarketplaceEntityExistenceChecker(
 ) : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } =
-        ["marketplace.developer-profile", "marketplace.applisting", "marketplace.app-review"];
+    ["marketplace.developer-profile", "marketplace.applisting", "marketplace.app-review"];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
-            "marketplace.developer-profile" => await developerProfiles.GetByIdAsync(entityId, ct) is not null,
+            "marketplace.developer-profile" => await developerProfiles.GetByIdAsync(entityId, ct)
+                is not null,
             "marketplace.applisting" => await appListings.GetByIdAsync(entityId, ct) is not null,
             "marketplace.app-review" => await appReviews.GetByIdAsync(entityId, ct) is not null,
             _ => false,
@@ -44,7 +50,11 @@ public sealed class MarketplaceEntityExistenceChecker(
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -53,12 +63,21 @@ public sealed class MarketplaceEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "marketplace.developer-profile" => (await developerProfiles.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "marketplace.applisting" => (await appListings.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "marketplace.app-review" => (await appReviews.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+            "marketplace.developer-profile" => (
+                await developerProfiles.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "marketplace.applisting" => (
+                await appListings.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "marketplace.app-review" => (
+                await appReviews.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             _ => [],
         };
 

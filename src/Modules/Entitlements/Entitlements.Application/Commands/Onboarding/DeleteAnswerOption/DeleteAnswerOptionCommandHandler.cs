@@ -20,7 +20,8 @@ public sealed class DeleteAnswerOptionCommandHandler
     public DeleteAnswerOptionCommandHandler(
         IOnboardingAnswerOptionRepository optionRepo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _optionRepo = optionRepo;
         _unitOfWork = unitOfWork;
@@ -44,7 +45,10 @@ public sealed class DeleteAnswerOptionCommandHandler
             return Error.NotFound("option_not_found", "Answer option not found.");
 
         if (option.OnboardingQuestionId != questionId)
-            return Error.Conflict("option_question_mismatch", "Answer option does not belong to this question.");
+            return Error.Conflict(
+                "option_question_mismatch",
+                "Answer option does not belong to this question."
+            );
 
         option.IsDeleted = true;
         option.IsActive = false;

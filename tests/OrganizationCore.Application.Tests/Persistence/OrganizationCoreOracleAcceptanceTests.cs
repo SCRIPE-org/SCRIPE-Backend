@@ -1,3 +1,4 @@
+﻿using System.Text.RegularExpressions;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using OrganizationCore.Domain.Entities;
@@ -9,7 +10,7 @@ namespace OrganizationCore.Application.Tests.Persistence;
 /// <summary>
 /// Runtime acceptance for OrganizationCore migrations and fuzzy retrieval on an isolated Oracle schema.
 /// </summary>
-public sealed class OrganizationCoreOracleAcceptanceTests
+public sealed partial class OrganizationCoreOracleAcceptanceTests
 {
     private const string ConnectionVariable = "SCRIPE_ORGCORE_ORACLE_TEST";
     private const string ApprovedUser = "SCRIPE_SHARED_SF_ORGCORE_TEST";
@@ -19,8 +20,13 @@ public sealed class OrganizationCoreOracleAcceptanceTests
     {
         var connectionString = GetApprovedOracleConnection();
         var options = new DbContextOptionsBuilder<OracleOrganizationCoreDbContext>()
-            .UseOracle(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(OracleOrganizationCoreDbContext).Assembly.GetName().Name))
+            .UseOracle(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(OracleOrganizationCoreDbContext).Assembly.GetName().Name
+                    )
+            )
             .Options;
         var databaseOptions = new DatabaseOptions
         {
@@ -74,15 +80,20 @@ public sealed class OrganizationCoreOracleAcceptanceTests
             pageSize: 20,
             search: "Cairp Sports Branch",
             tenantIds: [tenantId],
-            includePlatformRows: false);
+            includePlatformRows: false
+        );
 
         Assert.Equal(1, result.TotalCount);
         Assert.Equal([branch.Id], result.Items.Select(item => item.Id));
         Assert.Equal("cairo sports branch", branch.NormalizedSearchName);
-        Assert.NotEmpty(await context.BranchSearchTerms.IgnoreQueryFilters().AsNoTracking()
-            .Where(term => term.BranchId == branch.Id)
-            .Select(term => term.Term)
-            .ToListAsync());
+        Assert.NotEmpty(
+            await context
+                .BranchSearchTerms.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(term => term.BranchId == branch.Id)
+                .Select(term => term.Term)
+                .ToListAsync()
+        );
 
         await transaction.RollbackAsync();
     }
@@ -92,32 +103,53 @@ public sealed class OrganizationCoreOracleAcceptanceTests
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
-            throw new InvalidOperationException($"Set {ConnectionVariable} to the approved isolated Oracle schema.");
+            throw new InvalidOperationException(
+                $"Set {ConnectionVariable} to the approved isolated Oracle schema."
+            );
         }
 
-        if (!System.Text.RegularExpressions.Regex.IsMatch(connectionString,
-                @"(?i)Data Source\s*=\s*(localhost|127\.0\.0\.1|\[::1\])[:/]"))
+        if (!MyRegex().IsMatch(connectionString))
         {
-            throw new InvalidOperationException($"{ConnectionVariable} must connect to loopback only.");
+            throw new InvalidOperationException(
+                $"{ConnectionVariable} must connect to loopback only."
+            );
         }
 
-        if (!System.Text.RegularExpressions.Regex.IsMatch(connectionString,
-                $@"(?i)User Id\s*=\s*{ApprovedUser}(?:;|$)"))
+        if (!MyRegex1().IsMatch(connectionString))
         {
-            throw new InvalidOperationException($"{ConnectionVariable} must use the dedicated {ApprovedUser} schema.");
+            throw new InvalidOperationException(
+                $"{ConnectionVariable} must use the dedicated {ApprovedUser} schema."
+            );
         }
 
         return connectionString;
     }
+
+    [GeneratedRegex(
+        @"(?i)Data Source\s*=\s*(localhost|127\.0\.0\.1|\[::1\])[:/]",
+        RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(
+        @"(?i)User Id\s*=\s*SCRIPE_SHARED_SF_ORGCORE_TEST(?:;|$)",
+        RegexOptions.Compiled
+    )]
+    private static partial Regex MyRegex1();
 }
 
 public sealed class OrganizationCoreOracleFactAttribute : FactAttribute
 {
     public OrganizationCoreOracleFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SCRIPE_ORGCORE_ORACLE_TEST")))
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable("SCRIPE_ORGCORE_ORACLE_TEST")
+            )
+        )
         {
-            Skip = "Set SCRIPE_ORGCORE_ORACLE_TEST to the approved isolated loopback Oracle schema to run this acceptance fact.";
+            Skip =
+                "Set SCRIPE_ORGCORE_ORACLE_TEST to the approved isolated loopback Oracle schema to run this acceptance fact.";
         }
     }
 }

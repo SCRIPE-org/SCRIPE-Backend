@@ -37,7 +37,8 @@ public sealed class ImageService : IImageService
         _logger = logger;
         _fileService = fileService;
 
-        var profileSettings = configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
+        var profileSettings =
+            configuration.GetSection("ProfileImageSettings").Get<FileSettings>()
             ?? configuration.GetSection("AdminImageSettings").Get<FileSettings>()
             ?? new FileSettings
             {
@@ -48,11 +49,17 @@ public sealed class ImageService : IImageService
             };
 
         // Enforce unified profile-images directory path
-        if (profileSettings.StoragePath == "FileHost/admins-images" || string.IsNullOrEmpty(profileSettings.StoragePath))
+        if (
+            profileSettings.StoragePath == "FileHost/admins-images"
+            || string.IsNullOrEmpty(profileSettings.StoragePath)
+        )
         {
             profileSettings.StoragePath = "FileHost/profile-images";
         }
-        if (profileSettings.RequestPath == "/api/files/admin-images" || string.IsNullOrEmpty(profileSettings.RequestPath))
+        if (
+            profileSettings.RequestPath == "/api/files/admin-images"
+            || string.IsNullOrEmpty(profileSettings.RequestPath)
+        )
         {
             profileSettings.RequestPath = "/api/files/profile-images";
         }
@@ -61,7 +68,7 @@ public sealed class ImageService : IImageService
         _schemeSettings = new Dictionary<string, FileSettings>(StringComparer.OrdinalIgnoreCase)
         {
             ["profile-image"] = profileSettings,
-            ["admin-image"] = profileSettings
+            ["admin-image"] = profileSettings,
         };
     }
 
@@ -123,8 +130,10 @@ public sealed class ImageService : IImageService
         using var image = SKImage.FromBitmap(cropped);
         using var data = image.Encode(SKEncodedImageFormat.Webp, 85);
 
-        // Output filename: {preferredName}.webp
-        var outputFileName = $"{preferredName}.webp";
+        // preferredName can originate from an admin username. Use the file
+        // service's basename sanitizer and unique prefix before it reaches the
+        // local filesystem/blob key sink.
+        var outputFileName = _fileService.GenerateUniqueFileName($"{preferredName}.webp");
 
         // Route storage through FileService
         using var stream = data.AsStream();

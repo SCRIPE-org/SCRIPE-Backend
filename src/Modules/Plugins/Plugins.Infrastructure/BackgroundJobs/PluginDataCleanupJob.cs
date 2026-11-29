@@ -10,10 +10,8 @@ namespace Plugins.Infrastructure.BackgroundJobs;
 /// Daily background job that removes orphaned plugin data store entries
 /// belonging to installations that no longer exist. Runs at 4:00 AM UTC.
 /// </summary>
-public class PluginDataCleanupJob(
-    PluginsDbContext context,
-    ILogger<PluginDataCleanupJob> logger
-) : IAutoRegisteredJob
+public class PluginDataCleanupJob(PluginsDbContext context, ILogger<PluginDataCleanupJob> logger)
+    : IAutoRegisteredJob
 {
     public string JobId => "plugins-data-cleanup";
     public string CronExpression => "0 4 * * *";
@@ -25,13 +23,13 @@ public class PluginDataCleanupJob(
         // rows. Without it, installationIds would collapse to a near-empty set, and EVERY real
         // tenant's PluginDataStore rows would be misidentified as orphaned and deleted here —
         // this was an active data-loss bug, not just a silently skipped cleanup.
-        var installationIds = await context.PluginInstallations
-            .IgnoreQueryFilters()
+        var installationIds = await context
+            .PluginInstallations.IgnoreQueryFilters()
             .Select(x => x.Id)
             .ToListAsync(ct);
 
-        var orphanedData = await context.PluginDataStores
-            .IgnoreQueryFilters()
+        var orphanedData = await context
+            .PluginDataStores.IgnoreQueryFilters()
             .Where(d => !installationIds.Contains(d.PluginInstallationId))
             .ToListAsync(ct);
 
@@ -39,7 +37,10 @@ public class PluginDataCleanupJob(
         {
             context.PluginDataStores.RemoveRange(orphanedData);
             await context.SaveChangesAsync(ct);
-            logger.LogInformation("Cleaned up {Count} orphaned plugin data entries", orphanedData.Count);
+            logger.LogInformation(
+                "Cleaned up {Count} orphaned plugin data entries",
+                orphanedData.Count
+            );
         }
     }
 }

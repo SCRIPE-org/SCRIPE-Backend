@@ -9,7 +9,8 @@ namespace Entitlements.Application.Queries.Onboarding.Rules.GetRecommendationRul
 /// Query to retrieve full details of a single RecommendationRule by encrypted ID.
 /// </summary>
 public sealed record GetRecommendationRuleByIdQuery(string Id)
-    : IQuery<Result<AdminRecommendationRuleResponse>>, ICacheable
+    : IQuery<Result<AdminRecommendationRuleResponse>>,
+        ICacheable
 {
     public string CacheKey => $"RecommendationRules:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

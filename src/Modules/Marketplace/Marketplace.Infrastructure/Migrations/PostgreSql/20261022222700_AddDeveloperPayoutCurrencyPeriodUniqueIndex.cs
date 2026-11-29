@@ -13,14 +13,16 @@ namespace Marketplace.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_developer_payouts_developer_profile_id",
                 schema: "marketplace",
-                table: "developer_payouts");
+                table: "developer_payouts"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_DeveloperPayouts_Profile_Period_Currency",
                 schema: "marketplace",
                 table: "developer_payouts",
                 columns: new[] { "developer_profile_id", "period_start", "period_end", "currency" },
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
@@ -29,13 +31,15 @@ namespace Marketplace.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_DeveloperPayouts_Profile_Period_Currency",
                 schema: "marketplace",
-                table: "developer_payouts");
+                table: "developer_payouts"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_developer_payouts_developer_profile_id",
                 schema: "marketplace",
                 table: "developer_payouts",
-                column: "developer_profile_id");
+                column: "developer_profile_id"
+            );
         }
     }
 }

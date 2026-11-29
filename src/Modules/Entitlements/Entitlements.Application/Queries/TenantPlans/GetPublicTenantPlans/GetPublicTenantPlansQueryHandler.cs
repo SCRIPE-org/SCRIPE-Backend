@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
@@ -26,7 +26,8 @@ public sealed class GetPublicTenantPlansQueryHandler
     public GetPublicTenantPlansQueryHandler(
         ITenantPlanRepository plans,
         ITenantInfoResolver tenantInfo,
-        IIdEncryptionService enc)
+        IIdEncryptionService enc
+    )
     {
         _plans = plans;
         _tenantInfo = tenantInfo;
@@ -35,7 +36,8 @@ public sealed class GetPublicTenantPlansQueryHandler
 
     public async Task<Result<PublicTenantPlansPageResponse>> Handle(
         GetPublicTenantPlansQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // 1. Resolve tenant by public code
         var tenantInfo = await _tenantInfo.GetByCodeAsync(request.TenantCode, ct);
@@ -71,18 +73,19 @@ public sealed class GetPublicTenantPlansQueryHandler
                 TrialDays: p.TrialDays,
                 IsSelfServiceEnabled: p.IsSelfServiceEnabled,
                 IsContactSalesOnly: p.IsContactSalesOnly,
-                Features: p.Features
-                    .Select(f => new PublicPlanFeatureResponse(
+                Features: p.Features.Select(f => new PublicPlanFeatureResponse(
                         Key: f.TenantFeatureDefinition?.Key ?? "",
                         Value: f.Value,
                         ValueType: f.TenantFeatureDefinition?.ValueType.ToString() ?? "Boolean",
                         DisplayName: isArabic
-                            ? (f.TenantFeatureDefinition?.DisplayNameAr ?? f.TenantFeatureDefinition?.DisplayNameEn)
+                            ? (
+                                f.TenantFeatureDefinition?.DisplayNameAr
+                                ?? f.TenantFeatureDefinition?.DisplayNameEn
+                            )
                             : f.TenantFeatureDefinition?.DisplayNameEn
                     ))
                     .ToList(),
-                Prices: p.Prices
-                    .Select(pr => new PublicPlanPriceResponse(
+                Prices: p.Prices.Select(pr => new PublicPlanPriceResponse(
                         Currency: pr.Currency,
                         BillingCycle: pr.BillingCycle.ToString(),
                         Amount: pr.Amount

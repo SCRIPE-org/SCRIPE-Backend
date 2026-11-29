@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 /// <summary>
 /// Validator for ProcessTrialWillEndCommand.
 /// </summary>
-public sealed class ProcessTrialWillEndCommandValidator : AbstractValidator<ProcessTrialWillEndCommand>
+public sealed class ProcessTrialWillEndCommandValidator
+    : AbstractValidator<ProcessTrialWillEndCommand>
 {
     public ProcessTrialWillEndCommandValidator()
     {

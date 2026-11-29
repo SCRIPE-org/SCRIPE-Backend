@@ -1,8 +1,8 @@
 using System.Data;
+using Core.Application.Common;
 using Core.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using Core.Application.Common;
 
 namespace Core.Infrastructure.Persistence;
 
@@ -63,7 +63,8 @@ public class UnitOfWork : IUnitOfWork
                 throw new AggregateException(
                     "Transaction commit failed and rollback cleanup also failed.",
                     failure,
-                    rollbackFailure);
+                    rollbackFailure
+                );
             }
 
             throw;
@@ -107,21 +108,26 @@ public class UnitOfWork : IUnitOfWork
     )
     {
         var strategy = _context.Database.CreateExecutionStrategy();
-        await strategy.ExecuteAsync(async (cancellationToken) =>
-        {
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-            try
+        await strategy.ExecuteAsync(
+            async (cancellationToken) =>
             {
-                await operation(cancellationToken);
-                await _context.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-            }
-            catch
-            {
-                await transaction.RollbackAsync(CancellationToken.None);
-                throw;
-            }
-        }, ct);
+                await using var transaction = await _context.Database.BeginTransactionAsync(
+                    cancellationToken
+                );
+                try
+                {
+                    await operation(cancellationToken);
+                    await _context.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+                }
+                catch
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    throw;
+                }
+            },
+            ct
+        );
     }
 
     public async Task<T> ExecuteInTransactionAsync<T>(
@@ -130,28 +136,33 @@ public class UnitOfWork : IUnitOfWork
     )
     {
         var strategy = _context.Database.CreateExecutionStrategy();
-        return await strategy.ExecuteAsync(async (cancellationToken) =>
-        {
-            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-            try
+        return await strategy.ExecuteAsync(
+            async (cancellationToken) =>
             {
-                var result = await operation(cancellationToken);
-                if (result is Result res && !res.IsSuccess)
+                await using var transaction = await _context.Database.BeginTransactionAsync(
+                    cancellationToken
+                );
+                try
                 {
-                    await transaction.RollbackAsync(cancellationToken);
+                    var result = await operation(cancellationToken);
+                    if (result is Result res && !res.IsSuccess)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return result;
+                    }
+
+                    await _context.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
                     return result;
                 }
-
-                await _context.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return result;
-            }
-            catch
-            {
-                await transaction.RollbackAsync(CancellationToken.None);
-                throw;
-            }
-        }, ct);
+                catch
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    throw;
+                }
+            },
+            ct
+        );
     }
 
     public void Dispose()

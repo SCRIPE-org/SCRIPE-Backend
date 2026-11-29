@@ -1,9 +1,10 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using WorkManagement.Application.DTOs;
+using WorkManagement.Application.Mapping;
 using WorkManagement.Domain.Interfaces;
 
 namespace WorkManagement.Application.Queries;
@@ -16,31 +17,37 @@ public sealed class GetWorkItemByIdQueryHandler
 {
     private readonly IWorkItemRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser _currentUser;
 
     public GetWorkItemByIdQueryHandler(
         IWorkItemRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
-        ILocalizer localizer)
+        SecureIdMapper ids,
+        ILocalizer localizer,
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<WorkItemResponse>> Handle(
         GetWorkItemByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("workItem") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -50,6 +57,14 @@ public sealed class GetWorkItemByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
         }
 
-        return _mapper.Map<WorkItemResponse>(entity);
+        if (
+            !WorkItemAccessGuard.CanAccessTenant(_currentUser, entity)
+            || !WorkItemAccessGuard.CanAccessOwnScope(_currentUser, "work-items.view", entity)
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("workItem"));
+        }
+
+        return entity.ToResponse(_ids);
     }
 }

@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.QrLogin;
 /// </summary>
 public sealed class ApproveQrSessionCommandValidator : AbstractValidator<ApproveQrSessionCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ApproveQrSessionCommandValidator"/> class.
+    /// </summary>
     public ApproveQrSessionCommandValidator()
     {
         RuleFor(v => v.SessionToken).NotEmpty().MaximumLength(200);

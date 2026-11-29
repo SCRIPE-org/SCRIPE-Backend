@@ -1,10 +1,10 @@
 using System.Linq.Expressions;
+using AstraFlow.Assertions;
 using Compliance.Application.Queries.Dsr;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;
@@ -19,9 +19,12 @@ namespace Compliance.Application.Tests;
 /// </summary>
 public sealed class GetDsrListQueryHandlerTests
 {
-    private readonly IDataSubjectRequestRepository _dsrRepo = Substitute.For<IDataSubjectRequestRepository>();
+    private readonly IDataSubjectRequestRepository _dsrRepo =
+        Substitute.For<IDataSubjectRequestRepository>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
-    private readonly ITenantInfoResolver _tenantInfoResolver = Substitute.For<ITenantInfoResolver>();
+    private readonly ITenantInfoResolver _tenantInfoResolver =
+        Substitute.For<ITenantInfoResolver>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetDsrListQueryHandler _handler;
 
     private static readonly Guid TenantId = Guid.NewGuid();
@@ -30,7 +33,11 @@ public sealed class GetDsrListQueryHandlerTests
 
     public GetDsrListQueryHandlerTests()
     {
-        _handler = new GetDsrListQueryHandler(_dsrRepo, _enc, _tenantInfoResolver);
+        _currentUser.IsAuthenticated.Returns(true);
+        _currentUser.IsSuperAdmin.Returns(true);
+        _currentUser.IsSystemProtectedAdmin.Returns(true);
+        _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
+        _handler = new GetDsrListQueryHandler(_dsrRepo, _enc, _tenantInfoResolver, _currentUser);
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => "enc-" + ci.Arg<Guid>());
     }
 
@@ -60,28 +67,43 @@ public sealed class GetDsrListQueryHandlerTests
             CreatedAt = DateTime.UtcNow.AddDays(-10),
         };
 
-        _dsrRepo.FindAsync(Arg.Any<Expression<Func<DataSubjectRequest, bool>>>(), Arg.Any<CancellationToken>())
+        _dsrRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<DataSubjectRequest, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<DataSubjectRequest> { tenantScoped, global });
 
-        _tenantInfoResolver.GetByIdsAsync(
-                Arg.Is<IEnumerable<Guid>>(ids => ids.Single() == TenantId), Arg.Any<CancellationToken>())
-            .Returns(new Dictionary<Guid, TenantBasicInfo>
-            {
-                [TenantId] = new TenantBasicInfo(TenantId, "Acme Corp", "ACME")
-            });
+        _tenantInfoResolver
+            .GetByIdsAsync(
+                Arg.Is<IEnumerable<Guid>>(ids => ids.Single() == TenantId),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new Dictionary<Guid, TenantBasicInfo>
+                {
+                    [TenantId] = new TenantBasicInfo(TenantId, "Acme Corp", "ACME"),
+                }
+            );
 
         // Cross-tenant list: no TenantId filter (Super Admin, per ComplianceDsrController.GetDsrList).
         var result = await _handler.Handle(
-            new GetDsrListQuery(null, null, null, 1, 20, null), CancellationToken.None);
+            new GetDsrListQuery(null, null, null, 1, 20, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var items = result.Value!.Items;
         items.Should().HaveCount(2);
 
-        var tenantScopedResponse = items.Single(i => i.SubjectEmail == "tenant-subject@example.test");
-        tenantScopedResponse.TenantName.Should().Be("Acme Corp", "the row has a concrete TenantId that resolves to a real tenant");
+        var tenantScopedResponse = items.Single(i =>
+            i.SubjectEmail == "tenant-subject@example.test"
+        );
+        tenantScopedResponse
+            .TenantName.Should()
+            .Be("Acme Corp", "the row has a concrete TenantId that resolves to a real tenant");
 
         var globalResponse = items.Single(i => i.SubjectEmail == "global-subject@example.test");
-        globalResponse.TenantName.Should().BeNull("the row has TenantId == null and is a platform-level/global DSR");
+        globalResponse.TenantName.Should().BeNull();
     }
 }

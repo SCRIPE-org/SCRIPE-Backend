@@ -1,6 +1,4 @@
-﻿
-
-namespace Entitlements.Application.DTOs;
+﻿namespace Entitlements.Application.DTOs;
 
 /// <summary>Response DTO for subscription details.</summary>
 /// <summary>
@@ -72,7 +70,7 @@ public sealed record SubscriptionListResponse(
     decimal TotalAmount,
     decimal TotalAmountUsd,
     decimal ExchangeRateToUsd, // C4: was missing from list DTO
-                               // â”€â”€ Promotion â”€â”€
+    // â”€â”€ Promotion â”€â”€
     string? AppliedPromotionName,
     decimal PromotionDiscount,
     // â”€â”€ Refund â”€â”€

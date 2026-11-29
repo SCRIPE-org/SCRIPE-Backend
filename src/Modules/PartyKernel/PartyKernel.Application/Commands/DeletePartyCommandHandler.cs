@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
@@ -18,19 +18,23 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
     private readonly ILocalizer _l;
     private readonly IPartyTenantUsageStore _partyUsage;
     private readonly ICurrentUser _currentUser;
+    private readonly IQuotaCounterService? _quotaCounterService;
 
     public DeletePartyCommandHandler(
         IPartyRepository repository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
         IPartyTenantUsageStore partyUsage,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IQuotaCounterService? quotaCounterService = null
+    )
     {
         _repository = repository;
         _unitOfWork = unitOfWork;
         _l = localizer;
         _partyUsage = partyUsage;
         _currentUser = currentUser;
+        _quotaCounterService = quotaCounterService;
     }
 
     public async Task<Result> Handle(DeletePartyCommand request, CancellationToken ct)
@@ -39,7 +43,8 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("party") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("party") }]
+            );
         }
 
         var tenantId = _currentUser.TenantId;
@@ -65,6 +70,15 @@ public sealed class DeletePartyCommandHandler : IRequestHandler<DeletePartyComma
 
         _repository.Delete(entity);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (_quotaCounterService is not null)
+        {
+            await _quotaCounterService.DecrementUsedAsync(
+                tenantId.Value,
+                QuotaResourceTypes.Party,
+                ct
+            );
+        }
 
         return Result.Success();
     }

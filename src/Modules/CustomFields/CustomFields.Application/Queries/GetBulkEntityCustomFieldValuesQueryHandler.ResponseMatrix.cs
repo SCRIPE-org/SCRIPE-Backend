@@ -30,7 +30,8 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         bool useCutover,
         Dictionary<Guid, Dictionary<Guid, EntityFieldValue>> entityValuesByOwner,
         Dictionary<Guid, Dictionary<Guid, CustomFieldValue>> valuesByOwner,
-        IReadOnlyList<FieldVisibilityRuleInput> ruleInputs)
+        IReadOnlyList<FieldVisibilityRuleInput> ruleInputs
+    )
     {
         var response = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
         var hiddenByOwnerId = new Dictionary<string, IReadOnlySet<string>>();
@@ -41,20 +42,28 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
 
             if (useCutover)
             {
-                var fieldMap = entityValuesByOwner.GetValueOrDefault(ownerId)
+                var fieldMap =
+                    entityValuesByOwner.GetValueOrDefault(ownerId)
                     ?? new Dictionary<Guid, EntityFieldValue>();
                 foreach (var definition in definitions)
                 {
-                    byKey[definition.Key] = ToScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
+                    byKey[definition.Key] = ToScalar(
+                        definition,
+                        fieldMap.GetValueOrDefault(definition.Id)
+                    );
                 }
             }
             else
             {
-                var fieldMap = valuesByOwner.GetValueOrDefault(ownerId)
+                var fieldMap =
+                    valuesByOwner.GetValueOrDefault(ownerId)
                     ?? new Dictionary<Guid, CustomFieldValue>();
                 foreach (var definition in definitions)
                 {
-                    byKey[definition.Key] = ToScalar(definition, fieldMap.GetValueOrDefault(definition.Id));
+                    byKey[definition.Key] = ToScalar(
+                        definition,
+                        fieldMap.GetValueOrDefault(definition.Id)
+                    );
                 }
             }
 
@@ -99,7 +108,8 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
         return new BulkEntityCustomFieldValuesResponse(
             definitions.Select(ToColumn).ToList(),
             response,
-            hiddenByOwnerId.Count == 0 ? null : hiddenByOwnerId);
+            hiddenByOwnerId.Count == 0 ? null : hiddenByOwnerId
+        );
     }
 
     /// <summary>
@@ -107,22 +117,24 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
     /// </summary>
     /// <param name="definition">The custom field definition to project.</param>
     /// <returns>The serialized column metadata response.</returns>
-    private CustomFieldColumnResponse ToColumn(CustomField definition) => new(
-        _idEncryption.Encrypt(definition.Id),
-        definition.Key,
-        definition.LabelEn,
-        definition.LabelAr,
-        definition.ValueType,
-        _registry.OwnsOptions(definition.ValueType)
-            ? CustomFieldOptionsParser.ParseOptions(definition.Options)
-            : null,
-        // The options parser keeps English and Arabic option lists positionally aligned.
-        // A field with no Arabic translations yields an empty array rather than a ragged one.
-        _registry.OwnsOptions(definition.ValueType)
-            ? CustomFieldOptionsParser.ParseOptions(definition.OptionsAr)
-            : null,
-        definition.SortOrder,
-        definition.Sensitivity);
+    private CustomFieldColumnResponse ToColumn(CustomField definition) =>
+        new(
+            _idEncryption.Encrypt(definition.Id),
+            definition.Key,
+            definition.LabelEn,
+            definition.LabelAr,
+            definition.ValueType,
+            _registry.OwnsOptions(definition.ValueType)
+                ? CustomFieldOptionsParser.ParseOptions(definition.Options)
+                : null,
+            // The options parser keeps English and Arabic option lists positionally aligned.
+            // A field with no Arabic translations yields an empty array rather than a ragged one.
+            _registry.OwnsOptions(definition.ValueType)
+                ? CustomFieldOptionsParser.ParseOptions(definition.OptionsAr)
+                : null,
+            definition.SortOrder,
+            definition.Sensitivity
+        );
 
     /// <summary>
     /// Safely projects a custom field value into a client-facing scalar representation.
@@ -134,13 +146,21 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
     /// <returns>The projected scalar value, or null if absent or unmapped.</returns>
     private object? ToScalar(CustomField definition, CustomFieldValue? value)
     {
-        if (value is null || !_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+        if (
+            value is null
+            || !_registry.TryGet(definition.ValueType, out var handler)
+            || handler is null
+        )
         {
             return null;
         }
 
         var scalar = handler.Project(value.ToReader());
-        if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
+        if (
+            definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
+            && scalar is not null
+            && !string.IsNullOrEmpty(scalar.ToString())
+        )
         {
             return "••••••••";
         }
@@ -158,13 +178,21 @@ public sealed partial class GetBulkEntityCustomFieldValuesQueryHandler
     /// <returns>The projected scalar value, or null if absent or unmapped.</returns>
     private object? ToScalar(CustomField definition, EntityFieldValue? value)
     {
-        if (value is null || !_registry.TryGet(definition.ValueType, out var handler) || handler is null)
+        if (
+            value is null
+            || !_registry.TryGet(definition.ValueType, out var handler)
+            || handler is null
+        )
         {
             return null;
         }
 
         var scalar = handler.Project(value.ToReader());
-        if (definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential && scalar is not null && !string.IsNullOrEmpty(scalar.ToString()))
+        if (
+            definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
+            && scalar is not null
+            && !string.IsNullOrEmpty(scalar.ToString())
+        )
         {
             return "••••••••";
         }

@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
+using CatalogPricing.Domain.Entities;
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using CatalogPricing.Domain.Entities;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Entities;
 
@@ -17,26 +17,37 @@ public class EntityShapeTests
     public static IEnumerable<object[]> AllEntityTypes =>
         new[]
         {
-            typeof(CatalogItem), typeof(Offering), typeof(ResourceRentalOffering),
-            typeof(PriceBook), typeof(PriceBookVersion), typeof(PriceEntry),
-            typeof(PricingRule), typeof(CustomerAgreementRate), typeof(DiscountRule),
-            typeof(TaxCategory), typeof(PriceQuote), typeof(PriceQuoteLine),
+            typeof(CatalogItem),
+            typeof(Offering),
+            typeof(ResourceRentalOffering),
+            typeof(PriceBook),
+            typeof(PriceBookVersion),
+            typeof(PriceEntry),
+            typeof(PricingRule),
+            typeof(CustomerAgreementRate),
+            typeof(DiscountRule),
+            typeof(TaxCategory),
+            typeof(PriceQuote),
+            typeof(PriceQuoteLine),
         }.Select(t => new object[] { t });
 
     [Theory]
     [MemberData(nameof(AllEntityTypes))]
     public void Entity_InheritsAuditableEntityOfGuid(Type entityType)
     {
-        entityType.BaseType.Should().Be(typeof(AuditableEntity<Guid>),
-            $"{entityType.Name} must derive directly from AuditableEntity<Guid> per BE-002/003");
+        entityType
+            .BaseType.Should()
+            .Be(
+                typeof(AuditableEntity<Guid>),
+                $"{entityType.Name} must derive directly from AuditableEntity<Guid> per BE-002/003"
+            );
     }
 
     [Theory]
     [MemberData(nameof(AllEntityTypes))]
     public void Entity_ImplementsITenantAwareEntity(Type entityType)
     {
-        typeof(ITenantAwareEntity).IsAssignableFrom(entityType).Should().BeTrue(
-            $"{entityType.Name} must implement ITenantAwareEntity so BaseDbContext.ApplyTenantFilters scopes it (CO-01)");
+        typeof(ITenantAwareEntity).IsAssignableFrom(entityType).Should().BeTrue();
     }
 
     [Theory]
@@ -71,7 +82,9 @@ public class EntityShapeTests
     {
         // Architecture Map §4.3: PriceBookVersion is "immutable once published". A freshly
         // constructed version must never default to Published.
-        new PriceBookVersion().Status.Should().Be(PriceBookVersionStatus.Draft);
+        new PriceBookVersion()
+            .Status.Should()
+            .Be(PriceBookVersionStatus.Draft);
     }
 
     [Fact]
@@ -101,7 +114,9 @@ public class EntityShapeTests
     {
         // A quote must never be born already Converted — D-22: "a quote does not itself reserve...
         // is not a guarantee of entitlement capacity".
-        new PriceQuote().Status.Should().Be(PriceQuoteStatus.Active);
+        new PriceQuote()
+            .Status.Should()
+            .Be(PriceQuoteStatus.Active);
     }
 
     [Fact]
@@ -116,9 +131,18 @@ public class EntityShapeTests
         // AGENTS.md §6.1: no cross-module EF navigation/FK. Assert the cross-module reference
         // properties on the two entities that carry one are plain Guid/Guid? — never a navigation
         // property to a type outside this module's own Entities namespace.
-        typeof(CustomerAgreementRate).GetProperty("PartyId")!.PropertyType.Should().Be(typeof(Guid));
-        typeof(CustomerAgreementRate).GetProperty("AgreementId")!.PropertyType.Should().Be(typeof(Guid?));
-        typeof(ResourceRentalOffering).GetProperty("ResourceId")!.PropertyType.Should().Be(typeof(Guid));
+        typeof(CustomerAgreementRate)
+            .GetProperty("PartyId")!
+            .PropertyType.Should()
+            .Be(typeof(Guid));
+        typeof(CustomerAgreementRate)
+            .GetProperty("AgreementId")!
+            .PropertyType.Should()
+            .Be(typeof(Guid?));
+        typeof(ResourceRentalOffering)
+            .GetProperty("ResourceId")!
+            .PropertyType.Should()
+            .Be(typeof(Guid));
         typeof(PriceQuote).GetProperty("PartyId")!.PropertyType.Should().Be(typeof(Guid));
     }
 }

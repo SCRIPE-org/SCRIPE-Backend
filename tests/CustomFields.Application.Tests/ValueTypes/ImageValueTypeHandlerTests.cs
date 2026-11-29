@@ -40,8 +40,8 @@ public sealed class ImageValueTypeHandlerTests
 {
     private readonly MediaReferenceHarness _h = new();
 
-    private ImageValueTypeHandler Handler() => new(
-        _h.Localizer, _h.EntityTypes, _h.IdEncryption, _h.ReadAuthorizer, _h.MediaFiles);
+    private ImageValueTypeHandler Handler() =>
+        new(_h.Localizer, _h.EntityTypes, _h.IdEncryption, _h.ReadAuthorizer, _h.MediaFiles);
 
     // ── The code-owned decisions ──────────────────────────────────────────────────────────────
 
@@ -70,14 +70,18 @@ public sealed class ImageValueTypeHandlerTests
     [Theory]
     [InlineData(MediaReferenceHarness.StaffKey)]
     [InlineData(MediaReferenceHarness.UserKey)]
-    public void Validate_ShouldRefuseARegisteredTargetThatIsNotAMediaFile(string registeredNonMediaKey)
+    public void Validate_ShouldRefuseARegisteredTargetThatIsNotAMediaFile(
+        string registeredNonMediaKey
+    )
     {
         // The allowlist WIRED rather than merely declared -- a handler that had inherited the base
         // class's permissive "any registered type" hook would accept both of these keys while the
         // assertion above still passed.
-        var result = Handler().Validate(
-            new EntityReferenceInput(registeredNonMediaKey, "enc:" + Guid.NewGuid()),
-            _h.Definition(MediaReferenceHandlerKind.Image));
+        var result = Handler()
+            .Validate(
+                new EntityReferenceInput(registeredNonMediaKey, "enc:" + Guid.NewGuid()),
+                _h.Definition(MediaReferenceHandlerKind.Image)
+            );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -116,7 +120,12 @@ public sealed class ImageValueTypeHandlerTests
         // may still route to one component with a differing prop -- which is what "select" and
         // "multi-select" already do over one component.
         var file = new FileValueTypeHandler(
-            _h.Localizer, _h.EntityTypes, _h.IdEncryption, _h.ReadAuthorizer, _h.MediaFiles).Descriptor;
+            _h.Localizer,
+            _h.EntityTypes,
+            _h.IdEncryption,
+            _h.ReadAuthorizer,
+            _h.MediaFiles
+        ).Descriptor;
         image.FieldConfigType.Should().NotBe(file.FieldConfigType);
         image.LabelKey.Should().NotBe(file.LabelKey);
     }
@@ -129,7 +138,9 @@ public sealed class ImageValueTypeHandlerTests
     [InlineData("image/svg+xml")]
     [InlineData("IMAGE/PNG")]
     [InlineData("Image/Avif")]
-    public async Task ValidateReferenceAsync_ShouldAcceptAnyImageContentType_CaseInsensitively(string contentType)
+    public async Task ValidateReferenceAsync_ShouldAcceptAnyImageContentType_CaseInsensitively(
+        string contentType
+    )
     {
         // A PREFIX test on the registered MIME type, not a closed list of subtypes: an allowlist of png
         // and jpeg would have to be extended for every format the upload path already accepts, and each
@@ -137,12 +148,25 @@ public sealed class ImageValueTypeHandlerTests
         // "Image/Avif" are the case-insensitivity cases -- an Ordinal comparison would refuse a
         // perfectly good photo on the strength of how some upload client capitalized a header.
         var fileId = Guid.NewGuid();
-        _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, MediaReferenceHarness.RecordId, contentType);
+        _h.StoreFile(
+            fileId,
+            MediaReferenceHarness.StaffKey,
+            MediaReferenceHarness.RecordId,
+            contentType
+        );
         var handler = Handler();
         var definition = _h.Definition(MediaReferenceHandlerKind.Image);
 
-        var validated = handler.Validate(new EntityReferenceInput("media.file", "enc:" + fileId), definition);
-        var result = await handler.ValidateReferenceAsync(validated.Value, definition, _h.Owner, default);
+        var validated = handler.Validate(
+            new EntityReferenceInput("media.file", "enc:" + fileId),
+            definition
+        );
+        var result = await handler.ValidateReferenceAsync(
+            validated.Value,
+            definition,
+            _h.Owner,
+            default
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeSameAs(validated.Value);
@@ -157,14 +181,25 @@ public sealed class ImageValueTypeHandlerTests
         // against the SAME owned PDF proves the difference is the content type and nothing else -- same
         // registry, same owner, same read authorizer, same row.
         var fileId = Guid.NewGuid();
-        _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, MediaReferenceHarness.RecordId, "application/pdf");
+        _h.StoreFile(
+            fileId,
+            MediaReferenceHarness.StaffKey,
+            MediaReferenceHarness.RecordId,
+            "application/pdf"
+        );
 
         var image = Handler();
         var imageDefinition = _h.Definition(MediaReferenceHandlerKind.Image);
         var imageValidated = image.Validate(
-            new EntityReferenceInput("media.file", "enc:" + fileId), imageDefinition);
+            new EntityReferenceInput("media.file", "enc:" + fileId),
+            imageDefinition
+        );
         var refused = await image.ValidateReferenceAsync(
-            imageValidated.Value, imageDefinition, _h.Owner, default);
+            imageValidated.Value,
+            imageDefinition,
+            _h.Owner,
+            default
+        );
 
         refused.IsFailure.Should().BeTrue();
         refused.Error.Message.Should().Be("customFields.values.mediaReferenceNotAnImage");
@@ -175,21 +210,36 @@ public sealed class ImageValueTypeHandlerTests
         refused.Error.Message.Should().NotBe("customFields.values.mediaReferenceOwnerMismatch");
 
         var file = new FileValueTypeHandler(
-            _h.Localizer, _h.EntityTypes, _h.IdEncryption, _h.ReadAuthorizer, _h.MediaFiles);
+            _h.Localizer,
+            _h.EntityTypes,
+            _h.IdEncryption,
+            _h.ReadAuthorizer,
+            _h.MediaFiles
+        );
         var fileDefinition = _h.Definition(MediaReferenceHandlerKind.File);
         var fileValidated = file.Validate(
-            new EntityReferenceInput("media.file", "enc:" + fileId), fileDefinition);
+            new EntityReferenceInput("media.file", "enc:" + fileId),
+            fileDefinition
+        );
         var accepted = await file.ValidateReferenceAsync(
-            fileValidated.Value, fileDefinition, _h.Owner, default);
+            fileValidated.Value,
+            fileDefinition,
+            _h.Owner,
+            default
+        );
 
-        accepted.IsSuccess.Should().BeTrue("a File field accepts whatever the upload path accepted");
+        accepted
+            .IsSuccess.Should()
+            .BeTrue("a File field accepts whatever the upload path accepted");
     }
 
     [Theory]
     [InlineData("text/image")]
     [InlineData("application/image+json")]
     [InlineData("not-image/png")]
-    public async Task ValidateReferenceAsync_ShouldRefuseATypeThatMerelyCONTAINSImage(string contentType)
+    public async Task ValidateReferenceAsync_ShouldRefuseATypeThatMerelyCONTAINSImage(
+        string contentType
+    )
     {
         // A PREFIX, not a substring. "text/image" and "application/image+json" both contain the word
         // and are not images, so a Contains-based check would admit them -- and "not-image/png" is the
@@ -197,12 +247,25 @@ public sealed class ImageValueTypeHandlerTests
         // can be made to contain any word at all. Only the leading "image/" means the thing this field
         // requires.
         var fileId = Guid.NewGuid();
-        _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, MediaReferenceHarness.RecordId, contentType);
+        _h.StoreFile(
+            fileId,
+            MediaReferenceHarness.StaffKey,
+            MediaReferenceHarness.RecordId,
+            contentType
+        );
         var handler = Handler();
         var definition = _h.Definition(MediaReferenceHandlerKind.Image);
 
-        var validated = handler.Validate(new EntityReferenceInput("media.file", "enc:" + fileId), definition);
-        var result = await handler.ValidateReferenceAsync(validated.Value, definition, _h.Owner, default);
+        var validated = handler.Validate(
+            new EntityReferenceInput("media.file", "enc:" + fileId),
+            definition
+        );
+        var result = await handler.ValidateReferenceAsync(
+            validated.Value,
+            definition,
+            _h.Owner,
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Message.Should().Be("customFields.values.mediaReferenceNotAnImage");
@@ -212,19 +275,34 @@ public sealed class ImageValueTypeHandlerTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task ValidateReferenceAsync_ShouldRefuseAFileWithNoRecordedContentType(string contentType)
+    public async Task ValidateReferenceAsync_ShouldRefuseAFileWithNoRecordedContentType(
+        string contentType
+    )
     {
         // Should not be reachable -- the column is non-nullable and registration records what it was
         // given -- but "no recorded type" is not evidence of an image, and this is the type whose whole
         // job is to require one. Same message as a wrong type, deliberately: to whoever has to fix it,
         // both mean "this file is not usable in an image field".
         var fileId = Guid.NewGuid();
-        _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, MediaReferenceHarness.RecordId, contentType);
+        _h.StoreFile(
+            fileId,
+            MediaReferenceHarness.StaffKey,
+            MediaReferenceHarness.RecordId,
+            contentType
+        );
         var handler = Handler();
         var definition = _h.Definition(MediaReferenceHandlerKind.Image);
 
-        var validated = handler.Validate(new EntityReferenceInput("media.file", "enc:" + fileId), definition);
-        var result = await handler.ValidateReferenceAsync(validated.Value, definition, _h.Owner, default);
+        var validated = handler.Validate(
+            new EntityReferenceInput("media.file", "enc:" + fileId),
+            definition
+        );
+        var result = await handler.ValidateReferenceAsync(
+            validated.Value,
+            definition,
+            _h.Owner,
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Message.Should().Be("customFields.values.mediaReferenceNotAnImage");
@@ -246,8 +324,16 @@ public sealed class ImageValueTypeHandlerTests
         var handler = Handler();
         var definition = _h.Definition(MediaReferenceHandlerKind.Image);
 
-        var validated = handler.Validate(new EntityReferenceInput("media.file", "enc:" + fileId), definition);
-        var result = await handler.ValidateReferenceAsync(validated.Value, definition, _h.Owner, default);
+        var validated = handler.Validate(
+            new EntityReferenceInput("media.file", "enc:" + fileId),
+            definition
+        );
+        var result = await handler.ValidateReferenceAsync(
+            validated.Value,
+            definition,
+            _h.Owner,
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Message.Should().Be("customFields.values.mediaReferenceOwnerMismatch");
@@ -263,15 +349,31 @@ public sealed class ImageValueTypeHandlerTests
         // not readable, never what kind of file it is, and the media port is not consulted at all -- so
         // no amount of guessing ids reveals which of them are images.
         var fileId = Guid.NewGuid();
-        _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, MediaReferenceHarness.RecordId, "application/pdf");
-        _h.ReadAuthorizer
-            .CanReadAsync(MediaReferenceHarness.MediaKey, fileId, Arg.Any<CancellationToken>())
+        _h.StoreFile(
+            fileId,
+            MediaReferenceHarness.StaffKey,
+            MediaReferenceHarness.RecordId,
+            "application/pdf"
+        );
+        _h.ReadAuthorizer.CanReadAsync(
+                MediaReferenceHarness.MediaKey,
+                fileId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
         var handler = Handler();
         var definition = _h.Definition(MediaReferenceHandlerKind.Image);
 
-        var validated = handler.Validate(new EntityReferenceInput("media.file", "enc:" + fileId), definition);
-        var result = await handler.ValidateReferenceAsync(validated.Value, definition, _h.Owner, default);
+        var validated = handler.Validate(
+            new EntityReferenceInput("media.file", "enc:" + fileId),
+            definition
+        );
+        var result = await handler.ValidateReferenceAsync(
+            validated.Value,
+            definition,
+            _h.Owner,
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Message.Should().Be("customFields.values.referenceTargetNotReadable");

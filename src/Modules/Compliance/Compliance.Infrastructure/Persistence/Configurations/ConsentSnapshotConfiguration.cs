@@ -13,9 +13,17 @@ public class ConsentSnapshotConfiguration : IEntityTypeConfiguration<ConsentSnap
     {
         builder.Property(x => x.ConsentVersion).HasMaxLength(50).IsRequired();
 
-        builder.HasIndex(x => new { x.TenantId, x.SubjectId, x.PurposeId }).IsUnique();
+        builder
+            .HasIndex(x => new
+            {
+                x.TenantId,
+                x.SubjectId,
+                x.PurposeId,
+            })
+            .IsUnique();
 
-        builder.HasOne(x => x.Purpose)
+        builder
+            .HasOne(x => x.Purpose)
             .WithMany()
             .HasForeignKey(x => x.PurposeId)
             .OnDelete(DeleteBehavior.Restrict);

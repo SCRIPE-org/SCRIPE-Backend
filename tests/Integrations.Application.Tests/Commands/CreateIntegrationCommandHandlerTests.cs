@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using Integrations.Application.Abstractions;
 using Integrations.Application.Commands;
 using Integrations.Domain.Entities;
 using Integrations.Domain.Interfaces;
-using Integrations.Application.Abstractions;
+using NSubstitute;
 
 namespace Integrations.Application.Tests.Commands;
 
@@ -16,7 +16,8 @@ public sealed class CreateIntegrationCommandHandlerTests
 {
     private readonly IIntegrationRepository _repository = Substitute.For<IIntegrationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IIntegrationsUnitOfWork _unitOfWork = Substitute.For<IIntegrationsUnitOfWork>();
+    private readonly IIntegrationsUnitOfWork _unitOfWork =
+        Substitute.For<IIntegrationsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly CreateIntegrationCommandHandler _handler;
 
@@ -30,7 +31,9 @@ public sealed class CreateIntegrationCommandHandlerTests
     {
         // Arrange
         var command = new CreateIntegrationCommand("Test Name", "Test Description");
-        _repository.NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>()).Returns(false);
+        _repository
+            .NameExistsAsync(command.Name, null, Arg.Any<CancellationToken>())
+            .Returns(false);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-id");
 
         // Act

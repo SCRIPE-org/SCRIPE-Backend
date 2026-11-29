@@ -17,5 +17,10 @@ public interface IDeveloperPayoutRepository : IRepository<DeveloperPayout, Guid>
     /// <param name="pageSize">Maximum items per page.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple of matching payouts and total count for pagination.</returns>
-    Task<(List<DeveloperPayout> Items, int Total)> GetPagedByDeveloperAsync(Guid developerProfileId, int page, int pageSize, CancellationToken ct = default);
+    Task<(List<DeveloperPayout> Items, int Total)> GetPagedByDeveloperAsync(
+        Guid developerProfileId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    );
 }

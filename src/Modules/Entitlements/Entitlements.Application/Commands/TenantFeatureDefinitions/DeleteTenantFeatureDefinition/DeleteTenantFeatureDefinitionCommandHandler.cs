@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.TenantFeatureDefinitions.DeleteTenantFeatureDefinition;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.TenantFeatureDefinitions.DeleteTenantFeatureDefinition;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -25,7 +25,8 @@ public sealed class DeleteTenantFeatureDefinitionCommandHandler
         ITenantFeatureDefinitionRepository repo,
         IIdEncryptionService enc,
         IEntitlementsUnitOfWork uow,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repo = repo;
         _enc = enc;
@@ -33,13 +34,23 @@ public sealed class DeleteTenantFeatureDefinitionCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(DeleteTenantFeatureDefinitionCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        DeleteTenantFeatureDefinitionCommand request,
+        CancellationToken ct
+    )
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("feature definition") }]);
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("feature definition") }]
+            );
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;
 
@@ -49,8 +60,10 @@ public sealed class DeleteTenantFeatureDefinitionCommandHandler
 
         // Block deletion if referenced by any plan
         if (await _repo.IsReferencedByPlansAsync(id, ct))
-            return Error.Conflict(ErrorCodes.AlreadyExists,
-                _l["entity.cannotDelete", new { entity = _l["entities.featureDefinition"] }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["entity.cannotDelete", new { entity = _l["entities.featureDefinition"] }]
+            );
 
         _repo.Delete(definition);
         await _uow.SaveChangesAsync(ct);

@@ -13,15 +13,22 @@ namespace Venue.Application.Services;
 /// </summary>
 public static class ConflictRejectionMapper
 {
+    /// <summary>
+    /// Translates a domain-level <see cref="ConflictEvaluation"/> rejection into a localized <see cref="Error"/>.
+    /// </summary>
     public static Error ToError(ConflictEvaluation evaluation, ILocalizer l) =>
         evaluation.ReasonCode switch
         {
-            ConflictReasonCode.AvailabilityNotOpen =>
-                Error.Conflict(ErrorCodes.OperationConflict, l["booking.availabilityNotOpen"]),
+            ConflictReasonCode.AvailabilityNotOpen => Error.Conflict(
+                ErrorCodes.OperationConflict,
+                l["booking.availabilityNotOpen"]
+            ),
             ConflictReasonCode.ExclusiveOverlap or ConflictReasonCode.SharedCapacityExceeded =>
                 Error.Conflict(ErrorCodes.OperationConflict, l["booking.resourceUnavailable"]),
-            ConflictReasonCode.CapacityPolicyMissing =>
-                Error.Validation(ErrorCodes.ValidationFailed, l["booking.capacityPolicyMissing"]),
+            ConflictReasonCode.CapacityPolicyMissing => Error.Validation(
+                ErrorCodes.ValidationFailed,
+                l["booking.capacityPolicyMissing"]
+            ),
             _ => Error.Conflict(ErrorCodes.OperationConflict, evaluation.Explanation),
         };
 }

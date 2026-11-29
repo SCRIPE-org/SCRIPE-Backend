@@ -47,12 +47,14 @@ public sealed class DateTimeValueTypeHandler : IValueTypeHandler
     /// precedent LongText's Task 5 set for "textarea": reuse a real frontend
     /// concept, don't invent one).
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.dateTime",
-        BadgeVariant: "warning",
-        HasPlaceholder: false,
-        HasOptions: false,
-        FieldConfigType: "datetime");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.dateTime",
+            BadgeVariant: "warning",
+            HasPlaceholder: false,
+            HasOptions: false,
+            FieldConfigType: "datetime"
+        );
 
     /// <summary>
     /// DateTime's wire payload carries two pieces of information -- the
@@ -126,8 +128,10 @@ public sealed class DateTimeValueTypeHandler : IValueTypeHandler
             return (null, false);
         }
 
-        if (!element.TryGetProperty("timeZoneId", out var zoneElement)
-            || zoneElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        if (
+            !element.TryGetProperty("timeZoneId", out var zoneElement)
+            || zoneElement.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+        )
         {
             return (new DateTimeZoneInput(instant, null), true);
         }
@@ -173,7 +177,8 @@ public sealed class DateTimeValueTypeHandler : IValueTypeHandler
             return false;
         }
 
-        var instantMissing = input.Value is null || (input.Value is string s && string.IsNullOrWhiteSpace(s));
+        var instantMissing =
+            input.Value is null || (input.Value is string s && string.IsNullOrWhiteSpace(s));
         var zoneMissing = string.IsNullOrWhiteSpace(input.TimeZoneId);
         return instantMissing && zoneMissing;
     }
@@ -205,7 +210,8 @@ public sealed class DateTimeValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.dateTimeExpected", new { key = definition.Key }]);
+                _l["customFields.values.dateTimeExpected", new { key = definition.Key }]
+            );
         }
 
         var zoneResult = TimeZoneContext.Create(input.TimeZoneId);
@@ -214,9 +220,11 @@ public sealed class DateTimeValueTypeHandler : IValueTypeHandler
             return zoneResult.Error;
         }
 
-        return (object?)new DateTimeZoneValue(
-            DateTime.SpecifyKind(instant, DateTimeKind.Utc),
-            zoneResult.Value.TimeZoneId);
+        return (object?)
+            new DateTimeZoneValue(
+                DateTime.SpecifyKind(instant, DateTimeKind.Utc),
+                zoneResult.Value.TimeZoneId
+            );
     }
 
     /// <summary>
@@ -261,12 +269,21 @@ public sealed class DateTimeValueTypeHandler : IValueTypeHandler
     {
         switch (scalar)
         {
-            case DateTime dt: value = dt; return true;
-            case string s when DateTime.TryParse(
-                s, CultureInfo.InvariantCulture,
-                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed):
-                value = parsed; return true;
-            default: value = default; return false;
+            case DateTime dt:
+                value = dt;
+                return true;
+            case string s
+                when DateTime.TryParse(
+                    s,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal,
+                    out var parsed
+                ):
+                value = parsed;
+                return true;
+            default:
+                value = default;
+                return false;
         }
     }
 }

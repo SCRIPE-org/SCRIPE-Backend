@@ -5,7 +5,8 @@ namespace Finance.Application.Commands;
 /// <summary>
 /// Validator for IssueCustomerInvoiceCommand.
 /// </summary>
-public sealed class IssueCustomerInvoiceCommandValidator : AbstractValidator<IssueCustomerInvoiceCommand>
+public sealed class IssueCustomerInvoiceCommandValidator
+    : AbstractValidator<IssueCustomerInvoiceCommand>
 {
     public IssueCustomerInvoiceCommandValidator()
     {

@@ -9,7 +9,7 @@ namespace Marketplace.Infrastructure.BackgroundJobs;
 /// Daily install count aggregation job for marketplace analytics.
 /// Takes a daily snapshot of each app listing's ActiveInstalls and TotalInstalls counters
 /// and stores them in the AppInstallCounts table for historical trending.
-/// 
+///
 /// <para><b>Schedule:</b> Daily at 1:00 AM UTC.</para>
 /// <para><b>Idempotency:</b> Skips listings that already have a snapshot for today.</para>
 /// </summary>
@@ -30,28 +30,35 @@ public class InstallCountAggregationJob(
         var today = DateTime.UtcNow.Date;
 
         // Check which listings already have a snapshot for today
-        var existingSnapshots = await context.AppInstallCounts
-            .Where(ic => ic.Date == today)
+        var existingSnapshots = await context
+            .AppInstallCounts.Where(ic => ic.Date == today)
             .Select(ic => ic.AppListingId)
             .ToListAsync(ct);
 
         // Get all published listings that don't have today's snapshot
-        var listings = await context.AppListings
-            .Where(l => l.IsPublished && !l.IsDeleted)
+        var listings = await context
+            .AppListings.Where(l => l.IsPublished && !l.IsDeleted)
             .Where(l => !existingSnapshots.Contains(l.Id))
-            .Select(l => new { l.Id, l.ActiveInstalls, l.TotalInstalls })
+            .Select(l => new
+            {
+                l.Id,
+                l.ActiveInstalls,
+                l.TotalInstalls,
+            })
             .ToListAsync(ct);
 
         foreach (var listing in listings)
         {
-            context.AppInstallCounts.Add(new Marketplace.Domain.Entities.AppInstallCount
-            {
-                Id = Guid.NewGuid(),
-                AppListingId = listing.Id,
-                NetInstalls = 0, // Delta is zero at snapshot time; updated by purchase/uninstall events
-                TotalActiveInstalls = listing.ActiveInstalls,
-                Date = today,
-            });
+            context.AppInstallCounts.Add(
+                new Marketplace.Domain.Entities.AppInstallCount
+                {
+                    Id = Guid.NewGuid(),
+                    AppListingId = listing.Id,
+                    NetInstalls = 0, // Delta is zero at snapshot time; updated by purchase/uninstall events
+                    TotalActiveInstalls = listing.ActiveInstalls,
+                    Date = today,
+                }
+            );
         }
 
         if (listings.Count > 0)
@@ -59,7 +66,9 @@ public class InstallCountAggregationJob(
             await context.SaveChangesAsync(ct);
             logger.LogInformation(
                 "Captured install count snapshots for {Count} listings on {Date:yyyy-MM-dd}",
-                listings.Count, today);
+                listings.Count,
+                today
+            );
         }
         else
         {

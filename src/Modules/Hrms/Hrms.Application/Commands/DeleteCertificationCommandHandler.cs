@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Handler for DeleteCertificationCommand
 /// </summary>
-public sealed class DeleteCertificationCommandHandler : IRequestHandler<DeleteCertificationCommand, Result>
+public sealed class DeleteCertificationCommandHandler
+    : IRequestHandler<DeleteCertificationCommand, Result>
 {
     private readonly ICertificationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -22,7 +23,8 @@ public sealed class DeleteCertificationCommandHandler : IRequestHandler<DeleteCe
         ICertificationRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -37,7 +39,8 @@ public sealed class DeleteCertificationCommandHandler : IRequestHandler<DeleteCe
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("certification") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("certification") }]
+            );
         }
         var id = decrypted.Value;
 

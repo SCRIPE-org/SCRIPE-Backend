@@ -1,6 +1,7 @@
-using Core.Application.Common;
-using Plugins.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Common;
+using Core.Application.Features.Webhooks;
+using Plugins.Application.Abstractions;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -14,16 +15,31 @@ public sealed class SubscribePluginWebhookCommandHandler(
     IPluginsUnitOfWork uow
 ) : IRequestHandler<SubscribePluginWebhookCommand, Result<Guid>>
 {
-    public async Task<Result<Guid>> Handle(SubscribePluginWebhookCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(
+        SubscribePluginWebhookCommand request,
+        CancellationToken ct
+    )
     {
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
-        if (installation is null
+        if (
+            installation is null
             || installation.TenantId != request.TenantId
-            || installation.Id != request.CallerInstallationId)
+            || installation.Id != request.CallerInstallationId
+        )
             return Result.Failure<Guid>(Error.NotFound("Installation not found"));
 
         if (installation.Status != InstallationStatus.Active)
-            return Result.Failure<Guid>(Error.Validation("Plugin must be active to subscribe to events"));
+            return Result.Failure<Guid>(
+                Error.Validation("Plugin must be active to subscribe to events")
+            );
+
+        if (!WebhookUrlPolicy.IsStructurallyValid(request.CallbackUrl))
+            return Result.Failure<Guid>(
+                Error.Validation(
+                    "Webhook.InvalidUrl",
+                    "Webhook callback URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+                )
+            );
 
         var subscription = new PluginWebhookSubscription
         {
@@ -31,7 +47,7 @@ public sealed class SubscribePluginWebhookCommandHandler(
             PluginInstallationId = request.InstallationId,
             TenantId = request.TenantId,
             EventType = request.EventType,
-            CallbackUrl = request.CallbackUrl,
+            CallbackUrl = request.CallbackUrl.Trim(),
             IsActive = true,
         };
 

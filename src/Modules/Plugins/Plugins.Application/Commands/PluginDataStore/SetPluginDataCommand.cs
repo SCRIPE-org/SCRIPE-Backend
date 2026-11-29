@@ -1,5 +1,6 @@
 ﻿using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -21,8 +22,10 @@ public sealed record SetPluginDataCommand(
     string Key,
     string ValueJson,
     Guid CallerInstallationId
-) : ICommand, IRequireFeature, IHasRestrictableFields
+) : ICommand, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Plugins.Enabled";
 
     /// <summary>

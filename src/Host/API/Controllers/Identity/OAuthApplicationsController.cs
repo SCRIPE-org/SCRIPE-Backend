@@ -8,6 +8,7 @@ using global::Identity.Application.Commands.OAuthApplication;
 using global::Identity.Application.DTOs.OAuthApplication;
 using global::Identity.Application.Queries.OAuthApplication;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
@@ -20,10 +21,13 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/oauth-applications")]
 [AdminOnly]
 [BelongsToModule("Identity")]
-public class OAuthApplicationsController : ControllerBase
+[API.Filters.Resource("oauth_apps")]
+[EnableRateLimiting("per-user")]
+public sealed class OAuthApplicationsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="OAuthApplicationsController"/>.</summary>
     public OAuthApplicationsController(ISender mediator)
     {
         _mediator = mediator;
@@ -45,7 +49,8 @@ public class OAuthApplicationsController : ControllerBase
         CancellationToken ct = default
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var query = new GetOAuthApplicationsQuery(page, pageSize, search);
         var result = await _mediator.Send(query, ct);
 
@@ -101,10 +106,11 @@ public class OAuthApplicationsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        return CreatedAtAction(nameof(GetById), new { id = result.Value.Id }, result.Value);
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetById),
+            value => new { id = value.Id }
+        );
     }
 
     /// <summary>
@@ -178,11 +184,6 @@ public class OAuthApplicationsController : ControllerBase
         var command = new RegenerateOAuthSecretCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 }

@@ -1,5 +1,5 @@
-﻿using Core.Domain.Primitives;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using Core.Domain.Primitives;
 using Venue.Domain.ConflictEngine;
 using static Venue.Domain.Tests.ConflictEngine.ConflictEngineTestFixtures;
 
@@ -72,11 +72,14 @@ public sealed class ConflictEngineBucketAndLockOrderTests
 
         var order = ConflictEvaluator.DeriveLockOrder(new[] { higher, lower }, interval);
 
-        order.Should().Equal(
-            new ResourceBucketKey(lower, Utc(9, 0)),
-            new ResourceBucketKey(lower, Utc(9, 30)),
-            new ResourceBucketKey(higher, Utc(9, 0)),
-            new ResourceBucketKey(higher, Utc(9, 30)));
+        order
+            .Should()
+            .Equal(
+                new ResourceBucketKey(lower, Utc(9, 0)),
+                new ResourceBucketKey(lower, Utc(9, 30)),
+                new ResourceBucketKey(higher, Utc(9, 0)),
+                new ResourceBucketKey(higher, Utc(9, 30))
+            );
     }
 
     [Fact]
@@ -100,7 +103,7 @@ public sealed class ConflictEngineBucketAndLockOrderTests
         foreach (var permutation in permutations)
         {
             var result = ConflictEvaluator.DeriveLockOrder(permutation, interval);
-            result.Should().Equal(baseline);
+            result.Should().Equal(baseline.ToArray());
         }
     }
 
@@ -117,8 +120,12 @@ public sealed class ConflictEngineBucketAndLockOrderTests
         // Sanity check: they really do share a bucket, yet do not overlap exactly.
         var existingBuckets = ConflictEvaluator.DecomposeBuckets(existingInterval);
         var requestBuckets = ConflictEvaluator.DecomposeBuckets(requestInterval);
-        existingBuckets.Intersect(requestBuckets)
-            .Should().NotBeEmpty("the two intervals must share at least one bucket for this test to be meaningful");
+        existingBuckets
+            .Intersect(requestBuckets)
+            .Should()
+            .NotBeEmpty(
+                "the two intervals must share at least one bucket for this test to be meaningful"
+            );
         existingInterval.Overlaps(requestInterval).Should().BeFalse();
 
         var request = new AllocationRequest(resourceId, 1, requestInterval);
@@ -126,7 +133,12 @@ public sealed class ConflictEngineBucketAndLockOrderTests
         var graph = ResourceGraph.ForLeaf(resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { Exclusive() }, OpenAllDay(resourceId), active, request);
+            graph,
+            new[] { Exclusive() },
+            OpenAllDay(resourceId),
+            active,
+            request
+        );
 
         result.IsAllowed.Should().BeTrue();
     }

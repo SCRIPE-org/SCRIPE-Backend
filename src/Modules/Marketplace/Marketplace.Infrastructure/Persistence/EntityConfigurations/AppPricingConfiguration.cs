@@ -20,7 +20,8 @@ public class AppPricingConfiguration : IEntityTypeConfiguration<AppPricing>
         builder.Property(x => x.Price).HasPrecision(18, 4);
         builder.Property(x => x.Currency).HasMaxLength(3);
 
-        builder.HasOne(x => x.AppListing)
+        builder
+            .HasOne(x => x.AppListing)
             .WithOne(x => x.Pricing)
             .HasForeignKey<AppPricing>(x => x.AppListingId)
             .OnDelete(DeleteBehavior.Cascade);

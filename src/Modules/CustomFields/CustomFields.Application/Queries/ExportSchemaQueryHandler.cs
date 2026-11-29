@@ -1,7 +1,7 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.SchemaPortability;
@@ -23,8 +23,7 @@ namespace CustomFields.Application.Queries;
 /// <summary>
 /// Represents the ExportSchemaQuery type.
 /// </summary>
-public sealed record ExportSchemaQuery(string? EntityTypeKey = null)
-    : IQuery<Result<SchemaBundle>>;
+public sealed record ExportSchemaQuery(string? EntityTypeKey = null) : IQuery<Result<SchemaBundle>>;
 
 /// <summary>
 /// Fail-closed quarantine for <see cref="ExportSchemaQuery"/>. While
@@ -52,7 +51,8 @@ public sealed class ExportSchemaQueryHandler
         IFieldGroupRepository groups,
         IEntityTypeRegistry entityTypes,
         ICustomFieldRestrictionResolver restrictions,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fields = fields;
         _definitions = definitions;
@@ -75,16 +75,24 @@ public sealed class ExportSchemaQueryHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = scopedKey }]);
+                _l["customFields.unknownEntityType", new { key = scopedKey }]
+            );
         }
 
         var (fields, _) = await _fields.GetPagedAsync(
-            page: 1, pageSize: MaxDefinitions + 1, search: null, entityTypeKey: scopedKey, ct);
+            page: 1,
+            pageSize: MaxDefinitions + 1,
+            search: null,
+            entityTypeKey: scopedKey,
+            ct
+        );
 
         if (fields.Count > MaxDefinitions)
         {
             return Error.Validation(
-                ErrorCodes.Range, _l["customFields.export.tooManyRows", new { max = MaxDefinitions }]);
+                ErrorCodes.Range,
+                _l["customFields.export.tooManyRows", new { max = MaxDefinitions }]
+            );
         }
 
         var visible = FilterRestricted(fields);
@@ -97,21 +105,34 @@ public sealed class ExportSchemaQueryHandler
         // reason worth stating: every id passed in came from the tenant-FILTERED read above, so this
         // is a strict descent from an already-authorized set rather than a cross-tenant lookup. It
         // would stop being safe the moment a caller-supplied id reached it.
-        var twins = visible.Count == 0
-            ? []
-            : await _definitions.GetByIdsIgnoringTenantAsync(visible.Select(f => f.Id).ToArray(), ct);
+        var twins =
+            visible.Count == 0
+                ? []
+                : await _definitions.GetByIdsIgnoringTenantAsync(
+                    visible.Select(f => f.Id).ToArray(),
+                    ct
+                );
         var groupIdByDefinitionId = twins
             .Where(t => t.FieldGroupId.HasValue)
             .ToDictionary(t => t.Id, t => t.FieldGroupId!.Value);
 
-        var groupsByEntityType = new Dictionary<string, IReadOnlyList<FieldGroup>>(StringComparer.Ordinal);
-        foreach (var entityTypeKey in visible.Select(f => f.EntityTypeKey).Distinct(StringComparer.Ordinal))
+        var groupsByEntityType = new Dictionary<string, IReadOnlyList<FieldGroup>>(
+            StringComparer.Ordinal
+        );
+        foreach (
+            var entityTypeKey in visible
+                .Select(f => f.EntityTypeKey)
+                .Distinct(StringComparer.Ordinal)
+        )
         {
-            groupsByEntityType[entityTypeKey] = await _groups.GetByEntityTypeAsync(entityTypeKey, ct);
+            groupsByEntityType[entityTypeKey] = await _groups.GetByEntityTypeAsync(
+                entityTypeKey,
+                ct
+            );
         }
 
-        var groupById = groupsByEntityType.Values
-            .SelectMany(g => g)
+        var groupById = groupsByEntityType
+            .Values.SelectMany(g => g)
             .GroupBy(g => g.Id)
             .ToDictionary(g => g.Key, g => g.First());
 
@@ -137,11 +158,12 @@ public sealed class ExportSchemaQueryHandler
                 // SetNull FK never cleaned up because the delete was soft -- becomes null rather than
                 // failing the export.
                 GroupStableKey: groupIdByDefinitionId.TryGetValue(field.Id, out var groupId)
-                    && groupById.TryGetValue(groupId, out var group)
-                        ? group.StableKey
-                        : null,
+                && groupById.TryGetValue(groupId, out var group)
+                    ? group.StableKey
+                    : null,
                 IsGlobal: field.TenantId is null,
-                ReferenceTargetEntityTypeKey: field.ReferenceTargetEntityTypeKey))
+                ReferenceTargetEntityTypeKey: field.ReferenceTargetEntityTypeKey
+            ))
             .OrderBy(d => d.EntityTypeKey, StringComparer.Ordinal)
             .ThenBy(d => d.SortOrder)
             .ThenBy(d => d.Key, StringComparer.Ordinal)
@@ -149,17 +171,29 @@ public sealed class ExportSchemaQueryHandler
 
         // Every group in scope, not only the referenced ones. An empty group is part of the schema --
         // an admin arranged a form that way -- and dropping it would make a round trip lossy.
-        var exportedGroups = groupsByEntityType.Values
-            .SelectMany(g => g)
+        var exportedGroups = groupsByEntityType
+            .Values.SelectMany(g => g)
             .Select(g => new SchemaGroup(
-                g.EntityTypeKey, g.StableKey, g.LabelEn, g.LabelAr, g.SortOrder, g.TenantId is null))
+                g.EntityTypeKey,
+                g.StableKey,
+                g.LabelEn,
+                g.LabelAr,
+                g.SortOrder,
+                g.TenantId is null
+            ))
             .OrderBy(g => g.EntityTypeKey, StringComparer.Ordinal)
             .ThenBy(g => g.SortOrder)
             .ThenBy(g => g.StableKey, StringComparer.Ordinal)
             .ToList();
 
-        return Result<SchemaBundle>.Success(new SchemaBundle(
-            SchemaBundle.CurrentFormatVersion, scopedKey, exportedGroups, exportedDefinitions));
+        return Result<SchemaBundle>.Success(
+            new SchemaBundle(
+                SchemaBundle.CurrentFormatVersion,
+                scopedKey,
+                exportedGroups,
+                exportedDefinitions
+            )
+        );
     }
 
     /// <summary>
@@ -180,7 +214,8 @@ public sealed class ExportSchemaQueryHandler
 
             var restricted = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
             visible.AddRange(
-                restricted.Count == 0 ? group : group.Where(f => !restricted.Contains(f.Key)));
+                restricted.Count == 0 ? group : group.Where(f => !restricted.Contains(f.Key))
+            );
         }
 
         return visible;

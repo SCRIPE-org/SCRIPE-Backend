@@ -1,16 +1,18 @@
-﻿using Core.Domain.Abstractions;
+﻿using Communication.Infrastructure.Persistence;
+using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using Core.Domain.Specifications;
 using Core.Domain.Enums;
+using Core.Domain.Specifications;
 using Microsoft.EntityFrameworkCore;
-using Communication.Infrastructure.Persistence;
 
 namespace Communication.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Represents the SentEmailLogRepository type.
 /// </summary>
-public sealed class SentEmailLogRepository : ISentEmailLogRepository, Communication.Domain.Interfaces.ICommunicationEmailRetryRepository
+public sealed class SentEmailLogRepository
+    : ISentEmailLogRepository,
+        Communication.Domain.Interfaces.ICommunicationEmailRetryRepository
 {
     private readonly CommunicationDbContext _db;
 
@@ -123,19 +125,26 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository, Communicat
             .Distinct()
             .ToArray();
 
-        var query = _db.SentEmailLogs
-            .IgnoreQueryFilters()
-            .Where(log => !log.IsDeleted
+        var query = _db
+            .SentEmailLogs.IgnoreQueryFilters()
+            .Where(log =>
+                !log.IsDeleted
                 && log.Status == EmailDeliveryStatus.Failed
+                && log.SenderRole != EmailSenderRole.Auth
                 && log.RetryCount < 3
-                && (EF.Property<DateTime?>(log, "RetryClaimedAt") == null
-                    || EF.Property<DateTime?>(log, "RetryClaimedAt") <= retryClaimExpiresBefore)
-                && (log.Attachments == null || log.Attachments.Trim() == ""));
+                && (
+                    EF.Property<DateTime?>(log, "RetryClaimedAt") == null
+                    || EF.Property<DateTime?>(log, "RetryClaimedAt") <= retryClaimExpiresBefore
+                )
+                && (log.Attachments == null || log.Attachments.Trim() == "")
+            );
 
         if (normalizedExcludedKeys.Length > 0)
         {
-            query = query.Where(log => log.TemplateKey == null
-                || !normalizedExcludedKeys.Contains(log.TemplateKey.ToLower()));
+            query = query.Where(log =>
+                log.TemplateKey == null
+                || !normalizedExcludedKeys.Contains(log.TemplateKey.ToLower())
+            );
         }
 
         return await query
@@ -161,35 +170,52 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository, Communicat
             .Distinct()
             .ToArray();
 
-        var query = _db.SentEmailLogs
-            .IgnoreQueryFilters()
-            .Where(log => log.Id == emailId
+        var query = _db
+            .SentEmailLogs.IgnoreQueryFilters()
+            .Where(log =>
+                log.Id == emailId
                 && !log.IsDeleted
                 && log.Status == EmailDeliveryStatus.Failed
+                && log.SenderRole != EmailSenderRole.Auth
                 && log.RetryCount == expectedRetryCount
                 && log.RetryCount < 3
-                && (EF.Property<DateTime?>(log, "RetryClaimedAt") == null
-                    || EF.Property<DateTime?>(log, "RetryClaimedAt") <= retryClaimExpiresBefore)
-                && (log.Attachments == null || log.Attachments.Trim() == ""));
+                && (
+                    EF.Property<DateTime?>(log, "RetryClaimedAt") == null
+                    || EF.Property<DateTime?>(log, "RetryClaimedAt") <= retryClaimExpiresBefore
+                )
+                && (log.Attachments == null || log.Attachments.Trim() == "")
+            );
 
         if (normalizedExcludedKeys.Length > 0)
         {
-            query = query.Where(log => log.TemplateKey == null
-                || !normalizedExcludedKeys.Contains(log.TemplateKey.ToLower()));
+            query = query.Where(log =>
+                log.TemplateKey == null
+                || !normalizedExcludedKeys.Contains(log.TemplateKey.ToLower())
+            );
         }
 
-        var claimed = await query.ExecuteUpdateAsync(setters => setters
-            .SetProperty(log => EF.Property<DateTime?>(log, "RetryClaimedAt"), (DateTime?)claimedAt)
-            .SetProperty(log => log.RetryCount, log => log.RetryCount + 1), ct);
+        var claimed = await query.ExecuteUpdateAsync(
+            setters =>
+                setters
+                    .SetProperty(
+                        log => EF.Property<DateTime?>(log, "RetryClaimedAt"),
+                        (DateTime?)claimedAt
+                    )
+                    .SetProperty(log => log.RetryCount, log => log.RetryCount + 1),
+            ct
+        );
         if (claimed != 1)
             return null;
 
         // Load after the atomic claim so EF records the new token as the original concurrency
         // value. A stale worker cannot overwrite the status if another worker later reclaims it.
-        return await _db.SentEmailLogs
-            .IgnoreQueryFilters()
-            .SingleOrDefaultAsync(log => log.Id == emailId
-                && EF.Property<DateTime?>(log, "RetryClaimedAt") == claimedAt, ct);
+        return await _db
+            .SentEmailLogs.IgnoreQueryFilters()
+            .SingleOrDefaultAsync(
+                log =>
+                    log.Id == emailId && EF.Property<DateTime?>(log, "RetryClaimedAt") == claimedAt,
+                ct
+            );
     }
 
     public void ReleaseFailedEmailRetryClaim(SentEmailLog email)
@@ -242,6 +268,8 @@ public sealed class SentEmailLogRepository : ISentEmailLogRepository, Communicat
         return result;
     }
 
-    public async Task<int> CountAsync(System.Linq.Expressions.Expression<Func<SentEmailLog, bool>> predicate, CancellationToken ct = default) =>
-        await _db.SentEmailLogs.CountAsync(predicate, ct);
+    public async Task<int> CountAsync(
+        System.Linq.Expressions.Expression<Func<SentEmailLog, bool>> predicate,
+        CancellationToken ct = default
+    ) => await _db.SentEmailLogs.CountAsync(predicate, ct);
 }

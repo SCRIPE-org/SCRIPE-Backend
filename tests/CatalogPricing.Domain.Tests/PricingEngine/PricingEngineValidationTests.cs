@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CatalogPricing.Domain.PricingEngine;
 using static CatalogPricing.Domain.Tests.PricingEngine.PricingEngineTestFixtures;
 
@@ -47,7 +47,8 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void CandidateAgreementRate_RejectsNegativeUnitPrice()
     {
-        var act = () => new CandidateAgreementRate(Guid.NewGuid(), _offeringId, _partyId, -1m, "USD", FarPast);
+        var act = () =>
+            new CandidateAgreementRate(Guid.NewGuid(), _offeringId, _partyId, -1m, "USD", FarPast);
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -55,7 +56,16 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void CandidateAgreementRate_RejectsEffectiveToAtOrBeforeEffectiveFrom()
     {
-        var act = () => new CandidateAgreementRate(Guid.NewGuid(), _offeringId, _partyId, 1m, "USD", AsOf, AsOf);
+        var act = () =>
+            new CandidateAgreementRate(
+                Guid.NewGuid(),
+                _offeringId,
+                _partyId,
+                1m,
+                "USD",
+                AsOf,
+                AsOf
+            );
 
         act.Should().Throw<ArgumentException>();
     }
@@ -63,7 +73,8 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void CandidatePricingRule_RejectsNegativeUnitPrice()
     {
-        var act = () => new CandidatePricingRule(Guid.NewGuid(), _offeringId, 0, true, -1m, "USD", FarPast);
+        var act = () =>
+            new CandidatePricingRule(Guid.NewGuid(), _offeringId, 0, true, -1m, "USD", FarPast);
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -71,7 +82,16 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void CandidatePriceBook_RejectsNegativeUnitPrice()
     {
-        var act = () => new CandidatePriceBook(Guid.NewGuid(), Guid.NewGuid(), _offeringId, 0, -1m, "USD", FarPast);
+        var act = () =>
+            new CandidatePriceBook(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                _offeringId,
+                0,
+                -1m,
+                "USD",
+                FarPast
+            );
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -79,8 +99,17 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void CandidateDiscountRule_RejectsNegativeValue()
     {
-        var act = () => new CandidateDiscountRule(
-            Guid.NewGuid(), _offeringId, 0, StackingPolicy.Exclusive, DiscountCalculationType.PercentageOff, -0.1m, true, FarPast);
+        var act = () =>
+            new CandidateDiscountRule(
+                Guid.NewGuid(),
+                _offeringId,
+                0,
+                StackingPolicy.Exclusive,
+                DiscountCalculationType.PercentageOff,
+                -0.1m,
+                true,
+                FarPast
+            );
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -88,8 +117,17 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void CandidateDiscountRule_PercentageOff_RejectsValueGreaterThanOne()
     {
-        var act = () => new CandidateDiscountRule(
-            Guid.NewGuid(), _offeringId, 0, StackingPolicy.Exclusive, DiscountCalculationType.PercentageOff, 1.5m, true, FarPast);
+        var act = () =>
+            new CandidateDiscountRule(
+                Guid.NewGuid(),
+                _offeringId,
+                0,
+                StackingPolicy.Exclusive,
+                DiscountCalculationType.PercentageOff,
+                1.5m,
+                true,
+                FarPast
+            );
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -97,9 +135,18 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void CandidateDiscountRule_PercentageOff_RejectsACurrencyCode()
     {
-        var act = () => new CandidateDiscountRule(
-            Guid.NewGuid(), _offeringId, 0, StackingPolicy.Exclusive, DiscountCalculationType.PercentageOff, 0.1m, true, FarPast,
-            currencyCode: "USD");
+        var act = () =>
+            new CandidateDiscountRule(
+                Guid.NewGuid(),
+                _offeringId,
+                0,
+                StackingPolicy.Exclusive,
+                DiscountCalculationType.PercentageOff,
+                0.1m,
+                true,
+                FarPast,
+                currencyCode: "USD"
+            );
 
         act.Should().Throw<ArgumentException>();
     }
@@ -107,8 +154,17 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void CandidateDiscountRule_AmountOff_RequiresACurrencyCode()
     {
-        var act = () => new CandidateDiscountRule(
-            Guid.NewGuid(), _offeringId, 0, StackingPolicy.Exclusive, DiscountCalculationType.AmountOff, 5m, true, FarPast);
+        var act = () =>
+            new CandidateDiscountRule(
+                Guid.NewGuid(),
+                _offeringId,
+                0,
+                StackingPolicy.Exclusive,
+                DiscountCalculationType.AmountOff,
+                5m,
+                true,
+                FarPast
+            );
 
         act.Should().Throw<ArgumentException>();
     }
@@ -116,7 +172,14 @@ public sealed class PricingEngineValidationTests
     [Fact]
     public void Evaluate_ThrowsArgumentNullException_WhenRequestIsNull()
     {
-        var act = () => PricingEvaluator.Evaluate(null!, NoAgreementRates, NoPricingRules, NoPriceBooks, NoDiscounts);
+        var act = () =>
+            PricingEvaluator.Evaluate(
+                null!,
+                NoAgreementRates,
+                NoPricingRules,
+                NoPriceBooks,
+                NoDiscounts
+            );
 
         act.Should().Throw<ArgumentNullException>();
     }
@@ -126,7 +189,8 @@ public sealed class PricingEngineValidationTests
     {
         var request = Request(_offeringId, _partyId);
 
-        var act = () => PricingEvaluator.Evaluate(request, null!, NoPricingRules, NoPriceBooks, NoDiscounts);
+        var act = () =>
+            PricingEvaluator.Evaluate(request, null!, NoPricingRules, NoPriceBooks, NoDiscounts);
 
         act.Should().Throw<ArgumentNullException>();
     }
@@ -136,7 +200,14 @@ public sealed class PricingEngineValidationTests
     {
         var request = Request(_offeringId, _partyId);
 
-        var act = () => PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, NoPriceBooks, null!);
+        var act = () =>
+            PricingEvaluator.Evaluate(
+                request,
+                NoAgreementRates,
+                NoPricingRules,
+                NoPriceBooks,
+                null!
+            );
 
         act.Should().Throw<ArgumentNullException>();
     }

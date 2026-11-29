@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
@@ -12,7 +12,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Handler for UpdateVenueProfileCommand
 /// </summary>
-public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVenueProfileCommand, Result>
+public sealed class UpdateVenueProfileCommandHandler
+    : IRequestHandler<UpdateVenueProfileCommand, Result>
 {
     private readonly IVenueProfileRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -20,12 +21,16 @@ public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVen
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateVenueProfileCommandHandler"/>.
+    /// </summary>
     public UpdateVenueProfileCommandHandler(
         IVenueProfileRepository repository,
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -34,6 +39,9 @@ public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVen
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Updates an existing venue profile after enforcing scope and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(UpdateVenueProfileCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
@@ -41,7 +49,8 @@ public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVen
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("venueProfile") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("venueProfile") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -55,11 +64,18 @@ public sealed class UpdateVenueProfileCommandHandler : IRequestHandler<UpdateVen
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        if (request.RowVersion is not null && request.RowVersion.Length > 0)
+        if (entity.RowVersion is not null && entity.RowVersion.Length > 0)
         {
-            if (entity.RowVersion is not null && entity.RowVersion.Length > 0 && !entity.RowVersion.SequenceEqual(request.RowVersion))
+            if (
+                request.RowVersion is null
+                || request.RowVersion.Length == 0
+                || !entity.RowVersion.SequenceEqual(request.RowVersion)
+            )
             {
-                return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venue.concurrencyConflict"]);
+                return Error.Conflict(
+                    ErrorCodes.ConcurrencyConflict,
+                    _l["venue.concurrencyConflict"]
+                );
             }
             _unitOfWork.SetOriginalRowVersion(entity, request.RowVersion);
         }

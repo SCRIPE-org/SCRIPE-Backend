@@ -1,16 +1,21 @@
+using System.Globalization;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for SendEmailVerificationCommand.
+/// Handler for <see cref="SendEmailVerificationCommand"/>.
+/// Scopes lookups to the active tenant (or prioritizes unverified accounts across tenants when unscoped)
+/// and returns a uniform <see cref="OtpSendResponse"/> (<c>Sent = true</c>) to prevent enumeration.
 /// </summary>
 public sealed class SendEmailVerificationCommandHandler
     : IRequestHandler<SendEmailVerificationCommand, Result<OtpSendResponse>>
@@ -18,53 +23,85 @@ public sealed class SendEmailVerificationCommandHandler
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly IUserRepository _userRepository;
-    private readonly ILocalizer _l;
+    private readonly ISecurityPolicyService _securityPolicyService;
+    private readonly ILogger<SendEmailVerificationCommandHandler>? _logger;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SendEmailVerificationCommandHandler"/> class.
+    /// </summary>
     public SendEmailVerificationCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
         IUserRepository userRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISecurityPolicyService securityPolicyService,
+        ILogger<SendEmailVerificationCommandHandler>? logger = null,
+        ICurrentUser? currentUser = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _userRepository = userRepository;
-        _l = localizer;
+        _ = localizer;
+        _securityPolicyService = securityPolicyService;
+        _logger = logger;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
+    /// <summary>
+    /// Handles the send email verification operation.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         SendEmailVerificationCommand request,
         CancellationToken ct
     )
     {
-        // Check if user exists
-        var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
-        if (user is null)
+        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+            request.TenantId,
+            request.TenantCode,
+            _currentUser,
+            _idEncryption,
+            _tenantRepository,
+            ct
+        );
+        if (invalidScope)
         {
-            // Don't reveal whether email exists
             return new OtpSendResponse(true, null, null);
         }
 
-        // Check if already verified
-        if (user.IsEmailVerified)
+        var user =
+            await _userRepository.GetByEmailForVerificationAsync(request.Email, activeTenantId, ct)
+            ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
+
+        if (
+            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+                user,
+                _tenantRepository,
+                ct
+            )
+            || user.IsEmailVerified
+        )
         {
-            return new OtpSendResponse(false, _l["verification.emailAlreadyVerified"], null);
+            return new OtpSendResponse(true, null, null);
         }
 
-        // Check rate limiting
         var canSend = await _otpService.CanSendOtpAsync(
             request.Email,
             OtpPurpose.EmailVerification,
             ct
         );
-
         if (!canSend.CanSend)
         {
-            return new OtpSendResponse(false, canSend.Message, canSend.RetryAfterSeconds);
+            return new OtpSendResponse(true, null, null);
         }
 
-        // Generate OTP
         var code = await _otpService.GenerateOtpAsync(
             user.Id,
             null,
@@ -74,17 +111,34 @@ public sealed class SendEmailVerificationCommandHandler
             ct
         );
 
-        // Send email
-        await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-            request.Email,
-            "EmailVerification",
-            new Dictionary<string, string>
-            {
-                { "Code", code },
-                { "UserName", user.FirstName ?? user.Username },
-            },
-            ct
-        );
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(user.TenantId, ct);
+        var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
+        var expiryText = expiryMinutes.ToString(CultureInfo.InvariantCulture);
+
+        try
+        {
+            await _emailSender
+                .ForRole(EmailSenderRole.Auth)
+                .SendTemplatedEmailAsync(
+                    request.Email,
+                    "EmailVerification",
+                    new Dictionary<string, string>
+                    {
+                        { "Code", code },
+                        { "UserName", user.FirstName ?? user.Username },
+                        { "ExpiresInMinutes", expiryText },
+                        { "ExpiryMinutes", expiryText },
+                    },
+                    ct
+                );
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(
+                ex,
+                "Failed to dispatch verification email; returning uniform response to avoid enumeration"
+            );
+        }
 
         return new OtpSendResponse(true, null, null);
     }

@@ -12,10 +12,11 @@ public interface IEmploymentRecordRepository : IRepository<EmploymentRecord, Gui
     /// Get paginated list of employmentRecords with optional search
     /// </summary>
     Task<(IReadOnlyList<EmploymentRecord> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          string? sortBy = null,
-          string? sortDirection = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    );
 }

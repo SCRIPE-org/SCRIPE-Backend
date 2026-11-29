@@ -40,7 +40,8 @@ public interface IFieldVisibilityRuleValidator
         CustomField target,
         string? expressionJson,
         Guid? excludeRuleId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
 
 /// <inheritdoc />
@@ -67,7 +68,8 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         IFieldVisibilityRuleLoader ruleLoader,
         IFieldRestrictionQuery fieldRestrictions,
         IEntityTypeRegistry entityTypes,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _definitions = definitions;
         _ruleLoader = ruleLoader;
@@ -81,7 +83,8 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         CustomField target,
         string? expressionJson,
         Guid? excludeRuleId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // â”€â”€ R1: only Context rules exist here â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //
@@ -94,7 +97,8 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["customFields.visibilityRules.onlyContextSupported"]);
+                _l["customFields.visibilityRules.onlyContextSupported"]
+            );
         }
 
         // â”€â”€ The payload must be readable â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -106,7 +110,11 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.visibilityRules.invalidExpression", new { reason = reason ?? "unknown" }]);
+                _l[
+                    "customFields.visibilityRules.invalidExpression",
+                    new { reason = reason ?? "unknown" }
+                ]
+            );
         }
 
         var operandKey = expression!.VisibleWhen.FieldKey;
@@ -116,7 +124,8 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["customFields.visibilityRules.selfReference", new { key = target.Key }]);
+                _l["customFields.visibilityRules.selfReference", new { key = target.Key }]
+            );
         }
 
         // â”€â”€ R6: a required field cannot be hidden â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -129,7 +138,8 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["customFields.visibilityRules.targetIsRequired", new { key = target.Key }]);
+                _l["customFields.visibilityRules.targetIsRequired", new { key = target.Key }]
+            );
         }
 
         var siblings = await _definitions.GetActiveByEntityTypeAsync(target.EntityTypeKey, ct);
@@ -139,13 +149,15 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         // A typo here is not a validation error at evaluation time: an unresolvable operand reads as
         // ABSENT, which never satisfies a comparison, so the target would be hidden permanently for
         // every record with no indication why.
-        var operand = siblings.FirstOrDefault(
-            d => string.Equals(d.Key, operandKey, StringComparison.OrdinalIgnoreCase));
+        var operand = siblings.FirstOrDefault(d =>
+            string.Equals(d.Key, operandKey, StringComparison.OrdinalIgnoreCase)
+        );
         if (operand is null)
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["customFields.visibilityRules.unknownOperand", new { key = operandKey }]);
+                _l["customFields.visibilityRules.unknownOperand", new { key = operandKey }]
+            );
         }
 
         // â”€â”€ R7: the operand must not be restricted for anyone â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -167,12 +179,16 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
         var resource = _entityTypes.Get(target.EntityTypeKey)?.PermissionResource;
         if (resource is not null)
         {
-            var restrictedAnywhere = await _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync(resource, ct);
+            var restrictedAnywhere = await _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync(
+                resource,
+                ct
+            );
             if (restrictedAnywhere.Contains(operandKey))
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    _l["customFields.visibilityRules.operandIsRestricted", new { key = operandKey }]);
+                    _l["customFields.visibilityRules.operandIsRestricted", new { key = operandKey }]
+                );
             }
         }
 
@@ -197,31 +213,49 @@ public sealed class FieldVisibilityRuleValidator : IFieldVisibilityRuleValidator
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    _l["customFields.visibilityRules.operandIsItselfRuled", new { key = operandKey }]);
+                    _l[
+                        "customFields.visibilityRules.operandIsItselfRuled",
+                        new { key = operandKey }
+                    ]
+                );
             }
 
             // (b) this rule's target is already someone else's operand -> making it hideable would
             // break THEIR rule's correctness, not this one's
-            if (FieldVisibilityExpression.TryParse(other.ExpressionJson, out var otherExpression, out _)
+            if (
+                FieldVisibilityExpression.TryParse(
+                    other.ExpressionJson,
+                    out var otherExpression,
+                    out _
+                )
                 && string.Equals(
-                    otherExpression!.VisibleWhen.FieldKey, target.Key, StringComparison.OrdinalIgnoreCase))
+                    otherExpression!.VisibleWhen.FieldKey,
+                    target.Key,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    _l["customFields.visibilityRules.targetIsAnOperand", new { key = target.Key }]);
+                    _l["customFields.visibilityRules.targetIsAnOperand", new { key = target.Key }]
+                );
             }
         }
 
         // â”€â”€ R17: bound the rules per field â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        var onThisField = existing.Count(
-            r => string.Equals(r.TargetFieldKey, target.Key, StringComparison.OrdinalIgnoreCase)
-                && (excludeRuleId is not { } ex || r.RuleId != ex));
+        var onThisField = existing.Count(r =>
+            string.Equals(r.TargetFieldKey, target.Key, StringComparison.OrdinalIgnoreCase)
+            && (excludeRuleId is not { } ex || r.RuleId != ex)
+        );
         if (onThisField >= MaxRulesPerField)
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["customFields.visibilityRules.tooManyRules",
-                    new { key = target.Key, max = MaxRulesPerField }]);
+                _l[
+                    "customFields.visibilityRules.tooManyRules",
+                    new { key = target.Key, max = MaxRulesPerField }
+                ]
+            );
         }
 
         return null;

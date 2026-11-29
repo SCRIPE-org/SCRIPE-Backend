@@ -43,9 +43,7 @@ public class CurrencyController : ControllerBase
         var query = new GetExchangeRatesQuery(baseCurrency);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>Get the last time exchange rates were updated.</summary>
@@ -75,8 +73,6 @@ public class CurrencyController : ControllerBase
     public async Task<IActionResult> GetSupportedCurrencies(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetSupportedCurrenciesQuery(), ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

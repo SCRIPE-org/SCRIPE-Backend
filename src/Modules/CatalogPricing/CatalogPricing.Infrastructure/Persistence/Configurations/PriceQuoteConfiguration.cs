@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CatalogPricing.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
@@ -23,7 +23,8 @@ public class PriceQuoteConfiguration : IEntityTypeConfiguration<PriceQuote>
         builder.HasIndex(e => new { e.TenantId, e.CalculationIdempotencyKey }).IsUnique();
 
         builder.Property(e => e.OfferingId).IsRequired();
-        builder.HasOne<Offering>()
+        builder
+            .HasOne<Offering>()
             .WithMany()
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);

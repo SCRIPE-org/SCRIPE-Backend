@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Integrations.Application.Abstractions;
 using Integrations.Domain.Interfaces;
@@ -13,7 +13,8 @@ using Entity = Integrations.Domain.Entities.Integration;
 /// <summary>
 /// Handler for CreateIntegrationCommand
 /// </summary>
-public sealed class CreateIntegrationCommandHandler : IRequestHandler<CreateIntegrationCommand, Result<string>>
+public sealed class CreateIntegrationCommandHandler
+    : IRequestHandler<CreateIntegrationCommand, Result<string>>
 {
     private readonly IIntegrationRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -24,7 +25,8 @@ public sealed class CreateIntegrationCommandHandler : IRequestHandler<CreateInte
         IIntegrationRepository repository,
         IIdEncryptionService idEncryption,
         IIntegrationsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;

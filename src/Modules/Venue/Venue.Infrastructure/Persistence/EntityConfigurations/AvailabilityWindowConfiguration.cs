@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class AvailabilityWindowConfiguration : IEntityTypeConfiguration<AvailabilityWindow>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="AvailabilityWindow"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="AvailabilityWindow"/>.</param>
     public void Configure(EntityTypeBuilder<AvailabilityWindow> builder)
     {
         builder.ToTable("AvailabilityWindows");
@@ -19,7 +23,8 @@ public class AvailabilityWindowConfiguration : IEntityTypeConfiguration<Availabi
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.ResourceId).IsRequired();
-        builder.HasOne<SchedulableResource>()
+        builder
+            .HasOne<SchedulableResource>()
             .WithMany()
             .HasForeignKey(e => e.ResourceId)
             .OnDelete(DeleteBehavior.Restrict);

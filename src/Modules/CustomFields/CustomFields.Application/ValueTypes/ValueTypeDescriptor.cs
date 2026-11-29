@@ -75,4 +75,5 @@ public sealed record ValueTypeDescriptor(
     string BadgeVariant,
     bool HasPlaceholder,
     bool HasOptions,
-    string FieldConfigType);
+    string FieldConfigType
+);

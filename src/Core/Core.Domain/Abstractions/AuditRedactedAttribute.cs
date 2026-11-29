@@ -5,6 +5,4 @@ namespace Core.Domain.Abstractions;
 /// The business value remains available to authorized application reads and writes.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
-public sealed class AuditRedactedAttribute : Attribute
-{
-}
+public sealed class AuditRedactedAttribute : Attribute { }

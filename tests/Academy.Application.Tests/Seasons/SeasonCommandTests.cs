@@ -7,7 +7,7 @@ using Academy.Application.DTOs;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using NSubstitute;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace Academy.Application.Tests.Seasons;
 

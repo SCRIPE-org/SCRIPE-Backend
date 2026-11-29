@@ -17,8 +17,7 @@ public static class DependencyInjection
     /// <summary>
     /// Add CustomFields Application services.
     /// </summary>
-    public static IServiceCollection AddCustomFieldsApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddCustomFieldsApplication(this IServiceCollection services)
     {
         // NOTE: All IObjectMappingRule implementations in this assembly are
         // auto-discovered by AddAstraFlowMapper via assembly scanning.
@@ -132,7 +131,10 @@ public static class DependencyInjection
         // that is not a captive-dependency nuisance like the ILocalizer case above, it is
         // one admin's field restrictions silently applied to every other admin.
         services.AddScoped<ICustomFieldRestrictionResolver, CustomFieldRestrictionResolver>();
-        services.AddScoped<ICustomFieldRequiredFieldsQuery, CustomFieldRequiredFieldsQueryService>();
+        services.AddScoped<
+            ICustomFieldRequiredFieldsQuery,
+            CustomFieldRequiredFieldsQueryService
+        >();
         services.AddScoped<ISetupAccountCustomFieldService, SetupAccountCustomFieldService>();
         services.AddScoped<ITenantCryptographicProvisioner, TenantCryptographicProvisioner>();
         services.AddScoped<ICustomFieldScopePolicy, CustomFieldScopePolicy>();

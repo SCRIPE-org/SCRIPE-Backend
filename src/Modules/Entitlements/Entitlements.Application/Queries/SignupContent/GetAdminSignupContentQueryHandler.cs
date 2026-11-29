@@ -23,7 +23,8 @@ public sealed class GetAdminSignupContentQueryHandler
         ISignupWelcomeContentRepository welcomeRepo,
         ISignupTrustMarkRepository trustMarkRepo,
         ISignupCustomerLogoRepository logoRepo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _settingsRepo = settingsRepo;
         _welcomeRepo = welcomeRepo;
@@ -34,7 +35,8 @@ public sealed class GetAdminSignupContentQueryHandler
 
     public async Task<Result<AdminSignupContentDto>> Handle(
         GetAdminSignupContentQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var settings = await _settingsRepo.GetDefaultAsync(ct);
         var mode = settings?.ContentMode ?? "Seeded";
@@ -63,37 +65,54 @@ public sealed class GetAdminSignupContentQueryHandler
             );
         }
 
-        var trustMarkDtos = trustMarks.Select(t => new AdminTrustMarkDto(
-            Id: _idEncryption.Encrypt(t.Id),
-            Key: t.Key,
-            Kind: t.Kind.ToString(),
-            LabelEn: t.LabelEn,
-            LabelAr: t.LabelAr,
-            IconKey: t.IconKey,
-            AssetUrl: t.AssetUrl,
-            SortOrder: t.SortOrder,
-            IsSystem: t.IsSystem,
-            IsRealData: t.IsRealData
-        )).ToList();
+        var trustMarkDtos = trustMarks
+            .Select(t => new AdminTrustMarkDto(
+                Id: _idEncryption.Encrypt(t.Id),
+                Key: t.Key,
+                Kind: t.Kind.ToString(),
+                LabelEn: t.LabelEn,
+                LabelAr: t.LabelAr,
+                IconKey: t.IconKey,
+                AssetUrl: t.AssetUrl,
+                SortOrder: t.SortOrder,
+                IsSystem: t.IsSystem,
+                IsRealData: t.IsRealData
+            ))
+            .ToList();
 
-        var logoDtos = logos.Select(l => new AdminCustomerLogoDto(
-            Id: _idEncryption.Encrypt(l.Id),
-            Key: l.Key,
-            Name: l.Name,
-            AssetUrl: l.AssetUrl,
-            SortOrder: l.SortOrder,
-            IsSystem: l.IsSystem,
-            IsRealData: l.IsRealData
-        )).ToList();
+        var logoDtos = logos
+            .Select(l => new AdminCustomerLogoDto(
+                Id: _idEncryption.Encrypt(l.Id),
+                Key: l.Key,
+                Name: l.Name,
+                AssetUrl: l.AssetUrl,
+                SortOrder: l.SortOrder,
+                IsSystem: l.IsSystem,
+                IsRealData: l.IsRealData
+            ))
+            .ToList();
 
-        return Result<AdminSignupContentDto>.Success(new AdminSignupContentDto(
-            ContentMode: mode,
-            WelcomeContent: welcomeDto ?? new AdminWelcomeContentDto(
-                string.Empty, "default", string.Empty, string.Empty,
-                string.Empty, string.Empty, string.Empty, string.Empty,
-                0, string.Empty, string.Empty, false),
-            TrustMarks: trustMarkDtos,
-            CustomerLogos: logoDtos
-        ));
+        return Result<AdminSignupContentDto>.Success(
+            new AdminSignupContentDto(
+                ContentMode: mode,
+                WelcomeContent: welcomeDto
+                    ?? new AdminWelcomeContentDto(
+                        string.Empty,
+                        "default",
+                        string.Empty,
+                        string.Empty,
+                        string.Empty,
+                        string.Empty,
+                        string.Empty,
+                        string.Empty,
+                        0,
+                        string.Empty,
+                        string.Empty,
+                        false
+                    ),
+                TrustMarks: trustMarkDtos,
+                CustomerLogos: logoDtos
+            )
+        );
     }
 }

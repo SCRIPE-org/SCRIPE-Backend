@@ -1,7 +1,7 @@
-using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
 
 namespace Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
 

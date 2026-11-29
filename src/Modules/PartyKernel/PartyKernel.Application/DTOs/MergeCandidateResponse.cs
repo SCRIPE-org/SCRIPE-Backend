@@ -4,12 +4,12 @@ namespace PartyKernel.Application.DTOs;
 /// MergeCandidate detail response DTO
 /// </summary>
 public sealed record MergeCandidateResponse(
-string Id,
-string PrimaryPartyId,
-string DuplicatePartyId,
-string Status,
-decimal MatchScore,
-string? Reason,
-DateTime CreatedAt,
-DateTime? ModifiedAt
+    string Id,
+    string PrimaryPartyId,
+    string DuplicatePartyId,
+    string Status,
+    decimal MatchScore,
+    string? Reason,
+    DateTime CreatedAt,
+    DateTime? ModifiedAt
 );

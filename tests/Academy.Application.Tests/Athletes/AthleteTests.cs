@@ -8,7 +8,7 @@ using Academy.Application.Queries;
 using Academy.Application.Contracts;
 using Academy.Domain.Entities;
 using NSubstitute;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using System.Linq.Expressions;
 
 namespace Academy.Application.Tests.Athletes;

@@ -1,91 +1,134 @@
 using Core.Application.Common;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
-using Identity.Domain.Entities;
-using Identity.Domain.Interfaces;
 
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Validates passwords against tenant-specific security settings.
-/// Supports settings inheritance from parent tenant.
+/// Validates passwords against effective tenant security policies resolved by
+/// <see cref="ISecurityPolicyService"/>, including complexity rules, 128-character ceiling,
+/// embedded breached-password screening, personal/workspace identifier checks, and expiry evaluation.
 /// </summary>
 public class TenantPasswordValidator : ITenantPasswordValidator
 {
-    private readonly ITenantRepository _tenantRepository;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly ILocalizer _l;
 
-    // Default values when no settings exist
-    private const int DefaultMinLength = 8;
-    private const bool DefaultRequireUppercase = true;
-    private const bool DefaultRequireNumber = true;
-    private const bool DefaultRequireSpecial = false;
-
-    public TenantPasswordValidator(ITenantRepository tenantRepository, ILocalizer localizer)
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantPasswordValidator"/>.
+    /// </summary>
+    public TenantPasswordValidator(
+        ISecurityPolicyService securityPolicyService,
+        ILocalizer localizer
+    )
     {
-        _tenantRepository = tenantRepository;
+        _securityPolicyService = securityPolicyService;
         _l = localizer;
     }
 
-    public async Task<Result> ValidateAsync(
+    /// <inheritdoc />
+    public Task<Result> ValidateAsync(
         string password,
         Guid? tenantId,
         CancellationToken ct = default
+    ) => ValidateAsync(password, tenantId, null, ct);
+
+    /// <inheritdoc />
+    public async Task<Result> ValidateAsync(
+        string password,
+        Guid? tenantId,
+        PasswordValidationContext? context,
+        CancellationToken ct = default
     )
     {
-        // Get settings with inheritance
-        var settings = await GetEffectiveSettingsAsync(tenantId, ct);
+        var effectiveTenantId = tenantId ?? context?.TenantId;
+        var policy = await _securityPolicyService.GetPasswordPolicyAsync(effectiveTenantId, ct);
 
-        var minLength = settings?.PasswordMinLength ?? DefaultMinLength;
-        var requireUppercase = settings?.PasswordRequireUppercase ?? DefaultRequireUppercase;
-        var requireNumber = settings?.PasswordRequireNumber ?? DefaultRequireNumber;
-        var requireSpecial = settings?.PasswordRequireSpecial ?? DefaultRequireSpecial;
+        var errors = new List<(string Code, string Message)>();
+        var candidate = password ?? string.Empty;
 
-        var errors = new List<string>();
-
-        // Validate minimum length
-        if (password.Length < minLength)
+        if (candidate.Length < policy.MinLength)
         {
-            errors.Add(_l["password.minLength", new { min = minLength }]);
+            errors.Add(
+                (ErrorCodes.PasswordMinLength, _l["password.minLength", new { min = policy.MinLength }])
+            );
         }
 
-        // Validate uppercase requirement
-        if (requireUppercase && !password.Any(char.IsUpper))
+        if (candidate.Length > policy.MaxLength)
         {
-            errors.Add(_l["password.uppercase"]);
+            errors.Add(
+                (ErrorCodes.PasswordMaxLength, _l["password.maxLength", new { max = policy.MaxLength }])
+            );
         }
 
-        // Validate number requirement
-        if (requireNumber && !password.Any(char.IsDigit))
+        if (policy.RequireUppercase && !candidate.Any(char.IsUpper))
         {
-            errors.Add(_l["password.digit"]);
+            errors.Add((ErrorCodes.PasswordUppercase, _l["password.uppercase"]));
         }
 
-        // Validate special character requirement
-        if (requireSpecial && !password.Any(c => !char.IsLetterOrDigit(c)))
+        if (policy.RequireLowercase && !candidate.Any(char.IsLower))
         {
-            errors.Add(_l["password.special"]);
+            errors.Add((ErrorCodes.PasswordLowercase, _l["password.lowercase"]));
+        }
+
+        if (policy.RequireDigit && !candidate.Any(char.IsDigit))
+        {
+            errors.Add((ErrorCodes.PasswordDigit, _l["password.digit"]));
+        }
+
+        if (policy.RequireSpecial && !candidate.Any(c => !char.IsLetterOrDigit(c)))
+        {
+            errors.Add((ErrorCodes.PasswordSpecial, _l["password.special"]));
+        }
+
+        if (
+            policy.CheckBreachedPasswords
+            && BreachedPasswordChecker.IsBreached(candidate)
+        )
+        {
+            errors.Add((ErrorCodes.PasswordBreached, _l["password.tooCommon"]));
+        }
+
+        if (
+            policy.CheckBreachedPasswords
+            && BreachedPasswordChecker.ContainsContextIdentifier(candidate, context)
+        )
+        {
+            errors.Add((ErrorCodes.PasswordContainsPersonalInfo, _l["password.containsPersonalInfo"]));
         }
 
         if (errors.Count > 0)
         {
-            return Error.Validation(string.Join(". ", errors));
+            return Error.Validation(
+                errors[0].Code,
+                string.Join(". ", errors.Select(e => e.Message))
+            );
         }
 
         return Result.Success();
     }
 
-    public async Task<TenantPasswordPolicyDto> GetPasswordPolicyAsync(Guid? tenantId, CancellationToken ct = default)
+    /// <inheritdoc />
+    public async Task<TenantPasswordPolicyDto> GetPasswordPolicyAsync(
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        var settings = await GetEffectiveSettingsAsync(tenantId, ct);
+        var policy = await _securityPolicyService.GetPasswordPolicyAsync(tenantId, ct);
         return new TenantPasswordPolicyDto(
-            settings?.PasswordMinLength ?? DefaultMinLength,
-            settings?.PasswordRequireUppercase ?? DefaultRequireUppercase,
-            settings?.PasswordRequireNumber ?? DefaultRequireNumber,
-            settings?.PasswordRequireSpecial ?? DefaultRequireSpecial
+            MinLength: policy.MinLength,
+            RequireUppercase: policy.RequireUppercase,
+            RequireNumber: policy.RequireDigit,
+            RequireSpecial: policy.RequireSpecial,
+            RequireLowercase: policy.RequireLowercase,
+            MaxLength: policy.MaxLength,
+            HistoryCount: policy.HistoryCount,
+            CheckBreachedPasswords: policy.CheckBreachedPasswords,
+            ExpiryDays: policy.ExpiryDays
         );
     }
 
+    /// <inheritdoc />
     public async Task<bool> IsPasswordExpiredAsync(
         DateTime? passwordLastChanged,
         Guid? tenantId,
@@ -94,60 +137,16 @@ public class TenantPasswordValidator : ITenantPasswordValidator
     {
         if (!passwordLastChanged.HasValue)
         {
-            // Never set = not expired (allow first login)
             return false;
         }
 
-        var settings = await GetEffectiveSettingsAsync(tenantId, ct);
-        var expiryDays = settings?.PasswordExpiryDays;
-
-        if (!expiryDays.HasValue || expiryDays.Value <= 0)
+        var policy = await _securityPolicyService.GetPasswordPolicyAsync(tenantId, ct);
+        if (!policy.ExpiryDays.HasValue || policy.ExpiryDays.Value <= 0)
         {
-            // No expiry configured
             return false;
         }
 
-        var expiryDate = passwordLastChanged.Value.AddDays(expiryDays.Value);
+        var expiryDate = passwordLastChanged.Value.AddDays(policy.ExpiryDays.Value);
         return DateTime.UtcNow > expiryDate;
-    }
-
-    /// <summary>
-    /// Gets effective settings for a tenant, with inheritance from parent if not set.
-    /// </summary>
-    private async Task<TenantSettings?> GetEffectiveSettingsAsync(
-        Guid? tenantId,
-        CancellationToken ct
-    )
-    {
-        if (!tenantId.HasValue)
-        {
-            // System-level, use defaults
-            return null;
-        }
-
-        var tenant = await _tenantRepository.GetByIdAsync(
-            tenantId.Value,
-            ["Settings", "ParentTenant.Settings"],
-            ct
-        );
-        if (tenant == null)
-        {
-            return null;
-        }
-
-        // If this tenant has settings, use them
-        if (tenant.Settings != null)
-        {
-            return tenant.Settings;
-        }
-
-        // Otherwise, inherit from parent (recursively up the chain)
-        if (tenant.ParentTenantId.HasValue)
-        {
-            return await GetEffectiveSettingsAsync(tenant.ParentTenantId.Value, ct);
-        }
-
-        // No settings found in hierarchy, use defaults
-        return null;
     }
 }

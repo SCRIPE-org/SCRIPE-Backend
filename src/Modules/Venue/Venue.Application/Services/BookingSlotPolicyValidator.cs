@@ -18,21 +18,29 @@ public sealed class BookingSlotPolicyValidator : IBookingSlotPolicyValidator
     private readonly IFacilityResourceProfileRepository? _profiles;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="BookingSlotPolicyValidator"/>.
+    /// </summary>
     public BookingSlotPolicyValidator(
         IAvailabilityCalendarRepository calendars,
         ILocalizer localizer,
-        IFacilityResourceProfileRepository? profiles = null)
+        IFacilityResourceProfileRepository? profiles = null
+    )
     {
         _calendars = calendars;
         _l = localizer;
         _profiles = profiles;
     }
 
+    /// <summary>
+    /// Validates a requested booking interval against the resource's slot policy and resolved time zone.
+    /// </summary>
     public async Task<Result> ValidateSlotAsync(
         SchedulableResource resource,
         DateTime startUtc,
         DateTime endUtc,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (resource.SlotPolicy is null)
         {
@@ -60,20 +68,27 @@ public sealed class BookingSlotPolicyValidator : IBookingSlotPolicyValidator
         return ValidateSlot(resource.SlotPolicy, effectiveTz, startUtc, endUtc);
     }
 
+    /// <summary>
+    /// Validates a requested booking interval against a booking slot policy in the specified time zone.
+    /// </summary>
     public Result ValidateSlot(
         BookingSlotPolicy? policy,
         string? effectiveTimeZoneId,
         DateTime startUtc,
-        DateTime endUtc)
+        DateTime endUtc
+    )
     {
-        if (policy is null) return Result.Success();
+        if (policy is null)
+            return Result.Success();
 
-        var start = startUtc.Kind == DateTimeKind.Unspecified
-            ? DateTime.SpecifyKind(startUtc, DateTimeKind.Utc)
-            : startUtc;
-        var end = endUtc.Kind == DateTimeKind.Unspecified
-            ? DateTime.SpecifyKind(endUtc, DateTimeKind.Utc)
-            : endUtc;
+        var start =
+            startUtc.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(startUtc, DateTimeKind.Utc)
+                : startUtc;
+        var end =
+            endUtc.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(endUtc, DateTimeKind.Utc)
+                : endUtc;
 
         if (start.Kind != DateTimeKind.Utc || end.Kind != DateTimeKind.Utc || end <= start)
         {
@@ -84,7 +99,11 @@ public sealed class BookingSlotPolicyValidator : IBookingSlotPolicyValidator
         var totalMinutes = duration.TotalMinutes;
 
         // Bounded integer minutes only (no partial seconds or fractional minutes)
-        if (duration.Seconds != 0 || duration.Milliseconds != 0 || Math.Abs(totalMinutes - Math.Round(totalMinutes)) > 0.001)
+        if (
+            duration.Seconds != 0
+            || duration.Milliseconds != 0
+            || Math.Abs(totalMinutes - Math.Round(totalMinutes)) > 0.001
+        )
         {
             return Error.Validation(ErrorCodes.Range, _l["booking.slotDurationInvalid"]);
         }
@@ -107,14 +126,20 @@ public sealed class BookingSlotPolicyValidator : IBookingSlotPolicyValidator
             }
         }
 
-        var tzId = !string.IsNullOrWhiteSpace(policy.TimeZoneId) ? policy.TimeZoneId : effectiveTimeZoneId;
+        var tzId = !string.IsNullOrWhiteSpace(policy.TimeZoneId)
+            ? policy.TimeZoneId
+            : effectiveTimeZoneId;
         if (string.IsNullOrWhiteSpace(tzId))
         {
-            return Error.Validation(ErrorCodes.InvalidTimezone, _l["booking.slotPolicyTimeZoneMissing"]);
+            return Error.Validation(
+                ErrorCodes.InvalidTimezone,
+                _l["booking.slotPolicyTimeZoneMissing"]
+            );
         }
 
         var tzResult = TimeZoneContext.Create(tzId);
-        if (!tzResult.IsSuccess) return tzResult.Error;
+        if (!tzResult.IsSuccess)
+            return tzResult.Error;
         var tz = tzResult.Value;
 
         var localStart = tz.ToLocal(start);
@@ -123,7 +148,8 @@ public sealed class BookingSlotPolicyValidator : IBookingSlotPolicyValidator
             return Error.Validation(ErrorCodes.Range, _l["booking.slotStartUnaligned"]);
         }
 
-        var increment = policy.StartIncrementMinutes > 0 ? policy.StartIncrementMinutes : slotDuration;
+        var increment =
+            policy.StartIncrementMinutes > 0 ? policy.StartIncrementMinutes : slotDuration;
         var minutesFromMidnight = localStart.Hour * 60 + localStart.Minute;
 
         if (minutesFromMidnight % increment != 0)

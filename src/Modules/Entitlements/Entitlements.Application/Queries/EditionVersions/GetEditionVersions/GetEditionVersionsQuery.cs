@@ -1,9 +1,9 @@
-﻿using Entitlements.Application.Queries.EditionVersions.GetEditionVersions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.EditionVersions.GetEditionVersions;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.EditionVersions.GetEditionVersions;

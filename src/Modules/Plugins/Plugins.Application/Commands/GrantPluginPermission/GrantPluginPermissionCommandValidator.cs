@@ -5,7 +5,8 @@ namespace Plugins.Application.Commands.GrantPluginPermission;
 /// <summary>
 /// Validator for GrantPluginPermissionCommand.
 /// </summary>
-public sealed class GrantPluginPermissionCommandValidator : AbstractValidator<GrantPluginPermissionCommand>
+public sealed class GrantPluginPermissionCommandValidator
+    : AbstractValidator<GrantPluginPermissionCommand>
 {
     public GrantPluginPermissionCommandValidator()
     {

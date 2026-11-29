@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class AdminUserGroupConfiguration : IEntityTypeConfiguration<AdminUserGroup>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AdminUserGroup> builder)
     {
         builder.HasKey(aug => aug.Id);

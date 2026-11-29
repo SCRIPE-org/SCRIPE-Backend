@@ -30,12 +30,19 @@ public sealed class OrganizationCoreEntityExistenceChecker(
         "organization.team",
     ];
 
-    public async Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct)
+    public async Task<bool> ExistsAsync(
+        string entityTypeKey,
+        Guid entityId,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         return entityTypeKey switch
         {
-            "organization.legal-entity" => await legalEntities.GetByIdAsync(entityId, ct) is not null,
-            "organization.business-unit" => await businessUnits.GetByIdAsync(entityId, ct) is not null,
+            "organization.legal-entity" => await legalEntities.GetByIdAsync(entityId, ct)
+                is not null,
+            "organization.business-unit" => await businessUnits.GetByIdAsync(entityId, ct)
+                is not null,
             "organization.branch" => await branches.GetByIdAsync(entityId, ct) is not null,
             "organization.site" => await sites.GetByIdAsync(entityId, ct) is not null,
             "organization.department" => await departments.GetByIdAsync(entityId, ct) is not null,
@@ -45,7 +52,11 @@ public sealed class OrganizationCoreEntityExistenceChecker(
     }
 
     public async Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> entityIds,
+        Guid? tenantId,
+        CancellationToken ct
+    )
     {
         if (entityIds.Count == 0)
         {
@@ -54,18 +65,30 @@ public sealed class OrganizationCoreEntityExistenceChecker(
 
         IReadOnlyList<Guid> found = entityTypeKey switch
         {
-            "organization.legal-entity" => (await legalEntities.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "organization.business-unit" => (await businessUnits.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+            "organization.legal-entity" => (
+                await legalEntities.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
+            "organization.business-unit" => (
+                await businessUnits.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             "organization.branch" => (await branches.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
             "organization.site" => (await sites.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
-            "organization.department" => (await departments.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
+            "organization.department" => (
+                await departments.FindAsync(e => entityIds.Contains(e.Id), ct)
+            )
+                .Select(e => e.Id)
+                .ToList(),
             "organization.team" => (await teams.FindAsync(e => entityIds.Contains(e.Id), ct))
-                .Select(e => e.Id).ToList(),
+                .Select(e => e.Id)
+                .ToList(),
             _ => [],
         };
 

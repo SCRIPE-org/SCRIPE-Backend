@@ -1,8 +1,10 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using WorkManagement.Application.DTOs;
+using WorkManagement.Application.Mapping;
 using WorkManagement.Domain.Interfaces;
 
 namespace WorkManagement.Application.Queries;
@@ -14,32 +16,50 @@ public sealed class GetWorkItemsQueryHandler
     : IRequestHandler<GetWorkItemsQuery, Result<PagedResult<WorkItemListResponse>>>
 {
     private readonly IWorkItemRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
+    private readonly ICurrentUser _currentUser;
 
     public GetWorkItemsQueryHandler(
         IWorkItemRepository repository,
-        IMapper mapper)
+        SecureIdMapper ids,
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<WorkItemListResponse>>> Handle(
         GetWorkItemsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
+        if (!WorkItemAccessGuard.HasTenantListAccess(_currentUser))
+        {
+            return Error.Unauthorized(ErrorCodes.NotAuthenticated, "A tenant context is required.");
+        }
+
+        var scopedActorId = WorkItemAccessGuard.ResolveOwnActorFilter(
+            _currentUser,
+            "work-items.view"
+        );
+
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
             request.OwnerEntityTypeKey,
-            ct);
+            ct,
+            scopedActorId
+        );
 
-        var dtos = _mapper.Map<List<WorkItemListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<WorkItemListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

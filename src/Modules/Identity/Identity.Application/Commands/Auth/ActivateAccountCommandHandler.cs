@@ -1,206 +1,278 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
-using Core.Domain.Abstractions;
+using Core.Application.Localization;
 using Identity.Application.Abstractions;
+using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Activates an admin account by consuming the setup token and setting the password.
-/// Public endpoint — no auth required (token IS the authentication).
-/// Single-use: token is cleared after successful activation.
+/// Activates an invited administrator account by validating password policy, enforcing
+/// failed-attempt throttling, atomically consuming the single-use setup token, updating profile
+/// fields, recording password history, and publishing activation audit/email notifications.
 /// </summary>
-public sealed class ActivateAccountCommandHandler : IRequestHandler<ActivateAccountCommand, Result<ActivateAccountResult>>
+public sealed partial class ActivateAccountCommandHandler
+    : IRequestHandler<ActivateAccountCommand, Result<ActivateAccountResult>>
 {
     private readonly IAdminRepository _adminRepository;
-    private readonly IPasswordHasher _passwordHasher;
-    private readonly ITenantPasswordValidator _passwordValidator;
+    private readonly IPasswordMutationService _passwordMutationService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ISetupAccountCustomFieldService? _customFieldService;
     private readonly IImageService? _imageService;
     private readonly IMediaFileRegistrar? _mediaFileRegistrar;
+    private readonly ITenantRepository? _tenantRepository;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ActivateAccountCommandHandler"/> class.
+    /// </summary>
     public ActivateAccountCommandHandler(
         IAdminRepository adminRepository,
-        IPasswordHasher passwordHasher,
-        ITenantPasswordValidator passwordValidator,
+        IPasswordMutationService passwordMutationService,
         IIdentityUnitOfWork unitOfWork,
         ISetupAccountCustomFieldService? customFieldService = null,
         IImageService? imageService = null,
-        IMediaFileRegistrar? mediaFileRegistrar = null
+        IMediaFileRegistrar? mediaFileRegistrar = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _adminRepository = adminRepository;
-        _passwordHasher = passwordHasher;
-        _passwordValidator = passwordValidator;
+        _passwordMutationService = passwordMutationService;
         _unitOfWork = unitOfWork;
         _customFieldService = customFieldService;
         _imageService = imageService;
         _mediaFileRegistrar = mediaFileRegistrar;
+        _tenantRepository = tenantRepository;
     }
 
-    public async Task<Result<ActivateAccountResult>> Handle(ActivateAccountCommand request, CancellationToken ct)
+    /// <summary>
+    /// Handles the activate account operation with standardized 422 validation failures and
+    /// atomic setup token consumption only after all validations succeed.
+    /// </summary>
+    public async Task<Result<ActivateAccountResult>> Handle(
+        ActivateAccountCommand request,
+        CancellationToken ct
+    )
     {
-        // === VALIDATION ===
         if (string.IsNullOrWhiteSpace(request.Token))
         {
-            return new ActivateAccountResult(false, ErrorMessage: "Invalid setup link");
+            return Error.Validation(ErrorCodes.OtpInvalidOrExpired, "Invalid setup link");
         }
 
         if (string.IsNullOrWhiteSpace(request.Password))
         {
-            return new ActivateAccountResult(false, ErrorMessage: "Password is required");
+            return Error.Validation(ErrorCodes.Required, "Password is required");
         }
 
         if (request.Password != request.ConfirmPassword)
         {
-            return new ActivateAccountResult(false, ErrorMessage: "Passwords do not match");
+            return Error.Validation(ErrorCodes.ValidationFailed, "Passwords do not match");
         }
 
-        // === TOKEN LOOKUP ===
         var tokenHash = HashToken(request.Token);
         var admin = await _adminRepository.GetBySetupTokenHashAsync(tokenHash, ct);
 
-        if (admin == null)
+        if (
+            admin == null
+            || admin.IsDeleted
+            || !admin.IsActive
+            || admin.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
+        )
         {
-            return new ActivateAccountResult(false, ErrorMessage: "Invalid or expired setup link");
+            return Error.Validation(ErrorCodes.OtpInvalidOrExpired, "Invalid or expired setup link");
+        }
+
+        if (
+            (
+                admin.Tenant is not null
+                && (!admin.Tenant.IsActive || admin.Tenant.IsDeleted || admin.Tenant.IsSuspended)
+            )
+            || (
+                admin.TenantId.HasValue
+                && _tenantRepository is not null
+                && !await _tenantRepository.IsActiveTenantAsync(admin.TenantId.Value, ct)
+            )
+        )
+        {
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                "Organization is inactive or suspended. Please contact support."
+            );
         }
 
         if (admin.IsAccountActivated)
         {
-            return new ActivateAccountResult(false, ErrorMessage: "Account already activated");
+            return Error.Validation(ErrorCodes.OtpInvalidOrExpired, "Account already activated");
         }
 
-        if (admin.AccountSetupTokenExpiry.HasValue && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow)
+        if (
+            admin.AccountSetupTokenExpiry.HasValue
+            && admin.AccountSetupTokenExpiry.Value < DateTime.UtcNow
+        )
         {
-            return new ActivateAccountResult(false, ErrorMessage: "Setup link has expired. Please contact your administrator to resend the invitation.");
+            return Error.Validation(
+                ErrorCodes.OtpInvalidOrExpired,
+                "Setup link has expired. Please contact your administrator to resend the invitation."
+            );
         }
 
-        // Validate password against tenant policy
-        var passwordResult = await _passwordValidator.ValidateAsync(
+        var recipientEmail = admin.Email;
+        var displayName = !string.IsNullOrWhiteSpace(request.FirstName)
+            ? request.FirstName.Trim()
+            : (admin.FirstName ?? admin.Username);
+        var username = admin.Username;
+        var tenantName = admin.Tenant?.Name ?? "";
+        var auditDetail = JsonSerializer.Serialize(
+            new { AdminId = admin.Id, Username = username, Action = "AccountActivated" }
+        );
+
+        // Validate policy & history BEFORE saving custom fields/images or consuming setup token (HTTP 422 preserves token).
+        var validationContext = new PasswordValidationContext(
+            TenantId: admin.TenantId,
+            Email: admin.Email,
+            Username: admin.Username,
+            FirstName: request.FirstName ?? admin.FirstName,
+            LastName: request.LastName ?? admin.LastName,
+            TenantName: admin.Tenant?.Name,
+            TenantCode: admin.Tenant?.Code
+        );
+        var validationResult = await _passwordMutationService.ValidatePasswordCandidateAsync(
+            PasswordPrincipalType.Admin,
+            admin.Id,
+            admin.PasswordHash,
             request.Password,
             admin.TenantId,
+            validationContext,
+            checkCurrentAndHistory: true,
             ct
         );
-        if (passwordResult.IsFailure)
+        if (validationResult.IsFailure)
         {
-            return new ActivateAccountResult(false, ErrorMessage: passwordResult.Error.Message);
+            await _adminRepository.TryIncrementSetupTokenFailedAttemptsAsync(admin.Id, 5, ct);
+            return validationResult.Error;
         }
 
-        // === CUSTOM FIELDS PERSISTENCE ===
-        if (request.CustomFieldValues != null && request.CustomFieldValues.Count > 0 && _customFieldService != null)
-        {
-            var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
-                "identity.admin",
-                admin.Id,
-                admin.TenantId,
-                request.CustomFieldValues,
-                ct);
+        var mutationOptions = new PasswordMutationOptions(
+            Kind: PasswordMutationKind.AccountActivation,
+            RevokeAllSessions: false,
+            MarkRevocationCache: true,
+            ClearMustChangePassword: true,
+            UnlockAccount: true,
+            CommitUnitOfWork: false,
+            SendNotificationEmail: true,
+            RecordHistory: true,
+            ValidationContext: validationContext,
+            AuditDetailJson: auditDetail
+        );
 
-            if (!customFieldResult.IsSuccess)
+        var incrementFailedAttemptsOnRollback = false;
+        var now = DateTime.UtcNow;
+        var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
+            async txCt =>
             {
-                return new ActivateAccountResult(false, ErrorMessage: customFieldResult.Error.Message);
-            }
-        }
-
-        // === ACTIVATE ACCOUNT ===
-        admin.PasswordHash = _passwordHasher.Hash(request.Password);
-        admin.PasswordLastChanged = DateTime.UtcNow;
-        admin.IsAccountActivated = true;
-        admin.AccountSetupTokenHash = null;    // Clear token — single use
-        admin.AccountSetupTokenExpiry = null;   // Clear expiry
-
-        if (!string.IsNullOrWhiteSpace(request.FirstName))
-        {
-            admin.FirstName = request.FirstName.Trim();
-        }
-
-        if (request.LastName != null)
-        {
-            admin.LastName = request.LastName.Trim();
-        }
-
-        if (request.PhoneNumber != null)
-        {
-            admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
-        }
-
-        if (!string.IsNullOrWhiteSpace(request.ProfileImageUrl))
-        {
-            var rawImage = request.ProfileImageUrl.Trim();
-            if (rawImage.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
-            {
-                if (_imageService != null)
+                if (!await _adminRepository.TryConsumeSetupTokenAsync(admin.Id, tokenHash, now, txCt))
                 {
-                    try
-                    {
-                        var commaIdx = rawImage.IndexOf(',');
-                        var base64Data = commaIdx >= 0 ? rawImage[(commaIdx + 1)..] : rawImage;
-                        var bytes = Convert.FromBase64String(base64Data);
-                        using var stream = new MemoryStream(bytes);
+                    return Error.Validation(
+                        ErrorCodes.OtpInvalidOrExpired,
+                        "Invalid or expired setup link"
+                    );
+                }
 
-                        var imageUrl = await _imageService.ProcessAndSaveAsync(
-                            stream,
-                            $"{admin.Username}.png",
-                            admin.Username,
-                            "profile-image",
-                            256,
-                            2 * 1024 * 1024,
-                            ct
-                        );
-                        admin.ProfileImageUrl = imageUrl;
+                var mutationResult = await _passwordMutationService.MutateAdminPasswordAsync(
+                    admin,
+                    request.Password,
+                    mutationOptions,
+                    txCt
+                );
+                if (mutationResult.IsFailure)
+                {
+                    return mutationResult.Error;
+                }
 
-                        if (_mediaFileRegistrar != null)
-                        {
-                            await _mediaFileRegistrar.RegisterAsync(
-                                new MediaFileRegistration(
-                                    Name: admin.Username,
-                                    FileName: Path.GetFileName(imageUrl.Split('?')[0]),
-                                    ContentType: "image/webp",
-                                    Size: bytes.Length,
-                                    StoragePath: imageUrl,
-                                    PublicUrl: imageUrl,
-                                    TenantId: admin.TenantId),
-                                ct);
-                        }
-                    }
-                    catch
+                if (
+                    request.CustomFieldValues is { Count: > 0 }
+                    && _customFieldService != null
+                )
+                {
+                    var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
+                        "identity.admin",
+                        admin.Id,
+                        admin.TenantId,
+                        request.CustomFieldValues,
+                        txCt
+                    );
+                    if (!customFieldResult.IsSuccess)
                     {
-                        // Graceful degradation: never crash account activation if avatar parsing fails
-                        admin.ProfileImageUrl = null;
+                        incrementFailedAttemptsOnRollback = true;
+                        return customFieldResult.Error;
                     }
                 }
-                else
+
+                await ApplyProfileImageAsync(admin, request.ProfileImageUrl, txCt);
+
+                admin.IsAccountActivated = true;
+                admin.AccountSetupTokenHash = null;
+                admin.AccountSetupTokenExpiry = null;
+                admin.AccountSetupTokenFailedAttempts = 0;
+
+                if (!string.IsNullOrWhiteSpace(request.FirstName))
                 {
-                    // ImageService not available; avoid storing raw base64 data URL that exceeds varchar(500)
-                    admin.ProfileImageUrl = null;
+                    admin.FirstName = request.FirstName.Trim();
                 }
-            }
-            else if (rawImage.Length <= 500)
-            {
-                admin.ProfileImageUrl = rawImage;
-            }
-            else
-            {
-                admin.ProfileImageUrl = null;
-            }
-        }
-        else if (request.ProfileImageUrl != null)
+
+                if (request.LastName != null)
+                {
+                    admin.LastName = request.LastName.Trim();
+                }
+
+                if (request.PhoneNumber != null)
+                {
+                    admin.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber)
+                        ? null
+                        : request.PhoneNumber.Trim();
+                }
+
+                await _unitOfWork.SaveChangesAsync(txCt);
+                return Result.Success();
+            },
+            ct
+        );
+        if (txResult.IsFailure)
         {
-            admin.ProfileImageUrl = null;
+            if (incrementFailedAttemptsOnRollback)
+            {
+                await _adminRepository.TryIncrementSetupTokenFailedAttemptsAsync(
+                    admin.Id,
+                    PasswordResetToken.MaxVerificationAttempts,
+                    ct
+                );
+            }
+
+            return txResult.Error;
         }
 
-        _adminRepository.Update(admin);
-        await _unitOfWork.SaveChangesAsync(ct);
+        await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
+            PasswordPrincipalType.Admin,
+            admin.Id,
+            recipientEmail,
+            displayName,
+            username,
+            PasswordMutationKind.AccountActivation,
+            markRevocationCache: true,
+            sendNotificationEmail: true,
+            auditDetailJson: auditDetail,
+            ct
+        );
 
         return new ActivateAccountResult(
             Success: true,
-            AdminUsername: admin.Username,
-            TenantName: admin.Tenant?.Name ?? ""
+            AdminUsername: username,
+            TenantName: tenantName
         );
     }
 

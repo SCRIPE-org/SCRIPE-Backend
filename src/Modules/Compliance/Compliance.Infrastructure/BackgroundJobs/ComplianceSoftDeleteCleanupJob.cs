@@ -1,5 +1,5 @@
-using Core.Infrastructure.BackgroundJobs;
 using Compliance.Infrastructure.Persistence;
+using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -20,12 +20,11 @@ namespace Compliance.Infrastructure.BackgroundJobs;
 public class ComplianceSoftDeleteCleanupJob : SoftDeleteCleanupJob<ComplianceDbContext>
 {
     public ComplianceSoftDeleteCleanupJob(
-    ComplianceDbContext context,
-    IOptions<SoftDeleteCleanupOptions> options,
-          ILogger<ComplianceSoftDeleteCleanupJob> logger)
-                : base(context, options, logger)
-    {
-    }
+        ComplianceDbContext context,
+        IOptions<SoftDeleteCleanupOptions> options,
+        ILogger<ComplianceSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "compliance-soft-delete-cleanup";
 

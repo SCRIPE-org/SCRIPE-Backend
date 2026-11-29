@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using NSubstitute;
 using SportsCore.Application.Contracts;
 using SportsCore.Application.DTOs;

@@ -1,5 +1,4 @@
-﻿
-using Entitlements.Domain.Entities;
+﻿using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.DTOs;
 

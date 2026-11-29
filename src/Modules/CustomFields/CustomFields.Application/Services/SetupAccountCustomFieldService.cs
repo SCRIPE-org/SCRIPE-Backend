@@ -30,7 +30,8 @@ public sealed partial class SetupAccountCustomFieldService : ISetupAccountCustom
         IValueTypeHandlerRegistry registry,
         ILogger<SetupAccountCustomFieldService> logger,
         IFieldEncryptionService? fieldEncryption = null,
-        ITenantEncryptionKeyRepository? tenantKeys = null)
+        ITenantEncryptionKeyRepository? tenantKeys = null
+    )
     {
         _definitions = definitions;
         _values = values;
@@ -45,9 +46,14 @@ public sealed partial class SetupAccountCustomFieldService : ISetupAccountCustom
         string entityTypeKey,
         Guid ownerId,
         Guid? tenantId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var definitions = await _definitions.GetActiveForTenantOrGlobalAsync(entityTypeKey, tenantId, ct);
+        var definitions = await _definitions.GetActiveForTenantOrGlobalAsync(
+            entityTypeKey,
+            tenantId,
+            ct
+        );
         if (definitions.Count == 0)
         {
             return Array.Empty<SetupCustomFieldDto>();
@@ -64,34 +70,49 @@ public sealed partial class SetupAccountCustomFieldService : ISetupAccountCustom
         foreach (var definition in definitions)
         {
             object? scalar = null;
-            if (valuesByFieldId.TryGetValue(definition.Id, out var valueRow)
+            if (
+                valuesByFieldId.TryGetValue(definition.Id, out var valueRow)
                 && _registry.TryGet(definition.ValueType, out var handler)
-                && handler is not null)
+                && handler is not null
+            )
             {
                 scalar = handler.Project(valueRow.ToReader());
-                if (_fieldEncryption != null && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential)
+                if (
+                    _fieldEncryption != null
+                    && definition.Sensitivity
+                        >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
+                )
                 {
                     if (scalar is string strVal && _fieldEncryption.IsEncrypted(strVal))
                     {
-                        scalar = _fieldEncryption.Decrypt(strVal, tenantId ?? Guid.Empty, tenantCode, ownerId, definition.Id, tenantSecret);
+                        scalar = _fieldEncryption.Decrypt(
+                            strVal,
+                            tenantId ?? Guid.Empty,
+                            tenantCode,
+                            ownerId,
+                            definition.Id,
+                            tenantSecret
+                        );
                     }
                 }
             }
 
-            result.Add(new SetupCustomFieldDto(
-                definition.Key,
-                definition.LabelEn,
-                definition.LabelAr,
-                definition.PlaceholderEn,
-                definition.PlaceholderAr,
-                definition.ValueType.ToString(),
-                definition.IsRequired,
-                (int)definition.Sensitivity,
-                definition.Options,
-                definition.OptionsAr,
-                definition.SortOrder,
-                scalar
-            ));
+            result.Add(
+                new SetupCustomFieldDto(
+                    definition.Key,
+                    definition.LabelEn,
+                    definition.LabelAr,
+                    definition.PlaceholderEn,
+                    definition.PlaceholderAr,
+                    definition.ValueType.ToString(),
+                    definition.IsRequired,
+                    (int)definition.Sensitivity,
+                    definition.Options,
+                    definition.OptionsAr,
+                    definition.SortOrder,
+                    scalar
+                )
+            );
         }
 
         return result;

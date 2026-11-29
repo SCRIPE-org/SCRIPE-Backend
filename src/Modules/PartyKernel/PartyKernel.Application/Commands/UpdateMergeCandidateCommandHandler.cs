@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for UpdateMergeCandidateCommand
 /// </summary>
-public sealed class UpdateMergeCandidateCommandHandler : IRequestHandler<UpdateMergeCandidateCommand, Result>
+public sealed class UpdateMergeCandidateCommandHandler
+    : IRequestHandler<UpdateMergeCandidateCommand, Result>
 {
     private readonly IMergeCandidateRepository _repository;
     private readonly IPartyRepository _partyRepository;
@@ -24,7 +25,8 @@ public sealed class UpdateMergeCandidateCommandHandler : IRequestHandler<UpdateM
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _partyRepository = partyRepository;
@@ -45,7 +47,8 @@ public sealed class UpdateMergeCandidateCommandHandler : IRequestHandler<UpdateM
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("mergeCandidate") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("mergeCandidate") }]
+            );
         }
         var id = request.Id;
 
@@ -60,7 +63,8 @@ public sealed class UpdateMergeCandidateCommandHandler : IRequestHandler<UpdateM
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "A party cannot be recorded as its own merge duplicate.");
+                "A party cannot be recorded as its own merge duplicate."
+            );
         }
 
         var primaryParty = await _partyRepository.GetByIdAsync(request.PrimaryPartyId, ct);
@@ -70,7 +74,11 @@ public sealed class UpdateMergeCandidateCommandHandler : IRequestHandler<UpdateM
         }
 
         var duplicateParty = await _partyRepository.GetByIdAsync(request.DuplicatePartyId, ct);
-        if (duplicateParty == null || duplicateParty.IsDeleted || duplicateParty.TenantId != tenantId)
+        if (
+            duplicateParty == null
+            || duplicateParty.IsDeleted
+            || duplicateParty.TenantId != tenantId
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("party"));
         }

@@ -1,6 +1,8 @@
-using Core.Application.Common;
-using Identity.Application.DTOs.Menu;
 using AstraFlow.Mediator;
+using Core.Application.Caching;
+using Core.Application.Common;
+using Core.Application.Idempotency;
+using Identity.Application.DTOs.Menu;
 
 namespace Identity.Application.Commands.Menu;
 
@@ -15,4 +17,17 @@ namespace Identity.Application.Commands.Menu;
 ///   - PinSortOrder: the backend-assigned sort order (null when unpinned).
 ///     Always use this value — never compute sort order client-side.
 /// </summary>
-public sealed record ToggleWorkspacePinCommand(string WorkspaceKey) : ICommand<TogglePinResponse>;
+public sealed record ToggleWorkspacePinCommand(string WorkspaceKey)
+    : ICommand<TogglePinResponse>,
+        IInvalidatesCache,
+        IIdempotentCommand
+{
+    /// <summary>Gets or sets the optimistic concurrency token for the pin operation.</summary>
+    public byte[]? RowVersion { get; set; }
+
+    /// <summary>Gets the idempotency key for this request.</summary>
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
+    /// <summary>Gets the cache key prefixes invalidated when a workspace pin is toggled (per-user stamped in handler).</summary>
+    public string[] CachePrefixesToInvalidate => [];
+}

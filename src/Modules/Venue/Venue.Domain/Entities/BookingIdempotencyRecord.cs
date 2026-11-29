@@ -15,6 +15,7 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class BookingIdempotencyRecord : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Stable identity of the protected operation, e.g. "ResourceSchedulingBooking.CreateHold".</summary>
@@ -24,6 +25,7 @@ public class BookingIdempotencyRecord : AuditableEntity<Guid>, ITenantAwareEntit
     [AuditRedacted]
     public string Key { get; set; } = string.Empty;
 
+    /// <summary>True when the recorded operation succeeded; false when it returned a failure result.</summary>
     public bool IsSuccess { get; set; }
 
     /// <summary>JSON-serialized success value, present only when <see cref="IsSuccess"/> is true.</summary>
@@ -33,14 +35,17 @@ public class BookingIdempotencyRecord : AuditableEntity<Guid>, ITenantAwareEntit
     /// <summary>.NET type name of the serialized success value — guards against replaying a stored result under the wrong generic type parameter.</summary>
     public string? ValueTypeName { get; set; }
 
+    /// <summary>Domain error code captured when <see cref="IsSuccess"/> is false.</summary>
     public string? ErrorCode { get; set; }
 
+    /// <summary>Human-readable error message captured when <see cref="IsSuccess"/> is false.</summary>
     [AuditRedacted]
     public string? ErrorMessage { get; set; }
 
     /// <summary>Serialized <c>Core.Application.Common.ErrorType</c>, present only when <see cref="IsSuccess"/> is false.</summary>
     public string? ErrorType { get; set; }
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

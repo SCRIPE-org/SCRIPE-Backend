@@ -875,7 +875,10 @@ public static class OnboardingQuestionSeeder
                     relevanceBoost: 15,
                     conditions: new[]
                     {
-                        new ConditionDef("scale_sports", new[] { "multi_venue", "league_federation" }),
+                        new ConditionDef(
+                            "scale_sports",
+                            new[] { "multi_venue", "league_federation" }
+                        ),
                     }
                 ),
                 new OptionDef(

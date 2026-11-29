@@ -14,7 +14,8 @@ namespace PartyKernel.Infrastructure.Persistence;
 /// </summary>
 public sealed class PartyContactLookupReader(
     PartyKernelDbContext context,
-    IPartyEntityLookupReader entityLookupReader) : IPartyContactLookupReader
+    IPartyEntityLookupReader entityLookupReader
+) : IPartyContactLookupReader
 {
     public async Task<PagedResult<PartyContactLookupRecord>> SearchAsync(
         Guid tenantId,
@@ -22,7 +23,8 @@ public sealed class PartyContactLookupReader(
         int page,
         int pageSize,
         string? search,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var entityTypeKey = type switch
         {
@@ -45,63 +47,128 @@ public sealed class PartyContactLookupReader(
             MiddleNames: true,
             FamilyName: true,
             LegalName: true,
-            IsActive: true);
+            IsActive: true
+        );
         var scope = EntityLookupScope.ForTenants([tenantId]);
         var matchedPage = await entityLookupReader.SearchAsync(
             type,
             new EntityLookupRequest(entityTypeKey, search, page, pageSize),
             scope,
             visibility,
-            ct);
+            ct
+        );
 
         if (matchedPage.Items.Count == 0)
         {
             return new PagedResult<PartyContactLookupRecord>(
-                [], matchedPage.TotalCount, page, pageSize, matchedPage.MayHaveMoreResults);
+                [],
+                matchedPage.TotalCount,
+                page,
+                pageSize,
+                matchedPage.MayHaveMoreResults
+            );
         }
 
         var profileIds = matchedPage.Items.Select(row => row.Item.Id).ToArray();
-        var records = type == PartyType.Person
-            ? await ReadPeopleAsync(tenantId, profileIds, ct)
-            : await ReadOrganizationsAsync(tenantId, profileIds, ct);
+        var records =
+            type == PartyType.Person
+                ? await ReadPeopleAsync(tenantId, profileIds, ct)
+                : await ReadOrganizationsAsync(tenantId, profileIds, ct);
         var byProfileId = records.ToDictionary(record => record.ProfileId, record => record.Record);
-        var ordered = matchedPage.Items
-            .Where(row => byProfileId.ContainsKey(row.Item.Id))
+        var ordered = matchedPage
+            .Items.Where(row => byProfileId.ContainsKey(row.Item.Id))
             .Select(row => byProfileId[row.Item.Id])
             .ToArray();
 
         return new PagedResult<PartyContactLookupRecord>(
-            ordered, matchedPage.TotalCount, page, pageSize, matchedPage.MayHaveMoreResults);
+            ordered,
+            matchedPage.TotalCount,
+            page,
+            pageSize,
+            matchedPage.MayHaveMoreResults
+        );
     }
 
-    private async Task<List<ContactMatch>> ReadPeopleAsync(Guid tenantId, Guid[] profileIds, CancellationToken ct) =>
-        await context.PartyPeople.IgnoreQueryFilters().AsNoTracking()
-            .Where(person => profileIds.Contains(person.Id) && person.TenantId == tenantId &&
-                             !person.IsDeleted && person.IsActive)
-            .Join(context.Parties.IgnoreQueryFilters().AsNoTracking()
-                    .Where(party => party.TenantId == tenantId && !party.IsDeleted && party.IsActive &&
-                                    party.Type == PartyType.Person),
+    private async Task<List<ContactMatch>> ReadPeopleAsync(
+        Guid tenantId,
+        Guid[] profileIds,
+        CancellationToken ct
+    ) =>
+        await context
+            .PartyPeople.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(person =>
+                profileIds.Contains(person.Id)
+                && person.TenantId == tenantId
+                && !person.IsDeleted
+                && person.IsActive
+            )
+            .Join(
+                context
+                    .Parties.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(party =>
+                        party.TenantId == tenantId
+                        && !party.IsDeleted
+                        && party.IsActive
+                        && party.Type == PartyType.Person
+                    ),
                 person => person.PartyId,
                 party => party.Id,
-                (person, party) => new ContactMatch(
-                    person.Id,
-                    new PartyContactLookupRecord(
-                        party.Id, party.Type, party.DisplayName, person.FullName, null, party.CreatedAt)))
+                (person, party) =>
+                    new ContactMatch(
+                        person.Id,
+                        new PartyContactLookupRecord(
+                            party.Id,
+                            party.Type,
+                            party.DisplayName,
+                            person.FullName,
+                            null,
+                            party.CreatedAt
+                        )
+                    )
+            )
             .ToListAsync(ct);
 
-    private async Task<List<ContactMatch>> ReadOrganizationsAsync(Guid tenantId, Guid[] profileIds, CancellationToken ct) =>
-        await context.PartyOrganizations.IgnoreQueryFilters().AsNoTracking()
-            .Where(organization => profileIds.Contains(organization.Id) && organization.TenantId == tenantId &&
-                                   !organization.IsDeleted && organization.IsActive)
-            .Join(context.Parties.IgnoreQueryFilters().AsNoTracking()
-                    .Where(party => party.TenantId == tenantId && !party.IsDeleted && party.IsActive &&
-                                    party.Type == PartyType.Organization),
+    private async Task<List<ContactMatch>> ReadOrganizationsAsync(
+        Guid tenantId,
+        Guid[] profileIds,
+        CancellationToken ct
+    ) =>
+        await context
+            .PartyOrganizations.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(organization =>
+                profileIds.Contains(organization.Id)
+                && organization.TenantId == tenantId
+                && !organization.IsDeleted
+                && organization.IsActive
+            )
+            .Join(
+                context
+                    .Parties.IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(party =>
+                        party.TenantId == tenantId
+                        && !party.IsDeleted
+                        && party.IsActive
+                        && party.Type == PartyType.Organization
+                    ),
                 organization => organization.PartyId,
                 party => party.Id,
-                (organization, party) => new ContactMatch(
-                    organization.Id,
-                    new PartyContactLookupRecord(
-                        party.Id, party.Type, party.DisplayName, null, organization.LegalName, party.CreatedAt)))
+                (organization, party) =>
+                    new ContactMatch(
+                        organization.Id,
+                        new PartyContactLookupRecord(
+                            party.Id,
+                            party.Type,
+                            party.DisplayName,
+                            null,
+                            organization.LegalName,
+                            party.CreatedAt
+                        )
+                    )
+            )
             .ToListAsync(ct);
 
     private sealed record ContactMatch(Guid ProfileId, PartyContactLookupRecord Record);

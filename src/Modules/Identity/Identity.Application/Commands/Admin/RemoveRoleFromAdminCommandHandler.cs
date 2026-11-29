@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Events;
 using Identity.Domain.Interfaces;
@@ -20,16 +20,21 @@ public sealed class RemoveRoleFromAdminCommandHandler
     private readonly IRoleRepository _roleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemoveRoleFromAdminCommandHandler"/> class.
+    /// </summary>
     public RemoveRoleFromAdminCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
         IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         IAdminPermissionCache permissionCache,
@@ -40,19 +45,34 @@ public sealed class RemoveRoleFromAdminCommandHandler
         _roleRepository = roleRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _permissionCache = permissionCache;
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the remove role from admin operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(RemoveRoleFromAdminCommand request, CancellationToken ct)
     {
         var adminId = _idEncryption.TryDecrypt(request.AdminId);
         var roleId = _idEncryption.TryDecrypt(request.RoleId);
-        Guid? tenantId = string.IsNullOrEmpty(request.TenantId)
-            ? null
-            : _idEncryption.TryDecrypt(request.TenantId);
+        Guid? tenantId = null;
+        if (!string.IsNullOrEmpty(request.TenantId))
+        {
+            var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (!decryptedTenantId.HasValue || decryptedTenantId.Value == Guid.Empty)
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("tenant") }]
+                );
+            }
+
+            tenantId = decryptedTenantId.Value;
+        }
 
         if (!adminId.HasValue || !roleId.HasValue)
             return Error.NotFound(
@@ -80,14 +100,50 @@ public sealed class RemoveRoleFromAdminCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
         }
 
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.assign_roles",
+            ct
+        );
+        if (
+            !AdminMutationScopeGuard.CanMutateRoleTenant(
+                _currentUser,
+                tenantId,
+                accessibleTenantIds
+            )
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
+        }
+
         var assignment = admin.AdminRoles.FirstOrDefault(ar =>
             ar.RoleId == roleId.Value && ar.TenantId == tenantId
         );
         if (assignment == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
 
-        // Last SuperAdmin protection: check if removing a *_SUPER_ADMIN role would leave none
-        var role = await _roleRepository.GetByIdAsync(roleId.Value, ct);
+        if (admin.IsProtected && !_currentUser.IsSystemProtectedAdmin)
+            return AccountScopePolicyHelper.Forbidden(_l);
+
+        // Last SuperAdmin protection & caller privilege validation
+        var role =
+            await _roleRepository.GetByIdAsync(roleId.Value, ct)
+            ?? await _roleRepository.GetByIdIgnoringFiltersAsync(roleId.Value, ct);
+        if (role != null)
+        {
+            var guardResult = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                [role],
+                _l,
+                ct
+            );
+            if (guardResult.IsFailure)
+            {
+                return guardResult.Error;
+            }
+        }
+
         if (role != null && role.Code.EndsWith("_SUPER_ADMIN", StringComparison.OrdinalIgnoreCase))
         {
             // Count other admins with this role (excluding current admin being modified)

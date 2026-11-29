@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.PluginDataStore;
 
@@ -17,9 +17,11 @@ public sealed class DeletePluginDataCommandHandler(
     public async Task<Result> Handle(DeletePluginDataCommand request, CancellationToken ct)
     {
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
-        if (installation is null
+        if (
+            installation is null
             || installation.TenantId != request.TenantId
-            || installation.Id != request.CallerInstallationId)
+            || installation.Id != request.CallerInstallationId
+        )
             return Result.Failure(Error.NotFound("Plugin installation not found"));
 
         await dataStoreRepo.DeleteAsync(request.InstallationId, request.Namespace, request.Key, ct);

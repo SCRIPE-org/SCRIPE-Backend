@@ -1,11 +1,11 @@
-using API.Extensions;
-using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
-using Core.Infrastructure.Architecture;
 using Analytics.Application.DTOs;
 using Analytics.Application.Queries;
+using API.Extensions;
+using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -46,15 +46,17 @@ public class AnalyticsMetricsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? eventName = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
 
-        var result = await _mediator.Send(new GetAnalyticsEventsQuery(page, pageSize, eventName), ct);
+        var result = await _mediator.Send(
+            new GetAnalyticsEventsQuery(page, pageSize, eventName),
+            ct
+        );
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -63,17 +65,19 @@ public class AnalyticsMetricsController : ControllerBase
     /// </summary>
     [HttpGet("daily-metrics")]
     [PermissionRequired("analytics-events.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<AnalyticsDailyMetricResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<AnalyticsDailyMetricResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetDailyMetrics(
         [FromQuery] string eventName,
         [FromQuery] DateTime from,
         [FromQuery] DateTime to,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetDailyMetricsQuery(eventName, from, to), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

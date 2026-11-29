@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Identity.Domain.Enums;
 
 namespace Identity.Domain.Entities;
@@ -7,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// Tenant Settings - Configurable options for a tenant.
 /// One-to-one relationship with Tenant.
 /// </summary>
-public class TenantSettings : AuditableEntity<Guid>
+public partial class TenantSettings : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>
     /// The tenant these settings belong to
@@ -21,8 +22,8 @@ public class TenantSettings : AuditableEntity<Guid>
     /// permission checks. Defaults to TenantWide to preserve legacy installations until an
     /// administrator explicitly adopts restricted operational scopes.
     /// </summary>
-    public VenueOperatorScopeMode VenueOperatorScopeMode { get; set; }
-        = VenueOperatorScopeMode.TenantWide;
+    public VenueOperatorScopeMode VenueOperatorScopeMode { get; set; } =
+        VenueOperatorScopeMode.TenantWide;
 
     // ===== QUOTA SETTINGS =====
 
@@ -54,6 +55,11 @@ public class TenantSettings : AuditableEntity<Guid>
     public bool PasswordRequireUppercase { get; set; } = true;
 
     /// <summary>
+    /// Require lowercase letter in password
+    /// </summary>
+    public bool PasswordRequireLowercase { get; set; }
+
+    /// <summary>
     /// Require number in password
     /// </summary>
     public bool PasswordRequireNumber { get; set; } = true;
@@ -62,6 +68,16 @@ public class TenantSettings : AuditableEntity<Guid>
     /// Require special character in password
     /// </summary>
     public bool PasswordRequireSpecial { get; set; }
+
+    /// <summary>
+    /// Number of previous passwords remembered to prevent reuse (0..24)
+    /// </summary>
+    public int PasswordHistoryCount { get; set; } = 5;
+
+    /// <summary>
+    /// Reject passwords found on the embedded breached/common password denylist
+    /// </summary>
+    public bool CheckBreachedPasswords { get; set; } = true;
 
     /// <summary>
     /// Days until password expires (null = never)
@@ -151,6 +167,21 @@ public class TenantSettings : AuditableEntity<Guid>
     [MaxLength(20)]
     public string IdentityProviderMode { get; set; } = "inherit";
 
+    /// <summary>
+    /// Explicit authentication policy governing whether local password sign-in and recovery
+    /// remain allowed (<see cref="TenantAuthenticationMode.Hybrid"/>) or are restricted in favor
+    /// of federated SSO (<see cref="TenantAuthenticationMode.SsoOnly"/>).
+    /// </summary>
+    public TenantAuthenticationMode AuthenticationMode { get; set; } =
+        TenantAuthenticationMode.Hybrid;
+
+    /// <summary>
+    /// When <see cref="AuthenticationMode"/> is <see cref="TenantAuthenticationMode.SsoOnly"/>,
+    /// controls whether a designated tenant owner or platform operator may perform an explicit,
+    /// high-severity audited break-glass local login during IdP outages.
+    /// </summary>
+    public bool AllowOwnerBreakGlassLocalLogin { get; set; } = true;
+
     // ===== CUSTOMIZATION SYSTEM =====
 
     /// <summary>
@@ -236,31 +267,4 @@ public class TenantSettings : AuditableEntity<Guid>
     /// </summary>
     [MaxLength(15000)]
     public string? DraftAuthPagesBrandingJson { get; set; }
-
-    /// <summary>
-    /// Link to Terms of Service page, shown on login footer.
-    /// </summary>
-    [MaxLength(500)]
-    public string? TermsOfServiceUrl { get; set; }
-
-    /// <summary>
-    /// Link to Privacy Policy page, shown on login footer.
-    /// </summary>
-    [MaxLength(500)]
-    public string? PrivacyPolicyUrl { get; set; }
-
-    /// <summary>
-    /// Optimistic concurrency version. Incremented on every publish.
-    /// Clients must send expectedVersion on publish — server returns 409 if stale.
-    /// </summary>
-    public int SettingsVersion { get; set; }
-
-    /// <summary>
-    /// Emergency safe mode. When true, all tenant branding is bypassed and platform defaults are used.
-    /// Only system admins can toggle this.
-    /// </summary>
-    public bool IsSafeMode { get; set; }
-
-    // ===== NAVIGATION =====
-    public virtual Tenant Tenant { get; set; } = null!;
 }

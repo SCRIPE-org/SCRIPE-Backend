@@ -1,4 +1,5 @@
 using API.Controllers;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -14,13 +15,12 @@ using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
-using Xunit;
 using TestCommon.Authorization;
+using Xunit;
 
 namespace API.IntegrationTests.CustomFields;
 
@@ -97,9 +97,8 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 {
     private const string EntityTypeKey = "party.person";
 
-    public ValidatorKindIntegrationTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public ValidatorKindIntegrationTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     // ------------------------------------------------------------------
     // Proof 1: the columns round-trip against a real database.
@@ -117,10 +116,22 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             var handler = BuildCreateHandler(createContext, currentUser);
             createResult = await handler.Handle(
                 new CreateCustomFieldCommand(
-                    EntityTypeKey, "home_postal_code", "Home Postal Code", null, null, null,
-                    CustomFieldValueType.Text, false, null, 0, false,
-                    ValidatorKind: ValidatorKind.PostalCode, ValidatorParam: "EG"),
-                CancellationToken.None);
+                    EntityTypeKey,
+                    "home_postal_code",
+                    "Home Postal Code",
+                    null,
+                    null,
+                    null,
+                    CustomFieldValueType.Text,
+                    false,
+                    null,
+                    0,
+                    false,
+                    ValidatorKind: ValidatorKind.PostalCode,
+                    ValidatorParam: "EG"
+                ),
+                CancellationToken.None
+            );
         }
 
         createResult.IsSuccess.Should().BeTrue();
@@ -154,13 +165,22 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         // D4: validators are Text-only. Iban is a legal, well-formed ValidatorKind on its
         // own -- the ONLY thing wrong here is attaching it to a Number field.
         var request = new CreateCustomFieldRequest(
-            EntityTypeKey, "jersey_number", "Jersey Number", null, null, null,
-            CustomFieldValueType.Number, false, null, 0,
-            ValidatorKind: ValidatorKind.Iban);
+            EntityTypeKey,
+            "jersey_number",
+            "Jersey Number",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Number,
+            false,
+            null,
+            0,
+            ValidatorKind: ValidatorKind.Iban
+        );
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -175,13 +195,22 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         // cleanly onto the nullable ValidatorKind property and must be rejected explicitly
         // (Enum.IsDefined), not left to fail open.
         var request = new CreateCustomFieldRequest(
-            EntityTypeKey, "bio", "Bio", null, null, null,
-            CustomFieldValueType.Text, false, null, 0,
-            ValidatorKind: (ValidatorKind)999);
+            EntityTypeKey,
+            "bio",
+            "Bio",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            0,
+            ValidatorKind: (ValidatorKind)999
+        );
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -194,13 +223,22 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         // NumericRange is one of the 6 parameterized kinds (ValidatorKindOwnership's
         // ParameterizedKinds set) -- omitting ValidatorParam entirely must be rejected.
         var request = new CreateCustomFieldRequest(
-            EntityTypeKey, "score", "Score", null, null, null,
-            CustomFieldValueType.Text, false, null, 0,
-            ValidatorKind: ValidatorKind.NumericRange);
+            EntityTypeKey,
+            "score",
+            "Score",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            0,
+            ValidatorKind: ValidatorKind.NumericRange
+        );
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.Required);
     }
@@ -212,13 +250,23 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 
         // SwiftBic is one of the 7 fixed-format kinds -- it must NOT carry a param.
         var request = new CreateCustomFieldRequest(
-            EntityTypeKey, "swift_code", "SWIFT Code", null, null, null,
-            CustomFieldValueType.Text, false, null, 0,
-            ValidatorKind: ValidatorKind.SwiftBic, ValidatorParam: "unexpected");
+            EntityTypeKey,
+            "swift_code",
+            "SWIFT Code",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            0,
+            ValidatorKind: ValidatorKind.SwiftBic,
+            ValidatorParam: "unexpected"
+        );
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -232,13 +280,23 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         // but not on the list -- the generic unsupported-country rejection, distinct from
         // the dedicated AE one pinned separately below.
         var request = new CreateCustomFieldRequest(
-            EntityTypeKey, "postal_xx", "Postal Code", null, null, null,
-            CustomFieldValueType.Text, false, null, 0,
-            ValidatorKind: ValidatorKind.PostalCode, ValidatorParam: "XX");
+            EntityTypeKey,
+            "postal_xx",
+            "Postal Code",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            0,
+            ValidatorKind: ValidatorKind.PostalCode,
+            ValidatorParam: "XX"
+        );
 
         var actionResult = await controller.CreateCustomField(request, CancellationToken.None);
 
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -265,10 +323,21 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             var handler = BuildCreateHandler(createContext, currentUser);
             createResult = await handler.Handle(
                 new CreateCustomFieldCommand(
-                    EntityTypeKey, "bank_swift", "Bank SWIFT Code", null, null, null,
-                    CustomFieldValueType.Text, false, null, 0, false,
-                    ValidatorKind: ValidatorKind.SwiftBic),
-                CancellationToken.None);
+                    EntityTypeKey,
+                    "bank_swift",
+                    "Bank SWIFT Code",
+                    null,
+                    null,
+                    null,
+                    CustomFieldValueType.Text,
+                    false,
+                    null,
+                    0,
+                    false,
+                    ValidatorKind: ValidatorKind.SwiftBic
+                ),
+                CancellationToken.None
+            );
         }
         createResult.IsSuccess.Should().BeTrue();
 
@@ -278,16 +347,21 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         // pattern match rather than the per-kind length guard) and does not match
         // ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$ -- a genuinely malformed SWIFT/BIC code.
         var request = new SaveCustomFieldValuesRequest(
-            new Dictionary<string, object?> { ["bank_swift"] = "1234567" });
+            new Dictionary<string, object?> { ["bank_swift"] = "1234567" }
+        );
 
         var actionResult = await controller.SaveValues(
-            EntityTypeKey, ownerId.ToString(), request, CancellationToken.None);
+            EntityTypeKey,
+            ownerId.ToString(),
+            request,
+            CancellationToken.None
+        );
 
         // The whole point of this proof: TextValueTypeHandler.Validate must return
         // Error.Validation (-> 422 via ErrorResponse.FromError), never let an exception
         // escape the validation loop and land on the calling handler's DbUpdateException-only
         // catch, which would surface as an uncaught, un-localized 500.
-        var objectResult = actionResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var objectResult = actionResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
         objectResult.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         ((ErrorResponse)objectResult.Value!).ErrorCode.Should().Be(ErrorCodes.InvalidFormat);
     }
@@ -304,18 +378,44 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         var controller = BuildCustomFieldsController(Guid.NewGuid());
 
         var aeRequest = new CreateCustomFieldRequest(
-            EntityTypeKey, "postal_ae", "Postal Code", null, null, null,
-            CustomFieldValueType.Text, false, null, 0,
-            ValidatorKind: ValidatorKind.PostalCode, ValidatorParam: "AE");
+            EntityTypeKey,
+            "postal_ae",
+            "Postal Code",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            0,
+            ValidatorKind: ValidatorKind.PostalCode,
+            ValidatorParam: "AE"
+        );
         var aeResult = await controller.CreateCustomField(aeRequest, CancellationToken.None);
-        var aeObjectResult = aeResult.Should().BeAssignableTo<ObjectResult>().Subject;
+        var aeObjectResult = aeResult.Should().BeAssignableToAndWhich<ObjectResult>().Subject;
 
         var genericRequest = new CreateCustomFieldRequest(
-            EntityTypeKey, "postal_xx_2", "Postal Code", null, null, null,
-            CustomFieldValueType.Text, false, null, 0,
-            ValidatorKind: ValidatorKind.PostalCode, ValidatorParam: "XX");
-        var genericResult = await controller.CreateCustomField(genericRequest, CancellationToken.None);
-        var genericObjectResult = genericResult.Should().BeAssignableTo<ObjectResult>().Subject;
+            EntityTypeKey,
+            "postal_xx_2",
+            "Postal Code",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            0,
+            ValidatorKind: ValidatorKind.PostalCode,
+            ValidatorParam: "XX"
+        );
+        var genericResult = await controller.CreateCustomField(
+            genericRequest,
+            CancellationToken.None
+        );
+        var genericObjectResult = genericResult
+            .Should()
+            .BeAssignableToAndWhich<ObjectResult>()
+            .Subject;
 
         // Both reject with the same status code and the same machine-readable ErrorCode --
         // the whole point of this proof is that they do NOT share the same human-readable
@@ -349,7 +449,10 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         return new CustomFieldsController(sender);
     }
 
-    private CustomFieldValuesController BuildCustomFieldValuesController(Guid tenantId, FakeCurrentUser currentUser)
+    private CustomFieldValuesController BuildCustomFieldValuesController(
+        Guid tenantId,
+        FakeCurrentUser currentUser
+    )
     {
         var sender = new RealHandlerSender(() => CreateCustomFieldsContext(tenantId), currentUser);
         return new CustomFieldValuesController(sender);
@@ -373,44 +476,55 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         private readonly Func<PostgreSqlCustomFieldsDbContext> _contextFactory;
         private readonly ICurrentUser _currentUser;
 
-        public RealHandlerSender(Func<PostgreSqlCustomFieldsDbContext> contextFactory, ICurrentUser currentUser)
+        public RealHandlerSender(
+            Func<PostgreSqlCustomFieldsDbContext> contextFactory,
+            ICurrentUser currentUser
+        )
         {
             _contextFactory = contextFactory;
             _currentUser = currentUser;
         }
 
-        public async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken)
+        public async Task<TResponse> Send<TResponse>(
+            IRequest<TResponse> request,
+            CancellationToken cancellationToken
+        )
         {
             switch (request)
             {
                 case CreateCustomFieldCommand createCommand:
-                    {
-                        await using var context = _contextFactory();
-                        var handler = BuildCreateHandler(context, _currentUser);
-                        var result = await handler.Handle(createCommand, cancellationToken);
-                        return (TResponse)(object)result;
-                    }
+                {
+                    await using var context = _contextFactory();
+                    var handler = BuildCreateHandler(context, _currentUser);
+                    var result = await handler.Handle(createCommand, cancellationToken);
+                    return (TResponse)(object)result;
+                }
                 case SaveEntityCustomFieldValuesCommand saveCommand:
-                    {
-                        await using var context = _contextFactory();
-                        var handler = BuildSaveHandler(context, _currentUser);
-                        var result = await handler.Handle(saveCommand, cancellationToken);
-                        return (TResponse)(object)result;
-                    }
+                {
+                    await using var context = _contextFactory();
+                    var handler = BuildSaveHandler(context, _currentUser);
+                    var result = await handler.Handle(saveCommand, cancellationToken);
+                    return (TResponse)(object)result;
+                }
                 default:
                     // This fixture is deliberately scoped to exactly the two command types
                     // Task 11's proofs need (Create, SaveValues) -- anything else reaching
                     // here is a test-authoring bug, not a runtime scenario this file exercises.
                     throw new NotSupportedException(
-                        $"{nameof(RealHandlerSender)} (test fixture) does not wire up {request.GetType().Name}.");
+                        $"{nameof(RealHandlerSender)} (test fixture) does not wire up {request.GetType().Name}."
+                    );
             }
         }
 
         public Task Send(IRequest request, CancellationToken cancellationToken) =>
-            throw new NotSupportedException($"{nameof(RealHandlerSender)} (test fixture) is not used for this overload.");
+            throw new NotSupportedException(
+                $"{nameof(RealHandlerSender)} (test fixture) is not used for this overload."
+            );
 
         public Task<object?> Send(object request, CancellationToken cancellationToken) =>
-            throw new NotSupportedException($"{nameof(RealHandlerSender)} (test fixture) is not used for this overload.");
+            throw new NotSupportedException(
+                $"{nameof(RealHandlerSender)} (test fixture) is not used for this overload."
+            );
     }
 
     // ------------------------------------------------------------------
@@ -421,7 +535,9 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     // ------------------------------------------------------------------
 
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
@@ -438,11 +554,14 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             registry,
             new FieldGroupRepository(context),
             new FakeFieldRestrictionQuery(),
-            new NonScopeIntegrationTestPolicy(currentUser));
+            new NonScopeIntegrationTestPolicy(currentUser)
+        );
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new SaveEntityCustomFieldValuesCommandHandler(
             new CustomFieldRepository(context),
@@ -459,10 +578,16 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
-            new FieldVisibilityEvaluator());
+                new FieldVersionRepository(context),
+                new FieldVisibilityRuleRepository(context)
+            ),
+            new FieldVisibilityEvaluator()
+        );
     }
 
     /// <summary>
@@ -473,14 +598,16 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
     {
         var localizer = new PassthroughLocalizer();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(localizer),
-            new BooleanValueTypeHandler(localizer),
-            new DateValueTypeHandler(localizer),
-            new SelectValueTypeHandler(localizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(localizer),
+                new BooleanValueTypeHandler(localizer),
+                new DateValueTypeHandler(localizer),
+                new SelectValueTypeHandler(localizer),
+            }
+        );
     }
 
     /// <summary>
@@ -489,7 +616,8 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     /// CreateCustomFieldCommandHandler needs nothing (IsGlobal is false in every command here).
     /// </summary>
     private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("validator-kind-integration-test")
             .ForTenant(tenantId)
             .WithPermissions("party-people.update");
@@ -502,8 +630,13 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            ValuesEditor(tenantId));
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
+            ValuesEditor(tenantId)
+        );
     }
 
     // ------------------------------------------------------------------
@@ -522,15 +655,25 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     {
         public string this[string key] => key;
         public string this[string key, object args] => key;
+
         public string Entity(string entityName) => entityName;
+
         public string NotFound(string entityName) => $"{entityName} not found";
+
         public string AlreadyExists(string entityName) => $"{entityName} already exists";
+
         public string Required(string fieldName) => $"{fieldName} is required";
+
         public string InvalidFormat(string fieldName) => $"{fieldName} format is invalid";
+
         public string CreateSuccess(string entityName) => $"{entityName} created successfully";
+
         public string UpdateSuccess(string entityName) => $"{entityName} updated successfully";
+
         public string DeleteSuccess(string entityName) => $"{entityName} deleted successfully";
+
         public string Plural(string key, int count, object? args = null) => key;
+
         public string CurrentLanguage => "en";
     }
 
@@ -539,12 +682,18 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     private sealed class FakeIdEncryptionService : IIdEncryptionService
     {
         public string Encrypt(Guid id) => id.ToString();
+
         public Guid Decrypt(string encryptedId) => Guid.Parse(encryptedId);
-        public Guid? TryDecrypt(string encryptedId) => Guid.TryParse(encryptedId, out var id) ? id : null;
+
+        public Guid? TryDecrypt(string encryptedId) =>
+            Guid.TryParse(encryptedId, out var id) ? id : null;
 
         public string EncryptInt(int id) => id.ToString();
+
         public int DecryptInt(string encryptedId) => int.Parse(encryptedId);
+
         public string EncryptString(string plainText) => plainText;
+
         public string DecryptString(string encryptedText) => encryptedText;
     }
 
@@ -552,12 +701,22 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
     /// directory's other files' own fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson =
-            new(EntityTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        private static readonly EntityTypeItem PartyPerson = new(
+            EntityTypeKey,
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
 
         public void Register(
-            string key, string owningModule, string displayNameEn, string displayNameAr,
-            string permissionResource, bool hasFrontendScreen = true)
+            string key,
+            string owningModule,
+            string displayNameEn,
+            string displayNameAr,
+            string permissionResource,
+            bool hasFrontendScreen = true
+        )
         {
             // No-op: this fake's one entry is fixed at construction; nothing under test
             // calls Register.
@@ -578,19 +737,26 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         // construct a command with IsRequired: true -- those must keep succeeding,
         // which "nothing is restricted anywhere" is the correct default for.
         public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
-            string permissionResource, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+            string permissionResource,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- matches this directory's own
     /// convention for this exact fake (GetLimitAsync returning -1).</summary>
     private sealed class FakeFeatureChecker : IFeatureChecker
     {
-        public Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(true);
 
-        public Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(-1);
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);
@@ -604,11 +770,18 @@ public sealed class ValidatorKindIntegrationTests : BaseIntegrationTest
         // is never the reason a value-type test fails.
         public bool CanAnswerFor(string entityTypeKey) => true;
 
-        public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult(true);
+        public Task<bool> ExistsAsync(
+            string entityTypeKey,
+            Guid entityId,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult(true);
 
         public Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-            string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
+            string entityTypeKey,
+            IReadOnlyCollection<Guid> entityIds,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
     }
 }

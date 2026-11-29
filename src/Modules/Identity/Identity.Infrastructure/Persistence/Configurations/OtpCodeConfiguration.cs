@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class OtpCodeConfiguration : IEntityTypeConfiguration<OtpCode>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<OtpCode> builder)
     {
         builder.HasKey(o => o.Id);

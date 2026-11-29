@@ -31,7 +31,8 @@ public sealed class MediaPermissionProvider : IModulePermissionProvider
                 NameEn: "View Medias",
                 NameAr: "عرض Medias",
                 Category: "Media Management",
-                RequiredModule: "Media"
+                RequiredModule: "Media",
+                RequiredFeature: "Media.Enabled"
             ),
             new(
                 Resource: "medias",
@@ -41,7 +42,8 @@ public sealed class MediaPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Medias",
                 NameAr: "إنشاء Medias",
                 Category: "Media Management",
-                RequiredModule: "Media"
+                RequiredModule: "Media",
+                RequiredFeature: "Media.Enabled"
             ),
             new(
                 Resource: "medias",
@@ -51,7 +53,8 @@ public sealed class MediaPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Medias",
                 NameAr: "تعديل Medias",
                 Category: "Media Management",
-                RequiredModule: "Media"
+                RequiredModule: "Media",
+                RequiredFeature: "Media.Enabled"
             ),
             new(
                 Resource: "medias",
@@ -61,7 +64,8 @@ public sealed class MediaPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Medias",
                 NameAr: "حذف Medias",
                 Category: "Media Management",
-                RequiredModule: "Media"
+                RequiredModule: "Media",
+                RequiredFeature: "Media.Enabled"
             ),
         }.AsReadOnly();
 }

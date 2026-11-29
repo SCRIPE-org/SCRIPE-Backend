@@ -1,91 +1,71 @@
+using System.Text.Json.Serialization;
+
 namespace Identity.Application.DTOs.Auth;
 
 /// <summary>
 /// Response DTO for authentication tokens
 /// </summary>
+/// <param name="AccessToken">Issued JWT access token, or null in checkout mode.</param>
+/// <param name="RefreshToken">Issued refresh token, or null in checkout mode.</param>
+/// <param name="ExpiresAt">UTC expiration timestamp.</param>
+/// <param name="Requires2FA">True if multi-factor authentication completion is required.</param>
+/// <param name="StaySignedIn">True if extended refresh token persistence was requested.</param>
+/// <param name="MustChangePassword">When true, the admin must change their password before accessing the system.</param>
+/// <param name="SubscriptionStatus">Current subscription status (Active, PendingPayment, PastDue, etc.).</param>
+/// <param name="GracePhase">Grace period phase when PastDue (Warning, Reduced, Fallback, Expired). Null otherwise.</param>
+/// <param name="EditionName">Edition name the tenant is subscribed to.</param>
+/// <param name="UserProfile">The user profile of the logged-in admin. Avoids an extra getCurrentPrincipal() round-trip.</param>
+/// <param name="RequiresWorkspaceSelection">When true, the email matches multiple tenant admins. No tokens are issued — the frontend should show a workspace picker. After the user selects a workspace, re-call login with the chosen tenantId.</param>
+/// <param name="AvailableWorkspaces">When RequiresWorkspaceSelection is true, contains the list of available workspaces for the authenticated email. Used to populate the workspace picker UI.</param>
+/// <param name="DefaultRedirectPath">Frontend redirect path after successful login. "/" for super admins and tenant admins with admin workspace access. "/hub" for platform admins without admin workspace, and tenant admins without admin workspace.</param>
+/// <param name="LastWorkspaceKey">The workspace key the admin last used — used by the Hub to auto-highlight or auto-redirect to the last active workspace for a seamless re-entry experience. Null for first-time logins.</param>
+/// <param name="TwoFactorPendingToken">Passwordless second-factor ticket (5-minute, single-use, account-bound). Set together with <c>Requires2FA = true</c> by SSO, SAML, magic-link, phone-OTP, and user logins; redeem via <c>Verify2FACommand</c> / <c>VerifyUser2FACommand</c> without a password.</param>
+/// <param name="RequireMfaEnrollment">When true, tenant/edition policy requires 2FA enrollment before full API access is granted (enforced after <c>MustChangePassword</c>).</param>
+/// <param name="HandoffCode">Single-use handoff code when completing hybrid-2FA SSO for a verified cross-origin custom domain.</param>
+/// <param name="HandoffState">CSRF-bound state paired with <paramref name="HandoffCode"/>.</param>
+/// <param name="ReturnOrigin">Verified target origin for post-MFA handoff redemption.</param>
+/// <param name="ReturnPath">Sanitized relative destination path on <paramref name="ReturnOrigin"/>.</param>
+/// <param name="IsExternalSsoFlow">Server-internal flag indicating completion of a federated SSO (<c>oidc</c>/<c>oauth2</c>/<c>saml</c>) pending-ticket 2FA challenge so <c>scr.oidc.session</c> is preserved.</param>
 public sealed record TokenResponse(
     string AccessToken,
     string RefreshToken,
     DateTime ExpiresAt,
     bool Requires2FA = false,
     bool StaySignedIn = false,
-    /// <summary>When true, the admin must change their password before accessing the system.</summary>
     bool MustChangePassword = false,
-    /// <summary>Current subscription status (Active, PendingPayment, PastDue, etc.).</summary>
     string? SubscriptionStatus = null,
-    /// <summary>Grace period phase when PastDue (Warning, Reduced, Fallback, Expired). Null otherwise.</summary>
     string? GracePhase = null,
-    /// <summary>Edition name the tenant is subscribed to.</summary>
     string? EditionName = null,
-    /// <summary>The user profile of the logged-in admin. Avoids an extra getMe() round-trip.</summary>
     Identity.Application.DTOs.Admin.AdminResponse? UserProfile = null,
-    /// <summary>
-    /// When true, the email matches multiple tenant admins.
-    /// No tokens are issued — the frontend should show a workspace picker.
-    /// After the user selects a workspace, re-call login with the chosen tenantId.
-    /// </summary>
     bool RequiresWorkspaceSelection = false,
-    /// <summary>
-    /// When RequiresWorkspaceSelection is true, contains the list of available workspaces
-    /// for the authenticated email. Used to populate the workspace picker UI.
-    /// </summary>
     IReadOnlyList<WorkspaceChoiceDto>? AvailableWorkspaces = null,
-    /// <summary>
-    /// Frontend redirect path after successful login.
-    /// "/" for super admins and tenant admins with admin workspace access.
-    /// "/hub" for platform admins without admin workspace, and tenant admins without admin workspace.
-    /// </summary>
     string DefaultRedirectPath = "/",
+    string? LastWorkspaceKey = null,
+    string? TwoFactorPendingToken = null,
+    bool RequireMfaEnrollment = false,
+    string? HandoffCode = null,
+    string? HandoffState = null,
+    string? ReturnOrigin = null,
+    string? ReturnPath = null,
+    [property: JsonIgnore] bool IsExternalSsoFlow = false
+)
+{
     /// <summary>
-    /// The workspace key the admin last used — used by the Hub to auto-highlight
-    /// or auto-redirect to the last active workspace for a seamless re-entry experience.
-    /// Null for first-time logins.
+    /// Builds the "second factor still required" response for passwordless primary factors
+    /// (SSO, SAML, magic link, phone OTP): no access/refresh tokens, only the pending ticket.
     /// </summary>
-    string? LastWorkspaceKey = null
-);
-
-/// <summary>
-/// A single workspace option returned during multi-tenant login discovery.
-/// Contains only display-safe information — no tokens or sensitive data.
-/// </summary>
-public sealed record WorkspaceChoiceDto(
-    /// <summary>Encrypted tenant ID — used as the tenantId parameter for the second login call.</summary>
-    string TenantId,
-    /// <summary>Tenant code — used to build /login?_tenant={code} URL.</summary>
-    string TenantCode,
-    /// <summary>Display name of the workspace.</summary>
-    string TenantName,
-    /// <summary>Logo URL for branding in the workspace picker card.</summary>
-    string? LogoUrl,
-    /// <summary>True if this is the platform super admin workspace (no tenant).</summary>
-    bool IsPlatformAdmin,
-    /// <summary>False if account setup is still pending — card shown as disabled with "Setup pending" label.</summary>
-    bool IsActivated,
-    /// <summary>
-    /// True when the workspace cannot be entered: tenant suspended, tenant cancelled, or admin deactivated.
-    /// Distinct from IsActivated (which is specifically for pending first-time setup).
-    /// Card is shown but non-clickable, with DisabledReason as a tooltip/label.
-    /// </summary>
-    bool IsDisabled = false,
-    /// <summary>
-    /// Human-readable reason the workspace is disabled (e.g. "Suspended", "Cancelled", "Account deactivated").
-    /// Null when IsDisabled is false.
-    /// </summary>
-    string? DisabledReason = null,
-    /// <summary>
-    /// True when the password entered matched this specific workspace's credentials.
-    /// False = wrong password for this workspace — card shows a lock icon +
-    /// inline password form so user can unlock without going back.
-    /// </summary>
-    bool IsPasswordVerified = false,
-    /// <summary>
-    /// True when the account for this workspace is currently locked out (too many failed attempts).
-    /// Card is fully disabled — user must wait until LockedUntil expires.
-    /// </summary>
-    bool IsLocked = false,
-    /// <summary>
-    /// UTC timestamp when the lockout expires (only set when IsLocked = true).
-    /// Frontend uses this to show a countdown timer.
-    /// </summary>
-    DateTime? LockedUntil = null
-);
+    /// <param name="twoFactorPendingToken">Token issued by <c>ITwoFactorPendingTicketService.IssueAsync</c>.</param>
+    /// <param name="staySignedIn">Echoed so the client can resubmit it with the second factor.</param>
+    public static TokenResponse TwoFactorChallenge(
+        string twoFactorPendingToken,
+        bool staySignedIn = false
+    ) =>
+        new(
+            AccessToken: string.Empty,
+            RefreshToken: string.Empty,
+            ExpiresAt: DateTime.MinValue,
+            Requires2FA: true,
+            StaySignedIn: staySignedIn,
+            TwoFactorPendingToken: twoFactorPendingToken
+        );
+}

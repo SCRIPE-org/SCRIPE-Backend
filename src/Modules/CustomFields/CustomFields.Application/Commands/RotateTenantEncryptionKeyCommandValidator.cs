@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for RotateTenantEncryptionKeyCommand.
 /// </summary>
-public sealed class RotateTenantEncryptionKeyCommandValidator : AbstractValidator<RotateTenantEncryptionKeyCommand>
+public sealed class RotateTenantEncryptionKeyCommandValidator
+    : AbstractValidator<RotateTenantEncryptionKeyCommand>
 {
     public RotateTenantEncryptionKeyCommandValidator()
     {

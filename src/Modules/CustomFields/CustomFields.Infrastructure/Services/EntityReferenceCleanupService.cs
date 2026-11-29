@@ -24,7 +24,10 @@ public sealed class EntityReferenceCleanupService(
 ) : IEntityReferenceCleanupService
 {
     public async Task<EntityReferenceCleanupResult> ClearReferencesToAsync(
-        string entityTypeKey, Guid entityId, CancellationToken ct)
+        string entityTypeKey,
+        Guid entityId,
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(entityTypeKey) || entityId == Guid.Empty)
         {
@@ -53,14 +56,18 @@ public sealed class EntityReferenceCleanupService(
         // identifies exactly one row across every tenant; a tenant predicate could only ever fail to
         // clear a reference that genuinely points at the deleted row. See EntityDeletedEvent's
         // TenantId parameter.
-        var customFieldValues = await context.CustomFieldValues
-            .IgnoreQueryFilters()
-            .Where(v => v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId)
+        var customFieldValues = await context
+            .CustomFieldValues.IgnoreQueryFilters()
+            .Where(v =>
+                v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
+            )
             .ToListAsync(ct);
 
-        var entityFieldValues = await context.EntityFieldValues
-            .IgnoreQueryFilters()
-            .Where(v => v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId)
+        var entityFieldValues = await context
+            .EntityFieldValues.IgnoreQueryFilters()
+            .Where(v =>
+                v.ValueTargetEntityTypeKey == entityTypeKey && v.ValueTargetEntityId == entityId
+            )
             .ToListAsync(ct);
 
         if (customFieldValues.Count == 0 && entityFieldValues.Count == 0)
@@ -99,7 +106,10 @@ public sealed class EntityReferenceCleanupService(
         // FieldVersionId, its audit trail and its place in the owner's value set. Only the pointer goes.
         await context.SaveChangesAsync(ct);
 
-        var result = new EntityReferenceCleanupResult(customFieldValues.Count, entityFieldValues.Count);
+        var result = new EntityReferenceCleanupResult(
+            customFieldValues.Count,
+            entityFieldValues.Count
+        );
 
         logger.LogInformation(
             "Cleared {Total} custom-field reference(s) to deleted {EntityTypeKey}/{EntityId} "
@@ -108,7 +118,8 @@ public sealed class EntityReferenceCleanupService(
             entityTypeKey,
             entityId,
             result.CustomFieldValuesCleared,
-            result.EntityFieldValuesCleared);
+            result.EntityFieldValuesCleared
+        );
 
         return result;
     }

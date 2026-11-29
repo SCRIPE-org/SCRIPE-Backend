@@ -34,9 +34,20 @@ public sealed class ValueExportWriterTests
         string? labelAr = null,
         string valueType = "Text",
         string sensitivity = "Confidential",
-        string value = "Large") => new(
-            entityTypeKey, recordLabel, recordId, fieldKey, fieldId, labelEn, labelAr,
-            valueType, sensitivity, value);
+        string value = "Large"
+    ) =>
+        new(
+            entityTypeKey,
+            recordLabel,
+            recordId,
+            fieldKey,
+            fieldId,
+            labelEn,
+            labelAr,
+            valueType,
+            sensitivity,
+            value
+        );
 
     private static IXLWorksheet Reopen(byte[] bytes)
     {
@@ -74,9 +85,12 @@ public sealed class ValueExportWriterTests
 
         cell.HasFormula.Should().BeFalse("a stored value must never become a live formula");
         cell.DataType.Should().Be(XLDataType.Text);
-        cell.GetString().Should().Be(
-            NormaliseLineEndings(payload),
-            "the value must round-trip unmodified apart from OOXML's own CR-to-LF normalisation");
+        cell.GetString()
+            .Should()
+            .Be(
+                NormaliseLineEndings(payload),
+                "the value must round-trip unmodified apart from OOXML's own CR-to-LF normalisation"
+            );
     }
 
     /// <summary>OOXML stores cell text with LF endings; see the caller for why this exists.</summary>
@@ -100,12 +114,19 @@ public sealed class ValueExportWriterTests
         // (Record, Value) -- so unlike the definitions writer, there is no "our own literal" column to
         // leave out of the sweep.
         const string payload = "=1+1";
-        var bytes = _sut.BuildWorkbook(
-        [
+        var bytes = _sut.BuildWorkbook([
             Row(
-                entityTypeKey: payload, recordLabel: payload, recordId: payload, fieldKey: payload,
-                fieldId: payload, labelEn: payload, labelAr: payload, valueType: payload,
-                sensitivity: payload, value: payload)
+                entityTypeKey: payload,
+                recordLabel: payload,
+                recordId: payload,
+                fieldKey: payload,
+                fieldId: payload,
+                labelEn: payload,
+                labelAr: payload,
+                valueType: payload,
+                sensitivity: payload,
+                value: payload
+            ),
         ]);
 
         var cell = CellInFirstDataRow(bytes, header);
@@ -120,16 +141,25 @@ public sealed class ValueExportWriterTests
     {
         // The whole-sheet sweep: per-column tests only cover columns someone remembered, and a column
         // added later would not be in them.
-        var bytes = _sut.BuildWorkbook(
-        [
+        var bytes = _sut.BuildWorkbook([
             Row(
-                entityTypeKey: "=1+1", recordLabel: "@SUM(A1)", recordId: "-2+3", fieldKey: "+1+1",
-                fieldId: "=A1&A2", labelEn: "\t=1+1", labelAr: "\r=1+1", valueType: "=1+1",
-                sensitivity: "=1+1", value: "=cmd|' /c calc'!A1")
+                entityTypeKey: "=1+1",
+                recordLabel: "@SUM(A1)",
+                recordId: "-2+3",
+                fieldKey: "+1+1",
+                fieldId: "=A1&A2",
+                labelEn: "\t=1+1",
+                labelAr: "\r=1+1",
+                valueType: "=1+1",
+                sensitivity: "=1+1",
+                value: "=cmd|' /c calc'!A1"
+            ),
         ]);
 
-        Reopen(bytes).CellsUsed(c => c.HasFormula).Should().BeEmpty(
-            "no cell in a value export has any reason to contain a formula");
+        Reopen(bytes)
+            .CellsUsed(c => c.HasFormula)
+            .Should()
+            .BeEmpty("no cell in a value export has any reason to contain a formula");
     }
 
     // ── Type coercion ───────────────────────────────────────────────────────────────────────────
@@ -161,7 +191,10 @@ public sealed class ValueExportWriterTests
         // this writer -- prove the writer does not itself split or trim on newlines.
         var bytes = _sut.BuildWorkbook([Row(value: "Football\nBasketball\nSwimming")]);
 
-        CellInFirstDataRow(bytes, "Value").GetString().Should().Be("Football\nBasketball\nSwimming");
+        CellInFirstDataRow(bytes, "Value")
+            .GetString()
+            .Should()
+            .Be("Football\nBasketball\nSwimming");
     }
 
     [Fact]
@@ -196,8 +229,7 @@ public sealed class ValueExportWriterTests
 
         for (var i = 0; i < CustomFieldValueExportService.Headers.Length; i++)
         {
-            sheet.Cell(1, i + 1).GetString()
-                .Should().Be(CustomFieldValueExportService.Headers[i]);
+            sheet.Cell(1, i + 1).GetString().Should().Be(CustomFieldValueExportService.Headers[i]);
         }
     }
 
@@ -216,8 +248,7 @@ public sealed class ValueExportWriterTests
     [Fact]
     public void EveryRow_ShouldBeWritten()
     {
-        var bytes = _sut.BuildWorkbook(
-        [
+        var bytes = _sut.BuildWorkbook([
             Row(fieldKey: "a"),
             Row(fieldKey: "b"),
             Row(fieldKey: "c"),
@@ -234,8 +265,7 @@ public sealed class ValueExportWriterTests
     {
         // The handler emits one row per (owner, field) -- the writer's job is only to write every row
         // it is handed, including a repeated Record/Record ID across consecutive rows.
-        var bytes = _sut.BuildWorkbook(
-        [
+        var bytes = _sut.BuildWorkbook([
             Row(recordId: "enc-owner-1", fieldKey: "shirt_size", value: "Large"),
             Row(recordId: "enc-owner-1", fieldKey: "shoe_size", value: "42"),
         ]);

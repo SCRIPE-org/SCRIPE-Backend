@@ -11,7 +11,7 @@ namespace CustomFields.Application.DTOs;
 /// Step 2.5 Task 2).
 /// </summary>
 public sealed record UpdateCustomFieldRequest(
-    [Required][MaxLength(200)] string LabelEn,
+    [Required] [MaxLength(200)] string LabelEn,
     [MaxLength(200)] string? LabelAr,
     [MaxLength(200)] string? PlaceholderEn,
     [MaxLength(200)] string? PlaceholderAr,

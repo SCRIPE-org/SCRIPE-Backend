@@ -22,7 +22,8 @@ public sealed class FieldOptionConfiguration : IEntityTypeConfiguration<FieldOpt
 
         builder.Property(o => o.ConcurrencyStamp).IsConcurrencyToken();
 
-        builder.HasOne(o => o.FieldVersionNavigation)
+        builder
+            .HasOne(o => o.FieldVersionNavigation)
             .WithMany()
             .HasForeignKey(o => o.FieldVersionId)
             .OnDelete(DeleteBehavior.Cascade)
@@ -30,7 +31,8 @@ public sealed class FieldOptionConfiguration : IEntityTypeConfiguration<FieldOpt
 
         // P-4 provenance. NoAction, NOT Cascade, for the same convergence reason spelled out in
         // FieldVersionConfiguration: this table already cascades from FieldVersion.
-        builder.HasOne<OptionSetItem>()
+        builder
+            .HasOne<OptionSetItem>()
             .WithMany()
             .HasForeignKey(o => o.OptionSetItemId)
             .OnDelete(DeleteBehavior.NoAction);

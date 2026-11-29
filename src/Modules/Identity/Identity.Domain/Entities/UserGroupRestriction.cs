@@ -9,6 +9,7 @@ namespace Identity.Domain.Entities;
 /// </summary>
 public class UserGroupRestriction : AuditableEntity<Guid>
 {
+    /// <summary>Identifier of the owning user group.</summary>
     public Guid UserGroupId { get; set; }
 
     /// <summary>
@@ -28,5 +29,6 @@ public class UserGroupRestriction : AuditableEntity<Guid>
     public string RestrictedFieldsJson { get; set; } = null!;
 
     // Navigation
+    /// <summary>Navigation property to the owning user group.</summary>
     public virtual UserGroup UserGroup { get; set; } = null!;
 }

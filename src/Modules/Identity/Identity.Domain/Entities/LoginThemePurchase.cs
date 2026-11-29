@@ -14,6 +14,8 @@ public class LoginThemePurchase : AuditableEntity<Guid>
 
     /// <summary>The theme that was purchased.</summary>
     public Guid LoginThemeId { get; set; }
+
+    /// <summary>Navigation property to the purchased login theme.</summary>
     public virtual LoginTheme LoginTheme { get; set; } = default!;
 
     /// <summary>The admin who initiated the purchase.</summary>

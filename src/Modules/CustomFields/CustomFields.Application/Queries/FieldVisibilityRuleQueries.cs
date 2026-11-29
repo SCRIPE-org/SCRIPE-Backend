@@ -12,7 +12,8 @@ namespace CustomFields.Application.Queries;
 /// (a ten-minute window in which an edit appears not to have happened).
 /// </summary>
 public sealed record GetFieldVisibilityRulesQuery(string CustomFieldId)
-    : IQuery<Result<IReadOnlyList<FieldVisibilityRuleAdminResponse>>>, IRequireFeature
+    : IQuery<Result<IReadOnlyList<FieldVisibilityRuleAdminResponse>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "CustomFields.Enabled";
 }

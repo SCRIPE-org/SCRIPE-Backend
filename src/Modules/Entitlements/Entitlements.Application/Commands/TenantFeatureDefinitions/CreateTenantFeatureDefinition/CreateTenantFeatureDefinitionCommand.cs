@@ -1,9 +1,10 @@
-﻿using Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenantFeatureDefinition;
 
@@ -21,7 +22,8 @@ public sealed record CreateTenantFeatureDefinitionCommand(
     string? Category,
     string? Description,
     int SortOrder
-) : ICommand<string>, IInvalidatesCache
+) : ICommand<string>, IInvalidatesCache, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["TenantFeatureDefinitions:"];
 }

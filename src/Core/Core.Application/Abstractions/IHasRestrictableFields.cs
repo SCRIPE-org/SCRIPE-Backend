@@ -33,3 +33,41 @@ public interface IHasRestrictableFields
     /// </summary>
     string RestrictableResource { get; }
 }
+
+/// <summary>
+/// Declares alternate FLS field keys for a command property when the persisted/DTO/export schema
+/// exposes a different field name (e.g. <c>ExpectedCloseDate</c> vs <c>TargetCloseDate</c>).
+/// </summary>
+[AttributeUsage(
+    AttributeTargets.Property | AttributeTargets.Parameter,
+    AllowMultiple = true,
+    Inherited = true
+)]
+public sealed class RestrictableFieldAliasAttribute(params string[] aliases) : Attribute
+{
+    /// <summary>Alternate FLS field names mapped to this command property.</summary>
+    public string[] Aliases { get; } = aliases ?? [];
+}
+
+/// <summary>
+/// Marks a command dictionary property (e.g. <c>IReadOnlyDictionary&lt;string, string&gt;</c>) whose
+/// submitted keys must be validated against FLS restricted fields by <c>FieldRestrictionEnforcementBehavior</c>.
+/// </summary>
+[AttributeUsage(
+    AttributeTargets.Property | AttributeTargets.Parameter,
+    AllowMultiple = false,
+    Inherited = true
+)]
+public sealed class RestrictableFieldDictionaryAttribute : Attribute;
+
+/// <summary>
+/// Marks a non-nullable or non-CLR-default command property whose effective restricted-field comparison
+/// is deferred to the handler against the loaded persisted entity (prevents false blocks on unmodified defaults
+/// while enabling handler comparison against the existing DB value, e.g. <c>0m</c> vs existing amount).
+/// </summary>
+[AttributeUsage(
+    AttributeTargets.Property | AttributeTargets.Parameter,
+    AllowMultiple = false,
+    Inherited = true
+)]
+public sealed class DeferRestrictedWriteCheckToHandlerAttribute : Attribute;

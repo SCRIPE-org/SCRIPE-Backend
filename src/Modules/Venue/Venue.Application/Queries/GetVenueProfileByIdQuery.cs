@@ -1,0 +1,19 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
+using Core.Application.Common;
+using Venue.Application.DTOs;
+
+namespace Venue.Application.Queries;
+
+/// <summary>Gets a venue profile by encrypted identifier — cached for 10 minutes.</summary>
+public sealed record GetVenueProfileByIdQuery(string Id)
+    : IQuery<Result<VenueProfileResponse>>,
+        ICacheable
+{
+    /// <inheritdoc />
+    public string CacheKey => $"VenueProfiles:{Id}";
+
+    /// <inheritdoc />
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+}

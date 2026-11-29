@@ -59,7 +59,10 @@ public interface ISentEmailLogRepository
     /// <summary>
     /// Count matching email log entries.
     /// </summary>
-    Task<int> CountAsync(System.Linq.Expressions.Expression<Func<SentEmailLog, bool>> predicate, CancellationToken ct = default);
+    Task<int> CountAsync(
+        System.Linq.Expressions.Expression<Func<SentEmailLog, bool>> predicate,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Persist pending changes to the store that owns <see cref="SentEmailLog"/>.

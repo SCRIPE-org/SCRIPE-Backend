@@ -1,9 +1,9 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("PartyKernel")]
+[API.Filters.Resource("parties")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class PartiesController : ControllerBase
@@ -29,15 +30,22 @@ public class PartiesController : ControllerBase
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
     public PartiesController(
         ISender mediator,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
+    )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
     /// <summary>
@@ -46,12 +54,13 @@ public class PartiesController : ControllerBase
     [HttpGet]
     [PermissionRequired("parties.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          [FromQuery] string? type = null,
-          [FromQuery] string? sortBy = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? type = null,
+        [FromQuery] string? sortBy = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -67,9 +76,11 @@ public class PartiesController : ControllerBase
     /// authorization is enforced by the command handler; repeat until complete is true.
     /// </summary>
     [HttpPost("search-index/backfill")]
+    [AdminOnly]
     public async Task<IActionResult> BackfillSearchIndex(
         [FromQuery] int batchSize = 200,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new BackfillPartyLookupSearchTermsCommand(batchSize), ct);
         return result.IsSuccess
@@ -123,11 +134,19 @@ public class PartiesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
-            new GetPartyContactLookupQuery(PartyKernel.Domain.Enums.PartyType.Person, page, pageSize, search), ct);
+            new GetPartyContactLookupQuery(
+                PartyKernel.Domain.Enums.PartyType.Person,
+                page,
+                pageSize,
+                search
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -140,11 +159,19 @@ public class PartiesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var result = await _mediator.Send(
-            new GetPartyContactLookupQuery(PartyKernel.Domain.Enums.PartyType.Organization, page, pageSize, search), ct);
+            new GetPartyContactLookupQuery(
+                PartyKernel.Domain.Enums.PartyType.Organization,
+                page,
+                pageSize,
+                search
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -163,29 +190,39 @@ public class PartiesController : ControllerBase
     /// Create an Organization and its Party identity atomically.
     /// </summary>
     [HttpPost("organizations")]
+    [API.Filters.Resource("party-organizations")]
     [PermissionRequired("parties.create")]
     [PermissionRequired("party-organizations.create")]
     public async Task<IActionResult> CreateOrganization(
         [FromBody] CreateOrganizationRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.LegalName : request.DisplayName;
+        var displayName = string.IsNullOrWhiteSpace(request.DisplayName)
+            ? request.LegalName
+            : request.DisplayName;
         var result = await _mediator.Send(
-            new CreateOrganizationCommand(request.LegalName, displayName, idempotencyKey, null, null, request.TaxId), ct);
+            new CreateOrganizationCommand(request.LegalName, displayName, TaxId: request.TaxId),
+            ct
+        );
         if (!result.IsSuccess)
         {
             return this.ErrorResult(result.Error);
         }
 
         var encryptedId = _idEncryption.Encrypt(result.Value);
-        return CreatedAtAction(nameof(GetProfile), new { id = encryptedId }, new
-        {
-            id = encryptedId,
-            type = "Organization",
-            displayName,
-            legalName = request.LegalName
-        });
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetProfile),
+            new { id = encryptedId },
+            new
+            {
+                id = encryptedId,
+                type = "Organization",
+                displayName,
+                legalName = request.LegalName,
+            }
+        );
     }
 
     /// <summary>Update an Organization's canonical legal name, display name, and tax identifier.</summary>
@@ -196,7 +233,8 @@ public class PartiesController : ControllerBase
     public async Task<IActionResult> UpdateOrganization(
         string id,
         [FromBody] UpdateOrganizationRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptRouteId(id, out var partyId))
         {
@@ -207,9 +245,10 @@ public class PartiesController : ControllerBase
             partyId,
             request.LegalName,
             request.DisplayName,
-            request.TaxId)
+            request.TaxId
+        )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -220,35 +259,55 @@ public class PartiesController : ControllerBase
     /// encrypted Party identifier after a lost response; omitting it creates an independent identity.
     /// </summary>
     [HttpPost("people")]
+    [API.Filters.Resource("party-people")]
     [PermissionRequired("parties.create")]
     [PermissionRequired("party-people.create")]
     public async Task<IActionResult> CreatePerson(
         [FromBody] CreatePersonRequest request,
-        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreatePersonCommand(
-            request.FullName, request.DisplayName, request.GivenName,
-            request.MiddleNames, request.FamilyName, idempotencyKey,
-            null, null, request.DateOfBirth, request.IsMinor);
+            request.FullName,
+            request.DisplayName,
+            request.GivenName,
+            request.MiddleNames,
+            request.FamilyName,
+            null,
+            null,
+            null,
+            request.DateOfBirth,
+            request.IsMinor
+        );
         var result = await _mediator.Send(command, ct);
         if (!result.IsSuccess)
         {
             return this.ErrorResult(result.Error);
         }
 
-        var displayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.FullName : request.DisplayName;
+        var displayName = string.IsNullOrWhiteSpace(request.DisplayName)
+            ? request.FullName
+            : request.DisplayName;
         var encryptedId = _idEncryption.Encrypt(result.Value);
-        return CreatedAtAction(nameof(GetProfile), new { id = encryptedId }, new
-        {
-            id = encryptedId,
-            type = "Person",
-            displayName,
-            fullName = request.FullName,
-            givenName = string.IsNullOrWhiteSpace(request.GivenName) ? null : request.GivenName,
-            middleNames = string.IsNullOrWhiteSpace(request.MiddleNames) ? null : request.MiddleNames,
-            familyName = string.IsNullOrWhiteSpace(request.FamilyName) ? null : request.FamilyName
-        });
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetProfile),
+            new { id = encryptedId },
+            new
+            {
+                id = encryptedId,
+                type = "Person",
+                displayName,
+                fullName = request.FullName,
+                givenName = string.IsNullOrWhiteSpace(request.GivenName) ? null : request.GivenName,
+                middleNames = string.IsNullOrWhiteSpace(request.MiddleNames)
+                    ? null
+                    : request.MiddleNames,
+                familyName = string.IsNullOrWhiteSpace(request.FamilyName)
+                    ? null
+                    : request.FamilyName,
+            }
+        );
     }
 
     /// <summary>Update a Person's canonical name and optional structured name components.</summary>
@@ -259,7 +318,8 @@ public class PartiesController : ControllerBase
     public async Task<IActionResult> UpdatePerson(
         string id,
         [FromBody] UpdatePersonRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptRouteId(id, out var partyId))
         {
@@ -267,11 +327,17 @@ public class PartiesController : ControllerBase
         }
 
         var command = new UpdatePersonCommand(
-            partyId, request.FullName, request.DisplayName,
-            request.GivenName, request.MiddleNames, request.FamilyName,
-            request.DateOfBirth, request.IsMinor)
+            partyId,
+            request.FullName,
+            request.DisplayName,
+            request.GivenName,
+            request.MiddleNames,
+            request.FamilyName,
+            request.DateOfBirth,
+            request.IsMinor
+        )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -285,25 +351,48 @@ public class PartiesController : ControllerBase
     [HttpPost]
     [PermissionRequired("parties.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreatePartyRequest request,
-          [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
-          CancellationToken ct = default)
+        [FromBody] CreatePartyRequest request,
+        CancellationToken ct = default
+    )
     {
         // Keep this route available for external compatibility while making its status explicit.
         // ASP.NET request metrics already record the POST route and result for a measured cutover.
         Response.Headers["Deprecation"] = "true";
 
-        if (request.Type is not (PartyKernel.Domain.Enums.PartyType.Person or PartyKernel.Domain.Enums.PartyType.Organization))
+        if (
+            request.Type
+            is not (
+                PartyKernel.Domain.Enums.PartyType.Person
+                or PartyKernel.Domain.Enums.PartyType.Organization
+            )
+        )
         {
-            return this.ErrorResult(Error.Validation(
-                ErrorCodes.ValidationFailed,
-                "A supported Party type is required."));
+            return this.ErrorResult(
+                Error.Validation(ErrorCodes.ValidationFailed, "A supported Party type is required.")
+            );
         }
 
         var partyType = request.Type.Value;
-        var createPermission = partyType == PartyKernel.Domain.Enums.PartyType.Person
-            ? "party-people.create"
-            : "party-organizations.create";
+        var createPermission =
+            partyType == PartyKernel.Domain.Enums.PartyType.Person
+                ? "party-people.create"
+                : "party-organizations.create";
+
+        if (
+            _featureChecker is not null
+            && _permissionCatalog is not null
+            && _currentUser.EffectiveTenantId is { } effectiveTenantId
+            && effectiveTenantId != Guid.Empty
+            && !await _permissionCatalog.IsPermissionFeatureEnabledAsync(
+                createPermission,
+                _featureChecker,
+                effectiveTenantId,
+                ct
+            )
+        )
+        {
+            return Forbid();
+        }
 
         if (!_currentUser.HasPermission(createPermission))
         {
@@ -312,20 +401,23 @@ public class PartiesController : ControllerBase
 
         if (!TryDecryptOptionalId(request.LinkedAdminId, out var linkedAdminId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Linked Admin ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Linked Admin ID is invalid.")
+            );
         }
 
         if (!TryDecryptOptionalId(request.LinkedUserId, out var linkedUserId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid.")
+            );
         }
 
         var command = new CreatePartyCommand(
-        partyType,
-        request.DisplayName,
-        linkedAdminId,
-            linkedUserId,
-            idempotencyKey
+            partyType,
+            request.DisplayName,
+            linkedAdminId,
+            linkedUserId
         );
         var result = await _mediator.Send(command, ct);
 
@@ -335,7 +427,12 @@ public class PartiesController : ControllerBase
         }
 
         var encryptedId = _idEncryption.Encrypt(result.Value);
-        return CreatedAtAction(nameof(GetById), new { id = encryptedId }, new { id = encryptedId });
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetById),
+            new { id = encryptedId },
+            new { id = encryptedId }
+        );
     }
 
     /// <summary>
@@ -344,9 +441,10 @@ public class PartiesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("parties.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdatePartyRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdatePartyRequest request,
+        CancellationToken ct = default
+    )
     {
         if (!TryDecryptRouteId(id, out var entityId))
         {
@@ -355,23 +453,27 @@ public class PartiesController : ControllerBase
 
         if (!TryDecryptOptionalId(request.LinkedAdminId, out var linkedAdminId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Linked Admin ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Linked Admin ID is invalid.")
+            );
         }
 
         if (!TryDecryptOptionalId(request.LinkedUserId, out var linkedUserId))
         {
-            return this.ErrorResult(Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid."));
+            return this.ErrorResult(
+                Error.NotFound(ErrorCodes.InvalidId, "Linked User ID is invalid.")
+            );
         }
 
         var command = new UpdatePartyCommand(
-        entityId,
-        request.Type,
-        request.DisplayName,
-        linkedAdminId,
-        linkedUserId
+            entityId,
+            request.Type,
+            request.DisplayName,
+            linkedAdminId,
+            linkedUserId
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
 
@@ -403,11 +505,10 @@ public class PartiesController : ControllerBase
 
     private bool TryDecryptRouteId(string? token, out Guid id)
     {
-        id = Guid.Empty;
-        if (string.IsNullOrWhiteSpace(token) || token.Length > 128 || Guid.TryParse(token, out _))
-            return false;
-
-        var decrypted = _idEncryption.TryDecrypt(token);
+        var decrypted =
+            string.IsNullOrWhiteSpace(token) || token.Length > 128
+                ? null
+                : _idEncryption.TryDecrypt(token);
         id = decrypted.GetValueOrDefault();
         return decrypted.HasValue && id != Guid.Empty;
     }
@@ -420,11 +521,10 @@ public class PartiesController : ControllerBase
             return true;
         }
 
-        id = null;
-        if (string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength || Guid.TryParse(token, out _))
-            return false;
-
-        var decrypted = _idEncryption.TryDecrypt(token);
+        var decrypted =
+            string.IsNullOrWhiteSpace(token) || token.Length > MaxEncryptedReferenceLength
+                ? null
+                : _idEncryption.TryDecrypt(token);
         if (decrypted.HasValue && decrypted.Value != Guid.Empty)
         {
             id = decrypted.Value;

@@ -8,7 +8,7 @@ namespace CustomFields.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Seeds platform-owned, system-managed option sets from reference data catalogs
 /// (ISO 3166-1 countries, ISO 4217 currencies, BCP 47 languages).
-/// 
+///
 /// Idempotent by reconciliation: compares stored data against current definitions
 /// and commits only additions, updates, or deactivations.
 /// All platform sets are owned at system level with TenantId = null and IsSystemManaged = true.
@@ -23,7 +23,8 @@ public static class PlatformOptionSetSeeder
         CustomFieldsDbContext context,
         DateTime utcNow,
         ILogger? logger = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var results = new List<PlatformOptionSetSeedResult>();
 
@@ -43,7 +44,9 @@ public static class PlatformOptionSetSeeder
             {
                 logger?.LogDebug(
                     "Platform option set {StableKey} already matches the vendored revision ({Count} items)",
-                    r.StableKey, r.Unchanged);
+                    r.StableKey,
+                    r.Unchanged
+                );
                 continue;
             }
 
@@ -51,8 +54,14 @@ public static class PlatformOptionSetSeeder
                 "Platform option set {StableKey}: set created {SetCreated}, version created "
                     + "{VersionCreated}, {Inserted} added, {Updated} updated, {Deactivated} "
                     + "deactivated, {Unchanged} unchanged",
-                r.StableKey, r.SetCreated, r.VersionCreated,
-                r.Inserted, r.Updated, r.Deactivated, r.Unchanged);
+                r.StableKey,
+                r.SetCreated,
+                r.VersionCreated,
+                r.Inserted,
+                r.Updated,
+                r.Deactivated,
+                r.Unchanged
+            );
         }
 
         return results;
@@ -62,10 +71,13 @@ public static class PlatformOptionSetSeeder
         CustomFieldsDbContext context,
         PlatformOptionSetSpec spec,
         DateTime utcNow,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var set = await context.OptionSets
-            .FirstOrDefaultAsync(s => s.TenantId == null && s.StableKey == spec.StableKey, ct);
+        var set = await context.OptionSets.FirstOrDefaultAsync(
+            s => s.TenantId == null && s.StableKey == spec.StableKey,
+            ct
+        );
 
         var setCreated = false;
 
@@ -95,11 +107,12 @@ public static class PlatformOptionSetSeeder
             ? (NewPublishedVersion(context, set, 1, utcNow), true)
             : await EnsurePublishedVersionAsync(context, set, utcNow, ct);
 
-        List<OptionSetItem> existing = setCreated || versionCreated
-            ? []
-            : await context.OptionSetItems
-                .Where(i => i.OptionSetVersionId == version.Id)
-                .ToListAsync(ct);
+        List<OptionSetItem> existing =
+            setCreated || versionCreated
+                ? []
+                : await context
+                    .OptionSetItems.Where(i => i.OptionSetVersionId == version.Id)
+                    .ToListAsync(ct);
 
         var plan = PlatformOptionSetReconciler.Plan(existing, spec.Items, version.Id);
 
@@ -120,7 +133,8 @@ public static class PlatformOptionSetSeeder
             plan.ToInsert.Count,
             plan.ToUpdate.Count,
             plan.ToDeactivate.Count,
-            plan.Untouched.Count);
+            plan.Untouched.Count
+        );
     }
 
     /// <summary>
@@ -145,10 +159,11 @@ public static class PlatformOptionSetSeeder
         CustomFieldsDbContext context,
         OptionSet set,
         DateTime utcNow,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var versions = await context.OptionSetVersions
-            .Where(v => v.OptionSetId == set.Id)
+        var versions = await context
+            .OptionSetVersions.Where(v => v.OptionSetId == set.Id)
             .ToListAsync(ct);
 
         var published = versions
@@ -181,7 +196,8 @@ public static class PlatformOptionSetSeeder
         CustomFieldsDbContext context,
         OptionSet set,
         int versionNumber,
-        DateTime utcNow)
+        DateTime utcNow
+    )
     {
         var version = new OptionSetVersion
         {

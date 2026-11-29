@@ -82,7 +82,8 @@ public interface IReferenceValidatingValueTypeHandler
         object? validatedScalar,
         CustomField definition,
         ReferenceOwnerContext owner,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 }
 
 /// <summary>

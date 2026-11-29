@@ -1,6 +1,6 @@
 using System.Reflection;
 using API.Controllers;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Authorization;
 
 namespace API.UnitTests.Controllers;

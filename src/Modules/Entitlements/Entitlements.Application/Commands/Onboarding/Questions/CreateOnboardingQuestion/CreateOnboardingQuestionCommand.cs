@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Entitlements.Application.DTOs.Onboarding;
 
 namespace Entitlements.Application.Commands.Onboarding.Questions.CreateOnboardingQuestion;
@@ -25,8 +26,9 @@ public sealed record CreateOnboardingQuestionCommand(
     string? HintAr,
     string? IconKey,
     IReadOnlyList<AdminAnswerOptionRequest> Options
-) : ICommand<string>, IInvalidatesCache, IWebhookEmitter
+) : ICommand<string>, IInvalidatesCache, IWebhookEmitter, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["OnboardingQuestions:"];
     public string WebhookEventType => "onboarding_question.created";
 }

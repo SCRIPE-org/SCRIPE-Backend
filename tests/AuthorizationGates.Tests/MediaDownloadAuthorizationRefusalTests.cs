@@ -1,7 +1,7 @@
 using API.Controllers;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using AwesomeAssertions;
 using Media.Application.Queries;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -39,10 +39,12 @@ namespace AuthorizationGates.Tests;
 public sealed class MediaDownloadAuthorizationRefusalTests
 {
     /// <summary>An ordinary upload: nothing about this path is low-trust, so the gate applies.</summary>
-    private const string ProtectedPath = "api/files/documents/7f0d1c66-0000-0000-0000-000000000001.pdf";
+    private const string ProtectedPath =
+        "api/files/documents/7f0d1c66-0000-0000-0000-000000000001.pdf";
 
     /// <summary>One of the three carved-out low-trust prefixes.</summary>
-    private const string LowTrustPath = "api/files/profile-images/7f0d1c66-0000-0000-0000-000000000002.png";
+    private const string LowTrustPath =
+        "api/files/profile-images/7f0d1c66-0000-0000-0000-000000000002.png";
 
     private static readonly Guid TenantA = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 
@@ -54,21 +56,27 @@ public sealed class MediaDownloadAuthorizationRefusalTests
         // is the permission gate. Configured deliberately rather than left at substitute defaults:
         // with CanAccessFileQuery returning false, every test here would 404 and pass whether or
         // not the permission gate existed at all.
-        _mediator.Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>()).Returns(true);
-        _mediator.Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _mediator
+            .Send(Arg.Any<GetDownloadInfoQuery>(), Arg.Any<CancellationToken>())
             .Returns(new DownloadInfo("f.pdf", "application/pdf", 10, DateTime.UtcNow, "\"etag\""));
     }
 
     // ── Download ────────────────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(DownloadsController),
-        "medias.view gates protected media that is not a low-trust avatar or branding asset")]
+    [AuthorizationRefusal(
+        typeof(DownloadsController),
+        "medias.view gates protected media that is not a low-trust avatar or branding asset"
+    )]
     public async Task Download_ShouldRefuse_WhenAnAuthenticatedCallerLacksMediasView()
     {
         // Authenticated, tenanted, and holding a plausible neighbouring media permission. Only
         // medias.view is absent, so the refusal is attributable to the gate and nothing else.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantA)
             .WithPermissions("medias.create", "medias.delete");
 
@@ -78,19 +86,50 @@ public sealed class MediaDownloadAuthorizationRefusalTests
 
         // And the refusal happened before anything was resolved about the file. A gate that ran
         // after the lookup would still return 403 while leaking existence through timing and logs.
-        await _mediator.DidNotReceive().Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(DownloadsController),
+        "embedded low-trust media prefix inside protected documents path requires medias.view"
+    )]
+    public async Task Download_ShouldRefuse_WhenLowTrustSegmentIsEmbeddedInsideProtectedPath()
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(TenantA)
+            .WithPermissions("medias.create");
+
+        var result = await BuildController(caller)
+            .Download(
+                "api/files/documents/api/files/profile-images/secret.pdf",
+                CancellationToken.None
+            );
+
+        result.Should().BeOfType<ForbidResult>();
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Download_ShouldReachPastTheGate_WithMediasView()
     {
         // Positive control: one permission is the entire difference.
-        var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA).WithPermissions("medias.view");
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .ForTenant(TenantA)
+            .WithPermissions("medias.view");
 
         var result = await BuildController(caller).Download(ProtectedPath, CancellationToken.None);
 
         result.Should().NotBeOfType<ForbidResult>();
-        await _mediator.Received(1).Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .Received(1)
+            .Send(Arg.Any<CanAccessFileQuery>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -124,23 +163,27 @@ public sealed class MediaDownloadAuthorizationRefusalTests
     // ── CreateSession: the same gate, a second entry point ──────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(DownloadsController),
-        "medias.view gates minting a download session token, matching the direct download path")]
+    [AuthorizationRefusal(
+        typeof(DownloadsController),
+        "medias.view gates minting a download session token, matching the direct download path"
+    )]
     public async Task CreateSession_ShouldRefuse_WhenAnAuthenticatedCallerLacksMediasView()
     {
         // Session minting is the more dangerous of the two: the token it returns is redeemable
         // later without authentication, so a gate present on Download but missing here would hand
         // an unprivileged caller an anonymous handle to protected media.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantA)
             .WithPermissions("medias.create", "medias.delete");
 
-        var result = await BuildController(caller).CreateSession(
-            new CreateDownloadSessionRequest(ProtectedPath), CancellationToken.None);
+        var result = await BuildController(caller)
+            .CreateSession(new CreateDownloadSessionRequest(ProtectedPath), CancellationToken.None);
 
         result.Should().BeOfType<ForbidResult>();
-        await _mediator.DidNotReceive().Send(
-            Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
+        await _mediator
+            .DidNotReceive()
+            .Send(Arg.Any<CreateDownloadSessionCommand>(), Arg.Any<CancellationToken>());
     }
 
     // ── Controller construction ─────────────────────────────────────────────────

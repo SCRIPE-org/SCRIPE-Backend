@@ -10,11 +10,12 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class TextValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private TextValueTypeHandler CreateHandler() => new(_localizer, NullLogger<TextValueTypeHandler>.Instance);
+
+    private TextValueTypeHandler CreateHandler() =>
+        new(_localizer, NullLogger<TextValueTypeHandler>.Instance);
 
     [Fact]
-    public void Type_ShouldBeText() =>
-        CreateHandler().Type.Should().Be(CustomFieldValueType.Text);
+    public void Type_ShouldBeText() => CreateHandler().Type.Should().Be(CustomFieldValueType.Text);
 
     [Fact]
     public void Descriptor_ShouldMatchFrontendCatalog()
@@ -82,10 +83,13 @@ public sealed class TextValueTypeHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error!.Code.Should().Be(ErrorCodes.MaxLength);
-        _ = _localizer.Received(1)["customFields.values.textTooLong",
+        _ = _localizer.Received(1)[
+            "customFields.values.textTooLong",
             Arg.Is<object>(a =>
-                (string)a.GetType().GetProperty("key")!.GetValue(a)! == "bio" &&
-                (int)a.GetType().GetProperty("max")!.GetValue(a)! == 4000)];
+                (string)a.GetType().GetProperty("key")!.GetValue(a)! == "bio"
+                && (int)a.GetType().GetProperty("max")!.GetValue(a)! == 4000
+            )
+        ];
     }
 
     // ──────────────────────────────────────────────
@@ -134,7 +138,8 @@ public sealed class TextValueTypeHandlerTests
             Key = "swift",
             ValidatorKind = ValidatorKind.SwiftBic,
         };
-        _localizer["customFields.values.swiftBicInvalid", Arg.Any<object>()].Returns("Not a valid SWIFT/BIC code");
+        _localizer["customFields.values.swiftBicInvalid", Arg.Any<object>()]
+            .Returns("Not a valid SWIFT/BIC code");
 
         // Starts with a digit -- 8 characters (under both the 11-char per-kind cap
         // and the global 4000 cap), so this exercises the pattern match itself,
@@ -181,7 +186,8 @@ public sealed class TextValueTypeHandlerTests
             Key = "iban",
             ValidatorKind = ValidatorKind.Iban,
         };
-        _localizer["customFields.values.ibanInvalid", Arg.Any<object>()].Returns("Not a valid IBAN");
+        _localizer["customFields.values.ibanInvalid", Arg.Any<object>()]
+            .Returns("Not a valid IBAN");
 
         // Same length and shape as the valid example above -- check digits
         // 89 -> 88. IbanPattern alone would accept this; only the mod-97
@@ -201,7 +207,8 @@ public sealed class TextValueTypeHandlerTests
             Key = "iban",
             ValidatorKind = ValidatorKind.Iban,
         };
-        _localizer["customFields.values.ibanInvalid", Arg.Any<object>()].Returns("Not a valid IBAN");
+        _localizer["customFields.values.ibanInvalid", Arg.Any<object>()]
+            .Returns("Not a valid IBAN");
 
         // BBAN portion is only 7 characters, short of the 11-character
         // minimum -- rejected on shape before any checksum is attempted.
@@ -242,7 +249,8 @@ public sealed class TextValueTypeHandlerTests
             Key = "imei",
             ValidatorKind = ValidatorKind.Imei,
         };
-        _localizer["customFields.values.imeiInvalid", Arg.Any<object>()].Returns("Not a valid IMEI");
+        _localizer["customFields.values.imeiInvalid", Arg.Any<object>()]
+            .Returns("Not a valid IMEI");
 
         // Same 15-digit shape as the valid example above -- check digit
         // 8 -> 9. ImeiPattern alone would accept this; only Luhn catches it.
@@ -261,7 +269,8 @@ public sealed class TextValueTypeHandlerTests
             Key = "imei",
             ValidatorKind = ValidatorKind.Imei,
         };
-        _localizer["customFields.values.imeiInvalid", Arg.Any<object>()].Returns("Not a valid IMEI");
+        _localizer["customFields.values.imeiInvalid", Arg.Any<object>()]
+            .Returns("Not a valid IMEI");
 
         // 14 digits -- one short of the fixed 15-digit length. Rejected on
         // shape before any checksum is attempted.
@@ -301,7 +310,8 @@ public sealed class TextValueTypeHandlerTests
             Key = "plate",
             ValidatorKind = ValidatorKind.VehiclePlate,
         };
-        _localizer["customFields.values.vehiclePlateInvalid", Arg.Any<object>()].Returns("Not a valid plate");
+        _localizer["customFields.values.vehiclePlateInvalid", Arg.Any<object>()]
+            .Returns("Not a valid plate");
 
         // '#' is outside the permitted ASCII-alphanumeric + space + hyphen set.
         var result = CreateHandler().Validate("AB#1234", definition);
@@ -511,7 +521,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.NumericRange,
             ValidatorParam = "1,10",
         };
-        _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()].Returns("Out of range");
+        _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()]
+            .Returns("Out of range");
 
         var result = CreateHandler().Validate("11", definition);
 
@@ -529,7 +540,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.NumericRange,
             ValidatorParam = "1,10",
         };
-        _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()].Returns("Out of range");
+        _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()]
+            .Returns("Out of range");
 
         var result = CreateHandler().Validate("not-a-number", definition);
 
@@ -549,7 +561,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.NumericRange,
             ValidatorParam = "abc,def",
         };
-        _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()].Returns("Out of range");
+        _localizer["customFields.values.numericRangeInvalid", Arg.Any<object>()]
+            .Returns("Out of range");
 
         var act = () => CreateHandler().Validate("5", definition);
 
@@ -604,7 +617,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.LengthRange,
             ValidatorParam = "2,5",
         };
-        _localizer["customFields.values.lengthRangeTooShort", Arg.Any<object>()].Returns("Too short");
+        _localizer["customFields.values.lengthRangeTooShort", Arg.Any<object>()]
+            .Returns("Too short");
 
         var result = CreateHandler().Validate("a", definition);
 
@@ -626,7 +640,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.LengthRange,
             ValidatorParam = "abc,def",
         };
-        _localizer["customFields.values.lengthRangeInvalid", Arg.Any<object>()].Returns("Misconfigured");
+        _localizer["customFields.values.lengthRangeInvalid", Arg.Any<object>()]
+            .Returns("Misconfigured");
 
         var act = () => CreateHandler().Validate("abc", definition);
 
@@ -663,7 +678,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.OneOfList,
             ValidatorParam = "Red\nGreen\nBlue",
         };
-        _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()].Returns("Not allowed");
+        _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()]
+            .Returns("Not allowed");
 
         var result = CreateHandler().Validate("Purple", definition);
 
@@ -683,7 +699,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.OneOfList,
             ValidatorParam = "Red\nGreen\nBlue",
         };
-        _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()].Returns("Not allowed");
+        _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()]
+            .Returns("Not allowed");
 
         var result = CreateHandler().Validate("red", definition);
 
@@ -705,7 +722,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.OneOfList,
             ValidatorParam = null,
         };
-        _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()].Returns("Not allowed");
+        _localizer["customFields.values.oneOfListInvalid", Arg.Any<object>()]
+            .Returns("Not allowed");
 
         var act = () => CreateHandler().Validate("anything", definition);
 
@@ -742,7 +760,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.WildcardContains,
             ValidatorParam = "foo",
         };
-        _localizer["customFields.values.wildcardContainsInvalid", Arg.Any<object>()].Returns("Missing substring");
+        _localizer["customFields.values.wildcardContainsInvalid", Arg.Any<object>()]
+            .Returns("Missing substring");
 
         var result = CreateHandler().Validate("bar", definition);
 
@@ -763,7 +782,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.WildcardContains,
             ValidatorParam = null,
         };
-        _localizer["customFields.values.wildcardContainsInvalid", Arg.Any<object>()].Returns("Missing substring");
+        _localizer["customFields.values.wildcardContainsInvalid", Arg.Any<object>()]
+            .Returns("Missing substring");
 
         var act = () => CreateHandler().Validate("anything", definition);
 
@@ -800,7 +820,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.WildcardStartsWith,
             ValidatorParam = "foo",
         };
-        _localizer["customFields.values.wildcardStartsWithInvalid", Arg.Any<object>()].Returns("Wrong prefix");
+        _localizer["customFields.values.wildcardStartsWithInvalid", Arg.Any<object>()]
+            .Returns("Wrong prefix");
 
         var result = CreateHandler().Validate("barfoo", definition);
 
@@ -820,7 +841,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.WildcardStartsWith,
             ValidatorParam = null,
         };
-        _localizer["customFields.values.wildcardStartsWithInvalid", Arg.Any<object>()].Returns("Wrong prefix");
+        _localizer["customFields.values.wildcardStartsWithInvalid", Arg.Any<object>()]
+            .Returns("Wrong prefix");
 
         var act = () => CreateHandler().Validate("anything", definition);
 
@@ -857,7 +879,10 @@ public sealed class TextValueTypeHandlerTests
     [InlineData("DE", "10115")]
     [InlineData("FR", "75001")]
     [InlineData("CA", "K1A 0B1")]
-    public void PostalCode_AcceptsAValidExample_ForEverySupportedCountry(string country, string postalCode)
+    public void PostalCode_AcceptsAValidExample_ForEverySupportedCountry(
+        string country,
+        string postalCode
+    )
     {
         var definition = new CustomField
         {
@@ -883,7 +908,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.PostalCode,
             ValidatorParam = "EG",
         };
-        _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
+        _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()]
+            .Returns("Not a valid postal code");
 
         // 4 digits -- one short of Egypt's fixed 5-digit shape.
         var result = CreateHandler().Validate("1234", definition);
@@ -939,7 +965,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.PostalCode,
             ValidatorParam = country,
         };
-        _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
+        _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()]
+            .Returns("Not a valid postal code");
 
         var act = () => CreateHandler().Validate("11511", definition);
 
@@ -962,7 +989,8 @@ public sealed class TextValueTypeHandlerTests
             ValidatorKind = ValidatorKind.PostalCode,
             ValidatorParam = "not-a-country",
         };
-        _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()].Returns("Not a valid postal code");
+        _localizer["customFields.values.postalCodeInvalid", Arg.Any<object>()]
+            .Returns("Not a valid postal code");
 
         var act = () => CreateHandler().Validate("11511", definition);
 
@@ -986,7 +1014,8 @@ public sealed class TextValueTypeHandlerTests
             Key = "field",
             ValidatorKind = (ValidatorKind)999,
         };
-        _localizer["customFields.unsupportedValidatorKind", Arg.Any<object>()].Returns("Not supported");
+        _localizer["customFields.unsupportedValidatorKind", Arg.Any<object>()]
+            .Returns("Not supported");
 
         var result = CreateHandler().Validate("anything", definition);
 
@@ -1018,8 +1047,10 @@ public sealed class TextValueTypeHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error!.Code.Should().Be(ErrorCodes.MaxLength);
-        _ = _localizer.Received(1)["customFields.values.textTooLong",
-            Arg.Is<object>(a => (int)a.GetType().GetProperty("max")!.GetValue(a)! == 4000)];
+        _ = _localizer.Received(1)[
+            "customFields.values.textTooLong",
+            Arg.Is<object>(a => (int)a.GetType().GetProperty("max")!.GetValue(a)! == 4000)
+        ];
     }
 
     // TRAP 9: SaveEntityCustomFieldValuesCommandHandler gates the call to
@@ -1044,7 +1075,8 @@ public sealed class TextValueTypeHandlerTests
             Key = "swift",
             ValidatorKind = ValidatorKind.SwiftBic,
         };
-        _localizer["customFields.values.swiftBicInvalid", Arg.Any<object>()].Returns("Not a valid SWIFT/BIC code");
+        _localizer["customFields.values.swiftBicInvalid", Arg.Any<object>()]
+            .Returns("Not a valid SWIFT/BIC code");
 
         var result = CreateHandler().Validate("   ", definition);
 
@@ -1097,15 +1129,34 @@ public sealed class TextValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetTextColumnOnly()
     {
-        string? text = null; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
+        string? text = null;
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
         // Sentinels for Wave 3.1 Task 2's three new columns -- unchanged since
         // Text's Write does not touch them (R9: "the three unused ones simply go
         // unwritten by the five existing handlers").
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write("hello", new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                "hello",
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().Be("hello");
         number.Should().BeNull();
@@ -1120,8 +1171,12 @@ public sealed class TextValueTypeHandlerTests
     [Fact]
     public void Project_ShouldReturnTextColumn()
     {
-        CreateHandler().Project(new ValueColumnReader("hello", null, null, null, null, null, null, null, null, null))
-            .Should().Be("hello");
+        CreateHandler()
+            .Project(
+                new ValueColumnReader("hello", null, null, null, null, null, null, null, null, null)
+            )
+            .Should()
+            .Be("hello");
     }
 
     [Fact]

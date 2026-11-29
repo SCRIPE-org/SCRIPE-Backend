@@ -12,8 +12,5 @@
 /// <summary>
 /// Represents the GetComplianceReportsQuery type.
 /// </summary>
-public sealed record GetComplianceReportsQuery(
-    Guid? TenantId,
-    int Page = 1,
-    int PageSize = 20
-) : IQuery<Result<object>>;
+public sealed record GetComplianceReportsQuery(Guid? TenantId, int Page = 1, int PageSize = 20)
+    : IQuery<Result<object>>;

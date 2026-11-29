@@ -15,7 +15,7 @@ public enum ConnectOnboardingStatus
     Restricted = 2,
 
     /// <summary>Fully verified — ChargesEnabled and PayoutsEnabled are true.</summary>
-    Complete = 3
+    Complete = 3,
 }
 
 /// <summary>
@@ -27,7 +27,7 @@ public enum StripeAccountType
     Express = 0,
 
     /// <summary>Full Stripe dashboard access. For platforms with advanced users.</summary>
-    Standard = 1
+    Standard = 1,
 }
 
 /// <summary>
@@ -45,5 +45,5 @@ public enum CommissionStatus
     Refunded = 2,
 
     /// <summary>Partial commission refunded (proportional to charge refund).</summary>
-    PartiallyRefunded = 3
+    PartiallyRefunded = 3,
 }

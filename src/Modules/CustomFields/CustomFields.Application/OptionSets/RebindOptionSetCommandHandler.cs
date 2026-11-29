@@ -24,7 +24,13 @@ public sealed class RebindOptionSetCommandHandler
     }
 
     public Task<Result<OptionSetBindingResult>> Handle(
-        RebindOptionSetCommand request, CancellationToken ct) =>
+        RebindOptionSetCommand request,
+        CancellationToken ct
+    ) =>
         _applier.ApplyAsync(
-            request.FieldVersionId, request.OptionSetVersionId, expectAlreadyBound: true, ct);
+            request.FieldVersionId,
+            request.OptionSetVersionId,
+            expectAlreadyBound: true,
+            ct
+        );
 }

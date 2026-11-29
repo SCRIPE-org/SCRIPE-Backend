@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Application.Services;
 using Identity.Domain.Entities;
 using Identity.Domain.Events;
@@ -22,17 +22,22 @@ public sealed class AssignRoleToAdminCommandHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IDataScopeService _dataScopeService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IRoleAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AssignRoleToAdminCommandHandler"/> class.
+    /// </summary>
     public AssignRoleToAdminCommandHandler(
         IAdminRepository adminRepository,
         IRoleRepository roleRepository,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
+        IDataScopeService dataScopeService,
         IIdentityUnitOfWork unitOfWork,
         IRoleAuditService auditService,
         IAdminPermissionCache permissionCache,
@@ -44,12 +49,16 @@ public sealed class AssignRoleToAdminCommandHandler
         _tenantRepository = tenantRepository;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _dataScopeService = dataScopeService;
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _permissionCache = permissionCache;
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the assign role to admin operation.
+    /// </summary>
     public async Task<Result<bool>> Handle(AssignRoleToAdminCommand request, CancellationToken ct)
     {
         var adminId = _idEncryption.TryDecrypt(request.AdminId);
@@ -95,12 +104,12 @@ public sealed class AssignRoleToAdminCommandHandler
         }
 
         // SECURITY: SYSTEM_SUPER_ADMIN role is exclusive to the protected system admin
-        if (role.Code == "SYSTEM_SUPER_ADMIN" && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null))
+        if (
+            role.Code == "SYSTEM_SUPER_ADMIN"
+            && !(admin.IsProtected && admin.IsSuperAdmin && admin.TenantId == null)
+        )
         {
-            return Error.Forbidden(
-                ErrorCodes.Forbidden,
-                _l["role.protectedRoleExclusive"]
-            );
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["role.protectedRoleExclusive"]);
         }
 
         // SECURITY: If role is tenant-specific, assignment must specify same tenant
@@ -112,60 +121,36 @@ public sealed class AssignRoleToAdminCommandHandler
             );
         }
 
-        // SECURITY: Privilege escalation prevention
-        // Admins can only assign roles with permissions they already possess
-        // System Protected Admin bypasses this check
+        // Keep direct role assignment aligned with group, creation, sync, and transfer
+        // paths. The shared guard calculates priority and permission ownership from the
+        // same active, non-deleted, non-expired assignments.
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            var currentAdminWithRoles = await _adminRepository.GetWithRolesAsync(
-                _currentUser.Id!.Value,
+            var privilegeCheck = await RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync(
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                [role],
+                _l,
                 ct
             );
+            if (privilegeCheck.IsFailure)
+                return Result.Failure<bool>(privilegeCheck.Error);
+        }
 
-            // Priority-based check: Can't assign roles with equal or higher priority
-            // Lower Priority number = higher privilege (0 is highest)
-            var assignerBestPriority =
-                currentAdminWithRoles
-                    ?.AdminRoles.Where(ar => ar.IsActive && !ar.IsDeleted)
-                    .Where(ar => !ar.ExpiresAt.HasValue || ar.ExpiresAt > DateTime.UtcNow)
-                    .Select(ar => ar.Role.Priority)
-                    .DefaultIfEmpty(int.MaxValue)
-                    .Min() ?? int.MaxValue;
-
-            if (role.Priority <= assignerBestPriority)
-            {
-                return Error.Forbidden(
-                    ErrorCodes.RoleInsufficientPriority,
-                    _l[
-                        "role.insufficientPriority",
-                        new { priority = role.Priority, minPriority = assignerBestPriority }
-                    ]
-                );
-            }
-
-            // Permission-based check: Can't assign roles with permissions you don't have
-            var currentPermissions =
-                currentAdminWithRoles
-                    ?.AdminRoles.Where(ar => ar.IsActive)
-                    .SelectMany(ar =>
-                        ar.Role.RolePermissions.Select(rp => rp.Permission.PermissionCode)
-                    )
-                    .ToHashSet() ?? [];
-
-            var roleToAssign = await _roleRepository.GetWithPermissionsAsync(roleId.Value, ct);
-            var rolePermissions =
-                roleToAssign?.RolePermissions.Select(rp => rp.Permission.PermissionCode) ?? [];
-
-            foreach (var permission in rolePermissions)
-            {
-                if (!currentPermissions.Contains(permission))
-                {
-                    return Error.Forbidden(
-                        ErrorCodes.PermissionEscalation,
-                        _l["role.permissionEscalation", new { permission }]
-                    );
-                }
-            }
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.assign_roles",
+            ct
+        );
+        if (
+            !AdminMutationScopeGuard.CanMutateRoleTenant(
+                _currentUser,
+                tenantId,
+                accessibleTenantIds
+            )
+        )
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("roleAssignment"));
         }
 
         var adminWithRoles = await _adminRepository.GetWithRolesAsync(adminId.Value, ct);
@@ -191,7 +176,7 @@ public sealed class AssignRoleToAdminCommandHandler
             IsActive = true,
         };
 
-        admin.AdminRoles.Add(adminRole);
+        _adminRepository.AddAdminRole(adminRole);
         await _unitOfWork.SaveChangesAsync(ct);
 
         // Audit log the role assignment

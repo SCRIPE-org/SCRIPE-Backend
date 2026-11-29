@@ -9,7 +9,8 @@ namespace Entitlements.Application.Commands.Subscriptions.AssignEditionSelfServi
 /// <summary>
 /// Validator for AssignEditionSelfServiceCommand.
 /// </summary>
-public sealed class AssignEditionSelfServiceCommandValidator : AbstractValidator<AssignEditionSelfServiceCommand>
+public sealed class AssignEditionSelfServiceCommandValidator
+    : AbstractValidator<AssignEditionSelfServiceCommand>
 {
     public AssignEditionSelfServiceCommandValidator()
     {

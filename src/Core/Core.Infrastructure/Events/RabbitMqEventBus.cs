@@ -19,26 +19,41 @@ public partial class RabbitMqEventBus : IEventBus
         _logger = logger;
     }
 
-    public async Task PublishAsync<TEvent>(TEvent integrationEvent, CancellationToken cancellationToken = default)
+    public async Task PublishAsync<TEvent>(
+        TEvent integrationEvent,
+        CancellationToken cancellationToken = default
+    )
         where TEvent : IIntegrationEvent
     {
         _logger.LogInformation(
             "[RabbitMQ] Publishing integration event {EventType} ({EventId}) via MassTransit",
             integrationEvent.EventType,
-            integrationEvent.EventId);
+            integrationEvent.EventId
+        );
 
         // MassTransit polymorphic publish using the actual runtime type
-        await _publishEndpoint.Publish(integrationEvent, integrationEvent.GetType(), cancellationToken);
+        await _publishEndpoint.Publish(
+            integrationEvent,
+            integrationEvent.GetType(),
+            cancellationToken
+        );
     }
 
-    public async Task PublishAsync(IIntegrationEvent integrationEvent, CancellationToken cancellationToken = default)
+    public async Task PublishAsync(
+        IIntegrationEvent integrationEvent,
+        CancellationToken cancellationToken = default
+    )
     {
         _logger.LogInformation(
             "[RabbitMQ] Publishing integration event {EventType} ({EventId}) via MassTransit (untyped)",
             integrationEvent.EventType,
-            integrationEvent.EventId);
+            integrationEvent.EventId
+        );
 
-        await _publishEndpoint.Publish(integrationEvent, integrationEvent.GetType(), cancellationToken);
+        await _publishEndpoint.Publish(
+            integrationEvent,
+            integrationEvent.GetType(),
+            cancellationToken
+        );
     }
 }
-

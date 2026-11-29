@@ -1,7 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
@@ -14,7 +15,8 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for refresh token command.
 /// Generates a lean JWT and primes the server-side permission cache.
 /// </summary>
-public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCommand, Result<TokenResponse>>
+public sealed partial class RefreshTokenCommandHandler
+    : IRequestHandler<RefreshTokenCommand, Result<TokenResponse>>
 {
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAdminRepository _adminRepository;
@@ -23,9 +25,20 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAdminSecurityService _adminSecurityService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IAccountRevocationCache _accountRevocationCache;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
+    private readonly IMapper _mapper;
+    private readonly ITenantRepository? _tenantRepository;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly IAuditService? _auditService;
+    private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
+    private readonly ISudoService? _sudoService;
+    private readonly IAuthOriginPolicyEvaluator? _authOriginPolicyEvaluator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RefreshTokenCommandHandler"/> class.
+    /// </summary>
     public RefreshTokenCommandHandler(
         IRefreshTokenRepository refreshTokenRepository,
         IAdminRepository adminRepository,
@@ -34,8 +47,16 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         IIdentityUnitOfWork unitOfWork,
         IAdminSecurityService adminSecurityService,
         IAdminPermissionCache permissionCache,
+        IAccountRevocationCache accountRevocationCache,
         ISubscriptionStatusProvider subscriptionStatusProvider,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IMapper mapper,
+        ITenantRepository? tenantRepository = null,
+        ISessionIssuerService? sessionIssuerService = null,
+        IAuditService? auditService = null,
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null,
+        ISudoService? sudoService = null,
+        IAuthOriginPolicyEvaluator? authOriginPolicyEvaluator = null
     )
     {
         _refreshTokenRepository = refreshTokenRepository;
@@ -45,10 +66,21 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         _unitOfWork = unitOfWork;
         _adminSecurityService = adminSecurityService;
         _permissionCache = permissionCache;
+        _accountRevocationCache = accountRevocationCache;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
+        _mapper = mapper;
+        _tenantRepository = tenantRepository;
+        _sessionIssuerService = sessionIssuerService;
+        _auditService = auditService;
+        _auditHubSubscriptions = auditHubSubscriptions;
+        _sudoService = sudoService;
+        _authOriginPolicyEvaluator = authOriginPolicyEvaluator;
     }
 
+    /// <summary>
+    /// Validates and rotates a refresh token, issuing a fresh JWT access token for admins or users.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         RefreshTokenCommand request,
         CancellationToken ct
@@ -59,16 +91,51 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         if (token == null)
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
 
+        var accountId = token.AdminId ?? token.UserId;
+        if (
+            accountId.HasValue
+            && await _accountRevocationCache.IsTokenRevokedAsync(
+                accountId.Value,
+                token.CreatedAt,
+                ct
+            )
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+        }
 
+        if (
+            token.ImpersonatorAdminId.HasValue
+            && await _accountRevocationCache.IsTokenRevokedAsync(
+                token.ImpersonatorAdminId.Value,
+                token.CreatedAt,
+                ct
+            )
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+        }
 
         if (token.RevokedAt.HasValue)
-            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+        {
+            // A replaced token presented again is refresh-token reuse. Revoke all account
+            // sessions so the replacement chain cannot be used to establish a fresh JWT.
+            if (token.ReplacedByToken != null)
+                await RevokeAccountSessionsAsync(token, ct);
 
-        if (token.ExpiresAt < DateTime.UtcNow)
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+        }
+
+        if (
+            token.ExpiresAt < DateTime.UtcNow
+            || (token.AbsoluteExpiresAt.HasValue && token.AbsoluteExpiresAt.Value <= DateTime.UtcNow)
+        )
             return Error.Unauthorized(ErrorCodes.SessionExpired, _l["session.expired"]);
 
-        token.RevokedAt = DateTime.UtcNow;
-        token.RevokedReason = "Replaced by new token";
+        if (_sessionIssuerService is not null)
+        {
+            return await RotateViaSessionIssuerAsync(token, request, ct);
+        }
 
         string accessToken;
         string newRefreshTokenValue = _jwtService.GenerateRefreshToken();
@@ -76,135 +143,130 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         string? subscriptionStatus = null;
         string? gracePhase = null;
         string? editionName = null;
+        Identity.Application.DTOs.Admin.AdminResponse? userProfile = null;
 
-
+        var isImpersonatedSession = token.ImpersonatorAdminId.HasValue;
+        var now = DateTime.UtcNow;
         var newRefreshToken = new RefreshToken
         {
             Id = Guid.NewGuid(),
             AdminId = token.AdminId,
             UserId = token.UserId,
-            // Carry impersonation flag across token rotation.
+            // Carry impersonation flag across token rotation without extending its 8h ceiling.
             // Without this, stop-impersonation would fail after the first refresh.
             ImpersonatorAdminId = token.ImpersonatorAdminId,
             Token = newRefreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = token.StaySignedIn ? DateTime.UtcNow.AddDays(7) : DateTime.UtcNow.AddHours(24),
-            StaySignedIn = token.StaySignedIn,
+            CreatedAt = now,
+            ExpiresAt = isImpersonatedSession
+                ? token.ExpiresAt
+                : (token.StaySignedIn ? now.AddDays(7) : now.AddHours(24)),
+            AbsoluteExpiresAt = isImpersonatedSession
+                ? (token.AbsoluteExpiresAt ?? token.ExpiresAt)
+                : (token.AbsoluteExpiresAt ?? (token.StaySignedIn ? now.AddDays(30) : now.AddHours(24))),
+            StaySignedIn = !isImpersonatedSession && token.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,
         };
 
-        token.ReplacedByToken = newRefreshTokenValue;
-
         if (token.AdminId.HasValue)
         {
-            var admin = await _adminRepository.GetWithRolesAsync(token.AdminId.Value, ct);
-            if (admin == null)
-                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
-
-            // Block admins whose tenant has been suspended/canceled/deactivated
-            if (admin.TenantId.HasValue)
-            {
-                var tenant = admin.Tenant;
-                if (tenant != null)
-                {
-                    // Check tenant manual deactivation (IsActive = false, set by platform admin)
-                    if (!tenant.IsActive)
-                        return Error.Unauthorized(
-                            ErrorCodes.AccountDeactivated,
-                            _l["auth.tenantDeactivated"]
-                        );
-
-                    // Check subscription-driven suspension
-                    if (tenant.IsSuspended)
-                    {
-                        var isCanceled = tenant.SuspensionType == "Canceled";
-                        var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
-                        return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
-                    }
-                }
-            }
-
-            // Block deactivated, soft-deleted, or non-activated admins from refreshing tokens
-            if (!admin.IsActive || admin.IsDeleted || !admin.IsAccountActivated)
-                return Error.Unauthorized(
-                    ErrorCodes.AccountDeactivated,
-                    _l["auth.accountDeactivated"]
-                );
-
-            // Extract security data and refresh the cache
-            var tokenData = _adminSecurityService.ExtractTokenData(admin);
-
-            // Re-prime the cache with fresh data from DB
-            _permissionCache.PrimeCache(
-                admin.Id,
-                tokenData.Roles,
-                tokenData.Permissions,
-                tokenData.RestrictedFields,
-                tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin
+            var adminSession = await BuildAdminRefreshSessionAsync(
+                token.AdminId.Value,
+                token.ImpersonatorAdminId,
+                request.RequestOrigin,
+                ct
             );
+            if (adminSession.IsFailure)
+                return adminSession.Error;
 
-            // Generate lean JWT (identity claims only)
-            accessToken = _jwtService.GenerateAdminToken(
-                admin.Id,
-                admin.Username,
-                tokenData.TenantId,
-                tokenData.HierarchyPath,
-                admin.MustChangePassword
-            );
-
-            // Capture mustChangePassword from the already-loaded admin
-            mustChangePassword = admin.MustChangePassword;
-
-            // Query subscription status — reuse the admin already loaded above, no second DB call
-            if (admin.TenantId.HasValue)
-            {
-                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                    admin.TenantId.Value, ct);
-                if (subInfo != null)
-                {
-                    subscriptionStatus = subInfo.Status;
-                    gracePhase = subInfo.GracePhase;
-                    editionName = subInfo.EditionName;
-                }
-            }
+            (
+                accessToken,
+                mustChangePassword,
+                subscriptionStatus,
+                gracePhase,
+                editionName,
+                userProfile
+            ) = adminSession.Value;
         }
         else if (token.UserId.HasValue)
         {
-            var user = await _userRepository.GetByIdAsync(token.UserId.Value, ct);
-            if (user == null)
-                return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("user"));
+            var userAccessToken = await BuildUserRefreshSessionAsync(
+                token.UserId.Value,
+                request.RequestOrigin,
+                ct
+            );
+            if (userAccessToken.IsFailure)
+                return userAccessToken.Error;
 
-            // SF-5: block deactivated or soft-deleted users from refreshing tokens — mirrors
-            // the Admin branch above. Without this, a deactivated/deleted user could keep
-            // refreshing their session indefinitely.
-            if (!user.IsActive || user.IsDeleted)
-                return Error.Unauthorized(
-                    ErrorCodes.AccountDeactivated,
-                    _l["auth.accountDeactivated"]
-                );
-
-            accessToken = _jwtService.GenerateUserToken(user.Id, user.Username, user.TenantId);
+            accessToken = userAccessToken.Value;
         }
         else
         {
             return Error.Unauthorized(ErrorCodes.SessionInvalidToken, _l["session.invalidToken"]);
         }
 
-        await _refreshTokenRepository.AddAsync(newRefreshToken, ct);
-        await _unitOfWork.SaveChangesAsync(ct);
+        var rotationSucceeded = await _unitOfWork.ExecuteInTransactionAsync(
+            async transactionCt =>
+            {
+                if (
+                    !await _refreshTokenRepository.TryRevokeAsync(
+                        token.Id,
+                        "Replaced by new token",
+                        newRefreshTokenValue,
+                        transactionCt
+                    )
+                )
+                {
+                    return false;
+                }
+
+                await _refreshTokenRepository.AddAsync(newRefreshToken, transactionCt);
+                return true;
+            },
+            ct
+        );
+
+        if (!rotationSucceeded)
+        {
+            // Re-read the authoritative row: a failed CAS also means the token may simply have
+            // expired between the initial check and the conditional update. Only a token already
+            // replaced by a successful rotation is treated as reuse.
+            var latestToken = await _refreshTokenRepository.GetByTokenAsync(
+                request.RefreshToken,
+                ct
+            );
+            if (latestToken?.ReplacedByToken != null)
+                await RevokeAccountSessionsAsync(latestToken, ct);
+
+            return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
+        }
+
+        var expiryMinutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+        await SessionJtiBindingHelper.TryBindAsync(
+            _accountRevocationCache,
+            newRefreshToken.Id,
+            accessToken,
+            TimeSpan.FromMinutes(expiryMinutes),
+            ct
+        );
+
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc();
+        if (expiresAt == default)
+        {
+            var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
+            expiresAt = DateTime.UtcNow.AddMinutes(minutes);
+        }
 
         return new TokenResponse(
             AccessToken: accessToken,
             RefreshToken: newRefreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
+            ExpiresAt: expiresAt,
             StaySignedIn: token.StaySignedIn,
             MustChangePassword: mustChangePassword,
             SubscriptionStatus: subscriptionStatus,
             GracePhase: gracePhase,
-            EditionName: editionName
+            EditionName: editionName,
+            UserProfile: userProfile
         );
     }
 }
-

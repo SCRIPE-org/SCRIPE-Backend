@@ -28,13 +28,22 @@ public sealed record PricingTraceEntry
     /// never evaluated far enough to produce a number (e.g. offering/currency mismatch).</summary>
     public decimal? Amount { get; }
 
-    public PricingTraceEntry(PricingTier tier, Guid candidateId, bool applied, string reason, decimal? amount = null)
+    public PricingTraceEntry(
+        PricingTier tier,
+        Guid candidateId,
+        bool applied,
+        string reason,
+        decimal? amount = null
+    )
     {
         Tier = tier;
         CandidateId = candidateId;
         Applied = applied;
         Reason = string.IsNullOrWhiteSpace(reason)
-            ? throw new ArgumentException("A trace entry must carry a specific reason.", nameof(reason))
+            ? throw new ArgumentException(
+                "A trace entry must carry a specific reason.",
+                nameof(reason)
+            )
             : reason;
         Amount = amount;
     }

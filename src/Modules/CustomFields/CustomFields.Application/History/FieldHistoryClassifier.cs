@@ -114,7 +114,8 @@ public static class FieldHistoryClassifier
     /// </para>
     /// </summary>
     public static readonly IReadOnlySet<string> AllowedEntityTypes = new HashSet<string>(
-        StringComparer.Ordinal)
+        StringComparer.Ordinal
+    )
     {
         nameof(Domain.Entities.CustomField),
         nameof(Domain.Entities.FieldDefinition),
@@ -129,7 +130,8 @@ public static class FieldHistoryClassifier
     /// after someone adds the wrong name and removes a right one.
     /// </summary>
     public static readonly IReadOnlySet<string> ValueBearingEntityTypes = new HashSet<string>(
-        StringComparer.Ordinal)
+        StringComparer.Ordinal
+    )
     {
         nameof(Domain.Entities.EntityFieldValue),
         nameof(Domain.Entities.EntityFieldValueOption),
@@ -146,15 +148,16 @@ public static class FieldHistoryClassifier
     /// this method must never be the reason a row disappears.
     /// </para>
     /// </summary>
-    public static string PartFor(string? entityType) => entityType switch
-    {
-        nameof(Domain.Entities.CustomField) => "Field",
-        nameof(Domain.Entities.FieldDefinition) => "Definition",
-        nameof(Domain.Entities.FieldVersion) => "Version",
-        nameof(Domain.Entities.FieldOption) => "Option",
-        nameof(Domain.Entities.FieldVisibilityRule) => "VisibilityRule",
-        _ => entityType ?? "Unknown",
-    };
+    public static string PartFor(string? entityType) =>
+        entityType switch
+        {
+            nameof(Domain.Entities.CustomField) => "Field",
+            nameof(Domain.Entities.FieldDefinition) => "Definition",
+            nameof(Domain.Entities.FieldVersion) => "Version",
+            nameof(Domain.Entities.FieldOption) => "Option",
+            nameof(Domain.Entities.FieldVisibilityRule) => "VisibilityRule",
+            _ => entityType ?? "Unknown",
+        };
 
     /// <summary>
     /// Classifies one audit row.
@@ -165,7 +168,8 @@ public static class FieldHistoryClassifier
     public static FieldHistoryChangeKind Classify(
         string eventType,
         string? oldValues,
-        string? newValues)
+        string? newValues
+    )
     {
         if (string.Equals(eventType, EventCreate, StringComparison.Ordinal))
         {
@@ -257,7 +261,8 @@ public static class FieldHistoryClassifier
 
             return new ChangedFlags(
                 ReadBool(document.RootElement, nameof(Domain.Entities.CustomField.IsDeleted)),
-                ReadBool(document.RootElement, nameof(Domain.Entities.CustomField.IsActive)));
+                ReadBool(document.RootElement, nameof(Domain.Entities.CustomField.IsActive))
+            );
         }
         catch (JsonException)
         {

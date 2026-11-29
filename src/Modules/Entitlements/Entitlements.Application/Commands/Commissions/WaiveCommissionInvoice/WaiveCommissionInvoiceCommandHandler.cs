@@ -1,8 +1,8 @@
-using Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -12,7 +12,8 @@ namespace Entitlements.Application.Commands.Commissions.WaiveCommissionInvoice;
 /// Executes the business operations for processing the <see cref="WaiveCommissionInvoice"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class WaiveCommissionInvoiceCommandHandler : IRequestHandler<WaiveCommissionInvoiceCommand, Result>
+public sealed class WaiveCommissionInvoiceCommandHandler
+    : IRequestHandler<WaiveCommissionInvoiceCommand, Result>
 {
     private readonly ICommissionInvoiceRepository _repository;
     private readonly ICommissionLedgerRepository _ledgerRepo;
@@ -23,7 +24,8 @@ public sealed class WaiveCommissionInvoiceCommandHandler : IRequestHandler<Waive
         ICommissionInvoiceRepository repository,
         ICommissionLedgerRepository ledgerRepo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repository = repository;
         _ledgerRepo = ledgerRepo;
@@ -39,14 +41,18 @@ public sealed class WaiveCommissionInvoiceCommandHandler : IRequestHandler<Waive
         var parsedId = decryptedId.Value;
 
         if (string.IsNullOrWhiteSpace(request.Reason))
-            return Result.Failure(Error.Validation("Invoice.InvalidReason", "Reason is required to waive an invoice."));
+            return Result.Failure(
+                Error.Validation("Invoice.InvalidReason", "Reason is required to waive an invoice.")
+            );
 
         var invoice = await _repository.GetByIdAsync(parsedId, ct);
         if (invoice == null)
             return Result.Failure(Error.NotFound("Invoice.NotFound", "Invoice not found."));
 
         if (invoice.Status == CommissionInvoiceStatus.Paid)
-            return Result.Failure(Error.Validation("Invoice.InvalidStatus", "Cannot waive a paid invoice."));
+            return Result.Failure(
+                Error.Validation("Invoice.InvalidStatus", "Cannot waive a paid invoice.")
+            );
 
         invoice.Status = CommissionInvoiceStatus.Waived;
         invoice.Notes = $"Waived: {request.Reason}";

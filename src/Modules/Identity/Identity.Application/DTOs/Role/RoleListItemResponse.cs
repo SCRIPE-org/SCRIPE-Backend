@@ -18,5 +18,9 @@ public sealed record RoleListItemResponse(
     bool IsActive,
     DateTime CreatedAt,
     IReadOnlyList<string> GroupNamesEn,
-    IReadOnlyList<string> GroupNamesAr
+    IReadOnlyList<string> GroupNamesAr,
+    string? DefaultLandingTarget = null,
+    bool IsLandingEnforced = false,
+    bool IsTenantSuperAdmin = false,
+    bool IsPermissionLocked = false
 );

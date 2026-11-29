@@ -36,8 +36,10 @@ public sealed class FieldStatusTransitionsTests
     [InlineData(FieldDefinitionStatus.Archived, FieldDefinitionStatus.Deprecated, false)]
     [InlineData(FieldDefinitionStatus.Archived, FieldDefinitionStatus.Archived, true)]
     public void DefinitionTransition_MatchesTheForwardOnlyRule(
-        FieldDefinitionStatus from, FieldDefinitionStatus to, bool expected)
-        => FieldStatusTransitions.CanTransition(from, to).Should().Be(expected);
+        FieldDefinitionStatus from,
+        FieldDefinitionStatus to,
+        bool expected
+    ) => FieldStatusTransitions.CanTransition(from, to).Should().Be(expected);
 
     // Identical 16-cell matrix for FieldVersionStatus, written out independently
     // (not derived from the FieldDefinitionStatus matrix or from the
@@ -60,8 +62,10 @@ public sealed class FieldStatusTransitionsTests
     [InlineData(FieldVersionStatus.Archived, FieldVersionStatus.Deprecated, false)]
     [InlineData(FieldVersionStatus.Archived, FieldVersionStatus.Archived, true)]
     public void VersionTransition_MatchesTheForwardOnlyRule(
-        FieldVersionStatus from, FieldVersionStatus to, bool expected)
-        => FieldStatusTransitions.CanTransition(from, to).Should().Be(expected);
+        FieldVersionStatus from,
+        FieldVersionStatus to,
+        bool expected
+    ) => FieldStatusTransitions.CanTransition(from, to).Should().Be(expected);
 
     [Fact]
     public void BothEnums_StillHaveExactlyFourMembers_SoTheMatrixIsExhaustive()

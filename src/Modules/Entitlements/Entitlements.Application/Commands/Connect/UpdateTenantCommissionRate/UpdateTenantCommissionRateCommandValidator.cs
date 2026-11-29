@@ -7,7 +7,8 @@ namespace Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 /// <summary>
 /// Validator for UpdateTenantCommissionRateCommand.
 /// </summary>
-public sealed class UpdateTenantCommissionRateCommandValidator : AbstractValidator<UpdateTenantCommissionRateCommand>
+public sealed class UpdateTenantCommissionRateCommandValidator
+    : AbstractValidator<UpdateTenantCommissionRateCommand>
 {
     public UpdateTenantCommissionRateCommandValidator()
     {

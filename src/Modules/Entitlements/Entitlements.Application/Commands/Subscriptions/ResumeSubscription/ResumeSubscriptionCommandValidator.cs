@@ -9,7 +9,8 @@ namespace Entitlements.Application.Commands.Subscriptions.ResumeSubscription;
 /// <summary>
 /// Validator for ResumeSubscriptionCommand.
 /// </summary>
-public sealed class ResumeSubscriptionCommandValidator : AbstractValidator<ResumeSubscriptionCommand>
+public sealed class ResumeSubscriptionCommandValidator
+    : AbstractValidator<ResumeSubscriptionCommand>
 {
     public ResumeSubscriptionCommandValidator()
     {

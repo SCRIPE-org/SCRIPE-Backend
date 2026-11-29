@@ -35,7 +35,8 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _rules = rules;
         _fieldVersions = fieldVersions;
@@ -54,7 +55,8 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("fieldVisibilityRule") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("fieldVisibilityRule") }]
+            );
         }
 
         var rule = await _rules.GetByIdAsync(decrypted.Value, ct);
@@ -93,7 +95,8 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
             // apply". Refused, because a rule whose target cannot be identified cannot be validated.
             return Error.Conflict(
                 ErrorCodes.OperationConflict,
-                _l["customFields.visibilityRules.targetUnresolvable"]);
+                _l["customFields.visibilityRules.targetUnresolvable"]
+            );
         }
 
         // Draft lock, same guard and same reason as the create path: editing this rule's expression
@@ -102,15 +105,26 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
         // both statuses present -- see UpdateCustomFieldCommandHandler's identical guard for why a
         // Draft alone, with no Published version, is not a risk this needs to block.
         var versionsForLock = await _fieldVersions.GetByDefinitionIdsAsync([target.Id], ct);
-        if (versionsForLock.Any(v => v.Status == CustomFields.Domain.Enums.FieldVersionStatus.Draft)
-            && versionsForLock.Any(v => v.Status == CustomFields.Domain.Enums.FieldVersionStatus.Published))
+        if (
+            versionsForLock.Any(v => v.Status == CustomFields.Domain.Enums.FieldVersionStatus.Draft)
+            && versionsForLock.Any(v =>
+                v.Status == CustomFields.Domain.Enums.FieldVersionStatus.Published
+            )
+        )
         {
             return Error.Conflict(
-                ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
+                ErrorCodes.OperationConflict,
+                _l["customFields.versions.editBlockedByOpenDraft"]
+            );
         }
 
         var error = await _validator.ValidateAsync(
-            rule.RuleType, target, request.ExpressionJson, excludeRuleId: rule.Id, ct);
+            rule.RuleType,
+            target,
+            request.ExpressionJson,
+            excludeRuleId: rule.Id,
+            ct
+        );
         if (error is not null)
         {
             return error;
@@ -136,9 +150,13 @@ public sealed class UpdateFieldVisibilityRuleCommandHandler
     /// another tenant's version resolves to null rather than leaking its target.
     /// </summary>
     private async Task<CustomFields.Domain.Entities.CustomField?> ResolveTargetAsync(
-        Guid fieldVersionId, CancellationToken ct)
+        Guid fieldVersionId,
+        CancellationToken ct
+    )
     {
         var version = await _fieldVersions.GetByIdAsync(fieldVersionId, ct);
-        return version is null ? null : await _definitions.GetByIdAsync(version.FieldDefinitionId, ct);
+        return version is null
+            ? null
+            : await _definitions.GetByIdAsync(version.FieldDefinitionId, ct);
     }
 }

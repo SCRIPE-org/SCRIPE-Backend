@@ -1,4 +1,4 @@
-// FILE-EXCEPTION: file length
+using System.Collections.Concurrent;
 using Core.Application.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -14,22 +14,38 @@ namespace Identity.Infrastructure.Services;
 /// Replaces storing permissions/roles/restricted_fields/permission_scopes in JWT claims.
 ///
 /// Cache lifecycle:
-/// - PRIMED on login, token refresh, impersonation (via PrimeCache)
-/// - INVALIDATED on role/permission changes (via InvalidateAdmin/InvalidateByRole)
-/// - AUTO-EXPIRES after 10 minutes (configurable via SlidingExpiration)
-/// - CACHE MISS loads from DB via IAdminRepository + IAdminSecurityService
+/// - PRIMED on login, token refresh, impersonation (via <see cref="PrimeCache"/>)
+/// - INVALIDATED on role/permission changes (via <see cref="InvalidateAdmin"/> / <see cref="InvalidateByRole"/>)
+/// - AUTO-EXPIRES after 10 minutes (sliding) / 30 minutes (absolute)
+/// - CACHE MISS loads from DB via <see cref="IAdminRepository"/> and <see cref="IAdminSecurityService"/>
 /// </summary>
-public sealed class AdminPermissionCache : IAdminPermissionCache
+public sealed partial class AdminPermissionCache : IAdminPermissionCache
 {
     private readonly IMemoryCache _cache;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<AdminPermissionCache> _logger;
+    private readonly IAuditHubSubscriptionRegistry? _auditHubSubscriptions;
 
-    // Global eviction token — cancelling this evicts ALL cache entries
     private CancellationTokenSource _globalEvictionSource = new();
     private readonly object _evictionLock = new();
+    private static readonly ConcurrentDictionary<Guid, DateTime> PendingDelegationBoundaries =
+        new();
 
-    // Cache keys
+    internal static void RecordDelegationBoundary(Guid adminId, DateTime? boundaryUtc)
+    {
+        if (boundaryUtc is DateTime b && b > DateTime.UtcNow)
+        {
+            PendingDelegationBoundaries.AddOrUpdate(
+                adminId,
+                b,
+                (_, existing) => b < existing ? b : existing
+            );
+        }
+    }
+
+    private const string PlatformOnlyCodesKey = "catalog:platform_only_permission_codes";
+    private const string DefaultTenantKey = "catalog:default_active_tenant_id";
+
     private static string PermissionsKey(Guid adminId) => $"admin:{adminId}:permissions";
 
     private static string RolesKey(Guid adminId) => $"admin:{adminId}:roles";
@@ -38,39 +54,30 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
 
     private static string PermissionScopesKey(Guid adminId) => $"admin:{adminId}:permission_scopes";
 
-    private static string IsSystemProtectedKey(Guid adminId) => $"admin:{adminId}:is_system_protected";
+    private static string IsSystemProtectedKey(Guid adminId) =>
+        $"admin:{adminId}:is_system_protected";
 
-    // Process-wide (not per-admin) — the catalog's PlatformOnly flag set
-    private const string PlatformOnlyCodesKey = "catalog:platform_only_permission_codes";
-
-    private MemoryCacheEntryOptions CreateCacheOptions()
-    {
-        var options = new MemoryCacheEntryOptions
-        {
-            SlidingExpiration = TimeSpan.FromMinutes(10),
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30),
-        };
-
-        // Attach the global eviction token so InvalidateAll() can evict all entries
-        lock (_evictionLock)
-        {
-            options.AddExpirationToken(new CancellationChangeToken(_globalEvictionSource.Token));
-        }
-
-        return options;
-    }
-
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AdminPermissionCache"/> class.
+    /// </summary>
+    /// <param name="cache">In-memory cache store.</param>
+    /// <param name="serviceProvider">Root service provider used to open scopes on cache misses.</param>
+    /// <param name="logger">Structured diagnostic logger.</param>
+    /// <param name="auditHubSubscriptions">Optional SignalR subscription revocation registry.</param>
     public AdminPermissionCache(
         IMemoryCache cache,
         IServiceProvider serviceProvider,
-        ILogger<AdminPermissionCache> logger
+        ILogger<AdminPermissionCache> logger,
+        IAuditHubSubscriptionRegistry? auditHubSubscriptions = null
     )
     {
         _cache = cache;
         _serviceProvider = serviceProvider;
         _logger = logger;
+        _auditHubSubscriptions = auditHubSubscriptions;
     }
 
+    /// <inheritdoc />
     public async Task<HashSet<string>> GetPermissionsAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -82,7 +89,6 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         )
             return cached;
 
-        // Cache miss — load from DB
         await LoadAndCacheAsync(adminId, ct);
 
         return
@@ -92,6 +98,7 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
             : [];
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<string>> GetRolesAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -112,6 +119,7 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
             : [];
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -124,7 +132,9 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
             )
             && cached != null
         )
+        {
             return cached;
+        }
 
         await LoadAndCacheAsync(adminId, ct);
 
@@ -138,6 +148,7 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
             : new Dictionary<string, List<string>>();
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -150,7 +161,9 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
             )
             && cached != null
         )
+        {
             return cached;
+        }
 
         await LoadAndCacheAsync(adminId, ct);
 
@@ -164,6 +177,7 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
             : new Dictionary<string, string>();
     }
 
+    /// <inheritdoc />
     public async Task<bool> GetIsSystemProtectedAdminAsync(
         Guid adminId,
         CancellationToken ct = default
@@ -172,26 +186,24 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         if (_cache.TryGetValue(IsSystemProtectedKey(adminId), out bool cached))
             return cached;
 
-        // Cache miss — load from DB
         await LoadAndCacheAsync(adminId, ct);
 
         return _cache.TryGetValue(IsSystemProtectedKey(adminId), out bool loaded) && loaded;
     }
 
+    /// <inheritdoc />
     public async Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(
         CancellationToken ct = default
     )
     {
-        if (
-            _cache.TryGetValue(PlatformOnlyCodesKey, out HashSet<string>? cached)
-            && cached != null
-        )
+        if (_cache.TryGetValue(PlatformOnlyCodesKey, out HashSet<string>? cached) && cached != null)
             return cached;
 
         try
         {
             using var scope = _serviceProvider.CreateScope();
-            var permissionRepository = scope.ServiceProvider.GetRequiredService<IPermissionRepository>();
+            var permissionRepository =
+                scope.ServiceProvider.GetRequiredService<IPermissionRepository>();
             var codes = await permissionRepository.GetPlatformOnlyCodesAsync(ct);
 
             var result = new HashSet<string>(codes, StringComparer.OrdinalIgnoreCase);
@@ -201,20 +213,15 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load PlatformOnly permission codes from DB");
-            // Fail closed is not possible here without knowing the caller's intent;
-            // an empty set simply means the defense-in-depth check is skipped this
-            // request — the primary grant-time PlatformOnly filter is unaffected.
             return [];
         }
     }
 
+    /// <inheritdoc />
     public async Task<Guid?> GetDefaultTenantIdAsync(CancellationToken ct = default)
     {
-        const string defaultTenantKey = "catalog:default_active_tenant_id";
-        if (_cache.TryGetValue(defaultTenantKey, out Guid? cached) && cached.HasValue)
-        {
+        if (_cache.TryGetValue(DefaultTenantKey, out Guid? cached) && cached.HasValue)
             return cached;
-        }
 
         try
         {
@@ -222,17 +229,10 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
             var tenantRepo = scope.ServiceProvider.GetService<ITenantRepository>();
             if (tenantRepo != null)
             {
-                var (tenants, total) = await tenantRepo.GetPagedAsync(
-                    page: 1,
-                    pageSize: 1,
-                    parentTenantId: null,
-                    search: null,
-                    accessibleTenantIds: null,
-                    ct: ct);
-                if (total > 0 && tenants.Count > 0)
+                var id = await tenantRepo.GetDefaultCatalogTenantIdAsync(ct);
+                if (id.HasValue)
                 {
-                    var id = tenants[0].Id;
-                    _cache.Set(defaultTenantKey, (Guid?)id, TimeSpan.FromMinutes(30));
+                    _cache.Set(DefaultTenantKey, (Guid?)id.Value, TimeSpan.FromMinutes(30));
                     return id;
                 }
             }
@@ -245,165 +245,32 @@ public sealed class AdminPermissionCache : IAdminPermissionCache
         return null;
     }
 
-    public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)
+    private MemoryCacheEntryOptions CreateCacheOptions(DateTime? absoluteBoundaryUtc = null)
     {
-        return _cache.TryGetValue(PermissionsKey(adminId), out permissions) && permissions != null;
-    }
-
-    public bool TryGetCachedRoles(Guid adminId, out IReadOnlyList<string>? roles)
-    {
-        return _cache.TryGetValue(RolesKey(adminId), out roles) && roles != null;
-    }
-
-    public bool TryGetCachedIsSystemProtectedAdmin(Guid adminId, out bool isSystemProtected)
-    {
-        if (_cache.TryGetValue(IsSystemProtectedKey(adminId), out bool? val) && val.HasValue)
+        var now = DateTime.UtcNow;
+        var maxExpiry = now.AddMinutes(30);
+        var options = new MemoryCacheEntryOptions
         {
-            isSystemProtected = val.Value;
-            return true;
+            SlidingExpiration = TimeSpan.FromMinutes(10),
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(30),
+        };
+
+        if (absoluteBoundaryUtc is DateTime boundary && boundary > now && boundary < maxExpiry)
+        {
+            options.AbsoluteExpirationRelativeToNow = null;
+            options.AbsoluteExpiration = boundary;
+            var remaining = boundary - now;
+            if (remaining < TimeSpan.FromMinutes(10))
+            {
+                options.SlidingExpiration = remaining;
+            }
         }
-        isSystemProtected = false;
-        return false;
-    }
 
-    public bool TryGetCachedDefaultTenantId(out Guid? tenantId)
-    {
-        const string defaultTenantKey = "catalog:default_active_tenant_id";
-        return _cache.TryGetValue(defaultTenantKey, out tenantId);
-    }
-
-    public void PrimeCache(
-        Guid adminId,
-        IReadOnlyList<string> roles,
-        IReadOnlyList<string> permissions,
-        IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
-        IReadOnlyDictionary<string, string>? permissionScopes = null,
-        bool isSystemProtectedAdmin = false
-    )
-    {
-        var cacheOptions = CreateCacheOptions();
-
-        _cache.Set(
-            PermissionsKey(adminId),
-            new HashSet<string>(permissions, StringComparer.OrdinalIgnoreCase),
-            cacheOptions
-        );
-        _cache.Set(RolesKey(adminId), roles, cacheOptions);
-        _cache.Set(
-            RestrictedFieldsKey(adminId),
-            restrictedFields
-                ?? (IReadOnlyDictionary<string, List<string>>)
-                    new Dictionary<string, List<string>>(),
-            cacheOptions
-        );
-        _cache.Set(
-            PermissionScopesKey(adminId),
-            permissionScopes
-                ?? (IReadOnlyDictionary<string, string>)new Dictionary<string, string>(),
-            cacheOptions
-        );
-        _cache.Set(IsSystemProtectedKey(adminId), isSystemProtectedAdmin, cacheOptions);
-
-        _logger.LogDebug(
-            "Primed permission cache for admin {AdminId} with {Count} permissions (SystemProtected={IsProtected})",
-            adminId,
-            permissions.Count,
-            isSystemProtectedAdmin
-        );
-    }
-
-    public void InvalidateAdmin(Guid adminId)
-    {
-        _cache.Remove(PermissionsKey(adminId));
-        _cache.Remove(RolesKey(adminId));
-        _cache.Remove(RestrictedFieldsKey(adminId));
-        _cache.Remove(PermissionScopesKey(adminId));
-        _cache.Remove(IsSystemProtectedKey(adminId));
-
-        _logger.LogDebug("Invalidated permission cache for admin {AdminId}", adminId);
-    }
-
-    public void InvalidateByRole(Guid roleId)
-    {
-        // When a role's permissions change, we can't know which admins have this role
-        // without a DB query. So we invalidate ALL cached entries.
-        // This is safe because cache misses auto-reload from DB.
-        // This operation is rare (only when an admin edits role permissions).
-        InvalidateAll();
-        _logger.LogDebug("Invalidated all permission caches due to role {RoleId} change", roleId);
-    }
-
-    public void InvalidateAll()
-    {
         lock (_evictionLock)
         {
-            // Cancel the old token — this evicts ALL entries that were created with it
-            _globalEvictionSource.Cancel();
-            _globalEvictionSource.Dispose();
-            // Create a fresh token for new entries going forward
-            _globalEvictionSource = new CancellationTokenSource();
+            options.AddExpirationToken(new CancellationChangeToken(_globalEvictionSource.Token));
         }
 
-        _logger.LogInformation("Invalidated ALL admin permission cache entries");
-    }
-
-    /// <summary>
-    /// Cache miss handler — loads admin data from DB and caches it.
-    /// Uses IServiceProvider to resolve scoped services within a new scope.
-    /// </summary>
-    private async Task LoadAndCacheAsync(Guid adminId, CancellationToken ct)
-    {
-        try
-        {
-            // Create a scope since this service is singleton but repositories are scoped
-            using var scope = _serviceProvider.CreateScope();
-            var adminRepository = scope.ServiceProvider.GetRequiredService<IAdminRepository>();
-            var securityService = scope.ServiceProvider.GetRequiredService<IAdminSecurityService>();
-
-            var admin = await adminRepository.GetWithRolesAsync(adminId, ct);
-            if (admin == null)
-            {
-                _logger.LogWarning(
-                    "Cache miss for admin {AdminId} — admin not found in DB",
-                    adminId
-                );
-                // Cache empty sets to prevent repeated DB lookups for non-existent admins
-                PrimeCache(adminId, [], []);
-                return;
-            }
-
-            // Guard: do not grant permissions to deactivated or soft-deleted admins
-            if (!admin.IsActive || admin.IsDeleted)
-            {
-                _logger.LogWarning(
-                    "Cache miss for admin {AdminId} — admin is {Status}, caching empty permissions",
-                    adminId,
-                    admin.IsDeleted ? "deleted" : "deactivated"
-                );
-                PrimeCache(adminId, [], []);
-                return;
-            }
-
-            var tokenData = securityService.ExtractTokenData(admin);
-            PrimeCache(
-                adminId,
-                tokenData.Roles,
-                tokenData.Permissions,
-                tokenData.RestrictedFields,
-                tokenData.PermissionScopes,
-                tokenData.IsSystemProtectedAdmin
-            );
-
-            _logger.LogDebug(
-                "Cache miss resolved for admin {AdminId} — loaded {Count} permissions from DB",
-                adminId,
-                tokenData.Permissions.Count
-            );
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to load permissions from DB for admin {AdminId}", adminId);
-            // Don't cache on error — let it retry next request
-        }
+        return options;
     }
 }

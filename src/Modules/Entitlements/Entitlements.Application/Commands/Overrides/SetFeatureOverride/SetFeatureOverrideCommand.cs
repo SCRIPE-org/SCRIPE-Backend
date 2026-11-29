@@ -1,8 +1,9 @@
-﻿using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 
 namespace Entitlements.Application.Commands.Overrides.SetFeatureOverride;
 
@@ -28,8 +29,16 @@ public sealed record SetFeatureOverrideCommand(
     string FeatureId,
     string Value,
     string? Reason
-) : ICommand<string>, IInvalidatesCache, IRequireFeature, IWebhookEmitter, IHasRestrictableFields
+)
+    : ICommand<string>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IWebhookEmitter,
+        IHasRestrictableFields,
+        IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Features:"];
     public string RequiredFeatureName => "Entitlements.TenantOverrides.Enabled";
     public string WebhookEventType => "tenant_feature.overridden";

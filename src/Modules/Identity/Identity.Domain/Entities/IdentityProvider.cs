@@ -8,7 +8,7 @@ namespace Identity.Domain.Entities;
 /// Each tenant can configure their own IdPs. Null TenantId means system-wide (built-in social providers).
 /// Admin and User authentication are completely isolated via EnabledForAdmins/EnabledForUsers flags.
 /// </summary>
-public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity
+public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity, IConcurrencyAwareEntity
 {
     /// <summary>
     /// Human-readable name, e.g. "Corporate Azure AD", "Partner Okta".
@@ -119,7 +119,7 @@ public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity
     /// Example: {"sub":"oid", "email":"preferred_username", "name":"display_name"}
     /// Null means use standard OIDC claim names.
     /// </summary>
-    [MaxLength(2000)]
+    [MaxLength(4000)]
     public string? ClaimMappingJson { get; set; }
 
     // ═══════ Admin/User Targeting (Complete Isolation) ═══════
@@ -133,6 +133,13 @@ public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity
     /// Whether this provider appears on the User login page.
     /// </summary>
     public bool EnabledForUsers { get; set; }
+
+    /// <summary>
+    /// Hybrid IdP MFA trust. When true, a successful sign-in through this provider is accepted
+    /// as satisfying multi-factor authentication, so SCRIPE does not prompt for its own TOTP/passkey.
+    /// When false, SCRIPE only trusts MFA proven by the provider's <c>amr</c>/<c>acr</c> claims.
+    /// </summary>
+    public bool TrustIdpMfa { get; set; }
 
     // ═══════ Branding ═══════
 
@@ -161,6 +168,19 @@ public class IdentityProvider : AuditableEntity<Guid>, ITenantAwareEntity
     public int DisplayOrder { get; set; }
 
     // Navigation
+    /// <summary>Navigation property to the owning tenant, or null for platform-wide providers.</summary>
     public virtual Tenant? Tenant { get; set; }
+
+    /// <summary>External login links established through this identity provider.</summary>
     public virtual ICollection<ExternalLogin> ExternalLogins { get; set; } = [];
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

@@ -10,17 +10,17 @@ public interface IRecurringBillingAttemptRepository
 {
     Task<RecurringBillingAttempt?> GetByIdempotencyKeyAsync(
         string idempotencyKey,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<IReadOnlyList<RecurringBillingAttempt>> GetUnresolvedAsync(
         PaymentGatewayType gateway,
         DateTime olderThanUtc,
         int take,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
-    Task<int> CountRequiresReviewAsync(
-        PaymentGatewayType gateway,
-        CancellationToken ct = default);
+    Task<int> CountRequiresReviewAsync(PaymentGatewayType gateway, CancellationToken ct = default);
 
     Task AddAsync(RecurringBillingAttempt attempt, CancellationToken ct = default);
 }

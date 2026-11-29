@@ -3,9 +3,6 @@
 namespace Venue.Application.DTOs;
 
 /// <summary>Response DTO for availabilityException details (GET by ID).</summary>
-/// <summary>
-/// Represents the AvailabilityExceptionResponse type.
-/// </summary>
 public sealed record AvailabilityExceptionResponse(
     string Id,
     string ResourceId,

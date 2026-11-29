@@ -42,7 +42,6 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 RequiredModule: "Compliance",
                 RequiredFeature: "Compliance.Reports.Enabled"
             ),
-
             // ── Regulation Profiles ──
             new(
                 Resource: "compliance_regulations",
@@ -64,9 +63,8 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 NameAr: "إدارة اللوائح",
                 Category: "Compliance",
                 RequiredModule: "Compliance",
-                RequiredFeature: "Compliance.Regulations.Enabled"
+                RequiredFeature: "Compliance.Enabled"
             ),
-
             // ── Consent Management ──
             new(
                 Resource: "compliance_consent",
@@ -101,7 +99,6 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 RequiredModule: "Compliance",
                 RequiredFeature: "Compliance.ConsentManagement.Enabled"
             ),
-
             // ── Data Subject Requests (DSR) ──
             new(
                 Resource: "compliance_dsr",
@@ -175,7 +172,6 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 RequiredModule: "Compliance",
                 RequiredFeature: "Compliance.Dsr.Enabled"
             ),
-
             // ── Retention Policies ──
             new(
                 Resource: "compliance_retention",
@@ -213,7 +209,6 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 RequiredModule: "Compliance",
                 RequiredFeature: "Compliance.Retention.Enabled"
             ),
-
             // ── Data Inventory ──
             new(
                 Resource: "compliance_data_inventory",
@@ -255,7 +250,6 @@ public sealed class CompliancePermissionProvider : IModulePermissionProvider
                 RequiredModule: "Compliance",
                 RequiredFeature: "Compliance.DataInventory.Enabled"
             ),
-
             // ── Compliance Reports ──
             new(
                 Resource: "compliance_reports",

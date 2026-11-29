@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Commands;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -14,7 +14,8 @@ using Entity = Hrms.Domain.Entities.StaffCompetency;
 
 public sealed class CreateStaffCompetencyCommandHandlerTests
 {
-    private readonly IStaffCompetencyRepository _repository = Substitute.For<IStaffCompetencyRepository>();
+    private readonly IStaffCompetencyRepository _repository =
+        Substitute.For<IStaffCompetencyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -24,7 +25,14 @@ public sealed class CreateStaffCompetencyCommandHandlerTests
 
     public CreateStaffCompetencyCommandHandlerTests()
     {
-        _handler = new CreateStaffCompetencyCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+        _handler = new CreateStaffCompetencyCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -35,8 +43,11 @@ public sealed class CreateStaffCompetencyCommandHandlerTests
         var staffMemberId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
-        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
-            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
+        _staffReader
+            .GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
+            );
         var command = new CreateStaffCompetencyCommand("stf_1", "Goalkeeper Coaching", "Advanced");
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
@@ -59,8 +70,11 @@ public sealed class CreateStaffCompetencyCommandHandlerTests
         var staffMemberId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
-        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
-            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
+        _staffReader
+            .GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
+            );
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
@@ -86,7 +100,11 @@ public sealed class CreateStaffCompetencyCommandHandlerTests
         // fail closed before ever reaching the tenant-scoped reader check or the repository.
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
-        var command = new CreateStaffCompetencyCommand("not-a-real-token", "Goalkeeper Coaching", "Advanced");
+        var command = new CreateStaffCompetencyCommand(
+            "not-a-real-token",
+            "Goalkeeper Coaching",
+            "Advanced"
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -109,11 +127,18 @@ public sealed class CreateStaffCompetencyCommandHandlerTests
         var foreignStaffId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
-        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _staffReader
+            .GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(
+                Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found.")
+            );
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new CreateStaffCompetencyCommand("stf_foreign", "Goalkeeper Coaching", "Advanced");
+        var command = new CreateStaffCompetencyCommand(
+            "stf_foreign",
+            "Goalkeeper Coaching",
+            "Advanced"
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

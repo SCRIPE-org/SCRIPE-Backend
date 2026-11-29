@@ -20,7 +20,8 @@ public sealed class UpdateAnswerOptionCommandHandler
     public UpdateAnswerOptionCommandHandler(
         IOnboardingAnswerOptionRepository optionRepo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _optionRepo = optionRepo;
         _unitOfWork = unitOfWork;
@@ -44,17 +45,25 @@ public sealed class UpdateAnswerOptionCommandHandler
             return Error.NotFound("option_not_found", "Answer option not found.");
 
         if (option.OnboardingQuestionId != questionId)
-            return Error.Conflict("option_question_mismatch", "Answer option does not belong to this question.");
+            return Error.Conflict(
+                "option_question_mismatch",
+                "Answer option does not belong to this question."
+            );
 
         var valueTrimmed = request.Value.Trim().ToLowerInvariant();
 
         if (!string.Equals(option.Value, valueTrimmed, StringComparison.Ordinal))
         {
             var duplicate = await _optionRepo.GetByValueAsync(
-                option.OnboardingQuestionId, valueTrimmed, ct);
+                option.OnboardingQuestionId,
+                valueTrimmed,
+                ct
+            );
             if (duplicate is not null && duplicate.Id != optionId)
-                return Error.Conflict("option_value_exists",
-                    $"Another option with value '{valueTrimmed}' already exists.");
+                return Error.Conflict(
+                    "option_value_exists",
+                    $"Another option with value '{valueTrimmed}' already exists."
+                );
         }
 
         option.Value = valueTrimmed;

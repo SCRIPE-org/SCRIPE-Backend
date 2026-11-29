@@ -13,7 +13,15 @@ public interface IScopeGrantRepository : IRepository<ScopeGrant, Guid>
     /// Get the active (non-revoked, non-expired) grant for an admin+permission pair, if any.
     /// Consulted by IDataScopeService as the highest-priority scope source.
     /// </summary>
-    Task<ScopeGrant?> GetActiveGrantAsync(Guid adminId, Guid permissionId, CancellationToken ct = default);
+    Task<ScopeGrant?> GetActiveGrantAsync(
+        Guid adminId,
+        Guid permissionId,
+        CancellationToken ct = default
+    );
 
-    Task<IReadOnlyList<ScopeGrant>> GetActiveForAdminAsync(Guid adminId, CancellationToken ct = default);
+    /// <summary>Gets all active scope grants for an administrator.</summary>
+    Task<IReadOnlyList<ScopeGrant>> GetActiveForAdminAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
 }

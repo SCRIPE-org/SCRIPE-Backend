@@ -18,7 +18,12 @@ public sealed class DsrSearchSpec : Specification<DataSubjectRequest>
     private readonly DsrRequestType? _requestType;
     private readonly string? _search;
 
-    public DsrSearchSpec(Guid? tenantId, DsrStatus? status, DsrRequestType? requestType, string? search)
+    public DsrSearchSpec(
+        Guid? tenantId,
+        DsrStatus? status,
+        DsrRequestType? requestType,
+        string? search
+    )
     {
         _tenantId = tenantId;
         _status = status;
@@ -26,11 +31,15 @@ public sealed class DsrSearchSpec : Specification<DataSubjectRequest>
         _search = search?.ToLowerInvariant();
     }
 
-    public override Expression<Func<DataSubjectRequest, bool>> ToExpression() => dsr =>
-        (_tenantId == null || dsr.TenantId == _tenantId) &&
-        (_status == null || dsr.Status == _status) &&
-        (_requestType == null || dsr.RequestType == _requestType) &&
-        (_search == null || dsr.SubjectEmail.Contains(_search, StringComparison.OrdinalIgnoreCase));
+    public override Expression<Func<DataSubjectRequest, bool>> ToExpression() =>
+        dsr =>
+            (_tenantId == null || dsr.TenantId == _tenantId)
+            && (_status == null || dsr.Status == _status)
+            && (_requestType == null || dsr.RequestType == _requestType)
+            && (
+                _search == null
+                || dsr.SubjectEmail.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            );
 }
 
 /// <summary>
@@ -42,11 +51,12 @@ public sealed class DsrApproachingDeadlineSpec : Specification<DataSubjectReques
 
     public DsrApproachingDeadlineSpec(int warningHours = 48) => _warningHours = warningHours;
 
-    public override Expression<Func<DataSubjectRequest, bool>> ToExpression() => dsr =>
-        !dsr.IsDeleted &&
-        (dsr.Status == DsrStatus.Pending || dsr.Status == DsrStatus.InReview) &&
-        dsr.Deadline > DateTime.UtcNow &&
-        dsr.Deadline <= DateTime.UtcNow.AddHours(_warningHours);
+    public override Expression<Func<DataSubjectRequest, bool>> ToExpression() =>
+        dsr =>
+            !dsr.IsDeleted
+            && (dsr.Status == DsrStatus.Pending || dsr.Status == DsrStatus.InReview)
+            && dsr.Deadline > DateTime.UtcNow
+            && dsr.Deadline <= DateTime.UtcNow.AddHours(_warningHours);
 }
 
 // ── Retention Policy Specifications ───────────────────────────────────────────
@@ -56,8 +66,8 @@ public sealed class DsrApproachingDeadlineSpec : Specification<DataSubjectReques
 /// </summary>
 public sealed class RetentionDueForEvaluationSpec : Specification<RetentionPolicy>
 {
-    public override Expression<Func<RetentionPolicy, bool>> ToExpression() => p =>
-        p.IsActive && !p.IsDeleted && p.NextEvaluationAt <= DateTime.UtcNow;
+    public override Expression<Func<RetentionPolicy, bool>> ToExpression() =>
+        p => p.IsActive && !p.IsDeleted && p.NextEvaluationAt <= DateTime.UtcNow;
 }
 
 // ── Consent Specifications ─────────────────────────────────────────────────────
@@ -68,10 +78,11 @@ public sealed class RetentionDueForEvaluationSpec : Specification<RetentionPolic
 public sealed class ConsentRequiresReConsentSpec : Specification<ConsentSnapshot>
 {
     private readonly Guid _tenantId;
+
     public ConsentRequiresReConsentSpec(Guid tenantId) => _tenantId = tenantId;
 
-    public override Expression<Func<ConsentSnapshot, bool>> ToExpression() => s =>
-        s.TenantId == _tenantId && s.RequiresReConsent;
+    public override Expression<Func<ConsentSnapshot, bool>> ToExpression() =>
+        s => s.TenantId == _tenantId && s.RequiresReConsent;
 }
 
 /// <summary>
@@ -88,8 +99,8 @@ public sealed class ConsentHistorySpec : Specification<ConsentRecord>
         _subjectType = subjectType;
     }
 
-    public override Expression<Func<ConsentRecord, bool>> ToExpression() => r =>
-        r.SubjectId == _subjectId && r.SubjectType == _subjectType;
+    public override Expression<Func<ConsentRecord, bool>> ToExpression() =>
+        r => r.SubjectId == _subjectId && r.SubjectType == _subjectType;
 }
 
 // ── Compliance Report Specifications ──────────────────────────────────────────
@@ -100,10 +111,11 @@ public sealed class ConsentHistorySpec : Specification<ConsentRecord>
 public sealed class TenantReportsSpec : Specification<ComplianceReport>
 {
     private readonly Guid _tenantId;
+
     public TenantReportsSpec(Guid tenantId) => _tenantId = tenantId;
 
-    public override Expression<Func<ComplianceReport, bool>> ToExpression() => r =>
-        r.TenantId == _tenantId && !r.IsDeleted;
+    public override Expression<Func<ComplianceReport, bool>> ToExpression() =>
+        r => r.TenantId == _tenantId && !r.IsDeleted;
 }
 
 /// <summary>
@@ -111,8 +123,8 @@ public sealed class TenantReportsSpec : Specification<ComplianceReport>
 /// </summary>
 public sealed class PendingReportsSpec : Specification<ComplianceReport>
 {
-    public override Expression<Func<ComplianceReport, bool>> ToExpression() => r =>
-        !r.IsReady && !r.IsDeleted;
+    public override Expression<Func<ComplianceReport, bool>> ToExpression() =>
+        r => !r.IsReady && !r.IsDeleted;
 }
 
 // ── Data Inventory Specifications ─────────────────────────────────────────────
@@ -135,12 +147,15 @@ public sealed class DataInventorySearchSpec : Specification<DataInventoryItem>
         _search = search?.ToLowerInvariant();
     }
 
-    public override Expression<Func<DataInventoryItem, bool>> ToExpression() => i =>
-        // SuperAdmin (tenantId = null) → see everything
-        // Tenant admin → see own items + platform-global (null TenantId) items
-        (_tenantId == null || i.TenantId == null || i.TenantId == _tenantId) &&
-        (_search == null ||
-         i.ModuleName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
-         i.EntityName.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
-         i.FieldName.Contains(_search, StringComparison.OrdinalIgnoreCase));
+    public override Expression<Func<DataInventoryItem, bool>> ToExpression() =>
+        i =>
+            // SuperAdmin (tenantId = null) → see everything
+            // Tenant admin → see own items + platform-global (null TenantId) items
+            (_tenantId == null || i.TenantId == null || i.TenantId == _tenantId)
+            && (
+                _search == null
+                || i.ModuleName.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                || i.EntityName.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                || i.FieldName.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            );
 }

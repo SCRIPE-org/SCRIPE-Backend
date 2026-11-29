@@ -15,6 +15,12 @@ public sealed class CommunicationEntityTypeCatalog : IEntityTypeCatalog
 {
     public void Register(IEntityTypeRegistry registry)
     {
-        registry.Register("communication.message-template", "Communication", "Message Template", "قالب الرسالة", "message-templates");
+        registry.Register(
+            "communication.message-template",
+            "Communication",
+            "Message Template",
+            "قالب الرسالة",
+            "message-templates"
+        );
     }
 }

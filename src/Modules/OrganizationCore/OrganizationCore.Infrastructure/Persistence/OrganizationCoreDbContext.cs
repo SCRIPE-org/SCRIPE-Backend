@@ -1,8 +1,8 @@
-using OrganizationCore.Domain.Entities;
 using Core.Application.Abstractions;
+using Core.Application.Search;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
-using Core.Application.Search;
+using OrganizationCore.Domain.Entities;
 using OrganizationCore.Infrastructure.Persistence.Entities;
 
 namespace OrganizationCore.Infrastructure.Persistence;
@@ -15,12 +15,11 @@ namespace OrganizationCore.Infrastructure.Persistence;
 public abstract class OrganizationCoreDbContext : BaseDbContext
 {
     public OrganizationCoreDbContext(
-    DbContextOptions options,
-    DatabaseOptions databaseOptions,
-    ICurrentUser? currentUser = null)
-    : base(options, databaseOptions, currentUser)
-    {
-    }
+        DbContextOptions options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -57,14 +56,21 @@ public abstract class OrganizationCoreDbContext : BaseDbContext
     private async Task SynchronizeBranchSearchTermsAsync(CancellationToken cancellationToken)
     {
         ChangeTracker.DetectChanges();
-        var entries = ChangeTracker.Entries<Branch>()
-            .Where(entry => entry.State == EntityState.Added ||
-                (entry.State == EntityState.Modified &&
-                 (entry.Property(branch => branch.Name).IsModified ||
-                  entry.Property(branch => branch.TenantId).IsModified ||
-                  entry.Property(branch => branch.IsDeleted).IsModified ||
-                  entry.Property(branch => branch.NormalizedSearchName).IsModified ||
-                  entry.Property(branch => branch.SearchProfileVersion).IsModified)))
+        var entries = ChangeTracker
+            .Entries<Branch>()
+            .Where(entry =>
+                entry.State == EntityState.Added
+                || (
+                    entry.State == EntityState.Modified
+                    && (
+                        entry.Property(branch => branch.Name).IsModified
+                        || entry.Property(branch => branch.TenantId).IsModified
+                        || entry.Property(branch => branch.IsDeleted).IsModified
+                        || entry.Property(branch => branch.NormalizedSearchName).IsModified
+                        || entry.Property(branch => branch.SearchProfileVersion).IsModified
+                    )
+                )
+            )
             .ToArray();
 
         if (entries.Length == 0)
@@ -73,9 +79,12 @@ public abstract class OrganizationCoreDbContext : BaseDbContext
         }
 
         var branchIds = entries.Select(entry => entry.Entity.Id).ToArray();
-        foreach (var trackedTerm in ChangeTracker.Entries<BranchSearchTerm>()
-                     .Where(term => branchIds.Contains(term.Entity.BranchId))
-                     .ToArray())
+        foreach (
+            var trackedTerm in ChangeTracker
+                .Entries<BranchSearchTerm>()
+                .Where(term => branchIds.Contains(term.Entity.BranchId))
+                .ToArray()
+        )
         {
             trackedTerm.State = EntityState.Detached;
         }
@@ -89,12 +98,16 @@ public abstract class OrganizationCoreDbContext : BaseDbContext
         foreach (var entry in entries)
         {
             var branch = entry.Entity;
-            var normalized = MultilingualSearchNormalizer.TryNormalize(branch.Name, out var searchName)
+            var normalized = MultilingualSearchNormalizer.TryNormalize(
+                branch.Name,
+                out var searchName
+            )
                 ? searchName
                 : new NormalizedSearchText(
                     MultilingualSearchNormalizer.CurrentProfileVersion,
                     string.Empty,
-                    Array.Empty<string>());
+                    Array.Empty<string>()
+                );
 
             branch.NormalizedSearchName = normalized.Value;
             branch.SearchProfileVersion = MultilingualSearchNormalizer.CurrentProfileVersion;
@@ -112,14 +125,17 @@ public abstract class OrganizationCoreDbContext : BaseDbContext
                 continue;
             }
 
-            var terms = BranchSearchCandidateTerms.BuildVersionedIndexTerms(branch.Name)
-                .SelectMany(profile => profile.Terms.Select(term => new BranchSearchTerm
-                {
-                    BranchId = branch.Id,
-                    TenantId = branch.TenantId,
-                    ProfileVersion = profile.ProfileVersion,
-                    Term = term,
-                }))
+            var terms = BranchSearchCandidateTerms
+                .BuildVersionedIndexTerms(branch.Name)
+                .SelectMany(profile =>
+                    profile.Terms.Select(term => new BranchSearchTerm
+                    {
+                        BranchId = branch.Id,
+                        TenantId = branch.TenantId,
+                        ProfileVersion = profile.ProfileVersion,
+                        Term = term,
+                    })
+                )
                 .ToArray();
             BranchSearchTerms.AddRange(terms);
         }

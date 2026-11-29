@@ -1,5 +1,5 @@
 using Academy.Infrastructure.Providers;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace Academy.Application.Tests.Security;
 

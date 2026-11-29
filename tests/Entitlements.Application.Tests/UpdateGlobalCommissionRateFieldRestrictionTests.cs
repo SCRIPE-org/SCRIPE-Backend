@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Connect.UpdateGlobalCommissionRate;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -32,13 +32,17 @@ public sealed class UpdateGlobalCommissionRateFieldRestrictionTests
 {
     private readonly IConnectPlatformSettingsRepository _settingsRepo =
         Substitute.For<IConnectPlatformSettingsRepository>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateGlobalCommissionRateCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateGlobalCommissionRateCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateGlobalCommissionRateCommand,
+        Result
+    > _behavior;
     private readonly ConnectPlatformSettings _settings;
 
     private const decimal OriginalRate = 0.10m;
@@ -55,7 +59,9 @@ public sealed class UpdateGlobalCommissionRateFieldRestrictionTests
             DefaultPayoutDelayDays = 7,
             ConnectEnabled = true,
         };
-        _settingsRepo.GetAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<ConnectPlatformSettings?>(_settings));
+        _settingsRepo
+            .GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ConnectPlatformSettings?>(_settings));
 
         _handler = new UpdateGlobalCommissionRateCommandHandler(
             _settingsRepo,
@@ -64,10 +70,10 @@ public sealed class UpdateGlobalCommissionRateFieldRestrictionTests
             Substitute.For<ILogger<UpdateGlobalCommissionRateCommandHandler>>()
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateGlobalCommissionRateCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateGlobalCommissionRateCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)

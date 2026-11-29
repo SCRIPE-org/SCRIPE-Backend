@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Hrms.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Hrms.Domain.Entities;
 
 namespace Hrms.Infrastructure.Persistence.Configurations;
 
@@ -16,17 +16,9 @@ public class StaffAssignmentConfiguration : IEntityTypeConfiguration<StaffAssign
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.StaffMemberId)
-            .IsRequired()
-            .HasMaxLength(100);
-        builder.Property(e => e.OrganizationUnitId)
-            .IsRequired()
-            .HasMaxLength(100);
-        builder.Property(e => e.AssignmentType)
-            .IsRequired()
-            .HasMaxLength(50);
-        builder.Property(e => e.ValidFrom)
-            .IsRequired();
-
+        builder.Property(e => e.StaffMemberId).IsRequired().HasMaxLength(100);
+        builder.Property(e => e.OrganizationUnitId).IsRequired().HasMaxLength(100);
+        builder.Property(e => e.AssignmentType).IsRequired().HasMaxLength(50);
+        builder.Property(e => e.ValidFrom).IsRequired();
     }
 }

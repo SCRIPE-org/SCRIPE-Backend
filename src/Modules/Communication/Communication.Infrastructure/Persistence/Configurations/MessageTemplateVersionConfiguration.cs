@@ -16,7 +16,8 @@ public class MessageTemplateVersionConfiguration : IEntityTypeConfiguration<Mess
         builder.Property(v => v.Subject).HasMaxLength(200);
         builder.Property(v => v.Variables).HasMaxLength(1000);
 
-        builder.HasOne(v => v.Template)
+        builder
+            .HasOne(v => v.Template)
             .WithMany()
             .HasForeignKey(v => v.TemplateId)
             .OnDelete(DeleteBehavior.Cascade);

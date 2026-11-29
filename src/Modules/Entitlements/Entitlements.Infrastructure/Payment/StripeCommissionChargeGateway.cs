@@ -12,7 +12,8 @@ namespace Entitlements.Infrastructure.Payment;
 public sealed class StripeCommissionChargeGateway(
     ICommissionStripeChargeClient stripe,
     IEntitlementsUnitOfWork unitOfWork,
-    IDateTimeProvider clock) : ICommissionChargeGateway
+    IDateTimeProvider clock
+) : ICommissionChargeGateway
 {
     private static readonly TimeSpan MaximumIdempotentReplayAge = TimeSpan.FromHours(23);
 
@@ -24,34 +25,38 @@ public sealed class StripeCommissionChargeGateway(
         CommissionInvoice invoice,
         CommissionChargeAttempt attempt,
         string gatewayCustomerId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         CommissionStripeChargeResult result;
 
         if (!string.IsNullOrWhiteSpace(attempt.GatewayTransactionId))
         {
-            result = await stripe.GetStatusAsync(
-                attempt.GatewayTransactionId,
-                cancellationToken);
+            result = await stripe.GetStatusAsync(attempt.GatewayTransactionId, cancellationToken);
             return Map(result);
         }
 
-        if (attempt.Status is CommissionChargeAttemptStatus.Charging or
-            CommissionChargeAttemptStatus.RequiresReview)
+        if (
+            attempt.Status
+            is CommissionChargeAttemptStatus.Charging
+                or CommissionChargeAttemptStatus.RequiresReview
+        )
         {
             var startedAt = attempt.ChargeStartedAt ?? attempt.CreatedAt;
             if (clock.UtcNow - startedAt > MaximumIdempotentReplayAge)
             {
                 return new(
                     CommissionGatewayChargeOutcome.Unknown,
-                    FailureReason: "Stripe idempotency replay window elapsed; manual reconciliation required.");
+                    FailureReason: "Stripe idempotency replay window elapsed; manual reconciliation required."
+                );
             }
         }
         else if (attempt.Status != CommissionChargeAttemptStatus.Reserved)
         {
             return new(
                 CommissionGatewayChargeOutcome.Unknown,
-                FailureReason: "Stripe attempt state cannot initiate a charge.");
+                FailureReason: "Stripe attempt state cannot initiate a charge."
+            );
         }
 
         MarkPossibleCharge(invoice, attempt);
@@ -66,13 +71,12 @@ public sealed class StripeCommissionChargeGateway(
             gatewayCustomerId,
             attempt.IdempotencyKey,
             attempt.Sequence,
-            cancellationToken);
+            cancellationToken
+        );
         return Map(result);
     }
 
-    private void MarkPossibleCharge(
-        CommissionInvoice invoice,
-        CommissionChargeAttempt attempt)
+    private void MarkPossibleCharge(CommissionInvoice invoice, CommissionChargeAttempt attempt)
     {
         var now = clock.UtcNow;
         attempt.Status = CommissionChargeAttemptStatus.Charging;
@@ -88,14 +92,17 @@ public sealed class StripeCommissionChargeGateway(
         {
             CommissionStripeChargeOutcome.Succeeded => new(
                 CommissionGatewayChargeOutcome.Succeeded,
-                result.PaymentIntentId),
+                result.PaymentIntentId
+            ),
             CommissionStripeChargeOutcome.Declined => new(
                 CommissionGatewayChargeOutcome.Declined,
                 result.PaymentIntentId,
-                FailureReason: result.FailureReason),
+                FailureReason: result.FailureReason
+            ),
             _ => new(
                 CommissionGatewayChargeOutcome.Unknown,
                 result.PaymentIntentId,
-                FailureReason: result.FailureReason),
+                FailureReason: result.FailureReason
+            ),
         };
 }

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace OrganizationCore.Application.Commands;
 
@@ -12,8 +13,9 @@ public sealed record CreateSiteCommand(
     string? BranchId = null,
     string? Address = null,
     string? TimeZone = null
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Sites:"];
 }
@@ -27,8 +29,10 @@ public sealed record UpdateSiteCommand(
     string? BranchId = null,
     string? Address = null,
     string? TimeZone = null
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -52,8 +56,13 @@ public sealed record UpdateSiteCommand(
 /// <summary>
 /// Delete a site (soft delete)
 /// </summary>
-public sealed record DeleteSiteCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteSiteCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Sites:"];
 }

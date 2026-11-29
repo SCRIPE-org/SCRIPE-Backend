@@ -1,5 +1,5 @@
-﻿using Core.Domain.Abstractions;
-using Communication.Domain.Entities;
+﻿using Communication.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace Communication.Domain.Interfaces;
 
@@ -8,5 +8,8 @@ namespace Communication.Domain.Interfaces;
 /// </summary>
 public interface IMessageTemplateVersionRepository : IRepository<MessageTemplateVersion, Guid>
 {
-    Task<MessageTemplateVersion?> GetLatestVersionAsync(Guid templateId, CancellationToken ct = default);
+    Task<MessageTemplateVersion?> GetLatestVersionAsync(
+        Guid templateId,
+        CancellationToken ct = default
+    );
 }

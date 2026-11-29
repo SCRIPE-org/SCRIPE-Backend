@@ -11,11 +11,15 @@ public class RoleMenuItemRepository : IRoleMenuItemRepository
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RoleMenuItemRepository"/>.
+    /// </summary>
     public RoleMenuItemRepository(IdentityDbContext context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<RoleMenuItem>> GetByRoleIdsAsync(
         IEnumerable<Guid> roleIds,
         CancellationToken ct = default
@@ -28,6 +32,7 @@ public class RoleMenuItemRepository : IRoleMenuItemRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task SetVisibilityAsync(
         Guid roleId,
         Guid menuItemId,
@@ -59,6 +64,7 @@ public class RoleMenuItemRepository : IRoleMenuItemRepository
         await _context.SaveChangesAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task RemoveAsync(Guid roleId, Guid menuItemId, CancellationToken ct = default)
     {
         var existing = await _context.RoleMenuItems.FirstOrDefaultAsync(
@@ -73,6 +79,7 @@ public class RoleMenuItemRepository : IRoleMenuItemRepository
         }
     }
 
+    /// <inheritdoc />
     public async Task BulkSetVisibilityAsync(
         Guid roleId,
         IEnumerable<(Guid MenuItemId, bool IsVisible)> items,

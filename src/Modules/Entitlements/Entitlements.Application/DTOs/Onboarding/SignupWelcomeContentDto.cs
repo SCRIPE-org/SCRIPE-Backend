@@ -31,8 +31,4 @@ public sealed record SignupTrustMarkDto(
 /// <summary>
 /// Represents the SignupCustomerLogoDto type.
 /// </summary>
-public sealed record SignupCustomerLogoDto(
-    string Key,
-    string Name,
-    string AssetUrl
-);
+public sealed record SignupCustomerLogoDto(string Key, string Name, string AssetUrl);

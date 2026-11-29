@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
@@ -83,7 +82,12 @@ public class SubscriptionPricingService : ISubscriptionPricingService
             // Paid trial: apply discount to the monthly/yearly base price
             // Use Monthly billing cycle as the reference for trial pricing
             var trialBillingCycle = BillingCycle.Monthly;
-            var trialBaseAmount = await ResolveBaseAmountAsync(editionId, currency, trialBillingCycle, ct);
+            var trialBaseAmount = await ResolveBaseAmountAsync(
+                editionId,
+                currency,
+                trialBillingCycle,
+                ct
+            );
             var discountPercent = (decimal)edition.TrialDiscountPercent;
             var discountedAmount = Math.Round(trialBaseAmount * (1m - discountPercent / 100m), 2);
             var trialTotalUsd = Math.Round(discountedAmount * trialRate, 2);

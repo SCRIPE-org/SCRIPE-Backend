@@ -26,7 +26,8 @@ public sealed class GetOptionSetByIdQueryHandler
         IOptionSetItemRepository items,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sets = sets;
         _versions = versions;
@@ -37,14 +38,17 @@ public sealed class GetOptionSetByIdQueryHandler
     }
 
     public async Task<Result<OptionSetDetailResponse>> Handle(
-        GetOptionSetByIdQuery request, CancellationToken ct)
+        GetOptionSetByIdQuery request,
+        CancellationToken ct
+    )
     {
         var decrypted = _enc.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.SetEntity) }]);
+                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.SetEntity) }]
+            );
         }
 
         var set = await _sets.GetByIdAsync(decrypted.Value, ct);
@@ -59,7 +63,10 @@ public sealed class GetOptionSetByIdQueryHandler
         {
             if (set.TenantId is not null && set.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.SetEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -88,7 +95,8 @@ public sealed class GetOptionSetByIdQueryHandler
             set.TenantId is null,
             versions.Count,
             published is null ? null : _enc.Encrypt(published.Id),
-            published?.VersionNumber);
+            published?.VersionNumber
+        );
 
         var versionResponses = versions
             .Select(v => new OptionSetVersionSummaryResponse(
@@ -96,7 +104,8 @@ public sealed class GetOptionSetByIdQueryHandler
                 v.VersionNumber,
                 v.Status,
                 v.PublishedAtUtc,
-                counts.GetValueOrDefault(v.Id)))
+                counts.GetValueOrDefault(v.Id)
+            ))
             .ToList();
 
         return new OptionSetDetailResponse(setResponse, versionResponses);

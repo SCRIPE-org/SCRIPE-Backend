@@ -31,13 +31,16 @@ public sealed class GetOnboardingRecommendationQueryHandler(
 ) : IRequestHandler<GetOnboardingRecommendationQuery, Result<OnboardingRecommendationDto>>
 {
     public async Task<Result<OnboardingRecommendationDto>> Handle(
-        GetOnboardingRecommendationQuery request, CancellationToken ct)
+        GetOnboardingRecommendationQuery request,
+        CancellationToken ct
+    )
     {
         // ── 1. Answer map (new keys) ────────────────────────────────────────────────
         var answerMap = request.Answers.ToDictionary(
             a => a.QuestionKey,
             a => a.SelectedValues,
-            StringComparer.OrdinalIgnoreCase);
+            StringComparer.OrdinalIgnoreCase
+        );
 
         var businessType = FirstValue(answerMap, "business_type");
 
@@ -55,69 +58,82 @@ public sealed class GetOnboardingRecommendationQueryHandler(
 
         // ── 3. Load editions for the chosen vertical (slug == category key) ─────────
         var editions = await editionProvider.GetPublicEditionsAsync(
-            categoryKey: businessType,   // null = score across all verticals
+            categoryKey: businessType, // null = score across all verticals
             currency: "USD",
             lang: request.Lang,
-            ct: ct);
+            ct: ct
+        );
 
         if (editions is null || editions.Count == 0)
             return Result.Failure<OnboardingRecommendationDto>(
                 Error.NotFound(
                     "onboarding.recommendation.no_editions",
-                    "No editions are available for the requested vertical."));
+                    "No editions are available for the requested vertical."
+                )
+            );
 
         // ── 4. Score ────────────────────────────────────────────────────────────────
-        var result = scorer.Score(new OnboardingScoringInput(
-            BusinessType: businessType,
-            Scale: scale,
-            Priorities: priorities,
-            TopPriority: topPriority,
-            Editions: editions,
-            Lang: request.Lang));
+        var result = scorer.Score(
+            new OnboardingScoringInput(
+                BusinessType: businessType,
+                Scale: scale,
+                Priorities: priorities,
+                TopPriority: topPriority,
+                Editions: editions,
+                Lang: request.Lang
+            )
+        );
 
         // ── 5. Localize reasons (honest, referencing the user's own answers) ────────
         // localizer[key] looks up the template; InterpolateNamed replaces {name} placeholders
         // using the anonymous-object args from the scorer (reflection on property names).
-        var reasons = result.Reasons
-            .Select(r =>
+        var reasons = result
+            .Reasons.Select(r =>
             {
                 var template = localizer[r.Key];
                 return r.Args is null ? template : InterpolateNamed(template, r.Args);
             })
             .ToList();
 
-        return Result<OnboardingRecommendationDto>.Success(new OnboardingRecommendationDto(
-            RecommendedEditionId: result.Edition.Id,
-            RecommendedEditionName: result.Edition.Name,
-            Score: result.Score,
-            Reasons: reasons,
-            TierKey: TierKeyFor(result.Edition.Tier),
-            IsSelfService: result.IsSelfService));
+        return Result<OnboardingRecommendationDto>.Success(
+            new OnboardingRecommendationDto(
+                RecommendedEditionId: result.Edition.Id,
+                RecommendedEditionName: result.Edition.Name,
+                Score: result.Score,
+                Reasons: reasons,
+                TierKey: TierKeyFor(result.Edition.Tier),
+                IsSelfService: result.IsSelfService
+            )
+        );
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
 
     private static string? FirstValue(
-        IReadOnlyDictionary<string, IReadOnlyList<string>> answers, string key) =>
-        answers.TryGetValue(key, out var values) && values.Count > 0
-            ? values[0]
-            : null;
+        IReadOnlyDictionary<string, IReadOnlyList<string>> answers,
+        string key
+    ) => answers.TryGetValue(key, out var values) && values.Count > 0 ? values[0] : null;
 
     /// <summary>Resolve the single chosen option for a single-select question into a ScoringOption.</summary>
     private static ScoringOption? ResolveSingle(
         IReadOnlyList<OnboardingQuestion> questions,
         IReadOnlyDictionary<string, IReadOnlyList<string>> answers,
         string? questionKey,
-        string lang)
+        string lang
+    )
     {
-        if (questionKey is null
+        if (
+            questionKey is null
             || !answers.TryGetValue(questionKey, out var selected)
-            || selected.Count == 0)
+            || selected.Count == 0
+        )
             return null;
 
         var question = questions.FirstOrDefault(q =>
-            string.Equals(q.Key, questionKey, StringComparison.OrdinalIgnoreCase));
-        if (question is null) return null;
+            string.Equals(q.Key, questionKey, StringComparison.OrdinalIgnoreCase)
+        );
+        if (question is null)
+            return null;
 
         return MapOption(question, selected[0], lang);
     }
@@ -127,16 +143,21 @@ public sealed class GetOnboardingRecommendationQueryHandler(
         IReadOnlyList<OnboardingQuestion> questions,
         IReadOnlyDictionary<string, IReadOnlyList<string>> answers,
         string? questionKey,
-        string lang)
+        string lang
+    )
     {
-        if (questionKey is null
+        if (
+            questionKey is null
             || !answers.TryGetValue(questionKey, out var selected)
-            || selected.Count == 0)
+            || selected.Count == 0
+        )
             return [];
 
         var question = questions.FirstOrDefault(q =>
-            string.Equals(q.Key, questionKey, StringComparison.OrdinalIgnoreCase));
-        if (question is null) return [];
+            string.Equals(q.Key, questionKey, StringComparison.OrdinalIgnoreCase)
+        );
+        if (question is null)
+            return [];
 
         return selected
             .Select(v => MapOption(question, v, lang))
@@ -148,8 +169,10 @@ public sealed class GetOnboardingRecommendationQueryHandler(
     private static ScoringOption? MapOption(OnboardingQuestion question, string value, string lang)
     {
         var option = question.Options.FirstOrDefault(o =>
-            string.Equals(o.Value, value, StringComparison.OrdinalIgnoreCase));
-        if (option is null) return null;
+            string.Equals(o.Value, value, StringComparison.OrdinalIgnoreCase)
+        );
+        if (option is null)
+            return null;
 
         var label = string.Equals(lang, "ar", StringComparison.OrdinalIgnoreCase)
             ? option.LabelAr
@@ -158,13 +181,14 @@ public sealed class GetOnboardingRecommendationQueryHandler(
         return new ScoringOption(option.Value, label, option.SignalWeight);
     }
 
-    private static string TierKeyFor(int tier) => tier switch
-    {
-        0 => "free",
-        1 => "pro",
-        2 => "ultra",
-        _ => "enterprise",
-    };
+    private static string TierKeyFor(int tier) =>
+        tier switch
+        {
+            0 => "free",
+            1 => "pro",
+            2 => "ultra",
+            _ => "enterprise",
+        };
 
     /// <summary>
     /// Replace {propName} placeholders in a localizer template using reflection on

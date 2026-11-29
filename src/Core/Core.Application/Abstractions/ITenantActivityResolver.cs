@@ -14,11 +14,19 @@ public interface ITenantActivityResolver
 {
     /// <summary>Get activity signals for a single tenant within a date range.</summary>
     Task<TenantActivityInfo> GetActivityAsync(
-        Guid tenantId, DateTime from, DateTime endDate, CancellationToken cancellationToken = default);
+        Guid tenantId,
+        DateTime from,
+        DateTime endDate,
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Batch: get activity signals for multiple tenants in one query.</summary>
     Task<Dictionary<Guid, TenantActivityInfo>> GetActivityBatchAsync(
-        IEnumerable<Guid> tenantIds, DateTime from, DateTime endDate, CancellationToken cancellationToken = default);
+        IEnumerable<Guid> tenantIds,
+        DateTime from,
+        DateTime endDate,
+        CancellationToken cancellationToken = default
+    );
 }
 
 /// <summary>
@@ -28,16 +36,12 @@ public interface ITenantActivityResolver
 public record TenantActivityInfo(
     /// <summary>Number of admin logins during the period.</summary>
     int AdminLoginCount,
-
     /// <summary>Number of end-user logins during the period.</summary>
     int UserLoginCount,
-
     /// <summary>Distinct users who logged in at least once during the period.</summary>
     int ActiveUserCount,
-
     /// <summary>Total registered users at time of query.</summary>
     int TotalUserCount,
-
     /// <summary>Audit log entries (API calls) during the period.</summary>
     int ApiCallCount
 )

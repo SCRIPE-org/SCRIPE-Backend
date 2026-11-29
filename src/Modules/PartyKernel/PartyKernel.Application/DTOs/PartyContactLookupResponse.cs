@@ -9,4 +9,5 @@ public sealed record PartyContactLookupResponse(
     string Type,
     string DisplayName,
     string? FullName,
-    string? LegalName);
+    string? LegalName
+);

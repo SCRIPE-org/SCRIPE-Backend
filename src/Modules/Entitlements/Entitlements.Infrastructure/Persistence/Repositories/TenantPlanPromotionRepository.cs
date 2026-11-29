@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.Persistence;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -10,13 +9,20 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Defines utility methods and parameters for the Tenant Plan Promotion Repository component within the identity, billing, or system layers.
 /// </summary>
-public sealed class TenantPlanPromotionRepository : Repository<TenantPlanPromotion, Guid>, ITenantPlanPromotionRepository
+public sealed class TenantPlanPromotionRepository
+    : Repository<TenantPlanPromotion, Guid>,
+        ITenantPlanPromotionRepository
 {
-    public TenantPlanPromotionRepository(EntitlementsDbContext context) : base(context) { }
+    public TenantPlanPromotionRepository(EntitlementsDbContext context)
+        : base(context) { }
 
     public async Task<(IReadOnlyList<TenantPlanPromotion> Items, int TotalCount)> GetPagedAsync(
-        Guid tenantId, int page, int pageSize,
-        string? search = null, CancellationToken ct = default)
+        Guid tenantId,
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Include(p => p.TenantPlan)
@@ -27,8 +33,9 @@ public sealed class TenantPlanPromotionRepository : Repository<TenantPlanPromoti
             // L-10: Use EF.Functions.Like for index-friendly, cross-DB case-insensitive search
             var pattern = $"%{search}%";
             query = query.Where(p =>
-                EF.Functions.Like(p.Code, pattern) ||
-                (p.Description != null && EF.Functions.Like(p.Description, pattern)));
+                EF.Functions.Like(p.Code, pattern)
+                || (p.Description != null && EF.Functions.Like(p.Description, pattern))
+            );
         }
 
         var total = await query.CountAsync(ct);
@@ -42,26 +49,34 @@ public sealed class TenantPlanPromotionRepository : Repository<TenantPlanPromoti
     }
 
     public async Task<bool> CodeExistsAsync(
-        Guid tenantId, string code, Guid? excludeId = null, CancellationToken ct = default)
+        Guid tenantId,
+        string code,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
         // No !IsDeleted filter: the DB unique index on (TenantId, Code)
         // (TenantPlanPromotionConfiguration) has no filter either, so it applies to
         // soft-deleted rows too — matching here avoids a DbUpdateException on insert when a
         // code collides with a soft-deleted promotion.
-        return await AsNoTracking().AnyAsync(p =>
-            p.TenantId == tenantId &&
-            p.Code == code &&
-            (!excludeId.HasValue || p.Id != excludeId.Value), ct);
+        return await AsNoTracking()
+            .AnyAsync(
+                p =>
+                    p.TenantId == tenantId
+                    && p.Code == code
+                    && (!excludeId.HasValue || p.Id != excludeId.Value),
+                ct
+            );
     }
 
     public async Task<TenantPlanPromotion?> GetByCodeAsync(
-        Guid tenantId, string code, CancellationToken ct = default)
+        Guid tenantId,
+        string code,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Include(p => p.TenantPlan)
-            .FirstOrDefaultAsync(p =>
-                p.TenantId == tenantId &&
-                p.Code == code &&
-                !p.IsDeleted, ct);
+            .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.Code == code && !p.IsDeleted, ct);
     }
 }

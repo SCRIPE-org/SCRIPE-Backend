@@ -21,28 +21,22 @@ public class CatalogPricingModuleSeeder : IModuleSeeder
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CatalogPricingSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("CatalogPricingSeeder");
 
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CatalogPricingDbContext>();
 
-        logger.LogInformation("Applying pending CatalogPricing migrations...");
-        await context.Database.MigrateAsync(ct);
+        if (context.Database.IsRelational())
+        {
+            logger.LogInformation("Applying pending CatalogPricing migrations...");
+            await context.Database.MigrateAsync(ct);
+        }
 
         // Add custom seeding logic here:
         // await MyEntitySeeder.SeedIfEmptyAsync(context, logger, ct);
 
         logger.LogInformation("CatalogPricing seeding complete ✅");
-    }
-
-    public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
-    {
-        await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
-        if (devSeeder != null)
-        {
-            await devSeeder.SeedDevAsync(serviceProvider, ct);
-        }
     }
 }

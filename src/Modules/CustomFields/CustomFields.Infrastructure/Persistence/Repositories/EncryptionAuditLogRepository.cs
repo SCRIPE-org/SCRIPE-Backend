@@ -8,18 +8,24 @@ namespace CustomFields.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Repository implementation for sensitive custom field encryption and access audit logs.
 /// </summary>
-public class EncryptionAuditLogRepository : Repository<CustomFieldEncryptionAuditLog, Guid>, IEncryptionAuditLogRepository
+public class EncryptionAuditLogRepository
+    : Repository<CustomFieldEncryptionAuditLog, Guid>,
+        IEncryptionAuditLogRepository
 {
     public EncryptionAuditLogRepository(CustomFieldsDbContext context)
         : base(context) { }
 
-    public async Task<(IReadOnlyList<CustomFieldEncryptionAuditLog> Items, int TotalCount)> GetPagedLogsAsync(
+    public async Task<(
+        IReadOnlyList<CustomFieldEncryptionAuditLog> Items,
+        int TotalCount
+    )> GetPagedLogsAsync(
         Guid? tenantId,
         Guid? fieldDefinitionId,
         string? actorId,
         int page,
         int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsQueryableIgnoreFilters();
 

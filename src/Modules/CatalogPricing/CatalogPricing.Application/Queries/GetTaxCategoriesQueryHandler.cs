@@ -16,20 +16,31 @@ public sealed class GetTaxCategoriesQueryHandler(
     ITaxCategoryRepository taxes,
     ICurrentUser currentUser,
     IIdEncryptionService ids,
-    ILocalizer localizer)
-    : IRequestHandler<GetTaxCategoriesQuery, Result<IReadOnlyList<TaxCategoryResponse>>>
+    ILocalizer localizer
+) : IRequestHandler<GetTaxCategoriesQuery, Result<IReadOnlyList<TaxCategoryResponse>>>
 {
     private const string Permission = "catalog-pricing.view-commercials.view";
 
-    public async Task<Result<IReadOnlyList<TaxCategoryResponse>>> Handle(GetTaxCategoriesQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<TaxCategoryResponse>>> Handle(
+        GetTaxCategoriesQuery request,
+        CancellationToken ct
+    )
     {
         if (!currentUser.EffectiveTenantId.HasValue)
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, localizer["pricing.tenantRequired"]);
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                localizer["pricing.tenantRequired"]
+            );
         if (!currentUser.HasPermission(Permission))
-            return Error.Forbidden(ErrorCodes.Forbidden, localizer["pricing.commercialViewPermissionDenied"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                localizer["pricing.commercialViewPermissionDenied"]
+            );
 
         var categories = await taxes.FindAsync(tax => tax.Status == TaxCategoryStatus.Active, ct);
-        return categories.OrderBy(tax => tax.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(tax => CreateTaxCategoryCommandHandler.ToResponse(tax, ids)).ToArray();
+        return categories
+            .OrderBy(tax => tax.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(tax => CreateTaxCategoryCommandHandler.ToResponse(tax, ids))
+            .ToArray();
     }
 }

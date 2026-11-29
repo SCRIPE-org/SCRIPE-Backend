@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CatalogPricing.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
@@ -18,7 +18,8 @@ public class OfferingConfiguration : IEntityTypeConfiguration<Offering>
         builder.Property(e => e.CatalogItemId).IsRequired();
         // Same-module reference, no navigation back (matches Reservation.ResourceId's own
         // same-module-reference precedent).
-        builder.HasOne<CatalogItem>()
+        builder
+            .HasOne<CatalogItem>()
             .WithMany()
             .HasForeignKey(e => e.CatalogItemId)
             .OnDelete(DeleteBehavior.Restrict);
@@ -33,7 +34,8 @@ public class OfferingConfiguration : IEntityTypeConfiguration<Offering>
         builder.Property(e => e.DefaultCurrencyCode).IsRequired().HasMaxLength(3).IsFixedLength();
 
         builder.Property(e => e.TaxCategoryId).IsRequired(false);
-        builder.HasOne<TaxCategory>()
+        builder
+            .HasOne<TaxCategory>()
             .WithMany()
             .HasForeignKey(e => e.TaxCategoryId)
             .OnDelete(DeleteBehavior.Restrict);

@@ -1,8 +1,7 @@
-
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.Services;
@@ -30,6 +29,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
     private readonly IRoleRepository _roleRepository = Substitute.For<IRoleRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IDataScopeService _dataScopeService = Substitute.For<IDataScopeService>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IRoleAuditService _auditService = Substitute.For<IRoleAuditService>();
     private readonly ITenantGuardianService _guardianService =
@@ -55,6 +55,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
             NameEn = "Tenant Admin",
             NameAr = "Tenant Admin",
             Priority = 10,
+            TenantId = TenantA,
         };
         // Priority 5 (strictly higher privilege — lower number) — the caller's own role, so
         // the privilege-escalation check (RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync,
@@ -72,15 +73,30 @@ public sealed class SyncAdminRolesCommandHandlerTests
 
         _idEncryption.TryDecrypt("admin-token").Returns(adminId);
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.TryDecrypt("tenant-a-token").Returns(TenantA);
         _currentUser.Id.Returns(currentAdminId);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         // Real, matching tenant on both sides -- see the class-level comment on TenantA. A null
         // caller TenantId now hits the handler's null-tenant ownership branch and is refused
         // before any of this test's own arrangements are ever consulted.
         _currentUser.TenantId.Returns(TenantA);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = adminId, Username = "target", Email = "target@example.test", TenantId = TenantA });
-        _adminRepository.GetWithRolesAsync(currentAdminId, Arg.Any<CancellationToken>())
+        _currentUser.CanAccessTenant(TenantA).Returns(true);
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>([TenantA]));
+        _adminRepository
+            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = adminId,
+                    Username = "target",
+                    Email = "target@example.test",
+                    TenantId = TenantA,
+                }
+            );
+        _adminRepository
+            .GetWithRolesAsync(currentAdminId, Arg.Any<CancellationToken>())
             .Returns(
                 new Admin
                 {
@@ -106,9 +122,9 @@ public sealed class SyncAdminRolesCommandHandlerTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(new[] { role });
-        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>())
-            .Returns(role);
-        _adminRepository.RemoveRolesByScopeAsync(adminId, null, Arg.Any<CancellationToken>())
+        _roleRepository.GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>()).Returns(role);
+        _adminRepository
+            .RemoveRolesByScopeAsync(adminId, TenantA, Arg.Any<CancellationToken>())
             .Returns(0);
         _adminRepository
             .AddRolesDirectAsync(
@@ -126,10 +142,13 @@ public sealed class SyncAdminRolesCommandHandlerTests
                     .Invoke(CancellationToken.None)
             );
         _guardianService
-            .RecalculateLastSuperAdminFlags(null, Arg.Any<CancellationToken>())
+            .RecalculateLastSuperAdminFlags(TenantA, Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
         _auditService
-            .LogAdminRolesSyncAsync(Arg.Any<AdminRolesSyncAuditEvent>(), Arg.Any<CancellationToken>())
+            .LogAdminRolesSyncAsync(
+                Arg.Any<AdminRolesSyncAuditEvent>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Task.CompletedTask);
 
         var handler = CreateHandler();
@@ -138,9 +157,10 @@ public sealed class SyncAdminRolesCommandHandlerTests
             new SyncAdminRolesCommand(
                 "admin-token",
                 [
-                    new RoleAssignmentDto("role-token"),
-                    new RoleAssignmentDto("role-token"),
-                ]
+                    new RoleAssignmentDto("role-token", "tenant-a-token"),
+                    new RoleAssignmentDto("role-token", "tenant-a-token"),
+                ],
+                "tenant-a-token"
             ),
             CancellationToken.None
         );
@@ -150,13 +170,15 @@ public sealed class SyncAdminRolesCommandHandlerTests
         insertedRoles.Should().ContainSingle();
         insertedRoles![0].AdminId.Should().Be(adminId);
         insertedRoles[0].RoleId.Should().Be(roleId);
-        await _roleRepository.DidNotReceive()
+        await _roleRepository
+            .DidNotReceive()
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         // The privilege-escalation check (RoleAssignabilityGuard.ValidateAgainstCallerPrivilegeAsync)
         // fetches each assigned role's permissions to run the subset check — this is the fix
         // for the bug this test used to (unintentionally) lock in, where the check was skipped
         // entirely. See the class-level comment on `role`/`callerRole` above.
-        await _roleRepository.Received(1)
+        await _roleRepository
+            .Received(1)
             .GetWithPermissionsAsync(roleId, Arg.Any<CancellationToken>());
         _permissionCache.Received(1).InvalidateAdmin(adminId);
     }
@@ -183,16 +205,33 @@ public sealed class SyncAdminRolesCommandHandlerTests
             NameEn = "Tenant Admin",
             NameAr = "Tenant Admin",
             Priority = 10,
+            TenantId = TenantA,
         };
 
         _idEncryption.TryDecrypt("admin-token").Returns(adminId);
         _idEncryption.TryDecrypt("role-token").Returns(roleId);
+        _idEncryption.TryDecrypt("tenant-a-token").Returns(TenantA);
         _currentUser.Id.Returns(currentAdminId);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = adminId, Username = "target", Email = "target@example.test" });
+        _currentUser.TenantId.Returns(TenantA);
+        _currentUser.CanAccessTenant(TenantA).Returns(true);
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>([TenantA]));
+        _adminRepository
+            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = adminId,
+                    Username = "target",
+                    Email = "target@example.test",
+                    TenantId = TenantA,
+                }
+            );
         // Caller's own best role is the IDENTICAL priority (10) as the role being assigned.
-        _adminRepository.GetWithRolesAsync(currentAdminId, Arg.Any<CancellationToken>())
+        _adminRepository
+            .GetWithRolesAsync(currentAdminId, Arg.Any<CancellationToken>())
             .Returns(
                 new Admin
                 {
@@ -212,19 +251,73 @@ public sealed class SyncAdminRolesCommandHandlerTests
                     ],
                 }
             );
-        _roleRepository.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+        _roleRepository
+            .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new[] { role });
 
         var handler = CreateHandler();
 
         var result = await handler.Handle(
-            new SyncAdminRolesCommand("admin-token", [new RoleAssignmentDto("role-token")]),
+            new SyncAdminRolesCommand(
+                "admin-token",
+                [new RoleAssignmentDto("role-token", "tenant-a-token")],
+                "tenant-a-token"
+            ),
             CancellationToken.None
         );
 
-        result.IsFailure.Should().BeTrue("assigning a role of the caller's own priority tier must be rejected, even before checking permissions");
-        await _adminRepository.DidNotReceive()
-            .RemoveRolesByScopeAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        result.IsFailure.Should().BeTrue();
+        await _adminRepository
+            .DidNotReceive()
+            .RemoveRolesByScopeAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Fact]
+    public async Task Handle_ShouldDenySyncOutsidePermissionScopeBeforeTransaction()
+    {
+        var adminId = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        _idEncryption.TryDecrypt("admin-token").Returns(adminId);
+        _idEncryption.TryDecrypt("tenant-b-token").Returns(tenantB);
+        _currentUser.IsSystemProtectedAdmin.Returns(false);
+        _currentUser.TenantId.Returns(TenantA);
+        _currentUser.CanAccessTenant(tenantB).Returns(true);
+        _dataScopeService
+            .GetAccessibleTenantIdsAsync("admins.assign_roles", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Guid>?>([TenantA]));
+        _adminRepository
+            .GetWithRolesAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Admin
+                {
+                    Id = adminId,
+                    Username = "shared-target",
+                    Email = "shared@example.test",
+                    TenantId = TenantA,
+                    AdminRoles = [new AdminRole { TenantId = tenantB }],
+                }
+            );
+
+        var result = await CreateHandler()
+            .Handle(
+                new SyncAdminRolesCommand("admin-token", [], "tenant-b-token"),
+                CancellationToken.None
+            );
+
+        result.IsFailure.Should().BeTrue();
+        await _unitOfWork
+            .DidNotReceive()
+            .ExecuteInTransactionAsync<Result<bool>>(
+                Arg.Any<Func<CancellationToken, Task<Result<bool>>>>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _adminRepository
+            .DidNotReceive()
+            .RemoveRolesByScopeAsync(adminId, tenantB, Arg.Any<CancellationToken>());
     }
 
     private SyncAdminRolesCommandHandler CreateHandler()
@@ -234,6 +327,7 @@ public sealed class SyncAdminRolesCommandHandlerTests
             _roleRepository,
             _idEncryption,
             _currentUser,
+            _dataScopeService,
             _unitOfWork,
             _auditService,
             _guardianService,

@@ -1,15 +1,14 @@
 ﻿using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Webhooks.Commands;
-
 
 // Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
 //  UPDATE
@@ -42,18 +41,34 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result> Handle(UpdateWebhookSubscriptionCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        UpdateWebhookSubscriptionCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var id = _idEncryption.TryDecrypt(request.Id);
         if (id is null)
             return Result.Failure(Error.Validation("Webhook.InvalidId", "Invalid webhook ID."));
 
         var sub = await _repo.GetByIdAsync(id.Value, cancellationToken);
-        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+        if (
+            sub is null
+            || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub)
+        )
             return Result.Failure(Error.NotFound("Webhook.NotFound", _l.NotFound("webhook")));
 
         if (request.Url is not null)
+        {
+            if (!WebhookUrlPolicy.IsStructurallyValid(request.Url))
+                return Result.Failure(
+                    Error.Validation(
+                        "Webhook.InvalidUrl",
+                        "Webhook URL must be a valid HTTPS URL (localhost and loopback addresses are not allowed)."
+                    )
+                );
+
             sub.Url = request.Url.Trim();
+        }
         if (request.Description is not null)
             sub.Description = request.Description.Trim();
         if (request.Events is not null)
@@ -70,15 +85,36 @@ public sealed class UpdateWebhookSubscriptionCommandHandler
                 "platform_only" => Core.Domain.Enums.WebhookScope.PlatformOnly,
                 "all_tenants" => Core.Domain.Enums.WebhookScope.AllTenants,
                 "tenant_with_children" => Core.Domain.Enums.WebhookScope.TenantWithChildren,
-                _ => Core.Domain.Enums.WebhookScope.TenantOnly
+                _ => Core.Domain.Enums.WebhookScope.TenantOnly,
             };
 
-            // Validate scope permissions
-            if (_currentUser.TenantId is null && scope != Core.Domain.Enums.WebhookScope.PlatformOnly && scope != Core.Domain.Enums.WebhookScope.AllTenants)
-                return Result.Failure(Error.Validation("Webhook.InvalidScope", "System admins can only update to platform or all-tenants webhooks."));
+            Guid? resolvedTenantId =
+                CreateWebhookSubscriptionCommandHandler.ResolveEffectiveTenantId(_currentUser);
 
-            if (_currentUser.TenantId is not null && scope != Core.Domain.Enums.WebhookScope.TenantOnly && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren)
-                return Result.Failure(Error.Validation("Webhook.InvalidScope", "Tenant admins can only update to tenant-scoped webhooks."));
+            // Validate scope permissions
+            if (
+                resolvedTenantId is null
+                && scope != Core.Domain.Enums.WebhookScope.PlatformOnly
+                && scope != Core.Domain.Enums.WebhookScope.AllTenants
+            )
+                return Result.Failure(
+                    Error.Validation(
+                        "Webhook.InvalidScope",
+                        "System admins can only update to platform or all-tenants webhooks."
+                    )
+                );
+
+            if (
+                resolvedTenantId is not null
+                && scope != Core.Domain.Enums.WebhookScope.TenantOnly
+                && scope != Core.Domain.Enums.WebhookScope.TenantWithChildren
+            )
+                return Result.Failure(
+                    Error.Validation(
+                        "Webhook.InvalidScope",
+                        "Tenant admins can only update to tenant-scoped webhooks."
+                    )
+                );
 
             sub.Scope = scope;
         }

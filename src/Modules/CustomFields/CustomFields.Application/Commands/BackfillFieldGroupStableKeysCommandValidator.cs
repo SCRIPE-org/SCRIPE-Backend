@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for BackfillFieldGroupStableKeysCommand.
 /// </summary>
-public sealed class BackfillFieldGroupStableKeysCommandValidator : AbstractValidator<BackfillFieldGroupStableKeysCommand>
+public sealed class BackfillFieldGroupStableKeysCommandValidator
+    : AbstractValidator<BackfillFieldGroupStableKeysCommand>
 {
     public BackfillFieldGroupStableKeysCommandValidator()
     {

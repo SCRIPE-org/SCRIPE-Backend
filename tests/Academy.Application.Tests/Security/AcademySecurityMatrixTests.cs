@@ -2,7 +2,7 @@ using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using Academy.Application.Security;
 using Academy.Infrastructure.Providers;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using NSubstitute;
 

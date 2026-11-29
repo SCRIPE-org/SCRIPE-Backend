@@ -1,4 +1,4 @@
-
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -10,9 +10,9 @@ using Microsoft.AspNetCore.RateLimiting;
 using Plugins.Application.Commands.ActivatePlugin;
 using Plugins.Application.Commands.DeactivatePlugin;
 using Plugins.Application.Commands.DeletePluginDefinition;
+using Plugins.Application.Commands.DeprecatePluginDefinition;
 using Plugins.Application.Commands.InstallPlugin;
 using Plugins.Application.Commands.PublishPluginDefinition;
-using Plugins.Application.Commands.DeprecatePluginDefinition;
 using Plugins.Application.Commands.RegisterPluginDefinition;
 using Plugins.Application.Commands.UninstallPlugin;
 using Plugins.Application.Commands.UpdatePluginDefinition;
@@ -20,7 +20,7 @@ using Plugins.Application.Commands.UpdatePluginSettings;
 using Plugins.Application.Commands.UpgradePlugin;
 using Plugins.Application.DTOs;
 using Plugins.Application.Queries;
-using API.Extensions;
+
 namespace API.Controllers.Plugins;
 
 [ApiController]
@@ -28,6 +28,7 @@ namespace API.Controllers.Plugins;
 [Route("api/v{version:apiVersion}/plugins")]
 [Authorize]
 [BelongsToModule("Plugins")]
+[EnableRateLimiting("per-user")]
 public class PluginCatalogController(
     ISender mediator,
     ICurrentUser currentUser,
@@ -42,7 +43,9 @@ public class PluginCatalogController(
     public async Task<IActionResult> GetCatalog(CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new GetPluginCatalogQuery(tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -58,9 +61,10 @@ public class PluginCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid plugin ID." });
+            return this.NotFoundError("Invalid plugin ID.");
         var result = await mediator.Send(new GetPluginDetailsQuery(decryptedId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -72,7 +76,9 @@ public class PluginCatalogController(
     public async Task<IActionResult> GetInstalled(CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         var tenantId = currentUser.EffectiveTenantId.Value;
         var result = await mediator.Send(new GetInstalledPluginsQuery(tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -87,18 +93,32 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Install([FromBody] InstallPluginRequest request, CancellationToken ct)
+    public async Task<IActionResult> Install(
+        [FromBody] InstallPluginRequest request,
+        CancellationToken ct
+    )
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         var tenantId = currentUser.EffectiveTenantId.Value;
         var userId = currentUser.Id ?? Guid.Empty;
         var decryptedPluginId = idEncryption.TryDecrypt(request.PluginDefinitionId);
         if (decryptedPluginId is null || decryptedPluginId == Guid.Empty)
-            return BadRequest(new { error = "Invalid plugin definition ID." });
+            return this.BadRequestError("Invalid plugin definition ID.");
 
-        var result = await mediator.Send(new InstallPluginCommand(decryptedPluginId.Value, tenantId, userId, request.SettingsJson), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        var result = await mediator.Send(
+            new InstallPluginCommand(
+                decryptedPluginId.Value,
+                tenantId,
+                userId,
+                request.SettingsJson
+            ),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/plugins/installed/{encryptedId}", new { id = encryptedId });
     }
@@ -115,13 +135,19 @@ public class PluginCatalogController(
     public async Task<IActionResult> Uninstall(string installationId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
-            return BadRequest(new { error = "Invalid installation ID." });
-        var result = await mediator.Send(new UninstallPluginCommand(decryptedInstallationId.Value, tenantId), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+            return this.BadRequestError("Invalid installation ID.");
+        var result = await mediator.Send(
+            new UninstallPluginCommand(decryptedInstallationId.Value, tenantId),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -137,13 +163,19 @@ public class PluginCatalogController(
     public async Task<IActionResult> Activate(string installationId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
-            return BadRequest(new { error = "Invalid installation ID." });
-        var result = await mediator.Send(new ActivatePluginCommand(decryptedInstallationId.Value, tenantId), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+            return this.BadRequestError("Invalid installation ID.");
+        var result = await mediator.Send(
+            new ActivatePluginCommand(decryptedInstallationId.Value, tenantId),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -159,13 +191,19 @@ public class PluginCatalogController(
     public async Task<IActionResult> Deactivate(string installationId, CancellationToken ct)
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
-            return BadRequest(new { error = "Invalid installation ID." });
-        var result = await mediator.Send(new DeactivatePluginCommand(decryptedInstallationId.Value, tenantId), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+            return this.BadRequestError("Invalid installation ID.");
+        var result = await mediator.Send(
+            new DeactivatePluginCommand(decryptedInstallationId.Value, tenantId),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -178,18 +216,36 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Upgrade(string installationId, [FromBody] UpgradePluginRequest request, CancellationToken ct)
+    public async Task<IActionResult> Upgrade(
+        string installationId,
+        [FromBody] UpgradePluginRequest request,
+        CancellationToken ct
+    )
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         var decryptedNewVersionId = idEncryption.TryDecrypt(request.NewVersionId);
-        if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty ||
-            decryptedNewVersionId is null || decryptedNewVersionId == Guid.Empty)
-            return BadRequest(new { error = "Invalid installation or version ID." });
-        var result = await mediator.Send(new UpgradePluginCommand(decryptedInstallationId.Value, tenantId, decryptedNewVersionId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (
+            decryptedInstallationId is null
+            || decryptedInstallationId == Guid.Empty
+            || decryptedNewVersionId is null
+            || decryptedNewVersionId == Guid.Empty
+        )
+            return this.BadRequestError("Invalid installation or version ID.");
+        var result = await mediator.Send(
+            new UpgradePluginCommand(
+                decryptedInstallationId.Value,
+                tenantId,
+                decryptedNewVersionId.Value
+            ),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -199,16 +255,31 @@ public class PluginCatalogController(
     [PermissionRequired("plugins_execution_logs.view")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetLogs(string installationId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    public async Task<IActionResult> GetLogs(
+        string installationId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
-            return BadRequest(new { error = "Invalid installation ID." });
-        var result = await mediator.Send(new GetPluginExecutionLogsQuery(decryptedInstallationId.Value, tenantId, page, pageSize), ct);
+            return this.BadRequestError("Invalid installation ID.");
+        var result = await mediator.Send(
+            new GetPluginExecutionLogsQuery(
+                decryptedInstallationId.Value,
+                tenantId,
+                page,
+                pageSize
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -220,16 +291,30 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> UpdateSettings(string installationId, [FromBody] UpdatePluginSettingsRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateSettings(
+        string installationId,
+        [FromBody] UpdatePluginSettingsRequest request,
+        CancellationToken ct
+    )
     {
         if (currentUser.EffectiveTenantId is null)
-            return BadRequest(new { error = "A tenant context is required. Please select a tenant first." });
+            return this.BadRequestError(
+                "A tenant context is required. Please select a tenant first."
+            );
         var tenantId = currentUser.EffectiveTenantId.Value;
         var decryptedInstallationId = idEncryption.TryDecrypt(installationId);
         if (decryptedInstallationId is null || decryptedInstallationId == Guid.Empty)
-            return BadRequest(new { error = "Invalid installation ID." });
-        var result = await mediator.Send(new UpdatePluginSettingsCommand(decryptedInstallationId.Value, tenantId, request.SettingsJson), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+            return this.BadRequestError("Invalid installation ID.");
+        var result = await mediator.Send(
+            new UpdatePluginSettingsCommand(
+                decryptedInstallationId.Value,
+                tenantId,
+                request.SettingsJson
+            ),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -254,9 +339,10 @@ public class PluginCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return NotFound(new { error = "Invalid plugin ID." });
+            return this.NotFoundError("Invalid plugin ID.");
         var result = await mediator.Send(new GetPluginDetailsQuery(decryptedId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return Ok(result.Value);
     }
 
@@ -268,25 +354,43 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Register([FromBody] RegisterPluginDefinitionRequest request, CancellationToken ct)
+    public async Task<IActionResult> Register(
+        [FromBody] RegisterPluginDefinitionRequest request,
+        CancellationToken ct
+    )
     {
         Guid? developerTenantId = null;
         if (!string.IsNullOrWhiteSpace(request.DeveloperTenantId))
         {
             developerTenantId = idEncryption.TryDecrypt(request.DeveloperTenantId);
             if (developerTenantId is null || developerTenantId == Guid.Empty)
-                return BadRequest(new { error = "Invalid developer tenant ID." });
+                return this.BadRequestError("Invalid developer tenant ID.");
         }
 
         var command = new RegisterPluginDefinitionCommand(
-            request.Key, request.Name, request.NameAr, request.Description, request.DescriptionAr,
-            request.Tier, request.Scope, request.ManifestJson, request.IconUrl,
-            request.ColorHue, request.ColorChroma, request.WorkspaceKey,
-            request.AssemblyName, request.EntryPointType,
-            request.BaseUrl, request.FrontendUrl, request.WebhookUrl, developerTenantId);
+            request.Key,
+            request.Name,
+            request.NameAr,
+            request.Description,
+            request.DescriptionAr,
+            request.Tier,
+            request.Scope,
+            request.ManifestJson,
+            request.IconUrl,
+            request.ColorHue,
+            request.ColorChroma,
+            request.WorkspaceKey,
+            request.AssemblyName,
+            request.EntryPointType,
+            request.BaseUrl,
+            request.FrontendUrl,
+            request.WebhookUrl,
+            developerTenantId
+        );
 
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         var encryptedId = idEncryption.Encrypt(result.Value);
         return Created($"api/v1/plugins/catalog/{encryptedId}", new { id = encryptedId });
     }
@@ -298,19 +402,37 @@ public class PluginCatalogController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateDefinition(string id, [FromBody] UpdatePluginDefinitionRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateDefinition(
+        string id,
+        [FromBody] UpdatePluginDefinitionRequest request,
+        CancellationToken ct
+    )
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid plugin definition ID." });
+            return this.BadRequestError("Invalid plugin definition ID.");
         var command = new UpdatePluginDefinitionCommand(
-            decryptedId.Value, request.Name, request.NameAr, request.Description, request.DescriptionAr,
-            request.Tier, request.Scope, request.ManifestJson, request.IconUrl,
-            request.ColorHue, request.ColorChroma, request.WorkspaceKey,
-            request.AssemblyName, request.EntryPointType,
-            request.BaseUrl, request.FrontendUrl, request.WebhookUrl);
+            decryptedId.Value,
+            request.Name,
+            request.NameAr,
+            request.Description,
+            request.DescriptionAr,
+            request.Tier,
+            request.Scope,
+            request.ManifestJson,
+            request.IconUrl,
+            request.ColorHue,
+            request.ColorChroma,
+            request.WorkspaceKey,
+            request.AssemblyName,
+            request.EntryPointType,
+            request.BaseUrl,
+            request.FrontendUrl,
+            request.WebhookUrl
+        );
         var result = await mediator.Send(command, ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -326,9 +448,10 @@ public class PluginCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid plugin definition ID." });
+            return this.BadRequestError("Invalid plugin definition ID.");
         var result = await mediator.Send(new DeletePluginDefinitionCommand(decryptedId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -344,9 +467,10 @@ public class PluginCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid plugin definition ID." });
+            return this.BadRequestError("Invalid plugin definition ID.");
         var result = await mediator.Send(new PublishPluginDefinitionCommand(decryptedId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 
@@ -362,9 +486,13 @@ public class PluginCatalogController(
     {
         var decryptedId = idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { error = "Invalid plugin definition ID." });
-        var result = await mediator.Send(new DeprecatePluginDefinitionCommand(decryptedId.Value), ct);
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
+            return this.BadRequestError("Invalid plugin definition ID.");
+        var result = await mediator.Send(
+            new DeprecatePluginDefinitionCommand(decryptedId.Value),
+            ct
+        );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
         return NoContent();
     }
 }

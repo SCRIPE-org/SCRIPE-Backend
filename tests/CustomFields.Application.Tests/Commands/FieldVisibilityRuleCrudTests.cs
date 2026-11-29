@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -8,7 +9,6 @@ using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
@@ -29,7 +29,8 @@ public sealed class FieldVisibilityRuleCrudTests
     private readonly IFieldVisibilityRuleValidator _validator =
         Substitute.For<IFieldVisibilityRuleValidator>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
 
@@ -50,13 +51,39 @@ public sealed class FieldVisibilityRuleCrudTests
     public FieldVisibilityRuleCrudTests()
     {
         _create = new CreateFieldVisibilityRuleCommandHandler(
-            _definitions, _versions, _rules, _validator, _idEncryption, _unitOfWork, _currentUser, _l);
+            _definitions,
+            _versions,
+            _rules,
+            _validator,
+            _idEncryption,
+            _unitOfWork,
+            _currentUser,
+            _l
+        );
         _update = new UpdateFieldVisibilityRuleCommandHandler(
-            _rules, _versions, _definitions, _validator, _idEncryption, _unitOfWork, _currentUser, _l);
+            _rules,
+            _versions,
+            _definitions,
+            _validator,
+            _idEncryption,
+            _unitOfWork,
+            _currentUser,
+            _l
+        );
         _delete = new DeleteFieldVisibilityRuleCommandHandler(
-            _rules, _idEncryption, _unitOfWork, _currentUser, _l);
+            _rules,
+            _idEncryption,
+            _unitOfWork,
+            _currentUser,
+            _l
+        );
         _query = new GetFieldVisibilityRulesQueryHandler(
-            _definitions, _versions, _rules, _idEncryption, _l);
+            _definitions,
+            _versions,
+            _rules,
+            _idEncryption,
+            _l
+        );
 
         _currentUser.TenantId.Returns(TenantId);
         _currentUser.EffectiveTenantId.Returns(TenantId);
@@ -64,81 +91,115 @@ public sealed class FieldVisibilityRuleCrudTests
         _idEncryption.TryDecrypt("enc-rule").Returns(RuleId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted");
         // Validator satisfied by default: these tests are about the handlers.
-        _validator.ValidateAsync(
-                Arg.Any<FieldVisibilityRuleType>(), Arg.Any<CustomField>(), Arg.Any<string?>(),
-                Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _validator
+            .ValidateAsync(
+                Arg.Any<FieldVisibilityRuleType>(),
+                Arg.Any<CustomField>(),
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((Error?)null);
     }
 
-    private CustomField Field(Guid? tenantId = null) => new()
-    {
-        Id = FieldId,
-        TenantId = tenantId,
-        EntityTypeKey = "party.person",
-        Key = "reason",
-        LabelEn = "Reason",
-        ValueType = CustomFieldValueType.Text,
-        IsActive = true,
-    };
+    private CustomField Field(Guid? tenantId = null) =>
+        new()
+        {
+            Id = FieldId,
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            Key = "reason",
+            LabelEn = "Reason",
+            ValueType = CustomFieldValueType.Text,
+            IsActive = true,
+        };
 
     private void PublishedVersionExists(int number = 1)
     {
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                new()
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
                 {
-                    Id = VersionId, FieldDefinitionId = FieldId, VersionNumber = number,
-                    Status = FieldVersionStatus.Published, ValueType = CustomFieldValueType.Text,
-                },
-            });
-        _versions.GetByIdAsync(VersionId, Arg.Any<CancellationToken>())
-            .Returns(new FieldVersion
-            {
-                Id = VersionId,
-                FieldDefinitionId = FieldId,
-                VersionNumber = number,
-                Status = FieldVersionStatus.Published,
-                ValueType = CustomFieldValueType.Text,
-            });
+                    new()
+                    {
+                        Id = VersionId,
+                        FieldDefinitionId = FieldId,
+                        VersionNumber = number,
+                        Status = FieldVersionStatus.Published,
+                        ValueType = CustomFieldValueType.Text,
+                    },
+                }
+            );
+        _versions
+            .GetByIdAsync(VersionId, Arg.Any<CancellationToken>())
+            .Returns(
+                new FieldVersion
+                {
+                    Id = VersionId,
+                    FieldDefinitionId = FieldId,
+                    VersionNumber = number,
+                    Status = FieldVersionStatus.Published,
+                    ValueType = CustomFieldValueType.Text,
+                }
+            );
     }
 
     private void PublishedAndOpenDraftVersionExist()
     {
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                new()
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
                 {
-                    Id = VersionId, FieldDefinitionId = FieldId, VersionNumber = 1,
-                    Status = FieldVersionStatus.Published, ValueType = CustomFieldValueType.Text,
-                },
-                new()
+                    new()
+                    {
+                        Id = VersionId,
+                        FieldDefinitionId = FieldId,
+                        VersionNumber = 1,
+                        Status = FieldVersionStatus.Published,
+                        ValueType = CustomFieldValueType.Text,
+                    },
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        FieldDefinitionId = FieldId,
+                        VersionNumber = 2,
+                        Status = FieldVersionStatus.Draft,
+                        ValueType = CustomFieldValueType.Text,
+                    },
+                }
+            );
+        _versions
+            .GetByIdAsync(VersionId, Arg.Any<CancellationToken>())
+            .Returns(
+                new FieldVersion
                 {
-                    Id = Guid.NewGuid(), FieldDefinitionId = FieldId, VersionNumber = 2,
-                    Status = FieldVersionStatus.Draft, ValueType = CustomFieldValueType.Text,
-                },
-            });
-        _versions.GetByIdAsync(VersionId, Arg.Any<CancellationToken>())
-            .Returns(new FieldVersion
-            {
-                Id = VersionId,
-                FieldDefinitionId = FieldId,
-                VersionNumber = 1,
-                Status = FieldVersionStatus.Published,
-                ValueType = CustomFieldValueType.Text,
-            });
+                    Id = VersionId,
+                    FieldDefinitionId = FieldId,
+                    VersionNumber = 1,
+                    Status = FieldVersionStatus.Published,
+                    ValueType = CustomFieldValueType.Text,
+                }
+            );
     }
 
-    private FieldVisibilityRule StoredRule(Guid? tenantId = null) => new()
-    {
-        Id = RuleId,
-        TenantId = tenantId ?? TenantId,
-        FieldVersionId = VersionId,
-        RuleType = FieldVisibilityRuleType.Context,
-        ExpressionJson = Expr,
-        Priority = 1,
-    };
+    private FieldVisibilityRule StoredRule(Guid? tenantId = null) =>
+        new()
+        {
+            Id = RuleId,
+            TenantId = tenantId ?? TenantId,
+            FieldVersionId = VersionId,
+            RuleType = FieldVisibilityRuleType.Context,
+            ExpressionJson = Expr,
+            Priority = 1,
+        };
 
     // ── Create ──────────────────────────────────────────────────────────────────────────────────
 
@@ -148,10 +209,15 @@ public sealed class FieldVisibilityRuleCrudTests
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
         PublishedVersionExists();
         FieldVisibilityRule? saved = null;
-        await _rules.AddAsync(Arg.Do<FieldVisibilityRule>(r => saved = r), Arg.Any<CancellationToken>());
+        await _rules.AddAsync(
+            Arg.Do<FieldVisibilityRule>(r => saved = r),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _create.Handle(
-            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 3), CancellationToken.None);
+            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 3),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         saved!.FieldVersionId.Should().Be(VersionId);
@@ -177,12 +243,20 @@ public sealed class FieldVisibilityRuleCrudTests
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
         PublishedVersionExists();
         FieldVisibilityRule? saved = null;
-        await _rules.AddAsync(Arg.Do<FieldVisibilityRule>(r => saved = r), Arg.Any<CancellationToken>());
+        await _rules.AddAsync(
+            Arg.Do<FieldVisibilityRule>(r => saved = r),
+            Arg.Any<CancellationToken>()
+        );
 
         await _create.Handle(
             new CreateFieldVisibilityRuleCommand(
-                "enc-field", Expr, 0, FieldVisibilityRuleType.Permission),
-            CancellationToken.None);
+                "enc-field",
+                Expr,
+                0,
+                FieldVisibilityRuleType.Permission
+            ),
+            CancellationToken.None
+        );
 
         saved!.RuleType.Should().Be(FieldVisibilityRuleType.Context);
     }
@@ -193,13 +267,20 @@ public sealed class FieldVisibilityRuleCrudTests
         // A platform-global field (TenantId null) is visible to every tenant. A tenant adding a rule to
         // one must NOT thereby write a rule that hides the field on everybody else's records -- which is
         // exactly what copying the field's TenantId would do.
-        _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field(tenantId: null));
+        _definitions
+            .GetByIdAsync(FieldId, Arg.Any<CancellationToken>())
+            .Returns(Field(tenantId: null));
         PublishedVersionExists();
         FieldVisibilityRule? saved = null;
-        await _rules.AddAsync(Arg.Do<FieldVisibilityRule>(r => saved = r), Arg.Any<CancellationToken>());
+        await _rules.AddAsync(
+            Arg.Do<FieldVisibilityRule>(r => saved = r),
+            Arg.Any<CancellationToken>()
+        );
 
         await _create.Handle(
-            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0), CancellationToken.None);
+            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0),
+            CancellationToken.None
+        );
 
         saved!.TenantId.Should().Be(TenantId);
     }
@@ -211,15 +292,23 @@ public sealed class FieldVisibilityRuleCrudTests
         // nothing would look configured and enforce nothing -- the worst failure available to a hiding
         // feature. Nothing self-heals a missing twin, hence a Conflict naming the backfill.
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>());
 
         var result = await _create.Handle(
-            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0), CancellationToken.None);
+            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.Conflict);
-        await _rules.DidNotReceive().AddAsync(Arg.Any<FieldVisibilityRule>(), Arg.Any<CancellationToken>());
+        await _rules
+            .DidNotReceive()
+            .AddAsync(Arg.Any<FieldVisibilityRule>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -233,29 +322,44 @@ public sealed class FieldVisibilityRuleCrudTests
         PublishedAndOpenDraftVersionExist();
 
         var result = await _create.Handle(
-            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0), CancellationToken.None);
+            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.Conflict);
-        await _rules.DidNotReceive().AddAsync(Arg.Any<FieldVisibilityRule>(), Arg.Any<CancellationToken>());
+        await _rules
+            .DidNotReceive()
+            .AddAsync(Arg.Any<FieldVisibilityRule>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Create_ShouldIgnoreANonPublishedVersion()
     {
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                new()
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
                 {
-                    Id = VersionId, FieldDefinitionId = FieldId, VersionNumber = 1,
-                    Status = FieldVersionStatus.Draft, ValueType = CustomFieldValueType.Text,
-                },
-            });
+                    new()
+                    {
+                        Id = VersionId,
+                        FieldDefinitionId = FieldId,
+                        VersionNumber = 1,
+                        Status = FieldVersionStatus.Draft,
+                        ValueType = CustomFieldValueType.Text,
+                    },
+                }
+            );
 
         var result = await _create.Handle(
-            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0), CancellationToken.None);
+            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
     }
@@ -264,14 +368,26 @@ public sealed class FieldVisibilityRuleCrudTests
     public async Task Create_ShouldReturnNotFound_ForAnUnknownOrUndecryptableField()
     {
         _idEncryption.TryDecrypt("garbage").Returns((Guid?)null);
-        (await _create.Handle(
-            new CreateFieldVisibilityRuleCommand("garbage", Expr, 0), CancellationToken.None))
-            .IsFailure.Should().BeTrue();
+        (
+            await _create.Handle(
+                new CreateFieldVisibilityRuleCommand("garbage", Expr, 0),
+                CancellationToken.None
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
 
-        _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns((CustomField?)null);
-        (await _create.Handle(
-            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0), CancellationToken.None))
-            .IsFailure.Should().BeTrue();
+        _definitions
+            .GetByIdAsync(FieldId, Arg.Any<CancellationToken>())
+            .Returns((CustomField?)null);
+        (
+            await _create.Handle(
+                new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0),
+                CancellationToken.None
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -279,13 +395,20 @@ public sealed class FieldVisibilityRuleCrudTests
     {
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
         PublishedVersionExists();
-        _validator.ValidateAsync(
-                Arg.Any<FieldVisibilityRuleType>(), Arg.Any<CustomField>(), Arg.Any<string?>(),
-                Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _validator
+            .ValidateAsync(
+                Arg.Any<FieldVisibilityRuleType>(),
+                Arg.Any<CustomField>(),
+                Arg.Any<string?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Error.Validation(ErrorCodes.ValidationFailed, "nope"));
 
         var result = await _create.Handle(
-            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0), CancellationToken.None);
+            new CreateFieldVisibilityRuleCommand("enc-field", Expr, 0),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -302,9 +425,12 @@ public sealed class FieldVisibilityRuleCrudTests
         PublishedVersionExists();
         var stampBefore = rule.ConcurrencyStamp;
 
-        var newExpr = "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"status\",\"operator\":\"isEmpty\"}}";
+        var newExpr =
+            "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"status\",\"operator\":\"isEmpty\"}}";
         var result = await _update.Handle(
-            new UpdateFieldVisibilityRuleCommand("enc-rule", newExpr, 9), CancellationToken.None);
+            new UpdateFieldVisibilityRuleCommand("enc-rule", newExpr, 9),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         rule.ExpressionJson.Should().Be(newExpr);
@@ -322,7 +448,9 @@ public sealed class FieldVisibilityRuleCrudTests
         var stampBefore = rule.ConcurrencyStamp;
 
         var result = await _update.Handle(
-            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 9), CancellationToken.None);
+            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 9),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.Conflict);
@@ -340,11 +468,19 @@ public sealed class FieldVisibilityRuleCrudTests
         PublishedVersionExists();
 
         await _update.Handle(
-            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 0), CancellationToken.None);
+            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 0),
+            CancellationToken.None
+        );
 
-        await _validator.Received(1).ValidateAsync(
-            Arg.Any<FieldVisibilityRuleType>(), Arg.Any<CustomField>(), Arg.Any<string?>(),
-            RuleId, Arg.Any<CancellationToken>());
+        await _validator
+            .Received(1)
+            .ValidateAsync(
+                Arg.Any<FieldVisibilityRuleType>(),
+                Arg.Any<CustomField>(),
+                Arg.Any<string?>(),
+                RuleId,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -355,7 +491,9 @@ public sealed class FieldVisibilityRuleCrudTests
         PublishedVersionExists();
 
         var result = await _update.Handle(
-            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 5), CancellationToken.None);
+            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 5),
+            CancellationToken.None
+        );
 
         // NotFound, not Forbidden: a Forbidden would confirm the row exists.
         result.IsFailure.Should().BeTrue();
@@ -378,7 +516,9 @@ public sealed class FieldVisibilityRuleCrudTests
         PublishedVersionExists();
 
         var result = await _update.Handle(
-            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 5), CancellationToken.None);
+            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 5),
+            CancellationToken.None
+        );
 
         // NotFound, not Forbidden: same reasoning as the cross-tenant case -- a Forbidden would confirm
         // the row exists.
@@ -399,7 +539,9 @@ public sealed class FieldVisibilityRuleCrudTests
         PublishedVersionExists();
 
         var result = await _update.Handle(
-            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 5), CancellationToken.None);
+            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 5),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         rule.Priority.Should().Be(5);
@@ -412,10 +554,14 @@ public sealed class FieldVisibilityRuleCrudTests
         // cannot be identified cannot be validated, so it must not be editable -- treating it as
         // "no constraints apply" would let it be edited into a state the guards forbid.
         _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(StoredRule());
-        _versions.GetByIdAsync(VersionId, Arg.Any<CancellationToken>()).Returns((FieldVersion?)null);
+        _versions
+            .GetByIdAsync(VersionId, Arg.Any<CancellationToken>())
+            .Returns((FieldVersion?)null);
 
         var result = await _update.Handle(
-            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 0), CancellationToken.None);
+            new UpdateFieldVisibilityRuleCommand("enc-rule", Expr, 0),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.Conflict);
@@ -433,7 +579,9 @@ public sealed class FieldVisibilityRuleCrudTests
         _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
 
         var result = await _delete.Handle(
-            new DeleteFieldVisibilityRuleCommand("enc-rule"), CancellationToken.None);
+            new DeleteFieldVisibilityRuleCommand("enc-rule"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         rule.IsDeleted.Should().BeTrue();
@@ -449,7 +597,9 @@ public sealed class FieldVisibilityRuleCrudTests
         _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
 
         var result = await _delete.Handle(
-            new DeleteFieldVisibilityRuleCommand("enc-rule"), CancellationToken.None);
+            new DeleteFieldVisibilityRuleCommand("enc-rule"),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         rule.IsDeleted.Should().BeFalse();
@@ -467,7 +617,9 @@ public sealed class FieldVisibilityRuleCrudTests
         _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
 
         var result = await _delete.Handle(
-            new DeleteFieldVisibilityRuleCommand("enc-rule"), CancellationToken.None);
+            new DeleteFieldVisibilityRuleCommand("enc-rule"),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
@@ -484,7 +636,9 @@ public sealed class FieldVisibilityRuleCrudTests
         _rules.GetByIdAsync(RuleId, Arg.Any<CancellationToken>()).Returns(rule);
 
         var result = await _delete.Handle(
-            new DeleteFieldVisibilityRuleCommand("enc-rule"), CancellationToken.None);
+            new DeleteFieldVisibilityRuleCommand("enc-rule"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         rule.IsDeleted.Should().BeTrue();
@@ -497,11 +651,14 @@ public sealed class FieldVisibilityRuleCrudTests
     {
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
         PublishedVersionExists();
-        _rules.GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
+        _rules
+            .GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns(new List<FieldVisibilityRule> { StoredRule() });
 
         var result = await _query.Handle(
-            new GetFieldVisibilityRulesQuery("enc-field"), CancellationToken.None);
+            new GetFieldVisibilityRulesQuery("enc-field"),
+            CancellationToken.None
+        );
 
         var row = result.Value.Single();
         row.OperandFieldKey.Should().Be("status");
@@ -520,11 +677,14 @@ public sealed class FieldVisibilityRuleCrudTests
         PublishedVersionExists();
         var broken = StoredRule();
         broken.ExpressionJson = "{ not json";
-        _rules.GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
+        _rules
+            .GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns(new List<FieldVisibilityRule> { broken });
 
         var result = await _query.Handle(
-            new GetFieldVisibilityRulesQuery("enc-field"), CancellationToken.None);
+            new GetFieldVisibilityRulesQuery("enc-field"),
+            CancellationToken.None
+        );
 
         var row = result.Value.Single();
         row.IsUnreadable.Should().BeTrue();
@@ -538,11 +698,14 @@ public sealed class FieldVisibilityRuleCrudTests
         PublishedVersionExists();
         var permissionRule = StoredRule();
         permissionRule.RuleType = FieldVisibilityRuleType.Permission;
-        _rules.GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
+        _rules
+            .GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns(new List<FieldVisibilityRule> { permissionRule });
 
         var result = await _query.Handle(
-            new GetFieldVisibilityRulesQuery("enc-field"), CancellationToken.None);
+            new GetFieldVisibilityRulesQuery("enc-field"),
+            CancellationToken.None
+        );
 
         // Its expression parses perfectly well; it is flagged because this build will not EVALUATE it as
         // written, and it hides its field at runtime.
@@ -555,15 +718,24 @@ public sealed class FieldVisibilityRuleCrudTests
         // Deliberately different answers. An empty list for an unknown field would say "this field has
         // no rules" about a field that does not exist; an empty list for a twin-less field is TRUE,
         // because ruling R2a means no rule can exist for it.
-        _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns((CustomField?)null);
+        _definitions
+            .GetByIdAsync(FieldId, Arg.Any<CancellationToken>())
+            .Returns((CustomField?)null);
         (await _query.Handle(new GetFieldVisibilityRulesQuery("enc-field"), CancellationToken.None))
-            .IsFailure.Should().BeTrue();
+            .IsFailure.Should()
+            .BeTrue();
 
         _definitions.GetByIdAsync(FieldId, Arg.Any<CancellationToken>()).Returns(Field());
-        _versions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _versions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>());
         var empty = await _query.Handle(
-            new GetFieldVisibilityRulesQuery("enc-field"), CancellationToken.None);
+            new GetFieldVisibilityRulesQuery("enc-field"),
+            CancellationToken.None
+        );
         empty.IsSuccess.Should().BeTrue();
         empty.Value.Should().BeEmpty();
     }

@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands.UpdateMarketplaceCommissionRate;
 using Marketplace.Domain.Entities;
@@ -24,35 +24,58 @@ public sealed class UpdateMarketplaceCommissionRateCommandHandlerTests
 
     public UpdateMarketplaceCommissionRateCommandHandlerTests()
     {
-        _handler = new UpdateMarketplaceCommissionRateCommandHandler(_settingsRepo, _unitOfWork, _logger);
+        _handler = new UpdateMarketplaceCommissionRateCommandHandler(
+            _settingsRepo,
+            _unitOfWork,
+            _logger
+        );
     }
 
     [Fact]
     public async Task Handle_ShouldUpdateExistingSingleton_WhenOneExists()
     {
-        var settings = new MarketplaceCommissionSettings { Id = MarketplaceCommissionSettings.SingletonId, GlobalCommissionRate = 0.20m };
+        var settings = new MarketplaceCommissionSettings
+        {
+            Id = MarketplaceCommissionSettings.SingletonId,
+            GlobalCommissionRate = 0.20m,
+        };
         _settingsRepo.GetAsync(Arg.Any<CancellationToken>()).Returns(settings);
 
-        var result = await _handler.Handle(new UpdateMarketplaceCommissionRateCommand(0.15m), CancellationToken.None);
+        var result = await _handler.Handle(
+            new UpdateMarketplaceCommissionRateCommand(0.15m),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         settings.GlobalCommissionRate.Should().Be(0.15m);
         _settingsRepo.Received(1).Update(settings);
-        await _settingsRepo.DidNotReceive().AddAsync(Arg.Any<MarketplaceCommissionSettings>(), Arg.Any<CancellationToken>());
+        await _settingsRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<MarketplaceCommissionSettings>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldSelfHeal_WhenSingletonIsMissing()
     {
-        _settingsRepo.GetAsync(Arg.Any<CancellationToken>()).Returns((MarketplaceCommissionSettings?)null);
+        _settingsRepo
+            .GetAsync(Arg.Any<CancellationToken>())
+            .Returns((MarketplaceCommissionSettings?)null);
 
-        var result = await _handler.Handle(new UpdateMarketplaceCommissionRateCommand(0.15m), CancellationToken.None);
+        var result = await _handler.Handle(
+            new UpdateMarketplaceCommissionRateCommand(0.15m),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await _settingsRepo.Received(1).AddAsync(
-            Arg.Is<MarketplaceCommissionSettings>(s =>
-                s.Id == MarketplaceCommissionSettings.SingletonId && s.GlobalCommissionRate == 0.15m),
-            Arg.Any<CancellationToken>());
+        await _settingsRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<MarketplaceCommissionSettings>(s =>
+                    s.Id == MarketplaceCommissionSettings.SingletonId
+                    && s.GlobalCommissionRate == 0.15m
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -60,7 +83,10 @@ public sealed class UpdateMarketplaceCommissionRateCommandHandlerTests
     [InlineData(0.51)]
     public async Task Handle_ShouldReturnValidationFailure_WhenRateIsOutOfRange(decimal rate)
     {
-        var result = await _handler.Handle(new UpdateMarketplaceCommissionRateCommand(rate), CancellationToken.None);
+        var result = await _handler.Handle(
+            new UpdateMarketplaceCommissionRateCommand(rate),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         await _settingsRepo.DidNotReceive().GetAsync(Arg.Any<CancellationToken>());

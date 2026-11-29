@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.EditionVersions.CancelEditionVersion
 /// <summary>
 /// Validator for CancelEditionVersionCommand.
 /// </summary>
-public sealed class CancelEditionVersionCommandValidator : AbstractValidator<CancelEditionVersionCommand>
+public sealed class CancelEditionVersionCommandValidator
+    : AbstractValidator<CancelEditionVersionCommand>
 {
     public CancelEditionVersionCommandValidator()
     {

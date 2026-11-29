@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.TenantFeatureDefinitions.CreateTenan
 /// <summary>
 /// Validator for CreateTenantFeatureDefinitionCommand.
 /// </summary>
-public sealed class CreateTenantFeatureDefinitionCommandValidator : AbstractValidator<CreateTenantFeatureDefinitionCommand>
+public sealed class CreateTenantFeatureDefinitionCommandValidator
+    : AbstractValidator<CreateTenantFeatureDefinitionCommand>
 {
     public CreateTenantFeatureDefinitionCommandValidator()
     {

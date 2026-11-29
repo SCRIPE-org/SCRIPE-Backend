@@ -23,11 +23,14 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [Authorize]
 [BelongsToModule("Identity")]
-public class UsersController : ControllerBase
+[API.Filters.Resource("users")]
+[EnableRateLimiting("per-user")]
+public sealed class UsersController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>Initializes a new instance of <see cref="UsersController"/>.</summary>
     public UsersController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
@@ -37,12 +40,11 @@ public class UsersController : ControllerBase
     /// <summary>
     /// Get current user's profile
     /// </summary>
-    [HttpGet("me")]
-    [DisableRateLimiting]
+    [HttpGet("current")]
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetMe()
+    public async Task<IActionResult> GetCurrentUser()
     {
         var query = new GetCurrentUserQuery();
         var result = await _mediator.Send(query);
@@ -64,7 +66,8 @@ public class UsersController : ControllerBase
         [FromQuery] bool? isActive = null
     )
     {
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var query = new GetUsersQuery(page, pageSize, search, isActive);
         var result = await _mediator.Send(query);
 
@@ -153,15 +156,25 @@ public class UsersController : ControllerBase
     [HttpPost("{id}/unlock")]
     [AdminOnly]
     [PermissionRequired("users.unlock")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UnlockUser(string id)
+    public async Task<IActionResult> UnlockUser(
+        string id,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)]
+        UnlockUserRequest? request = null
+    )
     {
-        var command = new UnlockUserCommand(id);
+        var command = new UnlockUserCommand(id, request?.Reason);
         var result = await _mediator.Send(command);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
+
+    /// <summary>Optional payload when unlocking a user account.</summary>
+    /// <param name="Reason">Optional administrative audit reason for unlocking the account.</param>
+    public sealed record UnlockUserRequest(string? Reason = null);
 
     /// <summary>
     /// Activate selected users
@@ -173,9 +186,11 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> BulkActivate([FromBody] BulkIdsRequest ids)
     {
         var decryptedIds = DecryptIds(ids);
+        if (decryptedIds.Count == 0)
+            return BadRequest("No valid user IDs provided.");
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, true);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -188,9 +203,11 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> BulkDeactivate([FromBody] BulkIdsRequest ids)
     {
         var decryptedIds = DecryptIds(ids);
+        if (decryptedIds.Count == 0)
+            return BadRequest("No valid user IDs provided.");
         var command = new BulkUpdateUsersStatusCommand(decryptedIds, false);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -203,15 +220,16 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> BulkDelete([FromBody] BulkIdsRequest ids)
     {
         var decryptedIds = DecryptIds(ids);
+        if (decryptedIds.Count == 0)
+            return BadRequest("No valid user IDs provided.");
         var command = new BulkDeleteUsersCommand(decryptedIds);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     private List<Guid> DecryptIds(IEnumerable<string> ids)
     {
-        return ids
-            .Select(id => _idEncryption.TryDecrypt(id) ?? (Guid.TryParse(id, out var g) ? g : Guid.Empty))
+        return ids.Select(id => _idEncryption.TryDecrypt(id) ?? Guid.Empty)
             .Where(g => g != Guid.Empty)
             .Distinct()
             .ToList();
@@ -228,7 +246,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(null, true, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -242,7 +260,7 @@ public class UsersController : ControllerBase
     {
         var command = new BulkUpdateUsersStatusCommand(null, false, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -256,6 +274,6 @@ public class UsersController : ControllerBase
     {
         var command = new BulkDeleteUsersCommand(null, filter.Search, filter.IsActive);
         var result = await _mediator.Send(command);
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

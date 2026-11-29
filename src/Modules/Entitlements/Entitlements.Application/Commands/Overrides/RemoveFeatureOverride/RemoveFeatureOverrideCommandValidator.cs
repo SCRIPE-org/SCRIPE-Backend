@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Overrides.RemoveFeatureOverride;
 /// <summary>
 /// Validator for RemoveFeatureOverrideCommand.
 /// </summary>
-public sealed class RemoveFeatureOverrideCommandValidator : AbstractValidator<RemoveFeatureOverrideCommand>
+public sealed class RemoveFeatureOverrideCommandValidator
+    : AbstractValidator<RemoveFeatureOverrideCommand>
 {
     public RemoveFeatureOverrideCommandValidator()
     {

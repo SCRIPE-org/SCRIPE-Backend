@@ -11,8 +11,7 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.EnsureSchema(
-                name: "integrations");
+            migrationBuilder.EnsureSchema(name: "integrations");
 
             migrationBuilder.CreateTable(
                 name: "ApiKeys",
@@ -20,10 +19,26 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    Prefix = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
-                    KeyHash = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Name = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
+                    Description = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
+                    Prefix = table.Column<string>(
+                        type: "nvarchar(10)",
+                        maxLength: 10,
+                        nullable: false
+                    ),
+                    KeyHash = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
                     Scopes = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ExpiresAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     RevokedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
@@ -37,22 +52,31 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     TotalSuccessHits = table.Column<long>(type: "bigint", nullable: false),
                     TotalFailureHits = table.Column<long>(type: "bigint", nullable: false),
                     LastUsedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    LastUsedFromIp = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    LastUsedFromIp = table.Column<string>(
+                        type: "nvarchar(50)",
+                        maxLength: 50,
+                        nullable: true
+                    ),
                     IpWhitelist = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_ApiKeys", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "InboxMessages",
@@ -60,13 +84,18 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     EventId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    HandlerName = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    HandlerName = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
+                    ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_InboxMessages", x => new { x.EventId, x.HandlerName });
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "Integrations",
@@ -74,22 +103,35 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Name = table.Column<string>(
+                        type: "nvarchar(200)",
+                        maxLength: 200,
+                        nullable: false
+                    ),
+                    Description = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Integrations", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "OutboxMessages",
@@ -97,17 +139,22 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Type = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    Type = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
                     Content = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     OccurredOn = table.Column<DateTime>(type: "datetime2", nullable: false),
                     ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     RetryCount = table.Column<int>(type: "int", nullable: false),
-                    Error = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    Error = table.Column<string>(type: "nvarchar(max)", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_OutboxMessages", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "WebhookSubscriptions",
@@ -117,17 +164,44 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     Scope = table.Column<int>(type: "int", nullable: false),
-                    Url = table.Column<string>(type: "nvarchar(2048)", maxLength: 2048, nullable: false),
-                    Description = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    Events = table.Column<string>(type: "nvarchar(4000)", maxLength: 4000, nullable: false),
-                    Secret = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
-                    PreviousSecret = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: true),
-                    PreviousSecretExpiresAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    Url = table.Column<string>(
+                        type: "nvarchar(2048)",
+                        maxLength: 2048,
+                        nullable: false
+                    ),
+                    Description = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
+                    Events = table.Column<string>(
+                        type: "nvarchar(4000)",
+                        maxLength: 4000,
+                        nullable: false
+                    ),
+                    Secret = table.Column<string>(
+                        type: "nvarchar(128)",
+                        maxLength: 128,
+                        nullable: false
+                    ),
+                    PreviousSecret = table.Column<string>(
+                        type: "nvarchar(128)",
+                        maxLength: 128,
+                        nullable: true
+                    ),
+                    PreviousSecretExpiresAt = table.Column<DateTime>(
+                        type: "datetime2",
+                        nullable: true
+                    ),
                     MaxRetries = table.Column<int>(type: "int", nullable: false),
                     ConsecutiveFailures = table.Column<int>(type: "int", nullable: false),
                     MaxConsecutiveFailures = table.Column<int>(type: "int", nullable: false),
                     LastDeliveryAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    LastDeliveryStatus = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    LastDeliveryStatus = table.Column<string>(
+                        type: "nvarchar(200)",
+                        maxLength: 200,
+                        nullable: true
+                    ),
                     TotalDeliveries = table.Column<long>(type: "bigint", nullable: false),
                     SuccessfulDeliveries = table.Column<long>(type: "bigint", nullable: false),
                     FailedDeliveries = table.Column<long>(type: "bigint", nullable: false),
@@ -135,16 +209,21 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_WebhookSubscriptions", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "ApiKeyDailyStats",
@@ -157,13 +236,22 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     TotalHits = table.Column<long>(type: "bigint", nullable: false),
                     SuccessHits = table.Column<long>(type: "bigint", nullable: false),
                     FailureHits = table.Column<long>(type: "bigint", nullable: false),
-                    AvgResponseTimeMs = table.Column<double>(type: "float(10)", precision: 10, scale: 2, nullable: false),
+                    AvgResponseTimeMs = table.Column<double>(
+                        type: "float(10)",
+                        precision: 10,
+                        scale: 2,
+                        nullable: false
+                    ),
                     PeakHitsInHour = table.Column<long>(type: "bigint", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                 },
                 constraints: table =>
                 {
@@ -174,8 +262,10 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         principalSchema: "integrations",
                         principalTable: "ApiKeys",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "ApiKeyScopeChangeLogs",
@@ -187,13 +277,25 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     PreviousScopes = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     NewScopes = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ChangedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    ChangedByUserId = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    ChangedByUserName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    ChangedByUserId = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
+                    ChangedByUserName = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: false
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                 },
                 constraints: table =>
                 {
@@ -204,8 +306,10 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         principalSchema: "integrations",
                         principalTable: "ApiKeys",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "ApiKeyUsageLogs",
@@ -214,17 +318,33 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     ApiKeyId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Endpoint = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    Method = table.Column<string>(type: "nvarchar(10)", maxLength: 10, nullable: false),
+                    Endpoint = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
+                    Method = table.Column<string>(
+                        type: "nvarchar(10)",
+                        maxLength: 10,
+                        nullable: false
+                    ),
                     StatusCode = table.Column<int>(type: "int", nullable: false),
                     ResponseTimeMs = table.Column<int>(type: "int", nullable: false),
-                    IpAddress = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    IpAddress = table.Column<string>(
+                        type: "nvarchar(50)",
+                        maxLength: 50,
+                        nullable: true
+                    ),
                     RequestedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                 },
                 constraints: table =>
                 {
@@ -235,8 +355,10 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         principalSchema: "integrations",
                         principalTable: "ApiKeys",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "WebhookDeliveryLogs",
@@ -247,20 +369,36 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                     SubscriptionId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     EventDeliveryId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     EventTenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    EventType = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    EventType = table.Column<string>(
+                        type: "nvarchar(200)",
+                        maxLength: 200,
+                        nullable: false
+                    ),
                     PayloadJson = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    RequestUrl = table.Column<string>(type: "nvarchar(2048)", maxLength: 2048, nullable: false),
+                    RequestUrl = table.Column<string>(
+                        type: "nvarchar(2048)",
+                        maxLength: 2048,
+                        nullable: false
+                    ),
                     RequestHeaders = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     HttpStatusCode = table.Column<int>(type: "int", nullable: false),
-                    ResponseBody = table.Column<string>(type: "nvarchar(2048)", maxLength: 2048, nullable: true),
-                    ErrorMessage = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),
+                    ResponseBody = table.Column<string>(
+                        type: "nvarchar(2048)",
+                        maxLength: 2048,
+                        nullable: true
+                    ),
+                    ErrorMessage = table.Column<string>(
+                        type: "nvarchar(2000)",
+                        maxLength: 2000,
+                        nullable: true
+                    ),
                     Status = table.Column<int>(type: "int", nullable: false),
                     NextRetryAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     MaxAttempts = table.Column<int>(type: "int", nullable: false),
                     AttemptNumber = table.Column<int>(type: "int", nullable: false),
                     LatencyMs = table.Column<double>(type: "float", nullable: false),
                     IsSuccess = table.Column<bool>(type: "bit", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                 },
                 constraints: table =>
                 {
@@ -271,164 +409,167 @@ namespace Integrations.Infrastructure.Migrations.SqlServer
                         principalSchema: "integrations",
                         principalTable: "WebhookSubscriptions",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ApiKeyDailyStats_ApiKeyId_Date",
                 schema: "integrations",
                 table: "ApiKeyDailyStats",
                 columns: new[] { "ApiKeyId", "Date" },
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ApiKeyDailyStats_Date",
                 schema: "integrations",
                 table: "ApiKeyDailyStats",
-                column: "Date");
+                column: "Date"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ApiKeys_KeyHash",
                 schema: "integrations",
                 table: "ApiKeys",
                 column: "KeyHash",
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ApiKeys_TenantId",
                 schema: "integrations",
                 table: "ApiKeys",
-                column: "TenantId");
+                column: "TenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ApiKeys_TenantId_Prefix",
                 schema: "integrations",
                 table: "ApiKeys",
-                columns: new[] { "TenantId", "Prefix" });
+                columns: new[] { "TenantId", "Prefix" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ApiKeyScopeChangeLogs_ApiKeyId_ChangedAt",
                 schema: "integrations",
                 table: "ApiKeyScopeChangeLogs",
-                columns: new[] { "ApiKeyId", "ChangedAt" });
+                columns: new[] { "ApiKeyId", "ChangedAt" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ApiKeyUsageLogs_ApiKeyId_RequestedAt",
                 schema: "integrations",
                 table: "ApiKeyUsageLogs",
-                columns: new[] { "ApiKeyId", "RequestedAt" });
+                columns: new[] { "ApiKeyId", "RequestedAt" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ApiKeyUsageLogs_RequestedAt",
                 schema: "integrations",
                 table: "ApiKeyUsageLogs",
-                column: "RequestedAt");
+                column: "RequestedAt"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_integrations_InboxMessages_ProcessedOn",
                 schema: "integrations",
                 table: "InboxMessages",
-                column: "ProcessedOn");
+                column: "ProcessedOn"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_integrations_OutboxMessages_ProcessedOn",
                 schema: "integrations",
                 table: "OutboxMessages",
-                column: "ProcessedOn");
+                column: "ProcessedOn"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_CreatedAt",
                 schema: "integrations",
                 table: "WebhookDeliveryLogs",
-                column: "CreatedAt");
+                column: "CreatedAt"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_EventDeliveryId",
                 schema: "integrations",
                 table: "WebhookDeliveryLogs",
-                column: "EventDeliveryId");
+                column: "EventDeliveryId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_EventTenantId",
                 schema: "integrations",
                 table: "WebhookDeliveryLogs",
-                column: "EventTenantId");
+                column: "EventTenantId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_Status_NextRetryAt",
                 schema: "integrations",
                 table: "WebhookDeliveryLogs",
-                columns: new[] { "Status", "NextRetryAt" });
+                columns: new[] { "Status", "NextRetryAt" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_SubscriptionId",
                 schema: "integrations",
                 table: "WebhookDeliveryLogs",
-                column: "SubscriptionId");
+                column: "SubscriptionId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookDeliveryLogs_SubscriptionId_CreatedAt",
                 schema: "integrations",
                 table: "WebhookDeliveryLogs",
-                columns: new[] { "SubscriptionId", "CreatedAt" });
+                columns: new[] { "SubscriptionId", "CreatedAt" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_IsActive",
                 schema: "integrations",
                 table: "WebhookSubscriptions",
-                column: "IsActive");
+                column: "IsActive"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_IsActive_TenantId",
                 schema: "integrations",
                 table: "WebhookSubscriptions",
-                columns: new[] { "IsActive", "TenantId" });
+                columns: new[] { "IsActive", "TenantId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_WebhookSubscriptions_TenantId",
                 schema: "integrations",
                 table: "WebhookSubscriptions",
-                column: "TenantId");
+                column: "TenantId"
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "ApiKeyDailyStats",
-                schema: "integrations");
+            migrationBuilder.DropTable(name: "ApiKeyDailyStats", schema: "integrations");
 
-            migrationBuilder.DropTable(
-                name: "ApiKeyScopeChangeLogs",
-                schema: "integrations");
+            migrationBuilder.DropTable(name: "ApiKeyScopeChangeLogs", schema: "integrations");
 
-            migrationBuilder.DropTable(
-                name: "ApiKeyUsageLogs",
-                schema: "integrations");
+            migrationBuilder.DropTable(name: "ApiKeyUsageLogs", schema: "integrations");
 
-            migrationBuilder.DropTable(
-                name: "InboxMessages",
-                schema: "integrations");
+            migrationBuilder.DropTable(name: "InboxMessages", schema: "integrations");
 
-            migrationBuilder.DropTable(
-                name: "Integrations",
-                schema: "integrations");
+            migrationBuilder.DropTable(name: "Integrations", schema: "integrations");
 
-            migrationBuilder.DropTable(
-                name: "OutboxMessages",
-                schema: "integrations");
+            migrationBuilder.DropTable(name: "OutboxMessages", schema: "integrations");
 
-            migrationBuilder.DropTable(
-                name: "WebhookDeliveryLogs",
-                schema: "integrations");
+            migrationBuilder.DropTable(name: "WebhookDeliveryLogs", schema: "integrations");
 
-            migrationBuilder.DropTable(
-                name: "ApiKeys",
-                schema: "integrations");
+            migrationBuilder.DropTable(name: "ApiKeys", schema: "integrations");
 
-            migrationBuilder.DropTable(
-                name: "WebhookSubscriptions",
-                schema: "integrations");
+            migrationBuilder.DropTable(name: "WebhookSubscriptions", schema: "integrations");
         }
     }
 }

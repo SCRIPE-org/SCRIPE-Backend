@@ -26,7 +26,9 @@ public class PlatformOptionSetReconcilerTests
         string? labelAr = null,
         int sortOrder = 0,
         FieldOptionStatus status = FieldOptionStatus.Active,
-        bool deleted = false) => new()
+        bool deleted = false
+    ) =>
+        new()
         {
             Id = Guid.NewGuid(),
             TenantId = null,
@@ -41,8 +43,11 @@ public class PlatformOptionSetReconcilerTests
         };
 
     private static PlatformOptionSetItemSpec Desired(
-        string key, string labelEn = "Label", string? labelAr = null, int sortOrder = 0) =>
-        new(key, labelEn, labelAr, sortOrder);
+        string key,
+        string labelEn = "Label",
+        string? labelAr = null,
+        int sortOrder = 0
+    ) => new(key, labelEn, labelAr, sortOrder);
 
     // ── First run ───────────────────────────────────────────────────────────────────────────────
 
@@ -50,8 +55,10 @@ public class PlatformOptionSetReconcilerTests
     public void AnEmptyVersionTakesTheWholeRevisionAsInserts()
     {
         var plan = PlatformOptionSetReconciler.Plan(
-            [], [Desired("EG", "Egypt", "مصر"), Desired("AE", "United Arab Emirates", "الإمارات", 1)],
-            VersionId);
+            [],
+            [Desired("EG", "Egypt", "مصر"), Desired("AE", "United Arab Emirates", "الإمارات", 1)],
+            VersionId
+        );
 
         plan.ToInsert.Should().HaveCount(2);
         plan.ToUpdate.Should().BeEmpty();
@@ -79,7 +86,10 @@ public class PlatformOptionSetReconcilerTests
         var stored = Stored("EG", "Egypt", "مصر");
 
         var plan = PlatformOptionSetReconciler.Plan(
-            [stored], [Desired("EG", "Egypt", "مصر")], VersionId);
+            [stored],
+            [Desired("EG", "Egypt", "مصر")],
+            VersionId
+        );
 
         plan.IsNoOp.Should().BeTrue();
         plan.Untouched.Should().ContainSingle().Which.Should().BeSameAs(stored);
@@ -110,7 +120,10 @@ public class PlatformOptionSetReconcilerTests
         var idBefore = stored.Id;
 
         var plan = PlatformOptionSetReconciler.Plan(
-            [stored], [Desired("TR", "Türkiye")], VersionId);
+            [stored],
+            [Desired("TR", "Türkiye")],
+            VersionId
+        );
 
         plan.ToUpdate.Should().ContainSingle().Which.Should().BeSameAs(stored);
         plan.ToInsert.Should().BeEmpty();
@@ -125,7 +138,10 @@ public class PlatformOptionSetReconcilerTests
         var existing = Stored("EG", "Egypt");
 
         var plan = PlatformOptionSetReconciler.Plan(
-            [existing], [Desired("EG", "Egypt"), Desired("SS", "South Sudan", null, 1)], VersionId);
+            [existing],
+            [Desired("EG", "Egypt"), Desired("SS", "South Sudan", null, 1)],
+            VersionId
+        );
 
         plan.ToInsert.Should().ContainSingle().Which.Key.Should().Be("SS");
         plan.Untouched.Should().ContainSingle().Which.Should().BeSameAs(existing);
@@ -145,14 +161,15 @@ public class PlatformOptionSetReconcilerTests
         var plan = PlatformOptionSetReconciler.Plan(
             [withdrawn, Stored("CW", "Curaçao")],
             [Desired("CW", "Curaçao")],
-            VersionId);
+            VersionId
+        );
 
         plan.ToDeactivate.Should().ContainSingle().Which.Should().BeSameAs(withdrawn);
         withdrawn.Status.Should().Be(FieldOptionStatus.Deactivated);
 
         // The three things that make this non-destructive:
-        withdrawn.Id.Should().Be(idBefore);        // FieldOption.OptionSetItemId still resolves
-        withdrawn.IsDeleted.Should().BeFalse();    // the repositories still return it
+        withdrawn.Id.Should().Be(idBefore); // FieldOption.OptionSetItemId still resolves
+        withdrawn.IsDeleted.Should().BeFalse(); // the repositories still return it
         withdrawn.LabelEn.Should().Be("Netherlands Antilles"); // it still renders on old values
     }
 
@@ -177,11 +194,18 @@ public class PlatformOptionSetReconcilerTests
         // ISO 3166-1 has reinstated codes before. Reactivating the existing row is not merely tidier
         // than inserting a second one -- the (OptionSetVersionId, Key) unique index would refuse the
         // insert, and every value stored against the original row would be stranded.
-        var deactivated = Stored("AN", "Netherlands Antilles", status: FieldOptionStatus.Deactivated);
+        var deactivated = Stored(
+            "AN",
+            "Netherlands Antilles",
+            status: FieldOptionStatus.Deactivated
+        );
         var idBefore = deactivated.Id;
 
         var plan = PlatformOptionSetReconciler.Plan(
-            [deactivated], [Desired("AN", "Netherlands Antilles")], VersionId);
+            [deactivated],
+            [Desired("AN", "Netherlands Antilles")],
+            VersionId
+        );
 
         plan.ToInsert.Should().BeEmpty();
         plan.ToUpdate.Should().ContainSingle().Which.Should().BeSameAs(deactivated);
@@ -197,8 +221,7 @@ public class PlatformOptionSetReconcilerTests
         // would drop the option with nothing able to take its place.
         var deleted = Stored("EG", "Egypt", deleted: true);
 
-        var plan = PlatformOptionSetReconciler.Plan(
-            [deleted], [Desired("EG", "Egypt")], VersionId);
+        var plan = PlatformOptionSetReconciler.Plan([deleted], [Desired("EG", "Egypt")], VersionId);
 
         plan.ToInsert.Should().BeEmpty();
         plan.ToUpdate.Should().ContainSingle().Which.Should().BeSameAs(deleted);
@@ -227,7 +250,10 @@ public class PlatformOptionSetReconcilerTests
         var stored = Stored("EG", "Egypt", labelAr: null);
 
         var plan = PlatformOptionSetReconciler.Plan(
-            [stored], [Desired("EG", "Egypt", "مصر")], VersionId);
+            [stored],
+            [Desired("EG", "Egypt", "مصر")],
+            VersionId
+        );
 
         plan.ToUpdate.Should().ContainSingle();
         stored.LabelAr.Should().Be("مصر");
@@ -241,8 +267,7 @@ public class PlatformOptionSetReconcilerTests
         // at SaveChanges rather than a comparison difference.
         var stored = Stored("eg", "Egypt");
 
-        var plan = PlatformOptionSetReconciler.Plan(
-            [stored], [Desired("EG", "Egypt")], VersionId);
+        var plan = PlatformOptionSetReconciler.Plan([stored], [Desired("EG", "Egypt")], VersionId);
 
         plan.ToInsert.Should().BeEmpty();
         plan.IsNoOp.Should().BeTrue();

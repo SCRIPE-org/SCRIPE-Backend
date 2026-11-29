@@ -1,6 +1,6 @@
-﻿using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
 
 namespace Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
 
@@ -8,5 +8,4 @@ namespace Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
 /// <summary>
 /// Represents the GetConnectDashboardLinkQuery type.
 /// </summary>
-public sealed record GetConnectDashboardLinkQuery(string TenantId)
-    : IQuery<Result<string>>;
+public sealed record GetConnectDashboardLinkQuery(string TenantId) : IQuery<Result<string>>;

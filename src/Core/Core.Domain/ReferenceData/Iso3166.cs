@@ -32,7 +32,8 @@ public sealed record Iso3166Country(
     string Alpha3,
     string Numeric,
     string NameEn,
-    string? NameAr);
+    string? NameAr
+);
 
 /// <summary>
 /// The vendored ISO 3166-1 catalog. Rows live in the generated <c>Iso3166CountryData.cs</c>; the
@@ -57,16 +58,19 @@ public sealed record Iso3166Country(
 /// </summary>
 public static partial class Iso3166
 {
-    private static readonly Lazy<IReadOnlyList<Iso3166Country>> AllLazy =
-        new(() => new ReadOnlyCollection<Iso3166Country>(Rows));
+    private static readonly Lazy<IReadOnlyList<Iso3166Country>> AllLazy = new(() =>
+        new ReadOnlyCollection<Iso3166Country>(Rows)
+    );
 
     // Frozen rather than Dictionary: built once at first use and then only read, which is exactly
     // the access pattern FrozenDictionary is optimized for.
-    private static readonly Lazy<FrozenDictionary<string, Iso3166Country>> ByAlpha2Index =
-        new(() => Rows.ToFrozenDictionary(c => c.Alpha2, StringComparer.OrdinalIgnoreCase));
+    private static readonly Lazy<FrozenDictionary<string, Iso3166Country>> ByAlpha2Index = new(() =>
+        Rows.ToFrozenDictionary(c => c.Alpha2, StringComparer.OrdinalIgnoreCase)
+    );
 
-    private static readonly Lazy<FrozenDictionary<string, Iso3166Country>> ByAlpha3Index =
-        new(() => Rows.ToFrozenDictionary(c => c.Alpha3, StringComparer.OrdinalIgnoreCase));
+    private static readonly Lazy<FrozenDictionary<string, Iso3166Country>> ByAlpha3Index = new(() =>
+        Rows.ToFrozenDictionary(c => c.Alpha3, StringComparer.OrdinalIgnoreCase)
+    );
 
     /// <summary>
     /// Every officially-assigned code, ordered by alpha-2. See the generated file's header for how

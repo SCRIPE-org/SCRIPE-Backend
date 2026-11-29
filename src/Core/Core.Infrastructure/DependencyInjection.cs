@@ -1,33 +1,38 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Authorization;
+using Core.Application.DataExchange;
 using Core.Application.Events;
+using Core.Application.Services;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Architecture;
+using Core.Infrastructure.Authentication;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
+using Core.Infrastructure.DataExchange;
 using Core.Infrastructure.Events;
 using Core.Infrastructure.Localization;
 using Core.Infrastructure.Locking;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
 using Core.Infrastructure.Sagas;
+using Core.Infrastructure.Security;
 using Core.Infrastructure.Services;
 using Core.Infrastructure.Services.Export;
-using Core.Infrastructure.Security;
 using Core.Infrastructure.Settings;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
+using MassTransit;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
-using MassTransit;
 using Oracle.EntityFrameworkCore.Infrastructure;
 
 namespace Core.Infrastructure;
@@ -60,6 +65,15 @@ public static class DependencyInjection
             configuration.GetSection(IdEncryptionOptions.SectionName)
         );
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
+
+        // Register Module Receipt Context Registry and Resolver for durable idempotency
+        services.AddSingleton<ModuleReceiptContextRegistry>();
+        services.AddScoped<
+            Core.Application.Idempotency.IModuleDbContextResolver,
+            ModuleDbContextResolver
+        >();
+        services.AddHostedService<IdempotencyStartupValidator>();
+        services.AddModuleReceiptContext<CoreDbContext>("Core");
 
         // Register mediator notification publishing policy.
         services.Configure<AstraFlow.Mediator.NotificationPublishOptions>(
@@ -105,7 +119,9 @@ public static class DependencyInjection
         var activeServices = new List<string>();
         if (!isMonolith)
         {
-            var servicesSection = configuration.GetSection($"Architecture:ServerRoles:{moduleName}:Services");
+            var servicesSection = configuration.GetSection(
+                $"Architecture:ServerRoles:{moduleName}:Services"
+            );
             if (servicesSection.Exists())
             {
                 activeServices.AddRange(servicesSection.GetChildren().Select(s => s.Value!));
@@ -113,8 +129,10 @@ public static class DependencyInjection
             else
             {
                 activeServices.Add(moduleName!);
-                if (string.Equals(moduleName, "Identity", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(moduleName, "Auth", StringComparison.OrdinalIgnoreCase))
+                if (
+                    string.Equals(moduleName, "Identity", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(moduleName, "Auth", StringComparison.OrdinalIgnoreCase)
+                )
                 {
                     activeServices.Add("Identity");
                     activeServices.Add("Entitlements");
@@ -129,26 +147,28 @@ public static class DependencyInjection
         }
         else
         {
-            var identityUrl = configuration["ServiceDiscovery:Services:Identity"] ?? "http://localhost:5001";
-            var internalKey = configuration[InternalServiceOnlyFilter.InternalApiKeyConfigPath]
-                ?? "SCRIPE_DEV_INTERNAL_KEY_not_for_production";
+            var identityUrl =
+                configuration["ServiceDiscovery:Services:Identity"] ?? "http://localhost:5001";
+            var internalKey = InternalApiKeyProvider.Resolve(configuration);
 
             // Register the request signer as a transient so each HttpClient factory call gets its own instance
             services.AddTransient(_ => new Security.InternalServiceRequestSigner(internalKey));
 
-            services.AddHttpClient<IAdminPermissionCache, HttpAdminPermissionCache>(client =>
-            {
-                client.BaseAddress = new Uri(identityUrl);
-            })
-            .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
-            .AddStandardResilienceHandler();
+            services
+                .AddHttpClient<IAdminPermissionCache, HttpAdminPermissionCache>(client =>
+                {
+                    client.BaseAddress = new Uri(identityUrl);
+                })
+                .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
+                .AddStandardResilienceHandler();
 
-            services.AddHttpClient<IPermissionReader, HttpPermissionReader>(client =>
-            {
-                client.BaseAddress = new Uri(identityUrl);
-            })
-            .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
-            .AddStandardResilienceHandler();
+            services
+                .AddHttpClient<IPermissionReader, HttpPermissionReader>(client =>
+                {
+                    client.BaseAddress = new Uri(identityUrl);
+                })
+                .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
+                .AddStandardResilienceHandler();
         }
 
         // Register default (no-op) EmailSender.
@@ -178,19 +198,20 @@ public static class DependencyInjection
         }
         else
         {
-            var entitlementsUrl = configuration["ServiceDiscovery:Services:Entitlements"] ?? "http://localhost:5004";
-            var internalKey = configuration[InternalServiceOnlyFilter.InternalApiKeyConfigPath]
-                ?? "SCRIPE_DEV_INTERNAL_KEY_not_for_production";
+            var entitlementsUrl =
+                configuration["ServiceDiscovery:Services:Entitlements"] ?? "http://localhost:5004";
+            var internalKey = InternalApiKeyProvider.Resolve(configuration);
 
             // Signer may already be registered from the Identity block above; AddTransient is idempotent
             services.AddTransient(_ => new Security.InternalServiceRequestSigner(internalKey));
 
-            services.AddHttpClient<IFeatureChecker, HttpFeatureChecker>(client =>
-            {
-                client.BaseAddress = new Uri(entitlementsUrl);
-            })
-            .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
-            .AddStandardResilienceHandler();
+            services
+                .AddHttpClient<IFeatureChecker, HttpFeatureChecker>(client =>
+                {
+                    client.BaseAddress = new Uri(entitlementsUrl);
+                })
+                .AddHttpMessageHandler<Security.InternalServiceRequestSigner>()
+                .AddStandardResilienceHandler();
         }
 
         // Register default (no-op) Quota Counter Service for resource counting.
@@ -232,9 +253,15 @@ public static class DependencyInjection
 
         // Register File Services
         services.AddScoped<IFileService, FileService>();
-        services.AddScoped<IUploadService, UploadService>();
+        services.AddSingleton<IUploadService, UploadService>();
         services.AddScoped<IDownloadService, DownloadService>();
         services.AddScoped<IImageService, ImageService>();
+        services.AddSingleton<OwaspSpreadsheetSecurityValidator>();
+        services.AddSingleton<ISpreadsheetStreamEngine, SpreadsheetStreamEngine>();
+        services.AddScoped<
+            ICustomFieldBatchDataExchangeBridge,
+            NoOpCustomFieldBatchDataExchangeBridge
+        >();
 
         // Register SCRIPE Localization Engine (JSON-based, replaces .resx)
         services.AddScripeLocalization(options =>
@@ -247,26 +274,35 @@ public static class DependencyInjection
 
         // Register Tenancy Settings (platform domain config)
         services.Configure<Application.Settings.TenancySettings>(
-            configuration.GetSection(Application.Settings.TenancySettings.SectionName));
+            configuration.GetSection(Application.Settings.TenancySettings.SectionName)
+        );
 
         // Register Branding Settings (platform identity — name, cookies, telemetry prefixes)
         services.Configure<Application.Settings.BrandingSettings>(
-            configuration.GetSection(Application.Settings.BrandingSettings.SectionName));
+            configuration.GetSection(Application.Settings.BrandingSettings.SectionName)
+        );
 
         // Register Signup Settings (self-service signup saga: TTLs, sweep cadence, frontend origin)
         services.Configure<Application.Settings.SignupSettings>(
-            configuration.GetSection(Application.Settings.SignupSettings.SectionName));
+            configuration.GetSection(Application.Settings.SignupSettings.SectionName)
+        );
 
         // Register Cache Service (Memory by default, Redis optional)
         services.Configure<CacheSettings>(configuration.GetSection(CacheSettings.SectionName));
         var cacheMode = configuration[$"{CacheSettings.SectionName}:Mode"] ?? "Memory";
-        var isProduction = environment?.IsProduction() == true ||
-            string.Equals(configuration["ASPNETCORE_ENVIRONMENT"] ?? configuration["DOTNET_ENVIRONMENT"], "Production", StringComparison.OrdinalIgnoreCase);
+        var isProduction =
+            environment?.IsProduction() == true
+            || string.Equals(
+                configuration["ASPNETCORE_ENVIRONMENT"] ?? configuration["DOTNET_ENVIRONMENT"],
+                "Production",
+                StringComparison.OrdinalIgnoreCase
+            );
 
         if (isProduction && !cacheMode.Equals("Redis", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                "Production requires Cache:Mode=Redis for distributed replay cache protection.");
+                "Production requires Cache:Mode=Redis for distributed replay cache protection."
+            );
         }
 
         if (cacheMode.Equals("Redis", StringComparison.OrdinalIgnoreCase))
@@ -276,11 +312,15 @@ public static class DependencyInjection
             ];
             if (!string.IsNullOrEmpty(redisConnection))
             {
+                var instanceName =
+                    configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+
+                services.PostConfigure<CacheSettings>(opts => opts.InstanceName = instanceName);
+
                 services.AddStackExchangeRedisCache(options =>
                 {
                     options.Configuration = redisConnection;
-                    options.InstanceName =
-                        configuration[$"{CacheSettings.SectionName}:InstanceName"] ?? "app:";
+                    options.InstanceName = instanceName;
                 });
 
                 // Register ConnectionMultiplexer for advanced Redis operations (e.g. pattern deletion)
@@ -293,27 +333,35 @@ public static class DependencyInjection
             else
             {
                 throw new InvalidOperationException(
-                    "Cache:Mode is Redis, but Cache:RedisConnectionString is not configured. " +
-                    "Refusing to silently downgrade distributed cache operations to process-local memory.");
+                    "Cache:Mode is Redis, but Cache:RedisConnectionString is not configured. "
+                        + "Refusing to silently downgrade distributed cache operations to process-local memory."
+                );
             }
         }
         else
         {
             // Default: In-memory cache (no Redis required)
             services.AddMemoryCache();
+            services.AddDistributedMemoryCache();
             services.AddSingleton<ICacheService, MemoryCacheService>();
         }
+
+        services.AddSingleton<INavigationCacheStampService, NavigationCacheStampService>();
 
         // Register Background Job Service and Email Queue
         var backgroundJobsEnabled = configuration.GetValue("BackgroundJobs:Enabled", true);
         var backgroundJobsProvider = configuration["BackgroundJobs:Provider"];
         var legacyUseHangfire = configuration.GetValue<bool>("BackgroundJobs:UseHangfire", false);
-        var resolvedBackgroundJobsProvider = !string.IsNullOrWhiteSpace(backgroundJobsProvider)
-            ? backgroundJobsProvider
-            : legacyUseHangfire ? "Hangfire" : "Native";
+        var resolvedBackgroundJobsProvider =
+            !string.IsNullOrWhiteSpace(backgroundJobsProvider) ? backgroundJobsProvider
+            : legacyUseHangfire ? "Hangfire"
+            : "Native";
         var useHangfire =
             backgroundJobsEnabled
-            && resolvedBackgroundJobsProvider.Equals("Hangfire", StringComparison.OrdinalIgnoreCase);
+            && resolvedBackgroundJobsProvider.Equals(
+                "Hangfire",
+                StringComparison.OrdinalIgnoreCase
+            );
         if (useHangfire)
         {
             // Hangfire-backed queue (database persisted, survives restarts)
@@ -332,8 +380,6 @@ public static class DependencyInjection
             // Deferred email processing is owned by the module that registers
             // EmailProcessingJob and its persistence dependencies.
         }
-
-
 
         // ═══════════════════════════════════════════════════════════════
         // Phase 3: Distributed Systems Infrastructure
@@ -356,15 +402,24 @@ public static class DependencyInjection
             services.AddMassTransit(x =>
             {
                 var moduleName = Environment.GetEnvironmentVariable("MODULE_NAME");
-                var prefix = string.IsNullOrEmpty(moduleName) ? "monolith" : moduleName.ToLowerInvariant();
+                var prefix = string.IsNullOrEmpty(moduleName)
+                    ? "monolith"
+                    : moduleName.ToLowerInvariant();
 
                 // Scan and load all local module assemblies to discover integration event types
-                var assemblies = new List<System.Reflection.Assembly> { typeof(IIntegrationEvent).Assembly };
+                var assemblies = new List<System.Reflection.Assembly>
+                {
+                    typeof(IIntegrationEvent).Assembly,
+                };
                 var path = AppDomain.CurrentDomain.BaseDirectory;
                 foreach (var file in Directory.GetFiles(path, "*.dll"))
                 {
                     var fileName = Path.GetFileName(file);
-                    if (fileName.Contains("Application") || fileName.Contains("Infrastructure") || fileName.Contains("Core"))
+                    if (
+                        fileName.Contains("Application")
+                        || fileName.Contains("Infrastructure")
+                        || fileName.Contains("Core")
+                    )
                     {
                         try
                         {
@@ -383,40 +438,104 @@ public static class DependencyInjection
 
                 var integrationEventTypes = assemblies
                     .SelectMany(a => a.GetTypes())
-                    .Where(t => typeof(IIntegrationEvent).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract && t != typeof(IntegrationEvent))
+                    .Where(t =>
+                        typeof(IIntegrationEvent).IsAssignableFrom(t)
+                        && !t.IsInterface
+                        && !t.IsAbstract
+                        && t != typeof(IntegrationEvent)
+                    )
                     .ToList();
 
                 // Dynamically register generic consumers for each discovered integration event
                 foreach (var eventType in integrationEventTypes)
                 {
-                    var consumerType = typeof(IntegrationEventConsumer<>).MakeGenericType(eventType);
+                    var consumerType = typeof(IntegrationEventConsumer<>).MakeGenericType(
+                        eventType
+                    );
                     x.AddConsumer(consumerType);
                 }
 
-                x.UsingRabbitMq((context, cfg) =>
-                {
-                    var options = configuration.GetSection(EventBusOptions.SectionName).Get<EventBusOptions>() ?? new EventBusOptions();
-                    cfg.Host(options.RabbitMqHost ?? "localhost", "/", h =>
+                x.UsingRabbitMq(
+                    (context, cfg) =>
                     {
-                        h.Username(options.RabbitMqUsername ?? "guest");
-                        h.Password(options.RabbitMqPassword ?? "guest");
-                    });
+                        var options =
+                            configuration
+                                .GetSection(EventBusOptions.SectionName)
+                                .Get<EventBusOptions>()
+                            ?? new EventBusOptions();
+                        if (!string.IsNullOrWhiteSpace(options.RabbitMqConnectionString))
+                        {
+                            cfg.Host(new Uri(options.RabbitMqConnectionString));
+                        }
+                        else
+                        {
+                            if (
+                                string.IsNullOrWhiteSpace(options.RabbitMqUsername)
+                                || string.IsNullOrWhiteSpace(options.RabbitMqPassword)
+                            )
+                            {
+                                throw new InvalidOperationException(
+                                    "EventBus:Provider is 'RabbitMQ' without EventBus:RabbitMqConnectionString, "
+                                        + "so EventBus:RabbitMqUsername and EventBus:RabbitMqPassword must be explicitly configured."
+                                );
+                            }
 
-                    // Use the prefix to ensure each service gets its own queues (prevent queue competing/stealing)
-                    cfg.ConfigureEndpoints(context, new KebabCaseEndpointNameFormatter(prefix, false));
-                });
+                            if (
+                                !isProduction
+                                || (
+                                    !string.Equals(
+                                        options.RabbitMqUsername,
+                                        "guest",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                    && !string.Equals(
+                                        options.RabbitMqPassword,
+                                        "guest",
+                                        StringComparison.OrdinalIgnoreCase
+                                    )
+                                )
+                            )
+                            {
+                                cfg.Host(
+                                    options.RabbitMqHost ?? "localhost",
+                                    "/",
+                                    h =>
+                                    {
+                                        h.Username(options.RabbitMqUsername);
+                                        h.Password(options.RabbitMqPassword);
+                                    }
+                                );
+                            }
+                            else
+                            {
+                                throw new InvalidOperationException(
+                                    "Default 'guest' RabbitMQ credentials are forbidden in Production. "
+                                        + "Configure dedicated credentials via EventBus__RabbitMqUsername / EventBus__RabbitMqPassword."
+                                );
+                            }
+                        }
+
+                        // Use the prefix to ensure each service gets its own queues (prevent queue competing/stealing)
+                        cfg.ConfigureEndpoints(
+                            context,
+                            new KebabCaseEndpointNameFormatter(prefix, false)
+                        );
+                    }
+                );
             });
 
             // Integrate MassTransit health check with ASP.NET Core readiness/deep health checks
-            services.Configure<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckServiceOptions>(options =>
-            {
-                var check = options.Registrations.FirstOrDefault(r => r.Name == "masstransit");
-                if (check != null)
+            services.Configure<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckServiceOptions>(
+                options =>
                 {
-                    check.Tags.Add("ready");
-                    check.Tags.Add("deep");
+                    var check = options.Registrations.FirstOrDefault(r => r.Name == "masstransit");
+                    if (check != null)
+                    {
+                        check.Tags.Add("ready");
+                        check.Tags.Add("deep");
+                    }
                 }
-            });
+            );
         }
         else
         {
@@ -426,11 +545,17 @@ public static class DependencyInjection
         // ── Outbox Pattern ──
         services.AddSingleton<OutboxContextRegistry>();
         services.AddSingleton<OutboxTableInitializer>();
-        services.AddHostedService<OutboxTableInitializer>(sp => sp.GetRequiredService<OutboxTableInitializer>());
+        services.AddHostedService<OutboxTableInitializer>(sp =>
+            sp.GetRequiredService<OutboxTableInitializer>()
+        );
         services.AddScoped<OutboxProcessorJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxProcessorJob>());
         services.AddScoped<OutboxCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<OutboxCleanupJob>());
+        services.AddScoped<IdempotencyReceiptPurgeJob>();
+        services.AddScoped<IAutoRegisteredJob>(sp =>
+            sp.GetRequiredService<IdempotencyReceiptPurgeJob>()
+        );
 
         // ── Distributed Locking (config-driven: InMemory | Redis) ──
         var lockProvider =
@@ -478,21 +603,54 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddJwtAuthentication(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         var jwtSecret = configuration["Jwt:Secret"];
         if (string.IsNullOrWhiteSpace(jwtSecret))
         {
-            throw new InvalidOperationException("Jwt:Secret configuration is required for JWT authentication.");
+            throw new InvalidOperationException(
+                "Jwt:Secret configuration is required for JWT authentication."
+            );
         }
         var key = new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(jwtSecret));
+
+        const string combinedScheme = "BearerOrPat";
 
         services
             .AddAuthentication(options =>
             {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultAuthenticateScheme = combinedScheme;
+                options.DefaultChallengeScheme = combinedScheme;
+                options.DefaultForbidScheme = combinedScheme;
             })
+            .AddPolicyScheme(
+                combinedScheme,
+                "JWT Bearer or Personal Access Token",
+                options =>
+                {
+                    options.ForwardDefaultSelector = context =>
+                    {
+                        var auth = context.Request.Headers.Authorization.FirstOrDefault();
+                        if (
+                            !string.IsNullOrEmpty(auth)
+                            && auth.StartsWith(
+                                "Bearer " + PersonalAccessTokenDefaults.TokenPrefix,
+                                StringComparison.Ordinal
+                            )
+                        )
+                        {
+                            return PersonalAccessTokenDefaults.AuthenticationScheme;
+                        }
+
+                        return JwtBearerDefaults.AuthenticationScheme;
+                    };
+                }
+            )
+            .AddScheme<AuthenticationSchemeOptions, PersonalAccessTokenAuthenticationHandler>(
+                PersonalAccessTokenDefaults.AuthenticationScheme,
+                _ => { }
+            )
             .AddJwtBearer(options =>
             {
                 options.TokenValidationParameters = new TokenValidationParameters
@@ -501,8 +659,14 @@ public static class DependencyInjection
                     ValidateAudience = true,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    ValidIssuer = configuration["Jwt:Issuer"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
-                    ValidAudience = configuration["Jwt:Audience"] ?? configuration["Branding:PlatformName"] ?? "SCRIPE",
+                    ValidIssuer =
+                        configuration["Jwt:Issuer"]
+                        ?? configuration["Branding:PlatformName"]
+                        ?? "SCRIPE",
+                    ValidAudience =
+                        configuration["Jwt:Audience"]
+                        ?? configuration["Branding:PlatformName"]
+                        ?? "SCRIPE",
                     IssuerSigningKey = key,
                     ClockSkew = TimeSpan.Zero,
                 };
@@ -527,26 +691,97 @@ public static class DependencyInjection
                     // DI) because this options block is built once at startup, before any
                     // request/DI scope exists; Core.Infrastructure only knows the interface,
                     // the concrete cache lives in Identity.Infrastructure's own registration.
-                    OnTokenValidated = context =>
+                    OnTokenValidated = async context =>
                     {
-                        var accountIdClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                        var iatClaim = context.Principal?.FindFirst(JwtRegisteredClaimNames.Iat)?.Value;
-
-                        if (Guid.TryParse(accountIdClaim, out var accountId)
-                            && long.TryParse(iatClaim, out var iatUnixSeconds))
+                        if (
+                            !PluginTokenValidationGuard.IsRequestAllowed(
+                                context.Principal,
+                                context.HttpContext.Request.Path,
+                                out var pluginRejectionReason
+                            )
+                        )
                         {
-                            var issuedAtUtc = DateTimeOffset.FromUnixTimeSeconds(iatUnixSeconds).UtcDateTime;
-                            var revocationCache = context.HttpContext.RequestServices
-                                .GetRequiredService<IAccountRevocationCache>();
-
-                            if (revocationCache.IsTokenRevoked(accountId, issuedAtUtc))
-                            {
-                                context.Fail("Token has been revoked.");
-                            }
+                            context.Fail(pluginRejectionReason);
+                            return;
                         }
 
-                        return Task.CompletedTask;
-                    }
+                        var accountIdClaim = context
+                            .Principal?.FindFirst(ClaimTypes.NameIdentifier)
+                            ?.Value;
+                        var iatClaim = context
+                            .Principal?.FindFirst(JwtRegisteredClaimNames.Iat)
+                            ?.Value;
+                        var preciseIatClaim = context.Principal?.FindFirst("scripe_iat_ms")?.Value;
+                        var hasPreciseIat = long.TryParse(
+                            preciseIatClaim,
+                            out var iatUnixMilliseconds
+                        );
+                        var hasLegacyIat = long.TryParse(iatClaim, out var iatUnixSeconds);
+
+                        if (
+                            Guid.TryParse(accountIdClaim, out var accountId)
+                            && (hasPreciseIat || hasLegacyIat)
+                        )
+                        {
+                            var issuedAtUtc = hasPreciseIat
+                                ? DateTimeOffset
+                                    .FromUnixTimeMilliseconds(iatUnixMilliseconds)
+                                    .UtcDateTime
+                                : DateTimeOffset.FromUnixTimeSeconds(iatUnixSeconds).UtcDateTime;
+                            var revocationCache =
+                                context.HttpContext.RequestServices.GetRequiredService<IAccountRevocationCache>();
+
+                            try
+                            {
+                                if (
+                                    await revocationCache.IsTokenRevokedAsync(
+                                        accountId,
+                                        issuedAtUtc,
+                                        context.HttpContext.RequestAborted
+                                    )
+                                )
+                                {
+                                    context.Fail("Token has been revoked.");
+                                    return;
+                                }
+
+                                var jtiClaim =
+                                    context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
+                                    ?? context.Principal?.FindFirst("jti")?.Value;
+                                if (
+                                    !string.IsNullOrWhiteSpace(jtiClaim)
+                                    && await revocationCache.IsJtiRevokedAsync(
+                                        jtiClaim,
+                                        context.HttpContext.RequestAborted
+                                    )
+                                )
+                                {
+                                    context.Fail("Token has been revoked.");
+                                    return;
+                                }
+
+                                var impClaim = context.Principal?.FindFirst("imp")?.Value;
+                                if (
+                                    Guid.TryParse(impClaim, out var impersonatorId)
+                                    && impersonatorId != Guid.Empty
+                                    && await revocationCache.IsTokenRevokedAsync(
+                                        impersonatorId,
+                                        issuedAtUtc,
+                                        context.HttpContext.RequestAborted
+                                    )
+                                )
+                                {
+                                    context.Fail("Impersonator session has been revoked.");
+                                }
+                            }
+                            catch
+                            {
+                                // Revocation state is part of the authentication decision. A cache
+                                // outage must not turn into an implicit allow.
+                                context.Fail("Token revocation status could not be verified.");
+                            }
+                        }
+                    },
                 };
             });
 

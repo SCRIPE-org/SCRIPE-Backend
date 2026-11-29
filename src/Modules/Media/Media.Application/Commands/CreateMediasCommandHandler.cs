@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Media.Application.Abstractions;
 using Media.Domain.Interfaces;
@@ -13,7 +13,8 @@ using Entity = Media.Domain.Entities.Medias;
 /// <summary>
 /// Handler for CreateMediasCommand
 /// </summary>
-public sealed class CreateMediasCommandHandler : IRequestHandler<CreateMediasCommand, Result<string>>
+public sealed class CreateMediasCommandHandler
+    : IRequestHandler<CreateMediasCommand, Result<string>>
 {
     private readonly IMediasRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -26,7 +27,8 @@ public sealed class CreateMediasCommandHandler : IRequestHandler<CreateMediasCom
         IIdEncryptionService idEncryption,
         IMediaUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;

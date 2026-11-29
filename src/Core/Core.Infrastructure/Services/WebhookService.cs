@@ -44,10 +44,10 @@ public sealed class WebhookService : IWebhookService
     /// </summary>
     internal static readonly TimeSpan[] RetryDelays =
     [
-        TimeSpan.FromSeconds(10),   // After attempt 1 fails
-        TimeSpan.FromSeconds(60),   // After attempt 2 fails
-        TimeSpan.FromMinutes(5),    // After attempt 3 fails
-        TimeSpan.FromMinutes(30),   // After attempt 4 fails (final)
+        TimeSpan.FromSeconds(10), // After attempt 1 fails
+        TimeSpan.FromSeconds(60), // After attempt 2 fails
+        TimeSpan.FromMinutes(5), // After attempt 3 fails
+        TimeSpan.FromMinutes(30), // After attempt 4 fails (final)
     ];
 
     public WebhookService(
@@ -92,8 +92,10 @@ public sealed class WebhookService : IWebhookService
                         return tenantId.HasValue && sub.TenantId == tenantId.Value;
 
                     case WebhookScope.TenantWithChildren:
-                        if (!tenantId.HasValue) return false;
-                        if (sub.TenantId == tenantId.Value) return true;
+                        if (!tenantId.HasValue)
+                            return false;
+                        if (sub.TenantId == tenantId.Value)
+                            return true;
                         return true; // Verified in second pass below
 
                     default:
@@ -103,7 +105,12 @@ public sealed class WebhookService : IWebhookService
             .ToList();
 
         // Second pass: verify hierarchy for TenantWithChildren subscriptions
-        if (tenantId.HasValue && subs.Any(s => s.Scope == WebhookScope.TenantWithChildren && s.TenantId != tenantId.Value))
+        if (
+            tenantId.HasValue
+            && subs.Any(s =>
+                s.Scope == WebhookScope.TenantWithChildren && s.TenantId != tenantId.Value
+            )
+        )
         {
             var filteredSubs = new List<WebhookSubscription>();
             foreach (var sub in subs)
@@ -114,7 +121,14 @@ public sealed class WebhookService : IWebhookService
                     continue;
                 }
 
-                if (await IsDescendantTenantAsync(scope.ServiceProvider, sub.TenantId.GetValueOrDefault(), tenantId.Value, ct))
+                if (
+                    await IsDescendantTenantAsync(
+                        scope.ServiceProvider,
+                        sub.TenantId.GetValueOrDefault(),
+                        tenantId.Value,
+                        ct
+                    )
+                )
                     filteredSubs.Add(sub);
             }
             subs = filteredSubs;
@@ -139,11 +153,23 @@ public sealed class WebhookService : IWebhookService
         {
             try
             {
-                await DispatchToSubscriberAsync(repo, uow, sub, eventType, payloadJson, tenantId, ct);
+                await DispatchToSubscriberAsync(
+                    repo,
+                    uow,
+                    sub,
+                    eventType,
+                    payloadJson,
+                    tenantId,
+                    ct
+                );
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("Error dispatching webhook to {SubId}: {Reason}", sub.Id, ex.Message);
+                _logger.LogWarning(
+                    "Error dispatching webhook to {SubId}: {Reason}",
+                    sub.Id,
+                    ex.Message
+                );
             }
         }
     }
@@ -159,16 +185,31 @@ public sealed class WebhookService : IWebhookService
         string eventType,
         string payloadJson,
         Guid? eventTenantId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var eventDeliveryId = Guid.NewGuid();
         var maxAttempts = sub.MaxRetries + 1; // 1 initial + N retries
 
         // Increment TotalDeliveries atomically (counts EVENTS, not attempts)
-        await repo.IncrementStatsAtomicAsync(sub.Id, incrementTotal: true, incrementSuccess: false, incrementFailed: false, ct);
+        await repo.IncrementStatsAtomicAsync(
+            sub.Id,
+            incrementTotal: true,
+            incrementSuccess: false,
+            incrementFailed: false,
+            ct
+        );
 
         // ─── First attempt (synchronous) ────────────────────────────
-        var log = await _engine.DeliverAsync(sub, eventType, payloadJson, eventDeliveryId, 1, eventTenantId, ct);
+        var log = await _engine.DeliverAsync(
+            sub,
+            eventType,
+            payloadJson,
+            eventDeliveryId,
+            1,
+            eventTenantId,
+            ct
+        );
         log.MaxAttempts = maxAttempts;
 
         if (log.IsSuccess)
@@ -177,7 +218,13 @@ public sealed class WebhookService : IWebhookService
             await repo.AddDeliveryLogAsync(log, ct);
 
             // Increment success atomically
-            await repo.IncrementStatsAtomicAsync(sub.Id, incrementTotal: false, incrementSuccess: true, incrementFailed: false, ct);
+            await repo.IncrementStatsAtomicAsync(
+                sub.Id,
+                incrementTotal: false,
+                incrementSuccess: true,
+                incrementFailed: false,
+                ct
+            );
 
             // Update ONLY non-stats fields to avoid overwriting atomic increments.
             // The sub entity in memory has stale stats (pre-increment values),
@@ -190,7 +237,11 @@ public sealed class WebhookService : IWebhookService
 
             _logger.LogInformation(
                 "Webhook delivered: {SubId} → {Url} ({EventType}) in {LatencyMs}ms",
-                sub.Id, sub.Url, eventType, Math.Round(log.LatencyMs));
+                sub.Id,
+                sub.Url,
+                eventType,
+                Math.Round(log.LatencyMs)
+            );
         }
         else
         {
@@ -204,7 +255,13 @@ public sealed class WebhookService : IWebhookService
             {
                 // No retries configured — dead letter immediately
                 log.Status = DeliveryStatus.DeadLettered;
-                await repo.IncrementStatsAtomicAsync(sub.Id, incrementTotal: false, incrementSuccess: false, incrementFailed: true, ct);
+                await repo.IncrementStatsAtomicAsync(
+                    sub.Id,
+                    incrementTotal: false,
+                    incrementSuccess: false,
+                    incrementFailed: true,
+                    ct
+                );
                 sub.ConsecutiveFailures++;
                 CheckAutoDisable(sub);
             }
@@ -212,7 +269,10 @@ public sealed class WebhookService : IWebhookService
             await repo.AddDeliveryLogAsync(log, ct);
 
             sub.LastDeliveryAt = log.CreatedAt;
-            sub.LastDeliveryStatus = log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage ?? "Unknown error";
+            sub.LastDeliveryStatus =
+                log.HttpStatusCode > 0
+                    ? $"HTTP {log.HttpStatusCode}"
+                    : log.ErrorMessage ?? "Unknown error";
 
             // Update ONLY non-stats fields to avoid overwriting atomic increments
             await repo.UpdateSubscriptionStatusAsync(sub, ct);
@@ -220,8 +280,11 @@ public sealed class WebhookService : IWebhookService
 
             _logger.LogWarning(
                 "Webhook delivery failed (attempt 1/{Max}): {SubId} → {Url} = {Status}",
-                maxAttempts, sub.Id, sub.Url,
-                log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage);
+                maxAttempts,
+                sub.Id,
+                sub.Url,
+                log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage
+            );
         }
     }
 
@@ -248,7 +311,15 @@ public sealed class WebhookService : IWebhookService
         );
 
         var eventDeliveryId = Guid.NewGuid();
-        var log = await _engine.DeliverAsync(sub, "webhook.test", testPayload, eventDeliveryId, 1, sub.TenantId, ct);
+        var log = await _engine.DeliverAsync(
+            sub,
+            "webhook.test",
+            testPayload,
+            eventDeliveryId,
+            1,
+            sub.TenantId,
+            ct
+        );
         log.Status = log.IsSuccess ? DeliveryStatus.Delivered : DeliveryStatus.DeadLettered;
         log.MaxAttempts = 1; // Test pings don't retry
 
@@ -263,14 +334,16 @@ public sealed class WebhookService : IWebhookService
                 incrementTotal: true,
                 incrementSuccess: log.IsSuccess,
                 incrementFailed: !log.IsSuccess,
-                ct);
+                ct
+            );
         }
 
         // Update last delivery status only
         sub.LastDeliveryAt = log.CreatedAt;
-        sub.LastDeliveryStatus = log.IsSuccess
-            ? $"{log.HttpStatusCode} OK"
-            : log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}" : log.ErrorMessage ?? "Unknown error";
+        sub.LastDeliveryStatus =
+            log.IsSuccess ? $"{log.HttpStatusCode} OK"
+            : log.HttpStatusCode > 0 ? $"HTTP {log.HttpStatusCode}"
+            : log.ErrorMessage ?? "Unknown error";
         await repo.UpdateSubscriptionStatusAsync(sub, ct);
         await uow.SaveChangesAsync(ct);
 
@@ -305,13 +378,18 @@ public sealed class WebhookService : IWebhookService
             sub.LastDeliveryStatus = "Auto-disabled";
             _logger.LogError(
                 "Webhook {SubId} auto-disabled after {Failures} consecutive failures",
-                sub.Id, sub.ConsecutiveFailures
+                sub.Id,
+                sub.ConsecutiveFailures
             );
         }
     }
 
     private static async Task<bool> IsDescendantTenantAsync(
-        IServiceProvider sp, Guid parentTenantId, Guid eventTenantId, CancellationToken ct)
+        IServiceProvider sp,
+        Guid parentTenantId,
+        Guid eventTenantId,
+        CancellationToken ct
+    )
     {
         try
         {

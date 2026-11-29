@@ -1,12 +1,13 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
 using Identity.Application.Commands.Auth;
-using AstraFlow.Mediator;
+using Identity.Application.Queries.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -16,21 +17,23 @@ namespace API.Controllers;
 /// <summary>
 /// Public account setup endpoints for the token-based admin activation flow.
 /// No authentication required — the setup token serves as proof of identity.
-/// Pure CQRS controller — dispatches all queries and commands via MediatR.
+/// Pure CQRS controller — dispatches all queries and commands via AstraFlow.Mediator.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/account-setup")]
 [BelongsToModule("Auth")]
-[EnableRateLimiting("Login")]  // Strict rate limiting to prevent brute-force
-public class AccountSetupController : ControllerBase
+[EnableRateLimiting("account-setup")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class AccountSetupController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly ILocalizer _l;
 
-    public AccountSetupController(
-        ISender mediator,
-        ILocalizer localizer)
+    /// <summary>
+    /// Initializes a new instance of <see cref="AccountSetupController"/>.
+    /// </summary>
+    public AccountSetupController(ISender mediator, ILocalizer localizer)
     {
         _mediator = mediator;
         _l = localizer;
@@ -43,9 +46,16 @@ public class AccountSetupController : ControllerBase
     [HttpGet("validate")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(SetupTokenInfo), StatusCodes.Status200OK)]
-    public async Task<IActionResult> ValidateToken([FromQuery] string token, CancellationToken ct)
+    public async Task<IActionResult> ValidateToken(
+        [FromQuery] string? token = null,
+        [FromHeader(Name = "X-Setup-Token")] string? headerToken = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new ValidateSetupTokenQuery(token), ct);
+        var effectiveToken = !string.IsNullOrWhiteSpace(headerToken)
+            ? headerToken
+            : (token ?? string.Empty);
+        var result = await _mediator.Send(new ValidateSetupTokenQuery(effectiveToken), ct);
 
         if (!result.IsSuccess)
         {
@@ -62,9 +72,16 @@ public class AccountSetupController : ControllerBase
     [HttpGet("custom-fields")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<SetupCustomFieldDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCustomFields([FromQuery] string token, CancellationToken ct)
+    public async Task<IActionResult> GetCustomFields(
+        [FromQuery] string? token = null,
+        [FromHeader(Name = "X-Setup-Token")] string? headerToken = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetSetupAccountCustomFieldsQuery(token), ct);
+        var effectiveToken = !string.IsNullOrWhiteSpace(headerToken)
+            ? headerToken
+            : (token ?? string.Empty);
+        var result = await _mediator.Send(new GetSetupAccountCustomFieldsQuery(effectiveToken), ct);
 
         if (!result.IsSuccess)
         {
@@ -82,18 +99,29 @@ public class AccountSetupController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType(typeof(ActivateAccountResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> ActivateAccount([FromBody] ActivateAccountRequest request, CancellationToken ct)
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ActivateAccount(
+        [FromBody] ActivateAccountRequest request,
+        [FromHeader(Name = "X-Setup-Token")] string? headerToken = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new ActivateAccountCommand(
-            request.Token,
-            request.Password,
-            request.ConfirmPassword,
-            request.FirstName,
-            request.LastName,
-            request.PhoneNumber,
-            request.ProfileImageUrl,
-            request.CustomFieldValues
-        ), ct);
+        var effectiveToken = !string.IsNullOrWhiteSpace(request.Token)
+            ? request.Token
+            : (headerToken ?? string.Empty);
+        var result = await _mediator.Send(
+            new ActivateAccountCommand(
+                effectiveToken,
+                request.Password,
+                request.ConfirmPassword,
+                request.FirstName,
+                request.LastName,
+                request.PhoneNumber,
+                request.ProfileImageUrl,
+                request.CustomFieldValues
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
         {
@@ -102,10 +130,10 @@ public class AccountSetupController : ControllerBase
 
         if (!result.Value.Success)
         {
-            return BadRequest(new { error = result.Value.ErrorMessage });
+            return this.BadRequestError(result.Value.ErrorMessage ?? "Account setup failed.");
         }
 
-        return Ok(result.Value);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -113,11 +141,18 @@ public class AccountSetupController : ControllerBase
     /// Generates a new token (invalidating the old one).
     /// </summary>
     [HttpPost("resend")]
+    [Authorize]
+    [AdminOnly]
     [PermissionRequired("admins.update")]
+    [EnableRateLimiting("mutation-api")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> ResendSetupEmail([FromBody] ResendSetupEmailRequest request, CancellationToken ct)
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ResendSetupEmail(
+        [FromBody] ResendSetupEmailRequest request,
+        CancellationToken ct
+    )
     {
         var result = await _mediator.Send(new ResendAccountSetupEmailCommand(request.AdminId), ct);
 
@@ -126,27 +161,9 @@ public class AccountSetupController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return Ok(new { success = true, message = _l["auth.setupEmailResent"] });
+        return this.ToIdempotentOkResult(
+            result,
+            new { success = true, message = _l["auth.setupEmailResent"] }
+        );
     }
 }
-
-/// <summary>
-/// Request DTO for account activation.
-/// </summary>
-public sealed record ActivateAccountRequest(
-    string Token,
-    string Password,
-    string ConfirmPassword,
-    string? FirstName = null,
-    string? LastName = null,
-    string? PhoneNumber = null,
-    string? ProfileImageUrl = null,
-    Dictionary<string, object?>? CustomFieldValues = null
-);
-
-/// <summary>
-/// Request DTO for resending setup email.
-/// </summary>
-public sealed record ResendSetupEmailRequest(
-    string AdminId
-);

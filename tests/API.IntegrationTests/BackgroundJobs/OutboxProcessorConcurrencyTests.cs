@@ -17,7 +17,8 @@ public sealed class OutboxProcessorConcurrencyTests
             scopeFactory,
             new OutboxContextRegistry([new OutboxContextRegistration(typeof(string))]),
             new InMemoryDistributedLock(NullLogger<InMemoryDistributedLock>.Instance),
-            NullLogger<OutboxProcessorJob>.Instance);
+            NullLogger<OutboxProcessorJob>.Instance
+        );
 
         var firstRun = Task.Run(() => processor.ExecuteAsync());
         await scopeFactory.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -34,8 +35,10 @@ public sealed class OutboxProcessorConcurrencyTests
     {
         private int _createScopeCount;
 
-        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Entered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int CreateScopeCount => Volatile.Read(ref _createScopeCount);
 
         public IServiceScope CreateScope()

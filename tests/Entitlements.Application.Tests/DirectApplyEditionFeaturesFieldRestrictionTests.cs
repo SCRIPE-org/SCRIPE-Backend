@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -8,7 +9,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -31,16 +31,20 @@ public sealed class DirectApplyEditionFeaturesFieldRestrictionTests
 {
     private readonly IEditionRepository _editionRepo = Substitute.For<IEditionRepository>();
     private readonly IFeatureRepository _featureRepo = Substitute.For<IFeatureRepository>();
-    private readonly ISubscriptionRepository _subscriptionRepo = Substitute.For<ISubscriptionRepository>();
+    private readonly ISubscriptionRepository _subscriptionRepo =
+        Substitute.For<ISubscriptionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly IFeatureCache _featureCache = Substitute.For<IFeatureCache>();
     private readonly IPublisher _publisher = Substitute.For<IPublisher>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ITenantHierarchyService _hierarchyService = Substitute.For<ITenantHierarchyService>();
-    private readonly ILogger<DirectApplyEditionFeaturesCommandHandler> _logger =
-        Substitute.For<ILogger<DirectApplyEditionFeaturesCommandHandler>>();
+    private readonly ITenantHierarchyService _hierarchyService =
+        Substitute.For<ITenantHierarchyService>();
+    private readonly ILogger<DirectApplyEditionFeaturesCommandHandler> _logger = Substitute.For<
+        ILogger<DirectApplyEditionFeaturesCommandHandler>
+    >();
 
     private readonly DirectApplyEditionFeaturesCommandHandler _handler;
 
@@ -58,7 +62,13 @@ public sealed class DirectApplyEditionFeaturesFieldRestrictionTests
 
         _idEncryption.TryDecrypt(EncodedEditionId).Returns(EditionId);
 
-        var feature = new Feature { Id = Guid.NewGuid(), Name = "MaxSeats", Module = "Entitlements", DefaultValue = "1" };
+        var feature = new Feature
+        {
+            Id = Guid.NewGuid(),
+            Name = "MaxSeats",
+            Module = "Entitlements",
+            DefaultValue = "1",
+        };
         _editionFeature = new EditionFeature
         {
             Id = Guid.NewGuid(),
@@ -108,13 +118,16 @@ public sealed class DirectApplyEditionFeaturesFieldRestrictionTests
     {
         var resolver = Substitute.For<IRestrictedFieldsResolver>();
         var set = new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase);
-        resolver.GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>()).Returns(Task.FromResult(set));
+        resolver
+            .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(set));
         return resolver;
     }
 
-    private FieldRestrictionEnforcementBehavior<DirectApplyEditionFeaturesCommand, Result> BuildBehavior(
-        IRestrictedFieldsResolver resolver
-    ) => new(resolver, _localizer);
+    private FieldRestrictionEnforcementBehavior<
+        DirectApplyEditionFeaturesCommand,
+        Result
+    > BuildBehavior(IRestrictedFieldsResolver resolver) => new(resolver, _localizer);
 
     [Fact]
     public void Command_ImplementsBlanketRestrictedWrite_ForEditionsResource()
@@ -129,7 +142,9 @@ public sealed class DirectApplyEditionFeaturesFieldRestrictionTests
     [Fact]
     public async Task Handle_NothingRestrictedOnEditions_BehavesExactlyAsBefore()
     {
-        var resolver = BuildResolver("editions" /* nothing restricted */);
+        var resolver = BuildResolver(
+            "editions" /* nothing restricted */
+        );
         var behavior = BuildBehavior(resolver);
         var command = BuildCommand("25");
 
@@ -176,7 +191,11 @@ public sealed class DirectApplyEditionFeaturesFieldRestrictionTests
         var resolver = Substitute.For<IRestrictedFieldsResolver>();
         resolver
             .GetRestrictedFieldsAsync("features", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(new[] { "MaxSeats" }, StringComparer.OrdinalIgnoreCase)));
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(new[] { "MaxSeats" }, StringComparer.OrdinalIgnoreCase)
+                )
+            );
         resolver
             .GetRestrictedFieldsAsync("editions", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));

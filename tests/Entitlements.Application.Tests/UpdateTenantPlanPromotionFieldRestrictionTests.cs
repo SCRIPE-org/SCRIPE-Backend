@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -7,7 +8,6 @@ using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPlanPromotion;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
@@ -33,13 +33,17 @@ public sealed class UpdateTenantPlanPromotionFieldRestrictionTests
         Substitute.For<ITenantPlanPromotionRepository>();
     private readonly ITenantPlanRepository _plans = Substitute.For<ITenantPlanRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IEntitlementsUnitOfWork _unitOfWork = Substitute.For<IEntitlementsUnitOfWork>();
+    private readonly IEntitlementsUnitOfWork _unitOfWork =
+        Substitute.For<IEntitlementsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateTenantPlanPromotionCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateTenantPlanPromotionCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateTenantPlanPromotionCommand,
+        Result
+    > _behavior;
     private readonly TenantPlanPromotion _promo;
 
     private static readonly Guid PromoId = Guid.NewGuid();
@@ -67,7 +71,12 @@ public sealed class UpdateTenantPlanPromotionFieldRestrictionTests
         };
         _promos.GetByIdAsync(PromoId, Arg.Any<CancellationToken>()).Returns(_promo);
         _promos
-            .CodeExistsAsync(TenantId, Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .CodeExistsAsync(
+                TenantId,
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         _handler = new UpdateTenantPlanPromotionCommandHandler(
@@ -78,10 +87,10 @@ public sealed class UpdateTenantPlanPromotionFieldRestrictionTests
             _localizer
         );
 
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateTenantPlanPromotionCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
-        );
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateTenantPlanPromotionCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private void SetRestrictedFields(string resource, params string[] fields)

@@ -1,14 +1,16 @@
-
+// FILE-EXCEPTION: file length
 using System.Reflection;
+using Academy.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.BackgroundJobs;
+using CRM.Infrastructure.BackgroundJobs;
+using DataTransfer.Infrastructure.BackgroundJobs;
+using Finance.Infrastructure.BackgroundJobs;
 using Hangfire;
 using Hangfire.MemoryStorage;
+using Hangfire.Oracle.Core;
+using Hangfire.PostgreSql;
 using Hangfire.SqlServer;
 using Quartz;
-using Hangfire.PostgreSql;
-using Hangfire.Oracle.Core;
-using Finance.Infrastructure.BackgroundJobs;
-using Academy.Infrastructure.BackgroundJobs;
 
 namespace API.Extensions;
 
@@ -20,7 +22,8 @@ public static class BackgroundJobsConfiguration
 {
     public static IServiceCollection AddBackgroundJobsConfiguration(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         var settings =
             configuration
@@ -30,7 +33,8 @@ public static class BackgroundJobsConfiguration
 
         services.AddSingleton(settings);
         services.Configure<SoftDeleteCleanupOptions>(
-            configuration.GetSection(SoftDeleteCleanupOptions.SectionName));
+            configuration.GetSection(SoftDeleteCleanupOptions.SectionName)
+        );
 
         if (!settings.Enabled)
             return services;
@@ -56,7 +60,8 @@ public static class BackgroundJobsConfiguration
 
     public static IApplicationBuilder UseBackgroundJobsConfiguration(
         this IApplicationBuilder app,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         var settings =
             configuration
@@ -74,9 +79,11 @@ public static class BackgroundJobsConfiguration
                 new DashboardOptions
                 {
                     Authorization = [new HangfireDashboardAuthorizationFilter()],
-                    DashboardTitle = $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} Background Jobs",
+                    DashboardTitle =
+                        $"{configuration["Branding:PlatformName"] ?? "SCRIPE"} Background Jobs",
                     DisplayStorageConnectionString = false,
-                });
+                }
+            );
         }
 
         return app;
@@ -84,7 +91,8 @@ public static class BackgroundJobsConfiguration
 
     public static void RegisterRecurringJobs(
         this IApplicationBuilder app,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         var settings =
             configuration
@@ -110,16 +118,11 @@ public static class BackgroundJobsConfiguration
         services.AddHostedService<NativeRecurringJobService>();
     }
 
-    private static void ConfigureHangfire(
-        IServiceCollection services,
-        IConfiguration configuration)
+    private static void ConfigureHangfire(IServiceCollection services, IConfiguration configuration)
     {
         GlobalJobFilters.Filters.Add(
-            new AutomaticRetryAttribute
-            {
-                Attempts = 3,
-                DelaysInSeconds = [60, 300, 900],
-            });
+            new AutomaticRetryAttribute { Attempts = 3, DelaysInSeconds = [60, 300, 900] }
+        );
 
         var connectionString = configuration.GetValue<string>("Database:ConnectionString");
         var dbProvider = configuration.GetValue<string>("Database:Provider") ?? "SqlServer";
@@ -187,16 +190,16 @@ public static class BackgroundJobsConfiguration
         {
             throw new InvalidOperationException(
                 $"Hangfire provider cannot initialize persistent storage for provider '{dbProvider}'. "
-                + "Ensure Database:ConnectionString is set for your chosen database provider (SqlServer, PostgreSql, or Oracle), "
-                + "use BackgroundJobs:Provider = Quartz or Native, "
-                + "or set BackgroundJobs:Hangfire:UseInMemoryStorage = true for local in-memory development."
+                    + "Ensure Database:ConnectionString is set for your chosen database provider (SqlServer, PostgreSql, or Oracle), "
+                    + "use BackgroundJobs:Provider = Quartz or Native, "
+                    + "or set BackgroundJobs:Hangfire:UseInMemoryStorage = true for local in-memory development."
             );
         }
 
         services.AddHangfireServer(options =>
         {
             options.WorkerCount = Environment.ProcessorCount * 2;
-            options.Queues = ["default", "emails", "critical"];
+            options.Queues = ["critical", "emails", "default"];
         });
     }
 
@@ -212,7 +215,8 @@ public static class BackgroundJobsConfiguration
 
     private static List<JobRegistration> DiscoverJobs(
         IServiceProvider serviceProvider,
-        BackgroundJobsSettings settings)
+        BackgroundJobsSettings settings
+    )
     {
         var rawModuleName = Environment.GetEnvironmentVariable("MODULE_NAME") ?? "";
 
@@ -228,8 +232,8 @@ public static class BackgroundJobsConfiguration
 
         using var scope = serviceProvider.CreateScope();
 
-        return scope.ServiceProvider
-            .GetServices<IAutoRegisteredJob>()
+        return scope
+            .ServiceProvider.GetServices<IAutoRegisteredJob>()
             .GroupBy(job => job.JobId, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .Where(job =>
@@ -250,7 +254,9 @@ public static class BackgroundJobsConfiguration
                 }
 
                 // Run only if the active server role loads any of the allowed modules for this job
-                return ownership.AllowedModules.Any(m => dynamicModule.Equals(m, StringComparison.OrdinalIgnoreCase));
+                return ownership.AllowedModules.Any(m =>
+                    dynamicModule.Equals(m, StringComparison.OrdinalIgnoreCase)
+                );
             })
             .Select(job =>
             {
@@ -262,7 +268,8 @@ public static class BackgroundJobsConfiguration
 
     private static void RegisterHangfireRecurringJobs(
         IServiceProvider serviceProvider,
-        BackgroundJobsSettings settings)
+        BackgroundJobsSettings settings
+    )
     {
         foreach (var job in DiscoverJobs(serviceProvider, settings))
         {
@@ -273,21 +280,19 @@ public static class BackgroundJobsConfiguration
         }
     }
 
-    private static void RegisterSingleHangfireJob(
-        Type jobType,
-        string jobId,
-        string cronExpression)
+    private static void RegisterSingleHangfireJob(Type jobType, string jobId, string cronExpression)
     {
         var method = typeof(BackgroundJobsConfiguration)
-            .GetMethod(nameof(RegisterSingleHangfireJobGeneric), BindingFlags.NonPublic | BindingFlags.Static)!
+            .GetMethod(
+                nameof(RegisterSingleHangfireJobGeneric),
+                BindingFlags.NonPublic | BindingFlags.Static
+            )!
             .MakeGenericMethod(jobType);
 
         method.Invoke(null, [jobId, cronExpression]);
     }
 
-    private static void RegisterSingleHangfireJobGeneric<TJob>(
-        string jobId,
-        string cronExpression)
+    private static void RegisterSingleHangfireJobGeneric<TJob>(string jobId, string cronExpression)
         where TJob : class, IAutoRegisteredJob
     {
         RecurringJob.AddOrUpdate<TJob>(
@@ -298,12 +303,14 @@ public static class BackgroundJobsConfiguration
             {
                 TimeZone = TimeZoneInfo.Utc,
                 MisfireHandling = MisfireHandlingMode.Relaxed,
-            });
+            }
+        );
     }
 
     private static void RegisterQuartzRecurringJobs(
         IServiceProvider serviceProvider,
-        BackgroundJobsSettings settings)
+        BackgroundJobsSettings settings
+    )
     {
         var schedulerFactory = serviceProvider.GetRequiredService<ISchedulerFactory>();
         var scheduler = schedulerFactory.GetScheduler().GetAwaiter().GetResult();
@@ -316,12 +323,17 @@ public static class BackgroundJobsConfiguration
             var jobKey = new JobKey(job.JobId, "recurring-jobs");
             var triggerKey = new TriggerKey($"{job.JobId}-trigger", "recurring-triggers");
 
-            var jobDetail = JobBuilder.Create<QuartzRecurringJobAdapter>()
+            var jobDetail = JobBuilder
+                .Create<QuartzRecurringJobAdapter>()
                 .WithIdentity(jobKey)
-                .UsingJobData(QuartzRecurringJobAdapter.JobTypeKey, job.JobType.AssemblyQualifiedName!)
+                .UsingJobData(
+                    QuartzRecurringJobAdapter.JobTypeKey,
+                    job.JobType.AssemblyQualifiedName!
+                )
                 .Build();
 
-            var trigger = TriggerBuilder.Create()
+            var trigger = TriggerBuilder
+                .Create()
                 .WithIdentity(triggerKey)
                 .ForJob(jobKey)
                 .WithCronSchedule(ToQuartzCron(job.CronExpression))
@@ -335,7 +347,8 @@ public static class BackgroundJobsConfiguration
 
     private static (bool Enabled, string CronExpression) ResolveJobSettings(
         BackgroundJobsSettings settings,
-        IAutoRegisteredJob job)
+        IAutoRegisteredJob job
+    )
     {
         if (settings.Jobs.TryGetValue(job.JobId, out var jobOverride))
         {
@@ -369,5 +382,6 @@ public static class BackgroundJobsConfiguration
         string JobId,
         Type JobType,
         bool Enabled,
-        string CronExpression);
+        string CronExpression
+    );
 }

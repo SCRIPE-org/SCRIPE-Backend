@@ -1,7 +1,7 @@
 using System.Reflection;
 using Core.Application.Abstractions;
-using Microsoft.Extensions.DependencyInjection;
 using Hrms.Application.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hrms.Application;
 
@@ -13,8 +13,7 @@ public static class DependencyInjection
     /// <summary>
     /// Add Hrms Application services.
     /// </summary>
-    public static IServiceCollection AddHrmsApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddHrmsApplication(this IServiceCollection services)
     {
         // NOTE: All IObjectMappingRule implementations in this assembly are
         // auto-discovered by AddAstraFlowMapper via assembly scanning.

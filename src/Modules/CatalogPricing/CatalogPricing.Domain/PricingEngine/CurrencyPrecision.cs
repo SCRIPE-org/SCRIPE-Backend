@@ -28,7 +28,22 @@ public static class CurrencyPrecision
 {
     private static readonly HashSet<string> ZeroDecimalCurrencies = new(StringComparer.Ordinal)
     {
-        "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
+        "BIF",
+        "CLP",
+        "DJF",
+        "GNF",
+        "JPY",
+        "KMF",
+        "KRW",
+        "MGA",
+        "PYG",
+        "RWF",
+        "UGX",
+        "VND",
+        "VUV",
+        "XAF",
+        "XOF",
+        "XPF",
     };
 
     private static readonly HashSet<string> ThreeDecimalCurrencies = new(StringComparer.Ordinal)
@@ -42,7 +57,13 @@ public static class CurrencyPrecision
         // the standard's minor units on purpose -- it reports 0 for IQD. Wiring it in here
         // would turn a rounding bug into a truncation bug. Its own field is named for display
         // and documented as unsafe for money for exactly this reason.
-        "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND",
+        "BHD",
+        "IQD",
+        "JOD",
+        "KWD",
+        "LYD",
+        "OMR",
+        "TND",
     };
 
     /// <summary>ISO 4217 minor-unit decimal digits for <paramref name="currencyCode"/>. Unknown
@@ -76,7 +97,9 @@ public static class CurrencyPrecision
 
         if (currencyCode.Length != 3 || !currencyCode.All(c => c is >= 'A' and <= 'Z'))
             throw new ArgumentException(
-                $"Currency code '{currencyCode}' must be a 3-letter uppercase ISO 4217 code.", paramName);
+                $"Currency code '{currencyCode}' must be a 3-letter uppercase ISO 4217 code.",
+                paramName
+            );
 
         return currencyCode;
     }

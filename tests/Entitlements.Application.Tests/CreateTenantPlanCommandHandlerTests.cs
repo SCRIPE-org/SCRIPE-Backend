@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.TenantPlans.CreateTenantPlan;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;
@@ -45,12 +45,16 @@ public sealed class CreateTenantPlanCommandHandlerTests
 
         _enc.TryDecrypt("tenant-id").Returns(TenantId);
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => "encrypted-" + ci.Arg<Guid>());
-        _plans.NameExistsAsync(TenantId, Arg.Any<string>(), null, Arg.Any<CancellationToken>()).Returns(false);
+        _plans
+            .NameExistsAsync(TenantId, Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         _handler = new CreateTenantPlanCommandHandler(_plans, _featureDefs, _enc, _uow, _l);
     }
 
-    private static CreateTenantPlanCommand BuildCommand(IReadOnlyList<UpsertTenantPlanFeatureRequest>? features) =>
+    private static CreateTenantPlanCommand BuildCommand(
+        IReadOnlyList<UpsertTenantPlanFeatureRequest>? features
+    ) =>
         new(
             TenantId: "tenant-id",
             Name: "New Plan",
@@ -83,12 +87,16 @@ public sealed class CreateTenantPlanCommandHandlerTests
     public async Task Handle_FeatureDefinitionOwnedBySameTenant_IsIncluded()
     {
         _enc.TryDecrypt("feature-def-id").Returns(FeatureDefId);
-        _featureDefs.GetByIdAsync(FeatureDefId, Arg.Any<CancellationToken>()).Returns(new TenantFeatureDefinition
-        {
-            Id = FeatureDefId,
-            TenantId = TenantId,
-            Key = "seats",
-        });
+        _featureDefs
+            .GetByIdAsync(FeatureDefId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantFeatureDefinition
+                {
+                    Id = FeatureDefId,
+                    TenantId = TenantId,
+                    Key = "seats",
+                }
+            );
         var command = BuildCommand([new UpsertTenantPlanFeatureRequest("feature-def-id", "10")]);
 
         TenantPlan? added = null;
@@ -105,12 +113,16 @@ public sealed class CreateTenantPlanCommandHandlerTests
     public async Task Handle_FeatureDefinitionOwnedByForeignTenant_IsSilentlyExcluded_NotLinked()
     {
         _enc.TryDecrypt("feature-def-id").Returns(FeatureDefId);
-        _featureDefs.GetByIdAsync(FeatureDefId, Arg.Any<CancellationToken>()).Returns(new TenantFeatureDefinition
-        {
-            Id = FeatureDefId,
-            TenantId = ForeignTenantId, // belongs to a DIFFERENT tenant
-            Key = "seats",
-        });
+        _featureDefs
+            .GetByIdAsync(FeatureDefId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantFeatureDefinition
+                {
+                    Id = FeatureDefId,
+                    TenantId = ForeignTenantId, // belongs to a DIFFERENT tenant
+                    Key = "seats",
+                }
+            );
         var command = BuildCommand([new UpsertTenantPlanFeatureRequest("feature-def-id", "10")]);
 
         TenantPlan? added = null;
@@ -118,7 +130,7 @@ public sealed class CreateTenantPlanCommandHandlerTests
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue("a foreign-tenant feature reference must not fail plan creation, just be excluded");
+        result.IsSuccess.Should().BeTrue();
         added.Should().NotBeNull();
         added!.Features.Should().BeEmpty();
     }
@@ -127,7 +139,9 @@ public sealed class CreateTenantPlanCommandHandlerTests
     public async Task Handle_FeatureDefinitionDoesNotExist_IsSilentlyExcluded_NotLinked()
     {
         _enc.TryDecrypt("feature-def-id").Returns(FeatureDefId);
-        _featureDefs.GetByIdAsync(FeatureDefId, Arg.Any<CancellationToken>()).Returns((TenantFeatureDefinition?)null);
+        _featureDefs
+            .GetByIdAsync(FeatureDefId, Arg.Any<CancellationToken>())
+            .Returns((TenantFeatureDefinition?)null);
         var command = BuildCommand([new UpsertTenantPlanFeatureRequest("feature-def-id", "10")]);
 
         TenantPlan? added = null;

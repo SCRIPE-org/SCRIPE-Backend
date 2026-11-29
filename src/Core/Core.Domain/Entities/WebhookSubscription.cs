@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
 
 namespace Core.Domain.Entities;
@@ -21,7 +22,8 @@ public class WebhookSubscription : AuditableEntity<Guid>
     /// The scoping rule for this webhook subscription.
     /// Replaces the legacy IncludeChildren and PlatformEventsOnly flags.
     /// </summary>
-    public Core.Domain.Enums.WebhookScope Scope { get; set; } = Core.Domain.Enums.WebhookScope.TenantOnly;
+    public Core.Domain.Enums.WebhookScope Scope { get; set; } =
+        Core.Domain.Enums.WebhookScope.TenantOnly;
 
     /// <summary>
     /// Computed: Is this a system-scoped webhook?
@@ -66,6 +68,7 @@ public class WebhookSubscription : AuditableEntity<Guid>
     /// Used to sign payloads so receivers can verify authenticity.
     /// </summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(128)]
     public string Secret { get; set; } = string.Empty;
 
@@ -73,6 +76,7 @@ public class WebhookSubscription : AuditableEntity<Guid>
     /// Previous signing secret — kept valid during rotation grace period.
     /// Receivers can verify with either secret during the transition window.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(128)]
     public string? PreviousSecret { get; set; }
 

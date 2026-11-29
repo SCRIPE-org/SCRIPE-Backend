@@ -20,7 +20,8 @@ public static class ScripeDiagnostics
     /// </summary>
     public static void Initialize(string serviceName, string metricsPrefix)
     {
-        if (_initialized) return;
+        if (_initialized)
+            return;
         _serviceName = serviceName;
         _metricsPrefix = metricsPrefix;
         _initialized = true;
@@ -31,26 +32,40 @@ public static class ScripeDiagnostics
 
         // Re-create metrics with branded prefix
         RequestCount = Meter.CreateCounter<long>(
-            $"{_metricsPrefix}.http.requests.total", "requests",
-            "Total number of HTTP requests processed");
+            $"{_metricsPrefix}.http.requests.total",
+            "requests",
+            "Total number of HTTP requests processed"
+        );
         RequestDuration = Meter.CreateHistogram<double>(
-            $"{_metricsPrefix}.http.requests.duration", "ms",
-            "HTTP request duration in milliseconds");
+            $"{_metricsPrefix}.http.requests.duration",
+            "ms",
+            "HTTP request duration in milliseconds"
+        );
         ErrorCount = Meter.CreateCounter<long>(
-            $"{_metricsPrefix}.http.errors.total", "errors",
-            "Total number of 5xx error responses");
+            $"{_metricsPrefix}.http.errors.total",
+            "errors",
+            "Total number of 5xx error responses"
+        );
         AuthFailureCount = Meter.CreateCounter<long>(
-            $"{_metricsPrefix}.auth.failures.total", "failures",
-            "Total number of authentication/authorization failures");
+            $"{_metricsPrefix}.auth.failures.total",
+            "failures",
+            "Total number of authentication/authorization failures"
+        );
         ActiveSignalRConnections = Meter.CreateUpDownCounter<int>(
-            $"{_metricsPrefix}.signalr.connections.active", "connections",
-            "Number of active SignalR connections");
+            $"{_metricsPrefix}.signalr.connections.active",
+            "connections",
+            "Number of active SignalR connections"
+        );
         MediatorRequestCount = Meter.CreateCounter<long>(
-            $"{_metricsPrefix}.mediator.requests.total", "requests",
-            "Total number of mediator requests processed");
+            $"{_metricsPrefix}.mediator.requests.total",
+            "requests",
+            "Total number of mediator requests processed"
+        );
         MediatorRequestDuration = Meter.CreateHistogram<double>(
-            $"{_metricsPrefix}.mediator.requests.duration", "ms",
-            "Mediator request processing duration in milliseconds");
+            $"{_metricsPrefix}.mediator.requests.duration",
+            "ms",
+            "Mediator request processing duration in milliseconds"
+        );
     }
 
     /// <summary>Current service name (from BrandingSettings or default).</summary>
@@ -72,39 +87,52 @@ public static class ScripeDiagnostics
 
     /// <summary>Total HTTP requests processed (tagged by method, route, status_code).</summary>
     public static Counter<long> RequestCount = Meter.CreateCounter<long>(
-        "scripe.http.requests.total", "requests",
-        "Total number of HTTP requests processed");
+        "scripe.http.requests.total",
+        "requests",
+        "Total number of HTTP requests processed"
+    );
 
     /// <summary>HTTP request duration in milliseconds (tagged by method, route, status_code).</summary>
     public static Histogram<double> RequestDuration = Meter.CreateHistogram<double>(
-        "scripe.http.requests.duration", "ms",
-        "HTTP request duration in milliseconds");
+        "scripe.http.requests.duration",
+        "ms",
+        "HTTP request duration in milliseconds"
+    );
 
     /// <summary>Total server errors (5xx responses).</summary>
     public static Counter<long> ErrorCount = Meter.CreateCounter<long>(
-        "scripe.http.errors.total", "errors",
-        "Total number of 5xx error responses");
+        "scripe.http.errors.total",
+        "errors",
+        "Total number of 5xx error responses"
+    );
 
     /// <summary>Total authentication failures (401/403).</summary>
     public static Counter<long> AuthFailureCount = Meter.CreateCounter<long>(
-        "scripe.auth.failures.total", "failures",
-        "Total number of authentication/authorization failures");
+        "scripe.auth.failures.total",
+        "failures",
+        "Total number of authentication/authorization failures"
+    );
 
     /// <summary>Currently active SignalR connections.</summary>
-    public static UpDownCounter<int> ActiveSignalRConnections =
-        Meter.CreateUpDownCounter<int>(
-            "scripe.signalr.connections.active", "connections",
-            "Number of active SignalR connections");
+    public static UpDownCounter<int> ActiveSignalRConnections = Meter.CreateUpDownCounter<int>(
+        "scripe.signalr.connections.active",
+        "connections",
+        "Number of active SignalR connections"
+    );
 
     /// <summary>Total mediator commands/queries processed (tagged by handler type).</summary>
     public static Counter<long> MediatorRequestCount = Meter.CreateCounter<long>(
-        "scripe.mediator.requests.total", "requests",
-        "Total number of mediator requests processed");
+        "scripe.mediator.requests.total",
+        "requests",
+        "Total number of mediator requests processed"
+    );
 
     /// <summary>Mediator request duration in milliseconds (tagged by handler type).</summary>
     public static Histogram<double> MediatorRequestDuration = Meter.CreateHistogram<double>(
-        "scripe.mediator.requests.duration", "ms",
-        "Mediator request processing duration in milliseconds");
+        "scripe.mediator.requests.duration",
+        "ms",
+        "Mediator request processing duration in milliseconds"
+    );
 
     // ── Helper Methods ───────────────────────────────────────────
 
@@ -114,7 +142,8 @@ public static class ScripeDiagnostics
     /// </summary>
     public static Activity? StartActivity(
         string operationName,
-        ActivityKind kind = ActivityKind.Internal)
+        ActivityKind kind = ActivityKind.Internal
+    )
     {
         return ActivitySource.StartActivity(operationName, kind);
     }

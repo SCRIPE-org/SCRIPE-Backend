@@ -16,17 +16,13 @@ public class ContactPointConfiguration : IEntityTypeConfiguration<ContactPoint>
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.PartyId)
-            .IsRequired();
-        builder.HasOne(e => e.PartyNavigation)
+        builder.Property(e => e.PartyId).IsRequired();
+        builder
+            .HasOne(e => e.PartyNavigation)
             .WithMany()
             .HasForeignKey(e => e.PartyId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder.Property(e => e.Type)
-            .IsRequired();
-        builder.Property(e => e.Value)
-            .IsRequired()
-            .HasMaxLength(300);
-
+        builder.Property(e => e.Type).IsRequired();
+        builder.Property(e => e.Value).IsRequired().HasMaxLength(300);
     }
 }

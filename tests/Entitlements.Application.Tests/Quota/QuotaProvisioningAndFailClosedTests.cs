@@ -1,8 +1,8 @@
 using System.Data.Common;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Services;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -34,8 +34,15 @@ public sealed class QuotaProvisioningAndFailClosedTests
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx)
-                .UpsertLimitsAsync(tenantId, ResourceType, max: 5, poolRootTenantId: null, poolMax: -1);
+            await harness
+                .CreateRepository(ctx)
+                .UpsertLimitsAsync(
+                    tenantId,
+                    ResourceType,
+                    max: 5,
+                    poolRootTenantId: null,
+                    poolMax: -1
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -54,8 +61,15 @@ public sealed class QuotaProvisioningAndFailClosedTests
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx)
-                .UpsertLimitsAsync(tenantId, ResourceType, max: 10, poolRootTenantId: poolRoot, poolMax: 50);
+            await harness
+                .CreateRepository(ctx)
+                .UpsertLimitsAsync(
+                    tenantId,
+                    ResourceType,
+                    max: 10,
+                    poolRootTenantId: poolRoot,
+                    poolMax: 50
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -75,8 +89,15 @@ public sealed class QuotaProvisioningAndFailClosedTests
 
         await using (var ctx = harness.CreateContext(tenantId))
         {
-            await harness.CreateRepository(ctx)
-                .UpsertLimitsAsync(tenantId, ResourceType, max: 8, poolRootTenantId: null, poolMax: -1);
+            await harness
+                .CreateRepository(ctx)
+                .UpsertLimitsAsync(
+                    tenantId,
+                    ResourceType,
+                    max: 8,
+                    poolRootTenantId: null,
+                    poolMax: -1
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -97,8 +118,15 @@ public sealed class QuotaProvisioningAndFailClosedTests
         for (var i = 0; i < 3; i++)
         {
             await using var ctx = harness.CreateContext(tenantId);
-            await harness.CreateRepository(ctx)
-                .UpsertLimitsAsync(tenantId, ResourceType, max: 9, poolRootTenantId: null, poolMax: -1);
+            await harness
+                .CreateRepository(ctx)
+                .UpsertLimitsAsync(
+                    tenantId,
+                    ResourceType,
+                    max: 9,
+                    poolRootTenantId: null,
+                    poolMax: -1
+                );
         }
 
         var counter = await harness.ReadAsync(tenantId, ResourceType);
@@ -118,7 +146,8 @@ public sealed class QuotaProvisioningAndFailClosedTests
 
         return new QuotaCounterService(
             services.BuildServiceProvider(),
-            NullLogger<QuotaCounterService>.Instance);
+            NullLogger<QuotaCounterService>.Instance
+        );
     }
 
     [Fact]
@@ -132,7 +161,7 @@ public sealed class QuotaProvisioningAndFailClosedTests
 
         var granted = await ServiceOver(repo).TryReserveSlotAsync(Guid.NewGuid(), ResourceType);
 
-        granted.Should().BeFalse("a quota fence must refuse when it cannot verify the limit");
+        granted.Should().BeFalse();
     }
 
     [Fact]
@@ -188,15 +217,21 @@ public sealed class QuotaProvisioningAndFailClosedTests
 
         await using var ctx = harness.CreateContext(tenantId);
 
-        var forceNegativeUsed = () => ctx.Database.ExecuteSqlRawAsync(
-            "UPDATE quota_counters SET \"used\" = -1");
-        var forceNegativeReserved = () => ctx.Database.ExecuteSqlRawAsync(
-            "UPDATE quota_counters SET \"reserved\" = -1");
+        var forceNegativeUsed = () =>
+            ctx.Database.ExecuteSqlRawAsync("UPDATE quota_counters SET \"used\" = -1");
+        var forceNegativeReserved = () =>
+            ctx.Database.ExecuteSqlRawAsync("UPDATE quota_counters SET \"reserved\" = -1");
 
-        await forceNegativeUsed.Should().ThrowAsync<DbException>(
-            "CK_QuotaCounters_Used_NonNegative must make negative usage unrepresentable");
-        await forceNegativeReserved.Should().ThrowAsync<DbException>(
-            "CK_QuotaCounters_Reserved_NonNegative must make negative reservations unrepresentable");
+        await forceNegativeUsed
+            .Should()
+            .ThrowAsync<DbException>(
+                "CK_QuotaCounters_Used_NonNegative must make negative usage unrepresentable"
+            );
+        await forceNegativeReserved
+            .Should()
+            .ThrowAsync<DbException>(
+                "CK_QuotaCounters_Reserved_NonNegative must make negative reservations unrepresentable"
+            );
     }
 
     [Fact]
@@ -207,7 +242,11 @@ public sealed class QuotaProvisioningAndFailClosedTests
         // business transaction, converting a leaked quota slot into corrupted booking state. The
         // slot leak is recoverable by reconciliation (F6, VEN-11B); the corruption would not be.
         var repo = Substitute.For<IQuotaCounterRepository>();
-        repo.ReleaseReservationAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        repo.ReleaseReservationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Throws(new InvalidOperationException("counter store unavailable"));
         repo.DecrementUsedAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Throws(new InvalidOperationException("counter store unavailable"));
@@ -215,9 +254,13 @@ public sealed class QuotaProvisioningAndFailClosedTests
         var service = ServiceOver(repo);
         var tenantId = Guid.NewGuid();
 
-        await service.Invoking(s => s.ReleaseReservationAsync(tenantId, ResourceType))
-            .Should().NotThrowAsync();
-        await service.Invoking(s => s.DecrementUsedAsync(tenantId, ResourceType))
-            .Should().NotThrowAsync();
+        await service
+            .Invoking(s => s.ReleaseReservationAsync(tenantId, ResourceType))
+            .Should()
+            .NotThrowAsync();
+        await service
+            .Invoking(s => s.DecrementUsedAsync(tenantId, ResourceType))
+            .Should()
+            .NotThrowAsync();
     }
 }

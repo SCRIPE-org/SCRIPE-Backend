@@ -19,7 +19,8 @@ public class ComplianceReportConfiguration : IEntityTypeConfiguration<Compliance
 
         builder.HasIndex(x => x.TenantId);
 
-        builder.HasOne(x => x.RegulationProfile)
+        builder
+            .HasOne(x => x.RegulationProfile)
             .WithMany()
             .HasForeignKey(x => x.RegulationProfileId)
             .OnDelete(DeleteBehavior.SetNull);

@@ -82,7 +82,9 @@ public record UpdateDeveloperProfileRequest(
     string SupportEmail,
     string Bio
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP LISTING DTOs
@@ -205,7 +207,9 @@ public record UpdateAppListingRequest(
     string IconUrl,
     string Version
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP PRICING DTOs
@@ -257,12 +261,7 @@ public record SetAppPricingRequest(
 /// <summary>
 /// Represents the AppScreenshotResponse type.
 /// </summary>
-public record AppScreenshotResponse(
-    string Id,
-    string ImageUrl,
-    string Caption,
-    int SortOrder
-);
+public record AppScreenshotResponse(string Id, string ImageUrl, string Caption, int SortOrder);
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP CATEGORY DTOs
@@ -328,7 +327,9 @@ public record UpdateAppCategoryRequest(
     string Description,
     int SortOrder
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP SUBMISSION DTOs
@@ -449,11 +450,7 @@ public record CreateAppReviewRequest(
 /// <summary>
 /// Represents the AppReviewReplyResponse type.
 /// </summary>
-public record AppReviewReplyResponse(
-    string Id,
-    string Content,
-    DateTime CreatedAt
-);
+public record AppReviewReplyResponse(string Id, string Content, DateTime CreatedAt);
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP PURCHASE DTOs
@@ -490,10 +487,7 @@ public record AppPurchaseResponse(
 /// <summary>
 /// Represents the CreateAppPurchaseRequest type.
 /// </summary>
-public record CreateAppPurchaseRequest(
-    string AppListingId,
-    string TenantId
-);
+public record CreateAppPurchaseRequest(string AppListingId, string TenantId);
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  DEVELOPER PAYOUT DTOs

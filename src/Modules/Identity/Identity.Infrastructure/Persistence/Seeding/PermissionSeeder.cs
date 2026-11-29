@@ -18,10 +18,13 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 public static class PermissionSeeder
 {
     /// <summary>
-    /// NEW: Provider-aware sync — aggregates definitions from all registered
-    /// IModulePermissionProvider instances (auto-discovered from DI).
-    /// This is the recommended path for all new modules.
+    /// Aggregates and synchronizes permission definitions from all registered module permission providers.
     /// </summary>
+    /// <param name="context">The Identity database context.</param>
+    /// <param name="providers">All registered module permission providers.</param>
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>The synchronized list of persisted permissions.</returns>
     public static async Task<List<Permission>> SyncFromProvidersAsync(
         IdentityDbContext context,
         IEnumerable<IModulePermissionProvider> providers,
@@ -34,19 +37,16 @@ public static class PermissionSeeder
         var definitions = providers
             .SelectMany(p =>
                 p.GetPermissions()
-                    .Select(d => new PermissionDefinition(
-                        d.Resource,
-                        d.Action,
-                        d.DescriptionEn,
-                        d.DescriptionAr,
-                        d.NameEn,
-                        d.NameAr,
-                        d.Category ?? string.Empty,
-                        d.RequiredModule ?? p.ModuleName,
-                        d.RequiredFeature,
-                        d.PlatformOnly,
-                        d.DefaultRoles
-                    ))
+                    .Select(d =>
+                        d with
+                        {
+                            Category = d.Category ?? string.Empty,
+                            RequiredModule = d.RequiredModule ?? p.ModuleName,
+                            RequiredFeature =
+                                d.RequiredFeature
+                                ?? d.GetEffectiveRequiredFeatures().FirstOrDefault(),
+                        }
+                    )
             )
             .ToList();
 

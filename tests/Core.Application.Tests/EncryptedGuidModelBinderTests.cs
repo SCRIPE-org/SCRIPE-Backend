@@ -1,7 +1,7 @@
 using API.Extensions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Services;
-using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -33,14 +33,22 @@ namespace Core.Application.Tests;
 /// </summary>
 public sealed class EncryptedGuidModelBinderTests
 {
-    private readonly IIdEncryptionService _realIdEncryption =
-        new IdEncryptionService(Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions()));
+    private readonly IIdEncryptionService _realIdEncryption = new IdEncryptionService(
+        Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions())
+    );
 
-    private static DefaultModelBindingContext BindingContextFor(string modelName, string value, bool nullable)
+    private static DefaultModelBindingContext BindingContextFor(
+        string modelName,
+        string value,
+        bool nullable
+    )
     {
         var httpContext = new DefaultHttpContext();
         var actionContext = new Microsoft.AspNetCore.Mvc.ActionContext(
-            httpContext, new RouteData(), new ActionDescriptor());
+            httpContext,
+            new RouteData(),
+            new ActionDescriptor()
+        );
 
         var provider = new EmptyModelMetadataProvider();
         var modelType = nullable ? typeof(Guid?) : typeof(Guid);
@@ -53,7 +61,8 @@ public sealed class EncryptedGuidModelBinderTests
             valueProvider,
             metadata,
             bindingInfo: null,
-            modelName: modelName);
+            modelName: modelName
+        );
 
         return (DefaultModelBindingContext)bindingContext;
     }
@@ -87,13 +96,21 @@ public sealed class EncryptedGuidModelBinderTests
     public async Task BindModelAsync_MalformedValue_NullableParameter_ReportsModelError_NotSilentNull()
     {
         var binder = new EncryptedGuidModelBinder(_realIdEncryption);
-        var context = BindingContextFor("tenantId", "not-a-valid-encrypted-payload!!", nullable: true);
+        var context = BindingContextFor(
+            "tenantId",
+            "not-a-valid-encrypted-payload!!",
+            nullable: true
+        );
 
         await binder.BindModelAsync(context);
 
-        context.ModelState.ErrorCount.Should().BeGreaterThan(0,
-            "a malformed encrypted id on a nullable filter parameter must be a validation error, " +
-            "not silently bound to null (which would mean \"no filter applied\" -- a scope-widening bug)");
+        context
+            .ModelState.ErrorCount.Should()
+            .BeGreaterThan(
+                0,
+                "a malformed encrypted id on a nullable filter parameter must be a validation error, "
+                    + "not silently bound to null (which would mean \"no filter applied\" -- a scope-widening bug)"
+            );
     }
 
     [Fact]
@@ -123,20 +140,25 @@ public sealed class EncryptedGuidModelBinderTests
     }
 
     [Fact]
-    public async Task BindModelAsync_PlainUnencryptedGuid_IsCurrentlyAccepted()
+    public async Task BindModelAsync_PlainUnencryptedGuid_RejectedByDefault_AndAcceptedWhenFallbackEnabled()
     {
-        // F-14, recorded not fixed: documents CURRENT behavior so a future
-        // change to it (removing the plain-Guid fallback) shows as a deliberate
-        // diff in this test, not a silent regression either way.
         var plainGuid = Guid.NewGuid();
 
-        var binder = new EncryptedGuidModelBinder(_realIdEncryption);
-        var context = BindingContextFor("id", plainGuid.ToString(), nullable: false);
+        // Fail-closed default: raw unencrypted GUID is rejected
+        var defaultBinder = new EncryptedGuidModelBinder(_realIdEncryption);
+        var defaultCtx = BindingContextFor("id", plainGuid.ToString(), nullable: false);
+        await defaultBinder.BindModelAsync(defaultCtx);
+        defaultCtx.ModelState.ErrorCount.Should().BeGreaterThan(0);
 
-        await binder.BindModelAsync(context);
-
-        context.ModelState.ErrorCount.Should().Be(0);
-        context.Result.Model.Should().Be(plainGuid);
+        // Explicit opt-in: IdEncryption:AllowPlaintextGuidRouteFallback=true allows legacy plaintext GUID
+        var optInOptions = Microsoft.Extensions.Options.Options.Create(
+            new IdEncryptionOptions { AllowPlaintextGuidRouteFallback = true }
+        );
+        var optInBinder = new EncryptedGuidModelBinder(_realIdEncryption, optInOptions);
+        var optInCtx = BindingContextFor("id", plainGuid.ToString(), nullable: false);
+        await optInBinder.BindModelAsync(optInCtx);
+        optInCtx.ModelState.ErrorCount.Should().Be(0);
+        optInCtx.Result.Model.Should().Be(plainGuid);
     }
 
     [Fact]

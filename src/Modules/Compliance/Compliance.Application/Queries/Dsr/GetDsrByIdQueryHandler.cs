@@ -1,8 +1,8 @@
 using Compliance.Application.DTOs;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
-
 using Core.Application.Common;
+
 namespace Compliance.Application.Queries.Dsr;
 
 /// <summary>
@@ -16,7 +16,9 @@ public sealed class GetDsrByIdQueryHandler(
 ) : IRequestHandler<GetDsrByIdQuery, Result<DsrDetailResponse>>
 {
     public async Task<Result<DsrDetailResponse>> Handle(
-        GetDsrByIdQuery request, CancellationToken ct)
+        GetDsrByIdQuery request,
+        CancellationToken ct
+    )
     {
         var dsr = await dsrRepo.GetWithHistoryAsync(request.DsrId, ct);
         if (dsr is null)
@@ -27,12 +29,28 @@ public sealed class GetDsrByIdQueryHandler(
         // request.TenantId collapses to null both for a true super admin AND for an ordinary
         // null-tenant admin (see ComplianceDsrController's `IsSuperAdmin ? null : TenantId`), so
         // the null branch has to re-check the caller directly rather than trust that collapse.
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+
         if (request.TenantId.HasValue)
         {
+            var callerTenantId =
+                currentUser.EffectiveTenantId ?? currentUser.ClaimTenantId ?? currentUser.TenantId;
+            if (
+                !isPlatformCaller
+                && (!callerTenantId.HasValue || callerTenantId.Value != request.TenantId.Value)
+            )
+            {
+                return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
+            }
+
             if (dsr.TenantId != request.TenantId.Value)
                 return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
         }
-        else if (!currentUser.IsSuperAdmin)
+        else if (!isPlatformCaller)
         {
             return Result.Failure<DsrDetailResponse>(Error.NotFound("DSR not found"));
         }
@@ -53,24 +71,31 @@ public sealed class GetDsrByIdQueryHandler(
             DaysRemaining: Math.Max(0, (int)(dsr.Deadline - DateTime.UtcNow).TotalDays),
             SlaPercent: slaPercent,
             AssignedToAdminId: dsr.AssignedToAdminId.HasValue
-                ? enc.Encrypt(dsr.AssignedToAdminId.Value) : null,
+                ? enc.Encrypt(dsr.AssignedToAdminId.Value)
+                : null,
             Resolution: dsr.Resolution,
             ExportFileUrl: dsr.ExportFileUrl,
             CompletedAt: dsr.CompletedAt,
             ErasureConfirmed: dsr.ErasureConfirmed,
             ErasureExecuteAfter: dsr.ErasureExecuteAfter,
             RequesterNotes: dsr.RequesterNotes,
-            StatusHistory: dsr.StatusHistory
-                .OrderBy(h => h.OccurredAt)
+            StatusHistory: dsr.StatusHistory.OrderBy(h => h.OccurredAt)
                 .Select(h => new DsrStatusHistoryResponse(
-                    h.FromStatus, h.ToStatus,
+                    h.FromStatus,
+                    h.ToStatus,
                     h.ChangedByAdminId.HasValue ? enc.Encrypt(h.ChangedByAdminId.Value) : null,
-                    h.Notes, h.OccurredAt))
+                    h.Notes,
+                    h.OccurredAt
+                ))
                 .ToList(),
-            ModuleExecutions: dsr.ModuleExecutions
-                .Select(m => new DsrModuleExecutionResponse(
-                    m.ModuleName, m.IsCompleted, m.ProcessedCount, m.ErrorMessage,
-                    m.RetryCount, m.CompletedAt))
+            ModuleExecutions: dsr.ModuleExecutions.Select(m => new DsrModuleExecutionResponse(
+                    m.ModuleName,
+                    m.IsCompleted,
+                    m.ProcessedCount,
+                    m.ErrorMessage,
+                    m.RetryCount,
+                    m.CompletedAt
+                ))
                 .ToList()
         );
 

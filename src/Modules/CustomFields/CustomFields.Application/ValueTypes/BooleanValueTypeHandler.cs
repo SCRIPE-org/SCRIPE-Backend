@@ -18,12 +18,14 @@ public sealed class BooleanValueTypeHandler : IValueTypeHandler
     public CustomFieldValueType Type => CustomFieldValueType.Boolean;
 
     /// <summary>Mirrors VALUE_TYPE_CATALOG.Boolean (valueTypeRegistry.ts) exactly.</summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.boolean",
-        BadgeVariant: "success",
-        HasPlaceholder: false,
-        HasOptions: false,
-        FieldConfigType: "switch");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.boolean",
+            BadgeVariant: "success",
+            HasPlaceholder: false,
+            HasOptions: false,
+            FieldConfigType: "switch"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -36,7 +38,8 @@ public sealed class BooleanValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.booleanExpected", new { key = definition.Key }]);
+                _l["customFields.values.booleanExpected", new { key = definition.Key }]
+            );
         }
 
         return (object?)boolean;
@@ -56,9 +59,15 @@ public sealed class BooleanValueTypeHandler : IValueTypeHandler
     {
         switch (scalar)
         {
-            case bool b: value = b; return true;
-            case string s when bool.TryParse(s, out var parsed): value = parsed; return true;
-            default: value = default; return false;
+            case bool b:
+                value = b;
+                return true;
+            case string s when bool.TryParse(s, out var parsed):
+                value = parsed;
+                return true;
+            default:
+                value = default;
+                return false;
         }
     }
 }

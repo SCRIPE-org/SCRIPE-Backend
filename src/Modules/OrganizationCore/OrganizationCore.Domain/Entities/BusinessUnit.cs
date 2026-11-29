@@ -10,8 +10,7 @@ public class BusinessUnit : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
 
-    public string Name { get; set; } =
-    null!;
+    public string Name { get; set; } = null!;
     public Guid LegalEntityId { get; set; }
     public virtual LegalEntity LegalEntityNavigation { get; set; } = null!;
     public Guid? ParentBusinessUnitId { get; set; }

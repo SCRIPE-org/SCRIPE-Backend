@@ -1,18 +1,18 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-using Venue.Domain.Interfaces;
 using Venue.Application.Authorization;
+using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Queries;
 
-/// <summary>Handler for GetSchedulableResourcePublicationChecklistQuery.</summary>
-/// <summary>
-/// Represents the GetSchedulableResourcePublicationChecklistQueryHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="GetSchedulableResourcePublicationChecklistQuery"/>.</summary>
 public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
-    : IRequestHandler<GetSchedulableResourcePublicationChecklistQuery, Result<PublicationChecklistReport>>
+    : IRequestHandler<
+        GetSchedulableResourcePublicationChecklistQuery,
+        Result<PublicationChecklistReport>
+    >
 {
     private readonly ISchedulableResourceRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -22,6 +22,9 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
     private readonly IAvailabilityCalendarRepository _calendars;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetSchedulableResourcePublicationChecklistQueryHandler"/>.
+    /// </summary>
     public GetSchedulableResourcePublicationChecklistQueryHandler(
         ISchedulableResourceRepository repository,
         IIdEncryptionService idEncryption,
@@ -29,7 +32,8 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
         ICurrentUser currentUser,
         ILocalizer localizer,
         IAvailabilityCalendarRepository calendars,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -40,8 +44,13 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
         _scope = scope;
     }
 
+    /// <summary>
+    /// Evaluates publication readiness prerequisites and returns blockers for a schedulable resource.
+    /// </summary>
     public async Task<Result<PublicationChecklistReport>> Handle(
-        GetSchedulableResourcePublicationChecklistQuery request, CancellationToken ct)
+        GetSchedulableResourcePublicationChecklistQuery request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -54,7 +63,8 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -67,15 +77,25 @@ public sealed class GetSchedulableResourcePublicationChecklistQueryHandler
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        var profileResult = await _profileReader.GetByIdAsync(tenantId.Value, entity.FacilityResourceProfileId, ct);
+        var profileResult = await _profileReader.GetByIdAsync(
+            tenantId.Value,
+            entity.FacilityResourceProfileId,
+            ct
+        );
 
         // Slice A simplification: "at least one child" (not filtered by archived state) —
         // see PublicationChecklistEvaluator's doc comment.
         var hasChildren = entity.IsComposite && await _repository.HasChildrenAsync(id, ct);
-        var hasCalendar = entity.IsComposite ||
-            await _calendars.HasAnyUsableActiveCalendarAsync(id, DateTime.UtcNow, ct);
+        var hasCalendar =
+            entity.IsComposite
+            || await _calendars.HasAnyUsableActiveCalendarAsync(id, DateTime.UtcNow, ct);
 
         return PublicationChecklistEvaluator.Evaluate(
-            entity, profileResult.IsSuccess ? profileResult.Value : null, hasChildren, hasCalendar, _l);
+            entity,
+            profileResult.IsSuccess ? profileResult.Value : null,
+            hasChildren,
+            hasCalendar,
+            _l
+        );
     }
 }

@@ -22,7 +22,8 @@ public sealed class UpdateSignupTrustMarkCommandHandler
     public UpdateSignupTrustMarkCommandHandler(
         ISignupTrustMarkRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
@@ -41,18 +42,32 @@ public sealed class UpdateSignupTrustMarkCommandHandler
             return Error.NotFound("trust_mark_not_found", "Trust mark not found.");
 
         if (!Enum.TryParse<TrustMarkKind>(request.Kind, ignoreCase: true, out var kind))
-            return Error.Validation("invalid_kind",
-                $"Kind must be one of: {string.Join(", ", Enum.GetNames<TrustMarkKind>())}.");
+            return Error.Validation(
+                "invalid_kind",
+                $"Kind must be one of: {string.Join(", ", Enum.GetNames<TrustMarkKind>())}."
+            );
 
-        var labelEn = SignupContentValidation.RequiredText(request.LabelEn, "trust_mark_label_en", 160);
+        var labelEn = SignupContentValidation.RequiredText(
+            request.LabelEn,
+            "trust_mark_label_en",
+            160
+        );
         if (labelEn.IsFailure)
             return Result.Failure(labelEn.Error);
 
-        var labelAr = SignupContentValidation.RequiredText(request.LabelAr, "trust_mark_label_ar", 160);
+        var labelAr = SignupContentValidation.RequiredText(
+            request.LabelAr,
+            "trust_mark_label_ar",
+            160
+        );
         if (labelAr.IsFailure)
             return Result.Failure(labelAr.Error);
 
-        var iconKey = SignupContentValidation.OptionalText(request.IconKey, "trust_mark_icon_key", 80);
+        var iconKey = SignupContentValidation.OptionalText(
+            request.IconKey,
+            "trust_mark_icon_key",
+            80
+        );
         if (iconKey.IsFailure)
             return Result.Failure(iconKey.Error);
 

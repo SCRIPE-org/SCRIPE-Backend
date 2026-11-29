@@ -30,7 +30,9 @@ public class RetentionEnforcementJob(
             {
                 logger.LogWarning(
                     "[{JobId}] Skipping policy {PolicyId} — system template policies are not directly enforceable.",
-                    JobId, policy.Id);
+                    JobId,
+                    policy.Id
+                );
                 continue;
             }
 
@@ -60,7 +62,8 @@ public class RetentionEnforcementJob(
                             policy.Category.ToString(),
                             policy.RetentionDays,
                             policy.ExpiryAction,
-                            ct);
+                            ct
+                        );
 
                         if (outcome.Handled)
                         {
@@ -75,7 +78,13 @@ public class RetentionEnforcementJob(
                     catch (Exception ex)
                     {
                         allSuccessful = false;
-                        logger.LogError(ex, "[{JobId}] Anonymizer {ModuleName} failed on policy {PolicyId}", JobId, anonymizer.ModuleName, policy.Id);
+                        logger.LogError(
+                            ex,
+                            "[{JobId}] Anonymizer {ModuleName} failed on policy {PolicyId}",
+                            JobId,
+                            anonymizer.ModuleName,
+                            policy.Id
+                        );
                     }
                 }
 
@@ -87,12 +96,17 @@ public class RetentionEnforcementJob(
                     allSuccessful = false;
                     logger.LogWarning(
                         "[{JobId}] Policy {PolicyId} names category '{Category}', which no registered module enforces. Declines: {Declines}",
-                        JobId, policy.Id, policy.Category, string.Join(" | ", declineReasons));
+                        JobId,
+                        policy.Id,
+                        policy.Category,
+                        string.Join(" | ", declineReasons)
+                    );
                 }
 
                 execution.IsSuccessful = allSuccessful;
                 execution.RecordsProcessed = totalProcessed;
-                execution.RecordsAnonymized = policy.ExpiryAction == "Anonymize" ? totalProcessed : 0;
+                execution.RecordsAnonymized =
+                    policy.ExpiryAction == "Anonymize" ? totalProcessed : 0;
                 execution.RecordsDeleted = policy.ExpiryAction == "Delete" ? totalProcessed : 0;
                 execution.CompletedAt = DateTime.UtcNow;
 
@@ -101,18 +115,31 @@ public class RetentionEnforcementJob(
                     execution.ErrorMessage = handledByAnyModule
                         ? "One or more anonymizers failed to execute the policy."
                         : $"No registered module enforces retention category '{policy.Category}'."
-                          + (declineReasons.Count > 0 ? " " + string.Join(" | ", declineReasons) : string.Empty);
+                            + (
+                                declineReasons.Count > 0
+                                    ? " " + string.Join(" | ", declineReasons)
+                                    : string.Empty
+                            );
                 }
 
                 logger.LogInformation(
                     "[{JobId}] Policy {PolicyId} processed for tenant {TenantId}. Records affected: {Count}",
-                    JobId, policy.Id, policyTenantId, totalProcessed);
+                    JobId,
+                    policy.Id,
+                    policyTenantId,
+                    totalProcessed
+                );
             }
             catch (Exception ex)
             {
                 execution.IsSuccessful = false;
                 execution.ErrorMessage = ex.Message;
-                logger.LogError(ex, "[{JobId}] Retention policy {PolicyId} failed", JobId, policy.Id);
+                logger.LogError(
+                    ex,
+                    "[{JobId}] Retention policy {PolicyId} failed",
+                    JobId,
+                    policy.Id
+                );
             }
 
             policy.NextEvaluationAt = DateTime.UtcNow.AddDays(1);

@@ -1,7 +1,8 @@
-using Core.Domain.Entities;
-using Core.Infrastructure.Architecture;
 using Communication.Domain.Entities;
 using Communication.Domain.Enums;
+using Core.Application.Abstractions;
+using Core.Domain.Entities;
+using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -19,9 +20,15 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
 
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CommunicationDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("CommunicationDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CommunicationDbContext>();
+        var adminInfoResolver = scope.ServiceProvider.GetService<IAdminInfoResolver>();
+        var platformSuperAdminId = adminInfoResolver is not null
+            ? await adminInfoResolver.GetPlatformSuperAdminIdAsync(ct)
+            : null;
 
         var channelConfigs = new[]
         {
@@ -33,7 +40,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 ConfigJson = "{\"accountSid\":\"dev_twilio_ahly_mock_sid\",\"fromNumber\":\"+201000000000\"}",
                 Phone = "+201000000001",
                 Msg = "Your booking for Pitch 1 at Al-Ahly Olympic Campus has been confirmed. See you on the pitch!",
-                CorrelationId = "RES-AHLY-1001"
+                CorrelationId = "RES-AHLY-1001",
             },
             new
             {
@@ -43,7 +50,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 ConfigJson = "{\"apiKey\":\"re_dev_city_mock_key\",\"fromEmail\":\"bookings@city-football.dev\"}",
                 Phone = "+447911123456",
                 Msg = "City Football Club: Pitch A slot confirmed for tomorrow at 10:00 UTC.",
-                CorrelationId = "RES-CITY-2001"
+                CorrelationId = "RES-CITY-2001",
             },
             new
             {
@@ -53,7 +60,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 ConfigJson = "{\"accountSid\":\"dev_twilio_falcon_mock_sid\",\"fromNumber\":\"+971500000000\"}",
                 Phone = "+971501234567",
                 Msg = "Desert Falcons: Panoramic Padel Court 1 booked. Match time: tomorrow 18:00 GST.",
-                CorrelationId = "RES-FALCON-3001"
+                CorrelationId = "RES-FALCON-3001",
             },
             new
             {
@@ -63,7 +70,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 ConfigJson = "{\"host\":\"smtp.mailtrap.io\",\"port\":2525}",
                 Phone = "+15125550199",
                 Msg = "Apex Aquatics: Lane 1 morning reservation confirmed. Locker access code: 4821.",
-                CorrelationId = "RES-APEX-4001"
+                CorrelationId = "RES-APEX-4001",
             },
             new
             {
@@ -73,16 +80,29 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 ConfigJson = "{\"mode\":\"simulated\"}",
                 Phone = "+201022233344",
                 Msg = "Community Youth Sports: Grassroots pass reserved. Entry is free for youth under 16.",
-                CorrelationId = "RES-COMM-5001"
-            }
+                CorrelationId = "RES-COMM-5001",
+            },
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                Channel = MessageChannel.SMS,
+                Provider = "Twilio",
+                ConfigJson = "{\"accountSid\":\"dev_twilio_acfc_mock_sid\",\"fromNumber\":\"+201100000000\"}",
+                Phone = "+201100000001",
+                Msg = "Arab Contractors FC: Stadium Pitch 1 slot confirmed at Othman Ahmed Othman Stadium!",
+                CorrelationId = "RES-ACFC-1001",
+            },
         };
 
         foreach (var cfg in channelConfigs)
         {
             // 1. Channel Configuration
-            var existingConfig = await context.ChannelConfigurations
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(c => c.TenantId == cfg.TenantId && c.Channel == cfg.Channel, ct);
+            var existingConfig = await context
+                .ChannelConfigurations.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    c => c.TenantId == cfg.TenantId && c.Channel == cfg.Channel,
+                    ct
+                );
             if (existingConfig == null)
             {
                 var channel = new ChannelConfiguration
@@ -95,16 +115,19 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                     IsActive = true,
                     LastTestedAt = DateTime.UtcNow.AddDays(-1),
                     TestStatus = "Healthy",
-                    CreatedAt = DateTime.UtcNow.AddMonths(-6)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-6),
                 };
                 await context.ChannelConfigurations.AddAsync(channel, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 2. Sent SMS Log
-            var existingLog = await context.SentSmsLogs
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(l => l.TenantId == cfg.TenantId && l.CorrelationId == cfg.CorrelationId, ct);
+            var existingLog = await context
+                .SentSmsLogs.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    l => l.TenantId == cfg.TenantId && l.CorrelationId == cfg.CorrelationId,
+                    ct
+                );
             if (existingLog == null)
             {
                 var smsLog = new SentSmsLog
@@ -117,7 +140,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                     SentAt = DateTime.UtcNow.AddDays(-2),
                     DeliveredAt = DateTime.UtcNow.AddDays(-2).AddSeconds(4),
                     CorrelationId = cfg.CorrelationId,
-                    CreatedAt = DateTime.UtcNow.AddDays(-2)
+                    CreatedAt = DateTime.UtcNow.AddDays(-2),
                 };
                 await context.SentSmsLogs.AddAsync(smsLog, ct);
                 await context.SaveChangesAsync(ct);
@@ -138,7 +161,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 Tags = "venue,booking,confirmation",
                 PlaceholderSchema = "[{\"key\":\"userName\",\"type\":\"text\",\"required\":true,\"sample\":\"Omar Farouk\"},{\"key\":\"facilityName\",\"type\":\"text\",\"required\":true,\"sample\":\"Stadium Pitch 1\"},{\"key\":\"bookingTime\",\"type\":\"text\",\"required\":true,\"sample\":\"Friday 18:00 UTC\"},{\"key\":\"reservationNumber\",\"type\":\"text\",\"required\":true,\"sample\":\"RES-AHLY-1002\"}]",
                 VariablesJson = "[\"userName\",\"facilityName\",\"bookingTime\",\"reservationNumber\"]",
-                UsageCount = 142
+                UsageCount = 142,
             },
             new
             {
@@ -151,7 +174,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 Tags = "venue,booking,confirmation,arabic",
                 PlaceholderSchema = "[{\"key\":\"userName\",\"type\":\"text\",\"required\":true,\"sample\":\"عمر فاروق\"},{\"key\":\"facilityName\",\"type\":\"text\",\"required\":true,\"sample\":\"الملعب الأولمبي\"},{\"key\":\"bookingTime\",\"type\":\"text\",\"required\":true,\"sample\":\"الجمعة 18:00\"},{\"key\":\"reservationNumber\",\"type\":\"text\",\"required\":true,\"sample\":\"RES-AHLY-1002\"}]",
                 VariablesJson = "[\"userName\",\"facilityName\",\"bookingTime\",\"reservationNumber\"]",
-                UsageCount = 98
+                UsageCount = 98,
             },
             new
             {
@@ -164,13 +187,15 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 Tags = "finance,payment,receipt",
                 PlaceholderSchema = "[{\"key\":\"userName\",\"type\":\"text\",\"required\":true,\"sample\":\"Farouk Abdel-Rahman\"},{\"key\":\"invoiceNumber\",\"type\":\"text\",\"required\":true,\"sample\":\"INV-AHLY-2026-001\"},{\"key\":\"amount\",\"type\":\"number\",\"required\":true,\"sample\":\"4500\"},{\"key\":\"currency\",\"type\":\"text\",\"required\":true,\"sample\":\"EGP\"}]",
                 VariablesJson = "[\"userName\",\"invoiceNumber\",\"amount\",\"currency\"]",
-                UsageCount = 67
-            }
+                UsageCount = 67,
+            },
         };
 
         foreach (var t in templates)
         {
-            var existing = await context.MessageTemplates.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Key == t.Key && x.Language == t.Language, ct);
+            var existing = await context
+                .MessageTemplates.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.Key == t.Key && x.Language == t.Language, ct);
             if (existing == null)
             {
                 var template = new Core.Domain.Entities.MessageTemplate
@@ -188,7 +213,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                     IsActive = true,
                     UsageCount = t.UsageCount,
                     LastUsedAt = DateTime.UtcNow.AddHours(-2),
-                    CreatedAt = DateTime.UtcNow.AddDays(-30)
+                    CreatedAt = DateTime.UtcNow.AddDays(-30),
                 };
                 await context.MessageTemplates.AddAsync(template, ct);
                 await context.SaveChangesAsync(ct);
@@ -204,9 +229,9 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                     BodyText = t.Subject,
                     Variables = t.VariablesJson,
                     PublishedAt = DateTime.UtcNow.AddDays(-30),
-                    PublishedBy = DevSeedConstants.PlatformSuperAdminId,
+                    PublishedBy = platformSuperAdminId,
                     IsImmutable = true,
-                    CreatedAt = DateTime.UtcNow.AddDays(-30)
+                    CreatedAt = DateTime.UtcNow.AddDays(-30),
                 };
                 await context.MessageTemplateVersions.AddAsync(version, ct);
                 await context.SaveChangesAsync(ct);
@@ -224,7 +249,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 Body = "<h2>Booking Confirmed</h2><p>Dear Omar Farouk,</p><p>Your slot on Pitch 1 (11v11 FIFA Grade Natural Turf) is confirmed for Friday 19:00 UTC.</p>",
                 Status = EmailDeliveryStatus.Sent,
                 SentAt = (DateTime?)DateTime.UtcNow.AddHours(-18),
-                ScheduledAt = DateTime.UtcNow.AddHours(-18)
+                ScheduledAt = DateTime.UtcNow.AddHours(-18),
             },
             new
             {
@@ -234,7 +259,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 Body = "<h2>Payment Received</h2><p>Dear Farouk,</p><p>We acknowledge receipt of 4,500 EGP for Youth Academy Q4 Registration.</p>",
                 Status = EmailDeliveryStatus.Sent,
                 SentAt = (DateTime?)DateTime.UtcNow.AddDays(-3),
-                ScheduledAt = DateTime.UtcNow.AddDays(-3)
+                ScheduledAt = DateTime.UtcNow.AddDays(-3),
             },
             new
             {
@@ -244,13 +269,18 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                 Body = "<h2>Clearance Complete</h2><p>Dear Dr. Sarah Mansour,</p><p>All tournament players have been cleared for competition play.</p>",
                 Status = EmailDeliveryStatus.Sent,
                 SentAt = (DateTime?)DateTime.UtcNow.AddHours(-6),
-                ScheduledAt = DateTime.UtcNow.AddHours(-6)
-            }
+                ScheduledAt = DateTime.UtcNow.AddHours(-6),
+            },
         };
 
         foreach (var em in emails)
         {
-            var existing = await context.SentEmailLogs.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.TenantId == em.TenantId && x.Subject == em.Subject && x.To == em.To, ct);
+            var existing = await context
+                .SentEmailLogs.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    x => x.TenantId == em.TenantId && x.Subject == em.Subject && x.To == em.To,
+                    ct
+                );
             if (existing == null)
             {
                 var emailLog = new Core.Domain.Entities.SentEmailLog
@@ -263,7 +293,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                     Status = em.Status,
                     SentAt = em.SentAt,
                     ScheduledAt = em.ScheduledAt,
-                    CreatedAt = em.ScheduledAt
+                    CreatedAt = em.ScheduledAt,
                 };
                 await context.SentEmailLogs.AddAsync(emailLog, ct);
                 await context.SaveChangesAsync(ct);
@@ -278,7 +308,7 @@ public class CommunicationDevDataSeeder : IModuleDevDataSeeder
                     ResultCode = "250",
                     ResultMessage = "2.0.0 OK Message delivered to remote SMTP queue",
                     IsSuccessful = true,
-                    CreatedAt = em.SentAt ?? DateTime.UtcNow
+                    CreatedAt = em.SentAt ?? DateTime.UtcNow,
                 };
                 await context.DeliveryAttempts.AddAsync(attempt, ct);
                 await context.SaveChangesAsync(ct);

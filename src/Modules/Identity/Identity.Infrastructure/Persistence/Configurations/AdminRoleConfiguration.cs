@@ -9,11 +9,19 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class AdminRoleConfiguration : IEntityTypeConfiguration<AdminRole>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<AdminRole> builder)
     {
         builder.HasKey(ar => ar.Id);
 
-        builder.HasIndex(ar => new { ar.AdminId, ar.RoleId, ar.TenantId }).IsUnique();
+        builder
+            .HasIndex(ar => new
+            {
+                ar.AdminId,
+                ar.RoleId,
+                ar.TenantId,
+            })
+            .IsUnique();
         builder.HasIndex(ar => ar.ExpiresAt);
         builder.HasIndex(ar => ar.AdminId);
         builder.HasIndex(ar => ar.RoleId);

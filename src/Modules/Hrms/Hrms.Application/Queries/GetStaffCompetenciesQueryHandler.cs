@@ -1,8 +1,9 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -14,19 +15,21 @@ public sealed class GetStaffCompetenciesQueryHandler
     : IRequestHandler<GetStaffCompetenciesQuery, Result<PagedResult<StaffCompetencyListResponse>>>
 {
     private readonly IStaffCompetencyRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetStaffCompetenciesQueryHandler(
         IStaffCompetencyRepository repository,
-        IMapper mapper)
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<StaffCompetencyListResponse>>> Handle(
         GetStaffCompetenciesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
@@ -34,13 +37,15 @@ public sealed class GetStaffCompetenciesQueryHandler
             request.Search,
             request.SortBy,
             request.SortDirection,
-            ct);
+            ct
+        );
 
-        var dtos = _mapper.Map<List<StaffCompetencyListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<StaffCompetencyListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

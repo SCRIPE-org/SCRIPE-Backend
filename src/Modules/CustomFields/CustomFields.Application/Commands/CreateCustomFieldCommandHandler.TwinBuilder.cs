@@ -35,7 +35,8 @@ internal sealed class CreateCustomFieldTwinBuilder
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
         IFieldDefinitionBundleBuilder bundleBuilder,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry
+    )
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -55,7 +56,8 @@ internal sealed class CreateCustomFieldTwinBuilder
     public async Task<CustomField> BuildAndStageAsync(
         CreateCustomFieldCommand request,
         CreateCustomFieldValidatedContext context,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var resolvedOptions = request.Options;
         var resolvedOptionsAr = request.OptionsAr;
@@ -83,13 +85,15 @@ internal sealed class CreateCustomFieldTwinBuilder
             Options = _registry.OwnsOptions(request.ValueType) ? resolvedOptions : null,
             OptionsAr = _registry.OwnsOptions(request.ValueType) ? resolvedOptionsAr : null,
             ValidatorKind = request.ValidatorKind,
-            ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam) ? null : request.ValidatorParam,
+            ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam)
+                ? null
+                : request.ValidatorParam,
             ReferenceTargetEntityTypeKey = context.ReferenceTargetEntityTypeKey,
             SortOrder = request.SortOrder,
             IsActive = true,
             Sensitivity = request.Sensitivity,
             IsExportable = request.IsExportable,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
         };
 
         await _repository.AddAsync(entity, ct);
@@ -104,23 +108,29 @@ internal sealed class CreateCustomFieldTwinBuilder
             for (var i = 0; i < context.OptionSetItems.Count; i++)
             {
                 var item = context.OptionSetItems[i];
-                materializedOptions.Add(new FieldOption
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = context.ResolvedTenantId,
-                    FieldVersionId = bundle.Version.Id,
-                    OptionSetItemId = item.Id,
-                    Key = item.Key,
-                    LabelEn = item.LabelEn,
-                    LabelAr = item.LabelAr,
-                    Color = item.Color,
-                    IconKey = item.IconKey,
-                    SortOrder = i,
-                    Status = item.Status,
-                    ConcurrencyStamp = Guid.NewGuid(),
-                });
+                materializedOptions.Add(
+                    new FieldOption
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = context.ResolvedTenantId,
+                        FieldVersionId = bundle.Version.Id,
+                        OptionSetItemId = item.Id,
+                        Key = item.Key,
+                        LabelEn = item.LabelEn,
+                        LabelAr = item.LabelAr,
+                        Color = item.Color,
+                        IconKey = item.IconKey,
+                        SortOrder = i,
+                        Status = item.Status,
+                        ConcurrencyStamp = Guid.NewGuid(),
+                    }
+                );
             }
-            bundle = new FieldDefinitionBundle(bundle.Definition, bundle.Version, materializedOptions);
+            bundle = new FieldDefinitionBundle(
+                bundle.Definition,
+                bundle.Version,
+                materializedOptions
+            );
         }
 
         await _fieldDefinitions.AddAsync(bundle.Definition, ct);

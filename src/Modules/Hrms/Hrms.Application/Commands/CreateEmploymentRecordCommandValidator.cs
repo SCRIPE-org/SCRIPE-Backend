@@ -5,7 +5,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Validator for CreateEmploymentRecordCommand.
 /// </summary>
-public sealed class CreateEmploymentRecordCommandValidator : AbstractValidator<CreateEmploymentRecordCommand>
+public sealed class CreateEmploymentRecordCommandValidator
+    : AbstractValidator<CreateEmploymentRecordCommand>
 {
     public CreateEmploymentRecordCommandValidator()
     {

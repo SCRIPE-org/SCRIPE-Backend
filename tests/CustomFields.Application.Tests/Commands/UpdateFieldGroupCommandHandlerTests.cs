@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
 
@@ -14,14 +14,21 @@ public sealed class UpdateFieldGroupCommandHandlerTests
 {
     private readonly IFieldGroupRepository _repository = Substitute.For<IFieldGroupRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly UpdateFieldGroupCommandHandler _handler;
 
     public UpdateFieldGroupCommandHandlerTests()
     {
-        _handler = new UpdateFieldGroupCommandHandler(_repository, _idEncryption, _unitOfWork, _currentUser, _l);
+        _handler = new UpdateFieldGroupCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _currentUser,
+            _l
+        );
     }
 
     [Fact]
@@ -39,7 +46,9 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         var command = new UpdateFieldGroupCommand("encrypted-id", "New Label", "تسمية جديدة", 3);
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _currentUser.TenantId.Returns(tenantId);
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -70,7 +79,9 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         var command = new UpdateFieldGroupCommand("encrypted-id", "New Label", null, 0);
         var decryptedGuid = Guid.NewGuid();
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((FieldGroup?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((FieldGroup?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -96,7 +107,9 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         var command = new UpdateFieldGroupCommand("encrypted-id", "Hacked Label", null, 0);
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(platformGroup);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(platformGroup);
         _currentUser.TenantId.Returns(tenantId);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -122,7 +135,9 @@ public sealed class UpdateFieldGroupCommandHandlerTests
         var command = new UpdateFieldGroupCommand("encrypted-id", "Updated Label", null, 0);
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(platformGroup);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(platformGroup);
         _currentUser.TenantId.Returns((Guid?)null); // system principal
         _currentUser.IsSuperAdmin.Returns(true);
 

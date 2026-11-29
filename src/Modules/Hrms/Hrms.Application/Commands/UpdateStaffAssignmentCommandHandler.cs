@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Handler for UpdateStaffAssignmentCommand
 /// </summary>
-public sealed class UpdateStaffAssignmentCommandHandler : IRequestHandler<UpdateStaffAssignmentCommand, Result>
+public sealed class UpdateStaffAssignmentCommandHandler
+    : IRequestHandler<UpdateStaffAssignmentCommand, Result>
 {
     private readonly IStaffAssignmentRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -30,7 +31,8 @@ public sealed class UpdateStaffAssignmentCommandHandler : IRequestHandler<Update
         IEntityTypeRegistry entityTypes,
         IEntityExistenceRegistry entityExistence,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -49,7 +51,8 @@ public sealed class UpdateStaffAssignmentCommandHandler : IRequestHandler<Update
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffAssignment") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("staffAssignment") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -66,12 +69,17 @@ public sealed class UpdateStaffAssignmentCommandHandler : IRequestHandler<Update
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         if (_currentUser.TenantId.HasValue)
         {
-            var staffResult = await _staffReader.GetByIdAsync(_currentUser.TenantId.Value, staffMemberId.Value, ct);
+            var staffResult = await _staffReader.GetByIdAsync(
+                _currentUser.TenantId.Value,
+                staffMemberId.Value,
+                ct
+            );
             if (staffResult.IsFailure)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));
@@ -85,13 +93,19 @@ public sealed class UpdateStaffAssignmentCommandHandler : IRequestHandler<Update
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("organizationUnit") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("organizationUnit") }]
+            );
         }
 
         if (_currentUser.TenantId.HasValue)
         {
             var exists = await OrganizationUnitValidator.ExistsAsync(
-                organizationUnitId.Value, _entityTypes, _entityExistence, _currentUser.EffectiveTenantId, ct);
+                organizationUnitId.Value,
+                _entityTypes,
+                _entityExistence,
+                _currentUser.EffectiveTenantId,
+                ct
+            );
             if (!exists)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("organizationUnit"));

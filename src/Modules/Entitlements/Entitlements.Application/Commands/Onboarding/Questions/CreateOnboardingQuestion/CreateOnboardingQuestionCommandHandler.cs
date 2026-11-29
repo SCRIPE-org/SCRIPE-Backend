@@ -23,7 +23,8 @@ public sealed class CreateOnboardingQuestionCommandHandler
         IOnboardingQuestionRepository questionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _questionRepo = questionRepo;
         _idEncryption = idEncryption;
@@ -31,18 +32,27 @@ public sealed class CreateOnboardingQuestionCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result<string>> Handle(CreateOnboardingQuestionCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateOnboardingQuestionCommand request,
+        CancellationToken ct
+    )
     {
         // 1. Uniqueness check on Key
         if (await _questionRepo.KeyExistsAsync(request.Key, null, ct))
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("onboarding question key"));
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l.AlreadyExists("onboarding question key")
+            );
         }
 
         // 2. Parse QuestionType enum
         if (!Enum.TryParse<QuestionType>(request.QuestionType, ignoreCase: true, out var qType))
         {
-            return Error.Validation("InvalidQuestionType", "QuestionType must be SingleSelect or MultiSelect.");
+            return Error.Validation(
+                "InvalidQuestionType",
+                "QuestionType must be SingleSelect or MultiSelect."
+            );
         }
 
         // 3. Decrypt optional EditionCategoryId
@@ -59,20 +69,22 @@ public sealed class CreateOnboardingQuestionCommandHandler
         // 4. Build the entity
         var questionId = Guid.NewGuid();
 
-        var options = request.Options.Select(o => new OnboardingAnswerOption
-        {
-            Id = Guid.NewGuid(),
-            OnboardingQuestionId = questionId,
-            Value = o.Value,
-            LabelEn = o.LabelEn,
-            LabelAr = o.LabelAr,
-            SublabelEn = o.SublabelEn,
-            SublabelAr = o.SublabelAr,
-            IconKey = o.IconKey,
-            SortOrder = o.SortOrder,
-            SignalWeight = o.SignalWeight,
-            IsActive = true
-        }).ToList();
+        var options = request
+            .Options.Select(o => new OnboardingAnswerOption
+            {
+                Id = Guid.NewGuid(),
+                OnboardingQuestionId = questionId,
+                Value = o.Value,
+                LabelEn = o.LabelEn,
+                LabelAr = o.LabelAr,
+                SublabelEn = o.SublabelEn,
+                SublabelAr = o.SublabelAr,
+                IconKey = o.IconKey,
+                SortOrder = o.SortOrder,
+                SignalWeight = o.SignalWeight,
+                IsActive = true,
+            })
+            .ToList();
 
         var question = new OnboardingQuestion
         {
@@ -93,7 +105,7 @@ public sealed class CreateOnboardingQuestionCommandHandler
             IconKey = request.IconKey?.Trim(),
             IsSystem = false,
             IsActive = true,
-            Options = options
+            Options = options,
         };
 
         // 5. Persist

@@ -18,20 +18,24 @@ public sealed class CommissionInvoiceEnforcementService(
     IDateTimeProvider clock,
     IPublisher publisher,
     CommissionInvoiceNotificationService notifier,
-    ILogger<CommissionInvoiceEnforcementService> logger)
+    ILogger<CommissionInvoiceEnforcementService> logger
+)
 {
     private const int MaximumChargeAttempts = 3;
 
     /// <summary>Marks and publishes one overdue transition when retry policy is exhausted.</summary>
     public async Task<bool> EnforceIfExhaustedAsync(
         Guid invoiceId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var invoice = await invoices.GetForSystemChargeAsync(invoiceId, cancellationToken);
-        if (invoice is null ||
-            invoice.Status != CommissionInvoiceStatus.Pending ||
-            invoice.AutoChargeAttempts < MaximumChargeAttempts ||
-            invoice.DueDate > clock.UtcNow)
+        if (
+            invoice is null
+            || invoice.Status != CommissionInvoiceStatus.Pending
+            || invoice.AutoChargeAttempts < MaximumChargeAttempts
+            || invoice.DueDate > clock.UtcNow
+        )
         {
             return false;
         }
@@ -46,7 +50,8 @@ public sealed class CommissionInvoiceEnforcementService(
         {
             logger.LogInformation(
                 "Concurrent commission overdue transition ignored. InvoiceId={InvoiceId}",
-                invoiceId);
+                invoiceId
+            );
             return false;
         }
 
@@ -57,12 +62,15 @@ public sealed class CommissionInvoiceEnforcementService(
                 invoice.TotalCommission,
                 invoice.Currency.ToString(),
                 invoice.InvoiceNumber,
-                invoice.AutoChargeAttempts),
-            cancellationToken);
+                invoice.AutoChargeAttempts
+            ),
+            cancellationToken
+        );
         await notifier.NotifyAsync(
             CommissionInvoiceNotificationType.Overdue,
             invoice,
-            cancellationToken);
+            cancellationToken
+        );
         return true;
     }
 }

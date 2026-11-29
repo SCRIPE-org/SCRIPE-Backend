@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;
@@ -37,7 +37,8 @@ public sealed class SetAppPricingFieldRestrictionTests
 {
     private readonly IAppListingRepository _listingRepo = Substitute.For<IAppListingRepository>();
     private readonly IAppPricingRepository _pricingRepo = Substitute.For<IAppPricingRepository>();
-    private readonly IDeveloperProfileRepository _devRepo = Substitute.For<IDeveloperProfileRepository>();
+    private readonly IDeveloperProfileRepository _devRepo =
+        Substitute.For<IDeveloperProfileRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IMarketplaceUnitOfWork _unitOfWork = Substitute.For<IMarketplaceUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -45,7 +46,10 @@ public sealed class SetAppPricingFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly SetAppPricingCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<SetAppPricingCommand, Result<Guid>> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        SetAppPricingCommand,
+        Result<Guid>
+    > _behavior;
     private readonly AppListing _listing;
 
     private readonly Guid _listingId = Guid.NewGuid();
@@ -65,9 +69,17 @@ public sealed class SetAppPricingFieldRestrictionTests
 
         _listing = new AppListing { Id = _listingId, DeveloperProfileId = _developerProfileId };
         _listingRepo.GetByIdAsync(_listingId, Arg.Any<CancellationToken>()).Returns(_listing);
-        _pricingRepo.GetByListingIdAsync(_listingId, Arg.Any<CancellationToken>()).Returns((AppPricing?)null);
+        _pricingRepo
+            .GetByListingIdAsync(_listingId, Arg.Any<CancellationToken>())
+            .Returns((AppPricing?)null);
 
-        _handler = new SetAppPricingCommandHandler(_listingRepo, _pricingRepo, _devRepo, _currentUser, _unitOfWork);
+        _handler = new SetAppPricingCommandHandler(
+            _listingRepo,
+            _pricingRepo,
+            _devRepo,
+            _currentUser,
+            _unitOfWork
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<SetAppPricingCommand, Result<Guid>>(
             _restrictedFieldsResolver,
@@ -118,7 +130,9 @@ public sealed class SetAppPricingFieldRestrictionTests
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
-        await _pricingRepo.DidNotReceive().AddAsync(Arg.Any<AppPricing>(), Arg.Any<CancellationToken>());
+        await _pricingRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AppPricing>(), Arg.Any<CancellationToken>());
         _pricingRepo.DidNotReceive().Update(Arg.Any<AppPricing>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -134,7 +148,9 @@ public sealed class SetAppPricingFieldRestrictionTests
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        await _pricingRepo.Received(1).AddAsync(Arg.Any<AppPricing>(), Arg.Any<CancellationToken>());
+        await _pricingRepo
+            .Received(1)
+            .AddAsync(Arg.Any<AppPricing>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -152,7 +168,9 @@ public sealed class SetAppPricingFieldRestrictionTests
         var result = await RunThroughBehavior(command);
 
         result.ShouldBeSuccess();
-        await _pricingRepo.Received(1).AddAsync(Arg.Any<AppPricing>(), Arg.Any<CancellationToken>());
+        await _pricingRepo
+            .Received(1)
+            .AddAsync(Arg.Any<AppPricing>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

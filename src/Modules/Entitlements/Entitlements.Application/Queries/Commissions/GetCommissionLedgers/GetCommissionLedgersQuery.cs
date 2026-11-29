@@ -1,8 +1,8 @@
-using Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Domain.Enums;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Commissions.GetCommissionLedgers;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -19,4 +19,5 @@ public sealed record GetCommissionLedgersQuery(
     string? Status,
     PaymentGatewayType? Gateway,
     DateTime? FromDate,
-    DateTime? ToDate) : IQuery<Result<PagedResult<CommissionLedgerResponse>>>;
+    DateTime? ToDate
+) : IQuery<Result<PagedResult<CommissionLedgerResponse>>>;

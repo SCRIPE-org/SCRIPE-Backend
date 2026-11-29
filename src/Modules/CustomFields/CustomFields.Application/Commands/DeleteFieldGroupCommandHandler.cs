@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Interfaces;
 
@@ -29,7 +29,8 @@ namespace CustomFields.Application.Commands;
 /// -- has its FieldGroupId set to null in the SAME SaveChangesAsync call as the group's
 /// own soft-delete (Global Constraint C4).
 /// </summary>
-public sealed class DeleteFieldGroupCommandHandler : IRequestHandler<DeleteFieldGroupCommand, Result>
+public sealed class DeleteFieldGroupCommandHandler
+    : IRequestHandler<DeleteFieldGroupCommand, Result>
 {
     private readonly IFieldGroupRepository _repository;
     private readonly IFieldDefinitionRepository _fieldDefinitions;
@@ -44,7 +45,8 @@ public sealed class DeleteFieldGroupCommandHandler : IRequestHandler<DeleteField
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -61,7 +63,8 @@ public sealed class DeleteFieldGroupCommandHandler : IRequestHandler<DeleteField
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]
+            );
         }
         var id = decrypted.Value;
 

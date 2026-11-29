@@ -21,28 +21,22 @@ public class WorkManagementModuleSeeder : IModuleSeeder
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("WorkManagementSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("WorkManagementSeeder");
 
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<WorkManagementDbContext>();
 
-        logger.LogInformation("Applying pending WorkManagement migrations...");
-        await context.Database.MigrateAsync(ct);
+        if (context.Database.IsRelational())
+        {
+            logger.LogInformation("Applying pending WorkManagement migrations...");
+            await context.Database.MigrateAsync(ct);
+        }
 
         // Add custom seeding logic here:
         // await MyEntitySeeder.SeedIfEmptyAsync(context, logger, ct);
 
         logger.LogInformation("WorkManagement seeding complete ✅");
-    }
-
-    public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
-    {
-        await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
-        if (devSeeder != null)
-        {
-            await devSeeder.SeedDevAsync(serviceProvider, ct);
-        }
     }
 }

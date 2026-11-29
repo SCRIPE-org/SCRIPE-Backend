@@ -13,11 +13,15 @@ public class TenantPermissionRepository : ITenantPermissionRepository
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantPermissionRepository"/>.
+    /// </summary>
     public TenantPermissionRepository(IdentityDbContext context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<List<TenantPermission>> GetByTenantIdAsync(
         Guid tenantId,
         CancellationToken ct
@@ -27,8 +31,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         // during system-level operations (e.g. admin creating a new tenant where
         // CurrentTenantId is null but we need to query the new tenant's permissions).
         return await _context
-            .TenantPermissions
-            .IgnoreQueryFilters()
+            .TenantPermissions.IgnoreQueryFilters()
             .AsNoTracking()
             .Include(tp => tp.Permission)
             .Where(tp => !tp.IsDeleted)
@@ -36,6 +39,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<List<Guid>> GetPermissionIdsForTenantAsync(
         Guid tenantId,
         CancellationToken ct
@@ -44,8 +48,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         // Must bypass tenant isolation filter — called from TenantPermissionManager
         // during system-level subscription sync operations.
         return await _context
-            .TenantPermissions
-            .IgnoreQueryFilters()
+            .TenantPermissions.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(tp => !tp.IsDeleted)
             .Where(new TenantPermissionByTenantSpec(tenantId))
@@ -68,6 +71,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task AddRangeAsync(
         IEnumerable<TenantPermission> tenantPermissions,
         CancellationToken ct
@@ -76,11 +80,13 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         await _context.TenantPermissions.AddRangeAsync(tenantPermissions, ct);
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(TenantPermission tenantPermission, CancellationToken ct)
     {
         await _context.TenantPermissions.AddAsync(tenantPermission, ct);
     }
 
+    /// <inheritdoc />
     public async Task DeleteAsync(Guid tenantId, Guid permissionId, CancellationToken ct)
     {
         var entity = await _context.TenantPermissions.FirstOrDefaultAsync(
@@ -93,6 +99,7 @@ public class TenantPermissionRepository : ITenantPermissionRepository
         }
     }
 
+    /// <inheritdoc />
     public async Task<bool> TenantHasPermissionAsync(
         Guid tenantId,
         Guid permissionId,
@@ -101,10 +108,12 @@ public class TenantPermissionRepository : ITenantPermissionRepository
     {
         // Must bypass tenant isolation filter — may be called from system-level operations.
         return await _context
-            .TenantPermissions
-            .IgnoreQueryFilters()
+            .TenantPermissions.IgnoreQueryFilters()
             .AsNoTracking()
-            .AnyAsync(tp => tp.TenantId == tenantId && tp.PermissionId == permissionId && !tp.IsDeleted, ct);
+            .AnyAsync(
+                tp => tp.TenantId == tenantId && tp.PermissionId == permissionId && !tp.IsDeleted,
+                ct
+            );
     }
 
     /// <summary>
@@ -151,10 +160,11 @@ public class TenantPermissionRepository : ITenantPermissionRepository
             return [];
 
         return await _context
-            .TenantPermissions
-            .IgnoreQueryFilters()
+            .TenantPermissions.IgnoreQueryFilters()
             .Where(tp =>
-                !tp.IsDeleted && tenantIdList.Contains(tp.TenantId) && permIdList.Contains(tp.PermissionId)
+                !tp.IsDeleted
+                && tenantIdList.Contains(tp.TenantId)
+                && permIdList.Contains(tp.PermissionId)
             )
             .Select(tp => tp.TenantId)
             .Distinct()

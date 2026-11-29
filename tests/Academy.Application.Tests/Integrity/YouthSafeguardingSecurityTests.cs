@@ -3,7 +3,7 @@ using Core.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using NSubstitute;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace Academy.Application.Tests.Integrity;
 

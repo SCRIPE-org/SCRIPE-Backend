@@ -1,6 +1,4 @@
-﻿
-
-namespace Entitlements.Application.Abstractions;
+﻿namespace Entitlements.Application.Abstractions;
 
 /// <summary>
 /// Provisions QuotaCounter rows when a subscription is assigned or changed.

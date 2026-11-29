@@ -83,9 +83,79 @@ public interface IQuotaCounterService
         string resourceType,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Atomically reserves a batch lease of <paramref name="count"/> slots with a TTL expiry.
+    /// Hard-blocks when Used + Reserved + count exceeds Max (when Max != -1) or PoolMax.
+    /// </summary>
+    Task<QuotaReservationLeaseResult> TryReserveSlotsAsync(
+        Guid tenantId,
+        string resourceType,
+        int count,
+        TimeSpan ttl,
+        string correlationKey,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Idempotently settles a batch lease once chunk processing finishes: decrements Reserved
+    /// by the full leased amount and increments Used by <paramref name="actualConfirmedCount"/>.
+    /// </summary>
+    Task ReconcileReservationLeaseAsync(
+        Guid leaseId,
+        int actualConfirmedCount,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Releases all expired active leases whose TTL elapsed, decrementing Reserved safely.
+    /// </summary>
+    Task<int> ReleaseExpiredReservationLeasesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns a pre-flight snapshot of current usage, reservations, and limit for UI/dry-run gates.
+    /// </summary>
+    Task<QuotaStatusSnapshot> GetQuotaStatusAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Ensures a quota counter row exists for <paramref name="tenantId"/> and <paramref name="resourceType"/>,
+    /// synchronizing <c>Max</c> to <paramref name="maxLimit"/> without erasing existing usage or active
+    /// reservations, and initializing <c>Used</c> from <paramref name="currentUsed"/> when created or zero.
+    /// </summary>
+    Task EnsureCounterAsync(
+        Guid tenantId,
+        string resourceType,
+        int maxLimit,
+        int currentUsed,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
 /// Pool status for a single resource type.
 /// </summary>
 public record QuotaPoolStatus(int PoolUsed, int PoolMax);
+
+public sealed record QuotaReservationLeaseResult(
+    bool Allowed,
+    Guid? LeaseId,
+    int ReservedCount,
+    int RemainingSlots,
+    int MaxLimit,
+    string? DenialReason
+);
+
+public sealed record QuotaStatusSnapshot(
+    bool IsEnforced,
+    int Used,
+    int Reserved,
+    int MaxLimit,
+    int RemainingSlots,
+    Guid? PoolRootTenantId = null,
+    int? PoolMax = null,
+    int? PoolUsage = null
+);

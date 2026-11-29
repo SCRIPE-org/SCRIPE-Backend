@@ -1,4 +1,10 @@
-﻿using Entitlements.Application.Commands.Connect.CreateConnectAccount;
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Connect.CreateConnectAccount;
 using Entitlements.Application.Commands.Connect.RefreshOnboardingLink;
 using Entitlements.Application.Commands.Connect.UpdateTenantCommissionRate;
 using Entitlements.Application.Queries.Commissions.GetEligibleTenantsForConnect;
@@ -7,13 +13,6 @@ using Entitlements.Application.Queries.Connect;
 using Entitlements.Application.Queries.Connect.GetConnectAccount;
 using Entitlements.Application.Queries.Connect.GetConnectAccounts;
 using Entitlements.Application.Queries.Connect.GetConnectDashboardLink;
-using API.Extensions;
-using Asp.Versioning;
-using Core.Application.Authorization;
-using Core.Application.Common;
-using Core.Infrastructure.Architecture;
-
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -38,6 +37,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/stripe-connect")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("stripe_connect")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -81,7 +81,9 @@ public class StripeConnectController : ControllerBase
         pageSize = Math.Min(pageSize, 100);
 
         var result = await _mediator.Send(
-            new GetConnectAccountsQuery(page, pageSize, search, status), ct);
+            new GetConnectAccountsQuery(page, pageSize, search, status),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -116,7 +118,7 @@ public class StripeConnectController : ControllerBase
     )
     {
         if (request == null || string.IsNullOrWhiteSpace(request.TenantId))
-            return BadRequest(new { error = "TenantId is required." });
+            return this.BadRequestError("TenantId is required.");
 
         var result = await _mediator.Send(new CreateConnectAccountCommand(request.TenantId), ct);
 
@@ -133,7 +135,10 @@ public class StripeConnectController : ControllerBase
     [HttpPost("accounts/{tenantId}/refresh-link")]
     [PermissionRequired("stripe_connect.update")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    public async Task<IActionResult> RefreshOnboardingLink(string tenantId, CancellationToken ct = default)
+    public async Task<IActionResult> RefreshOnboardingLink(
+        string tenantId,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RefreshOnboardingLinkCommand(tenantId), ct);
 
@@ -149,7 +154,10 @@ public class StripeConnectController : ControllerBase
     [HttpGet("accounts/{tenantId}/dashboard-link")]
     [PermissionRequired("stripe_connect.view")]
     [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetDashboardLink(string tenantId, CancellationToken ct = default)
+    public async Task<IActionResult> GetDashboardLink(
+        string tenantId,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetConnectDashboardLinkQuery(tenantId), ct);
 
@@ -177,10 +185,12 @@ public class StripeConnectController : ControllerBase
     )
     {
         if (request == null)
-            return BadRequest(new { error = "Request body is required." });
+            return this.BadRequestError("Request body is required.");
 
         var result = await _mediator.Send(
-            new UpdateTenantCommissionRateCommand(tenantId, request.Rate), ct);
+            new UpdateTenantCommissionRateCommand(tenantId, request.Rate),
+            ct
+        );
 
         if (!result.IsSuccess)
         {
@@ -210,8 +220,7 @@ public class StripeConnectController : ControllerBase
         page = Math.Max(page, 1);
         pageSize = Math.Min(pageSize, 20);
 
-        var result = await _mediator.Send(
-            new GetTenantPayoutsQuery(tenantId, page, pageSize), ct);
+        var result = await _mediator.Send(new GetTenantPayoutsQuery(tenantId, page, pageSize), ct);
 
         if (!result.IsSuccess)
         {
@@ -229,6 +238,7 @@ public class StripeConnectController : ControllerBase
 /// Represents the CreateConnectRequest type.
 /// </summary>
 public record CreateConnectRequest(string TenantId);
+
 /// <summary>
 /// Represents the UpdateCommissionRateRequest type.
 /// </summary>

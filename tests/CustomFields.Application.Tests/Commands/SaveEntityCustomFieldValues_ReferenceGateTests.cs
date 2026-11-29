@@ -60,21 +60,31 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
     private const string MediaKey = "media.file";
 
     private readonly ICustomFieldRepository _definitions = Substitute.For<ICustomFieldRepository>();
-    private readonly ICustomFieldValueRepository _values = Substitute.For<ICustomFieldValueRepository>();
-    private readonly IEntityTypeRegistry _entityTypes = new Core.Application.Services.EntityTypeRegistry();
-    private readonly IEntityExistenceRegistry _existence = Substitute.For<IEntityExistenceRegistry>();
+    private readonly ICustomFieldValueRepository _values =
+        Substitute.For<ICustomFieldValueRepository>();
+    private readonly IEntityTypeRegistry _entityTypes =
+        new Core.Application.Services.EntityTypeRegistry();
+    private readonly IEntityExistenceRegistry _existence =
+        Substitute.For<IEntityExistenceRegistry>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
-    private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
-    private readonly IEntityFieldValueRepository _entityFieldValues = Substitute.For<IEntityFieldValueRepository>();
+    private readonly IFieldVersionRepository _fieldVersions =
+        Substitute.For<IFieldVersionRepository>();
+    private readonly IFieldOptionRepository _fieldOptions =
+        Substitute.For<IFieldOptionRepository>();
+    private readonly IEntityFieldValueRepository _entityFieldValues =
+        Substitute.For<IEntityFieldValueRepository>();
     private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions =
         Substitute.For<IEntityFieldValueOptionRepository>();
-    private readonly IFieldVisibilityRuleLoader _visibilityRules = Substitute.For<IFieldVisibilityRuleLoader>();
-    private readonly IEntityReadAuthorizer _readAuthorizer = Substitute.For<IEntityReadAuthorizer>();
-    private readonly IMediaFileOwnershipReader _mediaFiles = Substitute.For<IMediaFileOwnershipReader>();
+    private readonly IFieldVisibilityRuleLoader _visibilityRules =
+        Substitute.For<IFieldVisibilityRuleLoader>();
+    private readonly IEntityReadAuthorizer _readAuthorizer =
+        Substitute.For<IEntityReadAuthorizer>();
+    private readonly IMediaFileOwnershipReader _mediaFiles =
+        Substitute.For<IMediaFileOwnershipReader>();
 
     private readonly SaveEntityCustomFieldValuesCommandHandler _handler;
     private readonly CapturingFileValueTypeHandler _fileHandlerSpy;
@@ -92,17 +102,28 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         // Registered exactly as MediaEntityTypeCatalog registers it (see MediaReferenceOwnerFenceTests'
         // own harness) -- the "medias" permission resource and no frontend screen -- so the allowlist
         // and the inherited read gate run against the real registration shape.
-        _entityTypes.Register(MediaKey, "Media", "Media File", "ملف الوسائط", "medias", hasFrontendScreen: false);
+        _entityTypes.Register(
+            MediaKey,
+            "Media",
+            "Media File",
+            "ملف الوسائط",
+            "medias",
+            hasFrontendScreen: false
+        );
 
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(c => "enc:" + c.Arg<Guid>());
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(c =>
-        {
-            var raw = c.Arg<string>();
-            return raw is not null && raw.StartsWith("enc:", StringComparison.Ordinal)
-                && Guid.TryParse(raw[4..], out var id)
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(c =>
+            {
+                var raw = c.Arg<string>();
+                return
+                    raw is not null
+                    && raw.StartsWith("enc:", StringComparison.Ordinal)
+                    && Guid.TryParse(raw[4..], out var id)
                     ? id
                     : (Guid?)null;
-        });
+            });
 
         // Echoes the key back as the "message" and records the args, matching
         // MediaReferenceHarness's own localizer -- needed here (and not before) because the new media
@@ -110,22 +131,50 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         _l[Arg.Any<string>()].Returns(c => c.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns(c => c.ArgAt<string>(0));
 
-        var realFileHandler = new FileValueTypeHandler(_l, _entityTypes, _idEncryption, _readAuthorizer, _mediaFiles);
+        var realFileHandler = new FileValueTypeHandler(
+            _l,
+            _entityTypes,
+            _idEncryption,
+            _readAuthorizer,
+            _mediaFiles
+        );
         _fileHandlerSpy = new CapturingFileValueTypeHandler(realFileHandler);
 
-        var registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new EntityReferenceValueTypeHandler(_l, _entityTypes, _idEncryption, _readAuthorizer),
-            _fileHandlerSpy,
-        });
+        var registry = new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new EntityReferenceValueTypeHandler(
+                    _l,
+                    _entityTypes,
+                    _idEncryption,
+                    _readAuthorizer
+                ),
+                _fileHandlerSpy,
+            }
+        );
 
         _handler = new SaveEntityCustomFieldValuesCommandHandler(
-            _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _unitOfWork, _l,
-            _fieldVersions, _fieldOptions, _entityFieldValues, _entityFieldValueOptions, registry,
+            _definitions,
+            _values,
+            _entityTypes,
+            _existence,
+            _currentUser,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _fieldVersions,
+            _fieldOptions,
+            _entityFieldValues,
+            _entityFieldValueOptions,
+            registry,
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(_currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                _currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             _visibilityRules,
-            new FieldVisibilityEvaluator());
+            new FieldVisibilityEvaluator()
+        );
 
         // The caller may update this owner record: the OWNER-side gate passes. Everything this file
         // asserts is therefore about the TARGET-side gate, which is the point -- permission to edit
@@ -133,40 +182,68 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         _currentUser.HasPermission("party-people.update").Returns(true);
         _currentUser.TenantId.Returns(TenantId);
         _currentUser.EffectiveTenantId.Returns(TenantId);
-        _existence.ExistsAsync(OwnerTypeKey, OwnerId, TenantId, Arg.Any<CancellationToken>()).Returns(true);
+        _existence
+            .ExistsAsync(OwnerTypeKey, OwnerId, TenantId, Arg.Any<CancellationToken>())
+            .Returns(true);
 
-        _definitions.GetActiveByEntityTypeAsync(OwnerTypeKey, Arg.Any<CancellationToken>())
-            .Returns(new List<CustomField>
-            {
-                new()
+        _definitions
+            .GetActiveByEntityTypeAsync(OwnerTypeKey, Arg.Any<CancellationToken>())
+            .Returns(
+                new List<CustomField>
                 {
-                    Id = DefinitionId, EntityTypeKey = OwnerTypeKey, Key = "line_manager",
-                    LabelEn = "Line Manager", ValueType = CustomFieldValueType.EntityReference,
-                    IsActive = true,
-                },
-                new()
-                {
-                    Id = FileDefinitionId, EntityTypeKey = OwnerTypeKey, Key = "medical_certificate",
-                    LabelEn = "Medical Certificate", ValueType = CustomFieldValueType.File,
-                    IsActive = true,
-                },
-            });
-        _values.GetByOwnerAsync(OwnerTypeKey, OwnerId, Arg.Any<CancellationToken>())
+                    new()
+                    {
+                        Id = DefinitionId,
+                        EntityTypeKey = OwnerTypeKey,
+                        Key = "line_manager",
+                        LabelEn = "Line Manager",
+                        ValueType = CustomFieldValueType.EntityReference,
+                        IsActive = true,
+                    },
+                    new()
+                    {
+                        Id = FileDefinitionId,
+                        EntityTypeKey = OwnerTypeKey,
+                        Key = "medical_certificate",
+                        LabelEn = "Medical Certificate",
+                        ValueType = CustomFieldValueType.File,
+                        IsActive = true,
+                    },
+                }
+            );
+        _values
+            .GetByOwnerAsync(OwnerTypeKey, OwnerId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomFieldValue>());
 
-        _fieldVersions.GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldVersions
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>());
-        _fieldOptions.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldOptions
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption>());
-        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _entityFieldValues
+            .GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<EntityFieldValue>());
         _entityFieldValueOptions
-            .GetByEntityFieldValueIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .GetByEntityFieldValueIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<EntityFieldValueOption>());
     }
 
     private SaveEntityCustomFieldValuesCommand Command(object? value) =>
-        new(OwnerTypeKey, "enc:" + OwnerId, new Dictionary<string, object?> { ["line_manager"] = value });
+        new(
+            OwnerTypeKey,
+            "enc:" + OwnerId,
+            new Dictionary<string, object?> { ["line_manager"] = value }
+        );
 
     private static EntityReferenceInput Reference(Guid targetId) =>
         new(TargetTypeKey, "enc:" + targetId);
@@ -185,7 +262,9 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         // THE TEST THAT KILLS DELETING THE GATE FROM THE COMMAND HANDLER. The caller may update this
         // party person -- that gate passed in the constructor -- but may not read the staff member
         // they are pointing at.
-        _readAuthorizer.CanReadAsync(TargetTypeKey, TargetId, Arg.Any<CancellationToken>()).Returns(false);
+        _readAuthorizer
+            .CanReadAsync(TargetTypeKey, TargetId, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var result = await _handler.Handle(Command(Reference(TargetId)), CancellationToken.None);
 
@@ -193,7 +272,9 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
         // Nothing was written, and the refusal is the whole request: a half-applied save that stored
         // every other field but silently dropped this one would be worse than either outcome.
-        await _values.DidNotReceive().AddAsync(Arg.Any<CustomFieldValue>(), Arg.Any<CancellationToken>());
+        await _values
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomFieldValue>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -201,8 +282,13 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
     public async Task Save_ShouldStoreTheTargetPair_WhenTheCallerMayReadTheTarget()
     {
         CustomFieldValue? written = null;
-        _readAuthorizer.CanReadAsync(TargetTypeKey, TargetId, Arg.Any<CancellationToken>()).Returns(true);
-        await _values.AddAsync(Arg.Do<CustomFieldValue>(v => written = v), Arg.Any<CancellationToken>());
+        _readAuthorizer
+            .CanReadAsync(TargetTypeKey, TargetId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        await _values.AddAsync(
+            Arg.Do<CustomFieldValue>(v => written = v),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(Command(Reference(TargetId)), CancellationToken.None);
 
@@ -224,7 +310,8 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         var result = await _handler.Handle(Command(null), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _readAuthorizer.DidNotReceive()
+        await _readAuthorizer
+            .DidNotReceive()
             .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
@@ -236,11 +323,13 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         // against a resource string built from unvalidated input.
         var result = await _handler.Handle(
             Command(new EntityReferenceInput("not.a.registered.key", "enc:" + TargetId)),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.UnknownEntityType);
-        await _readAuthorizer.DidNotReceive()
+        await _readAuthorizer
+            .DidNotReceive()
             .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
@@ -264,12 +353,15 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         // fence too. Capturing the actual ReferenceOwnerContext and asserting on its two fields is what
         // closes that gap, per the review finding.
         var fileId = Guid.NewGuid();
-        _mediaFiles.GetAsync(fileId, Arg.Any<CancellationToken>())
+        _mediaFiles
+            .GetAsync(fileId, Arg.Any<CancellationToken>())
             .Returns(new MediaFileDescriptor(OwnerTypeKey, OwnerId, "application/pdf"));
         _readAuthorizer.CanReadAsync(MediaKey, fileId, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await _handler.Handle(
-            CommandFor("medical_certificate", MediaReference(fileId)), CancellationToken.None);
+            CommandFor("medical_certificate", MediaReference(fileId)),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         _fileHandlerSpy.CapturedOwner.Should().NotBeNull();
@@ -298,18 +390,25 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         // still fails atomically rather than saving every other field.
         var fileId = Guid.NewGuid();
         var someoneElsesRecordId = Guid.NewGuid();
-        _mediaFiles.GetAsync(fileId, Arg.Any<CancellationToken>())
-            .Returns(new MediaFileDescriptor(OwnerTypeKey, someoneElsesRecordId, "application/pdf"));
+        _mediaFiles
+            .GetAsync(fileId, Arg.Any<CancellationToken>())
+            .Returns(
+                new MediaFileDescriptor(OwnerTypeKey, someoneElsesRecordId, "application/pdf")
+            );
         _readAuthorizer.CanReadAsync(MediaKey, fileId, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await _handler.Handle(
-            CommandFor("medical_certificate", MediaReference(fileId)), CancellationToken.None);
+            CommandFor("medical_certificate", MediaReference(fileId)),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
         result.Error.Message.Should().Be("customFields.values.mediaReferenceOwnerMismatch");
-        await _values.DidNotReceive().AddAsync(Arg.Any<CustomFieldValue>(), Arg.Any<CancellationToken>());
+        await _values
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomFieldValue>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -331,11 +430,15 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
         // local one statement earlier) without changing when any substitute is actually called --
         // there is no test-visible signal for that half, and none is claimed here.
         var fileId = Guid.NewGuid();
-        _mediaFiles.GetAsync(fileId, Arg.Any<CancellationToken>())
+        _mediaFiles
+            .GetAsync(fileId, Arg.Any<CancellationToken>())
             .Returns(new MediaFileDescriptor(OwnerTypeKey, OwnerId, "application/pdf"));
         _readAuthorizer.CanReadAsync(MediaKey, fileId, Arg.Any<CancellationToken>()).Returns(true);
 
-        await _handler.Handle(CommandFor("medical_certificate", MediaReference(fileId)), CancellationToken.None);
+        await _handler.Handle(
+            CommandFor("medical_certificate", MediaReference(fileId)),
+            CancellationToken.None
+        );
 
         Received.InOrder(() =>
         {
@@ -362,7 +465,9 @@ public sealed class SaveEntityCustomFieldValues_ReferenceGateTests
 /// argument without touching how it is validated.
 /// </para>
 /// </summary>
-internal sealed class CapturingFileValueTypeHandler : IValueTypeHandler, IReferenceValidatingValueTypeHandler
+internal sealed class CapturingFileValueTypeHandler
+    : IValueTypeHandler,
+        IReferenceValidatingValueTypeHandler
 {
     private readonly FileValueTypeHandler _inner;
 
@@ -374,17 +479,25 @@ internal sealed class CapturingFileValueTypeHandler : IValueTypeHandler, IRefere
 
     public CustomFieldValueType Type => _inner.Type;
     public ValueTypeDescriptor Descriptor => _inner.Descriptor;
+
     public (object? Scalar, bool WasExtractable) Parse(object? raw) => _inner.Parse(raw);
+
     public bool IsEmpty(object? scalar) => _inner.IsEmpty(scalar);
-    public Result<object?> Validate(object? scalar, CustomField definition) => _inner.Validate(scalar, definition);
-    public void Write(object? validatedScalar, ValueColumnWriter columns) => _inner.Write(validatedScalar, columns);
+
+    public Result<object?> Validate(object? scalar, CustomField definition) =>
+        _inner.Validate(scalar, definition);
+
+    public void Write(object? validatedScalar, ValueColumnWriter columns) =>
+        _inner.Write(validatedScalar, columns);
+
     public object? Project(ValueColumnReader columns) => _inner.Project(columns);
 
     public Task<Result<object?>> ValidateReferenceAsync(
         object? validatedScalar,
         CustomField definition,
         ReferenceOwnerContext owner,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         CapturedOwner = owner;
         return _inner.ValidateReferenceAsync(validatedScalar, definition, owner, ct);

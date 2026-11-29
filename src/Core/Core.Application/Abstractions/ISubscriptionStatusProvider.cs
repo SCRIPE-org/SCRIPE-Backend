@@ -33,21 +33,17 @@ public interface ISubscriptionStatusProvider
 public sealed record TenantSubscriptionInfo(
     /// <summary>Current subscription status (Active, PendingPayment, PastDue, etc.).</summary>
     string Status,
-
     /// <summary>Edition name the tenant is subscribed to.</summary>
     string? EditionName,
-
     /// <summary>
     /// Grace period phase when status is PastDue.
     /// Null when status is not PastDue. Values: "Warning", "Reduced", "Fallback", "Expired".
     /// </summary>
     string? GracePhase,
-
     /// <summary>
     /// When the grace period ends. Null if no grace period.
     /// </summary>
     DateTime? GracePeriodEndsAt,
-
     /// <summary>
     /// Total grace period days from edition config.
     /// Used by frontend to compute phase percentages.

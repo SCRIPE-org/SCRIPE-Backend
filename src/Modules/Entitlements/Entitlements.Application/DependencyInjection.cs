@@ -1,9 +1,8 @@
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
-using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using System.Reflection;
 using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
-using Entitlements.Application.Projections;
+using Entitlements.Application.Commands.Subscriptions.AssignEdition;
+using Entitlements.Application.Commands.Subscriptions.AssignEditionSelfService;
 using Entitlements.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,15 +16,17 @@ public static class DependencyInjection
     /// <summary>
     /// Add Entitlements Application services (for mediator assembly scanning)
     /// </summary>
-    public static IServiceCollection AddEntitlementsApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddEntitlementsApplication(this IServiceCollection services)
     {
         // NOTE: EntitlementsMappingRule is auto-discovered by AddAstraFlowMapper via assembly scanning.
         // Do NOT register it manually here — that causes a duplicate-pair startup error.
 
         // Application Services
         services.AddScoped<IEditionConstraintValidator, EditionConstraintValidator>();
-        services.AddScoped<IDirectSignupCheckoutRecoveryService, DirectSignupCheckoutRecoveryService>();
+        services.AddScoped<
+            IDirectSignupCheckoutRecoveryService,
+            DirectSignupCheckoutRecoveryService
+        >();
         services.AddScoped<IStripeWebhookHelper, StripeWebhookHelper>();
         services.AddScoped<IStripeWebhookEventProcessor, StripeWebhookEventProcessor>();
 
@@ -44,10 +45,6 @@ public static class DependencyInjection
         // ── Entity-Type Registry (cross-module entity-type catalog) ────────────
         services.AddSingleton<IEntityTypeCatalog, EntitlementsEntityTypeCatalog>();
         services.AddScoped<IEntityExistenceChecker, EntitlementsEntityExistenceChecker>();
-
-        // ── AstraFlow Projections ──────────────────────────────────────────────
-        services.AddScoped<EditionListProjection>();
-        services.AddScoped<FeatureListProjection>();
 
         return services;
     }

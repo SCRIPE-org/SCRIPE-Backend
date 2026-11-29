@@ -31,10 +31,7 @@ public record SubmitDsrRequest(
 /// <summary>
 /// Represents the ReviewDsrRequest type.
 /// </summary>
-public record ReviewDsrRequest(
-    bool IsApproved,
-    string? Resolution
-);
+public record ReviewDsrRequest(bool IsApproved, string? Resolution);
 
 /// <summary>
 /// Summary response model for listing Data Subject Requests across tenants.

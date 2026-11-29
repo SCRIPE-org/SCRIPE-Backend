@@ -5,7 +5,8 @@ namespace Entitlements.Application.Queries.Analytics.GenerateAnalyticsReport;
 /// <summary>
 /// Validator for GenerateAnalyticsReportCommand.
 /// </summary>
-public sealed class GenerateAnalyticsReportCommandValidator : AbstractValidator<GenerateAnalyticsReportCommand>
+public sealed class GenerateAnalyticsReportCommandValidator
+    : AbstractValidator<GenerateAnalyticsReportCommand>
 {
     public GenerateAnalyticsReportCommandValidator()
     {

@@ -13,5 +13,6 @@ public interface IDirectSignupCheckoutRecoveryService
         PendingSignupSession pendingSession,
         GatewayCheckoutSessionInfo gatewaySession,
         bool retryProcessingWithoutTenant,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

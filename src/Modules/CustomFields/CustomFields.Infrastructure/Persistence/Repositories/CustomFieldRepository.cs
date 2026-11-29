@@ -24,13 +24,16 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
         int pageSize,
         string? search = null,
         string? entityTypeKey = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
         // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<Entity>());
 
@@ -62,7 +65,8 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
         string entityTypeKey,
         string key,
         Guid? excludeId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // NOTE: this intentionally does NOT filter out soft-deleted rows. The DB
         // unique index on (TenantId, EntityTypeKey, Key) has no HasFilter, so it
@@ -77,32 +81,41 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
         // still runs under the tenant global query filter (applied at the EF model
         // level in CustomFieldsDbContext.ApplyTenantFilters), just without the
         // repository's own extra soft-delete filter.
-        return await DbSet.AsNoTracking()
+        return await DbSet
+            .AsNoTracking()
             .AnyAsync(
-                e => e.EntityTypeKey == entityTypeKey
+                e =>
+                    e.EntityTypeKey == entityTypeKey
                     && e.Key == key
                     && (!excludeId.HasValue || e.Id != excludeId.Value),
-                ct);
+                ct
+            );
     }
 
     public async Task<bool> TenantKeyExistsAsync(
         string entityTypeKey,
         string key,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // Intentional platform-only cross-tenant preflight. Normal read/write
         // paths keep query filters on; this prevents a new global definition
         // from colliding with any existing tenant definition.
-        return await DbSet.IgnoreQueryFilters()
+        return await DbSet
+            .IgnoreQueryFilters()
             .AnyAsync(
-                field => field.TenantId.HasValue
+                field =>
+                    field.TenantId.HasValue
                     && field.EntityTypeKey == entityTypeKey
                     && field.Key == key,
-                ct);
+                ct
+            );
     }
+
     public async Task<IReadOnlyList<Entity>> GetActiveByEntityTypeAsync(
         string entityTypeKey,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(e => e.EntityTypeKey == entityTypeKey && e.IsActive)
@@ -114,25 +127,33 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
     public async Task<IReadOnlyList<Entity>> GetActiveForTenantOrGlobalAsync(
         string entityTypeKey,
         Guid? tenantId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         return await AsNoTrackingIgnoreFilters()
-            .Where(e => e.EntityTypeKey == entityTypeKey
+            .Where(e =>
+                e.EntityTypeKey == entityTypeKey
                 && e.IsActive
-                && ((tenantId != null && e.TenantId == tenantId) || (e.TenantId == null && e.IsGloballyAvailable)))
+                && (
+                    (tenantId != null && e.TenantId == tenantId)
+                    || (e.TenantId == null && e.IsGloballyAvailable)
+                )
+            )
             .OrderBy(e => e.SortOrder)
             .ThenBy(e => e.Key)
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Entity>> GetAllLiveIgnoringTenantAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<Entity>> GetAllLiveIgnoringTenantAsync(
+        CancellationToken ct = default
+    )
     {
-        return await AsNoTrackingIgnoreFilters()
-            .OrderBy(e => e.CreatedAt)
-            .ToListAsync(ct);
+        return await AsNoTrackingIgnoreFilters().OrderBy(e => e.CreatedAt).ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Guid>> GetAllDeletedIdsIgnoringTenantAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetAllDeletedIdsIgnoringTenantAsync(
+        CancellationToken ct = default
+    )
     {
         // Deliberately NOT using AsNoTrackingIgnoreFilters() -- that helper's
         // own !IsDeleted exclusion (Repository<TEntity,TId>.AsNoTrackingIgnoreFilters)
@@ -140,14 +161,14 @@ public class CustomFieldRepository : Repository<Entity, Guid>, ICustomFieldRepos
         // rows. Query DbSet directly with IgnoreQueryFilters() for the
         // cross-tenant sweep, same reasoning KeyExistsAsync already uses for
         // bypassing the base helper.
-        return await DbSet.IgnoreQueryFilters()
+        return await DbSet
+            .IgnoreQueryFilters()
             .Where(e => e.IsDeleted)
             .Select(e => e.Id)
             .ToListAsync(ct);
     }
 
-    public async Task<Entity?> GetByIdIncludingDeletedAsync(
-        Guid id, CancellationToken ct = default)
+    public async Task<Entity?> GetByIdIncludingDeletedAsync(Guid id, CancellationToken ct = default)
     {
         // DbSet directly, NOT AsNoTracking() -- that helper appends its own !IsDeleted exclusion,
         // which is precisely what this method exists to skip. IgnoreQueryFilters is NOT called, so

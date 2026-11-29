@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
@@ -29,7 +29,8 @@ using Entity = Hrms.Domain.Entities.Certification;
 /// </summary>
 public sealed class UpdateCertificationFieldRestrictionTests
 {
-    private readonly ICertificationRepository _repository = Substitute.For<ICertificationRepository>();
+    private readonly ICertificationRepository _repository =
+        Substitute.For<ICertificationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -39,7 +40,10 @@ public sealed class UpdateCertificationFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateCertificationCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateCertificationCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateCertificationCommand,
+        Result
+    > _behavior;
     private readonly Entity _certification;
 
     private readonly Guid _certificationId = Guid.NewGuid();
@@ -64,7 +68,9 @@ public sealed class UpdateCertificationFieldRestrictionTests
             IssuedOn = new DateTime(2022, 9, 10),
             ExpiresOn = new DateTime(2027, 9, 10),
         };
-        _repository.GetByIdAsync(_certificationId, Arg.Any<CancellationToken>()).Returns(_certification);
+        _repository
+            .GetByIdAsync(_certificationId, Arg.Any<CancellationToken>())
+            .Returns(_certification);
 
         _handler = new UpdateCertificationCommandHandler(
             _repository,

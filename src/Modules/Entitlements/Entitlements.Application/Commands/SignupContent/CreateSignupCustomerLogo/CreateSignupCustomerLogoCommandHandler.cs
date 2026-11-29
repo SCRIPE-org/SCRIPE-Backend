@@ -22,7 +22,8 @@ public sealed class CreateSignupCustomerLogoCommandHandler
     public CreateSignupCustomerLogoCommandHandler(
         ISignupCustomerLogoRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
@@ -30,7 +31,9 @@ public sealed class CreateSignupCustomerLogoCommandHandler
     }
 
     public async Task<Result<string>> Handle(
-        CreateSignupCustomerLogoCommand request, CancellationToken ct)
+        CreateSignupCustomerLogoCommand request,
+        CancellationToken ct
+    )
     {
         var key = SignupContentValidation.RequiredText(request.Key, "logo_key", 80);
         if (key.IsFailure)
@@ -47,8 +50,10 @@ public sealed class CreateSignupCustomerLogoCommandHandler
         var normalizedKey = key.Value.ToLowerInvariant();
         var existing = await _repo.GetByKeyAsync(normalizedKey, ct);
         if (existing is not null)
-            return Error.Conflict("logo_key_exists",
-                $"A customer logo with key '{request.Key}' already exists.");
+            return Error.Conflict(
+                "logo_key_exists",
+                $"A customer logo with key '{request.Key}' already exists."
+            );
 
         var currentMax = (await _repo.GetActiveAsync(realDataOnly: false, ct))
             .Select(l => l.SortOrder)

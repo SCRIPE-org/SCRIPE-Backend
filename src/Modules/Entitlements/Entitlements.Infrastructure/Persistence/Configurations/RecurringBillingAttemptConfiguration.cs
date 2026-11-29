@@ -24,7 +24,12 @@ public sealed class RecurringBillingAttemptConfiguration
         builder.Property(x => x.FailureReason).HasMaxLength(1000);
         builder.Property(x => x.ConcurrencyStamp).IsConcurrencyToken();
         builder.HasIndex(x => x.IdempotencyKey).IsUnique();
-        builder.HasIndex(x => new { x.Gateway, x.Status, x.ChargeStartedAt });
+        builder.HasIndex(x => new
+        {
+            x.Gateway,
+            x.Status,
+            x.ChargeStartedAt,
+        });
         builder.HasIndex(x => new { x.SubscriptionId, x.BillingPeriodEndUtc });
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => x.GatewayOrderId);

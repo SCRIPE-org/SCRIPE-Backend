@@ -17,7 +17,8 @@ public class RetentionExecutionConfiguration : IEntityTypeConfiguration<Retentio
 
         builder.Ignore(x => x.Duration);
 
-        builder.HasOne(x => x.RetentionPolicy)
+        builder
+            .HasOne(x => x.RetentionPolicy)
             .WithMany(x => x.Executions)
             .HasForeignKey(x => x.RetentionPolicyId)
             .OnDelete(DeleteBehavior.Cascade);

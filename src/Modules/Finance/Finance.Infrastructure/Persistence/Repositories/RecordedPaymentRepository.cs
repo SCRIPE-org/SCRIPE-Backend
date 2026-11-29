@@ -8,17 +8,22 @@ namespace Finance.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// Represents the RecordedPaymentRepository type.
 /// </summary>
-public sealed class RecordedPaymentRepository : Repository<RecordedPayment, Guid>, IRecordedPaymentRepository
+public sealed class RecordedPaymentRepository
+    : Repository<RecordedPayment, Guid>,
+        IRecordedPaymentRepository
 {
-    public RecordedPaymentRepository(FinanceDbContext context) : base(context)
-    {
-    }
+    public RecordedPaymentRepository(FinanceDbContext context)
+        : base(context) { }
 
-    public Task<bool> PaymentNumberExistsAsync(string paymentNumber, CancellationToken ct = default) =>
-        AsNoTracking().AnyAsync(e => e.PaymentNumber == paymentNumber, ct);
+    public Task<bool> PaymentNumberExistsAsync(
+        string paymentNumber,
+        CancellationToken ct = default
+    ) => AsNoTracking().AnyAsync(e => e.PaymentNumber == paymentNumber, ct);
 
-    public Task<RecordedPayment?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default) =>
-        AsNoTracking().FirstOrDefaultAsync(e => e.IdempotencyKey == idempotencyKey, ct);
+    public Task<RecordedPayment?> GetByIdempotencyKeyAsync(
+        string idempotencyKey,
+        CancellationToken ct = default
+    ) => AsNoTracking().FirstOrDefaultAsync(e => e.IdempotencyKey == idempotencyKey, ct);
 
     public async Task<(IReadOnlyList<RecordedPayment> Items, int TotalCount)> GetPagedAsync(
         int page,
@@ -26,7 +31,8 @@ public sealed class RecordedPaymentRepository : Repository<RecordedPayment, Guid
         Guid? reservationId = null,
         Guid? payerPartyId = null,
         IReadOnlyCollection<Guid>? accessibleFacilityResourceProfileIds = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking();
 
@@ -38,8 +44,10 @@ public sealed class RecordedPaymentRepository : Repository<RecordedPayment, Guid
 
         if (accessibleFacilityResourceProfileIds is not null)
         {
-            query = query.Where(e => !e.FacilityResourceProfileId.HasValue ||
-                accessibleFacilityResourceProfileIds.Contains(e.FacilityResourceProfileId.Value));
+            query = query.Where(e =>
+                !e.FacilityResourceProfileId.HasValue
+                || accessibleFacilityResourceProfileIds.Contains(e.FacilityResourceProfileId.Value)
+            );
         }
 
         var total = await query.CountAsync(ct);
@@ -59,7 +67,9 @@ public sealed class RecordedPaymentRepository : Repository<RecordedPayment, Guid
         return (items, total);
     }
 
-    public async Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<Guid>> GetDistinctFacilityResourceProfileIdsAsync(
+        CancellationToken ct = default
+    ) =>
         await AsNoTracking()
             .Where(e => e.FacilityResourceProfileId.HasValue)
             .Select(e => e.FacilityResourceProfileId!.Value)

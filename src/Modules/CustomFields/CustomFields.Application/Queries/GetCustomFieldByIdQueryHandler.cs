@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.DTOs;
 using CustomFields.Domain.Interfaces;
@@ -28,7 +28,8 @@ public sealed class GetCustomFieldByIdQueryHandler
         IIdEncryptionService idEncryption,
         IMapper mapper,
         ILocalizer localizer,
-        ICustomFieldScopePolicy scopePolicy)
+        ICustomFieldScopePolicy scopePolicy
+    )
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -40,14 +41,16 @@ public sealed class GetCustomFieldByIdQueryHandler
 
     public async Task<Result<CustomFieldResponse>> Handle(
         GetCustomFieldByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("customField") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("customField") }]
+            );
         }
         var id = decrypted.Value;
 

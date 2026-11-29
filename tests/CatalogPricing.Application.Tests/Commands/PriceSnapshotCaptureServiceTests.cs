@@ -3,8 +3,8 @@ using CatalogPricing.Application.Services;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Domain.Interfaces;
 using Core.Application.Abstractions;
-using Core.Application.Localization;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Microsoft.Extensions.Logging;
 
 namespace CatalogPricing.Application.Tests.Commands;
@@ -22,18 +22,21 @@ public sealed class PriceSnapshotCaptureServiceTests
         var startUtc = DateTime.UtcNow.AddDays(1);
         var endUtc = startUtc.AddHours(1);
         var snapshots = Substitute.For<IPriceSnapshotRepository>();
-        snapshots.GetByCaptureIdempotencyKeyAsync(tenantId, "capture-key", Arg.Any<CancellationToken>())
-            .Returns(new PriceSnapshot
-            {
-                TenantId = tenantId,
-                PriceQuoteId = quoteId,
-                ReservationId = reservationId,
-                ResourceId = resourceId,
-                PayerPartyId = Guid.NewGuid(),
-                Quantity = 1,
-                RequestedStartUtc = startUtc,
-                RequestedEndUtc = endUtc,
-            });
+        snapshots
+            .GetByCaptureIdempotencyKeyAsync(tenantId, "capture-key", Arg.Any<CancellationToken>())
+            .Returns(
+                new PriceSnapshot
+                {
+                    TenantId = tenantId,
+                    PriceQuoteId = quoteId,
+                    ReservationId = reservationId,
+                    ResourceId = resourceId,
+                    PayerPartyId = Guid.NewGuid(),
+                    Quantity = 1,
+                    RequestedStartUtc = startUtc,
+                    RequestedEndUtc = endUtc,
+                }
+            );
 
         var service = new PriceSnapshotCaptureService(
             Substitute.For<IPriceQuoteRepository>(),
@@ -44,26 +47,29 @@ public sealed class PriceSnapshotCaptureServiceTests
             Substitute.For<IOfferingRepository>(),
             Substitute.For<ICatalogPricingUnitOfWork>(),
             Substitute.For<ILocalizer>(),
-            Substitute.For<ILogger<PriceSnapshotCaptureService>>());
+            Substitute.For<ILogger<PriceSnapshotCaptureService>>()
+        );
 
-        var result = await service.CapturePendingAsync(new PriceSnapshotCaptureRequest(
-            tenantId,
-            quoteId,
-            reservationId,
-            resourceId,
-            payerId,
-            1,
-            startUtc,
-            endUtc,
-            "  capture-key  ",
-            null));
+        var result = await service.CapturePendingAsync(
+            new PriceSnapshotCaptureRequest(
+                tenantId,
+                quoteId,
+                reservationId,
+                resourceId,
+                payerId,
+                1,
+                startUtc,
+                endUtc,
+                "  capture-key  ",
+                null
+            )
+        );
 
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorCodes.OperationConflict, result.Error.Code);
-        await snapshots.Received(1).GetByCaptureIdempotencyKeyAsync(
-            tenantId,
-            "capture-key",
-            Arg.Any<CancellationToken>());
+        await snapshots
+            .Received(1)
+            .GetByCaptureIdempotencyKeyAsync(tenantId, "capture-key", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -102,9 +108,16 @@ public sealed class PriceSnapshotCaptureServiceTests
             Substitute.For<IOfferingRepository>(),
             unitOfWork,
             Substitute.For<ILocalizer>(),
-            Substitute.For<ILogger<PriceSnapshotCaptureService>>());
+            Substitute.For<ILogger<PriceSnapshotCaptureService>>()
+        );
 
-        var result = await service.MarkBoundAsync(tenantId, snapshot.Id, reservationId, Guid.NewGuid(), CancellationToken.None);
+        var result = await service.MarkBoundAsync(
+            tenantId,
+            snapshot.Id,
+            reservationId,
+            Guid.NewGuid(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         snapshot.Status.Should().Be(PriceSnapshotStatus.Bound);

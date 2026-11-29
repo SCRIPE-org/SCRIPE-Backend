@@ -10,4 +10,3 @@ public enum InvoiceLineType
     Tax = 2,
     Adjustment = 3,
 }
-

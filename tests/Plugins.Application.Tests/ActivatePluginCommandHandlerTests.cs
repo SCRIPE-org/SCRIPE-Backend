@@ -1,25 +1,27 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
+using Core.Application.Common;
+using Core.Application.Events;
+using NSubstitute;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.ActivatePlugin;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Events;
 using Plugins.Domain.Interfaces;
-using Core.Application.Common;
-using Core.Application.Events;
-using AwesomeAssertions;
-using NSubstitute;
 using Xunit;
 
 namespace Plugins.Application.Tests;
 
 public sealed class ActivatePluginCommandHandlerTests
 {
-    private readonly IPluginInstallationRepository _installationRepo = Substitute.For<IPluginInstallationRepository>();
+    private readonly IPluginInstallationRepository _installationRepo =
+        Substitute.For<IPluginInstallationRepository>();
     private readonly IPluginsUnitOfWork _uow = Substitute.For<IPluginsUnitOfWork>();
-    private readonly IDomainEventPublisher _eventPublisher = Substitute.For<IDomainEventPublisher>();
+    private readonly IDomainEventPublisher _eventPublisher =
+        Substitute.For<IDomainEventPublisher>();
 
     private ActivatePluginCommandHandler CreateHandler()
     {
@@ -36,10 +38,11 @@ public sealed class ActivatePluginCommandHandlerTests
         {
             Id = installationId,
             TenantId = tenantId,
-            Status = InstallationStatus.Disabled
+            Status = InstallationStatus.Disabled,
         };
 
-        _installationRepo.GetByIdAsync(installationId, Arg.Any<CancellationToken>())
+        _installationRepo
+            .GetByIdAsync(installationId, Arg.Any<CancellationToken>())
             .Returns(installation);
 
         var handler = CreateHandler();
@@ -54,7 +57,9 @@ public sealed class ActivatePluginCommandHandlerTests
 
         _installationRepo.Received(1).Update(installation);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.Received(1).PublishAsync(Arg.Any<PluginActivatedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .Received(1)
+            .PublishAsync(Arg.Any<PluginActivatedEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -64,7 +69,8 @@ public sealed class ActivatePluginCommandHandlerTests
         var tenantId = Guid.NewGuid();
         var installationId = Guid.NewGuid();
 
-        _installationRepo.GetByIdAsync(installationId, Arg.Any<CancellationToken>())
+        _installationRepo
+            .GetByIdAsync(installationId, Arg.Any<CancellationToken>())
             .Returns((PluginInstallation?)null);
 
         var handler = CreateHandler();
@@ -79,7 +85,9 @@ public sealed class ActivatePluginCommandHandlerTests
 
         _installationRepo.DidNotReceive().Update(Arg.Any<PluginInstallation>());
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PluginActivatedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PluginActivatedEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -93,10 +101,11 @@ public sealed class ActivatePluginCommandHandlerTests
         {
             Id = installationId,
             TenantId = alternativeTenantId,
-            Status = InstallationStatus.Disabled
+            Status = InstallationStatus.Disabled,
         };
 
-        _installationRepo.GetByIdAsync(installationId, Arg.Any<CancellationToken>())
+        _installationRepo
+            .GetByIdAsync(installationId, Arg.Any<CancellationToken>())
             .Returns(installation);
 
         var handler = CreateHandler();
@@ -111,7 +120,9 @@ public sealed class ActivatePluginCommandHandlerTests
 
         _installationRepo.DidNotReceive().Update(Arg.Any<PluginInstallation>());
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PluginActivatedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PluginActivatedEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -124,10 +135,11 @@ public sealed class ActivatePluginCommandHandlerTests
         {
             Id = installationId,
             TenantId = tenantId,
-            Status = InstallationStatus.Active
+            Status = InstallationStatus.Active,
         };
 
-        _installationRepo.GetByIdAsync(installationId, Arg.Any<CancellationToken>())
+        _installationRepo
+            .GetByIdAsync(installationId, Arg.Any<CancellationToken>())
             .Returns(installation);
 
         var handler = CreateHandler();
@@ -142,6 +154,8 @@ public sealed class ActivatePluginCommandHandlerTests
 
         _installationRepo.DidNotReceive().Update(Arg.Any<PluginInstallation>());
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PluginActivatedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PluginActivatedEvent>(), Arg.Any<CancellationToken>());
     }
 }

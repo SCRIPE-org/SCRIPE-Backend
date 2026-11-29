@@ -19,7 +19,8 @@ public class AppSubmissionConfiguration : IEntityTypeConfiguration<AppSubmission
         builder.Property(x => x.Notes).HasMaxLength(2000);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(50);
 
-        builder.HasOne(x => x.AppListing)
+        builder
+            .HasOne(x => x.AppListing)
             .WithMany(x => x.Submissions)
             .HasForeignKey(x => x.AppListingId)
             .OnDelete(DeleteBehavior.Cascade);

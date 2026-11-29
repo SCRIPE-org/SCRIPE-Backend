@@ -6,6 +6,4 @@ namespace CustomFields.Application.DTOs;
 /// PUT scalar; a key absent from the request clears that definition's stored
 /// value for this record. An unrecognized key is rejected, not silently ignored.
 /// </summary>
-public sealed record SaveCustomFieldValuesRequest(
-    Dictionary<string, object?>? Values
-);
+public sealed record SaveCustomFieldValuesRequest(Dictionary<string, object?>? Values);

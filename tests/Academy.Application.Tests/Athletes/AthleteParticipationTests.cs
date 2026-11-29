@@ -8,7 +8,7 @@ using Academy.Application.Commands;
 using Academy.Application.Contracts;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using NSubstitute;

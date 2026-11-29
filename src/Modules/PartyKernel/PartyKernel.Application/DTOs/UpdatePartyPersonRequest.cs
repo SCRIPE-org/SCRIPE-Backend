@@ -8,7 +8,6 @@ namespace PartyKernel.Application.DTOs;
 public sealed class UpdatePartyPersonRequest
 {
     [Required]
-
     public string PartyId { get; set; } = string.Empty;
 
     [MaxLength(150)]
@@ -17,12 +16,9 @@ public sealed class UpdatePartyPersonRequest
     [MaxLength(150)]
     public string? LastName { get; set; }
 
-
     public DateTime? DateOfBirth { get; set; }
 
-
     public bool IsMinor { get; set; }
-
 
     /// <summary>
     /// Concurrency token for optimistic concurrency control.

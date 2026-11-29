@@ -1,4 +1,4 @@
-﻿using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Venue.Domain.Entities;
 
 namespace Venue.Application.Tests.Persistence;
@@ -29,10 +29,14 @@ public sealed class ActiveAllocationPredicateTests
     private static readonly DateTime SlotEnd = new(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc);
 
     private async Task<int> CountOverlappingAsync(
-        ReservationRepositoryTestHarness harness, Guid tenantId, Guid resourceId)
+        ReservationRepositoryTestHarness harness,
+        Guid tenantId,
+        Guid resourceId
+    )
     {
         await using var ctx = harness.CreateContext(tenantId);
-        var allocations = await harness.CreateRepository(ctx)
+        var allocations = await harness
+            .CreateRepository(ctx)
             .GetActiveAllocationsOverlappingAsync(resourceId, SlotStart, SlotEnd);
         return allocations.Count;
     }
@@ -49,10 +53,17 @@ public sealed class ActiveAllocationPredicateTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
 
-        await harness.SeedReservationAsync(tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+        await harness.SeedReservationAsync(
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         (await CountOverlappingAsync(harness, tenantId, resourceId))
-            .Should().Be(1, "a confirmed booking occupies the resource");
+            .Should()
+            .Be(1, "a confirmed booking occupies the resource");
     }
 
     [Fact]
@@ -64,10 +75,17 @@ public sealed class ActiveAllocationPredicateTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
 
-        await harness.SeedReservationAsync(tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.CheckedIn);
+        await harness.SeedReservationAsync(
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.CheckedIn
+        );
 
         (await CountOverlappingAsync(harness, tenantId, resourceId))
-            .Should().Be(1, "a checked-in customer is physically using the resource");
+            .Should()
+            .Be(1, "a checked-in customer is physically using the resource");
     }
 
     [Fact]
@@ -79,9 +97,27 @@ public sealed class ActiveAllocationPredicateTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
 
-        await harness.SeedReservationAsync(tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Held);
-        await harness.SeedReservationAsync(tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
-        await harness.SeedReservationAsync(tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.CheckedIn);
+        await harness.SeedReservationAsync(
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Held
+        );
+        await harness.SeedReservationAsync(
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
+        await harness.SeedReservationAsync(
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.CheckedIn
+        );
 
         (await CountOverlappingAsync(harness, tenantId, resourceId)).Should().Be(3);
     }
@@ -89,15 +125,15 @@ public sealed class ActiveAllocationPredicateTests
     // ------------------- states that must NOT hold capacity -------------------
 
     [Theory]
-    [InlineData(ReservationStatus.Draft)]           // nothing binding yet
-    [InlineData(ReservationStatus.Requested)]       // asked for, not allocated
+    [InlineData(ReservationStatus.Draft)] // nothing binding yet
+    [InlineData(ReservationStatus.Requested)] // asked for, not allocated
     [InlineData(ReservationStatus.PendingApproval)] // T05: awaiting a decision, allocation not granted
-    [InlineData(ReservationStatus.Completed)]       // the visit is over
+    [InlineData(ReservationStatus.Completed)] // the visit is over
     [InlineData(ReservationStatus.PartiallyFulfilled)]
     [InlineData(ReservationStatus.Cancelled)]
     [InlineData(ReservationStatus.Rejected)]
     [InlineData(ReservationStatus.Expired)]
-    [InlineData(ReservationStatus.NoShow)]          // the customer never arrived; the slot is resellable
+    [InlineData(ReservationStatus.NoShow)] // the customer never arrived; the slot is resellable
     public async Task NonCapacityHoldingStates_DoNotBlock(ReservationStatus status)
     {
         // The other half of the predicate, and the half a careless fix breaks: widening it to "not
@@ -111,7 +147,8 @@ public sealed class ActiveAllocationPredicateTests
         await harness.SeedReservationAsync(tenantId, resourceId, SlotStart, SlotEnd, status);
 
         (await CountOverlappingAsync(harness, tenantId, resourceId))
-            .Should().Be(0, $"{status} does not hold capacity per D-01");
+            .Should()
+            .Be(0, $"{status} does not hold capacity per D-01");
     }
 
     [Fact]
@@ -125,7 +162,13 @@ public sealed class ActiveAllocationPredicateTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
 
-        await harness.SeedReservationAsync(tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.PendingApproval);
+        await harness.SeedReservationAsync(
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.PendingApproval
+        );
 
         (await CountOverlappingAsync(harness, tenantId, resourceId)).Should().Be(0);
     }
@@ -140,7 +183,13 @@ public sealed class ActiveAllocationPredicateTests
         var bookedResource = await harness.SeedResourceAsync(tenantId);
         var otherResource = await harness.SeedResourceAsync(tenantId);
 
-        await harness.SeedReservationAsync(tenantId, bookedResource, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+        await harness.SeedReservationAsync(
+            tenantId,
+            bookedResource,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         (await CountOverlappingAsync(harness, tenantId, otherResource)).Should().Be(0);
     }
@@ -154,7 +203,12 @@ public sealed class ActiveAllocationPredicateTests
         var resourceId = await harness.SeedResourceAsync(tenantId);
 
         await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart.AddHours(-1), SlotStart, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart.AddHours(-1),
+            SlotStart,
+            ReservationStatus.Confirmed
+        );
 
         (await CountOverlappingAsync(harness, tenantId, resourceId)).Should().Be(0);
     }
@@ -167,7 +221,12 @@ public sealed class ActiveAllocationPredicateTests
         var resourceId = await harness.SeedResourceAsync(tenantId);
 
         await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart.AddMinutes(30), SlotEnd.AddMinutes(30), ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart.AddMinutes(30),
+            SlotEnd.AddMinutes(30),
+            ReservationStatus.Confirmed
+        );
 
         (await CountOverlappingAsync(harness, tenantId, resourceId)).Should().Be(1);
     }
@@ -181,7 +240,13 @@ public sealed class ActiveAllocationPredicateTests
         var otherTenant = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(otherTenant);
 
-        await harness.SeedReservationAsync(otherTenant, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+        await harness.SeedReservationAsync(
+            otherTenant,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         (await CountOverlappingAsync(harness, Guid.NewGuid(), resourceId)).Should().Be(0);
     }
@@ -196,10 +261,17 @@ public sealed class ActiveAllocationPredicateTests
         var resourceId = await harness.SeedResourceAsync(tenantId);
 
         await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed, quantity: 4);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed,
+            quantity: 4
+        );
 
         await using var ctx = harness.CreateContext(tenantId);
-        var allocations = await harness.CreateRepository(ctx)
+        var allocations = await harness
+            .CreateRepository(ctx)
             .GetActiveAllocationsOverlappingAsync(resourceId, SlotStart, SlotEnd);
 
         allocations.Should().ContainSingle().Which.Quantity.Should().Be(4);
@@ -212,27 +284,48 @@ public sealed class ActiveAllocationPredicateTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         await using (var context = harness.CreateContext(tenantId))
         {
             var repository = harness.CreateRepository(context);
-            (await repository.TryTransitionStatusAsync(
-                reservationId, ReservationStatus.Confirmed, ReservationStatus.CheckedIn)).Should().Be(1);
+            (
+                await repository.TryTransitionStatusAsync(
+                    reservationId,
+                    ReservationStatus.Confirmed,
+                    ReservationStatus.CheckedIn
+                )
+            )
+                .Should()
+                .Be(1);
         }
 
         (await CountOverlappingAsync(harness, tenantId, resourceId))
-            .Should().Be(1, "T09 changes operational state but retains the allocation");
+            .Should()
+            .Be(1, "T09 changes operational state but retains the allocation");
 
         await using (var context = harness.CreateContext(tenantId))
         {
             var repository = harness.CreateRepository(context);
-            (await repository.TryTransitionStatusAsync(
-                reservationId, ReservationStatus.CheckedIn, ReservationStatus.Completed)).Should().Be(1);
+            (
+                await repository.TryTransitionStatusAsync(
+                    reservationId,
+                    ReservationStatus.CheckedIn,
+                    ReservationStatus.Completed
+                )
+            )
+                .Should()
+                .Be(1);
         }
 
         (await CountOverlappingAsync(harness, tenantId, resourceId))
-            .Should().Be(0, "T10 is terminal and no longer competes for capacity");
+            .Should()
+            .Be(0, "T10 is terminal and no longer competes for capacity");
     }
 
     [Fact]
@@ -242,17 +335,29 @@ public sealed class ActiveAllocationPredicateTests
         var tenantId = Guid.NewGuid();
         var resourceId = await harness.SeedResourceAsync(tenantId);
         var reservationId = await harness.SeedReservationAsync(
-            tenantId, resourceId, SlotStart, SlotEnd, ReservationStatus.Confirmed);
+            tenantId,
+            resourceId,
+            SlotStart,
+            SlotEnd,
+            ReservationStatus.Confirmed
+        );
 
         await using (var context = harness.CreateContext(tenantId))
         {
             var repository = harness.CreateRepository(context);
-            (await repository.TryTransitionStatusAsync(
-                reservationId, ReservationStatus.Confirmed, ReservationStatus.NoShow)).Should().Be(1);
+            (
+                await repository.TryTransitionStatusAsync(
+                    reservationId,
+                    ReservationStatus.Confirmed,
+                    ReservationStatus.NoShow
+                )
+            )
+                .Should()
+                .Be(1);
         }
 
         (await CountOverlappingAsync(harness, tenantId, resourceId))
-            .Should().Be(0, "T12 releases the occurrence from booking-time occupancy truth");
+            .Should()
+            .Be(0, "T12 releases the occurrence from booking-time occupancy truth");
     }
 }
-

@@ -1,8 +1,9 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Application.Queries;
@@ -14,19 +15,18 @@ public sealed class GetPartyRolesQueryHandler
     : IRequestHandler<GetPartyRolesQuery, Result<PagedResult<PartyRoleListResponse>>>
 {
     private readonly IPartyRoleRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetPartyRolesQueryHandler(
-        IPartyRoleRepository repository,
-        IMapper mapper)
+    public GetPartyRolesQueryHandler(IPartyRoleRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<PartyRoleListResponse>>> Handle(
         GetPartyRolesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = request.PartyId.HasValue
             ? await _repository.GetPagedAsync(
@@ -34,18 +34,16 @@ public sealed class GetPartyRolesQueryHandler
                 request.PageSize,
                 request.Search,
                 request.PartyId,
-                ct)
-            : await _repository.GetPagedAsync(
-                request.Page,
-                request.PageSize,
-                request.Search,
-                ct);
+                ct
+            )
+            : await _repository.GetPagedAsync(request.Page, request.PageSize, request.Search, ct);
 
-        var dtos = _mapper.Map<List<PartyRoleListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<PartyRoleListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

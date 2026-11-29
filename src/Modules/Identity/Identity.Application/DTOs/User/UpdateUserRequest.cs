@@ -16,4 +16,7 @@ public sealed record UpdateUserRequest(
     [MaxLength(100)] string? City,
     string? Notes
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
+    public byte[]? RowVersion { get; set; }
+}

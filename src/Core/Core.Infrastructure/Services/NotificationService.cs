@@ -12,26 +12,29 @@ namespace Core.Infrastructure.Services;
 
 /// <summary>
 /// Notification service implementation.
-/// Persists notifications and broadcasts via SignalR.
-/// Mirrors AuditService — uses scoped DbContext via IServiceScopeFactory.
+/// Persists notifications, checks per-user NotificationPreference matrix &amp; Quiet Hours
+/// (with Critical Security Alert Bypass Law), broadcasts via SignalR, and bridges to IEmailQueue.
 /// </summary>
-public sealed class NotificationService : INotificationService
+public sealed partial class NotificationService : INotificationService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IHubContext<NotificationHub, INotificationHubClient> _hubContext;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IEmailQueue? _emailQueue;
     private readonly ILogger<NotificationService> _logger;
 
     public NotificationService(
         IServiceScopeFactory scopeFactory,
         IHubContext<NotificationHub, INotificationHubClient> hubContext,
         IIdEncryptionService idEncryption,
-        ILogger<NotificationService> logger
+        ILogger<NotificationService> logger,
+        IEmailQueue? emailQueue = null
     )
     {
         _scopeFactory = scopeFactory;
         _hubContext = hubContext;
         _idEncryption = idEncryption;
+        _emailQueue = emailQueue;
         _logger = logger;
     }
 
@@ -83,9 +86,9 @@ public sealed class NotificationService : INotificationService
                 break;
 
             case NotificationTarget.Role when userId.HasValue:
-                // userId here carries the RoleId for role-targeted notifications
                 var roleUserIds = await dbContext.GetUserIdsByRoleAsync(userId.Value, tenantId, ct);
                 foreach (var uid in roleUserIds)
+                {
                     await PersistAndPushAsync(
                         dbContext,
                         uid,
@@ -98,6 +101,7 @@ public sealed class NotificationService : INotificationService
                         metadataJson,
                         ct
                     );
+                }
                 _logger.LogInformation(
                     "Notification sent: {Title} → Role {RoleId} ({Count} users)",
                     title,
@@ -109,6 +113,7 @@ public sealed class NotificationService : INotificationService
             case NotificationTarget.Tenant when tenantId.HasValue:
                 var tenantUserIds = await dbContext.GetUserIdsByTenantAsync(tenantId.Value, ct);
                 foreach (var uid in tenantUserIds)
+                {
                     await PersistAndPushAsync(
                         dbContext,
                         uid,
@@ -121,6 +126,7 @@ public sealed class NotificationService : INotificationService
                         metadataJson,
                         ct
                     );
+                }
                 _logger.LogInformation(
                     "Notification sent: {Title} → Tenant {TenantId} ({Count} users)",
                     title,
@@ -134,6 +140,7 @@ public sealed class NotificationService : INotificationService
                     ? await dbContext.GetUserIdsByTenantAsync(tenantId.Value, ct)
                     : await dbContext.GetAllUserIdsAsync(ct);
                 foreach (var uid in allUserIds)
+                {
                     await PersistAndPushAsync(
                         dbContext,
                         uid,
@@ -146,6 +153,7 @@ public sealed class NotificationService : INotificationService
                         metadataJson,
                         ct
                     );
+                }
                 _logger.LogInformation(
                     "Notification broadcast: {Title} → {Count} users",
                     title,
@@ -175,63 +183,105 @@ public sealed class NotificationService : INotificationService
         CancellationToken ct
     )
     {
-        var notification = new UserNotification
-        {
-            Id = Guid.NewGuid(),
-            UserId = targetUserId,
-            TenantId = tenantId,
-            Title = title,
-            Body = body,
-            Type = type,
-            Category = category,
-            ActionUrl = actionUrl,
-            MetadataJson = metadataJson,
-            IsRead = false,
-            CreatedAt = DateTime.UtcNow,
-        };
+        var prefs = await dbContext
+            .NotificationPreferences.AsNoTracking()
+            .Where(p => p.UserId == targetUserId)
+            .ToListAsync(ct);
 
-        dbContext.UserNotifications.Add(notification);
-        await dbContext.SaveChangesAsync(ct);
+        var isCriticalSecurity = category == NotificationCategory.Security;
+        var isQuietHours =
+            !isCriticalSecurity && IsWithinQuietHours(prefs, DateTime.UtcNow.TimeOfDay);
 
-        // Push via SignalR
-        var pushDto = new NotificationPushDto(
-            _idEncryption.Encrypt(notification.Id),
-            notification.Title,
-            notification.Body,
-            notification.Type.ToString(),
-            notification.Category.ToString(),
-            notification.ActionUrl,
-            notification.CreatedAt
+        var inAppPref = prefs.FirstOrDefault(p =>
+            p.Channel == NotificationChannel.InApp && p.Category == category
         );
+        var inAppEnabled = isCriticalSecurity || (inAppPref?.Enabled ?? true);
 
-        try
+        var emailPref = prefs.FirstOrDefault(p =>
+            p.Channel == NotificationChannel.Email && p.Category == category
+        );
+        var emailEnabled =
+            isCriticalSecurity
+            || (
+                emailPref?.Enabled
+                ?? (category is NotificationCategory.Security or NotificationCategory.System)
+            );
+
+        if (inAppEnabled)
         {
-            await _hubContext.Clients.Group($"user_{targetUserId}").ReceiveNotification(pushDto);
+            var notification = new UserNotification
+            {
+                Id = Guid.NewGuid(),
+                UserId = targetUserId,
+                TenantId = tenantId,
+                Title = title,
+                Body = body,
+                Type = type,
+                Category = category,
+                ActionUrl = actionUrl,
+                MetadataJson = metadataJson,
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow,
+            };
 
-            var count = await dbContext.UserNotifications.CountAsync(
-                n => n.UserId == targetUserId && !n.IsRead,
+            dbContext.UserNotifications.Add(notification);
+            await dbContext.SaveChangesAsync(ct);
+
+            if (!isQuietHours)
+            {
+                var pushDto = new NotificationPushDto(
+                    _idEncryption.Encrypt(notification.Id),
+                    notification.Title,
+                    notification.Body,
+                    notification.Type.ToString(),
+                    notification.Category.ToString(),
+                    notification.ActionUrl,
+                    notification.CreatedAt
+                );
+
+                try
+                {
+                    await _hubContext
+                        .Clients.Group($"user_{targetUserId}")
+                        .ReceiveNotification(pushDto);
+
+                    var count = await dbContext
+                        .UserNotifications.IgnoreQueryFilters()
+                        .CountAsync(
+                            n =>
+                                n.UserId == targetUserId
+                                && !n.IsRead
+                                && n.TenantId == notification.TenantId,
+                            ct
+                        );
+                    await _hubContext
+                        .Clients.Group($"user_{targetUserId}")
+                        .UnreadCountUpdated(count);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to push notification via SignalR to user {UserId}",
+                        targetUserId
+                    );
+                }
+            }
+        }
+
+        if (emailEnabled && !isQuietHours && _emailQueue is not null)
+        {
+            await EnqueueEmailNotificationAsync(
+                dbContext,
+                targetUserId,
+                title,
+                body,
+                type,
+                category,
+                actionUrl,
+                isCriticalSecurity,
                 ct
             );
-            await _hubContext.Clients.Group($"user_{targetUserId}").UnreadCountUpdated(count);
         }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Failed to push notification via SignalR to user {UserId}",
-                targetUserId
-            );
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<int> GetUnreadCountAsync(Guid userId, CancellationToken ct = default)
-    {
-        await using var scope = _scopeFactory.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<INotificationDbContext>();
-        return await dbContext.UserNotifications.CountAsync(
-            n => n.UserId == userId && !n.IsRead,
-            ct
-        );
     }
 }

@@ -9,6 +9,9 @@ namespace Identity.Infrastructure.Persistence;
 /// </summary>
 public sealed class IdentityUnitOfWork : UnitOfWork, IIdentityUnitOfWork
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="IdentityUnitOfWork"/>.
+    /// </summary>
     public IdentityUnitOfWork(IdentityDbContext context)
         : base(context) { }
 }

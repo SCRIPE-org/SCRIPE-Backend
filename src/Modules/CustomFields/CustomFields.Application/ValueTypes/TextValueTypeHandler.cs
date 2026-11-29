@@ -30,12 +30,14 @@ public sealed partial class TextValueTypeHandler : IValueTypeHandler
     public CustomFieldValueType Type => CustomFieldValueType.Text;
 
     /// <summary>Mirrors VALUE_TYPE_CATALOG.Text (valueTypeRegistry.ts) exactly.</summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.text",
-        BadgeVariant: "secondary",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "text");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.text",
+            BadgeVariant: "secondary",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "text"
+        );
 
     public (object?, bool) Parse(object? raw) => ValueTypeParsing.ExtractScalar(raw);
 
@@ -54,8 +56,11 @@ public sealed partial class TextValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.MaxLength,
-                _l["customFields.values.textTooLong",
-                    new { key = definition.Key, max = MaxTextLength }]);
+                _l[
+                    "customFields.values.textTooLong",
+                    new { key = definition.Key, max = MaxTextLength }
+                ]
+            );
         }
 
         if (text is not null && definition.ValidatorKind is { } kind)
@@ -65,8 +70,8 @@ public sealed partial class TextValueTypeHandler : IValueTypeHandler
             {
                 return Error.Validation(
                     ErrorCodes.MaxLength,
-                    _l["customFields.values.textTooLong",
-                        new { key = definition.Key, max }]);
+                    _l["customFields.values.textTooLong", new { key = definition.Key, max }]
+                );
             }
 
             var validatorError = RunValidator(kind, text, definition);
@@ -79,15 +84,22 @@ public sealed partial class TextValueTypeHandler : IValueTypeHandler
         return text;
     }
 
-    private Error TimedOutError(RegexMatchTimeoutException ex, CustomField definition, ValidatorKind kind)
+    private Error TimedOutError(
+        RegexMatchTimeoutException ex,
+        CustomField definition,
+        ValidatorKind kind
+    )
     {
         _logger.LogWarning(
             ex,
             "Validator pattern match timed out for field {FieldKey} (validator kind {ValidatorKind})",
-            definition.Key, kind);
+            definition.Key,
+            kind
+        );
         return Error.Validation(
             ErrorCodes.InvalidFormat,
-            _l["customFields.values.validatorTimedOut", new { key = definition.Key }]);
+            _l["customFields.values.validatorTimedOut", new { key = definition.Key }]
+        );
     }
 
     public void Write(object? validatedScalar, ValueColumnWriter columns)

@@ -1,10 +1,10 @@
-using Entitlements.Application.Queries.Features.GetFeatureById;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Features.GetFeatureById;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Features.GetFeatureById;
@@ -12,7 +12,8 @@ namespace Entitlements.Application.Queries.Features.GetFeatureById;
 /// <summary>
 /// Handler for GetFeatureByIdQuery
 /// </summary>
-public sealed class GetFeatureByIdQueryHandler : IRequestHandler<GetFeatureByIdQuery, Result<FeatureResponse>>
+public sealed class GetFeatureByIdQueryHandler
+    : IRequestHandler<GetFeatureByIdQuery, Result<FeatureResponse>>
 {
     private readonly IFeatureRepository _repository;
     private readonly IIdEncryptionService _idEncryption;

@@ -19,9 +19,16 @@ public sealed class PluginLifecycleManager(
     ILogger<PluginLifecycleManager> logger
 )
 {
-    public async Task<Result> CleanupAfterUninstallAsync(Guid installationId, Guid tenantId, CancellationToken ct)
+    public async Task<Result> CleanupAfterUninstallAsync(
+        Guid installationId,
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
-        logger.LogInformation("Running post-uninstall cleanup for installation {Id}", installationId);
+        logger.LogInformation(
+            "Running post-uninstall cleanup for installation {Id}",
+            installationId
+        );
 
         await dataStoreRepo.DeleteByInstallationAsync(installationId, ct);
         await uow.SaveChangesAsync(ct);
@@ -29,7 +36,11 @@ public sealed class PluginLifecycleManager(
         return Result.Success();
     }
 
-    public async Task<Result> ValidateUpgradeCompatibilityAsync(Guid installationId, Guid newVersionId, CancellationToken ct)
+    public async Task<Result> ValidateUpgradeCompatibilityAsync(
+        Guid installationId,
+        Guid newVersionId,
+        CancellationToken ct
+    )
     {
         var installation = await installationRepo.GetByIdAsync(installationId, ct);
         if (installation is null)
@@ -39,16 +50,28 @@ public sealed class PluginLifecycleManager(
         if (currentPlugin is null)
             return Result.Failure(Error.NotFound("Plugin definition not found"));
 
-        logger.LogInformation("Validating upgrade compatibility for installation {Id} → version {VersionId}",
-            installationId, newVersionId);
+        logger.LogInformation(
+            "Validating upgrade compatibility for installation {Id} → version {VersionId}",
+            installationId,
+            newVersionId
+        );
 
         return Result.Success();
     }
 
-    public async Task<Result> RecordInstallationEventAsync(Guid installationId, Guid pluginDefId, Guid tenantId, CancellationToken ct)
+    public async Task<Result> RecordInstallationEventAsync(
+        Guid installationId,
+        Guid pluginDefId,
+        Guid tenantId,
+        CancellationToken ct
+    )
     {
-        logger.LogInformation("Plugin installed: installation={InstallationId}, plugin={PluginDefId}, tenant={TenantId}",
-            installationId, pluginDefId, tenantId);
+        logger.LogInformation(
+            "Plugin installed: installation={InstallationId}, plugin={PluginDefId}, tenant={TenantId}",
+            installationId,
+            pluginDefId,
+            tenantId
+        );
         return Result.Success();
     }
 }

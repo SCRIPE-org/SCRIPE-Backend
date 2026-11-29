@@ -1,6 +1,6 @@
+using CatalogPricing.Domain.Entities;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using CatalogPricing.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace CatalogPricing.Infrastructure.Persistence;
@@ -17,10 +17,9 @@ public abstract class CatalogPricingDbContext : BaseDbContext
     public CatalogPricingDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.

@@ -1,11 +1,11 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Core.Application.Localization;
 using Core.Application.Events;
+using Core.Application.Localization;
 using Plugins.Application.Abstractions;
-using Plugins.Domain.Events;
 using Plugins.Domain.Entities;
-using AstraFlow.Mediator;
+using Plugins.Domain.Events;
 
 namespace Plugins.Application.Commands.InstallPlugin;
 
@@ -47,9 +47,15 @@ public sealed class InstallPluginCommandHandler(
             return Result.Failure<Guid>(Error.NotFound("Plugin not found"));
 
         if (plugin.Status != PluginStatus.Published)
-            return Result.Failure<Guid>(Error.Validation("Plugin is not available for installation"));
+            return Result.Failure<Guid>(
+                Error.Validation("Plugin is not available for installation")
+            );
 
-        var existing = await installationRepo.GetByTenantAndPluginAsync(request.TenantId, request.PluginDefinitionId, ct);
+        var existing = await installationRepo.GetByTenantAndPluginAsync(
+            request.TenantId,
+            request.PluginDefinitionId,
+            ct
+        );
         if (existing is not null)
             return Result.Failure<Guid>(Error.Conflict("Plugin is already installed"));
 
@@ -74,10 +80,14 @@ public sealed class InstallPluginCommandHandler(
         await uow.SaveChangesAsync(ct);
 
         // PluginInstallation is AuditableEntity (not AggregateRoot), so we publish directly.
-        await eventPublisher.PublishAsync(new PluginInstalledEvent(
-            installation.Id,
-            installation.PluginDefinitionId,
-            installation.TenantId), ct);
+        await eventPublisher.PublishAsync(
+            new PluginInstalledEvent(
+                installation.Id,
+                installation.PluginDefinitionId,
+                installation.TenantId
+            ),
+            ct
+        );
 
         return Result.Success(installation.Id);
     }

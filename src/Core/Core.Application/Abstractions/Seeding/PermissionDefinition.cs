@@ -18,9 +18,18 @@ namespace Core.Application.Abstractions.Seeding;
 /// matching — reachable only through an explicit platform-admin role assignment. Set this on
 /// permissions that manage data across ALL tenants, not a tenant's own self-service data.
 /// </param>
-/// <summary>
-/// Represents the PermissionDefinition type.
-/// </summary>
+/// <param name="DefaultRoles">Role codes that receive this permission automatically when tenant roles are bootstrapped.</param>
+/// <param name="RequiredAnyFeatures">
+/// Optional list of alternative feature flags where any single enabled (<c>"true"</c>) feature
+/// satisfies the permission gate (used when a permission spans platform admin and vendor portals).
+/// When provided, <paramref name="RequiredFeature"/> should hold the primary canonical feature key.
+/// </param>
+/// <param name="IsGloballyAvailable">
+/// Explicitly marks permissions that have no edition feature toggle because they are globally
+/// available within their scope (e.g., global tenant self-service <c>profile.*</c>,
+/// <c>tenants.view_self</c>, <c>identity_context.*</c>, or unflagged <c>PlatformOnly</c> operations).
+/// Eliminates ambiguity from legacy <see langword="null"/> feature declarations.
+/// </param>
 public sealed record PermissionDefinition(
     string Resource,
     string Action,
@@ -32,5 +41,45 @@ public sealed record PermissionDefinition(
     string? RequiredModule = null,
     string? RequiredFeature = null,
     bool PlatformOnly = false,
-    IReadOnlyList<string>? DefaultRoles = null
-);
+    IReadOnlyList<string>? DefaultRoles = null,
+    IReadOnlyList<string>? RequiredAnyFeatures = null,
+    bool IsGloballyAvailable = false
+)
+{
+    /// <summary>Gets the canonical dot-separated permission code (<c>Resource.Action</c>).</summary>
+    public string Code => $"{Resource}.{Action}";
+
+    /// <summary>
+    /// Returns the distinct ordered set of feature keys capable of satisfying this permission's
+    /// feature requirement (combining <see cref="RequiredFeature"/> and <see cref="RequiredAnyFeatures"/>).
+    /// </summary>
+    public IReadOnlyList<string> GetEffectiveRequiredFeatures()
+    {
+        var keys = new List<string>();
+        if (!string.IsNullOrWhiteSpace(RequiredFeature))
+            keys.Add(RequiredFeature);
+
+        if (RequiredAnyFeatures is not null)
+        {
+            foreach (var key in RequiredAnyFeatures)
+            {
+                if (
+                    !string.IsNullOrWhiteSpace(key)
+                    && !keys.Contains(key, StringComparer.OrdinalIgnoreCase)
+                )
+                {
+                    keys.Add(key);
+                }
+            }
+        }
+
+        return keys;
+    }
+
+    /// <summary>
+    /// Gets whether this permission has explicit feature ownership — either one or more required
+    /// feature keys or an explicit global-availability declaration.
+    /// </summary>
+    public bool HasExplicitFeatureOwnership =>
+        IsGloballyAvailable || GetEffectiveRequiredFeatures().Count > 0;
+}

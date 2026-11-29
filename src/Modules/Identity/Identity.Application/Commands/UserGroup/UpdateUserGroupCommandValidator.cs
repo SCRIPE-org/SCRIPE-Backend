@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.UserGroup;
 /// </summary>
 public sealed class UpdateUserGroupCommandValidator : AbstractValidator<UpdateUserGroupCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateUserGroupCommandValidator"/> class.
+    /// </summary>
     public UpdateUserGroupCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

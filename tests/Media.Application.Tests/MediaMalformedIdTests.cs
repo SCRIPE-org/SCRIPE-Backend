@@ -1,8 +1,9 @@
+using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Services;
-using AstraFlow.Mapper;
 using Media.Application.Abstractions;
 using Media.Application.Commands;
 using Media.Application.Queries;
@@ -33,19 +34,23 @@ namespace Media.Application.Tests;
 public sealed class MediaMalformedIdTests
 {
     private readonly IIdEncryptionService _realIdEncryption = new IdEncryptionService(
-        Options.Create(new IdEncryptionOptions()));
+        Options.Create(new IdEncryptionOptions())
+    );
 
     /// <summary>An id encrypted under a DIFFERENT key — models key rotation and a stale bookmarked id.</summary>
     private readonly IIdEncryptionService _rotatedKeyEncryption = new IdEncryptionService(
-        Options.Create(new IdEncryptionOptions { Key = "a-completely-different-recovery-test-key-0001" }));
+        Options.Create(
+            new IdEncryptionOptions { Key = "a-completely-different-recovery-test-key-0001" }
+        )
+    );
 
     public static TheoryData<string> BadIds() =>
         new()
         {
             "not-a-valid-encrypted-payload!!", // malformed base64
-            "undefined",                       // the literal the frontend sends when a value is missing
-            "",                                // empty payload -> "too short"
-            "AAAA",                            // valid base64, invalid protected payload
+            "undefined", // the literal the frontend sends when a value is missing
+            "", // empty payload -> "too short"
+            "AAAA", // valid base64, invalid protected payload
         };
 
     private static ILocalizer Localizer()
@@ -79,10 +84,12 @@ public sealed class MediaMalformedIdTests
         var handler = new GetMediasByIdQueryHandler(
             Substitute.For<IMediasRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
-            Localizer());
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetMediasByIdQuery(badId), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetMediasByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
 
         var result = await handler.Handle(new GetMediasByIdQuery(badId), CancellationToken.None);
@@ -97,7 +104,12 @@ public sealed class MediaMalformedIdTests
         var repository = Substitute.For<IMediasRepository>();
         var unitOfWork = Substitute.For<IMediaUnitOfWork>();
 
-        var handler = new UpdateMediasCommandHandler(repository, _realIdEncryption, unitOfWork, Localizer());
+        var handler = new UpdateMediasCommandHandler(
+            repository,
+            _realIdEncryption,
+            unitOfWork,
+            Localizer()
+        );
         var command = new UpdateMediasCommand(badId, "name", null, true);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -116,7 +128,12 @@ public sealed class MediaMalformedIdTests
         var repository = Substitute.For<IMediasRepository>();
         var unitOfWork = Substitute.For<IMediaUnitOfWork>();
 
-        var handler = new DeleteMediasCommandHandler(repository, _realIdEncryption, unitOfWork, Localizer());
+        var handler = new DeleteMediasCommandHandler(
+            repository,
+            _realIdEncryption,
+            unitOfWork,
+            Localizer()
+        );
         var command = new DeleteMediasCommand(badId);
 
         var act = async () => await handler.Handle(command, CancellationToken.None);
@@ -137,10 +154,12 @@ public sealed class MediaMalformedIdTests
         var handler = new GetMediasByIdQueryHandler(
             Substitute.For<IMediasRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
-            Localizer());
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var act = async () => await handler.Handle(new GetMediasByIdQuery(stale), CancellationToken.None);
+        var act = async () =>
+            await handler.Handle(new GetMediasByIdQuery(stale), CancellationToken.None);
         await act.Should().NotThrowAsync();
 
         var result = await handler.Handle(new GetMediasByIdQuery(stale), CancellationToken.None);
@@ -158,10 +177,14 @@ public sealed class MediaMalformedIdTests
         var handler = new GetMediasByIdQueryHandler(
             Substitute.For<IMediasRepository>(),
             _realIdEncryption,
-            Substitute.For<IMapper>(),
-            Localizer());
+            new SecureIdMapper(new TestSecureIdCodec()),
+            Localizer()
+        );
 
-        var result = await handler.Handle(new GetMediasByIdQuery(encryptedEmpty), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetMediasByIdQuery(encryptedEmpty),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
     }

@@ -30,11 +30,15 @@ public sealed class PrepareChangePlanCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<PrepareChangePlanCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PrepareChangePlanCommandHandler"/> class.
+    /// </summary>
     public PrepareChangePlanCommandHandler(
         ISignupSessionRepository sessions,
         IIdEncryptionService idEncryption,
         IIdentityUnitOfWork unitOfWork,
-        ILogger<PrepareChangePlanCommandHandler> logger)
+        ILogger<PrepareChangePlanCommandHandler> logger
+    )
     {
         _sessions = sessions;
         _idEncryption = idEncryption;
@@ -42,24 +46,32 @@ public sealed class PrepareChangePlanCommandHandler
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the prepare change plan operation.
+    /// </summary>
     public async Task<Result<PrepareChangePlanResult>> Handle(
-        PrepareChangePlanCommand request, CancellationToken ct)
+        PrepareChangePlanCommand request,
+        CancellationToken ct
+    )
     {
         var session = await _sessions.GetByRefAsync(request.SignupRef, ct);
         if (session == null)
             return Error.NotFound("session_not_found", "Signup session not found or has expired.");
 
         if (session.Status is SignupSessionStatus.Consumed or SignupSessionStatus.Active)
-            return Error.Conflict("session_completed",
-                "This signup has already been completed and cannot be changed.");
+            return Error.Conflict(
+                "session_completed",
+                "This signup has already been completed and cannot be changed."
+            );
 
         if (session.Status is SignupSessionStatus.Failed or SignupSessionStatus.Abandoned)
-            return Error.Conflict("session_terminal",
-                "This signup session is no longer active. Please start a new signup.");
+            return Error.Conflict(
+                "session_terminal",
+                "This signup session is no longer active. Please start a new signup."
+            );
 
         if (!session.TenantId.HasValue)
-            return Error.Problem("no_tenant",
-                "No tenant is associated with this signup session.");
+            return Error.Problem("no_tenant", "No tenant is associated with this signup session.");
 
         // Capture old details for Entitlements cancellation
         var oldCheckoutSessionId = session.ActiveCheckoutSessionId;
@@ -78,9 +90,12 @@ public sealed class PrepareChangePlanCommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
 
         _logger.LogInformation(
-            "PrepareChangePlan: reset session {SessionId} to Pending for tenant {TenantId}. " +
-            "Old checkout: {OldCheckout}",
-            session.Id, session.TenantId.Value, oldCheckoutSessionId);
+            "PrepareChangePlan: reset session {SessionId} to Pending for tenant {TenantId}. "
+                + "Old checkout: {OldCheckout}",
+            session.Id,
+            session.TenantId.Value,
+            oldCheckoutSessionId
+        );
 
         return new PrepareChangePlanResult(
             TenantId: encryptedTenantId,

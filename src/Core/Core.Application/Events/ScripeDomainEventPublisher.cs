@@ -22,11 +22,16 @@ public class ScripeDomainEventPublisher : IDomainEventPublisher
         await _publisher.Publish(notification, ct);
     }
 
-    public async Task PublishAllAsync(IEnumerable<IDomainEvent> domainEvents, CancellationToken ct = default)
+    public async Task PublishAllAsync(
+        IEnumerable<IDomainEvent> domainEvents,
+        CancellationToken ct = default
+    )
     {
         foreach (var domainEvent in domainEvents)
         {
-            var notificationType = typeof(DomainEventNotification<>).MakeGenericType(domainEvent.GetType());
+            var notificationType = typeof(DomainEventNotification<>).MakeGenericType(
+                domainEvent.GetType()
+            );
             var notification = Activator.CreateInstance(notificationType, domainEvent);
             if (notification != null)
             {

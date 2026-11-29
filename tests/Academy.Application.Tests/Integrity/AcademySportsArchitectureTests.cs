@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Academy.Application.Commands;
 using Academy.Application.Contracts;
 using Academy.Application.Queries;
@@ -45,7 +45,7 @@ public sealed class AcademySportsArchitectureTests
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
             {
                 var fieldType = field.FieldType.FullName ?? "";
-                fieldType.Should().NotStartWith("SportsCore.",
+                fieldType.StartsWith("SportsCore.", StringComparison.Ordinal).Should().BeFalse(
                     $"Type '{type.FullName}' contains field '{field.Name}' of SportsCore type '{fieldType}'.");
             }
 
@@ -53,7 +53,7 @@ public sealed class AcademySportsArchitectureTests
             foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
             {
                 var propType = prop.PropertyType.FullName ?? "";
-                propType.Should().NotStartWith("SportsCore.",
+                propType.StartsWith("SportsCore.", StringComparison.Ordinal).Should().BeFalse(
                     $"Type '{type.FullName}' contains property '{prop.Name}' of SportsCore type '{propType}'.");
             }
 
@@ -63,7 +63,7 @@ public sealed class AcademySportsArchitectureTests
                 foreach (var param in ctor.GetParameters())
                 {
                     var paramType = param.ParameterType.FullName ?? "";
-                    paramType.Should().NotStartWith("SportsCore.",
+                    paramType.StartsWith("SportsCore.", StringComparison.Ordinal).Should().BeFalse(
                         $"Constructor in '{type.FullName}' accepts parameter '{param.Name}' of SportsCore type '{paramType}'.");
                 }
             }

@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Events;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Events;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UpgradePlugin;
 
@@ -35,11 +35,15 @@ public sealed class UpgradePluginCommandHandler(
         installationRepo.Update(installation);
         await uow.SaveChangesAsync(ct);
 
-        await eventPublisher.PublishAsync(new PluginVersionUpgradedEvent(
-            installation.Id,
-            installation.TenantId,
-            oldVersionId,
-            request.NewVersionId), ct);
+        await eventPublisher.PublishAsync(
+            new PluginVersionUpgradedEvent(
+                installation.Id,
+                installation.TenantId,
+                oldVersionId,
+                request.NewVersionId
+            ),
+            ct
+        );
 
         return Result.Success();
     }

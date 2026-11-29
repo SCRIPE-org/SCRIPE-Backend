@@ -1,10 +1,10 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
-using PartyKernel.Application.Commands;
 using PartyKernel.Application.Abstractions;
+using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
@@ -15,8 +15,10 @@ using Entity = PartyKernel.Domain.Entities.ContactPoint;
 
 public sealed class CreateContactPointCommandHandlerTests
 {
-    private readonly IContactPointRepository _repository = Substitute.For<IContactPointRepository>();
-    private readonly IContactPointCreateReceiptRepository _receipts = Substitute.For<IContactPointCreateReceiptRepository>();
+    private readonly IContactPointRepository _repository =
+        Substitute.For<IContactPointRepository>();
+    private readonly IContactPointCreateReceiptRepository _receipts =
+        Substitute.For<IContactPointCreateReceiptRepository>();
     private readonly IPartyRepository _partyRepository = Substitute.For<IPartyRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
@@ -32,15 +34,28 @@ public sealed class CreateContactPointCommandHandlerTests
         _currentUser.TenantId.Returns(Guid.NewGuid());
         // Default: any queried party resolves as a valid, same-tenant party so existing
         // happy-path tests below (which use inline Guid.NewGuid() ids) keep passing.
-        _partyRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _partyRepository
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new Party { Id = callInfo.Arg<Guid>() });
-        _handler = new CreateContactPointCommandHandler(_repository, _receipts, _partyRepository, _unitOfWork, _l, _currentUser);
+        _handler = new CreateContactPointCommandHandler(
+            _repository,
+            _receipts,
+            _partyRepository,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
     public async Task Handle_ShouldReturnInternalId_WhenEntityIsCreatedSuccessfully()
     {
-        var command = new CreateContactPointCommand(Guid.NewGuid(), ContactPointType.Email, "layla.haddad@sahara-sports.eg", true);
+        var command = new CreateContactPointCommand(
+            Guid.NewGuid(),
+            ContactPointType.Email,
+            "layla.haddad@sahara-sports.eg",
+            true
+        );
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
@@ -54,7 +69,12 @@ public sealed class CreateContactPointCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
-        var command = new CreateContactPointCommand(Guid.NewGuid(), ContactPointType.Phone, "+20 100 234 5678", false);
+        var command = new CreateContactPointCommand(
+            Guid.NewGuid(),
+            ContactPointType.Phone,
+            "+20 100 234 5678",
+            false
+        );
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
 
@@ -70,7 +90,12 @@ public sealed class CreateContactPointCommandHandlerTests
     {
         // Recovery: PartyId was previously assigned with zero existence/tenant check.
         var partyId = Guid.NewGuid();
-        var command = new CreateContactPointCommand(partyId, ContactPointType.Email, "layla.haddad@sahara-sports.eg", true);
+        var command = new CreateContactPointCommand(
+            partyId,
+            ContactPointType.Email,
+            "layla.haddad@sahara-sports.eg",
+            true
+        );
         _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -86,8 +111,14 @@ public sealed class CreateContactPointCommandHandlerTests
     public async Task Handle_ShouldReturnNotFound_WhenPartyIsInactive()
     {
         var partyId = Guid.NewGuid();
-        var command = new CreateContactPointCommand(partyId, ContactPointType.Email, "layla@example.test", true);
-        _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+        var command = new CreateContactPointCommand(
+            partyId,
+            ContactPointType.Email,
+            "layla@example.test",
+            true
+        );
+        _partyRepository
+            .GetByIdAsync(partyId, Arg.Any<CancellationToken>())
             .Returns(new Party { Id = partyId, IsActive = false });
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -105,15 +136,23 @@ public sealed class CreateContactPointCommandHandlerTests
         var tenantId = _currentUser.TenantId!.Value;
         var contactPointId = Guid.NewGuid();
         var command = new CreateContactPointCommand(
-            Guid.NewGuid(), ContactPointType.Email, "layla@example.test", true, "stable-key");
-        _receipts.FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
-            .Returns(new ContactPointCreateReceipt
-            {
-                TenantId = tenantId,
-                KeyHash = command.KeyHash!,
-                RequestHash = command.RequestHash,
-                ContactPointId = contactPointId,
-            });
+            Guid.NewGuid(),
+            ContactPointType.Email,
+            "layla@example.test",
+            true,
+            "stable-key"
+        );
+        _receipts
+            .FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
+            .Returns(
+                new ContactPointCreateReceipt
+                {
+                    TenantId = tenantId,
+                    KeyHash = command.KeyHash!,
+                    RequestHash = command.RequestHash,
+                    ContactPointId = contactPointId,
+                }
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -128,15 +167,23 @@ public sealed class CreateContactPointCommandHandlerTests
     {
         var tenantId = _currentUser.TenantId!.Value;
         var command = new CreateContactPointCommand(
-            Guid.NewGuid(), ContactPointType.Email, "new@example.test", true, "stable-key");
-        _receipts.FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
-            .Returns(new ContactPointCreateReceipt
-            {
-                TenantId = tenantId,
-                KeyHash = command.KeyHash!,
-                RequestHash = "different-request-hash",
-                ContactPointId = Guid.NewGuid(),
-            });
+            Guid.NewGuid(),
+            ContactPointType.Email,
+            "new@example.test",
+            true,
+            "stable-key"
+        );
+        _receipts
+            .FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
+            .Returns(
+                new ContactPointCreateReceipt
+                {
+                    TenantId = tenantId,
+                    KeyHash = command.KeyHash!,
+                    RequestHash = "different-request-hash",
+                    ContactPointId = Guid.NewGuid(),
+                }
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -151,11 +198,22 @@ public sealed class CreateContactPointCommandHandlerTests
     {
         var tenantId = _currentUser.TenantId!.Value;
         var command = new CreateContactPointCommand(
-            Guid.NewGuid(), ContactPointType.Phone, "+201001234567", true, "stable-key");
+            Guid.NewGuid(),
+            ContactPointType.Phone,
+            "+201001234567",
+            true,
+            "stable-key"
+        );
         Entity? addedContactPoint = null;
         ContactPointCreateReceipt? addedReceipt = null;
-        await _repository.AddAsync(Arg.Do<Entity>(entity => addedContactPoint = entity), Arg.Any<CancellationToken>());
-        await _receipts.AddAsync(Arg.Do<ContactPointCreateReceipt>(receipt => addedReceipt = receipt), Arg.Any<CancellationToken>());
+        await _repository.AddAsync(
+            Arg.Do<Entity>(entity => addedContactPoint = entity),
+            Arg.Any<CancellationToken>()
+        );
+        await _receipts.AddAsync(
+            Arg.Do<ContactPointCreateReceipt>(receipt => addedReceipt = receipt),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -175,7 +233,12 @@ public sealed class CreateContactPointCommandHandlerTests
     {
         var tenantId = _currentUser.TenantId!.Value;
         var command = new CreateContactPointCommand(
-            Guid.NewGuid(), ContactPointType.Email, "layla@example.test", true, "stable-key");
+            Guid.NewGuid(),
+            ContactPointType.Email,
+            "layla@example.test",
+            true,
+            "stable-key"
+        );
         var contactPointId = Guid.NewGuid();
         var winner = new ContactPointCreateReceipt
         {
@@ -184,12 +247,17 @@ public sealed class CreateContactPointCommandHandlerTests
             RequestHash = command.RequestHash,
             ContactPointId = contactPointId,
         };
-        _receipts.FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
+        _receipts
+            .FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult<ContactPointCreateReceipt?>(null),
-                Task.FromResult<ContactPointCreateReceipt?>(winner));
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns<Task>(_ => throw new Microsoft.EntityFrameworkCore.DbUpdateException("unique receipt race"));
+                Task.FromResult<ContactPointCreateReceipt?>(winner)
+            );
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns<Task>(_ =>
+                throw new Microsoft.EntityFrameworkCore.DbUpdateException("unique receipt race")
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -204,7 +272,12 @@ public sealed class CreateContactPointCommandHandlerTests
         // A cross-tenant party is invisible to the tenant-scoped repository query, so it
         // surfaces identically to a nonexistent id: GetByIdAsync returns null.
         var partyId = Guid.NewGuid();
-        var command = new CreateContactPointCommand(partyId, ContactPointType.Email, "layla.haddad@sahara-sports.eg", true);
+        var command = new CreateContactPointCommand(
+            partyId,
+            ContactPointType.Email,
+            "layla.haddad@sahara-sports.eg",
+            true
+        );
         _partyRepository.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns((Party?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -224,13 +297,20 @@ public sealed class CreateContactPointCommandHandlerTests
         // NULL TenantId row as visible to every tenant, turning a missing guard into a live
         // cross-tenant leak.
         _currentUser.TenantId.Returns((Guid?)null);
-        var command = new CreateContactPointCommand(Guid.NewGuid(), ContactPointType.Email, "layla.haddad@sahara-sports.eg", true);
+        var command = new CreateContactPointCommand(
+            Guid.NewGuid(),
+            ContactPointType.Email,
+            "layla.haddad@sahara-sports.eg",
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _partyRepository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -239,13 +319,20 @@ public sealed class CreateContactPointCommandHandlerTests
     public async Task Handle_ShouldReturnUnauthorized_WhenCurrentUserTenantIsEmpty()
     {
         _currentUser.TenantId.Returns(Guid.Empty);
-        var command = new CreateContactPointCommand(Guid.NewGuid(), ContactPointType.Email, "layla@example.test", true);
+        var command = new CreateContactPointCommand(
+            Guid.NewGuid(),
+            ContactPointType.Email,
+            "layla@example.test",
+            true
+        );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _partyRepository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _partyRepository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _repository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }

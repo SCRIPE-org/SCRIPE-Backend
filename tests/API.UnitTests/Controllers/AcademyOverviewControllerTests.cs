@@ -6,7 +6,7 @@ using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;

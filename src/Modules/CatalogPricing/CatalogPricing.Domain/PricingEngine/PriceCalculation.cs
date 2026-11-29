@@ -76,7 +76,8 @@ public sealed record PriceCalculation
         Guid? winningCandidateId,
         PricingRejectionReason? rejectionReason,
         string explanation,
-        IReadOnlyList<PricingTraceEntry> trace)
+        IReadOnlyList<PricingTraceEntry> trace
+    )
     {
         IsPriced = isPriced;
         OfferingId = offeringId;
@@ -103,15 +104,25 @@ public sealed record PriceCalculation
         PricingTier winningTier,
         Guid winningCandidateId,
         string explanation,
-        IReadOnlyList<PricingTraceEntry> trace)
+        IReadOnlyList<PricingTraceEntry> trace
+    )
     {
         var roundingAdjustment = amount - (subtotal - discountTotal);
         return new PriceCalculation(
             isPriced: true,
-            offeringId, partyId, currencyCode,
-            subtotal, discountTotal, roundingAdjustment, amount,
-            winningTier, winningCandidateId, rejectionReason: null,
-            explanation, trace);
+            offeringId,
+            partyId,
+            currencyCode,
+            subtotal,
+            discountTotal,
+            roundingAdjustment,
+            amount,
+            winningTier,
+            winningCandidateId,
+            rejectionReason: null,
+            explanation,
+            trace
+        );
     }
 
     public static PriceCalculation Unpriceable(
@@ -119,11 +130,21 @@ public sealed record PriceCalculation
         Guid partyId,
         PricingRejectionReason rejectionReason,
         string explanation,
-        IReadOnlyList<PricingTraceEntry> trace) =>
+        IReadOnlyList<PricingTraceEntry> trace
+    ) =>
         new(
             isPriced: false,
-            offeringId, partyId, currencyCode: null,
-            subtotal: null, discountTotal: null, roundingAdjustment: null, amount: null,
-            winningTier: null, winningCandidateId: null, rejectionReason,
-            explanation, trace);
+            offeringId,
+            partyId,
+            currencyCode: null,
+            subtotal: null,
+            discountTotal: null,
+            roundingAdjustment: null,
+            amount: null,
+            winningTier: null,
+            winningCandidateId: null,
+            rejectionReason,
+            explanation,
+            trace
+        );
 }

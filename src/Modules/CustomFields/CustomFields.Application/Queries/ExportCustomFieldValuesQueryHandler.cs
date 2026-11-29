@@ -1,11 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -110,7 +110,8 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         IEnumerable<IModuleFeatureProvider> featureProviders,
         IValueTypeHandlerRegistry registry,
         ICustomFieldRestrictionResolver restrictions,
-        ICustomFieldValueExportService exporter)
+        ICustomFieldValueExportService exporter
+    )
     {
         _definitions = definitions;
         _values = values;
@@ -139,14 +140,17 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             .Any(f => f.Key == CustomFieldsCutoverFlags.FlagNameFor(entityTypeKey));
 
     public async Task<Result<ExportResult>> Handle(
-        ExportCustomFieldValuesQuery request, CancellationToken ct)
+        ExportCustomFieldValuesQuery request,
+        CancellationToken ct
+    )
     {
         var entityType = _entityTypes.Get(request.EntityTypeKey);
         if (entityType is null)
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+            );
         }
 
         if (!_currentUser.HasPermission($"{entityType.PermissionResource}.view"))
@@ -158,10 +162,14 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
 
         // Tier-1 field-level security -- THE security-critical line. See the type doc's gate 4.
         var restrictedKeys = _restrictions.GetRestrictedKeys(entityType.PermissionResource);
-        var canViewSensitive = _currentUser.IsSystemProtectedAdmin || _currentUser.HasPermission("custom-fields.view-sensitive");
-        var definitions = (restrictedKeys.Count == 0
+        var canViewSensitive =
+            _currentUser.IsSystemProtectedAdmin
+            || _currentUser.HasPermission("custom-fields.view-sensitive");
+        var definitions = (
+            restrictedKeys.Count == 0
                 ? allDefinitions
-                : allDefinitions.Where(d => !restrictedKeys.Contains(d.Key)))
+                : allDefinitions.Where(d => !restrictedKeys.Contains(d.Key))
+        )
             .Where(d => canViewSensitive || d.Sensitivity < FieldSensitivity.Confidential)
             .OrderBy(d => d.SortOrder)
             .ThenBy(d => d.Key, StringComparer.Ordinal)
@@ -189,8 +197,14 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         while (true)
         {
             var pageResult = await _lookup.SearchAsync(
-                new EntityLookupRequest(entityType.Key, null, page, PagedResult<EntityLookupItem>.MaxPageSize),
-                ct);
+                new EntityLookupRequest(
+                    entityType.Key,
+                    null,
+                    page,
+                    PagedResult<EntityLookupItem>.MaxPageSize
+                ),
+                ct
+            );
 
             if (pageResult.IsFailure)
             {
@@ -215,7 +229,8 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             {
                 return Error.Validation(
                     ErrorCodes.Range,
-                    _l["customFields.export.tooManyValueRows", new { max = MaxExportRows }]);
+                    _l["customFields.export.tooManyValueRows", new { max = MaxExportRows }]
+                );
             }
 
             if (!pageResult.Value.HasNextPage)
@@ -235,20 +250,31 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
         {
             var ownerIds = ownerItems.Select(o => o.Id).ToList();
 
-            useCutover = _cutoverOptions.Value.Enabled
+            useCutover =
+                _cutoverOptions.Value.Enabled
                 && IsEntityTypeRegisteredForCutover(entityType.Key)
                 && _currentUser.TenantId is { } tid
                 && await _featureChecker.IsEnabledAsync(
-                    tid, CustomFieldsCutoverFlags.FlagNameFor(entityType.Key), ct);
+                    tid,
+                    CustomFieldsCutoverFlags.FlagNameFor(entityType.Key),
+                    ct
+                );
 
             if (useCutover)
             {
-                entityValuesByOwner = (await _entityFieldValues.GetByOwnersAsync(entityType.Key, ownerIds, ct))
+                entityValuesByOwner = (
+                    await _entityFieldValues.GetByOwnersAsync(entityType.Key, ownerIds, ct)
+                )
                     .GroupBy(v => v.OwnerEntityId)
                     .ToDictionary(
                         g => g.Key,
-                        g => g.GroupBy(v => v.FieldDefinitionId)
-                            .ToDictionary(fg => fg.Key, fg => fg.OrderByDescending(v => v.TenantId.HasValue).First()));
+                        g =>
+                            g.GroupBy(v => v.FieldDefinitionId)
+                                .ToDictionary(
+                                    fg => fg.Key,
+                                    fg => fg.OrderByDescending(v => v.TenantId.HasValue).First()
+                                )
+                    );
             }
             else
             {
@@ -256,8 +282,13 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
                     .GroupBy(v => v.OwnerEntityId)
                     .ToDictionary(
                         g => g.Key,
-                        g => g.GroupBy(v => v.CustomFieldId)
-                            .ToDictionary(fg => fg.Key, fg => fg.OrderByDescending(v => v.TenantId.HasValue).First()));
+                        g =>
+                            g.GroupBy(v => v.CustomFieldId)
+                                .ToDictionary(
+                                    fg => fg.Key,
+                                    fg => fg.OrderByDescending(v => v.TenantId.HasValue).First()
+                                )
+                    );
             }
         }
 
@@ -267,11 +298,11 @@ public sealed partial class ExportCustomFieldValuesQueryHandler
             definitions,
             useCutover,
             entityValuesByOwner,
-            valuesByOwner);
+            valuesByOwner
+        );
 
         var bytes = _exporter.BuildWorkbook(exportRows);
 
         return new ExportResult(bytes, XlsxContentType, fileName);
     }
 }
-

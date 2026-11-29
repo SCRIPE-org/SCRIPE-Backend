@@ -32,22 +32,28 @@ public sealed class TenantSubscriptionManager : ITenantSubscriptionManager
         bool skipPayment,
         decimal? negotiatedAmount,
         string? negotiatedCurrency,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? promoCode = null,
+        string? promotionId = null
+    )
     {
         SubscriptionType? type = null;
         if (!string.IsNullOrWhiteSpace(subscriptionType))
         {
             if (!Enum.TryParse<SubscriptionType>(subscriptionType, true, out var parsedType))
             {
-                return Error.Validation($"Invalid subscription type: {subscriptionType}");
+                return Error.Validation(
+                    $"Invalid subscription type '{subscriptionType}'. Tenant was not created."
+                );
             }
             type = parsedType;
         }
 
-        if (!Enum.TryParse<Currency>(currency, true, out Currency parsedCurrency))
-        {
-            return Error.Validation($"Invalid currency: {currency}");
-        }
+        var parsedCurrency =
+            !string.IsNullOrWhiteSpace(currency)
+            && Enum.TryParse<Currency>(currency, true, out var cur)
+                ? cur
+                : Currency.USD;
 
         return await _mediator.Send(
             new AssignEditionCommand(
@@ -56,9 +62,13 @@ public sealed class TenantSubscriptionManager : ITenantSubscriptionManager
                 Type: type,
                 EndDate: endDate,
                 Currency: parsedCurrency,
+                PromoCode: promoCode,
+                PromotionId: promotionId,
                 SkipPayment: skipPayment,
                 NegotiatedAmount: negotiatedAmount,
                 NegotiatedCurrency: negotiatedCurrency
-            ), ct);
+            ),
+            ct
+        );
     }
 }

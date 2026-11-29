@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Caching;
+using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.Retention;
 
@@ -14,8 +15,9 @@ public sealed record UpdateRetentionPolicyCommand(
     int RetentionDays,
     string ExpiryAction,
     bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["RetentionPolicy:"];

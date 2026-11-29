@@ -1,6 +1,6 @@
 using Academy.Infrastructure.Providers;
 using Core.Application.Abstractions.Seeding;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace Academy.Application.Tests.Navigation;
 

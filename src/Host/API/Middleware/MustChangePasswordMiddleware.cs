@@ -1,8 +1,8 @@
-
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace API.Middleware;
 
@@ -15,7 +15,7 @@ namespace API.Middleware;
 /// This is the backend enforcement layer — even if the frontend is bypassed,
 /// the admin cannot access any system functionality until their password is changed.
 /// </summary>
-public sealed class MustChangePasswordMiddleware
+public sealed partial class MustChangePasswordMiddleware
 {
     private readonly RequestDelegate _next;
 
@@ -34,23 +34,37 @@ public sealed class MustChangePasswordMiddleware
     private static readonly Regex[] AllowedPatterns =
     [
         // Change own password
-        new(@"^/api/v\d+/admins/[^/]+/change-password$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        // Get current user profile
-        new(@"^/api/v\d+/auth/admin/me$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        // Refresh token
-        new(@"^/api/v\d+/auth/admin/refresh$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        MyRegex(),
+        // Force password change on first login (MMC-parity flow)
+        MyRegex1(),
+        // Get current principal profile
+        MyRegex2(),
+        // Refresh token (admin + user active routes)
+        MyRegex3(),
+        MyRegex4(),
         // Logout
-        new(@"^/api/v\d+/auth/admin/logout$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        MyRegex5(),
+        MyRegex6(),
         // Revoke tokens
-        new(@"^/api/v\d+/auth/admin/revoke$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        MyRegex7(),
         // Also allow the non-versioned paths (when API versioning maps them)
-        new(@"^/api/admins/[^/]+/change-password$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        new(@"^/api/auth/admin/me$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        new(@"^/api/auth/admin/refresh$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        new(@"^/api/auth/admin/logout$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        new(@"^/api/auth/admin/revoke$", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        MyRegex8(),
+        MyRegex9(),
+        MyRegex10(),
+        MyRegex11(),
+        MyRegex12(),
+        MyRegex13(),
+        MyRegex14(),
+        MyRegex15(),
         // Health checks are always allowed
-        new(@"^/health", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        MyRegex16(),
+        // User auth parity & dynamic password policy / branding bootstrap
+        UserChangePasswordRegex(),
+        UserForceChangePasswordRegex(),
+        UserPrincipalRegex(),
+        PasswordPolicyRegex(),
+        CustomizationResolveRegex(),
+        SudoStepUpRegex(),
     ];
 
     public MustChangePasswordMiddleware(RequestDelegate next)
@@ -96,7 +110,7 @@ public sealed class MustChangePasswordMiddleware
                     // before the admin could ever act on the must-change-password prompt.
                     var response = new ErrorResponse(
                         (int)HttpStatusCode.Forbidden,
-                        "MUST_CHANGE_PASSWORD",
+                        ErrorCodes.MustChangePassword,
                         "Password change required before accessing the system."
                     );
 
@@ -110,4 +124,161 @@ public sealed class MustChangePasswordMiddleware
 
         await _next(context);
     }
+
+    [GeneratedRegex(
+        @"^/api/v\d+/admins/[^/]+/change-password$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(
+        @"^/api/v\d+/auth/admin/force-change-password$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(
+        @"^/api/v\d+/auth/admin/principal$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex2();
+
+    [GeneratedRegex(
+        @"^/api/v\d+/auth/admin/refresh$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex3();
+
+    [GeneratedRegex(
+        @"^/api/v\d+/auth/user/refresh$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex4();
+
+    [GeneratedRegex(
+        @"^/api/v\d+/auth/admin/logout$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex5();
+
+    [GeneratedRegex(
+        @"^/api/v\d+/auth/user/logout$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex6();
+
+    [GeneratedRegex(
+        @"^/api/v\d+/auth/admin/revoke$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex7();
+
+    [GeneratedRegex(
+        @"^/api/admins/[^/]+/change-password$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex8();
+
+    [GeneratedRegex(
+        @"^/api/auth/admin/force-change-password$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex9();
+
+    [GeneratedRegex(
+        @"^/api/auth/admin/principal$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex10();
+
+    [GeneratedRegex(
+        @"^/api/auth/admin/refresh$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex11();
+
+    [GeneratedRegex(
+        @"^/api/auth/user/refresh$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex12();
+
+    [GeneratedRegex(
+        @"^/api/auth/admin/logout$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex13();
+
+    [GeneratedRegex(
+        @"^/api/auth/user/logout$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex14();
+
+    [GeneratedRegex(
+        @"^/api/auth/admin/revoke$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex15();
+
+    [GeneratedRegex(@"^/health", RegexOptions.IgnoreCase | RegexOptions.Compiled, "en-US")]
+    private static partial Regex MyRegex16();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/user/change-password$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex UserChangePasswordRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/user/force-change-password$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex UserForceChangePasswordRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/user/principal$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex UserPrincipalRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/(?:admin|user)/password-policy$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex PasswordPolicyRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?customization/resolve$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex CustomizationResolveRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?auth/(?:sudo/(?:status|verify|lock|passkey/begin)|passkeys/sudo(?:/begin|-verify))$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex SudoStepUpRegex();
 }

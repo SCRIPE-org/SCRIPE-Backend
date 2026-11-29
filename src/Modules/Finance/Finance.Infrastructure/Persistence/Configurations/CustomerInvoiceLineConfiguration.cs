@@ -14,11 +14,17 @@ public sealed class CustomerInvoiceLineConfiguration : IEntityTypeConfiguration<
         builder.HasKey(e => e.Id);
 
         builder.HasIndex(e => e.TenantId);
-        builder.HasIndex(e => new { e.TenantId, e.InvoiceId, e.SortOrder });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.InvoiceId,
+            e.SortOrder,
+        });
         builder.HasIndex(e => new { e.TenantId, e.PriceSnapshotLineId });
 
         builder.Property(e => e.InvoiceId).IsRequired();
-        builder.HasOne<CustomerInvoice>()
+        builder
+            .HasOne<CustomerInvoice>()
             .WithMany()
             .HasForeignKey(e => e.InvoiceId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -32,4 +38,3 @@ public sealed class CustomerInvoiceLineConfiguration : IEntityTypeConfiguration<
         builder.Property(e => e.TotalAmount).IsRequired().HasPrecision(18, 4);
     }
 }
-

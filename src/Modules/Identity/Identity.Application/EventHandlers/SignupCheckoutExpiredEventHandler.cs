@@ -26,7 +26,8 @@ public sealed class SignupCheckoutExpiredEventHandler
         ISignupSessionRepository sessions,
         ITenantRepository tenantRepository,
         IIdentityUnitOfWork unitOfWork,
-        ILogger<SignupCheckoutExpiredEventHandler> logger)
+        ILogger<SignupCheckoutExpiredEventHandler> logger
+    )
     {
         _sessions = sessions;
         _tenantRepository = tenantRepository;
@@ -36,12 +37,18 @@ public sealed class SignupCheckoutExpiredEventHandler
 
     public async Task Handle(SignupCheckoutExpiredEvent notification, CancellationToken ct)
     {
-        var session = await _sessions.GetByCheckoutSessionIdAsync(notification.CheckoutSessionId, ct);
+        var session = await _sessions.GetByCheckoutSessionIdAsync(
+            notification.CheckoutSessionId,
+            ct
+        );
         if (session is null)
             return; // Not a signup checkout, or already cleaned up
 
         // Only an in-flight session can fail; Active/Consumed means payment already won.
-        if (session.Status is not (SignupSessionStatus.AwaitingPayment or SignupSessionStatus.Pending))
+        if (
+            session.Status
+            is not (SignupSessionStatus.AwaitingPayment or SignupSessionStatus.Pending)
+        )
             return;
 
         session.Status = SignupSessionStatus.Failed;
@@ -55,7 +62,8 @@ public sealed class SignupCheckoutExpiredEventHandler
             {
                 _logger.LogInformation(
                     "SignupCheckoutExpired: preserving pending tenant {TenantId} for payment retry.",
-                    session.TenantId.Value);
+                    session.TenantId.Value
+                );
             }
         }
 
@@ -63,6 +71,8 @@ public sealed class SignupCheckoutExpiredEventHandler
 
         _logger.LogInformation(
             "SignupSession {SessionId} → Failed (checkout {CheckoutSessionId} expired).",
-            session.Id, notification.CheckoutSessionId);
+            session.Id,
+            notification.CheckoutSessionId
+        );
     }
 }

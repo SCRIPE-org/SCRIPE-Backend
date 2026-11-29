@@ -10,15 +10,24 @@ public interface IPluginCatalogReader
     /// <summary>
     /// Gets the core information for a specific plugin.
     /// </summary>
-    Task<PluginCatalogInfo?> GetPluginInfoAsync(Guid pluginDefinitionId, CancellationToken ct = default);
+    Task<PluginCatalogInfo?> GetPluginInfoAsync(
+        Guid pluginDefinitionId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Gets a batch of plugin information. Useful for avoiding N+1 queries in the Marketplace catalog.
     /// </summary>
-    Task<IReadOnlyList<PluginCatalogInfo>> GetPluginInfoBatchAsync(IEnumerable<Guid> pluginDefinitionIds, CancellationToken ct = default);
+    Task<IReadOnlyList<PluginCatalogInfo>> GetPluginInfoBatchAsync(
+        IEnumerable<Guid> pluginDefinitionIds,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Gets details for a specific plugin version.
     /// </summary>
-    Task<PluginVersionInfo?> GetVersionInfoAsync(Guid pluginVersionId, CancellationToken ct = default);
+    Task<PluginVersionInfo?> GetVersionInfoAsync(
+        Guid pluginVersionId,
+        CancellationToken ct = default
+    );
 }

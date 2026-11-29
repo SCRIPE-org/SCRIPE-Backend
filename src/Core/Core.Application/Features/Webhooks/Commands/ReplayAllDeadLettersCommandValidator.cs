@@ -5,7 +5,8 @@ namespace Core.Application.Features.Webhooks.Commands;
 /// <summary>
 /// Validator for ReplayAllDeadLettersCommand.
 /// </summary>
-public sealed class ReplayAllDeadLettersCommandValidator : AbstractValidator<ReplayAllDeadLettersCommand>
+public sealed class ReplayAllDeadLettersCommandValidator
+    : AbstractValidator<ReplayAllDeadLettersCommand>
 {
     public ReplayAllDeadLettersCommandValidator()
     {

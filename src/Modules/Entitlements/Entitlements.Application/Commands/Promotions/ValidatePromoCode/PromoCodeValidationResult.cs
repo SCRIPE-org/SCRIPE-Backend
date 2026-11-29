@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Commands.Promotions.ValidatePromoCode;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
-using AstraFlow.Mediator;
 using Core.Application.Common;
+using Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 
 namespace Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 
@@ -20,4 +20,3 @@ public sealed record PromoCodeValidationResult(
     string? DiscountCurrency,
     int DurationDays
 );
-

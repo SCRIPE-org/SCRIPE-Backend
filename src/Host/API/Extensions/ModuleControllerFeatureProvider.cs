@@ -1,4 +1,3 @@
-
 using System.Reflection;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
@@ -61,7 +60,10 @@ public class ModuleControllerFeatureProvider : IApplicationFeatureProvider<Contr
             // Remove controllers that don't have the attribute or belong to a different runtime module.
             if (
                 moduleAttr == null
-                || !allowedControllers.Contains(moduleAttr.ModuleName, StringComparer.OrdinalIgnoreCase)
+                || !allowedControllers.Contains(
+                    moduleAttr.ModuleName,
+                    StringComparer.OrdinalIgnoreCase
+                )
             )
             {
                 controllersToRemove.Add(controller);

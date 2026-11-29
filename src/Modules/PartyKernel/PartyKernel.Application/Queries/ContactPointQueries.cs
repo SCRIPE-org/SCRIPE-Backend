@@ -1,6 +1,6 @@
-using Core.Application.Common;
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 using PartyKernel.Application.DTOs;
 
 namespace PartyKernel.Application.Queries;
@@ -9,10 +9,10 @@ namespace PartyKernel.Application.Queries;
 /// Get contactPoints with pagination
 /// </summary>
 public sealed record GetContactPointsQuery(
-int Page = 1,
-int PageSize = 20,
-string? Search = null,
-Guid? PartyId = null
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    Guid? PartyId = null
 ) : IQuery<Result<PagedResult<ContactPointListResponse>>>;
 
 /// <summary>

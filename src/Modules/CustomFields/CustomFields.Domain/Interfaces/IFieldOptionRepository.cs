@@ -17,7 +17,8 @@ public interface IFieldOptionRepository : IRepository<FieldOption, Guid>
     /// </summary>
     Task<IReadOnlyList<FieldOption>> GetByVersionIdsAsync(
         IReadOnlyCollection<Guid> fieldVersionIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Ids of every option belonging to the given versions, including soft-deleted ones
@@ -39,6 +40,6 @@ public interface IFieldOptionRepository : IRepository<FieldOption, Guid>
     /// </summary>
     Task<IReadOnlyList<Guid>> GetIdsByVersionIdsIncludingDeletedAsync(
         IReadOnlyCollection<Guid> fieldVersionIds,
-        CancellationToken ct = default);
-
+        CancellationToken ct = default
+    );
 }

@@ -34,7 +34,11 @@ public sealed class CustomerInvoiceConfiguration : IEntityTypeConfiguration<Cust
         builder.Property(e => e.DiscountAmount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.TaxAmount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.TotalAmount).IsRequired().HasPrecision(18, 4);
-        builder.Property(e => e.AdjustmentAmount).IsRequired().HasPrecision(18, 4).HasDefaultValue(0m);
+        builder
+            .Property(e => e.AdjustmentAmount)
+            .IsRequired()
+            .HasPrecision(18, 4)
+            .HasDefaultValue(0m);
         builder.Property(e => e.PaidAmount).IsRequired().HasPrecision(18, 4);
         builder.Property(e => e.Version).IsConcurrencyToken().HasDefaultValue(1L);
 

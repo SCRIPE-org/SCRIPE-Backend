@@ -13,14 +13,13 @@ public sealed record ReorderFieldGroupsRequest(
     // independently (with a localized message) since a command handler can also be reached
     // directly by a caller that bypasses model-validation attributes (e.g. from a test or a
     // future in-process caller), not only through this HTTP request DTO.
-    [Required][MaxLength(100)] IReadOnlyList<ReorderFieldGroupItemRequest> Items
+    [Required]
+    [MaxLength(100)]
+        IReadOnlyList<ReorderFieldGroupItemRequest> Items
 );
 
 /// <summary>One field group's new position within a reorder request.</summary>
 /// <summary>
 /// Represents the ReorderFieldGroupItemRequest type.
 /// </summary>
-public sealed record ReorderFieldGroupItemRequest(
-    [Required] string Id,
-    int SortOrder
-);
+public sealed record ReorderFieldGroupItemRequest([Required] string Id, int SortOrder);

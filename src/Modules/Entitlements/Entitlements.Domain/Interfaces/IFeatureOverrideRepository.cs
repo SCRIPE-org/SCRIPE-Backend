@@ -50,7 +50,8 @@ public interface IFeatureOverrideRepository : IRepository<TenantFeatureOverride,
     Task<int> SoftDeleteByTenantAndFeaturesAsync(
         Guid tenantId,
         ISet<Guid> featureIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Un-deletes ALL soft-deleted overrides (and their cost adjustments) for a tenant.

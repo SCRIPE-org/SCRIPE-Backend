@@ -21,7 +21,8 @@ public sealed class FinancePermissionProvider : IModulePermissionProvider
                 NameEn: "View Receivables",
                 NameAr: "عرض المستحقات",
                 Category: "Finance",
-                RequiredModule: "Finance"
+                RequiredModule: "Finance",
+                RequiredFeature: "Finance.Enabled"
             ),
             new(
                 Resource: "finance.receivables",
@@ -31,7 +32,8 @@ public sealed class FinancePermissionProvider : IModulePermissionProvider
                 NameEn: "Create Receivable",
                 NameAr: "إنشاء مستحق",
                 Category: "Finance",
-                RequiredModule: "Finance"
+                RequiredModule: "Finance",
+                RequiredFeature: "Finance.Enabled"
             ),
             new(
                 Resource: "finance.payments",
@@ -41,7 +43,8 @@ public sealed class FinancePermissionProvider : IModulePermissionProvider
                 NameEn: "View Payments",
                 NameAr: "عرض المدفوعات",
                 Category: "Finance",
-                RequiredModule: "Finance"
+                RequiredModule: "Finance",
+                RequiredFeature: "Finance.Enabled"
             ),
             new(
                 Resource: "finance.payments",
@@ -51,7 +54,8 @@ public sealed class FinancePermissionProvider : IModulePermissionProvider
                 NameEn: "Record Payment",
                 NameAr: "تسجيل دفعة",
                 Category: "Finance",
-                RequiredModule: "Finance"
+                RequiredModule: "Finance",
+                RequiredFeature: "Finance.Enabled"
             ),
             new(
                 Resource: "finance.payment-allocations",
@@ -61,7 +65,8 @@ public sealed class FinancePermissionProvider : IModulePermissionProvider
                 NameEn: "Allocate Payment",
                 NameAr: "تخصيص الدفعة",
                 Category: "Finance",
-                RequiredModule: "Finance"
+                RequiredModule: "Finance",
+                RequiredFeature: "Finance.Enabled"
             ),
             new(
                 Resource: "finance.receipts",
@@ -71,7 +76,8 @@ public sealed class FinancePermissionProvider : IModulePermissionProvider
                 NameEn: "Issue Payment Receipt",
                 NameAr: "إصدار إيصال دفع",
                 Category: "Finance",
-                RequiredModule: "Finance"
+                RequiredModule: "Finance",
+                RequiredFeature: "Finance.Enabled"
             ),
             new(
                 Resource: "finance.refunds",
@@ -81,7 +87,8 @@ public sealed class FinancePermissionProvider : IModulePermissionProvider
                 NameEn: "Approve Refund",
                 NameAr: "اعتماد الاسترداد",
                 Category: "Finance",
-                RequiredModule: "Finance"
+                RequiredModule: "Finance",
+                RequiredFeature: "Finance.Enabled"
             ),
         }.AsReadOnly();
 }

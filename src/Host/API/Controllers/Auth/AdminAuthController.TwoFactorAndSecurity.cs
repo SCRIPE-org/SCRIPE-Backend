@@ -1,0 +1,234 @@
+using System.Security.Claims;
+using API.Extensions;
+using Core.Application.Authorization;
+using global::Identity.Application.Commands.Auth;
+using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.Queries.Admin;
+using global::Identity.Application.Queries.Auth;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace API.Controllers;
+
+/// <summary>
+/// Partial endpoints for <see cref="AdminAuthController"/> covering 2FA, security logs, and impersonation controls.
+/// </summary>
+public sealed partial class AdminAuthController
+{
+    #region Two-Factor Authentication (2FA)
+
+    /// <summary>
+    /// Enable 2FA — returns QR code and backup codes.
+    /// </summary>
+    [HttpPost("2fa/enable")]
+    [AdminOnly]
+    [EnableRateLimiting("Login")]
+    [ProducesResponseType(typeof(Enable2FAResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Enable2FA()
+    {
+        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+            return Unauthorized();
+
+        var command = new Enable2FACommand(id);
+        var result = await _mediator.Send(command);
+
+        return this.ToIdempotentOkResult(result);
+    }
+
+    /// <summary>
+    /// Confirm 2FA setup by verifying code from authenticator app.
+    /// </summary>
+    [HttpPost("2fa/confirm")]
+    [AdminOnly]
+    [EnableRateLimiting("Login")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Confirm2FA([FromBody] Confirm2FARequest request)
+    {
+        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+            return Unauthorized();
+
+        var command = new Confirm2FACommand(id, request.Code);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return this.ToIdempotentOkResult(
+            result,
+            new { message = "2FA enabled successfully", refreshRequired = true }
+        );
+    }
+
+    /// <summary>
+    /// Verify 2FA code during login.
+    /// </summary>
+    [HttpPost("2fa/verify")]
+    [AllowAnonymous]
+    [EnableRateLimiting("Login")]
+    [ProducesResponseType(typeof(Verify2FAResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Verify2FA([FromBody] Verify2FARequest request)
+    {
+        var command = new Verify2FACommand(
+            request.Identifier ?? string.Empty,
+            request.Password,
+            request.Code,
+            request.TenantId,
+            request.TwoFactorPendingToken,
+            request.StaySignedIn,
+            request.ReturnOrigin,
+            request.ReturnPath
+        );
+
+        var result = await _mediator.Send(command);
+        if (result.IsSuccess && result.Value.IsExternalSsoFlow && HttpContext is not null)
+        {
+            HttpContext.Items[API.Security.AuthLogoutScopeHelper.PreserveOidcSessionItemKey] = true;
+        }
+
+        return this.ToIdempotentOkResult(result);
+    }
+
+    /// <summary>
+    /// Disable 2FA for account.
+    /// </summary>
+    [HttpPost("2fa/disable")]
+    [AdminOnly]
+    [EnableRateLimiting("Login")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Disable2FA([FromBody] Disable2FARequest request)
+    {
+        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+            return Unauthorized();
+
+        var command = new Disable2FACommand(id, request.Password, request.TwoFactorCode);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return this.ToIdempotentOkResult(result, new { message = "2FA disabled successfully" });
+    }
+
+    /// <summary>
+    /// Regenerate 2FA backup codes (requires valid 2FA code).
+    /// </summary>
+    [HttpPost("2fa/backup-codes/regenerate")]
+    [AdminOnly]
+    [EnableRateLimiting("Login")]
+    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> RegenerateBackupCodes([FromBody] Confirm2FARequest request)
+    {
+        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+            return Unauthorized();
+
+        var command = new RegenerateBackupCodesCommand(id, request.Code);
+        var result = await _mediator.Send(command);
+
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return this.ToIdempotentOkResult(result, new { backupCodes = result.Value });
+    }
+
+    #endregion
+
+    #region Security Activity Log
+
+    /// <summary>
+    /// Get security activity log for the current admin.
+    /// </summary>
+    [HttpGet("security-log")]
+    [AdminOnly]
+    [EnableRateLimiting("read-api")]
+    [ProducesResponseType(typeof(IReadOnlyList<SecurityLogEntry>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSecurityLog(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50
+    )
+    {
+        var adminId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(adminId) || !Guid.TryParse(adminId, out var id))
+            return Unauthorized();
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = new GetCurrentPrincipalSecurityLogQuery(id, pageSize, page);
+        var result = await _mediator.Send(query);
+
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
+    }
+
+    #endregion
+
+    #region Impersonation
+
+    /// <summary>
+    /// Impersonate an admin.
+    /// Returns TokenResponse so CookieAuthMiddleware sets the httpOnly refresh token cookie.
+    /// This replaces the old /api/v1/Admins/{id}/impersonate endpoint that was outside the auth prefix.
+    /// </summary>
+    [HttpPost("impersonate/{id}")]
+    [AdminOnly]
+    [PermissionRequired("admins.impersonate")]
+    [EnableRateLimiting("mutation-api")]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Impersonate(
+        string id,
+        [FromHeader(Name = "X-Sudo-Token")] string? sudoToken = null
+    )
+    {
+        var command = new global::Identity.Application.Commands.Admin.ImpersonateAdminCommand(
+            id,
+            sudoToken
+        );
+        var result = await _mediator.Send(command);
+
+        return this.ToIdempotentOkResult(result);
+    }
+
+    /// <summary>
+    /// Stop impersonation and restore the original admin session.
+    /// The current refresh token's ImpersonatorAdminId is used to identify the original admin.
+    /// Returns new TokenResponse for the original admin.
+    /// </summary>
+    [HttpPost("stop-impersonation")]
+    [AdminOnly]
+    [EnableRateLimiting("mutation-api")]
+    [ProducesResponseType(typeof(TokenResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> StopImpersonation([FromBody] RefreshTokenRequest request)
+    {
+        var command = new global::Identity.Application.Commands.Admin.StopImpersonationCommand(
+            request.RefreshToken
+        );
+        var result = await _mediator.Send(command);
+
+        return this.ToIdempotentOkResult(result);
+    }
+
+    #endregion
+}

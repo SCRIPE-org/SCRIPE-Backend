@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -21,7 +20,10 @@ public class TenantStripeAccountConfiguration : IEntityTypeConfiguration<TenantS
         builder.Property(a => a.DefaultCurrency).HasMaxLength(3);
         builder.Property(a => a.Country).HasMaxLength(2);
         builder.Property(a => a.CommissionRate).HasColumnType("decimal(5,4)");
-        builder.Property(a => a.TotalPayoutsAmount).HasPrecision(18, 2).HasColumnType("decimal(18,2)");
+        builder
+            .Property(a => a.TotalPayoutsAmount)
+            .HasPrecision(18, 2)
+            .HasColumnType("decimal(18,2)");
 
         builder.HasIndex(a => a.TenantId).IsUnique();
         builder.HasIndex(a => a.StripeAccountId).IsUnique();

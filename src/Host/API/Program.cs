@@ -25,6 +25,10 @@ builder.RegisterAdditionalServices();
 var app = builder.Build();
 
 app.InitializePostBuild();
+if (await app.AbortIfUnsafeCliSeedingAsync(args))
+{
+    return;
+}
 await app.InitializeDatabaseSchemasAsync();
 if (await app.ExecuteCliSeedModeAsync(args))
 {

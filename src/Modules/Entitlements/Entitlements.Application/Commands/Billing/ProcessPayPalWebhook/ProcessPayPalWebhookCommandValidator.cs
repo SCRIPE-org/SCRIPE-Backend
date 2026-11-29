@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessPayPalWebhook;
 /// <summary>
 /// Validator for ProcessPayPalWebhookCommand.
 /// </summary>
-public sealed class ProcessPayPalWebhookCommandValidator : AbstractValidator<ProcessPayPalWebhookCommand>
+public sealed class ProcessPayPalWebhookCommandValidator
+    : AbstractValidator<ProcessPayPalWebhookCommand>
 {
     public ProcessPayPalWebhookCommandValidator()
     {

@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.TenantFeatureDefinitions.UpdateTenan
 /// <summary>
 /// Validator for UpdateTenantFeatureDefinitionCommand.
 /// </summary>
-public sealed class UpdateTenantFeatureDefinitionCommandValidator : AbstractValidator<UpdateTenantFeatureDefinitionCommand>
+public sealed class UpdateTenantFeatureDefinitionCommandValidator
+    : AbstractValidator<UpdateTenantFeatureDefinitionCommand>
 {
     public UpdateTenantFeatureDefinitionCommandValidator()
     {

@@ -52,5 +52,5 @@ public enum ReportCadence
     Weekly = 2,
 
     /// <summary>Monthly digest on the 1st at 6:00 AM UTC.</summary>
-    Monthly = 3
+    Monthly = 3,
 }

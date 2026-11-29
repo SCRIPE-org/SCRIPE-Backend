@@ -15,7 +15,11 @@ public interface IOperationalAlertRepository
 
     /// <summary>Load paginated open alerts for the admin panel.</summary>
     Task<(IReadOnlyList<OperationalAlert> Items, int TotalCount)> GetOpenAsync(
-        int page, int pageSize, string? typeFilter, CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? typeFilter,
+        CancellationToken ct = default
+    );
 
     /// <summary>Save changes (acknowledge / resolve transitions).</summary>
     Task UpdateAsync(OperationalAlert alert, CancellationToken ct = default);

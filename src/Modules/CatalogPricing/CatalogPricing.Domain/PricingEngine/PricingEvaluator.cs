@@ -37,7 +37,8 @@ public static partial class PricingEvaluator
         IReadOnlyList<CandidateAgreementRate> agreementRates,
         IReadOnlyList<CandidatePricingRule> pricingRules,
         IReadOnlyList<CandidatePriceBook> priceBooks,
-        IReadOnlyList<CandidateDiscountRule> discountRules)
+        IReadOnlyList<CandidateDiscountRule> discountRules
+    )
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(agreementRates);
@@ -54,34 +55,59 @@ public static partial class PricingEvaluator
             var winner = eligibleAgreements[0];
 
             var agreementEntries = BuildTierEntries(
-                classifiedAgreements, winner, PricingTier.AgreementRate,
-                c => c.AgreementRateId, c => c.UnitPrice,
+                classifiedAgreements,
+                winner,
+                PricingTier.AgreementRate,
+                c => c.AgreementRateId,
+                c => c.UnitPrice,
                 "Active agreement rate for this party and offering - highest precedence tier, applied as-is.",
-                winnerId => $"Superseded by agreement rate {winnerId}, which is effective more recently.");
+                winnerId =>
+                    $"Superseded by agreement rate {winnerId}, which is effective more recently."
+            );
             var ruleEntries = MarkAllSuperseded(
-                ClassifyPricingRules(request, pricingRules), PricingTier.PricingRule, r => r.PricingRuleId,
-                $"Not evaluated - agreement rate {winner.AgreementRateId} takes precedence over price-book rules.");
+                ClassifyPricingRules(request, pricingRules),
+                PricingTier.PricingRule,
+                r => r.PricingRuleId,
+                $"Not evaluated - agreement rate {winner.AgreementRateId} takes precedence over price-book rules."
+            );
             var bookEntries = MarkAllSuperseded(
-                ClassifyPriceBooks(request, priceBooks), PricingTier.PriceBook, b => b.PriceBookId,
-                $"Not evaluated - agreement rate {winner.AgreementRateId} takes precedence over price-book entries.");
+                ClassifyPriceBooks(request, priceBooks),
+                PricingTier.PriceBook,
+                b => b.PriceBookId,
+                $"Not evaluated - agreement rate {winner.AgreementRateId} takes precedence over price-book entries."
+            );
             var discountEntries = discountRules
-                .Select(d => new PricingTraceEntry(PricingTier.DiscountRule, d.DiscountRuleId, false,
-                    $"Not applied - agreement rate {winner.AgreementRateId} takes precedence over all discounts."))
+                .Select(d => new PricingTraceEntry(
+                    PricingTier.DiscountRule,
+                    d.DiscountRuleId,
+                    false,
+                    $"Not applied - agreement rate {winner.AgreementRateId} takes precedence over all discounts."
+                ))
                 .ToList();
 
             var subtotal = winner.UnitPrice * request.Quantity;
             var amount = CurrencyPrecision.Round(subtotal, request.CurrencyCode);
 
             return PriceCalculation.Priced(
-                request.OfferingId, request.PartyId, request.CurrencyCode,
-                subtotal, discountTotal: 0m, amount,
-                PricingTier.AgreementRate, winner.AgreementRateId,
-                $"Priced at {FormatAmount(amount)} {request.CurrencyCode} from active agreement rate " +
-                $"{winner.AgreementRateId} (highest precedence tier).",
-                Concat(agreementEntries, ruleEntries, bookEntries, discountEntries));
+                request.OfferingId,
+                request.PartyId,
+                request.CurrencyCode,
+                subtotal,
+                discountTotal: 0m,
+                amount,
+                PricingTier.AgreementRate,
+                winner.AgreementRateId,
+                $"Priced at {FormatAmount(amount)} {request.CurrencyCode} from active agreement rate "
+                    + $"{winner.AgreementRateId} (highest precedence tier).",
+                Concat(agreementEntries, ruleEntries, bookEntries, discountEntries)
+            );
         }
 
-        var agreementIneligibleEntries = MarkAllIneligible(classifiedAgreements, PricingTier.AgreementRate, c => c.AgreementRateId);
+        var agreementIneligibleEntries = MarkAllIneligible(
+            classifiedAgreements,
+            PricingTier.AgreementRate,
+            c => c.AgreementRateId
+        );
 
         var classifiedRules = ClassifyPricingRules(request, pricingRules);
         var eligibleRules = Eligible(classifiedRules);
@@ -92,21 +118,37 @@ public static partial class PricingEvaluator
             var winner = eligibleRules[0];
 
             var ruleEntries = BuildTierEntries(
-                classifiedRules, winner, PricingTier.PricingRule,
-                r => r.PricingRuleId, r => r.UnitPrice,
+                classifiedRules,
+                winner,
+                PricingTier.PricingRule,
+                r => r.PricingRuleId,
+                r => r.UnitPrice,
                 "Highest-priority condition-eligible price-book rule for this offering.",
-                winnerId => $"Superseded by pricing rule {winnerId}, which has higher priority.");
+                winnerId => $"Superseded by pricing rule {winnerId}, which has higher priority."
+            );
             var bookEntries = MarkAllSuperseded(
-                ClassifyPriceBooks(request, priceBooks), PricingTier.PriceBook, b => b.PriceBookId,
-                $"Not applied - pricing rule {winner.PricingRuleId} already resolved the price for this request.");
+                ClassifyPriceBooks(request, priceBooks),
+                PricingTier.PriceBook,
+                b => b.PriceBookId,
+                $"Not applied - pricing rule {winner.PricingRuleId} already resolved the price for this request."
+            );
 
             return PricedFromBase(
-                request, winner.UnitPrice, PricingTier.PricingRule, winner.PricingRuleId, discountRules,
+                request,
+                winner.UnitPrice,
+                PricingTier.PricingRule,
+                winner.PricingRuleId,
+                discountRules,
                 Concat(agreementIneligibleEntries, ruleEntries, bookEntries),
-                $"Priced from price-book rule {winner.PricingRuleId} (site/resource rule tier).");
+                $"Priced from price-book rule {winner.PricingRuleId} (site/resource rule tier)."
+            );
         }
 
-        var ruleIneligibleEntries = MarkAllIneligible(classifiedRules, PricingTier.PricingRule, r => r.PricingRuleId);
+        var ruleIneligibleEntries = MarkAllIneligible(
+            classifiedRules,
+            PricingTier.PricingRule,
+            r => r.PricingRuleId
+        );
 
         var classifiedBooks = ClassifyPriceBooks(request, priceBooks);
         var eligibleBooks = Eligible(classifiedBooks);
@@ -117,31 +159,55 @@ public static partial class PricingEvaluator
             var winner = eligibleBooks[0];
 
             var bookEntries = BuildTierEntries(
-                classifiedBooks, winner, PricingTier.PriceBook,
-                b => b.PriceBookId, b => b.UnitPrice,
+                classifiedBooks,
+                winner,
+                PricingTier.PriceBook,
+                b => b.PriceBookId,
+                b => b.UnitPrice,
                 "Highest-priority applicable price-book default entry for this offering.",
-                winnerId => $"Superseded by price-book entry {winnerId}, which has higher priority.");
+                winnerId => $"Superseded by price-book entry {winnerId}, which has higher priority."
+            );
 
             return PricedFromBase(
-                request, winner.UnitPrice, PricingTier.PriceBook, winner.PriceBookId, discountRules,
+                request,
+                winner.UnitPrice,
+                PricingTier.PriceBook,
+                winner.PriceBookId,
+                discountRules,
                 Concat(agreementIneligibleEntries, ruleIneligibleEntries, bookEntries),
-                $"Priced from the offering's default price-book entry {winner.PriceBookId} (lowest priced tier).");
+                $"Priced from the offering's default price-book entry {winner.PriceBookId} (lowest priced tier)."
+            );
         }
 
         // Nothing resolved at any tier: explicit unpriceable rejection, never zero.
-        var bookIneligibleEntries = MarkAllIneligible(classifiedBooks, PricingTier.PriceBook, b => b.PriceBookId);
+        var bookIneligibleEntries = MarkAllIneligible(
+            classifiedBooks,
+            PricingTier.PriceBook,
+            b => b.PriceBookId
+        );
         var discountSkippedEntries = discountRules
-            .Select(d => new PricingTraceEntry(PricingTier.DiscountRule, d.DiscountRuleId, false,
-                "Not applicable - no agreement rate, pricing rule, or price-book entry resolved a base price to discount."))
+            .Select(d => new PricingTraceEntry(
+                PricingTier.DiscountRule,
+                d.DiscountRuleId,
+                false,
+                "Not applicable - no agreement rate, pricing rule, or price-book entry resolved a base price to discount."
+            ))
             .ToList();
 
         return PriceCalculation.Unpriceable(
-            request.OfferingId, request.PartyId,
+            request.OfferingId,
+            request.PartyId,
             PricingRejectionReason.NoApplicablePriceSource,
-            "No active agreement rate, condition-eligible pricing rule, or price-book default entry " +
-            "resolved a price for this offering, party, currency, and instant. See Trace for each " +
-            "candidate's specific reason.",
-            Concat(agreementIneligibleEntries, ruleIneligibleEntries, bookIneligibleEntries, discountSkippedEntries));
+            "No active agreement rate, condition-eligible pricing rule, or price-book default entry "
+                + "resolved a price for this offering, party, currency, and instant. See Trace for each "
+                + "candidate's specific reason.",
+            Concat(
+                agreementIneligibleEntries,
+                ruleIneligibleEntries,
+                bookIneligibleEntries,
+                discountSkippedEntries
+            )
+        );
     }
 
     /// <summary>
@@ -163,23 +229,35 @@ public static partial class PricingEvaluator
         Guid winningCandidateId,
         IReadOnlyList<CandidateDiscountRule> discountRules,
         List<PricingTraceEntry> baseTrace,
-        string explanationPrefix)
+        string explanationPrefix
+    )
     {
         var subtotal = winningUnitPrice * request.Quantity;
-        var (discountEntries, discountTotal, runningAmount) = ResolveDiscounts(request, discountRules, subtotal);
+        var (discountEntries, discountTotal, runningAmount) = ResolveDiscounts(
+            request,
+            discountRules,
+            subtotal
+        );
         var amount = CurrencyPrecision.Round(runningAmount, request.CurrencyCode);
 
-        var explanation = discountTotal > 0m
-            ? $"{explanationPrefix} {FormatAmount(discountTotal)} {request.CurrencyCode} in discounts applied. " +
-              $"Final price {FormatAmount(amount)} {request.CurrencyCode}."
-            : $"{explanationPrefix} No eligible discount applied. Final price {FormatAmount(amount)} {request.CurrencyCode}.";
+        var explanation =
+            discountTotal > 0m
+                ? $"{explanationPrefix} {FormatAmount(discountTotal)} {request.CurrencyCode} in discounts applied. "
+                    + $"Final price {FormatAmount(amount)} {request.CurrencyCode}."
+                : $"{explanationPrefix} No eligible discount applied. Final price {FormatAmount(amount)} {request.CurrencyCode}.";
 
         return PriceCalculation.Priced(
-            request.OfferingId, request.PartyId, request.CurrencyCode,
-            subtotal, discountTotal, amount,
-            winningTier, winningCandidateId,
+            request.OfferingId,
+            request.PartyId,
+            request.CurrencyCode,
+            subtotal,
+            discountTotal,
+            amount,
+            winningTier,
+            winningCandidateId,
             explanation,
-            Concat(baseTrace, discountEntries));
+            Concat(baseTrace, discountEntries)
+        );
     }
 
     /// <summary>
@@ -190,8 +268,15 @@ public static partial class PricingEvaluator
     /// <param name="discountRules">The candidate discount rules.</param>
     /// <param name="baseAmount">The base subtotal before discounts.</param>
     /// <returns>A tuple containing trace entries, the total discount amount, and the remaining amount.</returns>
-    private static (List<PricingTraceEntry> Entries, decimal DiscountTotal, decimal RunningAmount) ResolveDiscounts(
-        PricingRequest request, IReadOnlyList<CandidateDiscountRule> discountRules, decimal baseAmount)
+    private static (
+        List<PricingTraceEntry> Entries,
+        decimal DiscountTotal,
+        decimal RunningAmount
+    ) ResolveDiscounts(
+        PricingRequest request,
+        IReadOnlyList<CandidateDiscountRule> discountRules,
+        decimal baseAmount
+    )
     {
         var classified = ClassifyDiscounts(request, discountRules);
         var eligible = Eligible(classified);
@@ -200,7 +285,14 @@ public static partial class PricingEvaluator
         if (eligible.Count == 0)
         {
             foreach (var (candidate, ineligibleReason) in classified)
-                entries.Add(new PricingTraceEntry(PricingTier.DiscountRule, candidate.DiscountRuleId, false, ineligibleReason!));
+                entries.Add(
+                    new PricingTraceEntry(
+                        PricingTier.DiscountRule,
+                        candidate.DiscountRuleId,
+                        false,
+                        ineligibleReason!
+                    )
+                );
             return (entries, 0m, baseAmount);
         }
 
@@ -213,36 +305,62 @@ public static partial class PricingEvaluator
         {
             if (ineligibleReason is not null)
             {
-                entries.Add(new PricingTraceEntry(PricingTier.DiscountRule, candidate.DiscountRuleId, false, ineligibleReason));
+                entries.Add(
+                    new PricingTraceEntry(
+                        PricingTier.DiscountRule,
+                        candidate.DiscountRuleId,
+                        false,
+                        ineligibleReason
+                    )
+                );
                 continue;
             }
 
             var isFirstEligible = !sawFirstEligible;
             sawFirstEligible = true;
 
-            var inStack = topPolicy == StackingPolicy.Exclusive
-                ? isFirstEligible
-                : candidate.StackingPolicy == StackingPolicy.Cumulative;
+            var inStack =
+                topPolicy == StackingPolicy.Exclusive
+                    ? isFirstEligible
+                    : candidate.StackingPolicy == StackingPolicy.Cumulative;
 
             if (!inStack)
             {
-                var reason = topPolicy == StackingPolicy.Exclusive
-                    ? $"Superseded by an exclusive higher-priority discount {topId}."
-                    : "Not applied - exclusive discounts do not combine with others in a cumulative stack.";
-                entries.Add(new PricingTraceEntry(PricingTier.DiscountRule, candidate.DiscountRuleId, false, reason));
+                var reason =
+                    topPolicy == StackingPolicy.Exclusive
+                        ? $"Superseded by an exclusive higher-priority discount {topId}."
+                        : "Not applied - exclusive discounts do not combine with others in a cumulative stack.";
+                entries.Add(
+                    new PricingTraceEntry(
+                        PricingTier.DiscountRule,
+                        candidate.DiscountRuleId,
+                        false,
+                        reason
+                    )
+                );
                 continue;
             }
 
-            var nominal = candidate.CalculationType == DiscountCalculationType.PercentageOff
-                ? runningAmount * candidate.Value
-                : candidate.Value;
+            var nominal =
+                candidate.CalculationType == DiscountCalculationType.PercentageOff
+                    ? runningAmount * candidate.Value
+                    : candidate.Value;
             var applied = Math.Min(Math.Max(nominal, 0m), runningAmount);
             runningAmount -= applied;
 
-            var appliedReason = candidate.CalculationType == DiscountCalculationType.PercentageOff
-                ? $"Applied {FormatPercentage(candidate.Value)}% off ({FormatAmount(applied)} {request.CurrencyCode})."
-                : $"Applied a fixed {FormatAmount(applied)} {request.CurrencyCode} discount.";
-            entries.Add(new PricingTraceEntry(PricingTier.DiscountRule, candidate.DiscountRuleId, true, appliedReason, applied));
+            var appliedReason =
+                candidate.CalculationType == DiscountCalculationType.PercentageOff
+                    ? $"Applied {FormatPercentage(candidate.Value)}% off ({FormatAmount(applied)} {request.CurrencyCode})."
+                    : $"Applied a fixed {FormatAmount(applied)} {request.CurrencyCode} discount.";
+            entries.Add(
+                new PricingTraceEntry(
+                    PricingTier.DiscountRule,
+                    candidate.DiscountRuleId,
+                    true,
+                    appliedReason,
+                    applied
+                )
+            );
         }
 
         return (entries, baseAmount - runningAmount, runningAmount);

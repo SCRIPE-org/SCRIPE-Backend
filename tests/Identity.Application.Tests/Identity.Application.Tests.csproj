@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -12,15 +11,16 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
-    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="AstraFlow.Assertions" />
     <PackageReference Include="NSubstitute" Version="6.*" />
-    <PackageReference Include="AstraFlow.Testing" Version="2.0.0" />
+    <PackageReference Include="AstraFlow.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Same in-memory provider CustomFields.Application.Tests uses, so the REAL EF
          configurations and the ambient tenant filter are exercised rather than mocked. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.13" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.14" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
   </ItemGroup>
 
   <ItemGroup>
@@ -40,5 +40,4 @@
          PartyKernel.Application.Tests -> PartyKernel.Infrastructure. -->
     <ProjectReference Include="..\..\src\Modules\Identity\Identity.Infrastructure\Identity.Infrastructure.csproj" />
   </ItemGroup>
-
 </Project>

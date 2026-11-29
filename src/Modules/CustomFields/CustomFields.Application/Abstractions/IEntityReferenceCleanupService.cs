@@ -55,7 +55,10 @@ public interface IEntityReferenceCleanupService
     /// </param>
     /// <param name="entityId">The vanished target's id.</param>
     Task<EntityReferenceCleanupResult> ClearReferencesToAsync(
-        string entityTypeKey, Guid entityId, CancellationToken ct);
+        string entityTypeKey,
+        Guid entityId,
+        CancellationToken ct
+    );
 }
 
 /// <summary>
@@ -69,7 +72,8 @@ public interface IEntityReferenceCleanupService
 /// <param name="EntityFieldValuesCleared">Rows cleared on the current <c>EntityFieldValues</c> table.</param>
 public readonly record struct EntityReferenceCleanupResult(
     int CustomFieldValuesCleared,
-    int EntityFieldValuesCleared)
+    int EntityFieldValuesCleared
+)
 {
     /// <summary>Total rows cleared across both tables. Zero means nothing pointed at the target.</summary>
     public int Total => CustomFieldValuesCleared + EntityFieldValuesCleared;

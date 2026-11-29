@@ -1,8 +1,8 @@
 using System.Reflection;
 using AstraFlow.Mapper;
-using Microsoft.Extensions.DependencyInjection;
 using Core.Application.Abstractions;
 using Finance.Application.Authorization;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Finance.Application;
 
@@ -14,8 +14,7 @@ public static class DependencyInjection
     /// <summary>
     /// Add Finance Application services.
     /// </summary>
-    public static IServiceCollection AddFinanceApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddFinanceApplication(this IServiceCollection services)
     {
         services.AddScoped<FinanceOperationalScopeGuard>();
 

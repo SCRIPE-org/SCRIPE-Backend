@@ -1,12 +1,13 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Core.Application.Events;
 using Core.Domain.Events;
+using Core.Domain.ReferenceData;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 
-using Core.Application.Common;
 namespace Identity.Application.Events;
 
 /// <summary>
@@ -14,7 +15,7 @@ namespace Identity.Application.Events;
 /// Updates the tenant's permissions in the Identity module based on the new subscription.
 /// Also auto-syncs the tenant's super admin role to have all available permissions.
 /// </summary>
-public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<SubscriptionChangedEvent>
+public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandler<SubscriptionChangedEvent>
 {
     private readonly ITenantPermissionManager _tenantPermissionManager;
     private readonly ITenantPermissionRepository _tenantPermissionRepo;
@@ -23,6 +24,11 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
     private readonly Core.Domain.Abstractions.IUnitOfWork _unitOfWork;
     private readonly IAdminPermissionCache _permissionCache;
     private readonly ILogger<SubscriptionChangedEventHandler> _logger;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
+    private readonly Core.Application.Abstractions.IPermissionCatalogCache? _permissionCatalog;
+    private readonly ICacheService? _cacheService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
 
     public SubscriptionChangedEventHandler(
         ITenantPermissionManager tenantPermissionManager,
@@ -31,7 +37,12 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         IRoleRepository roleRepository,
         Core.Domain.Abstractions.IUnitOfWork unitOfWork,
         IAdminPermissionCache permissionCache,
-        ILogger<SubscriptionChangedEventHandler> logger
+        ILogger<SubscriptionChangedEventHandler> logger,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
+        Core.Application.Abstractions.IPermissionCatalogCache? permissionCatalog = null,
+        ICacheService? cacheService = null,
+        INavigationCacheStampService? navCacheStampService = null,
+        IStaticNavigationCatalogInvalidator? staticCatalogInvalidator = null
     )
     {
         _tenantPermissionManager = tenantPermissionManager;
@@ -41,6 +52,11 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         _unitOfWork = unitOfWork;
         _permissionCache = permissionCache;
         _logger = logger;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
+        _permissionCatalog = permissionCatalog;
+        _cacheService = cacheService;
+        _navCacheStampService = navCacheStampService;
+        _staticCatalogInvalidator = staticCatalogInvalidator;
     }
 
     public async Task Handle(
@@ -61,7 +77,43 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
         {
             // Update cached Edition info and suspension state on the Tenant entity
             var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, cancellationToken);
-            if (tenant != null)
+            var isInternalTenant = tenant?.IsInternal == true;
+
+            if (isInternalTenant)
+            {
+                if (
+                    @event.IsRevocation
+                    || @event.SubscriptionStatus
+                        is "Suspended"
+                            or "Canceled"
+                            or "Expired"
+                            or "PendingPayment"
+                    || !string.Equals(
+                        @event.EditionName,
+                        InternalTenantConstants.ScripeInternalEditionName,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    _logger.LogWarning(
+                        "Ignoring destructive or commercial SubscriptionChangedEvent for internal tenant {TenantId} (Edition: {EditionName}, Status: {Status}, IsRevocation: {IsRevocation}).",
+                        @event.TenantId,
+                        @event.EditionName,
+                        @event.SubscriptionStatus,
+                        @event.IsRevocation
+                    );
+                    return;
+                }
+
+                if (tenant != null)
+                {
+                    tenant.EditionName = InternalTenantConstants.ScripeInternalEditionName;
+                    tenant.EditionEndDate = null;
+                    tenant.IsSuspended = false;
+                    _tenantRepository.Update(tenant);
+                }
+            }
+            else if (tenant != null)
             {
                 tenant.EditionName = @event.EditionName;
                 tenant.EditionEndDate = @event.EndDate;
@@ -77,7 +129,9 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
             {
                 _logger.LogWarning(
                     "Subscription revoked for Tenant {TenantId} (Status: {Status}) — revoking ALL permissions",
-                    @event.TenantId, @event.SubscriptionStatus);
+                    @event.TenantId,
+                    @event.SubscriptionStatus
+                );
 
                 // Sync with empty modules/features = remove everything
                 var revokeResult = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
@@ -90,35 +144,74 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
                 _logger.LogInformation(
                     "Revoked permissions for Tenant {TenantId}: Removed {Removed}",
-                    @event.TenantId, revokeResult.Removed);
+                    @event.TenantId,
+                    revokeResult.Removed
+                );
 
                 // Also clear super admin role permissions
                 await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
 
-                // H-11: Invalidate admin permission cache so admins reload on next request
+                // H-11: Invalidate admin permission cache, role/tenant caches, and navigation stamps.
                 _permissionCache.InvalidateAll();
+                await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+                    @event.TenantId,
+                    descendantIds: null,
+                    _cacheService,
+                    _navCacheStampService,
+                    _staticCatalogInvalidator,
+                    cancellationToken
+                );
+                if (_verifiedOriginEvaluator is not null)
+                {
+                    await _verifiedOriginEvaluator.EvictTenantDomainsAsync(
+                        @event.TenantId,
+                        cancellationToken
+                    );
+                }
                 return;
             }
 
             // ── GRANT PATH: Active / Trialing subscriptions ──
-            var enabledModules = @event
-                .EffectiveFeatures.Where(kvp => kvp.Value?.ToLower() == "true")
-                .Select(kvp => kvp.Key.Split('.')[0])
-                .Distinct()
-                .ToList();
+            // Apply canonical pack defaults using TryAdd ONLY so explicit TenantFeatureOverrides
+            // ("false") and explicit EditionFeatures are never overwritten.
+            var effectiveFeatures = new Dictionary<string, string>(
+                @event.EffectiveFeatures,
+                StringComparer.OrdinalIgnoreCase
+            );
+            Core.Application.Common.FeaturePackExpansion.ApplyVenuePackDefaults(effectiveFeatures);
 
-            // Product pack expansion: The unified Venue capability pack includes CatalogPricing and Finance
-            var effectiveFeatures = new Dictionary<string, string>(@event.EffectiveFeatures, StringComparer.OrdinalIgnoreCase);
-            if (enabledModules.Contains("Venue"))
+            var enabledModuleSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kvp in effectiveFeatures)
             {
-                if (!enabledModules.Contains("CatalogPricing")) enabledModules.Add("CatalogPricing");
-                if (!enabledModules.Contains("Finance")) enabledModules.Add("Finance");
-
-                effectiveFeatures["CatalogPricing.Enabled"] = "true";
-                effectiveFeatures["CatalogPricing.DynamicRules.Enabled"] = "true";
-                effectiveFeatures["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
-                effectiveFeatures["Finance.Enabled"] = "true";
+                if (
+                    string.Equals(kvp.Value, "true", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(kvp.Key)
+                )
+                {
+                    var prefix = kvp.Key.Split('.')[0];
+                    if (!string.IsNullOrWhiteSpace(prefix))
+                        enabledModuleSet.Add(prefix);
+                }
             }
+
+            if (_permissionCatalog is not null)
+            {
+                foreach (var perm in _permissionCatalog.GetAll())
+                {
+                    if (perm.PlatformOnly || string.IsNullOrWhiteSpace(perm.RequiredModule))
+                        continue;
+
+                    if (
+                        perm.IsGloballyAvailable
+                        || _permissionCatalog.IsFeatureSatisfied(perm.Code, effectiveFeatures)
+                    )
+                    {
+                        enabledModuleSet.Add(perm.RequiredModule);
+                    }
+                }
+            }
+
+            var enabledModules = enabledModuleSet.ToList();
 
             var result = await _tenantPermissionManager.SyncPermissionsForModulesAsync(
                 @event.TenantId,
@@ -169,8 +262,23 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
             // Auto-sync super admin role permissions
             await SyncSuperAdminRolePermissionsAsync(@event.TenantId, cancellationToken);
 
-            // H-11: Invalidate admin permission cache so admins reload updated permissions
+            // H-11: Invalidate admin permission cache, role/tenant caches, and navigation stamps.
             _permissionCache.InvalidateAll();
+            await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+                @event.TenantId,
+                descendantIds: null,
+                _cacheService,
+                _navCacheStampService,
+                _staticCatalogInvalidator,
+                cancellationToken
+            );
+            if (_verifiedOriginEvaluator is not null)
+            {
+                await _verifiedOriginEvaluator.EvictTenantDomainsAsync(
+                    @event.TenantId,
+                    cancellationToken
+                );
+            }
         }
         catch (Exception ex)
         {
@@ -182,67 +290,5 @@ public sealed class SubscriptionChangedEventHandler : IDomainEventHandler<Subscr
 
             throw;
         }
-    }
-
-    /// <summary>
-    /// Auto-syncs the tenant's super admin role to have ALL tenant permissions.
-    /// Pattern: find role → unlock → nuke old perms → add all new → lock.
-    /// </summary>
-    private async Task SyncSuperAdminRolePermissionsAsync(Guid tenantId, CancellationToken ct)
-    {
-        var superAdminRole = await _roleRepository.GetTenantSuperAdminRoleAsync(tenantId, ct);
-        if (superAdminRole == null)
-        {
-            _logger.LogWarning(
-                "No super admin role found for Tenant {TenantId} — skipping role permission sync",
-                tenantId
-            );
-            return;
-        }
-
-        // Get all tenant permission IDs (the full pool)
-        var tenantPermissionIds = await _tenantPermissionRepo.GetPermissionIdsForTenantAsync(
-            tenantId,
-            ct
-        );
-        var permIdList = tenantPermissionIds.ToList();
-
-        // Unlock → Nuke → Add → Lock
-        // 1. Unlock the role so Guardian triggers don't block permission changes
-        // Must use filter-bypassing method since this runs from system admin context
-        var trackedRole = await _roleRepository.GetByIdIgnoringFiltersAsync(superAdminRole.Id, ct);
-        if (trackedRole == null)
-            return;
-
-        trackedRole.IsPermissionLocked = false;
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        // 2. Remove all existing role permissions
-        await _roleRepository.RemoveAllPermissionsDirectAsync(superAdminRole.Id, ct);
-
-        // 3. Add all tenant permissions to the super admin role
-        if (permIdList.Count > 0)
-        {
-            var newRolePermissions = permIdList.Select(permId => new RolePermission
-            {
-                Id = Guid.NewGuid(),
-                RoleId = superAdminRole.Id,
-                PermissionId = permId,
-                ScopeOverride = "hierarchy", // Super admin sees all children
-                RestrictedFieldsJson = "[]",
-            });
-
-            await _roleRepository.AddPermissionsDirectAsync(newRolePermissions, ct);
-        }
-
-        // 4. Re-lock the role
-        trackedRole.IsPermissionLocked = true;
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        _logger.LogInformation(
-            "Synced super admin role for Tenant {TenantId}: {Count} permissions assigned",
-            tenantId,
-            permIdList.Count
-        );
     }
 }

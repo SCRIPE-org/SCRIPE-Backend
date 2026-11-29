@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.TenantPlans.DeleteTenantPlan;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.TenantPlans.DeleteTenantPlan;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -16,7 +16,8 @@ namespace Entitlements.Application.Commands.TenantPlans.DeleteTenantPlan;
 /// Executes the business operations for processing the <see cref="DeleteTenantPlan"/> command.
 /// Integrates with atomic database tracking changes, and ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class DeleteTenantPlanCommandHandler : IRequestHandler<DeleteTenantPlanCommand, Result>
+public sealed class DeleteTenantPlanCommandHandler
+    : IRequestHandler<DeleteTenantPlanCommand, Result>
 {
     private readonly ITenantPlanRepository _plans;
     private readonly IIdEncryptionService _enc;
@@ -40,8 +41,12 @@ public sealed class DeleteTenantPlanCommandHandler : IRequestHandler<DeleteTenan
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid plan or tenant ID.");
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;
@@ -53,8 +58,10 @@ public sealed class DeleteTenantPlanCommandHandler : IRequestHandler<DeleteTenan
         // Block deletion if there are active subscribers
         var activeCount = await _plans.CountActiveSubscribersAsync(id, ct);
         if (activeCount > 0)
-            return Error.Conflict(ErrorCodes.AlreadyExists,
-                _l["entity.cannotDelete", new { entity = _l["entities.plan"] }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["entity.cannotDelete", new { entity = _l["entities.plan"] }]
+            );
 
         _plans.Delete(plan);
         await _uow.SaveChangesAsync(ct);

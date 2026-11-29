@@ -1,4 +1,3 @@
-
 using Core.Domain.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +27,8 @@ public sealed partial class WebhookLogCleanupJob : RecurringJobBase
         IServiceScopeFactory scopeFactory,
         IConfiguration configuration,
         ILogger<WebhookLogCleanupJob> logger
-    ) : base(logger)
+    )
+        : base(logger)
     {
         _scopeFactory = scopeFactory;
         _configuration = configuration;
@@ -55,22 +55,37 @@ public sealed partial class WebhookLogCleanupJob : RecurringJobBase
             {
                 LogBatchDeleted(Logger, JobId, batchDeleted);
             }
-        }
-        while (batchDeleted == BatchSize);
+        } while (batchDeleted == BatchSize);
 
         LogCleanupComplete(Logger, JobId, totalDeleted, RetentionDays);
     }
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Cleaning up webhook delivery logs older than {Cutoff} (RetentionDays={Days})")]
-    private static partial void LogStartingCleanup(ILogger logger, string jobId, DateTime cutoff, int days);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[{JobId}] Cleaning up webhook delivery logs older than {Cutoff} (RetentionDays={Days})"
+    )]
+    private static partial void LogStartingCleanup(
+        ILogger logger,
+        string jobId,
+        DateTime cutoff,
+        int days
+    );
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "[{JobId}] Deleted batch of {Count} logs")]
     private static partial void LogBatchDeleted(ILogger logger, string jobId, int count);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[{JobId}] Cleanup complete: {Total} logs deleted (retention: {Days} days)")]
-    private static partial void LogCleanupComplete(ILogger logger, string jobId, int total, int days);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[{JobId}] Cleanup complete: {Total} logs deleted (retention: {Days} days)"
+    )]
+    private static partial void LogCleanupComplete(
+        ILogger logger,
+        string jobId,
+        int total,
+        int days
+    );
 
     #endregion
 }

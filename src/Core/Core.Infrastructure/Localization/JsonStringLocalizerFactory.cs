@@ -113,11 +113,19 @@ public sealed class JsonStringLocalizerFactory : IStringLocalizerFactory
 
         // Tier 1: AppContext.BaseDirectory (build output / published)
         // This is the primary target where Directory.Build.targets copies the resources.
-        var tier1Path = Path.Combine(AppContext.BaseDirectory, assemblyName, _options.ResourcesPath);
+        var tier1Path = Path.Combine(
+            AppContext.BaseDirectory,
+            assemblyName,
+            _options.ResourcesPath
+        );
         triedPaths.Add(tier1Path);
         if (Directory.Exists(tier1Path))
         {
-            _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 1 path: {Path}", assemblyName, tier1Path);
+            _logger.LogInformation(
+                "Resolved localization resources for '{AssemblyName}' at Tier 1 path: {Path}",
+                assemblyName,
+                tier1Path
+            );
             return tier1Path;
         }
 
@@ -130,7 +138,11 @@ public sealed class JsonStringLocalizerFactory : IStringLocalizerFactory
             triedPaths.Add(corePath);
             if (Directory.Exists(corePath))
             {
-                _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 2 (Core) path: {Path}", assemblyName, corePath);
+                _logger.LogInformation(
+                    "Resolved localization resources for '{AssemblyName}' at Tier 2 (Core) path: {Path}",
+                    assemblyName,
+                    corePath
+                );
                 return corePath;
             }
 
@@ -144,8 +156,12 @@ public sealed class JsonStringLocalizerFactory : IStringLocalizerFactory
                     triedPaths.Add(modulePath);
                     if (Directory.Exists(modulePath))
                     {
-                        _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 2 (Module: {ModuleName}) path: {Path}",
-                            assemblyName, Path.GetFileName(moduleDir), modulePath);
+                        _logger.LogInformation(
+                            "Resolved localization resources for '{AssemblyName}' at Tier 2 (Module: {ModuleName}) path: {Path}",
+                            assemblyName,
+                            Path.GetFileName(moduleDir),
+                            modulePath
+                        );
                         return modulePath;
                     }
                 }
@@ -156,15 +172,23 @@ public sealed class JsonStringLocalizerFactory : IStringLocalizerFactory
             triedPaths.Add(directPath);
             if (Directory.Exists(directPath))
             {
-                _logger.LogInformation("Resolved localization resources for '{AssemblyName}' at Tier 2 (Direct) path: {Path}", assemblyName, directPath);
+                _logger.LogInformation(
+                    "Resolved localization resources for '{AssemblyName}' at Tier 2 (Direct) path: {Path}",
+                    assemblyName,
+                    directPath
+                );
                 return directPath;
             }
         }
 
         // Tier 3: Fallback with warning log
         var triedPathsStr = string.Join(Environment.NewLine + "  - ", triedPaths);
-        _logger.LogWarning("Failed to resolve localization resources for '{AssemblyName}'. Tried paths:{NewLine}  - {TriedPaths}",
-            assemblyName, Environment.NewLine, triedPathsStr);
+        _logger.LogWarning(
+            "Failed to resolve localization resources for '{AssemblyName}'. Tried paths:{NewLine}  - {TriedPaths}",
+            assemblyName,
+            Environment.NewLine,
+            triedPathsStr
+        );
 
         return tier1Path;
     }

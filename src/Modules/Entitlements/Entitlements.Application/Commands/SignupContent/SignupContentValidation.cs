@@ -9,7 +9,7 @@ internal static class SignupContentValidation
         "/seed/",
         "/assets/",
         "/images/",
-        "/uploads/"
+        "/uploads/",
     ];
 
     public static Result<string> RequiredText(string? value, string field, int maxLength)
@@ -19,7 +19,10 @@ internal static class SignupContentValidation
             return Error.Validation($"{field}_required", $"{field} is required.");
 
         if (trimmed.Length > maxLength)
-            return Error.Validation($"{field}_too_long", $"{field} must be {maxLength} characters or less.");
+            return Error.Validation(
+                $"{field}_too_long",
+                $"{field} must be {maxLength} characters or less."
+            );
 
         return Result<string>.Success(trimmed);
     }
@@ -31,7 +34,10 @@ internal static class SignupContentValidation
             return Result.Success<string?>(null);
 
         if (trimmed.Length > maxLength)
-            return Error.Validation($"{field}_too_long", $"{field} must be {maxLength} characters or less.");
+            return Error.Validation(
+                $"{field}_too_long",
+                $"{field} must be {maxLength} characters or less."
+            );
 
         return Result.Success<string?>(trimmed);
     }
@@ -40,9 +46,7 @@ internal static class SignupContentValidation
     {
         var trimmed = value?.Trim() ?? string.Empty;
         var safe = ValidateAssetUrl(trimmed, required: true);
-        return safe.IsSuccess
-            ? Result.Success(trimmed)
-            : Result.Failure<string>(safe.Error);
+        return safe.IsSuccess ? Result.Success(trimmed) : Result.Failure<string>(safe.Error);
     }
 
     public static Result<string?> OptionalAssetUrl(string? value)
@@ -64,21 +68,34 @@ internal static class SignupContentValidation
         }
 
         if (value.Length > 1024)
-            return Error.Validation("asset_url_too_long", "Asset URL must be 1024 characters or less.");
+            return Error.Validation(
+                "asset_url_too_long",
+                "Asset URL must be 1024 characters or less."
+            );
 
         if (value.StartsWith("//", StringComparison.Ordinal))
-            return Error.Validation("asset_url_invalid", "Protocol-relative asset URLs are not allowed.");
+            return Error.Validation(
+                "asset_url_invalid",
+                "Protocol-relative asset URLs are not allowed."
+            );
 
         if (value.StartsWith("/", StringComparison.Ordinal))
         {
             return AllowedRelativePrefixes.Any(prefix =>
-                value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    ? Result.Success()
-                    : Error.Validation("asset_url_invalid", "Relative asset URLs must point to an approved asset path.");
+                value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            )
+                ? Result.Success()
+                : Error.Validation(
+                    "asset_url_invalid",
+                    "Relative asset URLs must point to an approved asset path."
+                );
         }
 
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri))
-            return Error.Validation("asset_url_invalid", "Asset URL must be HTTPS or an approved relative asset path.");
+            return Error.Validation(
+                "asset_url_invalid",
+                "Asset URL must be HTTPS or an approved relative asset path."
+            );
 
         return string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
             ? Result.Success()

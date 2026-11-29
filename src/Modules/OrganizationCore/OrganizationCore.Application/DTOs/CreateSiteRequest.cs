@@ -8,21 +8,14 @@ namespace OrganizationCore.Application.DTOs;
 public sealed class CreateSiteRequest
 {
     [Required]
-
     [MaxLength(200)]
-
     public string Name { get; set; } = null!;
 
     public string? BranchId { get; set; }
 
-
     [MaxLength(500)]
-
     public string? Address { get; set; }
 
-
     [MaxLength(64)]
-
     public string? TimeZone { get; set; }
-
 }

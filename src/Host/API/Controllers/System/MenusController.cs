@@ -1,6 +1,6 @@
-﻿
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
@@ -8,25 +8,29 @@ using Core.Infrastructure.Architecture;
 using global::Identity.Application.Commands.Menu;
 using global::Identity.Application.DTOs.Menu;
 using global::Identity.Application.Queries.Menu;
-using AstraFlow.Mediator;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
 /// <summary>
-/// Menu management endpoints.
-/// All IDs are encrypted in transit — decrypted on input, encrypted on output.
+/// Menu management endpoints. All IDs are encrypted in transit — decrypted on input, encrypted on output.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("System")]
-public class MenusController : ControllerBase
+[EnableRateLimiting("per-user")]
+public sealed partial class MenusController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MenusController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
+    /// <param name="idEncryption">The identifier encryption service.</param>
     public MenusController(ISender mediator, IIdEncryptionService idEncryption)
     {
         _mediator = mediator;
@@ -34,9 +38,9 @@ public class MenusController : ControllerBase
     }
 
     /// <summary>
-    /// Get all menu items as a tree for admin management.
-    /// Includes inactive items. Requires menus.view permission.
+    /// Gets all menu items as a tree for admin management, including inactive items.
     /// </summary>
+    /// <returns>The hierarchical list of all menu items.</returns>
     [HttpGet]
     [AdminOnly]
     [PermissionRequired("menus.view")]
@@ -60,159 +64,10 @@ public class MenusController : ControllerBase
     }
 
     /// <summary>
-    /// Get menu items for the current authenticated admin.
-    /// When workspace is omitted â†’ returns only the DEFAULT workspace's menu tree
-    ///   + lightweight WorkspaceStub metadata for all other workspaces (JIT pattern).
-    /// When workspace is provided â†’ returns only that workspace's flat tree (JIT load on switch).
+    /// Creates a new menu item (admin only).
     /// </summary>
-    [HttpGet("my")]
-    [Authorize]
-    [ProducesResponseType(typeof(MyMenuResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyMenu([FromQuery] string? workspace = null)
-    {
-        var result = await _mediator.Send(new GetMyMenuQuery(workspace));
-
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Success",
-                data = result.Value,
-                errors = (object?)null,
-            }
-        );
-    }
-
-    /// <summary>
-    /// Get lightweight workspace metadata stubs (no menu items) for the primary rail workspace switcher.
-    /// Returns only workspace IDs, keys, names, icons, and types — no menu items at all.
-    /// Menu items for each workspace are loaded lazily on demand via GET /Menus/my?workspace={key}.
-    /// Payload: O(N workspaces Ã— ~8 fields) instead of O(N Ã— M menu items Ã— K children).
-    ///
-    /// Also runs the pin bootstrap command (idempotent no-op after first login).
-    /// The bootstrap is a write operation that lives in a Command, not the Query, to preserve CQRS.
-    /// </summary>
-    [HttpGet("my/workspaces")]
-    [Authorize]
-    [ProducesResponseType(typeof(IReadOnlyList<WorkspaceStub>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyWorkspaces()
-    {
-        // Bootstrap: auto-pin the admin's first workspace if they have no pins yet.
-        // Idempotent — no-op after first call. Safe under concurrent requests (unique index guard).
-        await _mediator.Send(new BootstrapAdminPinsCommand());
-
-        var result = await _mediator.Send(new GetMyWorkspacesQuery());
-
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Success",
-                data = result.Value,
-                errors = (object?)null,
-            }
-        );
-    }
-
-    /// <summary>
-    /// Toggle a workspace pin for the current admin.
-    /// Returns data.isPinned boolean and data.pinSortOrder to indicate the new state.
-    /// </summary>
-    [HttpPost("my/workspaces/{key}/pin")]
-    [AdminOnly]
-    [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> ToggleWorkspacePin(string key)
-    {
-        var result = await _mediator.Send(new ToggleWorkspacePinCommand(key));
-
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Workspace pin toggled",
-                data = new
-                {
-                    isPinned = result.Value.IsPinned,
-                    pinSortOrder = result.Value.PinSortOrder,
-                },
-                errors = (object?)null,
-            }
-        );
-    }
-
-    /// <summary>
-    /// Get a flat list of ALL routes the current admin can access, across every workspace.
-    ///
-    /// This is called ONCE on login (Option B / Eager Routes strategy).
-    /// The response feeds the frontend NavigationStore's allRoutes Set, giving the
-    /// route guard a complete registry before any workspace menu tree is loaded.
-    /// This eliminates the entire class of "not-authorized" race conditions during
-    /// JIT workspace fetches.
-    ///
-    /// Payload: ~2 KB for a typical admin (route strings only, no tree structure).
-    /// Also returns WorkspaceRouteMap so the frontend can pre-seed per-workspace
-    /// route sets for instant workspace switching without refetching.
-    /// </summary>
-    [HttpGet("my/routes")]
-    [Authorize]
-    [ProducesResponseType(typeof(MyRoutesResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyRoutes()
-    {
-        var result = await _mediator.Send(new GetMyRoutesQuery());
-
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Success",
-                data = result.Value,
-                errors = (object?)null,
-            }
-        );
-    }
-
-    /// <summary>
-    /// Get all menu overrides for the current authenticated admin.
-    /// Returns overrides across applicable scopes (User, Tenant).
-    /// </summary>
-    [HttpGet("overrides/my")]
-    [Authorize]
-    [ProducesResponseType(typeof(IReadOnlyList<MenuOverrideDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyOverrides()
-    {
-        var result = await _mediator.Send(new GetMyMenuOverridesQuery());
-
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Success",
-                data = result.Value,
-                errors = (object?)null,
-            }
-        );
-    }
-
-    /// <summary>
-    /// Create a new menu item (Admin only).
-    /// </summary>
+    /// <param name="request">The menu item creation payload.</param>
+    /// <returns>The created menu item identifier wrapped in the standard API envelope.</returns>
     [HttpPost]
     [AdminOnly]
     [PermissionRequired("menus.create")]
@@ -226,7 +81,7 @@ public class MenusController : ControllerBase
         {
             parentId = _idEncryption.TryDecrypt(request.ParentMenuItemId);
             if (parentId is null || parentId == Guid.Empty)
-                return BadRequest(new { message = "Invalid parent menu item ID." });
+                return this.BadRequestError("Invalid parent menu item ID.", ErrorCodes.InvalidId);
         }
 
         Guid? workspaceId = null;
@@ -234,7 +89,7 @@ public class MenusController : ControllerBase
         {
             workspaceId = _idEncryption.TryDecrypt(request.WorkspaceId);
             if (workspaceId is null || workspaceId == Guid.Empty)
-                return BadRequest(new { message = "Invalid workspace ID." });
+                return this.BadRequestError("Invalid workspace ID.", ErrorCodes.InvalidId);
         }
 
         var command = new CreateMenuItemCommand(
@@ -254,25 +109,26 @@ public class MenusController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return CreatedAtAction(
-            nameof(GetMyMenu),
-            new { id = _idEncryption.Encrypt(result.Value) },
-            new
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetAuthorizedNavigation),
+            id => new { id = _idEncryption.Encrypt(id) },
+            id => new
             {
                 statusCode = 201,
                 message = "Menu item created",
-                data = new { id = _idEncryption.Encrypt(result.Value) },
+                data = new { id = _idEncryption.Encrypt(id) },
                 errors = (object?)null,
             }
         );
     }
 
     /// <summary>
-    /// Update an existing menu item (Admin only).
+    /// Updates an existing menu item by encrypted identifier (admin only).
     /// </summary>
+    /// <param name="id">The encrypted menu item identifier.</param>
+    /// <param name="request">The menu item update payload.</param>
+    /// <returns>A success envelope when the menu item is updated.</returns>
     [HttpPut("{id}")]
     [AdminOnly]
     [PermissionRequired("menus.update")]
@@ -284,7 +140,7 @@ public class MenusController : ControllerBase
     {
         var decryptedIdOrNull = _idEncryption.TryDecrypt(id);
         if (decryptedIdOrNull is null || decryptedIdOrNull == Guid.Empty)
-            return BadRequest(new { message = "Invalid menu item ID." });
+            return this.BadRequestError("Invalid menu item ID.", ErrorCodes.InvalidId);
         var decryptedId = decryptedIdOrNull.Value;
 
         Guid? parentId = null;
@@ -292,7 +148,7 @@ public class MenusController : ControllerBase
         {
             parentId = _idEncryption.TryDecrypt(request.ParentMenuItemId);
             if (parentId is null || parentId == Guid.Empty)
-                return BadRequest(new { message = "Invalid parent menu item ID." });
+                return this.BadRequestError("Invalid parent menu item ID.", ErrorCodes.InvalidId);
         }
 
         Guid? workspaceId = null;
@@ -300,7 +156,7 @@ public class MenusController : ControllerBase
         {
             workspaceId = _idEncryption.TryDecrypt(request.WorkspaceId);
             if (workspaceId is null || workspaceId == Guid.Empty)
-                return BadRequest(new { message = "Invalid workspace ID." });
+                return this.BadRequestError("Invalid workspace ID.", ErrorCodes.InvalidId);
         }
 
         var command = new UpdateMenuItemCommand(
@@ -322,10 +178,8 @@ public class MenusController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
+        return this.ToIdempotentOkResult(
+            result,
             new
             {
                 statusCode = 200,
@@ -336,8 +190,10 @@ public class MenusController : ControllerBase
     }
 
     /// <summary>
-    /// Delete a menu item (Admin only). Soft-delete.
+    /// Soft-deletes a menu item by encrypted identifier (admin only).
     /// </summary>
+    /// <param name="id">The encrypted menu item identifier.</param>
+    /// <returns>A success envelope when the menu item is deleted.</returns>
     [HttpDelete("{id}")]
     [AdminOnly]
     [PermissionRequired("menus.delete")]
@@ -348,13 +204,11 @@ public class MenusController : ControllerBase
     {
         var decryptedId = _idEncryption.TryDecrypt(id);
         if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { message = "Invalid menu item ID." });
+            return this.BadRequestError("Invalid menu item ID.", ErrorCodes.InvalidId);
         var result = await _mediator.Send(new DeleteMenuItemCommand(decryptedId.Value));
 
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
+        return this.ToIdempotentOkResult(
+            result,
             new
             {
                 statusCode = 200,
@@ -363,197 +217,4 @@ public class MenusController : ControllerBase
             }
         );
     }
-
-    /// <summary>
-    /// Reorder menu items (drag-drop). Bulk update order and parent.
-    /// </summary>
-    [HttpPut("reorder")]
-    [AdminOnly]
-    [PermissionRequired("menus.update")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Reorder([FromBody] ReorderMenuItemsRequest request)
-    {
-        var items = new List<ReorderItem>();
-        foreach (var i in request.Items)
-        {
-            var decryptedItemId = _idEncryption.TryDecrypt(i.Id);
-            if (decryptedItemId is null || decryptedItemId == Guid.Empty)
-                return BadRequest(new { message = "Invalid menu item ID in reorder list." });
-
-            Guid? decryptedParentId = null;
-            if (i.ParentMenuItemId != null)
-            {
-                decryptedParentId = _idEncryption.TryDecrypt(i.ParentMenuItemId);
-                if (decryptedParentId is null || decryptedParentId == Guid.Empty)
-                    return BadRequest(new { message = "Invalid parent menu item ID in reorder list." });
-            }
-
-            items.Add(new ReorderItem(decryptedItemId.Value, i.Order, decryptedParentId));
-        }
-        var result = await _mediator.Send(new ReorderMenuItemsCommand(items));
-
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Menu items reordered",
-                errors = (object?)null,
-            }
-        );
-    }
-
-    /// <summary>
-    /// Set role menu visibility for a specific menu item.
-    /// </summary>
-    [HttpPut("role-visibility")]
-    [AdminOnly]
-    [PermissionRequired("menus.update")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> SetRoleMenuVisibility(
-        [FromBody] SetRoleMenuVisibilityRequest request
-    )
-    {
-        var decryptedRoleId = _idEncryption.TryDecrypt(request.RoleId);
-        var decryptedMenuItemId = _idEncryption.TryDecrypt(request.MenuItemId);
-        if (decryptedRoleId is null || decryptedRoleId == Guid.Empty ||
-            decryptedMenuItemId is null || decryptedMenuItemId == Guid.Empty)
-            return BadRequest(new { message = "Invalid role or menu item ID." });
-
-        var result = await _mediator.Send(
-            new SetRoleMenuVisibilityCommand(
-                decryptedRoleId.Value,
-                decryptedMenuItemId.Value,
-                request.IsVisible
-            )
-        );
-
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Role menu visibility updated",
-                errors = (object?)null,
-            }
-        );
-    }
-
-    // â”€â”€ Menu Overrides â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-    /// <summary>
-    /// Save (upsert) a menu override for a specific scope.
-    /// </summary>
-    [HttpPost("overrides")]
-    [AdminOnly]
-    [PermissionRequired("menus.customize")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> SaveOverride([FromBody] SaveMenuOverrideRequest request)
-    {
-        var decryptedMenuItemIdOrNull = _idEncryption.TryDecrypt(request.MenuItemId);
-        if (decryptedMenuItemIdOrNull is null || decryptedMenuItemIdOrNull == Guid.Empty)
-            return BadRequest(new { message = "Invalid menu item ID." });
-        var decryptedMenuItemId = decryptedMenuItemIdOrNull.Value;
-
-        // Handle ParentMenuItemIdOverride:
-        // - null/absent = don't override parent (keep base)
-        // - empty string "" = move to root (no parent) â†’ use Guid.Empty as sentinel
-        // - valid ID = reparent to that item
-        Guid? decryptedParentId;
-        if (request.ParentMenuItemIdOverride == null)
-        {
-            decryptedParentId = null; // Don't override parent
-        }
-        else if (string.IsNullOrWhiteSpace(request.ParentMenuItemIdOverride))
-        {
-            decryptedParentId = Guid.Empty; // Sentinel: move to root
-        }
-        else
-        {
-            var decryptedOverrideParentId = _idEncryption.TryDecrypt(request.ParentMenuItemIdOverride);
-            if (decryptedOverrideParentId is null || decryptedOverrideParentId == Guid.Empty)
-                return BadRequest(new { message = "Invalid parent menu item override ID." });
-            decryptedParentId = decryptedOverrideParentId.Value;
-        }
-
-        var result = await _mediator.Send(
-            new SaveMenuOverrideCommand(
-                decryptedMenuItemId,
-                request.Scope,
-                request.NameEnOverride,
-                request.NameArOverride,
-                request.OrderOverride,
-                decryptedParentId,
-                request.IsHidden
-            )
-        );
-
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Menu override saved",
-                data = new { id = _idEncryption.Encrypt(result.Value) },
-            }
-        );
-    }
-
-    /// <summary>
-    /// Delete a menu override by ID.
-    /// </summary>
-    [HttpDelete("overrides/{id}")]
-    [AdminOnly]
-    [PermissionRequired("menus.customize")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> DeleteOverride(string id)
-    {
-        var decryptedId = _idEncryption.TryDecrypt(id);
-        if (decryptedId is null || decryptedId == Guid.Empty)
-            return BadRequest(new { message = "Invalid menu override ID." });
-        var result = await _mediator.Send(new DeleteMenuOverrideCommand(decryptedId.Value));
-
-        if (result.IsFailure)
-            return this.ErrorResult(result.Error);
-
-        return Ok(
-            new
-            {
-                statusCode = 200,
-                message = "Menu override deleted",
-                errors = (object?)null,
-            }
-        );
-    }
 }
-
-// â”€â”€ Request DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-/// <summary>
-/// Represents the SaveMenuOverrideRequest type.
-/// </summary>
-public sealed record SaveMenuOverrideRequest(
-    string MenuItemId,
-    global::Identity.Domain.Entities.MenuOverrideScope Scope,
-    string? NameEnOverride,
-    string? NameArOverride,
-    int? OrderOverride,
-    string? ParentMenuItemIdOverride,
-    bool IsHidden
-);

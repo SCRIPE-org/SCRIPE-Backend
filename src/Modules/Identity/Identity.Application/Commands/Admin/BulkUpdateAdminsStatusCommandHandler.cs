@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -8,7 +8,7 @@ using Identity.Domain.Interfaces;
 namespace Identity.Application.Commands.Admin;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="BulkUpdateAdminsStatus"/> command.
+/// Executes the business operations for processing the <see cref="BulkUpdateAdminsStatusCommand"/>.
 /// Coordinates mutations and saves modifications into repository storage.
 /// </summary>
 public sealed class BulkUpdateAdminsStatusCommandHandler
@@ -17,29 +17,44 @@ public sealed class BulkUpdateAdminsStatusCommandHandler
     private readonly IAdminRepository _adminRepository;
     private readonly IAuditService _auditService;
     private readonly IAdminPermissionCache _permissionCache;
+    private readonly IDataScopeService _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="BulkUpdateAdminsStatusCommandHandler"/>.
+    /// </summary>
     public BulkUpdateAdminsStatusCommandHandler(
         IAdminRepository adminRepository,
         IAuditService auditService,
-        IAdminPermissionCache permissionCache
+        IAdminPermissionCache permissionCache,
+        IDataScopeService dataScopeService
     )
     {
         _adminRepository = adminRepository;
         _auditService = auditService;
         _permissionCache = permissionCache;
+        _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Bulk activates or deactivates matching administrator accounts within accessible tenant scope.
+    /// </summary>
     public async Task<Result<int>> Handle(
         BulkUpdateAdminsStatusCommand request,
         CancellationToken ct
     )
     {
+        var accessibleTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "admins.update",
+            ct
+        );
         var count = await _adminRepository.BulkUpdateStatusAsync(
-            request.Ids,
-            request.IsActive,
-            request.Search,
-            request.CurrentStatus,
+            ids: request.Ids,
+            isActive: request.IsActive,
+            protectTenantGuardians: true,
+            search: request.Search,
+            currentStatus: request.CurrentStatus,
             deactivationReason: request.IsActive ? null : "Manual", // H1: manual deactivation
+            accessibleTenantIds: accessibleTenantIds,
             ct: ct
         );
 

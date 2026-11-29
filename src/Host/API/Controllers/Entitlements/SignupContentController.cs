@@ -1,5 +1,6 @@
 ﻿using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.SignupContent.CreateSignupCustomerLogo;
@@ -13,7 +14,6 @@ using Entitlements.Application.Commands.SignupContent.UpdateSignupCustomerLogo;
 using Entitlements.Application.Commands.SignupContent.UpdateSignupTrustMark;
 using Entitlements.Application.Commands.SignupContent.UpdateSignupWelcomeContent;
 using Entitlements.Application.Queries.SignupContent;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -67,7 +67,8 @@ public class SignupContentController : ControllerBase
     [PermissionRequired("signup_content.manage")]
     public async Task<IActionResult> SetMode(
         [FromBody] SetModeRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new SetSignupContentModeCommand(body.Mode), ct);
         return result.IsSuccess ? Ok(new { success = true }) : this.ErrorResult(result.Error);
@@ -80,19 +81,23 @@ public class SignupContentController : ControllerBase
     [PermissionRequired("signup_content.manage")]
     public async Task<IActionResult> UpdateWelcome(
         [FromBody] UpdateWelcomeRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new UpdateSignupWelcomeContentCommand(
-            HeadlineEn: body.HeadlineEn,
-            HeadlineAr: body.HeadlineAr,
-            SubcopyEn: body.SubcopyEn,
-            SubcopyAr: body.SubcopyAr,
-            CtaLabelEn: body.CtaLabelEn,
-            CtaLabelAr: body.CtaLabelAr,
-            TrustedByCount: body.TrustedByCount,
-            TrustedByLabelEn: body.TrustedByLabelEn,
-            TrustedByLabelAr: body.TrustedByLabelAr
-        ), ct);
+        var result = await _mediator.Send(
+            new UpdateSignupWelcomeContentCommand(
+                HeadlineEn: body.HeadlineEn,
+                HeadlineAr: body.HeadlineAr,
+                SubcopyEn: body.SubcopyEn,
+                SubcopyAr: body.SubcopyAr,
+                CtaLabelEn: body.CtaLabelEn,
+                CtaLabelAr: body.CtaLabelAr,
+                TrustedByCount: body.TrustedByCount,
+                TrustedByLabelEn: body.TrustedByLabelEn,
+                TrustedByLabelAr: body.TrustedByLabelAr
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(new { success = true }) : this.ErrorResult(result.Error);
     }
 
@@ -103,21 +108,28 @@ public class SignupContentController : ControllerBase
     [PermissionRequired("signup_content.manage")]
     public async Task<IActionResult> CreateTrustMark(
         [FromBody] CreateTrustMarkRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new CreateSignupTrustMarkCommand(
-            Key: body.Key,
-            Kind: body.Kind,
-            LabelEn: body.LabelEn,
-            LabelAr: body.LabelAr,
-            IconKey: body.IconKey,
-            AssetUrl: body.AssetUrl,
-            IsRealData: body.IsRealData
-        ), ct);
+        var result = await _mediator.Send(
+            new CreateSignupTrustMarkCommand(
+                Key: body.Key,
+                Kind: body.Kind,
+                LabelEn: body.LabelEn,
+                LabelAr: body.LabelAr,
+                IconKey: body.IconKey,
+                AssetUrl: body.AssetUrl,
+                IsRealData: body.IsRealData
+            ),
+            ct
+        );
 
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
-        return Created($"/api/v1/signup/content/trust-marks/{result.Value}",
-            new { id = result.Value });
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+        return Created(
+            $"/api/v1/signup/content/trust-marks/{result.Value}",
+            new { id = result.Value }
+        );
     }
 
     /// <summary>Update an existing trust mark.</summary>
@@ -126,17 +138,21 @@ public class SignupContentController : ControllerBase
     public async Task<IActionResult> UpdateTrustMark(
         string id,
         [FromBody] UpdateTrustMarkRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new UpdateSignupTrustMarkCommand(
-            Id: id,
-            Kind: body.Kind,
-            LabelEn: body.LabelEn,
-            LabelAr: body.LabelAr,
-            IconKey: body.IconKey,
-            AssetUrl: body.AssetUrl,
-            IsRealData: body.IsRealData
-        ), ct);
+        var result = await _mediator.Send(
+            new UpdateSignupTrustMarkCommand(
+                Id: id,
+                Kind: body.Kind,
+                LabelEn: body.LabelEn,
+                LabelAr: body.LabelAr,
+                IconKey: body.IconKey,
+                AssetUrl: body.AssetUrl,
+                IsRealData: body.IsRealData
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -161,10 +177,10 @@ public class SignupContentController : ControllerBase
     [PermissionRequired("signup_content.manage")]
     public async Task<IActionResult> ReorderTrustMarks(
         [FromBody] ReorderRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(
-            new ReorderSignupTrustMarksCommand(body.OrderedIds), ct);
+        var result = await _mediator.Send(new ReorderSignupTrustMarksCommand(body.OrderedIds), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
@@ -175,18 +191,22 @@ public class SignupContentController : ControllerBase
     [PermissionRequired("signup_content.manage")]
     public async Task<IActionResult> CreateLogo(
         [FromBody] CreateLogoRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new CreateSignupCustomerLogoCommand(
-            Key: body.Key,
-            Name: body.Name,
-            AssetUrl: body.AssetUrl,
-            IsRealData: body.IsRealData
-        ), ct);
+        var result = await _mediator.Send(
+            new CreateSignupCustomerLogoCommand(
+                Key: body.Key,
+                Name: body.Name,
+                AssetUrl: body.AssetUrl,
+                IsRealData: body.IsRealData
+            ),
+            ct
+        );
 
-        if (!result.IsSuccess) return this.ErrorResult(result.Error);
-        return Created($"/api/v1/signup/content/logos/{result.Value}",
-            new { id = result.Value });
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+        return Created($"/api/v1/signup/content/logos/{result.Value}", new { id = result.Value });
     }
 
     /// <summary>Update a customer logo.</summary>
@@ -195,14 +215,18 @@ public class SignupContentController : ControllerBase
     public async Task<IActionResult> UpdateLogo(
         string id,
         [FromBody] UpdateLogoRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new UpdateSignupCustomerLogoCommand(
-            Id: id,
-            Name: body.Name,
-            AssetUrl: body.AssetUrl,
-            IsRealData: body.IsRealData
-        ), ct);
+        var result = await _mediator.Send(
+            new UpdateSignupCustomerLogoCommand(
+                Id: id,
+                Name: body.Name,
+                AssetUrl: body.AssetUrl,
+                IsRealData: body.IsRealData
+            ),
+            ct
+        );
 
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
@@ -227,10 +251,13 @@ public class SignupContentController : ControllerBase
     [PermissionRequired("signup_content.manage")]
     public async Task<IActionResult> ReorderLogos(
         [FromBody] ReorderRequest body,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new ReorderSignupCustomerLogosCommand(body.OrderedIds), ct);
+            new ReorderSignupCustomerLogosCommand(body.OrderedIds),
+            ct
+        );
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 }
@@ -295,11 +322,7 @@ public sealed record CreateLogoRequest(
 /// <summary>
 /// Represents the UpdateLogoRequest type.
 /// </summary>
-public sealed record UpdateLogoRequest(
-    string Name,
-    string AssetUrl,
-    bool IsRealData = false
-);
+public sealed record UpdateLogoRequest(string Name, string AssetUrl, bool IsRealData = false);
 
 /// <summary>
 /// Represents the ReorderRequest type.

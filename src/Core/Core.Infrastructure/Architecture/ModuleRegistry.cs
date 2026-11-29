@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 
@@ -61,8 +60,16 @@ public partial class ModuleRegistry
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Module registered: {Module} v{Version} at {Route}")]
-    private static partial void LogModuleRegistered(ILogger logger, string module, string version, string route);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Module registered: {Module} v{Version} at {Route}"
+    )]
+    private static partial void LogModuleRegistered(
+        ILogger logger,
+        string module,
+        string version,
+        string route
+    );
 
     #endregion
 }

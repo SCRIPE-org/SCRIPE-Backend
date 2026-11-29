@@ -13,38 +13,59 @@ using Entity = global::CustomFields.Domain.Entities.CustomField;
 /// production policy from the host; this test-only policy merely preserves each fixture's existing
 /// tenant stamp and never participates in scope assertions.
 /// </summary>
-internal sealed class NonScopeIntegrationTestPolicy(ICurrentUser currentUser) : ICustomFieldScopePolicy
+internal sealed class NonScopeIntegrationTestPolicy(ICurrentUser currentUser)
+    : ICustomFieldScopePolicy
 {
     public Result<CustomFieldScopeDecision> ResolveCreateScope(
         CustomFieldScope? requestedScope,
-        bool? legacyIsGlobal)
+        bool? legacyIsGlobal
+    )
     {
         if (requestedScope is not null)
         {
-            return Result.Success(requestedScope.Value switch
-            {
-                CustomFieldScope.Tenant => new CustomFieldScopeDecision(
-                    CustomFieldScope.Tenant, currentUser.TenantId, false, true, false),
-                CustomFieldScope.PlatformOnly => new CustomFieldScopeDecision(
-                    CustomFieldScope.PlatformOnly, null, false, true, false),
-                CustomFieldScope.Global => new CustomFieldScopeDecision(
-                    CustomFieldScope.Global, null, true, true, false),
-                _ => throw new ArgumentOutOfRangeException(nameof(requestedScope)),
-            });
+            return Result.Success(
+                requestedScope.Value switch
+                {
+                    CustomFieldScope.Tenant => new CustomFieldScopeDecision(
+                        CustomFieldScope.Tenant,
+                        currentUser.TenantId,
+                        false,
+                        true,
+                        false
+                    ),
+                    CustomFieldScope.PlatformOnly => new CustomFieldScopeDecision(
+                        CustomFieldScope.PlatformOnly,
+                        null,
+                        false,
+                        true,
+                        false
+                    ),
+                    CustomFieldScope.Global => new CustomFieldScopeDecision(
+                        CustomFieldScope.Global,
+                        null,
+                        true,
+                        true,
+                        false
+                    ),
+                    _ => throw new ArgumentOutOfRangeException(nameof(requestedScope)),
+                }
+            );
         }
 
-        var scope = currentUser.TenantId.HasValue
-            ? CustomFieldScope.Tenant
-            : legacyIsGlobal == true
-                ? CustomFieldScope.Global
-                : CustomFieldScope.PlatformOnly;
+        var scope =
+            currentUser.TenantId.HasValue ? CustomFieldScope.Tenant
+            : legacyIsGlobal == true ? CustomFieldScope.Global
+            : CustomFieldScope.PlatformOnly;
 
-        return Result.Success(new CustomFieldScopeDecision(
-            scope,
-            currentUser.TenantId,
-            scope == CustomFieldScope.Global,
-            true,
-            false));
+        return Result.Success(
+            new CustomFieldScopeDecision(
+                scope,
+                currentUser.TenantId,
+                scope == CustomFieldScope.Global,
+                true,
+                false
+            )
+        );
     }
 
     public CustomFieldScopeDecision ResolveExistingScope(Entity field)
@@ -56,5 +77,6 @@ internal sealed class NonScopeIntegrationTestPolicy(ICurrentUser currentUser) : 
     public Result ValidateUpdateScope(
         Entity field,
         CustomFieldScope? requestedScope,
-        bool? legacyIsGlobal) => Result.Success();
+        bool? legacyIsGlobal
+    ) => Result.Success();
 }

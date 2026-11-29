@@ -10,5 +10,6 @@ public interface ICustomerInvoiceAdjustmentRepository : IRepository<CustomerInvo
 {
     Task<CustomerInvoiceAdjustment?> GetByReplacementPriceSnapshotIdAsync(
         Guid replacementPriceSnapshotId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

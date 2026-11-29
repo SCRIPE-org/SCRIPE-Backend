@@ -1,11 +1,12 @@
-﻿using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
-using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Overrides.SetFeatureOverride;
+using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -27,6 +28,9 @@ public sealed class SetFeatureOverrideCommandHandler
     private readonly ISubscriptionRepository _subscriptionRepo;
     private readonly ISubscriptionPricingService _pricingService;
     private readonly ISender _mediator;
+    private readonly IQuotaCounterProvisioner? _quotaProvisioner;
+    private readonly ITenantHierarchyService? _hierarchyService;
+    private readonly IEditionRepository? _editionRepo;
 
     public SetFeatureOverrideCommandHandler(
         IFeatureOverrideRepository overrideRepo,
@@ -37,7 +41,10 @@ public sealed class SetFeatureOverrideCommandHandler
         ILocalizer localizer,
         ISubscriptionRepository subscriptionRepo,
         ISubscriptionPricingService pricingService,
-        ISender mediator
+        ISender mediator,
+        IQuotaCounterProvisioner? quotaProvisioner = null,
+        ITenantHierarchyService? hierarchyService = null,
+        IEditionRepository? editionRepo = null
     )
     {
         _overrideRepo = overrideRepo;
@@ -49,6 +56,9 @@ public sealed class SetFeatureOverrideCommandHandler
         _subscriptionRepo = subscriptionRepo;
         _pricingService = pricingService;
         _mediator = mediator;
+        _quotaProvisioner = quotaProvisioner;
+        _hierarchyService = hierarchyService;
+        _editionRepo = editionRepo;
     }
 
     public async Task<Result<string>> Handle(
@@ -59,9 +69,12 @@ public sealed class SetFeatureOverrideCommandHandler
         var decryptedTenantId = _idEncryption.TryDecrypt(request.TenantId);
         var decryptedFeatureId = _idEncryption.TryDecrypt(request.FeatureId);
 
-        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
-
-            decryptedFeatureId is null || decryptedFeatureId == Guid.Empty)
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedFeatureId is null
+            || decryptedFeatureId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid tenant or feature ID.");
 
         var tenantId = decryptedTenantId.Value;
@@ -80,14 +93,19 @@ public sealed class SetFeatureOverrideCommandHandler
 
         // â”€â”€ Check for existing override (including soft-deleted for upsert/undelete) â”€â”€
         var existing = await _overrideRepo.GetByTenantAndFeatureAsync(
-            tenantId, featureId, includeDeleted: true, ct
+            tenantId,
+            featureId,
+            includeDeleted: true,
+            ct
         );
 
         if (existing != null)
         {
             // Get a TRACKED entity — must include deleted since the record may be soft-deleted
             var tracked = await _overrideRepo.GetTrackedByIdAsync(
-                existing.Id, includeDeleted: true, ct
+                existing.Id,
+                includeDeleted: true,
+                ct
             );
 
             if (tracked != null)
@@ -113,15 +131,13 @@ public sealed class SetFeatureOverrideCommandHandler
             }
 
             await _unitOfWork.SaveChangesAsync(ct);
-            _featureCache.InvalidateTenant(tenantId);
-
-            // GAP-L6 FIX: Boolean feature overrides gate permissions — resync TenantPermissions
-            // so the permission pool immediately reflects the new feature state.
-            if (feature.ValueType == FeatureValueType.Boolean)
-                await _mediator.Send(new ResyncTenantPermissionsCommand(request.TenantId), ct);
-
-            // Recalculate subscription pricing (override may have a cost adjustment)
-            await RecalculateSubscriptionAsync(tenantId, ct);
+            await SyncPostOverrideChangeAsync(
+                tenantId,
+                request.TenantId,
+                feature,
+                request.Value,
+                ct
+            );
 
             return _idEncryption.Encrypt(existing.Id);
         }
@@ -140,16 +156,45 @@ public sealed class SetFeatureOverrideCommandHandler
         await _overrideRepo.AddAsync(newOverride, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
+        await SyncPostOverrideChangeAsync(tenantId, request.TenantId, feature, request.Value, ct);
+
+        return _idEncryption.Encrypt(newOverride.Id);
+    }
+
+    /// <summary>
+    /// Invalidates tenant feature caches, resyncs Boolean-gated permissions or Numeric quota
+    /// counters, and recalculates active subscription pricing after an override upsert.
+    /// </summary>
+    private async Task SyncPostOverrideChangeAsync(
+        Guid tenantId,
+        string requestTenantId,
+        Feature feature,
+        string overrideValue,
+        CancellationToken ct
+    )
+    {
         _featureCache.InvalidateTenant(tenantId);
 
         // GAP-L6 FIX: Boolean feature overrides gate permissions — resync TenantPermissions
+        // so the permission pool immediately reflects the new feature state.
         if (feature.ValueType == FeatureValueType.Boolean)
-            await _mediator.Send(new ResyncTenantPermissionsCommand(request.TenantId), ct);
+            await _mediator.Send(new ResyncTenantPermissionsCommand(requestTenantId), ct);
+        else if (feature.ValueType == FeatureValueType.Numeric)
+            await EffectiveFeatureMapBuilder.SyncNumericQuotaCountersAsync(
+                tenantId,
+                _subscriptionRepo,
+                _overrideRepo,
+                _quotaProvisioner,
+                _editionRepo,
+                _hierarchyService,
+                new Dictionary<Guid, string> { [feature.Id] = feature.Name },
+                new KeyValuePair<string, string>(feature.Name, overrideValue),
+                allFeatures: [feature],
+                ct: ct
+            );
 
-        // Recalculate subscription pricing
+        // Recalculate subscription pricing (override may have a cost adjustment)
         await RecalculateSubscriptionAsync(tenantId, ct);
-
-        return _idEncryption.Encrypt(newOverride.Id);
     }
 
     /// <summary>Recalculate the active subscription's totals after an override change.</summary>

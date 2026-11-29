@@ -5,8 +5,12 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Validator for DefineAvailabilityCommand.
 /// </summary>
-public sealed class DefineAvailabilityCommandValidator : AbstractValidator<DefineAvailabilityCommand>
+public sealed class DefineAvailabilityCommandValidator
+    : AbstractValidator<DefineAvailabilityCommand>
 {
+    /// <summary>
+    /// Initializes validation rules for <see cref="DefineAvailabilityCommand"/>.
+    /// </summary>
     public DefineAvailabilityCommandValidator()
     {
         RuleFor(v => v.ResourceId).NotEmpty();

@@ -1,11 +1,12 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
+using Core.Application.Localization;
 using Core.Domain.Entities;
+using Identity.Application.Services;
 
 namespace Identity.Application.Queries.Dashboard;
-
 
 /// <summary>
 /// Handler for ExportDashboardAnalyticsQuery — focuses on login activity, event distribution, and user analytics.
@@ -17,44 +18,98 @@ public sealed class ExportDashboardAnalyticsQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly IExportService _exportService;
     private readonly ICurrentUser _currentUser;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
     private const int MaxRows = 10_000;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ExportDashboardAnalyticsQueryHandler"/>.
+    /// </summary>
+    /// <param name="repo">Repository for querying user group entities.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="exportService">Service for rendering exported datasets into CSV, Excel, or PDF files.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="restrictedFieldsResolver">Optional field-level security restricted fields resolver.</param>
     public ExportDashboardAnalyticsQueryHandler(
         IAuditLogRepository repo,
         IDataScopeService dataScopeService,
         IExportService exportService,
-        ICurrentUser currentUser
+        ICurrentUser currentUser,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repo = repo;
         _dataScopeService = dataScopeService;
         _exportService = exportService;
         _currentUser = currentUser;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
+    /// <summary>
+    /// Handles <see cref="ExportDashboardAnalyticsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<ExportResult>> Handle(
         ExportDashboardAnalyticsQuery request,
         CancellationToken ct
     )
     {
+        if (!_currentUser.IsAuthenticated)
+            return Result.Failure<ExportResult>(
+                Error.Unauthorized(ErrorCodes.NotAuthenticated, "Authentication is required.")
+            );
+
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && (
+                !_currentUser.HasPermission("dashboard.view")
+                || !_currentUser.HasPermission("audit.export")
+            )
+        )
+        {
+            return Result.Failure<ExportResult>(
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    "Missing required permissions: dashboard.view and audit.export."
+                )
+            );
+        }
+
         var format = (request.Format ?? "csv").ToLowerInvariant();
         if (format is not ("csv" or "excel" or "pdf"))
             return Result.Failure<ExportResult>(
                 Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
-        var tenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("dashboard.view", ct);
+        var dashTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("dashboard.view", ct);
+        var auditTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("audit.export", ct);
+        var tenantIds = AuditExportRedactionHelper.IntersectTenantScopes(
+            dashTenantIds,
+            auditTenantIds
+        );
 
-        // Focus on login-related events for analytics
-        var filter = new AuditLogFilter
+        IReadOnlyList<AuditLog> items;
+        int totalCount;
+        if (tenantIds is { Count: 0 })
         {
-            TenantIds = tenantIds,
-            DateFrom = request.DateFrom,
-            DateTo = request.DateTo,
-        };
+            items = [];
+            totalCount = 0;
+        }
+        else
+        {
+            // Focus on login-related events for analytics
+            var filter = new AuditLogFilter
+            {
+                TenantIds = tenantIds,
+                DateFrom = request.DateFrom,
+                DateTo = request.DateTo,
+            };
 
-        var result = await _repo.GetPagedAsync(filter, 1, MaxRows, ct);
-        var items = result.Items;
+            var result = await _repo.GetPagedAsync(filter, 1, MaxRows, ct);
+            items = result.Items;
+            totalCount = result.TotalCount;
+        }
 
         var rows = items
             .Select(a => new AuditExportRow(
@@ -145,7 +200,7 @@ public sealed class ExportDashboardAnalyticsQueryHandler
             GeneratedAt = DateTime.UtcNow,
             GeneratedBy = _currentUser.Username,
             Rows = rows,
-            TotalEvents = result.TotalCount,
+            TotalEvents = totalCount,
             SuccessCount = successCount,
             FailureCount = failureCount,
             UniqueUsers = uniqueUsers,
@@ -157,6 +212,15 @@ public sealed class ExportDashboardAnalyticsQueryHandler
             TopUsers = topUsers,
             TopIPs = topIPs,
         };
+
+        var restrictedFields = await AuditExportRedactionHelper.ResolveRestrictedFieldsAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            ct,
+            "audit",
+            "dashboard"
+        );
+        exportData = AuditExportRedactionHelper.Scrub(exportData, restrictedFields);
 
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
         return format switch

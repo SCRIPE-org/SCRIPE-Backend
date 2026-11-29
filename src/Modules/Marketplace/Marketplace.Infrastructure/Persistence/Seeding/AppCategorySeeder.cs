@@ -22,7 +22,8 @@ public static class AppCategorySeeder
     public static async Task SeedIfEmptyAsync(
         MarketplaceDbContext context,
         ILogger logger,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (await context.AppCategories.AnyAsync(ct))
         {
@@ -40,7 +41,7 @@ public static class AppCategorySeeder
                 Slug = "productivity",
                 Icon = "Zap",
                 Description = "Tools that enhance workflow and productivity",
-                SortOrder = 1
+                SortOrder = 1,
             },
             new()
             {
@@ -50,7 +51,7 @@ public static class AppCategorySeeder
                 Slug = "communication",
                 Icon = "MessageSquare",
                 Description = "Messaging, email, and collaboration tools",
-                SortOrder = 2
+                SortOrder = 2,
             },
             new()
             {
@@ -60,7 +61,7 @@ public static class AppCategorySeeder
                 Slug = "analytics",
                 Icon = "BarChart3",
                 Description = "Data analysis, reporting, and visualization",
-                SortOrder = 3
+                SortOrder = 3,
             },
             new()
             {
@@ -70,7 +71,7 @@ public static class AppCategorySeeder
                 Slug = "security",
                 Icon = "Shield",
                 Description = "Security, compliance, and access control",
-                SortOrder = 4
+                SortOrder = 4,
             },
             new()
             {
@@ -80,7 +81,7 @@ public static class AppCategorySeeder
                 Slug = "finance",
                 Icon = "DollarSign",
                 Description = "Billing, invoicing, and financial management",
-                SortOrder = 5
+                SortOrder = 5,
             },
             new()
             {
@@ -90,7 +91,7 @@ public static class AppCategorySeeder
                 Slug = "hr-people",
                 Icon = "Users",
                 Description = "Human resources, hiring, and people management",
-                SortOrder = 6
+                SortOrder = 6,
             },
             new()
             {
@@ -100,7 +101,7 @@ public static class AppCategorySeeder
                 Slug = "devops",
                 Icon = "Terminal",
                 Description = "CI/CD, monitoring, and infrastructure tools",
-                SortOrder = 7
+                SortOrder = 7,
             },
             new()
             {
@@ -110,7 +111,7 @@ public static class AppCategorySeeder
                 Slug = "crm",
                 Icon = "Contact",
                 Description = "Customer relationship and lead management",
-                SortOrder = 8
+                SortOrder = 8,
             },
             new()
             {
@@ -120,7 +121,7 @@ public static class AppCategorySeeder
                 Slug = "design",
                 Icon = "Palette",
                 Description = "Design, prototyping, and creative tools",
-                SortOrder = 9
+                SortOrder = 9,
             },
             new()
             {
@@ -130,7 +131,7 @@ public static class AppCategorySeeder
                 Slug = "utilities",
                 Icon = "Wrench",
                 Description = "General purpose tools and utilities",
-                SortOrder = 10
+                SortOrder = 10,
             },
         };
 

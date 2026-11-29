@@ -26,7 +26,8 @@ public static partial class ValidatorPresets
     public static readonly Regex SwiftBicPattern = new(
         @"^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
-        MatchTimeout);
+        MatchTimeout
+    );
 
     /// <summary>ISO 9362 SWIFT/BIC maximum character length ceiling (11 characters).</summary>
     public const int SwiftBicMaxLength = 11;
@@ -38,7 +39,8 @@ public static partial class ValidatorPresets
     public static readonly Regex IbanPattern = new(
         @"^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
-        MatchTimeout);
+        MatchTimeout
+    );
 
     /// <summary>ISO 13616 IBAN maximum character length ceiling (34 characters).</summary>
     public const int IbanMaxLength = 34;
@@ -75,7 +77,8 @@ public static partial class ValidatorPresets
     public static readonly Regex ImeiPattern = new(
         @"^[0-9]{15}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
-        MatchTimeout);
+        MatchTimeout
+    );
 
     /// <summary>3GPP TS 23.003 IMEI fixed character length ceiling (15 digits).</summary>
     public const int ImeiMaxLength = 15;
@@ -113,7 +116,8 @@ public static partial class ValidatorPresets
     public static readonly Regex VehiclePlatePattern = new(
         @"^[A-Za-z0-9 \-]{2,15}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
-        MatchTimeout);
+        MatchTimeout
+    );
 
     /// <summary>Vehicle license plate maximum character length ceiling (15 characters).</summary>
     public const int VehiclePlateMaxLength = 15;

@@ -14,5 +14,9 @@ namespace Entitlements.Application.Abstractions;
 /// </summary>
 public interface IConnectCommissionRateResolver
 {
-    Task<decimal> ResolveAsync(TenantStripeAccount account, Guid tenantId, CancellationToken ct = default);
+    Task<decimal> ResolveAsync(
+        TenantStripeAccount account,
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 }

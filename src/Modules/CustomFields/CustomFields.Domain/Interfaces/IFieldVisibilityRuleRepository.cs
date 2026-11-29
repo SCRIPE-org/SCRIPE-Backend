@@ -43,7 +43,8 @@ public interface IFieldVisibilityRuleRepository : IRepository<FieldVisibilityRul
     /// </summary>
     Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdsAsync(
         IReadOnlyCollection<Guid> fieldVersionIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every non-deleted rule on ONE version, tenant-scoped. Used by the configuration surface, where
@@ -51,7 +52,8 @@ public interface IFieldVisibilityRuleRepository : IRepository<FieldVisibilityRul
     /// </summary>
     Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdAsync(
         Guid fieldVersionId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Ids of every visibility rule targeting the given versions, including soft-deleted ones
@@ -79,8 +81,8 @@ public interface IFieldVisibilityRuleRepository : IRepository<FieldVisibilityRul
     /// </summary>
     Task<IReadOnlyList<Guid>> GetIdsByVersionIdsIncludingDeletedAsync(
         IReadOnlyCollection<Guid> fieldVersionIds,
-        CancellationToken ct = default);
-
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every rule on the given versions, ACROSS ALL TENANTS, for carry-forward when a new version is
@@ -103,5 +105,7 @@ public interface IFieldVisibilityRuleRepository : IRepository<FieldVisibilityRul
     /// </para>
     /// </summary>
     Task<IReadOnlyList<FieldVisibilityRule>> GetByVersionIdsIgnoringTenantAsync(
-        IReadOnlyCollection<Guid> fieldVersionIds, CancellationToken ct = default);
+        IReadOnlyCollection<Guid> fieldVersionIds,
+        CancellationToken ct = default
+    );
 }

@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.EditionCategories.GetEditionCategories;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.EditionCategories.GetEditionCategories;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,20 +12,22 @@ namespace Entitlements.Application.Queries.EditionCategories.GetEditionCategorie
 /// <summary>
 /// Handler for getting a paginated list of EditionCategories.
 /// </summary>
-public sealed class GetEditionCategoriesQueryHandler : IRequestHandler<GetEditionCategoriesQuery, Result<PagedResult<EditionCategoryListResponse>>>
+public sealed class GetEditionCategoriesQueryHandler
+    : IRequestHandler<GetEditionCategoriesQuery, Result<PagedResult<EditionCategoryListResponse>>>
 {
     private readonly IEditionCategoryRepository _repository;
     private readonly IMapper _mapper;
 
-    public GetEditionCategoriesQueryHandler(
-        IEditionCategoryRepository repository,
-        IMapper mapper)
+    public GetEditionCategoriesQueryHandler(IEditionCategoryRepository repository, IMapper mapper)
     {
         _repository = repository;
         _mapper = mapper;
     }
 
-    public async Task<Result<PagedResult<EditionCategoryListResponse>>> Handle(GetEditionCategoriesQuery request, CancellationToken ct)
+    public async Task<Result<PagedResult<EditionCategoryListResponse>>> Handle(
+        GetEditionCategoriesQuery request,
+        CancellationToken ct
+    )
     {
         var query = _repository.AsNoTracking().Where(c => !c.IsDeleted);
 
@@ -33,9 +35,9 @@ public sealed class GetEditionCategoriesQueryHandler : IRequestHandler<GetEditio
         {
             var search = $"%{request.Search}%";
             query = query.Where(c =>
-                EF.Functions.Like(c.Name, search) ||
-                EF.Functions.Like(c.DisplayNameEn, search) ||
-                (c.DisplayNameAr != null && EF.Functions.Like(c.DisplayNameAr, search))
+                EF.Functions.Like(c.Name, search)
+                || EF.Functions.Like(c.DisplayNameEn, search)
+                || (c.DisplayNameAr != null && EF.Functions.Like(c.DisplayNameAr, search))
             );
         }
 

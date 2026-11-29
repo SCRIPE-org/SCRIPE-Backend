@@ -1,10 +1,13 @@
 namespace Identity.Application.DTOs.UserGroup;
 
 /// <summary>
-/// Defines utility methods and parameters for the Bulk User Groups Action Request component within the identity, billing, or system layers.
+/// Request DTO for executing bulk enable, disable, or delete actions across multiple user groups.
 /// </summary>
 public class BulkUserGroupsActionRequest
 {
+    /// <summary>Gets or sets the list of encrypted user group identifiers targeted by the bulk action.</summary>
     public List<string> Ids { get; set; } = new();
+
+    /// <summary>Gets or sets a value indicating whether the action should cascade to administrators in the groups.</summary>
     public bool CascadeAdmins { get; set; }
 }

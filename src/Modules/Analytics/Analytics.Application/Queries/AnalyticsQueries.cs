@@ -1,7 +1,7 @@
-﻿using Core.Application.Abstractions;
-using Core.Application.Common;
+﻿using Analytics.Application.DTOs;
 using AstraFlow.Mediator;
-using Analytics.Application.DTOs;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Analytics.Application.Queries;
 

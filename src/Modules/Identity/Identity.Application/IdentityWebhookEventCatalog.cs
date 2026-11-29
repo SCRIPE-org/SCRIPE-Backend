@@ -32,7 +32,11 @@ internal sealed class IdentityWebhookEventCatalog : IWebhookEventCatalog
         registry.Register("tenant.deleted", "Tenant", "Tenant soft-deleted");
         registry.Register("tenant.suspended", "Tenant", "Tenant suspended");
         registry.Register("tenant.reactivated", "Tenant", "Tenant account reactivated");
-        registry.Register("tenant.permissions_updated", "Tenant", "Tenant available permissions changed");
+        registry.Register(
+            "tenant.permissions_updated",
+            "Tenant",
+            "Tenant available permissions changed"
+        );
 
         // ─── User Lifecycle ────────────────────────────────────────
         registry.Register("user.created", "User", "New user registered");
@@ -44,16 +48,28 @@ internal sealed class IdentityWebhookEventCatalog : IWebhookEventCatalog
 
         // ─── Security Events ───────────────────────────────────────
         registry.Register("security.login_failed", "Security", "Failed login attempt");
-        registry.Register("security.account_locked", "Security", "Account locked after max attempts");
+        registry.Register(
+            "security.account_locked",
+            "Security",
+            "Account locked after max attempts"
+        );
         registry.Register("security.2fa_enabled", "Security", "Two-factor authentication enabled");
         registry.Register("security.password_changed", "Security", "User changed their password");
-        registry.Register("security.password_reset_requested", "Security", "Password reset initiated");
+        registry.Register(
+            "security.password_reset_requested",
+            "Security",
+            "Password reset initiated"
+        );
 
         // ─── OAuth Application Lifecycle ───────────────────────────
         registry.Register("oauth_app.created", "OAuth", "OAuth application created");
         registry.Register("oauth_app.updated", "OAuth", "OAuth application updated");
         registry.Register("oauth_app.deleted", "OAuth", "OAuth application deleted");
-        registry.Register("oauth_app.secret_regenerated", "OAuth", "OAuth application secret regenerated");
+        registry.Register(
+            "oauth_app.secret_regenerated",
+            "OAuth",
+            "OAuth application secret regenerated"
+        );
 
         // ─── User Group Lifecycle ──────────────────────────────────
         registry.Register("user_group.created", "User Group", "User group created");
@@ -62,12 +78,28 @@ internal sealed class IdentityWebhookEventCatalog : IWebhookEventCatalog
 
         // ─── Tenant Domain Lifecycle ───────────────────────────────
         registry.Register("tenant_domain.added", "Tenant Domain", "Custom domain added to tenant");
-        registry.Register("tenant_domain.removed", "Tenant Domain", "Custom domain removed from tenant");
+        registry.Register(
+            "tenant_domain.removed",
+            "Tenant Domain",
+            "Custom domain removed from tenant"
+        );
         registry.Register("tenant_domain.verified", "Tenant Domain", "Custom domain DNS verified");
 
         // ─── Identity Provider Lifecycle ───────────────────────────
-        registry.Register("identity_provider.created", "Identity Provider", "SSO/SAML identity provider created");
-        registry.Register("identity_provider.updated", "Identity Provider", "Identity provider configuration updated");
-        registry.Register("identity_provider.deleted", "Identity Provider", "Identity provider deleted");
+        registry.Register(
+            "identity_provider.created",
+            "Identity Provider",
+            "SSO/SAML identity provider created"
+        );
+        registry.Register(
+            "identity_provider.updated",
+            "Identity Provider",
+            "Identity provider configuration updated"
+        );
+        registry.Register(
+            "identity_provider.deleted",
+            "Identity Provider",
+            "Identity provider deleted"
+        );
     }
 }

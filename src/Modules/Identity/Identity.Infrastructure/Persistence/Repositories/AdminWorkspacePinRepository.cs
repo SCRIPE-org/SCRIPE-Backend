@@ -11,25 +11,30 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="AdminWorkspacePinRepository"/>.
+    /// </summary>
     public AdminWorkspacePinRepository(IdentityDbContext context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<AdminWorkspacePin>> GetByAdminIdAsync(
         Guid adminId,
         Guid? tenantId,
         CancellationToken ct = default
     )
     {
-        return await _context.AdminWorkspacePins
-            .AsNoTracking()
-            .Where(p => p.AdminId == adminId && p.TenantId == tenantId)
+        return await _context
+            .AdminWorkspacePins.AsNoTracking()
+            .Where(p => p.AdminId == adminId && p.TenantId == tenantId && !p.IsDeleted)
             .OrderBy(p => p.SortOrder)
             .ThenBy(p => p.PinnedAt)
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<AdminWorkspacePin?> GetAsync(
         Guid adminId,
         Guid? tenantId,
@@ -37,34 +42,64 @@ public class AdminWorkspacePinRepository : IAdminWorkspacePinRepository
         CancellationToken ct = default
     )
     {
-        return await _context.AdminWorkspacePins
-            .FirstOrDefaultAsync(
-                p => p.AdminId == adminId && p.TenantId == tenantId && p.WorkspaceId == workspaceId,
-                ct
-            );
+        return await _context.AdminWorkspacePins.FirstOrDefaultAsync(
+            p =>
+                p.AdminId == adminId
+                && p.TenantId == tenantId
+                && p.WorkspaceId == workspaceId
+                && !p.IsDeleted,
+            ct
+        );
     }
 
-    public async Task<bool> HasAnyPinsAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default)
+    /// <inheritdoc />
+    public async Task<AdminWorkspacePin?> GetIncludingDeletedAsync(
+        Guid adminId,
+        Guid? tenantId,
+        Guid workspaceId,
+        CancellationToken ct = default
+    )
     {
-        return await _context.AdminWorkspacePins
+        return await _context.AdminWorkspacePins.FirstOrDefaultAsync(
+            p => p.AdminId == adminId && p.TenantId == tenantId && p.WorkspaceId == workspaceId,
+            ct
+        );
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> HasAnyPinsAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
+    {
+        return await _context
+            .AdminWorkspacePins.AsNoTracking()
             .AnyAsync(p => p.AdminId == adminId && p.TenantId == tenantId, ct);
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(AdminWorkspacePin pin, CancellationToken ct = default)
     {
         await _context.AdminWorkspacePins.AddAsync(pin, ct);
     }
 
+    /// <inheritdoc />
     public void Remove(AdminWorkspacePin pin)
     {
         _context.AdminWorkspacePins.Remove(pin);
     }
 
-    public async Task<int> GetNextSortOrderAsync(Guid adminId, Guid? tenantId, CancellationToken ct = default)
+    /// <inheritdoc />
+    public async Task<int> GetNextSortOrderAsync(
+        Guid adminId,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        var maxOrder = await _context.AdminWorkspacePins
-            .AsNoTracking()
-            .Where(p => p.AdminId == adminId && p.TenantId == tenantId)
+        var maxOrder = await _context
+            .AdminWorkspacePins.AsNoTracking()
+            .Where(p => p.AdminId == adminId && p.TenantId == tenantId && !p.IsDeleted)
             .Select(p => (int?)p.SortOrder)
             .MaxAsync(ct);
 

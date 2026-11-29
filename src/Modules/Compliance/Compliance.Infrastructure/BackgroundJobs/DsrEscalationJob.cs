@@ -31,12 +31,14 @@ public class DsrEscalationJob(
         var dsrs = await dsrRepo.GetApproachingDeadlineAsync(ct);
         var now = DateTime.UtcNow;
 
-        int escalated = 0, reminded = 0;
+        int escalated = 0,
+            reminded = 0;
 
         foreach (var dsr in dsrs)
         {
             var totalMinutes = (dsr.Deadline - dsr.CreatedAt).TotalMinutes;
-            if (totalMinutes <= 0) continue;
+            if (totalMinutes <= 0)
+                continue;
 
             var elapsedMinutes = (now - dsr.CreatedAt).TotalMinutes;
             var pct = (int)(elapsedMinutes / totalMinutes * 100);
@@ -44,30 +46,51 @@ public class DsrEscalationJob(
             // Each tier triggers only once per crossing (checked via StatusHistory comment)
             if (pct >= 90 && !HasEscalationNote(dsr, "90%"))
             {
-                await RecordEscalationAsync(dsr, "90%",
+                await RecordEscalationAsync(
+                    dsr,
+                    "90%",
                     $"CRITICAL: DSR {dsr.Id} is at 90% of its SLA deadline ({dsr.Deadline:u}). Auto-escalating to compliance manager.",
-                    ct);
+                    ct
+                );
                 escalated++;
-                logger.LogWarning("[{JobId}] DSR {Id} at 90% SLA — auto-escalating. Deadline: {Deadline}",
-                    JobId, dsr.Id, dsr.Deadline);
+                logger.LogWarning(
+                    "[{JobId}] DSR {Id} at 90% SLA — auto-escalating. Deadline: {Deadline}",
+                    JobId,
+                    dsr.Id,
+                    dsr.Deadline
+                );
             }
             else if (pct >= 75 && !HasEscalationNote(dsr, "75%"))
             {
-                await RecordEscalationAsync(dsr, "75%",
+                await RecordEscalationAsync(
+                    dsr,
+                    "75%",
                     $"WARNING: DSR {dsr.Id} has consumed 75% of its SLA deadline ({dsr.Deadline:u}). Escalating to assigned admin.",
-                    ct);
+                    ct
+                );
                 escalated++;
-                logger.LogWarning("[{JobId}] DSR {Id} at 75% SLA — escalating. Deadline: {Deadline}",
-                    JobId, dsr.Id, dsr.Deadline);
+                logger.LogWarning(
+                    "[{JobId}] DSR {Id} at 75% SLA — escalating. Deadline: {Deadline}",
+                    JobId,
+                    dsr.Id,
+                    dsr.Deadline
+                );
             }
             else if (pct >= 50 && !HasEscalationNote(dsr, "50%"))
             {
-                await RecordEscalationAsync(dsr, "50%",
+                await RecordEscalationAsync(
+                    dsr,
+                    "50%",
                     $"REMINDER: DSR {dsr.Id} is at 50% of its SLA deadline ({dsr.Deadline:u}). Please take action.",
-                    ct);
+                    ct
+                );
                 reminded++;
-                logger.LogInformation("[{JobId}] DSR {Id} at 50% SLA — reminder sent. Deadline: {Deadline}",
-                    JobId, dsr.Id, dsr.Deadline);
+                logger.LogInformation(
+                    "[{JobId}] DSR {Id} at 50% SLA — reminder sent. Deadline: {Deadline}",
+                    JobId,
+                    dsr.Id,
+                    dsr.Deadline
+                );
             }
         }
 
@@ -76,7 +99,10 @@ public class DsrEscalationJob(
 
         logger.LogInformation(
             "[{JobId}] DSR escalation complete. Escalated: {Escalated}, Reminded: {Reminded}",
-            JobId, escalated, reminded);
+            JobId,
+            escalated,
+            reminded
+        );
     }
 
     /// <summary>
@@ -86,21 +112,25 @@ public class DsrEscalationJob(
         DataSubjectRequest dsr,
         string tier,
         string notes,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Load for write — dsr came from AsNoTracking read in GetApproachingDeadlineAsync
         var tracked = await dsrRepo.GetWithHistoryForUpdateAsync(dsr.Id, ct);
-        if (tracked is null) return;
+        if (tracked is null)
+            return;
 
-        tracked.StatusHistory.Add(new DsrStatusHistory
-        {
-            Id = Guid.NewGuid(),
-            DataSubjectRequestId = tracked.Id,
-            FromStatus = tracked.Status,
-            ToStatus = tracked.Status, // Status unchanged — this is an audit note only
-            Notes = $"[SLA-ESCALATION-{tier}] {notes}",
-            OccurredAt = DateTime.UtcNow,
-        });
+        tracked.StatusHistory.Add(
+            new DsrStatusHistory
+            {
+                Id = Guid.NewGuid(),
+                DataSubjectRequestId = tracked.Id,
+                FromStatus = tracked.Status,
+                ToStatus = tracked.Status, // Status unchanged — this is an audit note only
+                Notes = $"[SLA-ESCALATION-{tier}] {notes}",
+                OccurredAt = DateTime.UtcNow,
+            }
+        );
 
         dsrRepo.Update(tracked);
 
@@ -114,7 +144,7 @@ public class DsrEscalationJob(
                 RequestType = tracked.RequestType.ToString(),
                 Tier = tier,
                 Deadline = tracked.Deadline,
-                Message = notes
+                Message = notes,
             },
             tracked.TenantId,
             ct
@@ -125,9 +155,10 @@ public class DsrEscalationJob(
     /// Idempotency guard — checks if the DSR already has a status-history note
     /// for the given SLA tier to prevent duplicate escalation records.
     /// </summary>
-    private static bool HasEscalationNote(DataSubjectRequest dsr, string tier)
-        => dsr.StatusHistory?.Any(h =>
-               h.Notes is not null &&
-               h.Notes.Contains($"[SLA-ESCALATION-{tier}]",
-                   StringComparison.OrdinalIgnoreCase)) ?? false;
+    private static bool HasEscalationNote(DataSubjectRequest dsr, string tier) =>
+        dsr.StatusHistory?.Any(h =>
+            h.Notes is not null
+            && h.Notes.Contains($"[SLA-ESCALATION-{tier}]", StringComparison.OrdinalIgnoreCase)
+        )
+        ?? false;
 }

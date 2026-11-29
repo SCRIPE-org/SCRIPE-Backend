@@ -9,12 +9,23 @@ namespace Entitlements.Domain.Interfaces;
 public interface ITenantPlanPromotionRepository : IRepository<TenantPlanPromotion, Guid>
 {
     Task<(IReadOnlyList<TenantPlanPromotion> Items, int TotalCount)> GetPagedAsync(
-        Guid tenantId, int page, int pageSize,
-        string? search = null, CancellationToken ct = default);
+        Guid tenantId,
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    );
 
     Task<bool> CodeExistsAsync(
-        Guid tenantId, string code, Guid? excludeId = null, CancellationToken ct = default);
+        Guid tenantId,
+        string code,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    );
 
     Task<TenantPlanPromotion?> GetByCodeAsync(
-        Guid tenantId, string code, CancellationToken ct = default);
+        Guid tenantId,
+        string code,
+        CancellationToken ct = default
+    );
 }

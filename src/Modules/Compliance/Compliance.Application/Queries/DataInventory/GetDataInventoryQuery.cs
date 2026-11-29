@@ -5,10 +5,5 @@ namespace Compliance.Application.Queries.DataInventory;
 /// Platform-global items (TenantId = null) are also returned for reference.
 /// Pass TenantId = null only for SuperAdmin cross-tenant views.
 /// </summary>
-public sealed record GetDataInventoryQuery(
-    Guid? TenantId,
-    int Page,
-    int PageSize,
-    string? Search
-) : IQuery<Result<object>>;
-
+public sealed record GetDataInventoryQuery(Guid? TenantId, int Page, int PageSize, string? Search)
+    : IQuery<Result<object>>;

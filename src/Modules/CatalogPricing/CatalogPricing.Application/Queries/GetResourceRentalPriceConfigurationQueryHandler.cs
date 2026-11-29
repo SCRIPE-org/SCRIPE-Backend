@@ -24,28 +24,48 @@ public sealed class GetResourceRentalPriceConfigurationQueryHandler(
     CatalogPricingOperationalScopeGuard scope,
     ICurrentUser currentUser,
     IIdEncryptionService ids,
-    ILocalizer localizer)
-    : IRequestHandler<GetResourceRentalPriceConfigurationQuery, Result<ResourceRentalPriceConfigurationDetailResponse>>
+    ILocalizer localizer
+)
+    : IRequestHandler<
+        GetResourceRentalPriceConfigurationQuery,
+        Result<ResourceRentalPriceConfigurationDetailResponse>
+    >
 {
     private const string Permission = "catalog-pricing.view-commercials.view";
 
     public async Task<Result<ResourceRentalPriceConfigurationDetailResponse>> Handle(
         GetResourceRentalPriceConfigurationQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantId = currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
-            return Error.Unauthorized(ErrorCodes.NotAuthenticated, localizer["pricing.tenantRequired"]);
+            return Error.Unauthorized(
+                ErrorCodes.NotAuthenticated,
+                localizer["pricing.tenantRequired"]
+            );
         if (!currentUser.HasPermission(Permission))
-            return Error.Forbidden(ErrorCodes.Forbidden, localizer["pricing.commercialViewPermissionDenied"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                localizer["pricing.commercialViewPermissionDenied"]
+            );
 
         var resourceId = ids.TryDecrypt(request.SchedulableResourceId);
         if (!resourceId.HasValue || resourceId.Value == Guid.Empty)
             return NotFound();
 
         var resource = await resources.GetByIdAsync(tenantId.Value, resourceId.Value, ct);
-        if (!resource.IsSuccess || !resource.Value.IsPublished ||
-            !(await scope.EnsureCanAccessAsync(tenantId.Value, resource.Value.FacilityResourceProfileId, ct)).IsSuccess)
+        if (
+            !resource.IsSuccess
+            || !resource.Value.IsPublished
+            || !(
+                await scope.EnsureCanAccessAsync(
+                    tenantId.Value,
+                    resource.Value.FacilityResourceProfileId,
+                    ct
+                )
+            ).IsSuccess
+        )
         {
             return NotFound();
         }
@@ -56,13 +76,22 @@ public sealed class GetResourceRentalPriceConfigurationQueryHandler(
         if (configuredRentals.Length != 1)
             return configuredRentals.Length == 0
                 ? NotFound()
-                : Error.Conflict(ErrorCodes.OperationConflict, localizer["pricing.configurationAmbiguous"]);
+                : Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    localizer["pricing.configurationAmbiguous"]
+                );
 
         var rental = configuredRentals[0];
         var offering = await offerings.GetByIdAsync(rental.OfferingId, ct);
         var priceBook = await priceBooks.GetByIdAsync(rental.PriceBookId!.Value, ct);
-        if (offering is null || offering.TenantId != tenantId.Value || offering.Status != OfferingStatus.Published ||
-            priceBook is null || priceBook.TenantId != tenantId.Value || priceBook.Status != PriceBookStatus.Active)
+        if (
+            offering is null
+            || offering.TenantId != tenantId.Value
+            || offering.Status != OfferingStatus.Published
+            || priceBook is null
+            || priceBook.TenantId != tenantId.Value
+            || priceBook.Status != PriceBookStatus.Active
+        )
         {
             return NotFound();
         }
@@ -90,7 +119,8 @@ public sealed class GetResourceRentalPriceConfigurationQueryHandler(
             rental.MinDurationMinutes,
             rental.MaxDurationMinutes,
             rental.IncrementMinutes,
-            offering.TaxCategoryId.HasValue ? ids.Encrypt(offering.TaxCategoryId.Value) : null);
+            offering.TaxCategoryId.HasValue ? ids.Encrypt(offering.TaxCategoryId.Value) : null
+        );
     }
 
     private Result<ResourceRentalPriceConfigurationDetailResponse> NotFound() =>

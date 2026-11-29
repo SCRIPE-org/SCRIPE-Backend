@@ -1,50 +1,57 @@
 ﻿using AstraFlow.Mediator;
-using Core.Application.Common;
-using Core.Domain.Abstractions;
-using Core.Application.Features.MessageTemplates.Commands;
 using Communication.Application.Abstractions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Features.MessageTemplates.Commands;
+using Core.Domain.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Communication.Application.Commands.Templates;
 
 /// <summary>
-/// Represents the ArchiveMessageTemplateCommandHandler type.
+/// Archives an owned message template using strict encrypted ID decryption and evicts cache.
 /// </summary>
-public sealed class ArchiveMessageTemplateCommandHandler : IRequestHandler<ArchiveMessageTemplateCommand, Result>
+public sealed class ArchiveMessageTemplateCommandHandler
+    : IRequestHandler<ArchiveMessageTemplateCommand, Result>
 {
     private readonly IMessageTemplateRepository _templateRepository;
     private readonly ICommunicationUnitOfWork _unitOfWork;
+    private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<ArchiveMessageTemplateCommandHandler> _logger;
     private readonly ICurrentUser _currentUser;
+    private readonly ITemplateRenderer? _templateRenderer;
 
     public ArchiveMessageTemplateCommandHandler(
         IMessageTemplateRepository templateRepository,
         ICommunicationUnitOfWork unitOfWork,
+        IIdEncryptionService idEncryption,
         ILogger<ArchiveMessageTemplateCommandHandler> logger,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        ITemplateRenderer? templateRenderer = null
+    )
     {
         _templateRepository = templateRepository;
         _unitOfWork = unitOfWork;
+        _idEncryption = idEncryption;
         _logger = logger;
         _currentUser = currentUser;
+        _templateRenderer = templateRenderer;
     }
 
     public async Task<Result> Handle(ArchiveMessageTemplateCommand request, CancellationToken ct)
     {
-        if (!Guid.TryParse(request.Id, out var templateId))
+        var decryptedId = _idEncryption.TryDecrypt(request.Id);
+        if (decryptedId is null)
         {
-            return Result.Failure(Error.Validation("Invalid template ID format."));
+            return Result.Failure(Error.Validation("Invalid template ID."));
         }
 
-        var template = await _templateRepository.GetByIdAsync(templateId, ct);
+        var template = await _templateRepository.GetByIdAsync(decryptedId.Value, ct);
         if (template == null)
         {
             return Result.Failure(Error.NotFound("Template not found."));
         }
 
-        // Ownership guard: see UpdateMessageTemplateCommandHandler (Core.Application) — a
-        // tenant-scoped caller must never archive a shared global template or another tenant's
-        // override.
         if (_currentUser.TenantId.HasValue)
         {
             if (template.TenantId != _currentUser.TenantId)
@@ -61,6 +68,7 @@ public sealed class ArchiveMessageTemplateCommandHandler : IRequestHandler<Archi
         template.ModifiedAt = DateTime.UtcNow;
 
         await _unitOfWork.SaveChangesAsync(ct);
+        _templateRenderer?.InvalidateCache(template.Key, template.Language, template.TenantId);
 
         _logger.LogInformation("Archived template '{Key}' (ID {Id})", template.Key, template.Id);
 

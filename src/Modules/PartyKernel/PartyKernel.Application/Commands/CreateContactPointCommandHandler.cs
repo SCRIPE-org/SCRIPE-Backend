@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
@@ -12,7 +12,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for CreateContactPointCommand
 /// </summary>
-public sealed class CreateContactPointCommandHandler : IRequestHandler<CreateContactPointCommand, Result<Guid>>
+public sealed class CreateContactPointCommandHandler
+    : IRequestHandler<CreateContactPointCommand, Result<Guid>>
 {
     private readonly IContactPointRepository _repository;
     private readonly IContactPointCreateReceiptRepository _receipts;
@@ -27,7 +28,8 @@ public sealed class CreateContactPointCommandHandler : IRequestHandler<CreateCon
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _receipts = receipts;
@@ -55,10 +57,11 @@ public sealed class CreateContactPointCommandHandler : IRequestHandler<CreateCon
             if (existingReceipt is not null)
             {
                 return existingReceipt.RequestHash == request.RequestHash
-                    ? existingReceipt.ContactPointId
+                    ? Result.Replay(existingReceipt.ContactPointId)
                     : Error.Conflict(
                         ErrorCodes.AlreadyExists,
-                        "Idempotency-Key was already used for a different request.");
+                        "Idempotency-Key was already used for a different request."
+                    );
             }
         }
 
@@ -81,13 +84,16 @@ public sealed class CreateContactPointCommandHandler : IRequestHandler<CreateCon
         await _repository.AddAsync(entity, ct);
         if (request.KeyHash is not null)
         {
-            await _receipts.AddAsync(new ContactPointCreateReceipt
-            {
-                TenantId = tenantId,
-                KeyHash = request.KeyHash,
-                RequestHash = request.RequestHash,
-                ContactPointId = entity.Id,
-            }, ct);
+            await _receipts.AddAsync(
+                new ContactPointCreateReceipt
+                {
+                    TenantId = tenantId,
+                    KeyHash = request.KeyHash,
+                    RequestHash = request.RequestHash,
+                    ContactPointId = entity.Id,
+                },
+                ct
+            );
         }
 
         try
@@ -98,14 +104,19 @@ public sealed class CreateContactPointCommandHandler : IRequestHandler<CreateCon
         {
             // A concurrent request may win the tenant/key unique constraint. Only replay a
             // committed receipt for the same payload; otherwise preserve the original failure.
-            var winner = await _receipts.FindAsync(tenantId.Value, request.KeyHash, CancellationToken.None);
+            var winner = await _receipts.FindAsync(
+                tenantId.Value,
+                request.KeyHash,
+                CancellationToken.None
+            );
             if (winner is not null)
             {
                 return winner.RequestHash == request.RequestHash
-                    ? winner.ContactPointId
+                    ? Result.Replay(winner.ContactPointId)
                     : Error.Conflict(
                         ErrorCodes.AlreadyExists,
-                        "Idempotency-Key was already used for a different request.");
+                        "Idempotency-Key was already used for a different request."
+                    );
             }
 
             throw;

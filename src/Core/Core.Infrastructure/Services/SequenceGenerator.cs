@@ -20,7 +20,11 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         _lock = distributedLock;
     }
 
-    public async Task<string> NextAsync(string sequenceKey, string pattern, CancellationToken ct = default)
+    public async Task<string> NextAsync(
+        string sequenceKey,
+        string pattern,
+        CancellationToken ct = default
+    )
     {
         var now = DateTime.UtcNow;
         var lockKey = $"seq-lock:{sequenceKey}";
@@ -35,49 +39,81 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
 
         var current = await _cache.GetAsync<SequenceCounterState>(cacheKey, ct);
         var nextVal = (current?.Value ?? 0L) + 1L;
-        await _cache.SetAsync(cacheKey, new SequenceCounterState(nextVal), TimeSpan.FromDays(400), ct);
+        await _cache.SetAsync(
+            cacheKey,
+            new SequenceCounterState(nextVal),
+            TimeSpan.FromDays(400),
+            ct
+        );
 
         var formatted = pattern
-            .Replace("{YYYY}", now.ToString("yyyy", CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-            .Replace("{YY}", now.ToString("yy", CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-            .Replace("{MM}", now.ToString("MM", CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-            .Replace("{DD}", now.ToString("dd", CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
+            .Replace(
+                "{YYYY}",
+                now.ToString("yyyy", CultureInfo.InvariantCulture),
+                StringComparison.OrdinalIgnoreCase
+            )
+            .Replace(
+                "{YY}",
+                now.ToString("yy", CultureInfo.InvariantCulture),
+                StringComparison.OrdinalIgnoreCase
+            )
+            .Replace(
+                "{MM}",
+                now.ToString("MM", CultureInfo.InvariantCulture),
+                StringComparison.OrdinalIgnoreCase
+            )
+            .Replace(
+                "{DD}",
+                now.ToString("dd", CultureInfo.InvariantCulture),
+                StringComparison.OrdinalIgnoreCase
+            );
 
-        formatted = SeqTokenRegex().Replace(
-            formatted,
-            match =>
-            {
-                var widthGroup = match.Groups[1].Value;
-                var width = string.IsNullOrEmpty(widthGroup) ? 4 : int.Parse(widthGroup, CultureInfo.InvariantCulture);
-                return nextVal.ToString($"D{width}", CultureInfo.InvariantCulture);
-            }
-        );
-
-        formatted = RandTokenRegex().Replace(
-            formatted,
-            match =>
-            {
-                var widthGroup = match.Groups[1].Value;
-                var len = string.IsNullOrEmpty(widthGroup) ? 4 : Math.Clamp(int.Parse(widthGroup, CultureInfo.InvariantCulture), 1, 32);
-                const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-                return string.Create(len, chars, static (span, alphabet) =>
+        formatted = SeqTokenRegex()
+            .Replace(
+                formatted,
+                match =>
                 {
-                    for (var i = 0; i < span.Length; i++)
-                    {
-                        span[i] = alphabet[Random.Shared.Next(alphabet.Length)];
-                    }
-                });
-            }
-        );
+                    var widthGroup = match.Groups[1].Value;
+                    var width = string.IsNullOrEmpty(widthGroup)
+                        ? 4
+                        : int.Parse(widthGroup, CultureInfo.InvariantCulture);
+                    return nextVal.ToString($"D{width}", CultureInfo.InvariantCulture);
+                }
+            );
 
-        formatted = ZeroPadTokenRegex().Replace(
-            formatted,
-            match =>
-            {
-                var width = match.Groups[1].Value.Length;
-                return nextVal.ToString($"D{width}", CultureInfo.InvariantCulture);
-            }
-        );
+        formatted = RandTokenRegex()
+            .Replace(
+                formatted,
+                match =>
+                {
+                    var widthGroup = match.Groups[1].Value;
+                    var len = string.IsNullOrEmpty(widthGroup)
+                        ? 4
+                        : Math.Clamp(int.Parse(widthGroup, CultureInfo.InvariantCulture), 1, 32);
+                    const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                    return string.Create(
+                        len,
+                        chars,
+                        static (span, alphabet) =>
+                        {
+                            for (var i = 0; i < span.Length; i++)
+                            {
+                                span[i] = alphabet[Random.Shared.Next(alphabet.Length)];
+                            }
+                        }
+                    );
+                }
+            );
+
+        formatted = ZeroPadTokenRegex()
+            .Replace(
+                formatted,
+                match =>
+                {
+                    var width = match.Groups[1].Value.Length;
+                    return nextVal.ToString($"D{width}", CultureInfo.InvariantCulture);
+                }
+            );
 
         return formatted;
     }

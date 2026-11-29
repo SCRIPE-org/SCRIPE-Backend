@@ -1,15 +1,15 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
-using Core.Infrastructure.Architecture;
-using WorkManagement.Application.Commands;
-using WorkManagement.Application.DTOs;
-using WorkManagement.Application.Queries;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using WorkManagement.Application.Commands;
+using WorkManagement.Application.DTOs;
+using WorkManagement.Application.Queries;
 
 namespace API.Controllers;
 
@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("WorkManagement")]
+[API.Filters.Resource("work-items")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -43,7 +44,8 @@ public class WorkItemsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? ownerEntityTypeKey = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -79,7 +81,8 @@ public class WorkItemsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateWorkItem(
         [FromBody] CreateWorkItemRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateWorkItemCommand(
             request.Title,
@@ -94,12 +97,11 @@ public class WorkItemsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Created($"/api/v1/work-items/{result.Value}", new { id = result.Value });
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/work-items/{result.Value}" : string.Empty,
+            result.IsSuccess ? new { id = result.Value } : null
+        );
     }
 
     /// <summary>
@@ -112,7 +114,8 @@ public class WorkItemsController : ControllerBase
     public async Task<IActionResult> UpdateWorkItem(
         string id,
         [FromBody] UpdateWorkItemRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateWorkItemCommand(
             id,

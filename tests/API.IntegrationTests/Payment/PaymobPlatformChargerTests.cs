@@ -1,9 +1,9 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using AstraFlow.Assertions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Infrastructure.Payment;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -15,10 +15,7 @@ public sealed class PaymobPlatformChargerTests
     [Fact]
     public async Task CreateOrderAsync_SendsExactMinorUnitsAndUniqueMerchantReference()
     {
-        var handler = new PaymobChargerHandler
-        {
-            OrderResponse = """{"id":987654}""",
-        };
+        var handler = new PaymobChargerHandler { OrderResponse = """{"id":987654}""" };
         var charger = CreateCharger(handler);
 
         var orderId = await charger.CreateOrderAsync(10_555, "KWD", "scripe-recurring-attempt-1");
@@ -27,8 +24,11 @@ public sealed class PaymobPlatformChargerTests
         using var request = JsonDocument.Parse(handler.OrderRequest!);
         request.RootElement.GetProperty("amount_cents").GetInt64().Should().Be(10_555);
         request.RootElement.GetProperty("currency").GetString().Should().Be("KWD");
-        request.RootElement.GetProperty("merchant_order_id").GetString()
-            .Should().Be("scripe-recurring-attempt-1");
+        request
+            .RootElement.GetProperty("merchant_order_id")
+            .GetString()
+            .Should()
+            .Be("scripe-recurring-attempt-1");
     }
 
     [Fact]
@@ -37,15 +37,15 @@ public sealed class PaymobPlatformChargerTests
         var handler = new PaymobChargerHandler
         {
             OrderResponse = """
-            {
-              "id": 987654,
-              "amount_cents": 10555,
-              "currency": "KWD",
-              "transactions": [
-                { "id": 12345, "amount_cents": 10555, "currency": "KWD", "success": true, "pending": false }
-              ]
-            }
-            """,
+                {
+                  "id": 987654,
+                  "amount_cents": 10555,
+                  "currency": "KWD",
+                  "transactions": [
+                    { "id": 12345, "amount_cents": 10555, "currency": "KWD", "success": true, "pending": false }
+                  ]
+                }
+                """,
         };
         var charger = CreateCharger(handler);
 
@@ -61,13 +61,13 @@ public sealed class PaymobPlatformChargerTests
         var handler = new PaymobChargerHandler
         {
             OrderResponse = """
-            {
-              "id": 987654,
-              "amount_cents": 10000,
-              "currency": "KWD",
-              "transactions": []
-            }
-            """,
+                {
+                  "id": 987654,
+                  "amount_cents": 10000,
+                  "currency": "KWD",
+                  "transactions": []
+                }
+                """,
         };
         var charger = CreateCharger(handler);
 
@@ -92,50 +92,66 @@ public sealed class PaymobPlatformChargerTests
 
     private static PaymobPlatformCharger CreateCharger(HttpMessageHandler handler)
     {
-        var settings = Options.Create(new PaymobSettings
-        {
-            BaseUrl = "https://accept.paymob.test",
-            ApiKey = "test-api-key",
-            IntegrationId = "123",
-        });
+        var settings = Options.Create(
+            new PaymobSettings
+            {
+                BaseUrl = "https://accept.paymob.test",
+                ApiKey = "test-api-key",
+                IntegrationId = "123",
+            }
+        );
 
         return new PaymobPlatformCharger(
             new HttpClient(handler),
             settings,
-            NullLogger<PaymobPlatformCharger>.Instance);
+            NullLogger<PaymobPlatformCharger>.Instance
+        );
     }
 
     private sealed class PaymobChargerHandler : HttpMessageHandler
     {
-        public string OrderResponse { get; init; } = """{"id":987654,"amount_cents":100,"currency":"EGP","transactions":[]}""";
+        public string OrderResponse { get; init; } =
+            """{"id":987654,"amount_cents":100,"currency":"EGP","transactions":[]}""";
         public string? OrderRequest { get; private set; }
         public bool TimeoutCharge { get; init; }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             if (request.RequestUri?.AbsolutePath == "/auth/tokens")
                 return Json("""{"token":"auth-token"}""");
 
-            if (request.RequestUri?.AbsolutePath == "/ecommerce/orders" && request.Method == HttpMethod.Post)
+            if (
+                request.RequestUri?.AbsolutePath == "/ecommerce/orders"
+                && request.Method == HttpMethod.Post
+            )
             {
                 OrderRequest = await request.Content!.ReadAsStringAsync(cancellationToken);
                 return Json(OrderResponse);
             }
 
-            if (request.RequestUri?.AbsolutePath.StartsWith("/ecommerce/orders/", StringComparison.Ordinal) == true)
+            if (
+                request.RequestUri?.AbsolutePath.StartsWith(
+                    "/ecommerce/orders/",
+                    StringComparison.Ordinal
+                ) == true
+            )
                 return Json(OrderResponse);
 
             if (request.RequestUri?.AbsolutePath == "/acceptance/payments/pay" && TimeoutCharge)
                 throw new TaskCanceledException("Simulated gateway timeout.");
 
-            throw new InvalidOperationException($"Unexpected Paymob request: {request.Method} {request.RequestUri}");
+            throw new InvalidOperationException(
+                $"Unexpected Paymob request: {request.Method} {request.RequestUri}"
+            );
         }
 
-        private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK)
-        {
-            Content = new StringContent(json, Encoding.UTF8, "application/json"),
-        };
+        private static HttpResponseMessage Json(string json) =>
+            new(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            };
     }
 }

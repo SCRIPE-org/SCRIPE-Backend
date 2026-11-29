@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Azure.Storage.Sas;
@@ -14,9 +16,12 @@ namespace Core.Infrastructure.Storage;
 /// </summary>
 public sealed class AzureBlobStorage : IBlobStorage
 {
-    private readonly BlobServiceClient _client;
+    private readonly Lazy<BlobServiceClient> _client;
     private readonly BlobStorageSettings _settings;
     private readonly ILogger<AzureBlobStorage> _logger;
+    private readonly ConcurrentDictionary<string, bool> _ensuredContainers = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     public AzureBlobStorage(
         IOptions<BlobStorageSettings> settings,
@@ -24,8 +29,18 @@ public sealed class AzureBlobStorage : IBlobStorage
     )
     {
         _settings = settings.Value;
-        _client = new BlobServiceClient(_settings.ConnectionString);
         _logger = logger;
+        _client = new Lazy<BlobServiceClient>(CreateClient);
+    }
+
+    private BlobServiceClient CreateClient()
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ConnectionString))
+            throw new InvalidOperationException(
+                "Azure Blob Storage ConnectionString is not configured."
+            );
+
+        return new BlobServiceClient(_settings.ConnectionString);
     }
 
     public async Task<string> UploadAsync(
@@ -36,7 +51,7 @@ public sealed class AzureBlobStorage : IBlobStorage
         CancellationToken ct = default
     )
     {
-        var containerClient = await GetContainerAsync(container, ct);
+        var containerClient = await GetContainerAsync(container, createIfMissing: true, ct);
         var blobClient = containerClient.GetBlobClient(fileName);
 
         var headers = new BlobHttpHeaders
@@ -56,14 +71,18 @@ public sealed class AzureBlobStorage : IBlobStorage
         CancellationToken ct = default
     )
     {
-        var containerClient = await GetContainerAsync(container, ct);
+        var containerClient = await GetContainerAsync(container, createIfMissing: false, ct);
         var blobClient = containerClient.GetBlobClient(fileName);
 
-        if (!await blobClient.ExistsAsync(ct))
+        try
+        {
+            var response = await blobClient.DownloadStreamingAsync(cancellationToken: ct);
+            return response.Value.Content;
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
             return null;
-
-        var response = await blobClient.DownloadStreamingAsync(cancellationToken: ct);
-        return response.Value.Content;
+        }
     }
 
     public async Task<bool> DeleteAsync(
@@ -72,14 +91,21 @@ public sealed class AzureBlobStorage : IBlobStorage
         CancellationToken ct = default
     )
     {
-        var containerClient = await GetContainerAsync(container, ct);
+        var containerClient = await GetContainerAsync(container, createIfMissing: false, ct);
         var blobClient = containerClient.GetBlobClient(fileName);
 
-        var response = await blobClient.DeleteIfExistsAsync(cancellationToken: ct);
-        if (response.Value)
-            _logger.LogDebug("Deleted Azure blob: {Container}/{FileName}", container, fileName);
+        try
+        {
+            var response = await blobClient.DeleteIfExistsAsync(cancellationToken: ct);
+            if (response.Value)
+                _logger.LogDebug("Deleted Azure blob: {Container}/{FileName}", container, fileName);
 
-        return response.Value;
+            return response.Value;
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            return false;
+        }
     }
 
     public async Task<string> GetUrlAsync(
@@ -89,7 +115,7 @@ public sealed class AzureBlobStorage : IBlobStorage
         CancellationToken ct = default
     )
     {
-        var containerClient = await GetContainerAsync(container, ct);
+        var containerClient = await GetContainerAsync(container, createIfMissing: false, ct);
         var blobClient = containerClient.GetBlobClient(fileName);
 
         if (expiry.HasValue && blobClient.CanGenerateSasUri)
@@ -114,19 +140,34 @@ public sealed class AzureBlobStorage : IBlobStorage
         CancellationToken ct = default
     )
     {
-        var containerClient = await GetContainerAsync(container, ct);
+        var containerClient = await GetContainerAsync(container, createIfMissing: false, ct);
         var blobClient = containerClient.GetBlobClient(fileName);
-        return await blobClient.ExistsAsync(ct);
+        try
+        {
+            return await blobClient.ExistsAsync(ct);
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            return false;
+        }
     }
 
     private async Task<BlobContainerClient> GetContainerAsync(
         string container,
+        bool createIfMissing,
         CancellationToken ct
     )
     {
         var resolved = ResolveContainer(container);
-        var containerClient = _client.GetBlobContainerClient(resolved);
-        await containerClient.CreateIfNotExistsAsync(PublicAccessType.None, cancellationToken: ct);
+        var containerClient = _client.Value.GetBlobContainerClient(resolved);
+        if (createIfMissing && !_ensuredContainers.ContainsKey(resolved))
+        {
+            await containerClient.CreateIfNotExistsAsync(
+                PublicAccessType.None,
+                cancellationToken: ct
+            );
+            _ensuredContainers.TryAdd(resolved, true);
+        }
         return containerClient;
     }
 

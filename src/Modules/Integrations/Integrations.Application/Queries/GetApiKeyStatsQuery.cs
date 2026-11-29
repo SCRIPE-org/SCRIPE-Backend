@@ -1,9 +1,9 @@
 ﻿using AstraFlow.Mediator;
-using Core.Application.Common;
 using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Domain.Abstractions;
 using Integrations.Application.DTOs;
 using Integrations.Domain.Entities;
-using Core.Domain.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Application.Queries;
@@ -11,33 +11,43 @@ namespace Integrations.Application.Queries;
 /// <summary>
 /// Represents the GetApiKeyStatsQuery type.
 /// </summary>
-public record GetApiKeyStatsQuery(string KeyId, Guid TenantId) : IQuery<Result<ApiKeyStatsResponse>>;
+public record GetApiKeyStatsQuery(string KeyId, Guid TenantId)
+    : IQuery<Result<ApiKeyStatsResponse>>;
 
 /// <summary>
 /// Represents the GetApiKeyStatsQueryHandler type.
 /// </summary>
-public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQuery, Result<ApiKeyStatsResponse>>
+public sealed class GetApiKeyStatsQueryHandler
+    : IRequestHandler<GetApiKeyStatsQuery, Result<ApiKeyStatsResponse>>
 {
     private readonly IRepository<ApiKey, Guid> _repository;
     private readonly ICacheService _cache;
     private readonly IIdEncryptionService _idEncryption;
     private const int PlatformDefaultRateLimit = 100;
 
-    public GetApiKeyStatsQueryHandler(IRepository<ApiKey, Guid> repository, ICacheService cache, IIdEncryptionService idEncryption)
+    public GetApiKeyStatsQueryHandler(
+        IRepository<ApiKey, Guid> repository,
+        ICacheService cache,
+        IIdEncryptionService idEncryption
+    )
     {
         _repository = repository;
         _cache = cache;
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<ApiKeyStatsResponse>> Handle(GetApiKeyStatsQuery request, CancellationToken ct)
+    public async Task<Result<ApiKeyStatsResponse>> Handle(
+        GetApiKeyStatsQuery request,
+        CancellationToken ct
+    )
     {
         var decryptedKeyId = _idEncryption.TryDecrypt(request.KeyId);
         if (decryptedKeyId is null || decryptedKeyId == Guid.Empty)
             return Result.Failure<ApiKeyStatsResponse>(Error.NotFound("API key not found."));
         var keyId = decryptedKeyId.Value;
 
-        var key = await _repository.AsQueryable()
+        var key = await _repository
+            .AsQueryable()
             .Include(k => k.DailyStats)
             .FirstOrDefaultAsync(k => k.Id == keyId, ct);
 
@@ -61,14 +71,16 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
         {
             var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
             var monthEnd = monthStart.AddMonths(1);
-            currentMonthHits = await _repository.AsQueryable()
+            currentMonthHits = await _repository
+                .AsQueryable()
                 .Where(k => k.Id == keyId)
                 .SelectMany(k => k.UsageLogs)
                 .Where(l => l.RequestedAt >= monthStart && l.RequestedAt < monthEnd)
                 .CountAsync(ct);
         }
 
-        var currentMinuteHits = currentMinuteHitsStr != null ? long.Parse(currentMinuteHitsStr) : 0L;
+        var currentMinuteHits =
+            currentMinuteHitsStr != null ? long.Parse(currentMinuteHitsStr) : 0L;
 
         var totalHitsKey = $"hits:apikey:{keyId}:total";
         var successHitsKey = $"hits:apikey:{keyId}:success";
@@ -80,8 +92,10 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
         var blockedHitsStr = await _cache.GetAsync<string>($"hits:apikey:{keyId}:blocked", ct);
 
         var totalHits = totalHitsStr != null ? long.Parse(totalHitsStr) : key.TotalHits;
-        var successHits = successHitsStr != null ? long.Parse(successHitsStr) : key.TotalSuccessHits;
-        var failureHits = failureHitsStr != null ? long.Parse(failureHitsStr) : key.TotalFailureHits;
+        var successHits =
+            successHitsStr != null ? long.Parse(successHitsStr) : key.TotalSuccessHits;
+        var failureHits =
+            failureHitsStr != null ? long.Parse(failureHitsStr) : key.TotalFailureHits;
 
         long blockedHits;
         if (blockedHitsStr != null)
@@ -90,7 +104,8 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
         }
         else
         {
-            blockedHits = await _repository.AsQueryable()
+            blockedHits = await _repository
+                .AsQueryable()
                 .Where(k => k.Id == keyId)
                 .SelectMany(k => k.UsageLogs)
                 .Where(l => l.StatusCode == 429)
@@ -98,34 +113,41 @@ public sealed class GetApiKeyStatsQueryHandler : IRequestHandler<GetApiKeyStatsQ
         }
 
         var effectiveRateLimit = key.RateLimitPerMinute ?? PlatformDefaultRateLimit;
-        var successRate = totalHits > 0
-            ? (double)successHits / totalHits * 100
-            : 0;
+        var successRate = totalHits > 0 ? (double)successHits / totalHits * 100 : 0;
 
         // Avg response time from daily stats
-        var avgResponseMs = key.DailyStats
-            .OrderByDescending(d => d.Date)
+        var avgResponseMs = key
+            .DailyStats.OrderByDescending(d => d.Date)
             .Take(30)
             .Select(d => d.AvgResponseTimeMs)
             .DefaultIfEmpty(0)
             .Average();
 
-        var quotaUsedPercent = key.MonthlyQuota.HasValue && key.MonthlyQuota > 0
-            ? (double)currentMonthHits / key.MonthlyQuota.Value * 100
-            : 0;
+        var quotaUsedPercent =
+            key.MonthlyQuota.HasValue && key.MonthlyQuota > 0
+                ? (double)currentMonthHits / key.MonthlyQuota.Value * 100
+                : 0;
 
-        var rateLimitUsedPercent = effectiveRateLimit > 0
-            ? (double)currentMinuteHits / effectiveRateLimit * 100
-            : 0;
+        var rateLimitUsedPercent =
+            effectiveRateLimit > 0 ? (double)currentMinuteHits / effectiveRateLimit * 100 : 0;
 
-        return Result<ApiKeyStatsResponse>.Success(new ApiKeyStatsResponse(
-            totalHits, successHits, failureHits, blockedHits,
-            Math.Round(successRate, 1),
-            Math.Round(avgResponseMs, 1),
-            key.LastUsedAt, key.LastUsedFromIp,
-            currentMonthHits, key.MonthlyQuota,
-            Math.Round(quotaUsedPercent, 1),
-            currentMinuteHits, effectiveRateLimit,
-            Math.Round(rateLimitUsedPercent, 1)));
+        return Result<ApiKeyStatsResponse>.Success(
+            new ApiKeyStatsResponse(
+                totalHits,
+                successHits,
+                failureHits,
+                blockedHits,
+                Math.Round(successRate, 1),
+                Math.Round(avgResponseMs, 1),
+                key.LastUsedAt,
+                key.LastUsedFromIp,
+                currentMonthHits,
+                key.MonthlyQuota,
+                Math.Round(quotaUsedPercent, 1),
+                currentMinuteHits,
+                effectiveRateLimit,
+                Math.Round(rateLimitUsedPercent, 1)
+            )
+        );
     }
 }

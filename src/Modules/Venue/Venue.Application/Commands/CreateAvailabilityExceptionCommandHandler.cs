@@ -1,9 +1,9 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Application.Scheduling;
 using Core.Domain.Primitives;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Domain.Availability;
@@ -14,11 +14,9 @@ namespace Venue.Application.Commands;
 
 using Entity = Venue.Domain.Entities.AvailabilityException;
 
-/// <summary>Handler for CreateAvailabilityExceptionCommand.</summary>
-/// <summary>
-/// Represents the CreateAvailabilityExceptionCommandHandler type.
-/// </summary>
-public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<CreateAvailabilityExceptionCommand, Result<string>>
+/// <summary>Handler for <see cref="CreateAvailabilityExceptionCommand"/>.</summary>
+public sealed class CreateAvailabilityExceptionCommandHandler
+    : IRequestHandler<CreateAvailabilityExceptionCommand, Result<string>>
 {
     private readonly ISchedulableResourceRepository _resourceRepository;
     private readonly IAvailabilityExceptionRepository _exceptionRepository;
@@ -30,6 +28,9 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
     private readonly ICurrentUser _currentUser;
     private readonly VenueOperationalScopeGuard _scope;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CreateAvailabilityExceptionCommandHandler"/>.
+    /// </summary>
     public CreateAvailabilityExceptionCommandHandler(
         ISchedulableResourceRepository resourceRepository,
         IAvailabilityExceptionRepository exceptionRepository,
@@ -39,7 +40,8 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        VenueOperationalScopeGuard scope)
+        VenueOperationalScopeGuard scope
+    )
     {
         _resourceRepository = resourceRepository;
         _exceptionRepository = exceptionRepository;
@@ -52,7 +54,13 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
         _scope = scope;
     }
 
-    public async Task<Result<string>> Handle(CreateAvailabilityExceptionCommand request, CancellationToken ct)
+    /// <summary>
+    /// Creates an availability exception for the specified schedulable resource.
+    /// </summary>
+    public async Task<Result<string>> Handle(
+        CreateAvailabilityExceptionCommand request,
+        CancellationToken ct
+    )
     {
         var tenantId = _currentUser.EffectiveTenantId;
         if (!tenantId.HasValue)
@@ -63,7 +71,10 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
         var resourceId = _idEncryption.TryDecrypt(request.ResourceId);
         if (!resourceId.HasValue)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["entity.invalidId", new { entity = _l.Entity("schedulableResource") }]
+            );
         }
 
         // Same-module lookup — the tenant global query filter already scopes this to the caller's
@@ -115,8 +126,18 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
         // more tightly authorized command outside Slice B.
         if (request.Mode == AvailabilityExceptionMode.Open)
         {
-            var overlappingBlackouts = await _blackoutRepository.GetOverlappingAsync(resourceId.Value, startUtc, endUtc, ct);
-            var overlappingMaintenance = await _maintenanceRepository.GetOverlappingAsync(resourceId.Value, startUtc, endUtc, ct);
+            var overlappingBlackouts = await _blackoutRepository.GetOverlappingAsync(
+                resourceId.Value,
+                startUtc,
+                endUtc,
+                ct
+            );
+            var overlappingMaintenance = await _maintenanceRepository.GetOverlappingAsync(
+                resourceId.Value,
+                startUtc,
+                endUtc,
+                ct
+            );
 
             var pendingException = new Entity
             {
@@ -141,11 +162,15 @@ public sealed class CreateAvailabilityExceptionCommandHandler : IRequestHandler<
                 exceptions: [pendingException],
                 blackouts: overlappingBlackouts,
                 maintenanceBlocks: overlappingMaintenance,
-                privilegedOverride: false);
+                privilegedOverride: false
+            );
 
             if (resolution.HardBlockEncountered)
             {
-                return Error.Conflict(ErrorCodes.OperationConflict, _l["availability.hardBlockPresent", new { reason = resolution.Reason }]);
+                return Error.Conflict(
+                    ErrorCodes.OperationConflict,
+                    _l["availability.hardBlockPresent", new { reason = resolution.Reason }]
+                );
             }
         }
 

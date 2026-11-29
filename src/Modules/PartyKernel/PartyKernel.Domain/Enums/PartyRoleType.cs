@@ -10,5 +10,5 @@ public enum PartyRoleType
     Payer = 2,
     Partner = 3,
     Vendor = 4,
-    AcademyOrganization = 5
+    AcademyOrganization = 5,
 }

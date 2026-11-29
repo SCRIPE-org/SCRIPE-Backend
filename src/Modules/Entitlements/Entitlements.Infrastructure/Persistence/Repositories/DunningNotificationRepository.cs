@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -23,8 +22,8 @@ public class DunningNotificationRepository : IDunningNotificationRepository
         CancellationToken ct = default
     )
     {
-        return await _db.DunningNotifications
-            .AsNoTracking()
+        return await _db
+            .DunningNotifications.AsNoTracking()
             .AnyAsync(n => n.SubscriptionId == subscriptionId && n.Stage == stage, ct);
     }
 
@@ -39,8 +38,8 @@ public class DunningNotificationRepository : IDunningNotificationRepository
         CancellationToken ct = default
     )
     {
-        return await _db.DunningNotifications
-            .AsNoTracking()
+        return await _db
+            .DunningNotifications.AsNoTracking()
             .Where(n => n.SubscriptionId == subscriptionId)
             .OrderBy(n => n.SentAt)
             .ToListAsync(ct);

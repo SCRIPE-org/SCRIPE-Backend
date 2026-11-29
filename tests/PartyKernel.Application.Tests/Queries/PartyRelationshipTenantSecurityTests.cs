@@ -19,20 +19,24 @@ public sealed class PartyRelationshipTenantSecurityTests
     public async Task List_RequiresTenantAndPassesTenantToRepository()
     {
         var repository = Substitute.For<IPartyRelationshipRepository>();
-        var mapper = Substitute.For<IMapper>();
+        var ids = new SecureIdMapper(new TestSecureIdCodec());
         var currentUser = Substitute.For<ICurrentUser>();
         var tenantId = Guid.NewGuid();
         currentUser.TenantId.Returns(tenantId);
-        repository.GetPagedAsync(tenantId, 1, 20, null, Arg.Any<CancellationToken>())
+        repository
+            .GetPagedAsync(tenantId, 1, 20, null, Arg.Any<CancellationToken>())
             .Returns(((IReadOnlyList<Relationship>)Array.Empty<Relationship>(), 0));
-        mapper.Map<List<PartyKernel.Application.DTOs.PartyRelationshipListResponse>>(Arg.Any<IReadOnlyList<Relationship>>())
-            .Returns([]);
 
-        var handler = new GetPartyRelationshipsQueryHandler(repository, mapper, currentUser);
-        var result = await handler.Handle(new GetPartyRelationshipsQuery(1, 20, null), CancellationToken.None);
+        var handler = new GetPartyRelationshipsQueryHandler(repository, ids, currentUser);
+        var result = await handler.Handle(
+            new GetPartyRelationshipsQuery(1, 20, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await repository.Received(1).GetPagedAsync(tenantId, 1, 20, null, Arg.Any<CancellationToken>());
+        await repository
+            .Received(1)
+            .GetPagedAsync(tenantId, 1, 20, null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -40,14 +44,28 @@ public sealed class PartyRelationshipTenantSecurityTests
     {
         var repository = Substitute.For<IPartyRelationshipRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
-        var handler = new GetPartyRelationshipsQueryHandler(repository, Substitute.For<IMapper>(), currentUser);
+        var handler = new GetPartyRelationshipsQueryHandler(
+            repository,
+            new SecureIdMapper(new TestSecureIdCodec()),
+            currentUser
+        );
 
-        var result = await handler.Handle(new GetPartyRelationshipsQuery(1, 20, null), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetPartyRelationshipsQuery(1, 20, null),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await repository.DidNotReceive().GetPagedAsync(
-            Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await repository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -56,14 +74,22 @@ public sealed class PartyRelationshipTenantSecurityTests
         var repository = Substitute.For<IPartyRelationshipRepository>();
         var currentUser = UserWithTenant(Guid.NewGuid());
         var tokenId = Guid.NewGuid();
-        repository.GetByIdAsync(tokenId, Arg.Any<CancellationToken>())
+        repository
+            .GetByIdAsync(tokenId, Arg.Any<CancellationToken>())
             .Returns(new Relationship { Id = tokenId, TenantId = Guid.NewGuid() });
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
         var handler = new GetPartyRelationshipByIdQueryHandler(
-            repository, currentUser, Substitute.For<IMapper>(), localizer);
+            repository,
+            currentUser,
+            new SecureIdMapper(new TestSecureIdCodec()),
+            localizer
+        );
 
-        var result = await handler.Handle(new GetPartyRelationshipByIdQuery(tokenId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetPartyRelationshipByIdQuery(tokenId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -75,17 +101,27 @@ public sealed class PartyRelationshipTenantSecurityTests
         var repository = Substitute.For<IPartyRelationshipRepository>();
         var userTenant = Guid.NewGuid();
         var id = Guid.NewGuid();
-        repository.GetByIdAsync(id, Arg.Any<CancellationToken>())
+        repository
+            .GetByIdAsync(id, Arg.Any<CancellationToken>())
             .Returns(new Relationship { Id = id, TenantId = Guid.NewGuid() });
         var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
         var handler = new UpdatePartyRelationshipCommandHandler(
-            repository, Substitute.For<IPartyRepository>(), unitOfWork, localizer,
-            UserWithTenant(userTenant));
+            repository,
+            Substitute.For<IPartyRepository>(),
+            unitOfWork,
+            localizer,
+            UserWithTenant(userTenant)
+        );
         var request = new UpdatePartyRelationshipCommand(
-            id, Guid.NewGuid(), Guid.NewGuid(), PartyKernel.Domain.Enums.PartyRelationshipType.Guardian,
-            DateTime.UtcNow, null);
+            id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            PartyKernel.Domain.Enums.PartyRelationshipType.Guardian,
+            DateTime.UtcNow,
+            null
+        );
 
         var result = await handler.Handle(request, CancellationToken.None);
 
@@ -99,15 +135,23 @@ public sealed class PartyRelationshipTenantSecurityTests
     {
         var repository = Substitute.For<IPartyRelationshipRepository>();
         var id = Guid.NewGuid();
-        repository.GetByIdAsync(id, Arg.Any<CancellationToken>())
+        repository
+            .GetByIdAsync(id, Arg.Any<CancellationToken>())
             .Returns(new Relationship { Id = id, TenantId = Guid.NewGuid() });
         var unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
         var localizer = Substitute.For<ILocalizer>();
         localizer.NotFound(Arg.Any<string>()).Returns("Not found");
         var handler = new DeletePartyRelationshipCommandHandler(
-            repository, unitOfWork, localizer, UserWithTenant(Guid.NewGuid()));
+            repository,
+            unitOfWork,
+            localizer,
+            UserWithTenant(Guid.NewGuid())
+        );
 
-        var result = await handler.Handle(new DeletePartyRelationshipCommand(id), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeletePartyRelationshipCommand(id),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);

@@ -1,0 +1,140 @@
+using Identity.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Identity.Infrastructure.Persistence.Seeding;
+
+/// <summary>
+/// Aggregated departmental role templates mapped across tenant modules and permissions.
+/// </summary>
+public partial class IdentityDevDataSeeder
+{
+    private static async Task<(Guid SuperRoleId, Guid VenueMgrRoleId)> SeedTenantCoreRolesAsync(
+        IdentityDbContext context,
+        TenantContentConfig tc,
+        List<Permission> tenantEligiblePerms,
+        CancellationToken ct
+    )
+    {
+        // ── 2. Roles for Tenant ──
+        var superRoleCode = $"T_{tc.Code}_SA";
+        var superRole = await context
+            .Roles.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(r => r.Code == superRoleCode && r.TenantId == tc.TenantId, ct);
+        if (superRole == null)
+        {
+            superRole = new Role
+            {
+                Id = Guid.NewGuid(),
+                NameEn = $"Super Admin - {tc.Code}",
+                NameAr = $"المدير الأعلى - {tc.Code}",
+                Code = superRoleCode,
+                DescriptionEn = "Full operational control within tenant",
+                DescriptionAr = "صلاحيات الإدارة الكاملة للمستأجر",
+                TenantId = tc.TenantId,
+                IsSystem = false,
+                IsTenantSuperAdmin = true,
+                IsDeletable = false,
+                IsActive = true,
+                Priority = 0,
+                CreatedAt = DateTime.UtcNow.AddMonths(-10),
+            };
+            await context.Roles.AddAsync(superRole, ct);
+            await context.SaveChangesAsync(ct);
+        }
+
+        // Assign all tenant-eligible permissions to Tenant Super Admin role (idempotently)
+        var existingSuperRolePermIds = await context
+            .RolePermissions.IgnoreQueryFilters()
+            .Where(rp => rp.RoleId == superRole.Id)
+            .Select(rp => rp.PermissionId)
+            .ToListAsync(ct);
+        var existingSuperRolePermSet = existingSuperRolePermIds.ToHashSet();
+
+        var missingSuperRolePerms = tenantEligiblePerms
+            .Where(p => !existingSuperRolePermSet.Contains(p.Id))
+            .GroupBy(p => p.Id)
+            .Select(g => g.First())
+            .Select(p => new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = superRole.Id,
+                PermissionId = p.Id,
+                ScopeOverride = "own_tenant",
+                RestrictedFieldsJson = "[]",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow.AddMonths(-10),
+            })
+            .ToList();
+
+        if (missingSuperRolePerms.Count > 0)
+        {
+            await context.RolePermissions.AddRangeAsync(missingSuperRolePerms, ct);
+            await context.SaveChangesAsync(ct);
+        }
+
+        var venueMgrCode = $"T_{tc.Code}_VM";
+        var venueMgrRole = await context
+            .Roles.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(r => r.Code == venueMgrCode && r.TenantId == tc.TenantId, ct);
+        if (venueMgrRole == null)
+        {
+            venueMgrRole = new Role
+            {
+                Id = Guid.NewGuid(),
+                NameEn = $"Venue Manager - {tc.Code}",
+                NameAr = $"مدير المنشآت والملاعب - {tc.Code}",
+                Code = venueMgrCode,
+                DescriptionEn = "Responsible for facilities, pitches, and schedule allocations",
+                DescriptionAr = "مسؤول عن إدارة الملاعب والمنشآت وتأكيد الحجوزات",
+                TenantId = tc.TenantId,
+                IsSystem = false,
+                IsDeletable = true,
+                IsActive = true,
+                Priority = 100,
+                CreatedAt = DateTime.UtcNow.AddMonths(-9),
+            };
+            await context.Roles.AddAsync(venueMgrRole, ct);
+            await context.SaveChangesAsync(ct);
+        }
+
+        // Assign relevant venue/scheduling permissions (idempotently)
+        var venuePermCandidates = tenantEligiblePerms
+            .Where(p =>
+                p.Resource.Contains("venue", StringComparison.OrdinalIgnoreCase)
+                || p.Resource.Contains("facility", StringComparison.OrdinalIgnoreCase)
+                || p.Resource.Contains("reservation", StringComparison.OrdinalIgnoreCase)
+                || p.Resource.Contains("schedul", StringComparison.OrdinalIgnoreCase)
+            )
+            .GroupBy(p => p.Id)
+            .Select(g => g.First())
+            .ToList();
+
+        var existingVenueRolePermIds = await context
+            .RolePermissions.IgnoreQueryFilters()
+            .Where(rp => rp.RoleId == venueMgrRole.Id)
+            .Select(rp => rp.PermissionId)
+            .ToListAsync(ct);
+        var existingVenueRolePermSet = existingVenueRolePermIds.ToHashSet();
+
+        var missingVenueRolePerms = venuePermCandidates
+            .Where(p => !existingVenueRolePermSet.Contains(p.Id))
+            .Select(p => new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = venueMgrRole.Id,
+                PermissionId = p.Id,
+                ScopeOverride = "own_tenant",
+                RestrictedFieldsJson = "[]",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow.AddMonths(-9),
+            })
+            .ToList();
+
+        if (missingVenueRolePerms.Count > 0)
+        {
+            await context.RolePermissions.AddRangeAsync(missingVenueRolePerms, ct);
+            await context.SaveChangesAsync(ct);
+        }
+        return (superRole.Id, venueMgrRole.Id);
+    }
+}

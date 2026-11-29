@@ -21,7 +21,8 @@ public sealed record TenantEncryptionStatusDto(
     MigrationSessionDto? ActiveSession,
     bool IsPlatformKeyring = false,
     string? Algorithm = null,
-    int? MinDecryptionVersion = null);
+    int? MinDecryptionVersion = null
+);
 
 /// <summary>
 /// Aggregate distribution bucket of encrypted values by platform and tenant key versions.
@@ -30,7 +31,8 @@ public sealed record KeyDistributionItemDto(
     uint PlatformKeyId,
     ushort TenantKeyVersion,
     int Count,
-    bool IsActiveVersion);
+    bool IsActiveVersion
+);
 
 /// <summary>
 /// Status and execution progress of a tenant cryptographic rewrap migration session.
@@ -48,7 +50,8 @@ public sealed record MigrationSessionDto(
     DateTime? StartedAt,
     DateTime? CompletedAt,
     string? ErrorMessage,
-    double ProgressPercentage);
+    double ProgressPercentage
+);
 
 /// <summary>
 /// Audit trail entry for cryptographic operations (reveal, rotate, rewrap, decrypt).
@@ -64,7 +67,8 @@ public sealed record EncryptionAuditLogDto(
     string? ActorId,
     string? IpAddress,
     string? UserAgent,
-    DateTime Timestamp);
+    DateTime Timestamp
+);
 
 /// <summary>
 /// Overview of global platform keyring configuration.
@@ -72,12 +76,10 @@ public sealed record EncryptionAuditLogDto(
 public sealed record PlatformKeyStatusDto(
     uint ActiveKeyId,
     uint MinDecryptionVersion,
-    IReadOnlyList<PlatformKeyItemDto> Keys);
+    IReadOnlyList<PlatformKeyItemDto> Keys
+);
 
 /// <summary>
 /// Individual platform key descriptor in the platform keyring.
 /// </summary>
-public sealed record PlatformKeyItemDto(
-    uint KeyId,
-    bool IsActive,
-    bool CanDecrypt);
+public sealed record PlatformKeyItemDto(uint KeyId, bool IsActive, bool CanDecrypt);

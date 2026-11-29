@@ -12,10 +12,11 @@ public interface ILegalEntityRepository : IRepository<LegalEntity, Guid>
     /// Get paginated list of legalEntities with optional search
     /// </summary>
     Task<(IReadOnlyList<LegalEntity> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// True if any non-deleted BusinessUnit still references this legal entity. Soft-deleting a

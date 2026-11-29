@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 
 // Core abstractions
 using Core.Domain.Enums;
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.Persistence;
 
@@ -337,6 +338,38 @@ public static class AcademyUatEnvironmentProvisioner
             logger.LogInformation("  [Identity] Seeded {Count} missing module permissions into Permissions table", newPerms.Count);
         }
 
+        // 1d. Ensure Platform Super Admin (resolved dynamically; never via a hardcoded seed GUID)
+        var superAdmin = await context.Admins.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(
+                a => !a.IsDeleted
+                    && a.TenantId == null
+                    && (a.Username == InternalTenantConstants.PlatformSuperAdminUsername
+                        || a.Email == InternalTenantConstants.PlatformSuperAdminEmail
+                        || a.Email == "superadmin@scripe-dev.local"
+                        || (a.IsSuperAdmin && a.IsProtected)),
+                ct);
+        if (superAdmin == null)
+        {
+            superAdmin = new Admin
+            {
+                Id = Guid.NewGuid(),
+                Username = InternalTenantConstants.PlatformSuperAdminUsername,
+                Email = InternalTenantConstants.PlatformSuperAdminEmail,
+                FirstName = "Platform",
+                LastName = "SuperAdmin",
+                PasswordHash = passwordHash,
+                TenantId = null,
+                IsSuperAdmin = true,
+                IsProtected = true,
+                IsActive = true,
+                IsAccountActivated = true,
+                CreatedAt = DateTime.UtcNow
+            };
+            await context.Admins.AddAsync(superAdmin, ct);
+            await context.SaveChangesAsync(ct);
+        }
+        // If superAdmin already exists, NEVER overwrite its password, active status, or account state.
+
         var allPerms = existingPerms;
         var existingTenantPermIds = await context.Set<TenantPermission>()
             .IgnoreQueryFilters()
@@ -351,7 +384,7 @@ public static class AcademyUatEnvironmentProvisioner
                 Id = Guid.NewGuid(),
                 TenantId = UatTenantId,
                 PermissionId = p.Id,
-                AssignedBy = DevSeedConstants.PlatformSuperAdminId,
+                AssignedBy = superAdmin.Id,
                 AssignedAt = DateTime.UtcNow,
                 CreatedAt = DateTime.UtcNow
             }).ToList();
@@ -452,32 +485,7 @@ public static class AcademyUatEnvironmentProvisioner
             }
         }
 
-        // 1f. Ensure Platform Super Admin
-        var superAdmin = await context.Admins.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(a => a.Username == "superadmin", ct);
-        if (superAdmin == null)
-        {
-            superAdmin = new Admin
-            {
-                Id = DevSeedConstants.PlatformSuperAdminId,
-                Username = "superadmin",
-                Email = "superadmin@scripe-dev.local",
-                FirstName = "Platform",
-                LastName = "SuperAdmin",
-                PasswordHash = passwordHash,
-                TenantId = null,
-                IsSuperAdmin = true,
-                IsProtected = true,
-                IsActive = true,
-                IsAccountActivated = true,
-                CreatedAt = DateTime.UtcNow
-            };
-            await context.Admins.AddAsync(superAdmin, ct);
-            await context.SaveChangesAsync(ct);
-        }
-        // If superAdmin already exists, NEVER overwrite its password, active status, or account state.
-
-        // Ensure SYSTEM_SUPER_ADMIN role on superadmin
+        // 1f. Ensure SYSTEM_SUPER_ADMIN role on superadmin
         var sysSuperRole = await context.Roles.IgnoreQueryFilters().FirstOrDefaultAsync(r => r.Code == "SYSTEM_SUPER_ADMIN", ct);
         if (sysSuperRole != null)
         {

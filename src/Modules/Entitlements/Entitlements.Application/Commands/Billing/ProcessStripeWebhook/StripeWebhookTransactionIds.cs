@@ -7,7 +7,10 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook;
 /// </summary>
 public static class StripeWebhookTransactionIds
 {
-    public static string Resolve(WebhookVerificationResult verification, string? paymentIntentId = null)
+    public static string Resolve(
+        WebhookVerificationResult verification,
+        string? paymentIntentId = null
+    )
     {
         if (!string.IsNullOrWhiteSpace(paymentIntentId))
             return $"stripe:payment_intent:{paymentIntentId}";
@@ -39,8 +42,10 @@ public static class StripeWebhookTransactionIds
 
     private static string ResolveGatewayPrefix(IReadOnlyDictionary<string, string> metadata)
     {
-        if (metadata.TryGetValue("payment_gateway", out var gateway) &&
-            !string.IsNullOrWhiteSpace(gateway))
+        if (
+            metadata.TryGetValue("payment_gateway", out var gateway)
+            && !string.IsNullOrWhiteSpace(gateway)
+        )
         {
             return gateway.Trim().ToLowerInvariant();
         }
@@ -51,12 +56,12 @@ public static class StripeWebhookTransactionIds
     private static bool TryMetadata(
         WebhookVerificationResult verification,
         string key,
-        out string value)
+        out string value
+    )
     {
         value = string.Empty;
 
-        if (!verification.Metadata.TryGetValue(key, out var raw) ||
-            string.IsNullOrWhiteSpace(raw))
+        if (!verification.Metadata.TryGetValue(key, out var raw) || string.IsNullOrWhiteSpace(raw))
         {
             return false;
         }

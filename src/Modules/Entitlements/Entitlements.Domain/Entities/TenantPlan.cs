@@ -146,7 +146,8 @@ public class TenantPlan : AuditableEntity<Guid>
     // â”€â”€ Navigation â”€â”€
 
     /// <summary>Feature assignments (pivot to TenantFeatureDefinition catalog).</summary>
-    public virtual ICollection<TenantPlanFeature> Features { get; set; } = new List<TenantPlanFeature>();
+    public virtual ICollection<TenantPlanFeature> Features { get; set; } =
+        new List<TenantPlanFeature>();
 
     /// <summary>Multi-currency Ã— multi-cycle pricing matrix.</summary>
     public virtual ICollection<TenantPlanPrice> Prices { get; set; } = new List<TenantPlanPrice>();
@@ -155,10 +156,12 @@ public class TenantPlan : AuditableEntity<Guid>
     public ICollection<TenantPlanVersion> Versions { get; set; } = new List<TenantPlanVersion>();
 
     /// <summary>Promotional codes and discounts for this plan.</summary>
-    public virtual ICollection<TenantPlanPromotion> Promotions { get; set; } = new List<TenantPlanPromotion>();
+    public virtual ICollection<TenantPlanPromotion> Promotions { get; set; } =
+        new List<TenantPlanPromotion>();
 
     /// <summary>All user subscriptions to this plan.</summary>
-    public virtual ICollection<UserSubscription> Subscriptions { get; set; } = new List<UserSubscription>();
+    public virtual ICollection<UserSubscription> Subscriptions { get; set; } =
+        new List<UserSubscription>();
 
     /// <summary>Self-referencing fallback plan.</summary>
     public virtual TenantPlan? FallbackPlan { get; set; }

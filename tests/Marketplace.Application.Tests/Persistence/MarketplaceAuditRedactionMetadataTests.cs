@@ -19,13 +19,19 @@ public sealed class MarketplaceAuditRedactionMetadataTests
     {
         var property = typeof(DeveloperProfile).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), true), $"DeveloperProfile.{propertyName}");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), true),
+            $"DeveloperProfile.{propertyName}"
+        );
     }
 
     private static void AssertRedacted<T>(string propertyName)
     {
         var property = typeof(T).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), true), $"{typeof(T).Name}.{propertyName}");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), true),
+            $"{typeof(T).Name}.{propertyName}"
+        );
     }
 }

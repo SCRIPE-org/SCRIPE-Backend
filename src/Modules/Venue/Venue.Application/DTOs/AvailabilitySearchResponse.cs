@@ -19,4 +19,5 @@ public sealed record AvailabilitySearchResponse(
     int MaximumCapacity,
     int ConsumedCapacity,
     int RemainingCapacity,
-    DateTime AsOfUtc);
+    DateTime AsOfUtc
+);

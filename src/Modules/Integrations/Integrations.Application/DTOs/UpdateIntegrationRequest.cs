@@ -6,9 +6,9 @@ namespace Integrations.Application.DTOs;
 /// Request DTO for updating a integration
 /// </summary>
 public sealed record UpdateIntegrationRequest(
-[Required][MaxLength(200)] string Name,
-[MaxLength(500)] string? Description,
-bool? IsActive
+    [Required] [MaxLength(200)] string Name,
+    [MaxLength(500)] string? Description,
+    bool? IsActive
 )
 {
     /// <summary>

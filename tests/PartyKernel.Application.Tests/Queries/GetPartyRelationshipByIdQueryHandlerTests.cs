@@ -1,11 +1,12 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
 using NSubstitute;
-using PartyKernel.Application.Queries;
 using PartyKernel.Application.DTOs;
+using PartyKernel.Application.Mapping;
+using PartyKernel.Application.Queries;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
 
@@ -15,8 +16,9 @@ using Entity = PartyKernel.Domain.Entities.PartyRelationship;
 
 public sealed class GetPartyRelationshipByIdQueryHandlerTests
 {
-    private readonly IPartyRelationshipRepository _repository = Substitute.For<IPartyRelationshipRepository>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly IPartyRelationshipRepository _repository =
+        Substitute.For<IPartyRelationshipRepository>();
+    private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetPartyRelationshipByIdQueryHandler _handler;
@@ -25,7 +27,7 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
     public GetPartyRelationshipByIdQueryHandlerTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _handler = new GetPartyRelationshipByIdQueryHandler(_repository, _currentUser, _mapper, _l);
+        _handler = new GetPartyRelationshipByIdQueryHandler(_repository, _currentUser, _ids, _l);
     }
 
     [Fact]
@@ -35,18 +37,11 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var query = new GetPartyRelationshipByIdQuery(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = _tenantId };
-        var expectedResponse = new PartyRelationshipResponse(
-            "encrypted-id",
-            "encrypted-source-party-id",
-            "encrypted-target-party-id",
-            "Guardian",
-            DateTime.UtcNow,
-            null,
-            DateTime.UtcNow,
-            null);
+        var expectedResponse = existingEntity.ToResponse(_ids);
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _mapper.Map<PartyRelationshipResponse>(existingEntity).Returns(expectedResponse);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
@@ -77,7 +72,9 @@ public sealed class GetPartyRelationshipByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var query = new GetPartyRelationshipByIdQuery(decryptedGuid);
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

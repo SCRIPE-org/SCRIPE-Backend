@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using Core.Domain.Abstractions;
 using Communication.Domain.Enums;
+using Core.Domain.Abstractions;
 
 namespace Communication.Domain.Entities;
 
@@ -24,6 +24,7 @@ public class SentSmsLog : AuditableEntity<Guid>
     public DeliveryStatus DeliveryStatus { get; set; }
     public DateTime SentAt { get; set; }
     public DateTime? DeliveredAt { get; set; }
+
     [Core.Domain.Abstractions.AuditRedacted]
     public string? FailureReason { get; set; }
     public string? CorrelationId { get; set; }

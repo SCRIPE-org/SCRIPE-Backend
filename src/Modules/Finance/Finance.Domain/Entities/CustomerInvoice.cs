@@ -27,6 +27,7 @@ public class CustomerInvoice : AuditableEntity<Guid>, ITenantAwareEntity
     public decimal DiscountAmount { get; set; }
     public decimal TaxAmount { get; set; }
     public decimal TotalAmount { get; set; }
+
     /// <summary>Signed sum of immutable <see cref="CustomerInvoiceAdjustment"/> facts.</summary>
     public decimal AdjustmentAmount { get; set; }
     public decimal PaidAmount { get; set; }
@@ -50,12 +51,10 @@ public class CustomerInvoice : AuditableEntity<Guid>, ITenantAwareEntity
 
     public void RefreshSettlementStatus()
     {
-        Status = CreditAmount > 0m
-            ? InvoiceStatus.CreditBalance
-            : PaidAmount == EffectiveTotalAmount
-                ? InvoiceStatus.Paid
-                : PaidAmount > 0m
-                    ? InvoiceStatus.PartiallyPaid
-                    : InvoiceStatus.Issued;
+        Status =
+            CreditAmount > 0m ? InvoiceStatus.CreditBalance
+            : PaidAmount == EffectiveTotalAmount ? InvoiceStatus.Paid
+            : PaidAmount > 0m ? InvoiceStatus.PartiallyPaid
+            : InvoiceStatus.Issued;
     }
 }

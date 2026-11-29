@@ -31,7 +31,8 @@ public sealed class TenantCryptographicProvisioner : ITenantCryptographicProvisi
         ITenantEncryptionKeyRepository keyRepo,
         IFieldEncryptionService encryptionService,
         ICustomFieldsUnitOfWork unitOfWork,
-        ILogger<TenantCryptographicProvisioner> logger)
+        ILogger<TenantCryptographicProvisioner> logger
+    )
     {
         _keyRepo = keyRepo;
         _encryptionService = encryptionService;
@@ -43,7 +44,8 @@ public sealed class TenantCryptographicProvisioner : ITenantCryptographicProvisi
     public async Task<Result> ProvisionTenantKeyAsync(
         Guid tenantId,
         string tenantCode,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty)
         {
@@ -53,9 +55,17 @@ public sealed class TenantCryptographicProvisioner : ITenantCryptographicProvisi
         try
         {
             var existing = await _keyRepo.GetByTenantIdAsync(tenantId, ct);
-            if (existing != null && existing.Status == EncryptionKeyStatus.Active && !string.IsNullOrEmpty(existing.EncryptedTenantSecret))
+            if (
+                existing != null
+                && existing.Status == EncryptionKeyStatus.Active
+                && !string.IsNullOrEmpty(existing.EncryptedTenantSecret)
+            )
             {
-                _logger.LogInformation("Tenant encryption key already active for tenant {TenantId} ({TenantCode}). Skipping provisioning.", tenantId, tenantCode);
+                _logger.LogInformation(
+                    "Tenant encryption key already active for tenant {TenantId} ({TenantCode}). Skipping provisioning.",
+                    tenantId,
+                    tenantCode
+                );
                 return Result.Success();
             }
 
@@ -68,13 +78,15 @@ public sealed class TenantCryptographicProvisioner : ITenantCryptographicProvisi
                 {
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
-                    TenantCode = !string.IsNullOrWhiteSpace(tenantCode) ? tenantCode.ToUpperInvariant() : "TENANT",
+                    TenantCode = !string.IsNullOrWhiteSpace(tenantCode)
+                        ? tenantCode.ToUpperInvariant()
+                        : "TENANT",
                     ActiveVersion = 1,
                     EncryptedTenantSecret = encryptedSecret,
                     Status = EncryptionKeyStatus.Active,
                     ProviderType = KeyManagementProviderType.Local,
                     LastRotatedAt = DateTime.UtcNow,
-                    LastRotatedBy = "System Provisioner"
+                    LastRotatedBy = "System Provisioner",
                 };
 
                 await _keyRepo.AddAsync(newKey, ct);
@@ -89,13 +101,25 @@ public sealed class TenantCryptographicProvisioner : ITenantCryptographicProvisi
             }
 
             await _unitOfWork.SaveChangesAsync(ct);
-            _logger.LogInformation("Successfully provisioned dedicated cryptographic key for tenant {TenantId} ({TenantCode}).", tenantId, tenantCode);
+            _logger.LogInformation(
+                "Successfully provisioned dedicated cryptographic key for tenant {TenantId} ({TenantCode}).",
+                tenantId,
+                tenantCode
+            );
             return Result.Success();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to automatically provision cryptographic key for tenant {TenantId} ({TenantCode}).", tenantId, tenantCode);
-            return Error.Problem("tenant.cryptoProvisionFailed", $"Failed to provision cryptographic key: {ex.Message}");
+            _logger.LogError(
+                ex,
+                "Failed to automatically provision cryptographic key for tenant {TenantId} ({TenantCode}).",
+                tenantId,
+                tenantCode
+            );
+            return Error.Problem(
+                "tenant.cryptoProvisionFailed",
+                $"Failed to provision cryptographic key: {ex.Message}"
+            );
         }
     }
 }

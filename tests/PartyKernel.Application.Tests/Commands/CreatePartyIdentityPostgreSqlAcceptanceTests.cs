@@ -20,20 +20,35 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
     public async Task Concurrent_person_and_organization_creates_persist_canonical_profiles_and_person_names_without_splitting()
     {
         var connectionString = Environment.GetEnvironmentVariable(
-            CreateContactPointPostgreSqlAcceptanceTests.ConnectionVariable)!;
+            CreateContactPointPostgreSqlAcceptanceTests.ConnectionVariable
+        )!;
         var tenantId = Guid.NewGuid();
 
         try
         {
             var personCommand = new CreatePersonCommand(
-                "أحمد", null, null, null, null, "person-postgres-acceptance");
+                "أحمد",
+                null,
+                null,
+                null,
+                null,
+                "person-postgres-acceptance"
+            );
             var personResults = await Task.WhenAll(
                 CreatePersonAsync(connectionString, tenantId, personCommand),
-                CreatePersonAsync(connectionString, tenantId, personCommand));
+                CreatePersonAsync(connectionString, tenantId, personCommand)
+            );
             var personId = personResults[0];
             var replayedPersonId = personResults[1];
-            var organizationId = await CreateOrganizationAsync(connectionString, tenantId,
-                new CreateOrganizationCommand("Northstar Trading LLC", "Northstar", "organization-postgres-acceptance"));
+            var organizationId = await CreateOrganizationAsync(
+                connectionString,
+                tenantId,
+                new CreateOrganizationCommand(
+                    "Northstar Trading LLC",
+                    "Northstar",
+                    "organization-postgres-acceptance"
+                )
+            );
 
             Assert.Equal(personId, replayedPersonId);
             Assert.NotEqual(Guid.Empty, personId);
@@ -41,10 +56,18 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
             Assert.NotEqual(personId, organizationId);
 
             await using var context = CreateContext(connectionString, tenantId);
-            var personParty = await context.Parties.AsNoTracking().SingleAsync(x => x.Id == personId);
-            var person = await context.PartyPeople.AsNoTracking().SingleAsync(x => x.PartyId == personId);
-            var organizationParty = await context.Parties.AsNoTracking().SingleAsync(x => x.Id == organizationId);
-            var organization = await context.PartyOrganizations.AsNoTracking().SingleAsync(x => x.PartyId == organizationId);
+            var personParty = await context
+                .Parties.AsNoTracking()
+                .SingleAsync(x => x.Id == personId);
+            var person = await context
+                .PartyPeople.AsNoTracking()
+                .SingleAsync(x => x.PartyId == personId);
+            var organizationParty = await context
+                .Parties.AsNoTracking()
+                .SingleAsync(x => x.Id == organizationId);
+            var organization = await context
+                .PartyOrganizations.AsNoTracking()
+                .SingleAsync(x => x.PartyId == organizationId);
 
             Assert.Equal(PartyType.Person, personParty.Type);
             Assert.Equal("أحمد", personParty.DisplayName);
@@ -57,10 +80,18 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
             Assert.Equal(PartyType.Organization, organizationParty.Type);
             Assert.Equal("Northstar", organizationParty.DisplayName);
             Assert.Equal("Northstar Trading LLC", organization.LegalName);
-            Assert.Equal(1, await context.PartyPersonCreateReceipts.IgnoreQueryFilters()
-                .CountAsync(x => x.TenantId == tenantId));
-            Assert.Equal(1, await context.PartyOrganizationCreateReceipts.IgnoreQueryFilters()
-                .CountAsync(x => x.TenantId == tenantId));
+            Assert.Equal(
+                1,
+                await context
+                    .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                    .CountAsync(x => x.TenantId == tenantId)
+            );
+            Assert.Equal(
+                1,
+                await context
+                    .PartyOrganizationCreateReceipts.IgnoreQueryFilters()
+                    .CountAsync(x => x.TenantId == tenantId)
+            );
         }
         finally
         {
@@ -72,27 +103,57 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
     public async Task Person_profile_insert_failure_rolls_back_party_and_idempotency_receipt()
     {
         var connectionString = Environment.GetEnvironmentVariable(
-            CreateContactPointPostgreSqlAcceptanceTests.ConnectionVariable)!;
+            CreateContactPointPostgreSqlAcceptanceTests.ConnectionVariable
+        )!;
         var tenantId = Guid.NewGuid();
 
         try
         {
-            await using (var context = CreateContext(connectionString, tenantId, new FailPersonInsertInterceptor()))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    new FailPersonInsertInterceptor()
+                )
+            )
             {
                 var handler = CreatePersonHandler(context, tenantId);
-                await Assert.ThrowsAsync<DbUpdateException>(() => handler.Handle(
-                    new CreatePersonCommand("مريم", null, null, null, null, "person-postgres-rollback"),
-                    CancellationToken.None));
+                await Assert.ThrowsAsync<DbUpdateException>(() =>
+                    handler.Handle(
+                        new CreatePersonCommand(
+                            "مريم",
+                            null,
+                            null,
+                            null,
+                            null,
+                            "person-postgres-rollback"
+                        ),
+                        CancellationToken.None
+                    )
+                );
             }
 
             await using var verification = CreateContext(connectionString, tenantId);
-            Assert.Equal(0, await verification.Parties.IgnoreQueryFilters()
-                .CountAsync(x => x.TenantId == tenantId));
-            Assert.Equal(0, await verification.PartyPeople.IgnoreQueryFilters()
-                .CountAsync(x => x.TenantId == tenantId));
-            Assert.Equal(0, await verification.PartyPersonCreateReceipts.IgnoreQueryFilters()
-                .CountAsync(x => x.TenantId == tenantId));
-            var usage = await verification.PartyTenantUsages.IgnoreQueryFilters()
+            Assert.Equal(
+                0,
+                await verification
+                    .Parties.IgnoreQueryFilters()
+                    .CountAsync(x => x.TenantId == tenantId)
+            );
+            Assert.Equal(
+                0,
+                await verification
+                    .PartyPeople.IgnoreQueryFilters()
+                    .CountAsync(x => x.TenantId == tenantId)
+            );
+            Assert.Equal(
+                0,
+                await verification
+                    .PartyPersonCreateReceipts.IgnoreQueryFilters()
+                    .CountAsync(x => x.TenantId == tenantId)
+            );
+            var usage = await verification
+                .PartyTenantUsages.IgnoreQueryFilters()
                 .SingleOrDefaultAsync(x => x.TenantId == tenantId);
             Assert.True(usage is null || usage.Used == 0);
         }
@@ -105,10 +166,12 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
     private static async Task<Guid> CreatePersonAsync(
         string connectionString,
         Guid tenantId,
-        CreatePersonCommand command)
+        CreatePersonCommand command
+    )
     {
         await using var context = CreateContext(connectionString, tenantId);
-        var result = await CreatePersonHandler(context, tenantId).Handle(command, CancellationToken.None);
+        var result = await CreatePersonHandler(context, tenantId)
+            .Handle(command, CancellationToken.None);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         return result.Value;
     }
@@ -116,17 +179,20 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
     private static async Task<Guid> CreateOrganizationAsync(
         string connectionString,
         Guid tenantId,
-        CreateOrganizationCommand command)
+        CreateOrganizationCommand command
+    )
     {
         await using var context = CreateContext(connectionString, tenantId);
-        var result = await CreateOrganizationHandler(context, tenantId).Handle(command, CancellationToken.None);
+        var result = await CreateOrganizationHandler(context, tenantId)
+            .Handle(command, CancellationToken.None);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         return result.Value;
     }
 
     private static CreatePersonCommandHandler CreatePersonHandler(
         PostgreSqlPartyKernelDbContext context,
-        Guid tenantId)
+        Guid tenantId
+    )
     {
         var currentUser = CreateCurrentUser(tenantId);
         var unitOfWork = new PartyKernelUnitOfWork(context);
@@ -138,12 +204,14 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
             unitOfWork,
             currentUser,
             UnlimitedPartyFeature(tenantId),
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
     }
 
     private static CreateOrganizationCommandHandler CreateOrganizationHandler(
         PostgreSqlPartyKernelDbContext context,
-        Guid tenantId)
+        Guid tenantId
+    )
     {
         var currentUser = CreateCurrentUser(tenantId);
         var unitOfWork = new PartyKernelUnitOfWork(context);
@@ -154,13 +222,19 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
             new PartyTenantUsageStore(context, currentUser, unitOfWork),
             unitOfWork,
             currentUser,
-            UnlimitedPartyFeature(tenantId));
+            UnlimitedPartyFeature(tenantId)
+        );
     }
 
     private static IFeatureChecker UnlimitedPartyFeature(Guid tenantId)
     {
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>())
+        featureChecker
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(-1);
         return featureChecker;
     }
@@ -168,10 +242,12 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
     private static PostgreSqlPartyKernelDbContext CreateContext(
         string connectionString,
         Guid tenantId,
-        IInterceptor? interceptor = null)
+        IInterceptor? interceptor = null
+    )
     {
-        var builder = new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>()
-            .UseNpgsql(connectionString);
+        var builder = new DbContextOptionsBuilder<PostgreSqlPartyKernelDbContext>().UseNpgsql(
+            connectionString
+        );
         if (interceptor is not null)
         {
             builder.AddInterceptors(interceptor);
@@ -180,7 +256,8 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
         return new PostgreSqlPartyKernelDbContext(
             builder.Options,
             new DatabaseOptions { Provider = "PostgreSql", ConnectionString = connectionString },
-            CreateCurrentUser(tenantId));
+            CreateCurrentUser(tenantId)
+        );
     }
 
     private static ICurrentUser CreateCurrentUser(Guid tenantId)
@@ -195,18 +272,30 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
     {
         await using var context = CreateContext(connectionString, tenantId);
         await using var transaction = await context.Database.BeginTransactionAsync();
-        await context.PartyPersonCreateReceipts.IgnoreQueryFilters()
-            .Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
-        await context.PartyOrganizationCreateReceipts.IgnoreQueryFilters()
-            .Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
-        await context.PartyPeople.IgnoreQueryFilters()
-            .Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
-        await context.PartyOrganizations.IgnoreQueryFilters()
-            .Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
-        await context.Parties.IgnoreQueryFilters()
-            .Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
-        await context.PartyTenantUsages.IgnoreQueryFilters()
-            .Where(x => x.TenantId == tenantId).ExecuteDeleteAsync();
+        await context
+            .PartyPersonCreateReceipts.IgnoreQueryFilters()
+            .Where(x => x.TenantId == tenantId)
+            .ExecuteDeleteAsync();
+        await context
+            .PartyOrganizationCreateReceipts.IgnoreQueryFilters()
+            .Where(x => x.TenantId == tenantId)
+            .ExecuteDeleteAsync();
+        await context
+            .PartyPeople.IgnoreQueryFilters()
+            .Where(x => x.TenantId == tenantId)
+            .ExecuteDeleteAsync();
+        await context
+            .PartyOrganizations.IgnoreQueryFilters()
+            .Where(x => x.TenantId == tenantId)
+            .ExecuteDeleteAsync();
+        await context
+            .Parties.IgnoreQueryFilters()
+            .Where(x => x.TenantId == tenantId)
+            .ExecuteDeleteAsync();
+        await context
+            .PartyTenantUsages.IgnoreQueryFilters()
+            .Where(x => x.TenantId == tenantId)
+            .ExecuteDeleteAsync();
         await transaction.CommitAsync();
     }
 
@@ -215,7 +304,8 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
         public override InterceptionResult<DbDataReader> ReaderExecuting(
             DbCommand command,
             CommandEventData eventData,
-            InterceptionResult<DbDataReader> result)
+            InterceptionResult<DbDataReader> result
+        )
         {
             ThrowForPersonInsert(command);
             return result;
@@ -225,7 +315,8 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             ThrowForPersonInsert(command);
             return ValueTask.FromResult(result);
@@ -234,7 +325,8 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
         public override InterceptionResult<int> NonQueryExecuting(
             DbCommand command,
             CommandEventData eventData,
-            InterceptionResult<int> result)
+            InterceptionResult<int> result
+        )
         {
             ThrowForPersonInsert(command);
             return result;
@@ -244,7 +336,8 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             ThrowForPersonInsert(command);
             return ValueTask.FromResult(result);
@@ -252,10 +345,14 @@ public sealed class CreatePartyIdentityPostgreSqlAcceptanceTests
 
         private static void ThrowForPersonInsert(DbCommand command)
         {
-            if (command.CommandText.Contains("party_people", StringComparison.OrdinalIgnoreCase)
-                || command.CommandText.Contains("PartyPeople", StringComparison.OrdinalIgnoreCase))
+            if (
+                command.CommandText.Contains("party_people", StringComparison.OrdinalIgnoreCase)
+                || command.CommandText.Contains("PartyPeople", StringComparison.OrdinalIgnoreCase)
+            )
             {
-                throw new InvalidOperationException("Injected Person insert failure for transaction acceptance test.");
+                throw new InvalidOperationException(
+                    "Injected Person insert failure for transaction acceptance test."
+                );
             }
         }
     }

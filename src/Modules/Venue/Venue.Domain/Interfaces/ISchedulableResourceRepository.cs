@@ -1,4 +1,4 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
@@ -6,19 +6,19 @@ namespace Venue.Domain.Interfaces;
 using Entity = Entities.SchedulableResource;
 
 /// <summary>SchedulableResource repository interface.</summary>
-/// <summary>
-/// Represents the ISchedulableResourceRepository type.
-/// </summary>
 public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
 {
+    /// <summary>Returns a paged list of non-deleted schedulable resources matching optional search and profile filters.</summary>
     Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         IReadOnlyCollection<Guid>? facilityResourceProfileIds = null,
         IReadOnlyCollection<Guid>? allowedIds = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
+    /// <summary>Checks whether another non-deleted schedulable resource already uses the given name.</summary>
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
 
     /// <summary>Total non-deleted schedulable resources for the tenant — the Venue.MaxBookableResources quota boundary.</summary>
@@ -38,6 +38,7 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
     /// </summary>
     Task<IReadOnlyList<Guid>> GetAncestorIdsAsync(Guid startId, CancellationToken ct = default);
 
+    /// <summary>Checks whether any active child schedulable resources reference <paramref name="schedulableResourceId"/>.</summary>
     Task<bool> HasChildrenAsync(Guid schedulableResourceId, CancellationToken ct = default);
 
     /// <summary>
@@ -45,10 +46,17 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
     /// The physical restrictive foreign key remains until the reservation is purged, so allowing
     /// the resource to be soft-deleted first would leave a row the purge job can never remove.
     /// </summary>
-    Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default);
+    Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 
+    /// <summary>Checks whether any reservations reference <paramref name="schedulableResourceId"/>.</summary>
     Task<bool> HasReservationsAsync(Guid schedulableResourceId, CancellationToken ct = default);
 
-    Task<IReadOnlyList<Entity>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
+    /// <summary>Batch-loads non-deleted schedulable resources matching the supplied identifiers.</summary>
+    Task<IReadOnlyList<Entity>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    );
 }
-

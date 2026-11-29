@@ -28,7 +28,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             IEntityFieldValueRepository entityFieldValues,
             IEntityFieldValueOptionRepository entityFieldValueOptions,
             IValueTypeHandlerRegistry registry,
-            IFieldEncryptionService? fieldEncryption = null)
+            IFieldEncryptionService? fieldEncryption = null
+        )
         {
             _entityFieldValues = entityFieldValues;
             _entityFieldValueOptions = entityFieldValueOptions;
@@ -57,7 +58,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             IReadOnlyDictionary<Guid, EntityFieldValue> existingEntityFieldValueIds,
             IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> existingChildOptionsByEfvId,
             IValueTypeHandler handler,
-            CancellationToken ct)
+            CancellationToken ct
+        )
         {
             var efvIsNew = !existingEntityFieldValueIds.TryGetValue(row.Id, out var efv);
             efv ??= new EntityFieldValue
@@ -73,7 +75,10 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 
             handler.Write(validatedScalar, efv.ToWriter());
 
-            if (_fieldEncryption != null && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential)
+            if (
+                _fieldEncryption != null
+                && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
+            )
             {
                 efv.ValueText = row.ValueText;
                 efv.ValueLongText = row.ValueLongText;
@@ -81,25 +86,40 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
 
             efv.ValueOptionId = null;
 
-            IReadOnlyList<(Guid FieldOptionId, string Label)> desiredChildRows =
-                Array.Empty<(Guid, string)>();
+            IReadOnlyList<(Guid FieldOptionId, string Label)> desiredChildRows = Array.Empty<(
+                Guid,
+                string
+            )>();
 
-            if (_registry.OwnsOptions(definition.ValueType)
-                && optionsByVersionId.TryGetValue(version.Id, out var candidateOptions))
+            if (
+                _registry.OwnsOptions(definition.ValueType)
+                && optionsByVersionId.TryGetValue(version.Id, out var candidateOptions)
+            )
             {
                 switch (validatedScalar)
                 {
                     case string singleLabel:
-                        efv.ValueOptionId = OptionResolution.ResolveSingle(candidateOptions, singleLabel);
+                        efv.ValueOptionId = OptionResolution.ResolveSingle(
+                            candidateOptions,
+                            singleLabel
+                        );
                         break;
 
                     case IReadOnlyList<string> multiLabels:
-                        desiredChildRows = OptionResolution.ResolveMany(candidateOptions, multiLabels);
+                        desiredChildRows = OptionResolution.ResolveMany(
+                            candidateOptions,
+                            multiLabels
+                        );
                         break;
                 }
             }
 
-            await ReplaceChildOptionRowsAsync(efv, desiredChildRows, existingChildOptionsByEfvId, ct);
+            await ReplaceChildOptionRowsAsync(
+                efv,
+                desiredChildRows,
+                existingChildOptionsByEfvId,
+                ct
+            );
 
             if (efvIsNew)
             {
@@ -114,7 +134,8 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
             EntityFieldValue efv,
             IReadOnlyList<(Guid FieldOptionId, string Label)> desired,
             IReadOnlyDictionary<Guid, List<EntityFieldValueOption>> existingByEfvId,
-            CancellationToken ct)
+            CancellationToken ct
+        )
         {
             var existing = existingByEfvId.TryGetValue(efv.Id, out var rows)
                 ? rows
@@ -143,18 +164,20 @@ public sealed partial class SaveEntityCustomFieldValuesCommandHandler
                 }
                 else
                 {
-                    await _entityFieldValueOptions.AddAsync(new EntityFieldValueOption
-                    {
-                        Id = Guid.NewGuid(),
-                        TenantId = efv.TenantId,
-                        EntityFieldValueId = efv.Id,
-                        FieldOptionId = fieldOptionId,
-                        SortOrder = i,
-                        OptionLabelSnapshot = label,
-                    }, ct);
+                    await _entityFieldValueOptions.AddAsync(
+                        new EntityFieldValueOption
+                        {
+                            Id = Guid.NewGuid(),
+                            TenantId = efv.TenantId,
+                            EntityFieldValueId = efv.Id,
+                            FieldOptionId = fieldOptionId,
+                            SortOrder = i,
+                            OptionLabelSnapshot = label,
+                        },
+                        ct
+                    );
                 }
             }
         }
     }
 }
-

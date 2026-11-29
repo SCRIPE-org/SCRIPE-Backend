@@ -5,7 +5,8 @@ namespace Core.Application.Features.Notification.Commands;
 /// <summary>
 /// Validator for DeleteNotificationCommand.
 /// </summary>
-public sealed class DeleteNotificationCommandValidator : AbstractValidator<DeleteNotificationCommand>
+public sealed class DeleteNotificationCommandValidator
+    : AbstractValidator<DeleteNotificationCommand>
 {
     public DeleteNotificationCommandValidator()
     {

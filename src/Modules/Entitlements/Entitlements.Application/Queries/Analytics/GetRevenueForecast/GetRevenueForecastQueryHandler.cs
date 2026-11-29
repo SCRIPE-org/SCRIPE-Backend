@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.Analytics.GetRevenueForecast;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Analytics.GetRevenueForecast;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Analytics.GetRevenueForecast;
@@ -23,7 +23,8 @@ public sealed class GetRevenueForecastQueryHandler
     public GetRevenueForecastQueryHandler(
         IAnalyticsSnapshotRepository snapshotRepo,
         ISubscriptionRepository subscriptionRepo,
-        IPermissionChecker permissionChecker)
+        IPermissionChecker permissionChecker
+    )
     {
         _snapshotRepo = snapshotRepo;
         _subscriptionRepo = subscriptionRepo;
@@ -31,7 +32,9 @@ public sealed class GetRevenueForecastQueryHandler
     }
 
     public async Task<Result<RevenueForecastResponse>> Handle(
-        GetRevenueForecastQuery request, CancellationToken ct)
+        GetRevenueForecastQuery request,
+        CancellationToken ct
+    )
     {
         // Ownership gate — see SCRIPE_System_Recovery_Master_Ledger.md NEW-P0-2.
         if (request.TenantId.HasValue)
@@ -42,7 +45,11 @@ public sealed class GetRevenueForecastQueryHandler
         else if (_permissionChecker.GetCurrentTenantId().HasValue)
         {
             return Result.Failure<RevenueForecastResponse>(
-                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+                Error.Forbidden(
+                    "Analytics.PlatformWideForbidden",
+                    "Platform-wide analytics require platform admin access."
+                )
+            );
         }
 
         var now = DateTime.UtcNow;
@@ -55,19 +62,21 @@ public sealed class GetRevenueForecastQueryHandler
 
         if (snapshots.Count < 3)
         {
-            return Result.Success<RevenueForecastResponse>(new RevenueForecastResponse
-            {
-                Historical = Array.Empty<ForecastPoint>(),
-                Projected = Array.Empty<ForecastPoint>(),
-                ConfidenceLevel = 0m,
-                Currency = "USD",
-            });
+            return Result.Success<RevenueForecastResponse>(
+                new RevenueForecastResponse
+                {
+                    Historical = Array.Empty<ForecastPoint>(),
+                    Projected = Array.Empty<ForecastPoint>(),
+                    ConfidenceLevel = 0m,
+                    Currency = "USD",
+                }
+            );
         }
 
         // Build historical points
-        var historical = snapshots.Select(s => new ForecastPoint(
-            s.Month, s.MrrEnd, null, null
-        )).ToList();
+        var historical = snapshots
+            .Select(s => new ForecastPoint(s.Month, s.MrrEnd, null, null))
+            .ToList();
 
         // ── Linear Regression (C# — provider-agnostic) ──
         var n = snapshots.Count;
@@ -96,12 +105,23 @@ public sealed class GetRevenueForecastQueryHandler
             var predictedMrr = (decimal)(slope * x + intercept);
             predictedMrr = Math.Max(0, predictedMrr); // MRR cannot be negative
 
-            var band = (decimal)(confidenceMultiplier * standardError * Math.Sqrt(1.0 + 1.0 / n + Math.Pow(x - sumX / n, 2) / (sumX2 - sumX * sumX / n)));
+            var band = (decimal)(
+                confidenceMultiplier
+                * standardError
+                * Math.Sqrt(1.0 + 1.0 / n + Math.Pow(x - sumX / n, 2) / (sumX2 - sumX * sumX / n))
+            );
             var upper = predictedMrr + band;
             var lower = Math.Max(0, predictedMrr - band);
 
             var month = snapshots[^1].Month.AddMonths(i);
-            projected.Add(new ForecastPoint(month, Math.Round(predictedMrr, 2), Math.Round(upper, 2), Math.Round(lower, 2)));
+            projected.Add(
+                new ForecastPoint(
+                    month,
+                    Math.Round(predictedMrr, 2),
+                    Math.Round(upper, 2),
+                    Math.Round(lower, 2)
+                )
+            );
         }
 
         // R² confidence level
@@ -109,15 +129,20 @@ public sealed class GetRevenueForecastQueryHandler
         var sst = yValues.Sum(y => Math.Pow(y - meanY, 2));
         var rSquared = sst > 0 ? Math.Round((decimal)(1 - sse / sst) * 100, 1) : 0m;
 
-        return Result.Success<RevenueForecastResponse>(new RevenueForecastResponse
-        {
-            Historical = historical,
-            Projected = projected,
-            ProjectedMrr3Months = forecastMonths >= 3 ? projected[Math.Min(2, projected.Count - 1)].Mrr : 0m,
-            ProjectedMrr6Months = forecastMonths >= 6 ? projected[Math.Min(5, projected.Count - 1)].Mrr : 0m,
-            ProjectedMrr12Months = forecastMonths >= 12 ? projected[Math.Min(11, projected.Count - 1)].Mrr : 0m,
-            ConfidenceLevel = rSquared,
-            Currency = "USD",
-        });
+        return Result.Success<RevenueForecastResponse>(
+            new RevenueForecastResponse
+            {
+                Historical = historical,
+                Projected = projected,
+                ProjectedMrr3Months =
+                    forecastMonths >= 3 ? projected[Math.Min(2, projected.Count - 1)].Mrr : 0m,
+                ProjectedMrr6Months =
+                    forecastMonths >= 6 ? projected[Math.Min(5, projected.Count - 1)].Mrr : 0m,
+                ProjectedMrr12Months =
+                    forecastMonths >= 12 ? projected[Math.Min(11, projected.Count - 1)].Mrr : 0m,
+                ConfidenceLevel = rSquared,
+                Currency = "USD",
+            }
+        );
     }
 }

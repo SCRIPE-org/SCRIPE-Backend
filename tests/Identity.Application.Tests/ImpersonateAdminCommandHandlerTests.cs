@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AwesomeAssertions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.Admin;
 using Identity.Application.DTOs.Auth;
@@ -36,13 +36,16 @@ namespace Identity.Application.Tests;
 public sealed class ImpersonateAdminCommandHandlerTests
 {
     private readonly IAdminRepository _adminRepository = Substitute.For<IAdminRepository>();
-    private readonly IRefreshTokenRepository _refreshTokens = Substitute.For<IRefreshTokenRepository>();
+    private readonly IRefreshTokenRepository _refreshTokens =
+        Substitute.For<IRefreshTokenRepository>();
     private readonly IJwtService _jwtService = Substitute.For<IJwtService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IAdminSecurityService _securityService = Substitute.For<IAdminSecurityService>();
-    private readonly IAdminPermissionCache _permissionCache = Substitute.For<IAdminPermissionCache>();
+    private readonly IAdminSecurityService _securityService =
+        Substitute.For<IAdminSecurityService>();
+    private readonly IAdminPermissionCache _permissionCache =
+        Substitute.For<IAdminPermissionCache>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly ISubscriptionStatusProvider _subscriptions =
         Substitute.For<ISubscriptionStatusProvider>();
@@ -98,6 +101,7 @@ public sealed class ImpersonateAdminCommandHandlerTests
             Username = "target",
             Email = "target@example.com",
             IsActive = true,
+            IsAccountActivated = true,
             IsSuperAdmin = targetIsSuperAdmin,
             TenantId = TenantA,
         };
@@ -113,8 +117,9 @@ public sealed class ImpersonateAdminCommandHandlerTests
         _currentUser.Permissions.Returns(callerPermissions);
         _currentUser.IsSuperAdmin.Returns(callerIsSuperAdmin);
         _currentUser.IsSystemProtectedAdmin.Returns(callerIsSystemProtected);
-        _currentUser
-            .RestrictedFields.Returns(callerRestrictions ?? new Dictionary<string, List<string>>());
+        _currentUser.RestrictedFields.Returns(
+            callerRestrictions ?? new Dictionary<string, List<string>>()
+        );
 
         _securityService
             .ExtractTokenData(target)
@@ -131,13 +136,21 @@ public sealed class ImpersonateAdminCommandHandlerTests
             );
 
         _jwtService
-            .GenerateAdminToken(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>())
+            .GenerateAdminToken(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool>(),
+                Arg.Any<Guid?>()
+            )
             .Returns("access-token");
         _jwtService.GenerateRefreshToken().Returns("refresh-token");
     }
 
     private Task<Result<TokenResponse>> Act() =>
-        CreateHandler().Handle(new ImpersonateAdminCommand(EncryptedTargetId), CancellationToken.None);
+        CreateHandler()
+            .Handle(new ImpersonateAdminCommand(EncryptedTargetId), CancellationToken.None);
 
     // ── The bypass itself ────────────────────────────────────────────────────
 
@@ -313,11 +326,33 @@ public sealed class ImpersonateAdminCommandHandlerTests
             IsActive = false,
             TenantId = TenantA,
         };
-        _adminRepository.GetWithRolesAsync(TargetId, Arg.Any<CancellationToken>()).Returns(inactive);
+        _adminRepository
+            .GetWithRolesAsync(TargetId, Arg.Any<CancellationToken>())
+            .Returns(inactive);
 
         var result = await Act();
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.AdminCannotImpersonate);
+    }
+
+    [Fact]
+    public async Task Handle_PersonalAccessTokenCaller_RefusesBeforeResolvingTargetOrMintingTokens()
+    {
+        Arrange(
+            callerPermissions: ["admins.impersonate"],
+            targetPermissions: [],
+            callerIsSuperAdmin: true,
+            callerIsSystemProtected: true
+        );
+        _currentUser.IsPersonalAccessToken.Returns(true);
+
+        var result = await Act();
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
+        _jwtService.DidNotReceiveWithAnyArgs().GenerateAdminToken(default, default!, default, default, default, default);
+        await _refreshTokens.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 }

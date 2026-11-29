@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
@@ -34,7 +34,8 @@ namespace CustomFields.Application.Commands;
 /// private group is excluded from the result exactly as a per-item GetByIdAsync would have
 /// excluded it.
 /// </summary>
-public sealed class ReorderFieldGroupsCommandHandler : IRequestHandler<ReorderFieldGroupsCommand, Result>
+public sealed class ReorderFieldGroupsCommandHandler
+    : IRequestHandler<ReorderFieldGroupsCommand, Result>
 {
     // Fix round 1 (M-1): same batch-cap idiom as
     // GetBulkEntityCustomFieldValuesQueryHandler.MaxOwnerIds.
@@ -51,7 +52,8 @@ public sealed class ReorderFieldGroupsCommandHandler : IRequestHandler<ReorderFi
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -66,7 +68,8 @@ public sealed class ReorderFieldGroupsCommandHandler : IRequestHandler<ReorderFi
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                _l["customFields.groups.tooManyReorderItems", new { max = MaxReorderItems }]);
+                _l["customFields.groups.tooManyReorderItems", new { max = MaxReorderItems }]
+            );
         }
 
         // Decrypt every id up front (cheap, no DB round trip) before any existence check.
@@ -78,7 +81,8 @@ public sealed class ReorderFieldGroupsCommandHandler : IRequestHandler<ReorderFi
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]
+                );
             }
 
             decryptedIds.Add(decrypted.Value);
@@ -89,11 +93,15 @@ public sealed class ReorderFieldGroupsCommandHandler : IRequestHandler<ReorderFi
         // earlier SortOrder in their own payload was discarded.
         if (decryptedIds.Distinct().Count() != decryptedIds.Count)
         {
-            return Error.Validation(ErrorCodes.ValidationFailed, _l["customFields.groups.duplicateIdInReorder"]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["customFields.groups.duplicateIdInReorder"]
+            );
         }
 
-        var entitiesById = (await _repository.FindAsync(g => decryptedIds.Contains(g.Id), ct))
-            .ToDictionary(g => g.Id);
+        var entitiesById = (
+            await _repository.FindAsync(g => decryptedIds.Contains(g.Id), ct)
+        ).ToDictionary(g => g.Id);
 
         var resolved = new List<(FieldGroup Entity, int SortOrder)>(request.Items.Count);
         for (var i = 0; i < request.Items.Count; i++)
@@ -131,7 +139,9 @@ public sealed class ReorderFieldGroupsCommandHandler : IRequestHandler<ReorderFi
         if (resolved.Select(r => r.Entity.EntityTypeKey).Distinct().Count() > 1)
         {
             return Error.Validation(
-                ErrorCodes.ValidationFailed, _l["customFields.groups.entityTypeMismatchInReorder"]);
+                ErrorCodes.ValidationFailed,
+                _l["customFields.groups.entityTypeMismatchInReorder"]
+            );
         }
 
         foreach (var (entity, sortOrder) in resolved)

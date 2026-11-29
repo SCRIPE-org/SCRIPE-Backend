@@ -19,7 +19,8 @@ public interface IBookingSlotPolicyValidator
         SchedulableResource resource,
         DateTime startUtc,
         DateTime endUtc,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Pure synchronous validation of a UTC interval against a known <see cref="BookingSlotPolicy"/>
@@ -29,5 +30,6 @@ public interface IBookingSlotPolicyValidator
         BookingSlotPolicy? policy,
         string? effectiveTimeZoneId,
         DateTime startUtc,
-        DateTime endUtc);
+        DateTime endUtc
+    );
 }

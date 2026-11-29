@@ -1,17 +1,17 @@
 // FILE-EXCEPTION: file length
-using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
+using System.Security.Cryptography;
+using System.Text;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Helpers;
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 using Entitlements.Application.Constants;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -39,7 +39,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessPaymobWebhook;
 ///   paymob.transaction.refunded → Record refund
 ///   paymob.transaction.voided   → Record void as failed
 /// </summary>
-public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<ProcessPaymobWebhookCommand, Result>
+public sealed class ProcessPaymobWebhookCommandHandler
+    : IRequestHandler<ProcessPaymobWebhookCommand, Result>
 {
     private readonly IServiceProvider _services;
     private readonly IWebhookOrchestrator _orchestrator;
@@ -50,7 +51,6 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
     private readonly IDirectSignupCheckoutRecoveryService _directSignupRecovery;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ITenantPaymentGatewayContext _tenantGatewayContext;
-    private readonly IIdEncryptionService _encryptionService;
     private readonly ILogger<ProcessPaymobWebhookCommandHandler> _logger;
 
     public ProcessPaymobWebhookCommandHandler(
@@ -64,7 +64,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         IEntitlementsUnitOfWork unitOfWork,
         ITenantPaymentGatewayContext tenantGatewayContext,
         IIdEncryptionService encryptionService,
-        ILogger<ProcessPaymobWebhookCommandHandler> logger)
+        ILogger<ProcessPaymobWebhookCommandHandler> logger
+    )
     {
         _services = services;
         _orchestrator = orchestrator;
@@ -75,59 +76,25 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         _directSignupRecovery = directSignupRecovery;
         _unitOfWork = unitOfWork;
         _tenantGatewayContext = tenantGatewayContext;
-        _encryptionService = encryptionService;
+        _ = encryptionService;
         _logger = logger;
     }
 
     public async Task<Result> Handle(ProcessPaymobWebhookCommand request, CancellationToken ct)
     {
-        var tenantId = ExtractTenantIdFromPayload(request.Payload);
-        if (tenantId.HasValue)
-        {
-            var tenantGatewayRepo = _services.GetService<ITenantPaymentGatewayRepository>();
-            if (tenantGatewayRepo is not null)
-            {
-                var tenantGateways = await tenantGatewayRepo.GetByTenantAsync(tenantId.Value, ct);
-                var paymobGateway = tenantGateways.FirstOrDefault(g =>
-                    g.Gateway == PaymentGatewayType.Paymob && g.IsEnabled);
-                if (paymobGateway is not null)
-                {
-                    try
-                    {
-                        var apiKey = !string.IsNullOrEmpty(paymobGateway.EncryptedApiKey)
-                            ? _encryptionService.DecryptString(paymobGateway.EncryptedApiKey) : "";
-                        var secretKey = !string.IsNullOrEmpty(paymobGateway.EncryptedSecretKey)
-                            ? _encryptionService.DecryptString(paymobGateway.EncryptedSecretKey) : "";
-                        var webhookSecret = !string.IsNullOrEmpty(paymobGateway.EncryptedWebhookSecret)
-                            ? _encryptionService.DecryptString(paymobGateway.EncryptedWebhookSecret) : "";
-
-                        _tenantGatewayContext.SetOverride(
-                            paymobGateway.Gateway,
-                            apiKey,
-                            secretKey,
-                            webhookSecret);
-                    }
-                    catch (Exception ex) when (ex is CryptographicException or FormatException)
-                    {
-                        // A stale key rotation or corrupted row must not crash webhook processing —
-                        // fall back to platform defaults; HMAC verification below will then fail
-                        // cleanly (controlled Result.Failure) instead of throwing here.
-                        _logger.LogWarning(ex,
-                            "Paymob webhook: failed to decrypt tenant-scoped gateway credentials for Tenant {TenantId}; falling back to platform defaults",
-                            tenantId.Value);
-                    }
-                }
-            }
-        }
-
+        // Flow A (direct signup + tenant platform subscriptions) must always verify against
+        // platform gateway HMAC secrets. Never let payload-supplied tenant IDs swap in a
+        // tenant-configured webhook secret.
         WebhookVerificationResult verification;
         try
         {
+            _tenantGatewayContext.Clear();
             var gateway = _services.GetRequiredKeyedService<IPaymentGateway>("Paymob");
             verification = await gateway.VerifyWebhookAsync(
                 request.Payload,
                 request.HmacSignature,
-                ct);
+                ct
+            );
         }
         finally
         {
@@ -137,23 +104,19 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         if (!verification.IsValid)
         {
             _logger.LogWarning("Paymob webhook HMAC verification failed");
-            return Result.Failure(Error.Validation(
-                "Webhook.InvalidSignature",
-                "Invalid Paymob webhook signature"));
-        }
-
-        if (tenantId.HasValue)
-        {
-            _logger.LogInformation(
-                "Paymob webhook verified with tenant-scoped HMAC. TenantId={TenantId}",
-                tenantId.Value);
+            return Result.Failure(
+                Error.Validation("Webhook.InvalidSignature", "Invalid Paymob webhook signature")
+            );
         }
 
         if (string.IsNullOrWhiteSpace(verification.EventId))
         {
-            return Result.Failure(Error.Validation(
-                "Webhook.InvalidEvent",
-                "Verified Paymob callback did not contain a transaction ID."));
+            return Result.Failure(
+                Error.Validation(
+                    "Webhook.InvalidEvent",
+                    "Verified Paymob callback did not contain a transaction ID."
+                )
+            );
         }
 
         var registration = await TryRegisterPaymobEventAsync(verification, ct);
@@ -164,7 +127,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         {
             return Error.Problem(
                 "Webhook.EventAlreadyProcessing",
-                "Paymob event is already being processed; retry later.");
+                "Paymob event is already being processed; retry later."
+            );
         }
 
         var eventLog = registration.EventLog!;
@@ -172,23 +136,39 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         _logger.LogInformation(
             "Paymob webhook received. EventType={EventType}, TransactionId={TransactionId}",
             verification.EventType,
-            verification.EventId);
+            verification.EventId
+        );
 
         try
         {
+            var expectedTenantId = ExtractTenantMetadataId(request.Payload);
             var result = verification.EventType switch
             {
-                "paymob.transaction.success" => await HandleTransactionSuccess(verification, tenantId, ct),
-                "paymob.transaction.failed" => await HandleTransactionFailed(verification, tenantId, ct),
-                "paymob.transaction.refunded" => await HandleTransactionRefunded(verification, tenantId, ct),
-                "paymob.transaction.voided" => await HandleTransactionVoided(verification, tenantId, ct),
+                "paymob.transaction.success" => await HandleTransactionSuccess(
+                    verification,
+                    expectedTenantId,
+                    ct
+                ),
+                "paymob.transaction.failed" => await HandleTransactionFailed(
+                    verification,
+                    expectedTenantId,
+                    ct
+                ),
+                "paymob.transaction.refunded" => await HandleTransactionRefunded(
+                    verification,
+                    expectedTenantId,
+                    ct
+                ),
+                "paymob.transaction.voided" => await HandleTransactionVoided(
+                    verification,
+                    expectedTenantId,
+                    ct
+                ),
                 _ => HandleUnknownEvent(verification),
             };
 
             eventLog.Status = ResolveEventStatus(verification.EventType, result);
-            eventLog.ErrorMessage = result.IsFailure
-                ? SanitizeFailure(result.Error.Message)
-                : null;
+            eventLog.ErrorMessage = result.IsFailure ? SanitizeFailure(result.Error.Message) : null;
             eventLog.ProcessedAt = DateTime.UtcNow;
             _paymobEventLogRepo.Update(eventLog);
             await _unitOfWork.SaveChangesAsync(ct);
@@ -211,42 +191,68 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                 _logger.LogError(
                     saveEx,
                     "Failed to persist Paymob event failure state. EventKey={EventKey}",
-                    eventLog.PaymobEventId);
+                    eventLog.PaymobEventId
+                );
             }
 
             _logger.LogError(
                 ex,
                 "Paymob webhook processing failed. EventType={EventType}, TransactionId={TransactionId}",
                 verification.EventType,
-                verification.EventId);
-            return Result.Failure(Error.Problem(
-                "Webhook.ProcessingFailed",
-                "Paymob webhook processing failed; retry is required."));
+                verification.EventId
+            );
+            return Result.Failure(
+                Error.Problem(
+                    "Webhook.ProcessingFailed",
+                    "Paymob webhook processing failed; retry is required."
+                )
+            );
         }
     }
 
-    private async Task<Result> HandleTransactionSuccess(WebhookVerificationResult evt, Guid? expectedTenantId, CancellationToken ct)
+    private async Task<Result> HandleTransactionSuccess(
+        WebhookVerificationResult evt,
+        Guid? expectedTenantId,
+        CancellationToken ct
+    )
     {
         var merchantOrderId = evt.Metadata.GetValueOrDefault("merchant_order_id", "");
-        if (!TryParsePaymentDetails(evt, allowZero: false, out var amount, out var currencyEnum, out var currency))
+        if (
+            !TryParsePaymentDetails(
+                evt,
+                allowZero: false,
+                out var amount,
+                out var currencyEnum,
+                out var currency
+            )
+        )
         {
             return Error.Validation(
                 "Webhook.InvalidPaymentData",
-                "Verified Paymob callback contained invalid amount or currency.");
+                "Verified Paymob callback contained invalid amount or currency."
+            );
         }
 
         var paymobOrderId = evt.Metadata.GetValueOrDefault("paymob_order_id", "");
 
-        var directSignupSession = await FindDirectSignupSessionAsync(paymobOrderId, merchantOrderId, ct);
+        var directSignupSession = await FindDirectSignupSessionAsync(
+            paymobOrderId,
+            merchantOrderId,
+            ct
+        );
         if (directSignupSession is not null)
         {
+            if (expectedTenantId.HasValue)
+                return InvalidTenantContext(evt.EventId);
+
             return await HandleDirectSignupSuccessAsync(
                 directSignupSession,
                 evt,
                 paymobOrderId,
                 amount,
                 currency,
-                ct);
+                ct
+            );
         }
 
         // Find subscription by merchant_order_id (our Guid)
@@ -254,22 +260,32 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         if (Guid.TryParse(merchantOrderId, out var subId))
             subscription = await _subscriptionRepo.GetByIdAsync(subId, ct);
 
-        if (expectedTenantId.HasValue &&
-            (subscription is null || subscription.TenantId != expectedTenantId.Value))
+        if (
+            expectedTenantId.HasValue
+            && (subscription is null || subscription.TenantId != expectedTenantId.Value)
+        )
         {
             return InvalidTenantContext(evt.EventId);
         }
 
         // Save paymob_card_token for future recurring billing (Phase 4)
         var cardToken = evt.Metadata.GetValueOrDefault("paymob_card_token", "");
-        if (subscription is not null && !string.IsNullOrEmpty(cardToken) &&
-            subscription.GatewayCustomerId != cardToken)
+        if (
+            subscription is not null
+            && !string.IsNullOrEmpty(cardToken)
+            && subscription.GatewayCustomerId != cardToken
+        )
         {
             subscription.GatewayCustomerId = cardToken;
-            subscription.GatewaySubscriptionId = evt.Metadata.GetValueOrDefault("paymob_order_id", "");
+            subscription.GatewaySubscriptionId = evt.Metadata.GetValueOrDefault(
+                "paymob_order_id",
+                ""
+            );
             await _unitOfWork.SaveChangesAsync(ct);
             _logger.LogInformation(
-                "Saved Paymob card token for Tenant {TenantId}", subscription.TenantId);
+                "Saved Paymob card token for Tenant {TenantId}",
+                subscription.TenantId
+            );
         }
 
         // Determine context: PendingPayment → initial checkout activation; Active → recurring recorded by job
@@ -283,7 +299,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                 amount: amount,
                 currency: currencyEnum,
                 gatewayTransactionId: evt.EventId,
-                ct);
+                ct
+            );
         }
 
         // Recurring or standalone — just record the payment
@@ -293,30 +310,44 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
             gatewayTransactionId: evt.EventId,
             amount: amount,
             currency: currencyEnum,
-            ct);
+            ct
+        );
     }
 
-    private async Task<Result> HandleTransactionFailed(WebhookVerificationResult evt, Guid? expectedTenantId, CancellationToken ct)
+    private async Task<Result> HandleTransactionFailed(
+        WebhookVerificationResult evt,
+        Guid? expectedTenantId,
+        CancellationToken ct
+    )
     {
         if (!TryParsePaymentDetails(evt, allowZero: true, out var amount, out var currency, out _))
         {
             return Error.Validation(
                 "Webhook.InvalidPaymentData",
-                "Verified Paymob callback contained invalid amount or currency.");
+                "Verified Paymob callback contained invalid amount or currency."
+            );
         }
 
         var merchantOrderId = evt.Metadata.GetValueOrDefault("merchant_order_id", "");
         var paymobOrderId = evt.Metadata.GetValueOrDefault("paymob_order_id", "");
-        var directSignupSession = await FindDirectSignupSessionAsync(paymobOrderId, merchantOrderId, ct);
+        var directSignupSession = await FindDirectSignupSessionAsync(
+            paymobOrderId,
+            merchantOrderId,
+            ct
+        );
         if (directSignupSession is not null)
         {
+            if (expectedTenantId.HasValue)
+                return InvalidTenantContext(evt.EventId);
+
             if (IsProtectedPaidState(directSignupSession.Status))
             {
                 _logger.LogWarning(
                     "Ignoring out-of-order Paymob failure for protected direct signup state. PendingSessionId={PendingSessionId}, Status={Status}, TransactionId={TransactionId}",
                     directSignupSession.Id,
                     directSignupSession.Status,
-                    evt.EventId);
+                    evt.EventId
+                );
                 return Result.Success();
             }
 
@@ -345,24 +376,34 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
             amount,
             currency,
             "Paymob reported payment failure.",
-            ct);
+            ct
+        );
     }
 
-    private async Task<Result> HandleTransactionRefunded(WebhookVerificationResult evt, Guid? expectedTenantId, CancellationToken ct)
+    private async Task<Result> HandleTransactionRefunded(
+        WebhookVerificationResult evt,
+        Guid? expectedTenantId,
+        CancellationToken ct
+    )
     {
         if (!TryParsePaymentDetails(evt, allowZero: false, out var amount, out _, out _))
         {
             return Error.Validation(
                 "Webhook.InvalidPaymentData",
-                "Verified Paymob refund contained invalid amount or currency.");
+                "Verified Paymob refund contained invalid amount or currency."
+            );
         }
 
-        var originalPayment = await _transactionRepo.GetByGatewayTransactionIdAsync(evt.EventId, ct);
+        var originalPayment = await _transactionRepo.GetByGatewayTransactionIdAsync(
+            evt.EventId,
+            ct
+        );
         if (originalPayment is null)
         {
             return Error.Problem(
                 "Billing.OriginalPaymentNotFound",
-                "Paymob refund arrived before its original payment; retry is required.");
+                "Paymob refund arrived before its original payment; retry is required."
+            );
         }
 
         if (expectedTenantId.HasValue && originalPayment.TenantId != expectedTenantId.Value)
@@ -372,31 +413,51 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
             evt.EventId,
             amount,
             PaymentGatewayType.Paymob,
-            ct);
+            ct
+        );
     }
 
-    private async Task<Result> HandleTransactionVoided(WebhookVerificationResult evt, Guid? expectedTenantId, CancellationToken ct)
+    private async Task<Result> HandleTransactionVoided(
+        WebhookVerificationResult evt,
+        Guid? expectedTenantId,
+        CancellationToken ct
+    )
     {
         if (!TryParsePaymentDetails(evt, allowZero: true, out var amount, out var currency, out _))
         {
             return Error.Validation(
                 "Webhook.InvalidPaymentData",
-                "Verified Paymob void contained invalid amount or currency.");
+                "Verified Paymob void contained invalid amount or currency."
+            );
         }
 
         var merchantOrderId = evt.Metadata.GetValueOrDefault("merchant_order_id", "");
         var paymobOrderId = evt.Metadata.GetValueOrDefault("paymob_order_id", "");
-        var directSignupSession = await FindDirectSignupSessionAsync(paymobOrderId, merchantOrderId, ct);
-        if (directSignupSession is not null && !IsProtectedPaidState(directSignupSession.Status))
+        var directSignupSession = await FindDirectSignupSessionAsync(
+            paymobOrderId,
+            merchantOrderId,
+            ct
+        );
+        if (directSignupSession is not null)
         {
-            directSignupSession.Status = "Failed";
-            directSignupSession.Notes = "Paymob checkout authorization was voided before provisioning.";
-            _pendingSignupSessionRepo.Update(directSignupSession);
-            await _unitOfWork.SaveChangesAsync(ct);
-            return Result.Success();
+            if (expectedTenantId.HasValue)
+                return InvalidTenantContext(evt.EventId);
+
+            if (!IsProtectedPaidState(directSignupSession.Status))
+            {
+                directSignupSession.Status = "Failed";
+                directSignupSession.Notes =
+                    "Paymob checkout authorization was voided before provisioning.";
+                _pendingSignupSessionRepo.Update(directSignupSession);
+                await _unitOfWork.SaveChangesAsync(ct);
+                return Result.Success();
+            }
         }
 
-        var originalPayment = await _transactionRepo.GetByGatewayTransactionIdAsync(evt.EventId, ct);
+        var originalPayment = await _transactionRepo.GetByGatewayTransactionIdAsync(
+            evt.EventId,
+            ct
+        );
         if (originalPayment is not null)
         {
             if (expectedTenantId.HasValue && originalPayment.TenantId != expectedTenantId.Value)
@@ -406,7 +467,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                 evt.EventId,
                 amount,
                 PaymentGatewayType.Paymob,
-                ct);
+                ct
+            );
         }
 
         if (expectedTenantId.HasValue)
@@ -426,34 +488,40 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
             amount,
             currency,
             "Paymob reported payment authorization voided.",
-            ct);
+            ct
+        );
     }
 
     private static Result InvalidTenantContext(string transactionId) =>
         Error.Validation(
             "Webhook.InvalidTenantContext",
-            $"Verified Paymob callback tenant context did not match transaction {transactionId}.");
+            $"Verified Paymob callback tenant context did not match transaction {transactionId}."
+        );
 
     private static bool TryParsePaymentDetails(
         WebhookVerificationResult evt,
         bool allowZero,
         out decimal amount,
         out Currency currency,
-        out string currencyCode)
+        out string currencyCode
+    )
     {
         amount = 0m;
         currency = default;
         currencyCode = evt.Metadata.GetValueOrDefault("currency", "").Trim().ToUpperInvariant();
 
-        if (!long.TryParse(
+        if (
+            !long.TryParse(
                 evt.Metadata.GetValueOrDefault("amount_cents", ""),
                 System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture,
-                out var amountInSmallestUnit) ||
-            amountInSmallestUnit < 0 ||
-            (!allowZero && amountInSmallestUnit == 0) ||
-            !Enum.TryParse(currencyCode, ignoreCase: true, out currency) ||
-            !Enum.IsDefined(currency))
+                out var amountInSmallestUnit
+            )
+            || amountInSmallestUnit < 0
+            || (!allowZero && amountInSmallestUnit == 0)
+            || !Enum.TryParse(currencyCode, ignoreCase: true, out currency)
+            || !Enum.IsDefined(currency)
+        )
         {
             return false;
         }
@@ -463,10 +531,12 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
     }
 
     private static bool IsProtectedPaidState(string? status) =>
-        status is not null &&
-        (status.Equals("Processing", StringComparison.OrdinalIgnoreCase) ||
-         status.Equals("RecoveryPending", StringComparison.OrdinalIgnoreCase) ||
-         status.Equals("Completed", StringComparison.OrdinalIgnoreCase));
+        status is not null
+        && (
+            status.Equals("Processing", StringComparison.OrdinalIgnoreCase)
+            || status.Equals("RecoveryPending", StringComparison.OrdinalIgnoreCase)
+            || status.Equals("Completed", StringComparison.OrdinalIgnoreCase)
+        );
 
     private Result HandleUnknownEvent(WebhookVerificationResult evt)
     {
@@ -477,7 +547,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
     private async Task<PendingSignupSession?> FindDirectSignupSessionAsync(
         string paymobOrderId,
         string merchantOrderId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(paymobOrderId))
             return null;
@@ -486,15 +557,25 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         if (pendingSession is null)
             return null;
 
-        if (!string.Equals(pendingSession.PaymentGateway, PaymentGatewayType.Paymob.ToString(), StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.Equals(
+                pendingSession.PaymentGateway,
+                PaymentGatewayType.Paymob.ToString(),
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
             return null;
 
-        if (!Guid.TryParse(merchantOrderId, out var merchantPendingSessionId) ||
-            merchantPendingSessionId != pendingSession.Id)
+        if (
+            !Guid.TryParse(merchantOrderId, out var merchantPendingSessionId)
+            || merchantPendingSessionId != pendingSession.Id
+        )
         {
             _logger.LogWarning(
                 "Paymob direct signup webhook order mismatch. PendingSessionId={PendingSessionId}, PaymobOrderId={PaymobOrderId}",
-                pendingSession.Id, paymobOrderId);
+                pendingSession.Id,
+                paymobOrderId
+            );
             return null;
         }
 
@@ -507,7 +588,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         string paymobOrderId,
         decimal amount,
         string currency,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var metadata = new Dictionary<string, string>(evt.Metadata)
         {
@@ -522,8 +604,10 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
             ["gateway_subscription_id"] = paymobOrderId,
         };
 
-        if (evt.Metadata.TryGetValue("paymob_card_token", out var cardToken) &&
-            !string.IsNullOrWhiteSpace(cardToken))
+        if (
+            evt.Metadata.TryGetValue("paymob_card_token", out var cardToken)
+            && !string.IsNullOrWhiteSpace(cardToken)
+        )
         {
             metadata["gateway_customer_id"] = cardToken;
         }
@@ -546,20 +630,28 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
             pendingSession,
             gatewaySession,
             retryProcessingWithoutTenant: false,
-            ct);
+            ct
+        );
     }
 
     private async Task<PaymobEventRegistration> TryRegisterPaymobEventAsync(
         WebhookVerificationResult verification,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var eventKey = BuildPaymobEventKey(verification);
         var existing = await _paymobEventLogRepo.GetByEventIdAsync(eventKey, ct);
         if (existing is not null)
         {
-            if (string.Equals(existing.Status, "Failed", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(existing.Status, "RecoveryPending", StringComparison.OrdinalIgnoreCase) ||
-                IsStaleProcessingEvent(existing))
+            if (
+                string.Equals(existing.Status, "Failed", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    existing.Status,
+                    "RecoveryPending",
+                    StringComparison.OrdinalIgnoreCase
+                )
+                || IsStaleProcessingEvent(existing)
+            )
             {
                 var previousStatus = existing.Status;
                 var claimedAtUtc = DateTime.UtcNow;
@@ -569,12 +661,14 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                     claimedAtUtc.AddMinutes(-5),
                     safeMetadataJson,
                     claimedAtUtc,
-                    ct);
+                    ct
+                );
                 if (!claimed)
                 {
                     _logger.LogWarning(
                         "Concurrent Paymob retry claim was lost. EventKey={EventKey}",
-                        eventKey);
+                        eventKey
+                    );
                     return PaymobEventRegistration.AlreadyProcessing();
                 }
 
@@ -589,7 +683,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                 _logger.LogWarning(
                     "Retrying Paymob event. EventKey={EventKey}, PreviousStatus={Status}",
                     eventKey,
-                    previousStatus);
+                    previousStatus
+                );
                 return PaymobEventRegistration.Accepted(existing);
             }
 
@@ -597,14 +692,16 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
             {
                 _logger.LogWarning(
                     "Duplicate Paymob event is already processing. EventKey={EventKey}",
-                    eventKey);
+                    eventKey
+                );
                 return PaymobEventRegistration.AlreadyProcessing();
             }
 
             _logger.LogInformation(
                 "Duplicate Paymob event skipped. EventKey={EventKey}, Status={Status}",
                 eventKey,
-                existing.Status);
+                existing.Status
+            );
             return PaymobEventRegistration.DuplicateTerminal();
         }
 
@@ -633,18 +730,26 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                 existing = await _paymobEventLogRepo.GetByEventIdAsync(eventKey, ct);
                 if (existing is not null)
                 {
-                    if (string.Equals(existing.Status, "Processing", StringComparison.OrdinalIgnoreCase))
+                    if (
+                        string.Equals(
+                            existing.Status,
+                            "Processing",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                     {
                         _logger.LogWarning(
                             "Concurrent duplicate Paymob event is already processing. EventKey={EventKey}",
-                            eventKey);
+                            eventKey
+                        );
                         return PaymobEventRegistration.AlreadyProcessing();
                     }
 
                     _logger.LogInformation(
                         "Concurrent duplicate Paymob event skipped. EventKey={EventKey}, Status={Status}",
                         eventKey,
-                        existing.Status);
+                        existing.Status
+                    );
                     return PaymobEventRegistration.DuplicateTerminal();
                 }
             }
@@ -656,14 +761,16 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
             _logger.LogError(
                 ex,
                 "Failed to durably register Paymob event before side effects. EventKey={EventKey}",
-                eventKey);
+                eventKey
+            );
             throw;
         }
     }
 
     private static string BuildPaymobEventKey(WebhookVerificationResult verification)
     {
-        var rawKey = $"paymob:{verification.EventId.Trim()}:{verification.EventType.Trim().ToLowerInvariant()}";
+        var rawKey =
+            $"paymob:{verification.EventId.Trim()}:{verification.EventType.Trim().ToLowerInvariant()}";
         if (rawKey.Length <= 100)
             return rawKey;
 
@@ -672,8 +779,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
     }
 
     private static bool IsStaleProcessingEvent(PaymobEventLog eventLog) =>
-        string.Equals(eventLog.Status, "Processing", StringComparison.OrdinalIgnoreCase) &&
-        eventLog.ProcessedAt < DateTime.UtcNow.AddMinutes(-5);
+        string.Equals(eventLog.Status, "Processing", StringComparison.OrdinalIgnoreCase)
+        && eventLog.ProcessedAt < DateTime.UtcNow.AddMinutes(-5);
 
     private static string ResolveEventStatus(string eventType, Result result)
     {
@@ -691,11 +798,11 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
     }
 
     private static bool IsSupportedPaymobEvent(string eventType) =>
-        eventType is
-            "paymob.transaction.success" or
-            "paymob.transaction.failed" or
-            "paymob.transaction.refunded" or
-            "paymob.transaction.voided";
+        eventType
+            is "paymob.transaction.success"
+                or "paymob.transaction.failed"
+                or "paymob.transaction.refunded"
+                or "paymob.transaction.voided";
 
     private static string SanitizeFailure(string? message)
     {
@@ -715,7 +822,8 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
 
     private sealed record PaymobEventRegistration(
         PaymobEventRegistrationStatus Status,
-        PaymobEventLog? EventLog)
+        PaymobEventLog? EventLog
+    )
     {
         public static PaymobEventRegistration Accepted(PaymobEventLog eventLog) =>
             new(PaymobEventRegistrationStatus.Accepted, eventLog);
@@ -726,16 +834,19 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
         public static PaymobEventRegistration AlreadyProcessing() =>
             new(PaymobEventRegistrationStatus.AlreadyProcessing, null);
     }
-    private static Guid? ExtractTenantIdFromPayload(string payload)
+
+    private static Guid? ExtractTenantMetadataId(string payload)
     {
         try
         {
             using var doc = System.Text.Json.JsonDocument.Parse(payload);
             var root = doc.RootElement;
 
-            if (root.TryGetProperty("obj", out var obj) &&
-                obj.TryGetProperty("order", out var order) &&
-                order.TryGetProperty("merchant_order_id", out var moid))
+            if (
+                root.TryGetProperty("obj", out var obj)
+                && obj.TryGetProperty("order", out var order)
+                && order.TryGetProperty("merchant_order_id", out var moid)
+            )
             {
                 var moidStr = moid.GetString() ?? "";
                 var separatorIdx = moidStr.LastIndexOf(':');
@@ -746,20 +857,25 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                     var candidate = moidStr.Contains("_T_")
                         ? moidStr[(moidStr.LastIndexOf("_T_", StringComparison.Ordinal) + 3)..]
                         : moidStr[(separatorIdx + 1)..];
-                    if (Guid.TryParse(candidate, out var tid)) return tid;
+                    if (Guid.TryParse(candidate, out var tid))
+                        return tid;
                 }
             }
 
-            if (root.TryGetProperty("obj", out var obj2) &&
-                obj2.TryGetProperty("payment_key_claims", out var claims) &&
-                claims.TryGetProperty("extra", out var extra) &&
-                extra.ValueKind == System.Text.Json.JsonValueKind.Object)
+            if (
+                root.TryGetProperty("obj", out var obj2)
+                && obj2.TryGetProperty("payment_key_claims", out var claims)
+                && claims.TryGetProperty("extra", out var extra)
+                && extra.ValueKind == System.Text.Json.JsonValueKind.Object
+            )
             {
                 foreach (var property in extra.EnumerateObject())
                 {
-                    if (!property.Name.Equals("tenant_id", StringComparison.OrdinalIgnoreCase) &&
-                        !property.Name.Equals("tenantId", StringComparison.OrdinalIgnoreCase) &&
-                        !property.Name.EndsWith("_tenant_id", StringComparison.OrdinalIgnoreCase))
+                    if (
+                        !property.Name.Equals("tenant_id", StringComparison.OrdinalIgnoreCase)
+                        && !property.Name.Equals("tenantId", StringComparison.OrdinalIgnoreCase)
+                        && !property.Name.EndsWith("_tenant_id", StringComparison.OrdinalIgnoreCase)
+                    )
                     {
                         continue;
                     }
@@ -769,7 +885,10 @@ public sealed class ProcessPaymobWebhookCommandHandler : IRequestHandler<Process
                 }
             }
         }
-        catch { /* Fall back to platform-level verification */ }
+        catch
+        {
+            // Ignore malformed optional metadata during post-HMAC consistency check.
+        }
 
         return null;
     }

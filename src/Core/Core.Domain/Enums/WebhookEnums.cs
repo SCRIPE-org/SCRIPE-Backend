@@ -5,10 +5,10 @@ namespace Core.Domain.Enums;
 /// </summary>
 public enum WebhookScope
 {
-    PlatformOnly = 0,         // System-scoped: only events with no tenant context
-    AllTenants = 1,           // System-scoped: firehose — all events from all tenants + platform
-    TenantOnly = 2,           // Tenant-scoped: only this tenant's events
-    TenantWithChildren = 3,   // Tenant-scoped: this tenant + all descendant tenants
+    PlatformOnly = 0, // System-scoped: only events with no tenant context
+    AllTenants = 1, // System-scoped: firehose — all events from all tenants + platform
+    TenantOnly = 2, // Tenant-scoped: only this tenant's events
+    TenantWithChildren = 3, // Tenant-scoped: this tenant + all descendant tenants
 }
 
 /// <summary>

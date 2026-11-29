@@ -1,19 +1,19 @@
-﻿using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 using Entitlements.Application.Commands.Promotions.DeleteEditionPromotion;
 using Entitlements.Application.Commands.Promotions.UpdateEditionPromotion;
 using Entitlements.Application.Commands.Promotions.ValidatePromoCode;
 using Entitlements.Application.Queries.Promotions.GetEditionPromotions;
-using API.Extensions;
-using Core.Application.Authorization;
-using Core.Infrastructure.Architecture;
-
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -21,8 +21,10 @@ namespace API.Controllers;
 /// Endpoints nested under editions: /api/v1/editions/{editionId}/promotions
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [Route("api/v1/editions/{editionId}/promotions")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("editions")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -139,9 +141,7 @@ public class PromotionsController : ControllerBase
     {
         var command = new ValidatePromoCodeCommand(editionId, request.PromoCode);
         var result = await _mediator.Send(command, ct);
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
 
@@ -160,7 +160,7 @@ public sealed record CreatePromotionRequest(
     string? DurationType,
     // Required when DurationType="Months". Number of repeating months.
     int? DurationMonths,
-    int DurationDays,   // Legacy
+    int DurationDays, // Legacy
     string? ApplicableCycle,
     string? PromoCode,
     bool RequiresCode,

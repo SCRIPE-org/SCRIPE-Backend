@@ -87,9 +87,14 @@ public class EntityLookupController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<EntityLookupTypeResponse>), StatusCodes.Status200OK)]
     public IActionResult GetAvailableTypes()
     {
-        var types = _lookup.GetAvailableTypes()
+        var types = _lookup
+            .GetAvailableTypes()
             .Select(t => new EntityLookupTypeResponse(
-                t.Key, t.OwningModule, t.DisplayNameEn, t.DisplayNameAr))
+                t.Key,
+                t.OwningModule,
+                t.DisplayNameEn,
+                t.DisplayNameAr
+            ))
             .ToList();
 
         return Ok(types);
@@ -112,16 +117,17 @@ public class EntityLookupController : ControllerBase
         [FromQuery] string? search = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
 
         var result = await _lookup.SearchAsync(
-            new EntityLookupRequest(entityTypeKey, search, page, pageSize), ct);
+            new EntityLookupRequest(entityTypeKey, search, page, pageSize),
+            ct
+        );
 
-        return result.IsSuccess
-            ? Ok(result.Value.Map(ToResponse))
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value.Map(ToResponse)) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -155,21 +161,23 @@ public class EntityLookupController : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Resolve(
-        string entityTypeKey, string id, CancellationToken ct = default)
+        string entityTypeKey,
+        string id,
+        CancellationToken ct = default
+    )
     {
         // TryDecrypt, not Decrypt: a stale bookmark or a tampered id is a 400, never a 500.
         var entityId = _idEncryption.TryDecrypt(id);
         if (entityId is null || entityId == Guid.Empty)
         {
             return this.ErrorResult(
-                Error.Validation(ErrorCodes.InvalidId, "The record id is invalid."));
+                Error.Validation(ErrorCodes.InvalidId, "The record id is invalid.")
+            );
         }
 
         var result = await _lookup.ResolveAsync(entityTypeKey, entityId.Value, ct);
 
-        return result.IsSuccess
-            ? Ok(ToResponse(result.Value))
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(ToResponse(result.Value)) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -179,8 +187,8 @@ public class EntityLookupController : ControllerBase
     /// <see cref="EntityLookupItem"/> a plain domain-facing projection for in-process callers, and puts
     /// the wire concern at the wire.
     /// </summary>
-    private EntityLookupItemResponse ToResponse(EntityLookupItem item) => new(
-        _idEncryption.Encrypt(item.Id), item.DisplayName, item.Secondary, item.IsActive);
+    private EntityLookupItemResponse ToResponse(EntityLookupItem item) =>
+        new(_idEncryption.Encrypt(item.Id), item.DisplayName, item.Secondary, item.IsActive);
 }
 
 /// <summary>One entity type a caller may reference, for populating a "pick a record type" control.</summary>
@@ -192,7 +200,11 @@ public class EntityLookupController : ControllerBase
 /// Represents the EntityLookupTypeResponse type.
 /// </summary>
 public sealed record EntityLookupTypeResponse(
-    string Key, string OwningModule, string DisplayNameEn, string DisplayNameAr);
+    string Key,
+    string OwningModule,
+    string DisplayNameEn,
+    string DisplayNameAr
+);
 
 /// <summary>
 /// One selectable or resolved record. Mirrors <see cref="EntityLookupItem"/> exactly except that the id
@@ -207,4 +219,8 @@ public sealed record EntityLookupTypeResponse(
 /// Represents the EntityLookupItemResponse type.
 /// </summary>
 public sealed record EntityLookupItemResponse(
-    string Id, string DisplayName, string? Secondary, bool IsActive);
+    string Id,
+    string DisplayName,
+    string? Secondary,
+    bool IsActive
+);

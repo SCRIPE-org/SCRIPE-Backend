@@ -1,9 +1,12 @@
-using Entitlements.Application.Queries.Billing.GetBillingDashboard;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Billing.GetBillingDashboard;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Billing.GetBillingDashboard;
@@ -31,22 +34,41 @@ public sealed class GetBillingDashboardQueryHandler
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly IEditionRepository _editionRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ITenantInfoResolver _tenantInfoResolver;
+    private readonly IPermissionChecker? _permissionChecker;
+    private readonly ICurrentUser? _currentUser;
 
     public GetBillingDashboardQueryHandler(
         ISubscriptionRepository subscriptionRepo,
         IInvoiceRepository invoiceRepo,
         IEditionRepository editionRepo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        ITenantInfoResolver tenantInfoResolver,
+        IPermissionChecker? permissionChecker = null,
+        ICurrentUser? currentUser = null
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _invoiceRepo = invoiceRepo;
         _editionRepo = editionRepo;
         _idEncryption = idEncryption;
+        _tenantInfoResolver = tenantInfoResolver;
+        _permissionChecker = permissionChecker;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<BillingDashboardResponse>> Handle(
-        GetBillingDashboardQuery request, CancellationToken ct)
+        GetBillingDashboardQuery request,
+        CancellationToken ct
+    )
     {
+        var platformError = EntitlementsTenantAccessGuard.EnsurePlatformScope(
+            _permissionChecker,
+            _currentUser
+        );
+        if (platformError is not null)
+            return platformError;
+
         var now = DateTime.UtcNow;
         var thirtyDaysAgo = now.AddDays(-30);
 
@@ -55,7 +77,10 @@ public sealed class GetBillingDashboardQueryHandler
         // explicitly via the ct: named arg below. ──
         var activeCount = await _subscriptionRepo.CountActiveAsync(ct: ct);
         var trialCount = await _subscriptionRepo.CountTrialingAsync(ct: ct);
-        var cancelledLast30Days = await _subscriptionRepo.CountCancelledSinceAsync(thirtyDaysAgo, ct: ct);
+        var cancelledLast30Days = await _subscriptionRepo.CountCancelledSinceAsync(
+            thirtyDaysAgo,
+            ct: ct
+        );
 
         // ── 2. SQL-level MRR computation ──
         var mrr = await _subscriptionRepo.ComputeMrrAsync(ct: ct);
@@ -63,35 +88,50 @@ public sealed class GetBillingDashboardQueryHandler
 
         // ── 3. Churn Rate ──
         var totalAtStartOfPeriod = activeCount + cancelledLast30Days;
-        var churnRate = totalAtStartOfPeriod > 0
-            ? Math.Round((decimal)cancelledLast30Days / totalAtStartOfPeriod * 100m, 2)
-            : 0m;
+        var churnRate =
+            totalAtStartOfPeriod > 0
+                ? Math.Round((decimal)cancelledLast30Days / totalAtStartOfPeriod * 100m, 2)
+                : 0m;
 
-        // ── 4. Total Revenue (from paid invoices) ──
+        // ── 4. Total Revenue (from commercial customer paid invoices only) ──
+        var internalTenantIds = await _tenantInfoResolver.GetInternalTenantIdsAsync(ct);
+
         var (invoices, _) = await _invoiceRepo.GetPagedByTenantAsync(
-            tenantId: null, status: "Paid", page: 1, pageSize: int.MaxValue, ct: ct);
+            tenantId: null,
+            status: "Paid",
+            page: 1,
+            pageSize: int.MaxValue,
+            ct: ct
+        );
 
-        var totalRevenue = invoices.Sum(i => i.Total);
+        var commercialInvoices = invoices
+            .Where(i => !internalTenantIds.Contains(i.TenantId))
+            .ToList();
+
+        var totalRevenue = commercialInvoices.Sum(i => i.Total);
 
         // ── 5. Revenue Trend (last 12 months) ──
-        var trendStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-11);
+        var trendStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(
+            -11
+        );
         var revenueTrend = new List<MonthlyRevenuePoint>();
 
         // Get monthly new sub counts from DB aggregate (SEC-02)
         var monthlySubCounts = await _subscriptionRepo.GetMonthlyNewSubscriptionCountsAsync(12, ct);
         var subCountMap = monthlySubCounts.ToDictionary(
             m => m.Month.ToString("yyyy-MM"),
-            m => m.Count);
+            m => m.Count
+        );
 
         for (var monthStart = trendStart; monthStart <= now; monthStart = monthStart.AddMonths(1))
         {
             var monthEnd = monthStart.AddMonths(1);
             var monthLabel = monthStart.ToString("yyyy-MM");
 
-            var monthRevenue = invoices
-                .Where(i => i.PaidAt.HasValue
-                            && i.PaidAt.Value >= monthStart
-                            && i.PaidAt.Value < monthEnd)
+            var monthRevenue = commercialInvoices
+                .Where(i =>
+                    i.PaidAt.HasValue && i.PaidAt.Value >= monthStart && i.PaidAt.Value < monthEnd
+                )
                 .Sum(i => i.Total);
 
             var newSubs = subCountMap.GetValueOrDefault(monthLabel, 0);
@@ -99,20 +139,27 @@ public sealed class GetBillingDashboardQueryHandler
             revenueTrend.Add(new MonthlyRevenuePoint(monthLabel, monthRevenue, newSubs));
         }
 
-        // ── 6. Edition Breakdown (SQL GROUP BY — SEC-02) ──
+        // ── 6. Edition Breakdown (SQL GROUP BY — SEC-02, excluding internal editions) ──
         var breakdownRaw = await _subscriptionRepo.GetEditionBreakdownAsync(ct);
 
         // Resolve edition names (small set — usually < 20 editions)
         var editionIds = breakdownRaw.Select(b => b.EditionId).Distinct().ToList();
         var editions = new Dictionary<Guid, string>();
+        var internalEditionIds = new HashSet<Guid>();
         foreach (var edId in editionIds)
         {
             var edition = await _editionRepo.GetByIdAsync(edId, ct);
             if (edition != null)
-                editions[edId] = edition.DisplayNameEn ?? edition.Name;
+            {
+                if (edition.Scope == EditionScope.Internal)
+                    internalEditionIds.Add(edId);
+                else
+                    editions[edId] = edition.DisplayNameEn ?? edition.Name;
+            }
         }
 
         var editionBreakdown = breakdownRaw
+            .Where(b => !internalEditionIds.Contains(b.EditionId))
             .Select(b => new EditionBreakdownItem(
                 EditionId: _idEncryption.Encrypt(b.EditionId),
                 EditionName: editions.GetValueOrDefault(b.EditionId, "Unknown"),

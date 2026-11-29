@@ -14,14 +14,15 @@ public class OptionSetRepositoryTests
     private static readonly Guid TenantId = Guid.NewGuid();
     private static readonly Guid OtherTenantId = Guid.NewGuid();
 
-    private static OptionSet Set(Guid? tenantId, string stableKey, bool systemManaged = false) => new()
-    {
-        Id = Guid.NewGuid(),
-        TenantId = tenantId,
-        StableKey = stableKey,
-        LabelEn = stableKey,
-        IsSystemManaged = systemManaged,
-    };
+    private static OptionSet Set(Guid? tenantId, string stableKey, bool systemManaged = false) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            StableKey = stableKey,
+            LabelEn = stableKey,
+            IsSystemManaged = systemManaged,
+        };
 
     // ── StableKeyExistsAsync ────────────────────────────────────────────────────────────────────
 
@@ -194,14 +195,16 @@ public class OptionSetRepositoryTests
         };
         await versions.AddAsync(version);
 
-        context.FieldVersions.Add(new FieldVersion
-        {
-            Id = Guid.NewGuid(),
-            TenantId = OtherTenantId,
-            FieldDefinitionId = Guid.NewGuid(),
-            VersionNumber = 1,
-            OptionSetVersionId = version.Id,
-        });
+        context.FieldVersions.Add(
+            new FieldVersion
+            {
+                Id = Guid.NewGuid(),
+                TenantId = OtherTenantId,
+                FieldDefinitionId = Guid.NewGuid(),
+                VersionNumber = 1,
+                OptionSetVersionId = version.Id,
+            }
+        );
         await context.SaveChangesAsync();
 
         (await versions.CountBoundFieldVersionsIgnoringTenantAsync(setId)).Should().Be(1);
@@ -214,13 +217,15 @@ public class OptionSetRepositoryTests
         var versions = new OptionSetVersionRepository(context);
         var setId = Guid.NewGuid();
 
-        await versions.AddAsync(new OptionSetVersion
-        {
-            Id = Guid.NewGuid(),
-            TenantId = null,
-            OptionSetId = setId,
-            VersionNumber = 1,
-        });
+        await versions.AddAsync(
+            new OptionSetVersion
+            {
+                Id = Guid.NewGuid(),
+                TenantId = null,
+                OptionSetId = setId,
+                VersionNumber = 1,
+            }
+        );
         await context.SaveChangesAsync();
 
         (await versions.CountBoundFieldVersionsIgnoringTenantAsync(setId)).Should().Be(0);
@@ -253,6 +258,8 @@ public class OptionSetRepositoryTests
 
         (await repo.GetByVersionIdAsync(versionId)).Should().BeEmpty();
         (await repo.GetByVersionIdIncludingDeletedAsync(versionId))
-            .Select(i => i.Key).Should().Equal("u18");
+            .Select(i => i.Key)
+            .Should()
+            .Equal("u18");
     }
 }

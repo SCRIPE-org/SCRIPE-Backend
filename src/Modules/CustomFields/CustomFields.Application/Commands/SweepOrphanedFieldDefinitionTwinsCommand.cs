@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -21,8 +22,12 @@ namespace CustomFields.Application.Commands;
 /// non-deleted lookup on the next run.
 /// </summary>
 public sealed record SweepOrphanedFieldDefinitionTwinsCommand
-    : ICommand<OrphanSweepResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<OrphanSweepResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

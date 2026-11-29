@@ -9,6 +9,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class SelectValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private SelectValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
@@ -30,7 +31,11 @@ public sealed class SelectValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldSucceed_ForExactMatchAllowedValue()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Select, Options = "Low\nMedium\nHigh" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Select,
+            Options = "Low\nMedium\nHigh",
+        };
 
         var result = CreateHandler().Validate("Medium", definition);
 
@@ -41,7 +46,11 @@ public sealed class SelectValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldSucceed_AndTrim_ForLeadingTrailingWhitespace()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Select, Options = "Low\nMedium\nHigh" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Select,
+            Options = "Low\nMedium\nHigh",
+        };
 
         var result = CreateHandler().Validate(" Medium ", definition);
 
@@ -52,8 +61,14 @@ public sealed class SelectValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldFail_ForValueNotInAllowedList()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Select, Key = "priority", Options = "Low\nMedium\nHigh" };
-        _localizer["customFields.values.selectInvalidOption", Arg.Any<object>()].Returns("Invalid option");
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Select,
+            Key = "priority",
+            Options = "Low\nMedium\nHigh",
+        };
+        _localizer["customFields.values.selectInvalidOption", Arg.Any<object>()]
+            .Returns("Invalid option");
 
         var result = CreateHandler().Validate("Urgent", definition);
 
@@ -66,8 +81,14 @@ public sealed class SelectValueTypeHandlerTests
     {
         // Deliberate existing behavior (not a bug): comparison is ordinal, so
         // "medium" is a distinct value from a configured "Medium".
-        var definition = new CustomField { ValueType = CustomFieldValueType.Select, Key = "priority", Options = "Low\nMedium\nHigh" };
-        _localizer["customFields.values.selectInvalidOption", Arg.Any<object>()].Returns("Invalid option");
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Select,
+            Key = "priority",
+            Options = "Low\nMedium\nHigh",
+        };
+        _localizer["customFields.values.selectInvalidOption", Arg.Any<object>()]
+            .Returns("Invalid option");
 
         var result = CreateHandler().Validate("medium", definition);
 
@@ -78,15 +99,34 @@ public sealed class SelectValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetTextColumnOnly()
     {
-        string? text = null; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
+        string? text = null;
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
         // Sentinels for Wave 3.1 Task 2's three new columns -- unchanged since
         // Select's Write does not touch them (R9: "the three unused ones simply go
         // unwritten by the five existing handlers").
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write("Medium", new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                "Medium",
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().Be("Medium");
         number.Should().BeNull();
@@ -100,8 +140,23 @@ public sealed class SelectValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnTextColumn() =>
-        CreateHandler().Project(new ValueColumnReader("Medium", null, null, null, null, null, null, null, null, null))
-            .Should().Be("Medium");
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    "Medium",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                )
+            )
+            .Should()
+            .Be("Medium");
 
     [Fact]
     public void IsEmpty_ShouldBeTrue_ForNull() => CreateHandler().IsEmpty(null).Should().BeTrue();

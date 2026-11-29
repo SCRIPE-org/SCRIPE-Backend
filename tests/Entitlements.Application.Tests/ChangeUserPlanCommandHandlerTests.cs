@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Entitlements.Application.Tests;
@@ -53,24 +53,32 @@ public sealed class ChangeUserPlanCommandHandlerTests
         _enc.TryDecrypt("new-plan-id").Returns(NewPlanId);
         _enc.Encrypt(Arg.Any<Guid>()).Returns(ci => "encrypted-" + ci.Arg<Guid>());
 
-        _subs.GetByIdAsync(CurrentSubId, Arg.Any<CancellationToken>()).Returns(new UserSubscription
-        {
-            Id = CurrentSubId,
-            TenantId = TenantId,
-            UserId = UserId,
-            TenantPlanId = CurrentPlanId,
-            Status = UserSubscriptionStatus.Active,
-        });
+        _subs
+            .GetByIdAsync(CurrentSubId, Arg.Any<CancellationToken>())
+            .Returns(
+                new UserSubscription
+                {
+                    Id = CurrentSubId,
+                    TenantId = TenantId,
+                    UserId = UserId,
+                    TenantPlanId = CurrentPlanId,
+                    Status = UserSubscriptionStatus.Active,
+                }
+            );
 
-        _plans.GetByIdAsync(NewPlanId, Arg.Any<CancellationToken>()).Returns(new TenantPlan
-        {
-            Id = NewPlanId,
-            TenantId = TenantId,
-            Name = "New Plan",
-            IsActive = true,
-            AllowMonthly = true,
-            MaxUsers = 5,
-        });
+        _plans
+            .GetByIdAsync(NewPlanId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantPlan
+                {
+                    Id = NewPlanId,
+                    TenantId = TenantId,
+                    Name = "New Plan",
+                    IsActive = true,
+                    AllowMonthly = true,
+                    MaxUsers = 5,
+                }
+            );
 
         _handler = new ChangeUserPlanCommandHandler(_subs, _plans, _enc, _uow, _l, _publisher);
     }
@@ -91,8 +99,10 @@ public sealed class ChangeUserPlanCommandHandlerTests
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
-        result.IsSuccess.Should().BeFalse("the destination plan is already at its MaxUsers cap");
-        await _subs.DidNotReceive().AddAsync(Arg.Any<UserSubscription>(), Arg.Any<CancellationToken>());
+        result.IsSuccess.Should().BeFalse();
+        await _subs
+            .DidNotReceive()
+            .AddAsync(Arg.Any<UserSubscription>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -101,7 +111,10 @@ public sealed class ChangeUserPlanCommandHandlerTests
         _subs.CountActiveByPlanAsync(NewPlanId, Arg.Any<CancellationToken>()).Returns(4);
 
         UserSubscription? added = null;
-        await _subs.AddAsync(Arg.Do<UserSubscription>(s => added = s), Arg.Any<CancellationToken>());
+        await _subs.AddAsync(
+            Arg.Do<UserSubscription>(s => added = s),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
@@ -113,19 +126,25 @@ public sealed class ChangeUserPlanCommandHandlerTests
     [Fact]
     public async Task Handle_DestinationPlanHasNoMaxUsers_SkipsQuotaCheck_SubscriptionCreated()
     {
-        _plans.GetByIdAsync(NewPlanId, Arg.Any<CancellationToken>()).Returns(new TenantPlan
-        {
-            Id = NewPlanId,
-            TenantId = TenantId,
-            Name = "Unlimited Plan",
-            IsActive = true,
-            AllowMonthly = true,
-            MaxUsers = 0,
-        });
+        _plans
+            .GetByIdAsync(NewPlanId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantPlan
+                {
+                    Id = NewPlanId,
+                    TenantId = TenantId,
+                    Name = "Unlimited Plan",
+                    IsActive = true,
+                    AllowMonthly = true,
+                    MaxUsers = 0,
+                }
+            );
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _subs.DidNotReceive().CountActiveByPlanAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _subs
+            .DidNotReceive()
+            .CountActiveByPlanAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

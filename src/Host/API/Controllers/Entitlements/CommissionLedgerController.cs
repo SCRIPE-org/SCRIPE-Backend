@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/commission-ledger")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("commissions")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -54,7 +55,7 @@ public class CommissionLedgerController : ControllerBase
         page = Math.Max(page, 1);
 
         if (fromDate.HasValue && toDate.HasValue && (toDate.Value - fromDate.Value).TotalDays > 366)
-            return BadRequest(new { error = "Date range must not exceed 1 year." });
+            return this.BadRequestError("Date range must not exceed 1 year.");
 
         var result = await _mediator.Send(
             new GetCommissionLedgersQuery(
@@ -69,8 +70,6 @@ public class CommissionLedgerController : ControllerBase
             ct
         );
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

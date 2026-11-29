@@ -48,7 +48,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Staff Members",
                 NameAr: "عرض الموظفون",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-members",
@@ -58,7 +59,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Staff Members",
                 NameAr: "إنشاء الموظفون",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-members",
@@ -68,7 +70,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Staff Members",
                 NameAr: "تعديل الموظفون",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-members",
@@ -78,9 +81,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Staff Members",
                 NameAr: "حذف الموظفون",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Employment Records ──
             new(
                 Resource: "employment-records",
@@ -90,7 +93,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Employment Records",
                 NameAr: "عرض سجلات التوظيف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "employment-records",
@@ -100,7 +104,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Employment Records",
                 NameAr: "إنشاء سجلات التوظيف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "employment-records",
@@ -110,7 +115,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Employment Records",
                 NameAr: "تعديل سجلات التوظيف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "employment-records",
@@ -120,9 +126,9 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Employment Records",
                 NameAr: "حذف سجلات التوظيف",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
-
             // ── Staff Assignments ──
             new(
                 Resource: "staff-assignments",
@@ -132,7 +138,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Staff Assignments",
                 NameAr: "عرض تكليفات الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-assignments",
@@ -142,7 +149,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Staff Assignments",
                 NameAr: "إنشاء تكليفات الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-assignments",
@@ -152,7 +160,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Staff Assignments",
                 NameAr: "تعديل تكليفات الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
             new(
                 Resource: "staff-assignments",
@@ -162,7 +171,8 @@ public sealed partial class HrmsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Staff Assignments",
                 NameAr: "حذف تكليفات الموظفين",
                 Category: "HRMS Management",
-                RequiredModule: "Hrms"
+                RequiredModule: "Hrms",
+                RequiredFeature: "Hrms.Enabled"
             ),
         };
 }

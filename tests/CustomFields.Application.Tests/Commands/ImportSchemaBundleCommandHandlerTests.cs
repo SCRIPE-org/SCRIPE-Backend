@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -8,7 +9,6 @@ using CustomFields.Application.SchemaPortability;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
@@ -20,15 +20,18 @@ public sealed class ImportSchemaBundleCommandHandlerTests
 
     private readonly IFieldGroupRepository _groups = Substitute.For<IFieldGroupRepository>();
     private readonly ICustomFieldRepository _fields = Substitute.For<ICustomFieldRepository>();
-    private readonly IFieldDefinitionRepository _definitions = Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldDefinitionRepository _definitions =
+        Substitute.For<IFieldDefinitionRepository>();
     private readonly IFieldVersionRepository _versions = Substitute.For<IFieldVersionRepository>();
     private readonly IFieldOptionRepository _options = Substitute.For<IFieldOptionRepository>();
     private readonly IFieldDefinitionBundleBuilder _bundleBuilder =
         Substitute.For<IFieldDefinitionBundleBuilder>();
-    private readonly IValueTypeHandlerRegistry _valueTypes = Substitute.For<IValueTypeHandlerRegistry>();
+    private readonly IValueTypeHandlerRegistry _valueTypes =
+        Substitute.For<IValueTypeHandlerRegistry>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ImportSchemaBundleCommandHandler _sut;
 
@@ -46,7 +49,8 @@ public sealed class ImportSchemaBundleCommandHandlerTests
             _entityTypes,
             _currentUser,
             _unitOfWork,
-            _localizer);
+            _localizer
+        );
     }
 
     [Fact]
@@ -74,7 +78,9 @@ public sealed class ImportSchemaBundleCommandHandlerTests
     private async Task AssertContainedAsync(SchemaBundle bundle)
     {
         var result = await _sut.Handle(
-            new ImportSchemaBundleCommand(bundle), CancellationToken.None);
+            new ImportSchemaBundleCommand(bundle),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Conflict);

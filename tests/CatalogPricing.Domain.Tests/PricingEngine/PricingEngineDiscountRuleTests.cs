@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CatalogPricing.Domain.PricingEngine;
 using static CatalogPricing.Domain.Tests.PricingEngine.PricingEngineTestFixtures;
 
@@ -22,7 +22,13 @@ public sealed class PricingEngineDiscountRuleTests
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.20m) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.Subtotal.Should().Be(100m);
         result.DiscountTotal.Should().Be(20m);
@@ -36,7 +42,13 @@ public sealed class PricingEngineDiscountRuleTests
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[] { AmountDiscount(_offeringId, 15m) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.DiscountTotal.Should().Be(15m);
         result.Amount.Should().Be(85m);
@@ -49,7 +61,13 @@ public sealed class PricingEngineDiscountRuleTests
         var rules = new[] { PricingRule(_offeringId, 50m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, rules, NoPriceBooks, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            rules,
+            NoPriceBooks,
+            discounts
+        );
 
         result.WinningTier.Should().Be(PricingTier.PricingRule);
         result.Subtotal.Should().Be(50m);
@@ -67,8 +85,20 @@ public sealed class PricingEngineDiscountRuleTests
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m) };
 
-        var withoutDiscount = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
-        var withDiscount = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var withoutDiscount = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
+        var withDiscount = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         withoutDiscount.Amount.Should().Be(100m);
         withDiscount.Amount.Should().Be(90m);
@@ -82,7 +112,13 @@ public sealed class PricingEngineDiscountRuleTests
         var books = new[] { PriceBook(_offeringId, 100m, currency: "USD") };
         var discounts = new[] { AmountDiscount(_offeringId, 15m, currency: "EUR") };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.DiscountTotal.Should().Be(0m);
         result.Amount.Should().Be(100m);
@@ -95,7 +131,13 @@ public sealed class PricingEngineDiscountRuleTests
         var books = new[] { PriceBook(_offeringId, 100m, currency: "EUR") };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.DiscountTotal.Should().Be(10m);
     }
@@ -107,7 +149,13 @@ public sealed class PricingEngineDiscountRuleTests
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[] { PercentageDiscount(_offeringId, 0.20m, conditionsMatched: false) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.DiscountTotal.Should().Be(0m);
         result.Amount.Should().Be(100m);
@@ -118,9 +166,18 @@ public sealed class PricingEngineDiscountRuleTests
     {
         var request = Request(_offeringId, _partyId, asOfUtc: AsOf);
         var books = new[] { PriceBook(_offeringId, 100m) };
-        var discounts = new[] { PercentageDiscount(_offeringId, 0.20m, effectiveFromUtc: AsOf.AddDays(1)) };
+        var discounts = new[]
+        {
+            PercentageDiscount(_offeringId, 0.20m, effectiveFromUtc: AsOf.AddDays(1)),
+        };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.DiscountTotal.Should().Be(0m);
     }
@@ -134,11 +191,29 @@ public sealed class PricingEngineDiscountRuleTests
         var loserId = Guid.NewGuid();
         var discounts = new[]
         {
-            PercentageDiscount(_offeringId, 0.10m, priority: 5, stackingPolicy: StackingPolicy.Exclusive, id: loserId),
-            PercentageDiscount(_offeringId, 0.30m, priority: 10, stackingPolicy: StackingPolicy.Exclusive, id: winnerId),
+            PercentageDiscount(
+                _offeringId,
+                0.10m,
+                priority: 5,
+                stackingPolicy: StackingPolicy.Exclusive,
+                id: loserId
+            ),
+            PercentageDiscount(
+                _offeringId,
+                0.30m,
+                priority: 10,
+                stackingPolicy: StackingPolicy.Exclusive,
+                id: winnerId
+            ),
         };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.DiscountTotal.Should().Be(30m);
         result.Amount.Should().Be(70m);
@@ -154,11 +229,22 @@ public sealed class PricingEngineDiscountRuleTests
         var books = new[] { PriceBook(_offeringId, 100m) };
         var discounts = new[]
         {
-            PercentageDiscount(_offeringId, 0.10m, priority: 10, stackingPolicy: StackingPolicy.Cumulative),
+            PercentageDiscount(
+                _offeringId,
+                0.10m,
+                priority: 10,
+                stackingPolicy: StackingPolicy.Cumulative
+            ),
             AmountDiscount(_offeringId, 5m, priority: 5, stackingPolicy: StackingPolicy.Cumulative),
         };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.DiscountTotal.Should().Be(15m);
         result.Amount.Should().Be(85m);
@@ -172,12 +258,29 @@ public sealed class PricingEngineDiscountRuleTests
         var skippedId = Guid.NewGuid();
         var discounts = new[]
         {
-            PercentageDiscount(_offeringId, 0.10m, priority: 10, stackingPolicy: StackingPolicy.Cumulative),
-            PercentageDiscount(_offeringId, 0.50m, priority: 8, stackingPolicy: StackingPolicy.Exclusive, id: skippedId),
+            PercentageDiscount(
+                _offeringId,
+                0.10m,
+                priority: 10,
+                stackingPolicy: StackingPolicy.Cumulative
+            ),
+            PercentageDiscount(
+                _offeringId,
+                0.50m,
+                priority: 8,
+                stackingPolicy: StackingPolicy.Exclusive,
+                id: skippedId
+            ),
             AmountDiscount(_offeringId, 5m, priority: 5, stackingPolicy: StackingPolicy.Cumulative),
         };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         // 100 -> 10% off -> 90 -> skip the exclusive 50% -> 5 flat off -> 85.
         result.Amount.Should().Be(85m);
@@ -191,7 +294,13 @@ public sealed class PricingEngineDiscountRuleTests
         var books = new[] { PriceBook(_offeringId, 10m) };
         var discounts = new[] { AmountDiscount(_offeringId, 999m) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.Amount.Should().Be(0m);
         result.DiscountTotal.Should().Be(10m); // clamped: only the actual 10 available was "used"
@@ -204,11 +313,22 @@ public sealed class PricingEngineDiscountRuleTests
         var books = new[] { PriceBook(_offeringId, 10m) };
         var discounts = new[]
         {
-            AmountDiscount(_offeringId, 8m, priority: 10, stackingPolicy: StackingPolicy.Cumulative),
+            AmountDiscount(
+                _offeringId,
+                8m,
+                priority: 10,
+                stackingPolicy: StackingPolicy.Cumulative
+            ),
             AmountDiscount(_offeringId, 8m, priority: 5, stackingPolicy: StackingPolicy.Cumulative),
         };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.Amount.Should().Be(0m);
         result.DiscountTotal.Should().Be(10m);

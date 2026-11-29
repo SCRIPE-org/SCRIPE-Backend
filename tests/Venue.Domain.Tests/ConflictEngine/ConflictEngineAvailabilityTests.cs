@@ -1,5 +1,5 @@
-﻿using Core.Domain.Primitives;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using Core.Domain.Primitives;
 using Venue.Domain.ConflictEngine;
 using static Venue.Domain.Tests.ConflictEngine.ConflictEngineTestFixtures;
 
@@ -18,12 +18,24 @@ public sealed class ConflictEngineAvailabilityTests
     [Fact]
     public void Evaluate_Availability_AllowsWhenRequestFullyWithinASingleOpenInterval()
     {
-        var availability = new AvailabilityProjection(_resourceId, new[] { new TimeInterval(Utc(8, 0), Utc(20, 0)) });
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(10, 0)));
+        var availability = new AvailabilityProjection(
+            _resourceId,
+            new[] { new TimeInterval(Utc(8, 0), Utc(20, 0)) }
+        );
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(10, 0))
+        );
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { Exclusive() }, availability, Array.Empty<ActiveAllocation>(), request);
+            graph,
+            new[] { Exclusive() },
+            availability,
+            Array.Empty<ActiveAllocation>(),
+            request
+        );
 
         result.IsAllowed.Should().BeTrue();
     }
@@ -37,7 +49,12 @@ public sealed class ConflictEngineAvailabilityTests
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { Exclusive() }, availability, Array.Empty<ActiveAllocation>(), request);
+            graph,
+            new[] { Exclusive() },
+            availability,
+            Array.Empty<ActiveAllocation>(),
+            request
+        );
 
         result.IsAllowed.Should().BeTrue();
     }
@@ -45,12 +62,24 @@ public sealed class ConflictEngineAvailabilityTests
     [Fact]
     public void Evaluate_Availability_RejectsWhenRequestFallsOutsideAllOpenIntervals()
     {
-        var availability = new AvailabilityProjection(_resourceId, new[] { new TimeInterval(Utc(8, 0), Utc(9, 0)) });
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(10, 0)));
+        var availability = new AvailabilityProjection(
+            _resourceId,
+            new[] { new TimeInterval(Utc(8, 0), Utc(9, 0)) }
+        );
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(10, 0))
+        );
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { Exclusive() }, availability, Array.Empty<ActiveAllocation>(), request);
+            graph,
+            new[] { Exclusive() },
+            availability,
+            Array.Empty<ActiveAllocation>(),
+            request
+        );
 
         result.IsAllowed.Should().BeFalse();
         result.ReasonCode.Should().Be(ConflictReasonCode.AvailabilityNotOpen);
@@ -60,11 +89,20 @@ public sealed class ConflictEngineAvailabilityTests
     public void Evaluate_Availability_RejectsWhenNoOpenIntervalsAtAll()
     {
         var availability = AvailabilityProjection.Closed(_resourceId);
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(10, 0)));
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(10, 0))
+        );
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { Exclusive() }, availability, Array.Empty<ActiveAllocation>(), request);
+            graph,
+            new[] { Exclusive() },
+            availability,
+            Array.Empty<ActiveAllocation>(),
+            request
+        );
 
         result.IsAllowed.Should().BeFalse();
         result.ReasonCode.Should().Be(ConflictReasonCode.AvailabilityNotOpen);
@@ -82,12 +120,22 @@ public sealed class ConflictEngineAvailabilityTests
             {
                 new TimeInterval(Utc(9, 0), Utc(12, 0)),
                 new TimeInterval(Utc(12, 0), Utc(17, 0)),
-            });
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(11, 0), Utc(13, 0)));
+            }
+        );
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(11, 0), Utc(13, 0))
+        );
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { Exclusive() }, availability, Array.Empty<ActiveAllocation>(), request);
+            graph,
+            new[] { Exclusive() },
+            availability,
+            Array.Empty<ActiveAllocation>(),
+            request
+        );
 
         result.IsAllowed.Should().BeTrue();
     }
@@ -101,12 +149,22 @@ public sealed class ConflictEngineAvailabilityTests
             {
                 new TimeInterval(Utc(9, 0), Utc(12, 0)),
                 new TimeInterval(Utc(13, 0), Utc(17, 0)), // real one-hour gap
-            });
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(11, 0), Utc(13, 30)));
+            }
+        );
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(11, 0), Utc(13, 30))
+        );
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { Exclusive() }, availability, Array.Empty<ActiveAllocation>(), request);
+            graph,
+            new[] { Exclusive() },
+            availability,
+            Array.Empty<ActiveAllocation>(),
+            request
+        );
 
         result.IsAllowed.Should().BeFalse();
         result.ReasonCode.Should().Be(ConflictReasonCode.AvailabilityNotOpen);
@@ -128,12 +186,22 @@ public sealed class ConflictEngineAvailabilityTests
             {
                 new TimeInterval(Utc(8, 0), Utc(14, 0)),
                 new TimeInterval(Utc(15, 0), Utc(20, 0)),
-            });
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(13, 30), Utc(14, 30)));
+            }
+        );
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(13, 30), Utc(14, 30))
+        );
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
         var result = ConflictEvaluator.Evaluate(
-            graph, new[] { Exclusive() }, availability, Array.Empty<ActiveAllocation>(), request);
+            graph,
+            new[] { Exclusive() },
+            availability,
+            Array.Empty<ActiveAllocation>(),
+            request
+        );
 
         result.IsAllowed.Should().BeFalse();
         result.ReasonCode.Should().Be(ConflictReasonCode.AvailabilityNotOpen);
@@ -147,16 +215,35 @@ public sealed class ConflictEngineAvailabilityTests
         // own outcome is entirely a function of whichever AvailabilityProjection it is handed -
         // there is no independent precedence logic inside this engine. Same
         // request/policy/graph/active state; only the projection differs.
-        var request = new AllocationRequest(_resourceId, 1, new TimeInterval(Utc(9, 0), Utc(10, 0)));
+        var request = new AllocationRequest(
+            _resourceId,
+            1,
+            new TimeInterval(Utc(9, 0), Utc(10, 0))
+        );
         var graph = ResourceGraph.ForLeaf(_resourceId);
         var policies = new[] { Exclusive() };
         var active = Array.Empty<ActiveAllocation>();
 
-        var whenExceptionWon = new AvailabilityProjection(_resourceId, new[] { new TimeInterval(Utc(8, 0), Utc(20, 0)) });
+        var whenExceptionWon = new AvailabilityProjection(
+            _resourceId,
+            new[] { new TimeInterval(Utc(8, 0), Utc(20, 0)) }
+        );
         var whenBlackoutWon = AvailabilityProjection.Closed(_resourceId);
 
-        var allowedResult = ConflictEvaluator.Evaluate(graph, policies, whenExceptionWon, active, request);
-        var rejectedResult = ConflictEvaluator.Evaluate(graph, policies, whenBlackoutWon, active, request);
+        var allowedResult = ConflictEvaluator.Evaluate(
+            graph,
+            policies,
+            whenExceptionWon,
+            active,
+            request
+        );
+        var rejectedResult = ConflictEvaluator.Evaluate(
+            graph,
+            policies,
+            whenBlackoutWon,
+            active,
+            request
+        );
 
         allowedResult.IsAllowed.Should().BeTrue();
         rejectedResult.IsAllowed.Should().BeFalse();
@@ -175,7 +262,13 @@ public sealed class ConflictEngineAvailabilityTests
         var active = new[] { new ActiveAllocation(_resourceId, 4, interval) };
         var graph = ResourceGraph.ForLeaf(_resourceId);
 
-        var result = ConflictEvaluator.Evaluate(graph, new[] { SharedCapacity(4) }, availability, active, request);
+        var result = ConflictEvaluator.Evaluate(
+            graph,
+            new[] { SharedCapacity(4) },
+            availability,
+            active,
+            request
+        );
 
         result.IsAllowed.Should().BeFalse();
         result.ReasonCode.Should().Be(ConflictReasonCode.AvailabilityNotOpen);
