@@ -531,6 +531,11 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var featureChecker = Substitute.For<IFeatureChecker>();
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
         var branchReader = Substitute.For<IBranchOperationsReader>();
+        var qrGenerator = Substitute.For<IQrCodeGenerator>();
+        const string expectedQrDataUri = "data:image/png;base64,Q0FSRA==";
+        var expectedCardUrl = $"/academy/card/{Uri.EscapeDataString(token)}";
+        qrGenerator.GeneratePngDataUri(expectedCardUrl, Arg.Any<int>()).Returns(expectedQrDataUri);
+
         branchReader.GetActiveByIdAsync(TenantA, BranchA, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new BranchOperationsSummary(BranchA, TenantA, "Riyadh Main", "Asia/Riyadh")));
 
@@ -538,7 +543,13 @@ public sealed class AcademyBranchAndFlsHardeningTests
             .Returns(new TenantBasicInfo(TenantA, "Al Hilal", "HILAL", IsActive: true, IsSuspended: true));
         featureChecker.IsEnabledAsync(TenantA, "Academy.Enabled", Arg.Any<CancellationToken>()).Returns(true);
 
-        var handler = new GetAthleteCardQueryHandler(athleteRepo, sportsContract, featureChecker, tenantResolver, branchReader);
+        var handler = new GetAthleteCardQueryHandler(
+            athleteRepo,
+            sportsContract,
+            featureChecker,
+            tenantResolver,
+            branchReader,
+            qrGenerator);
         var suspendedResult = await handler.Handle(new GetAthleteCardQuery(token), CancellationToken.None);
         suspendedResult.IsFailure.Should().BeTrue();
         suspendedResult.Error.Type.Should().Be(ErrorType.NotFound);
@@ -555,10 +566,13 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var activeResult = await handler.Handle(new GetAthleteCardQuery(token), CancellationToken.None);
         activeResult.IsSuccess.Should().BeTrue();
         activeResult.Value.Sports.Should().ContainSingle(s => s.SportNameEn == "Football");
+        activeResult.Value.QrCodeDataUri.Should().Be(expectedQrDataUri);
+        qrGenerator.Received(1).GeneratePngDataUri(expectedCardUrl, Arg.Any<int>());
 
         var cardPropNames = typeof(AthleteCardDto).GetProperties().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         cardPropNames.Should().NotContain("Id");
         cardPropNames.Should().NotContain("AthleteId");
+        cardPropNames.Should().NotContain("QrCodeToken");
         cardPropNames.Should().NotContain("NationalId");
         cardPropNames.Should().NotContain("PhoneNumber");
         cardPropNames.Should().NotContain("GuardianPhone");
@@ -1631,6 +1645,212 @@ public sealed class AcademyBranchAndFlsHardeningTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().ContainSingle(g => g.Id == groupAId && g.BranchId == BranchA);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SessionAttendanceService_WithOmittedOrNullPermissionScopes_AllowsAuthorizedBranchAdminAndDeniesForeignBranch(
+        bool useNullScopes)
+    {
+        var user = CreateBackofficeUser(
+            TenantA,
+            null,
+            new Dictionary<string, string>(),
+            AttendanceAccessPolicy.View,
+            AttendanceAccessPolicy.Record,
+            AttendanceAccessPolicy.Override,
+            SessionAccessPolicy.ViewAll);
+        if (useNullScopes)
+        {
+            user.PermissionScopes.Returns((IReadOnlyDictionary<string, string>)null!);
+        }
+
+        await using var db = CreateInMemoryDb(user);
+        var athleteId = Guid.NewGuid();
+        var sessionA = NewSession(Guid.NewGuid(), TenantA, BranchA, DateTime.UtcNow.AddHours(2));
+        sessionA.AdvanceRowVersion();
+        var sessionB = NewSession(Guid.NewGuid(), TenantA, BranchB, DateTime.UtcNow.AddHours(4));
+        sessionB.AdvanceRowVersion();
+        db.TrainingSessions.AddRange(sessionA, sessionB);
+        await db.SaveChangesAsync();
+
+        var service = CreateSessionAttendanceHarness(user, db, athleteId, staffReturns: null, allowedBranch: BranchA, deniedBranch: BranchB);
+
+        var branchAGet = await service.GetAsync(sessionA.Id, CancellationToken.None);
+        branchAGet.IsSuccess.Should().BeTrue();
+        branchAGet.Value.CanRecord.Should().BeTrue();
+        branchAGet.Value.CanCorrect.Should().BeTrue();
+
+        var branchARecord = await service.RecordAsync(
+            sessionA.Id,
+            new BulkAttendanceRequest(
+                Convert.ToBase64String(sessionA.RowVersion!),
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
+            CancellationToken.None);
+        branchARecord.IsSuccess.Should().BeTrue();
+        branchARecord.Value.Records.Should().ContainSingle(r =>
+            r.AthleteId == athleteId && r.Status == nameof(AttendanceStatus.Present));
+
+        var branchBGet = await service.GetAsync(sessionB.Id, CancellationToken.None);
+        branchBGet.IsFailure.Should().BeTrue();
+        branchBGet.Error.Type.Should().Be(ErrorType.NotFound);
+
+        var branchBRecord = await service.RecordAsync(
+            sessionB.Id,
+            new BulkAttendanceRequest(
+                Convert.ToBase64String(sessionB.RowVersion!),
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
+            CancellationToken.None);
+        branchBRecord.IsFailure.Should().BeTrue();
+        branchBRecord.Error.Type.Should().Be(ErrorType.NotFound);
+    }
+
+    [Fact]
+    public async Task SessionAttendanceService_CoachWithoutViewAll_AccessesAssignedSessionAndIsDeniedUnassignedSessionInSameBranch()
+    {
+        var coachUserId = Guid.NewGuid();
+        var coachStaffId = Guid.NewGuid();
+        var user = CreateBackofficeUser(
+            TenantA,
+            coachUserId,
+            new Dictionary<string, string>(),
+            AttendanceAccessPolicy.View,
+            AttendanceAccessPolicy.Record);
+
+        await using var db = CreateInMemoryDb(user);
+        var athleteId = Guid.NewGuid();
+        var assignedSession = NewSession(Guid.NewGuid(), TenantA, BranchA, DateTime.UtcNow.AddHours(2));
+        assignedSession.AdvanceRowVersion();
+        var unassignedSession = NewSession(Guid.NewGuid(), TenantA, BranchA, DateTime.UtcNow.AddHours(5));
+        unassignedSession.AdvanceRowVersion();
+        db.TrainingSessions.AddRange(assignedSession, unassignedSession);
+        db.SessionCoaches.Add(new TrainingSessionCoach
+        {
+            Id = Guid.NewGuid(),
+            TenantId = TenantA,
+            SessionId = assignedSession.Id,
+            StaffMemberId = coachStaffId,
+            FullName = "Coach Assigned",
+        });
+        await db.SaveChangesAsync();
+
+        var service = CreateSessionAttendanceHarness(
+            user,
+            db,
+            athleteId,
+            staffReturns: coachStaffId,
+            allowedBranch: BranchA,
+            deniedBranch: null);
+
+        var assignedGet = await service.GetAsync(assignedSession.Id, CancellationToken.None);
+        assignedGet.IsSuccess.Should().BeTrue();
+        assignedGet.Value.CanRecord.Should().BeTrue();
+        assignedGet.Value.CanCorrect.Should().BeFalse();
+
+        var assignedRecord = await service.RecordAsync(
+            assignedSession.Id,
+            new BulkAttendanceRequest(
+                Convert.ToBase64String(assignedSession.RowVersion!),
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
+            CancellationToken.None);
+        assignedRecord.IsSuccess.Should().BeTrue();
+
+        var unassignedGet = await service.GetAsync(unassignedSession.Id, CancellationToken.None);
+        unassignedGet.IsFailure.Should().BeTrue();
+        unassignedGet.Error.Type.Should().Be(ErrorType.NotFound);
+
+        var unassignedRecord = await service.RecordAsync(
+            unassignedSession.Id,
+            new BulkAttendanceRequest(
+                Convert.ToBase64String(unassignedSession.RowVersion!),
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
+            CancellationToken.None);
+        unassignedRecord.IsFailure.Should().BeTrue();
+        unassignedRecord.Error.Type.Should().Be(ErrorType.NotFound);
+    }
+
+    [Fact]
+    public async Task SessionAttendanceService_AuditorWithViewOnlyAndOmittedScopes_GetsReadOnlyRegisterAndCannotRecord()
+    {
+        var user = CreateBackofficeUser(
+            TenantA,
+            null,
+            new Dictionary<string, string>(),
+            AttendanceAccessPolicy.View,
+            SessionAccessPolicy.ViewAll);
+
+        await using var db = CreateInMemoryDb(user);
+        var athleteId = Guid.NewGuid();
+        var sessionA = NewSession(Guid.NewGuid(), TenantA, BranchA, DateTime.UtcNow.AddHours(3));
+        sessionA.AdvanceRowVersion();
+        db.TrainingSessions.Add(sessionA);
+        await db.SaveChangesAsync();
+
+        var service = CreateSessionAttendanceHarness(user, db, athleteId, staffReturns: null, allowedBranch: BranchA, deniedBranch: null);
+
+        var register = await service.GetAsync(sessionA.Id, CancellationToken.None);
+        register.IsSuccess.Should().BeTrue();
+        register.Value.CanRecord.Should().BeFalse();
+        // CanCorrect mirrors AttendanceAccessPolicy.Override permission evaluation on AttendanceRegister.
+        register.Value.CanCorrect.Should().BeFalse();
+
+        var deniedRecord = await service.RecordAsync(
+            sessionA.Id,
+            new BulkAttendanceRequest(
+                Convert.ToBase64String(sessionA.RowVersion!),
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
+            CancellationToken.None);
+        deniedRecord.IsFailure.Should().BeTrue();
+        deniedRecord.Error.Type.Should().Be(ErrorType.Forbidden);
+    }
+
+    private static SessionAttendanceService CreateSessionAttendanceHarness(
+        ICurrentUser user,
+        PostgreSqlAcademyDbContext db,
+        Guid athleteId,
+        Guid? staffReturns,
+        Guid allowedBranch,
+        Guid? deniedBranch)
+    {
+        var staff = Substitute.For<IStaffReader>();
+        if (user.Id.HasValue)
+        {
+            staff.GetActiveStaffIdForUserAsync(TenantA, user.Id.Value, Arg.Any<CancellationToken>())
+                .Returns(staffReturns);
+        }
+
+        var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
+        scopeResolver.CanAccessBranchAsync(TenantA, allowedBranch, "branches.scope-override", Arg.Any<CancellationToken>())
+            .Returns(true);
+        if (deniedBranch.HasValue)
+        {
+            scopeResolver.CanAccessBranchAsync(TenantA, deniedBranch.Value, "branches.scope-override", Arg.Any<CancellationToken>())
+                .Returns(false);
+        }
+
+        var clock = Substitute.For<IDateTimeProvider>();
+        clock.UtcNow.Returns(new DateTime(2026, 11, 30, 10, 0, 0, DateTimeKind.Utc));
+
+        var attendanceStore = Substitute.For<ISessionAttendanceStore>();
+        attendanceStore.RegisterAsync(Arg.Any<TrainingSession>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new AttendanceRow(athleteId, "Youssef Mansour", "يوسف منصور", true, null) });
+        attendanceStore.CanRecordAllAsync(Arg.Any<TrainingSession>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        attendanceStore.SaveBulkAsync(
+                Arg.Any<TrainingSession>(),
+                Arg.Any<IReadOnlyList<SessionAttendance>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        return new SessionAttendanceService(
+            user,
+            staff,
+            clock,
+            new TrainingSessionStore(db),
+            attendanceStore,
+            Substitute.For<IStringLocalizer<SessionAttendanceService>>(),
+            scopeResolver);
     }
 
     private static ICurrentUser CreatePlatformAdminUser(Guid tenantId)

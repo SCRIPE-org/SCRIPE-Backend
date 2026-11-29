@@ -392,19 +392,22 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
     private readonly IFeatureChecker _featureChecker;
     private readonly ITenantInfoResolver _tenantInfoResolver;
     private readonly IBranchOperationsReader _branchReader;
+    private readonly IQrCodeGenerator? _qrGenerator;
 
     public GetAthleteCardQueryHandler(
         IAcademyRepository<AcademyAthlete> athleteRepository,
         ISportsCoreContract sportsCoreContract,
         IFeatureChecker featureChecker,
         ITenantInfoResolver tenantInfoResolver,
-        IBranchOperationsReader branchReader)
+        IBranchOperationsReader branchReader,
+        IQrCodeGenerator? qrGenerator = null)
     {
         _athleteRepository = athleteRepository;
         _sportsCoreContract = sportsCoreContract;
         _featureChecker = featureChecker;
         _tenantInfoResolver = tenantInfoResolver;
         _branchReader = branchReader;
+        _qrGenerator = qrGenerator;
     }
 
     public async Task<Result<AthleteCardDto>> Handle(GetAthleteCardQuery request, CancellationToken ct)
@@ -463,6 +466,8 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
             ? tenantInfo.CompanyName
             : tenantInfo.Name;
 
+        var qrCodeDataUri = _qrGenerator?.GeneratePngDataUri($"/academy/card/{Uri.EscapeDataString(athlete.QrCodeToken!)}");
+
         var cardDto = new AthleteCardDto(
             athlete.MembershipNumber,
             athlete.FirstNameEn,
@@ -476,7 +481,8 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
             sports,
             athlete.Status,
             athlete.IntakeDate,
-            athlete.QrCodeToken!
+            athlete.QrCodeToken!,
+            qrCodeDataUri
         );
 
         return Result<AthleteCardDto>.Success(cardDto);

@@ -64,6 +64,8 @@ public sealed class AcademyAuditRedactionMetadataTests
 
         AssertHasAttribute<AstraRedactAttribute>(typeof(AthleteQrDto), nameof(AthleteQrDto.CardToken));
         AssertHasAttribute<AstraRedactAttribute>(typeof(AthleteQrDto), nameof(AthleteQrDto.QrCodeDataUri));
+        AssertHasAttribute<AstraRedactAttribute>(typeof(AthleteCardDto), nameof(AthleteCardDto.CardToken));
+        AssertHasAttribute<AstraRedactAttribute>(typeof(AthleteCardDto), nameof(AthleteCardDto.QrCodeDataUri));
 
         AssertHasAttribute<AstraSensitiveAttribute>(typeof(GuardianSummaryDto), nameof(GuardianSummaryDto.GuardianPhone));
         AssertHasAttribute<AstraSensitiveAttribute>(typeof(GroupRosterItemDto), nameof(GroupRosterItemDto.EmergencyPhone));

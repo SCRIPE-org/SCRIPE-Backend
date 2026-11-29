@@ -52,7 +52,8 @@ public sealed record AthleteCardDto(
     IReadOnlyList<AthleteCardSportDto> Sports,
     string Status,
     DateOnly IntakeDate,
-    string CardToken
+    [property: AstraRedact] string CardToken,
+    [property: AstraRedact] string? QrCodeDataUri = null
 );
 
 public sealed record AthleteQrDto(

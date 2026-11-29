@@ -107,6 +107,7 @@ public static class AcademyUatEnvironmentProvisioner
 
     public static readonly Guid EnrollmentTariqId = Guid.Parse("88888888-0001-0000-0000-000000000001");
     public static readonly Guid EnrollmentSaraId = Guid.Parse("88888888-0002-0000-0000-000000000002");
+    public static readonly Guid TrialKhaledFootballId = Guid.Parse("99999999-0001-0000-0000-000000000001");
 
     public static async Task ProvisionAsync(IServiceProvider serviceProvider, CancellationToken ct = default, bool force = false)
     {
@@ -1529,6 +1530,7 @@ public static class AcademyUatEnvironmentProvisioner
                     GuardianRelationship = a.GuardianRelationship,
                     EmergencyContactName = a.EmergencyName,
                     EmergencyContactPhone = a.EmergencyPhone,
+                    IntakeDate = new DateOnly(2026, 9, 1),
                     Status = "Active",
                     CreatedAt = DateTime.UtcNow
                 };
@@ -1557,6 +1559,10 @@ public static class AcademyUatEnvironmentProvisioner
                 existing.EmergencyContactPhone = a.EmergencyPhone;
                 existing.PrimaryBranchId = a.BranchId;
                 existing.Status = "Active";
+                if (existing.IntakeDate == default)
+                {
+                    existing.IntakeDate = new DateOnly(2026, 9, 1);
+                }
                 await context.SaveChangesAsync(ct);
             }
             academyAthletes[a.PartyId] = existing;
@@ -1747,6 +1753,22 @@ public static class AcademyUatEnvironmentProvisioner
                 StaffMemberId = SwimCoachStaffId,
                 Role = GroupCoachRole.HeadCoach,
                 AssignedDate = new DateOnly(2026, 9, 1),
+                CreatedAt = DateTime.UtcNow
+            }, ct);
+        }
+
+        // 7j. Trials
+        if (!await context.Trials.IgnoreQueryFilters().AnyAsync(t => t.TenantId == UatTenantId && !t.IsDeleted, ct))
+        {
+            await context.Trials.AddAsync(new AcademyTrial
+            {
+                Id = TrialKhaledFootballId,
+                TenantId = UatTenantId,
+                AthleteId = academyAthletes[AthleteKhaledPartyId].Id,
+                OfferingId = OfferingFootballU10Id,
+                ScheduledDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                ScheduledTime = "17:00",
+                Status = TrialStatus.Scheduled,
                 CreatedAt = DateTime.UtcNow
             }, ct);
         }

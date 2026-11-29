@@ -48,12 +48,12 @@ public sealed class SessionAttendanceService(
     {
         var authorized = await AuthorizeAsync(sessionId, AttendanceAccessPolicy.View, false, ct);
         if (authorized.IsFailure) return authorized.Error;
-        var (session, coaches, assigned) = authorized.Value;
+        var (session, coaches, assigned, hasBranchAccess) = authorized.Value;
 
         var allowsWrites = IsWritable(session);
         return new AttendanceRegister(session.ToDto(coaches.Select(c => c.ToDto())),
-            allowsWrites && CanAccess(session, AttendanceAccessPolicy.Record, assigned),
-            allowsWrites && CanAccess(session, AttendanceAccessPolicy.Override, assigned),
+            allowsWrites && CanAccessAuthorized(session, AttendanceAccessPolicy.Record, assigned, hasBranchAccess),
+            allowsWrites && CanAccessAuthorized(session, AttendanceAccessPolicy.Override, assigned, hasBranchAccess),
             await attendance.RegisterAsync(session, ct));
     }
 
@@ -162,40 +162,49 @@ public sealed class SessionAttendanceService(
         if (!HasGrant(AttendanceAccessPolicy.View) || !HasGrant(permission)) return Denied();
         var tenant = user.TenantId!.Value;
         var session = await sessions.FindAsync(tenant, sessionId, track, ct);
-        if (session is null || !CanAccess(session, AttendanceAccessPolicy.View, true) || !CanAccess(session, permission, true))
+        if (session is null || session.TenantId != tenant || session.BranchId == Guid.Empty)
             return Missing();
 
-        var coaches = await sessions.CoachesAsync(tenant, sessionId, ct);
-        // Also resolve assignment on read so the register reflects action-specific own grants.
-        var needsStaff = !CanAccess(session, permission, false)
-            || !CanAccess(session, AttendanceAccessPolicy.View, false)
-            || (permission == AttendanceAccessPolicy.View
-                && (IsOwnScoped(AttendanceAccessPolicy.Record) || IsOwnScoped(AttendanceAccessPolicy.Override)));
-        var staffId = needsStaff ? await StaffIdAsync(ct) : null;
-        var assigned = staffId.HasValue && coaches.Any(c => c.StaffMemberId == staffId);
-        if (!CanAccess(session, AttendanceAccessPolicy.View, assigned) || !CanAccess(session, permission, assigned))
-            return Missing();
         var viewScope = AttendanceAccessPolicy.GetScope(user, AttendanceAccessPolicy.View);
         var actionScope = AttendanceAccessPolicy.GetScope(user, permission);
-        if (!user.IsSystemProtectedAdmin
-            && !(assigned && viewScope.AssignmentGrantsBranch && actionScope.AssignmentGrantsBranch)
-            && !await scopeResolver.CanAccessBranchAsync(tenant, session.BranchId, "branches.scope-override", ct))
-        {
+        var recordScope = AttendanceAccessPolicy.GetScope(user, AttendanceAccessPolicy.Record);
+        var overrideScope = AttendanceAccessPolicy.GetScope(user, AttendanceAccessPolicy.Override);
+
+        var coaches = await sessions.CoachesAsync(tenant, sessionId, ct);
+        // Also resolve assignment on read so the register reflects action-specific own/branch-grant scopes.
+        var needsStaff = viewScope.AssignmentOnly
+            || actionScope.AssignmentOnly
+            || viewScope.AssignmentGrantsBranch
+            || actionScope.AssignmentGrantsBranch
+            || (permission == AttendanceAccessPolicy.View
+                && ((HasGrant(AttendanceAccessPolicy.Record) && (recordScope.AssignmentOnly || recordScope.AssignmentGrantsBranch))
+                    || (HasGrant(AttendanceAccessPolicy.Override) && (overrideScope.AssignmentOnly || overrideScope.AssignmentGrantsBranch))));
+        var staffId = needsStaff ? await StaffIdAsync(ct) : null;
+        var assigned = staffId.HasValue && coaches.Any(c => c.StaffMemberId == staffId);
+        if ((viewScope.AssignmentOnly || actionScope.AssignmentOnly) && !assigned)
             return Missing();
-        }
-        return new AuthorizedSession(session, coaches, assigned);
+
+        var hasBranchAccess = user.IsSystemProtectedAdmin
+            || await scopeResolver.CanAccessBranchAsync(tenant, session.BranchId, "branches.scope-override", ct);
+        if (!hasBranchAccess && !(assigned && viewScope.AssignmentGrantsBranch && actionScope.AssignmentGrantsBranch))
+            return Missing();
+
+        return new AuthorizedSession(session, coaches, assigned, hasBranchAccess);
     }
 
     private bool HasGrant(string permission) =>
         user.TenantId is { } tenant && tenant != Guid.Empty
         && user.Id is { } actor && actor != Guid.Empty && user.HasPermission(permission);
 
-    private bool CanAccess(TrainingSession session, string permission, bool assigned) =>
-        session.TenantId == user.TenantId && session.BranchId != Guid.Empty && HasGrant(permission)
-        && AttendanceAccessPolicy.GetScope(user, permission).Allows(session.BranchId, assigned);
+    private bool CanAccessAuthorized(TrainingSession session, string permission, bool assigned, bool hasBranchAccess)
+    {
+        if (session.TenantId != user.TenantId || session.BranchId == Guid.Empty || !HasGrant(permission))
+            return false;
 
-    private bool IsOwnScoped(string permission) =>
-        HasGrant(permission) && AttendanceAccessPolicy.GetScope(user, permission).AssignmentOnly;
+        var permScope = AttendanceAccessPolicy.GetScope(user, permission);
+        return (!permScope.AssignmentOnly || assigned)
+            && (hasBranchAccess || (assigned && permScope.AssignmentGrantsBranch));
+    }
 
     private Task<Guid?> StaffIdAsync(CancellationToken ct) =>
         staff.GetActiveStaffIdForUserAsync(user.TenantId!.Value, user.Id!.Value, ct);
@@ -242,5 +251,5 @@ public sealed class SessionAttendanceService(
 
     private sealed record Mark(AttendanceStatus Status, string? Reason);
     private sealed record AuthorizedSession(
-        TrainingSession Session, IReadOnlyList<TrainingSessionCoach> Coaches, bool Assigned);
+        TrainingSession Session, IReadOnlyList<TrainingSessionCoach> Coaches, bool Assigned, bool HasBranchAccess);
 }
