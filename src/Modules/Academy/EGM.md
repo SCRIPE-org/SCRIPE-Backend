@@ -1,0 +1,23 @@
+# Academy Blueprint
+
+## System Overview
+Sovereign sports academy operations module (`net10.0`) covering seasons, programs, offerings, external locations, athlete intake & public QR passes, skill trials, enrollments, training groups, sessions, attendance, operational metrics/exports, and Finance receivables projection.
+
+## Subdirectories & System Boundaries
+- **Academy.Domain**: [./Academy.Domain/EGM.md](./Academy.Domain/EGM.md) - Domain entities (`AcademyAthlete`, `AcademyTrial`, `AcademyEnrollment`, `TrainingGroup`, `TrainingSession`, `SessionAttendance`, etc.), lifecycle enums, `AcademyAgePolicy`, `GroupCapacityPolicy`, and `TrialRubricPolicy`.
+- **Academy.Application**: [./Academy.Application/EGM.md](./Academy.Application/EGM.md) - AstraFlow CQRS commands/queries, `YouthSafeguardingPolicy` + `AcademyYouthSafeguardingFieldEvaluator`, `SessionAttendanceService`, `TrainingSessionService`, `SessionAccessPolicy`, `AttendanceAccessPolicy`, and `ExportAcademyOperationalDataQueryHandler`.
+- **Academy.Infrastructure**: [./Academy.Infrastructure/EGM.md](./Academy.Infrastructure/EGM.md) - Multi-provider `AcademyDbContext` (`"academy"` schema), `AcademyAssignmentScopeGuard`, `AthleteNumberGenerator` (via Core `ISequenceGenerator`), 3-TX receipt registration (`AddModuleReceiptContext<AcademyDbContext>("Academy")`), `AcademyPermissionProvider`, `AcademyMenuProvider`, and `IAutoRegisteredJob` workers.
+
+## Global Invariants
+- **Zero Peer `<ProjectReference>`**: Academy integrates with SportsCore, Finance, HRMS, and Identity solely through Core contracts (`ISportsCoreContract`, `IFinanceContract`, `IStaffReader`, `IOperationalScopeAccessResolver`, `INotificationService`).
+- **Youth Safeguarding & Branch/Assignment Isolation**: Minor PII is stripped fail-closed by `YouthSafeguardingPolicy` and `AcademyYouthSafeguardingFieldEvaluator`; operational reads/writes enforce tenant scope, branch scope (`IOperationalScopeAccessResolver`), and coach assignment scope (`AcademyAssignmentScopeGuard`).
+- **Finance SSoT & Safe Exports**: Financial status and totals come strictly from `IFinanceContract` (including `Issued` -> `Invoiced` reconciliation); CSV exports use `IIdEncryptionService`, `IRestrictedFieldsResolver`, and `CsvFormulaGuard`.
+
+## Global Side Effects
+- Persists to `"academy"` schema tables and transactional outbox across SQL Server, PostgreSQL, and Oracle; emits `SessionLifecycleNotificationService` notifications; schedules `AcademySoftDeleteCleanupJob` and `SessionStartReminderJob`; registers `/api/v1/academy` and workspace `"academy"`.
+
+## System Verification
+- Run: `scripe build backend`
+- Run: `scripe arch-check --target backend`
+- Run: `scripe db diff --all-providers`
+- Run: `dotnet test SCRIPE-Backend/tests/Academy.Application.Tests/Academy.Application.Tests.csproj`

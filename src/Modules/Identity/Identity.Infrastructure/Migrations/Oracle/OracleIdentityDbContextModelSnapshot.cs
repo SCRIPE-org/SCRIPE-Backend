@@ -227,6 +227,94 @@ namespace Identity.Infrastructure.Migrations.Oracle
                     b.ToTable("IDEMPOTENCY_RECEIPTS", "IDENTITY");
                 });
 
+            modelBuilder.Entity("Core.Domain.Entities.NotificationDispatchRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("NUMBER(10)")
+                        .HasColumnName("ATTEMPT_COUNT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("NVARCHAR2(24)")
+                        .HasColumnName("CATEGORY");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("CREATED_AT_UTC");
+
+                    b.Property<string>("DispatchKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("DISPATCH_KEY");
+
+                    b.Property<DateTime?>("DispatchedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("DISPATCHED_AT_UTC");
+
+                    b.Property<bool>("EmailDispatched")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("EMAIL_DISPATCHED");
+
+                    b.Property<bool>("InAppDispatched")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("IN_APP_DISPATCHED");
+
+                    b.Property<DateTime>("LastAttemptAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("LAST_ATTEMPT_AT_UTC");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("VARCHAR2(500)")
+                        .HasColumnName("LAST_ERROR");
+
+                    b.Property<Guid>("ScopeTenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("SCOPE_TENANT_ID");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("NVARCHAR2(24)")
+                        .HasColumnName("STATUS");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("NVARCHAR2(24)")
+                        .HasColumnName("TARGET_TYPE");
+
+                    b.Property<Guid>("TargetUserId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TARGET_USER_ID");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<Guid?>("UserNotificationId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("USER_NOTIFICATION_ID");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("Status", "LastAttemptAtUtc");
+
+                    b.HasIndex("ScopeTenantId", "DispatchKey", "TargetUserId")
+                        .IsUnique();
+
+                    b.ToTable("NOTIFICATION_DISPATCHES", "IDENTITY");
+                });
+
             modelBuilder.Entity("Core.Domain.Entities.NotificationPreference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -331,6 +419,16 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(2000)")
                         .HasColumnName("BODY");
 
+                    b.Property<string>("BodyAr")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("BODY_AR");
+
+                    b.Property<string>("BodyEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("VARCHAR2(2000)")
+                        .HasColumnName("BODY_EN");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -362,6 +460,16 @@ namespace Identity.Infrastructure.Migrations.Oracle
                         .HasMaxLength(200)
                         .HasColumnType("VARCHAR2(200)")
                         .HasColumnName("TITLE");
+
+                    b.Property<string>("TitleAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TITLE_AR");
+
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("VARCHAR2(200)")
+                        .HasColumnName("TITLE_EN");
 
                     b.Property<string>("Type")
                         .IsRequired()

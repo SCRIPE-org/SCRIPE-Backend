@@ -11,7 +11,8 @@ public sealed record StaffSummary(
     Guid TenantId,
     string FullName,
     string? Email,
-    bool IsActive
+    bool IsActive,
+    Guid? IdentityUserId = null
 );
 
 /// <summary>
@@ -30,4 +31,21 @@ public interface IStaffReader
         Guid staffId,
         CancellationToken ct = default
     );
+
+    /// <summary>Resolves a unique active staff link for an authenticated Identity actor in this tenant.</summary>
+    Task<Guid?> GetActiveStaffIdForUserAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Resolves active organization unit identifiers currently assigned to the staff profile linked to
+    /// <paramref name="identityUserId"/> in <paramref name="tenantId"/> (e.g., for branch-scope resolution).
+    /// </summary>
+    Task<IReadOnlyCollection<Guid>> GetAssignedOrganizationUnitIdsForUserAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    ) => Task.FromResult<IReadOnlyCollection<Guid>>(Array.Empty<Guid>());
 }

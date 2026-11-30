@@ -24,7 +24,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
         var sp = services.BuildServiceProvider();
         var registrations = sp.GetServices<ModuleReceiptRegistration>().ToList();
         Assert.NotEmpty(registrations);
-        Assert.Equal(19, registrations.Count);
+        Assert.Equal(20, registrations.Count);
 
         EnsureAllInfrastructureAssembliesLoaded();
 
@@ -122,19 +122,21 @@ public sealed partial class IdempotencyMigrationPresenceTests
             pendingChangesReports.Count == 0,
             string.Join(Environment.NewLine, pendingChangesReports)
         );
-        Assert.Equal(19 * 3, testedCombinationsCount); // Exactly 57 verified provider-context combinations
+        Assert.Equal(20 * 3, testedCombinationsCount); // Exactly 60 verified provider-context combinations
     }
 
     private static void EnsureAllInfrastructureAssembliesLoaded()
     {
         string[] infraAssemblies =
         [
+            "Academy.Infrastructure",
             "Analytics.Infrastructure",
             "CatalogPricing.Infrastructure",
             "Communication.Infrastructure",
             "Compliance.Infrastructure",
             "Core.Infrastructure",
             "CustomFields.Infrastructure",
+            "DataTransfer.Infrastructure",
             "Entitlements.Infrastructure",
             "Finance.Infrastructure",
             "Hrms.Infrastructure",
@@ -145,6 +147,7 @@ public sealed partial class IdempotencyMigrationPresenceTests
             "OrganizationCore.Infrastructure",
             "PartyKernel.Infrastructure",
             "Plugins.Infrastructure",
+            "SportsCore.Infrastructure",
             "Venue.Infrastructure",
             "WorkManagement.Infrastructure",
         ];

@@ -85,5 +85,9 @@
     <ProjectReference Include="..\..\Modules\CRM\CRM.Application\CRM.Application.csproj" />
     <ProjectReference Include="..\..\Modules\DataTransfer\DataTransfer.Infrastructure\DataTransfer.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Modules\DataTransfer\DataTransfer.Application\DataTransfer.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Academy\Academy.Infrastructure\Academy.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\Academy\Academy.Application\Academy.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\SportsCore\SportsCore.Infrastructure\SportsCore.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Modules\SportsCore\SportsCore.Application\SportsCore.Application.csproj" />
   </ItemGroup>
 </Project>

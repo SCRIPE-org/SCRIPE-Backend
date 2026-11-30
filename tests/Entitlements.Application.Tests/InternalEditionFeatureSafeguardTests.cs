@@ -149,6 +149,12 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             "Venue.MaxReservationsPerMonth",
             "Venue.MaxActiveHolds",
             "Venue.MaxBookingDaysInAdvance",
+            "Academy.MaxAthletes",
+            "Academy.MaxPrograms",
+            "Academy.MaxTrainingGroups",
+            "Academy.MaxAthletes",
+            "Academy.MaxPrograms",
+            "Academy.MaxTrainingGroups",
             "Media.MaxStorageMB",
             "Compliance.Dsr.MaxActivePerTenant",
             "Compliance.Reports.MaxPerMonth",
@@ -202,7 +208,6 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             var kvp in byKey.Where(k =>
                 k.Key.StartsWith("Marketplace.", StringComparison.Ordinal)
                 || k.Key.StartsWith("Plugins.", StringComparison.Ordinal)
-                || k.Key.StartsWith("Academy.", StringComparison.Ordinal)
                 || k.Key.StartsWith("FootballIntelligence.", StringComparison.Ordinal)
             )
         )
@@ -228,6 +233,8 @@ public sealed partial class InternalEditionFeatureSafeguardTests
             "Venue.SplitBilling.Enabled",
             "Venue.CustomForms.Enabled",
             "Venue.GuestExperience.Enabled",
+            "Academy.Enabled",
+            "SportsCore.Enabled",
             "CatalogPricing.Enabled",
             "CatalogPricing.DynamicRules.Enabled",
             "CatalogPricing.TaxesDiscounts.Enabled",

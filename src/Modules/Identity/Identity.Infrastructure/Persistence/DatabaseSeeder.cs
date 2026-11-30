@@ -133,6 +133,13 @@ public partial class DatabaseSeeder : IHostedService
         CancellationToken cancellationToken
     )
     {
+        var coreContext = scopedServices.GetService<CoreDbContext>();
+        if (coreContext is not null && coreContext.Database.IsRelational())
+        {
+            await coreContext.EnsureSchemaCreatedAsync(cancellationToken);
+            await coreContext.Database.MigrateAsync(cancellationToken);
+        }
+
         var context = scopedServices.GetRequiredService<IdentityDbContext>();
         var passwordHasher = scopedServices.GetRequiredService<IPasswordHasher>();
 

@@ -64,7 +64,17 @@ public static partial class FacilityResourceProfileMaps
             ResourceKindCode = entity.ResourceKindCode,
             OperatingPolicy = MapOperatingPolicy(entity),
             UsageTypes = entity
-                .UsageTypes.Select(u => new UsageTypeInput(u.Code, u.Label))
+                .UsageTypes.Select(u => new UsageTypeInput(
+                    u.Code,
+                    u.Label,
+                    u.SportId.HasValue
+                        ? (
+                            ids is not null
+                                ? ids.Encrypt(u.SportId.Value)
+                                : u.SportId.Value.ToString("D")
+                        )
+                        : null
+                ))
                 .ToList(),
             CreatedAt = entity.CreatedAt,
             ModifiedAt = entity.ModifiedAt,

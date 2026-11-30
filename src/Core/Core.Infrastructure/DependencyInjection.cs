@@ -5,6 +5,7 @@ using Core.Application.Abstractions.Payment;
 using Core.Application.Authorization;
 using Core.Application.DataExchange;
 using Core.Application.Events;
+using Core.Application.Idempotency;
 using Core.Application.Services;
 using Core.Domain.Abstractions;
 using Core.Infrastructure.Architecture;
@@ -13,6 +14,7 @@ using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.DataExchange;
 using Core.Infrastructure.Events;
+using Core.Infrastructure.Idempotency;
 using Core.Infrastructure.Localization;
 using Core.Infrastructure.Locking;
 using Core.Infrastructure.Outbox;
@@ -30,6 +32,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
@@ -66,6 +69,24 @@ public static class DependencyInjection
         );
         services.AddSingleton<IIdEncryptionService, IdEncryptionService>();
 
+        // Preserve full multi-module DatabaseOptions (including Mode & Modules map) before registering CoreDbContext
+        var rootDbOptions = new DatabaseOptions();
+        configuration.GetSection(DatabaseOptions.SectionName).Bind(rootDbOptions);
+        if (string.IsNullOrEmpty(rootDbOptions.ConnectionString))
+        {
+            rootDbOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
+        }
+        services.TryAddSingleton(rootDbOptions);
+
+        // Multi-Database registration for CoreDbContext (sequence counters & platform receipts)
+        services.AddModuleMultiProviderDatabase<
+            CoreDbContext,
+            SqlServerCoreDbContext,
+            OracleCoreDbContext,
+            PostgreSqlCoreDbContext
+        >(configuration, "Core");
+
         // Register Module Receipt Context Registry and Resolver for durable idempotency
         services.AddSingleton<ModuleReceiptContextRegistry>();
         services.AddScoped<
@@ -74,6 +95,7 @@ public static class DependencyInjection
         >();
         services.AddHostedService<IdempotencyStartupValidator>();
         services.AddModuleReceiptContext<CoreDbContext>("Core");
+        services.AddSingleton<IModuleSeeder, CoreModuleSeeder>();
 
         // Register mediator notification publishing policy.
         services.Configure<AstraFlow.Mediator.NotificationPublishOptions>(
@@ -102,8 +124,9 @@ public static class DependencyInjection
         // Register Export Service (Excel, PDF, CSV)
         services.AddSingleton<IExportService, AuditExportService>();
 
-        // Register Sequence Generator (for autoSequencePattern entity fields)
+        // Register Sequence Generator (durable 3-DB counters via CoreDbContext) & canonical QR generator
         services.AddSingleton<ISequenceGenerator, SequenceGenerator>();
+        services.AddSingleton<IQrCodeGenerator, QrCodeGenerator>();
 
         // NOTE: IAuditLogRepository is NOT registered here.
         // It depends on IAuditDbContext (only available in Identity module).
@@ -556,6 +579,7 @@ public static class DependencyInjection
         services.AddScoped<IAutoRegisteredJob>(sp =>
             sp.GetRequiredService<IdempotencyReceiptPurgeJob>()
         );
+        services.AddScoped<IIdempotencyReceiptPurger, RegisteredModuleReceiptPurger>();
 
         // ── Distributed Locking (config-driven: InMemory | Redis) ──
         var lockProvider =

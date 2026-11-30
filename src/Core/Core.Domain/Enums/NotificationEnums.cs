@@ -43,3 +43,13 @@ public enum NotificationTarget
     Tenant,
     Broadcast,
 }
+
+/// <summary>
+/// Delivery lifecycle state of a persisted notification dispatch idempotency record.
+/// </summary>
+public enum NotificationDispatchStatus
+{
+    Pending = 0,
+    Dispatched = 1,
+    Failed = 2,
+}

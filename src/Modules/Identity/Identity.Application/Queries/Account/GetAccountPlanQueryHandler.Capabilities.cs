@@ -80,6 +80,12 @@ public sealed partial class GetAccountPlanQueryHandler
             "CustomFields.Enabled",
             ct
         );
+        var academyEnabled = await IsModuleFeatureEnabledAsync(
+            tenantId,
+            isPlatformSovereign,
+            "Academy.Enabled",
+            ct
+        );
 
         var capabilities = new List<AccountModuleCapabilityDto>
         {
@@ -172,9 +178,18 @@ public sealed partial class GetAccountPlanQueryHandler
                 customFieldsEnabled ? null : "SCRIPE Professional Operations Edition",
                 "customfields.read"
             ),
+            new(
+                "Academy.EnrollmentEngine",
+                "Academy",
+                "Multi-Sport Term Schedules & Roster Administration",
+                "Academy Operations",
+                ResolveState(academyEnabled, HasPermPrefix("academy")),
+                academyEnabled ? null : "SCRIPE Sports Pro Edition",
+                "academy-programs.view"
+            ),
         };
 
-        // Omit unshipped modules (Academy, FootballIntelligence) unless explicitly enabled for the tenant.
+        // Omit unshipped modules (FootballIntelligence) unless explicitly enabled for the tenant.
         if (
             !isPlatformSovereign
             && _featureChecker is not null
@@ -182,21 +197,6 @@ public sealed partial class GetAccountPlanQueryHandler
             && tid != Guid.Empty
         )
         {
-            if (await _featureChecker.IsEnabledAsync(tid, "Academy.Enabled", ct))
-            {
-                capabilities.Add(
-                    new(
-                        "Academy.EnrollmentEngine",
-                        "Academy",
-                        "Multi-Sport Term Schedules & Roster Administration",
-                        "Academy Operations",
-                        HasPermPrefix("academy") ? "AllowedAndActive" : "OrgOwnsRequestRole",
-                        null,
-                        "academy.programs.read"
-                    )
-                );
-            }
-
             if (await _featureChecker.IsEnabledAsync(tid, "FootballIntelligence.Enabled", ct))
             {
                 capabilities.Add(

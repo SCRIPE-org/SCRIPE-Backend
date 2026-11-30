@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using API.Security;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
 
 namespace API.Extensions;
 
@@ -133,7 +134,11 @@ public static partial class RateLimitingConfiguration
             context =>
             {
                 var clientIp = ResolveClientIp(context);
-                var endpointKey = (context.Request.Path.Value ?? "unknown")
+                var endpointKey = (
+                    (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText
+                    ?? context.Request.Path.Value
+                    ?? "unknown"
+                )
                     .TrimEnd('/')
                     .ToLowerInvariant();
                 var permitLimit =
@@ -157,12 +162,9 @@ public static partial class RateLimitingConfiguration
                 var endpointKey = (context.Request.Path.Value ?? "unknown")
                     .TrimEnd('/')
                     .ToLowerInvariant();
-                var permitLimit =
-                    settings.AccountSetupLimit > 0 ? settings.AccountSetupLimit : 20;
+                var permitLimit = settings.AccountSetupLimit > 0 ? settings.AccountSetupLimit : 20;
                 var windowMinutes =
-                    settings.AccountSetupWindowMinutes > 0
-                        ? settings.AccountSetupWindowMinutes
-                        : 5;
+                    settings.AccountSetupWindowMinutes > 0 ? settings.AccountSetupWindowMinutes : 5;
 
                 return CreateDistributedPartition(
                     store,

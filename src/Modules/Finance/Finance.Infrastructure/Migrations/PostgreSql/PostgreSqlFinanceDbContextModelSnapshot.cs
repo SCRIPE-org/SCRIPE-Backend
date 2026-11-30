@@ -328,6 +328,9 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
+                    b.HasIndex("TenantId", "SourceReference")
+                        .IsUnique();
+
                     b.ToTable("customer_invoices", "finance");
                 });
 

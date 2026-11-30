@@ -48,7 +48,11 @@ public sealed class GetNotificationsQueryHandler
                 n.ReadAt,
                 n.ActionUrl,
                 n.MetadataJson,
-                n.CreatedAt
+                n.CreatedAt,
+                n.TitleEn,
+                n.TitleAr,
+                n.BodyEn,
+                n.BodyAr
             ))
             .ToList();
 

@@ -433,6 +433,14 @@ public sealed partial class DataExchangeOrchestrator
             );
         }
 
+        if (desc.SupportedModes.Count == 0)
+            return Result.Failure(
+                Error.Validation(
+                    "DataTransfer.ExportOnly",
+                    $"Entity '{desc.EntityKey}' is configured as export-only and does not support import operations."
+                )
+            );
+
         if (!HasPerm(desc.RequiredImportPermission))
             return Result.Failure(
                 Error.Forbidden(

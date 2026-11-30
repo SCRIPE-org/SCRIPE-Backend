@@ -61,6 +61,45 @@ public static class SeedingExtensions
     /// </summary>
     public static async Task<bool> ExecuteCliSeedModeAsync(this WebApplication app, string[] args)
     {
+        var isUatSeedMode = Array.Exists(
+            args,
+            arg => string.Equals(arg, "--seed-uat-academy", StringComparison.OrdinalIgnoreCase)
+        );
+
+        if (isUatSeedMode)
+        {
+            var uatLogger = app
+                .Services.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("SCRIPE.CliSeed");
+            try
+            {
+                SeedingEnvironmentGuard.EnsureDevSeedingAllowed(app.Environment, app.Configuration);
+                using (var scope = app.Services.CreateScope())
+                {
+                    await API.Seeding.AcademyUatEnvironmentProvisioner.ProvisionAsync(
+                        scope.ServiceProvider,
+                        CancellationToken.None,
+                        force: true
+                    );
+                }
+
+                uatLogger.LogInformation(
+                    "Academy UAT provisioning completed successfully via CLI."
+                );
+                Environment.ExitCode = 0;
+                await app.DisposeAsync();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                uatLogger.LogCritical(ex, "Academy UAT provisioning failed: {Message}", ex.Message);
+                await Console.Error.WriteLineAsync($"[SCRIPE SEED ERROR] {ex.Message}");
+                Environment.ExitCode = 1;
+                await app.DisposeAsync();
+                return true;
+            }
+        }
+
         var isCliSeedMode = Array.Exists(
             args,
             arg => arg.StartsWith("--seed", StringComparison.OrdinalIgnoreCase)

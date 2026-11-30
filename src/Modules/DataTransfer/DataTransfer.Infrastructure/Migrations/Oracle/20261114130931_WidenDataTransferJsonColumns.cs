@@ -12,7 +12,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
         {
             migrationBuilder.AlterColumn<string>(
                 name: "ERROR_SUMMARY",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 table: "data_transfer_jobs",
                 type: "CLOB",
                 nullable: true,
@@ -28,7 +28,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
         {
             migrationBuilder.AlterColumn<string>(
                 name: "ERROR_SUMMARY",
-                schema: "datatransfer",
+                schema: "DATATRANSFER",
                 table: "data_transfer_jobs",
                 type: "VARCHAR2(2000)",
                 maxLength: 2000,

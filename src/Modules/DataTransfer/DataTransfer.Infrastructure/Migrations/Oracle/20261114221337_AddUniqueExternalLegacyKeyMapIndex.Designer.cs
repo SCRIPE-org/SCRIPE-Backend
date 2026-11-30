@@ -362,7 +362,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "Status", "CreatedAt");
 
-                    b.ToTable("data_transfer_jobs", "datatransfer");
+                    b.ToTable("data_transfer_jobs", "DATATRANSFER");
                 });
 
             modelBuilder.Entity("DataTransfer.Domain.Entities.ExternalLegacyKeyMap", b =>
@@ -440,7 +440,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "EntityKey", "InternalEntityId");
 
-                    b.ToTable("external_legacy_key_maps", "datatransfer");
+                    b.ToTable("external_legacy_key_maps", "DATATRANSFER");
                 });
 
             modelBuilder.Entity("DataTransfer.Domain.Entities.SavedMappingPreset", b =>
@@ -527,7 +527,7 @@ namespace DataTransfer.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "EntityKey", "Name");
 
-                    b.ToTable("saved_mapping_presets", "datatransfer");
+                    b.ToTable("saved_mapping_presets", "DATATRANSFER");
                 });
 #pragma warning restore 612, 618
         }

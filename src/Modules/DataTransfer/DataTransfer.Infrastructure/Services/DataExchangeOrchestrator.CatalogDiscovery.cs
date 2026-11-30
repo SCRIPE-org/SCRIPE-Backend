@@ -54,6 +54,7 @@ public sealed partial class DataExchangeOrchestrator
                 importStudioEnabled
                 && moduleRequiredEnabled
                 && moduleImportEnabled
+                && desc.SupportedModes.Count > 0
                 && HasPerm(desc.RequiredImportPermission)
                 && (
                     HasPerm(desc.RequiredCreatePermission) || HasPerm(desc.RequiredUpdatePermission)

@@ -23,6 +23,45 @@ namespace Core.Infrastructure.Migrations.Oracle
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Core.Domain.Entities.CoreSequenceCounter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("ID");
+
+                    b.Property<long>("LastNumber")
+                        .HasColumnType("NUMBER(19)")
+                        .HasColumnName("LAST_NUMBER");
+
+                    b.Property<string>("PeriodKey")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("VARCHAR2(16)")
+                        .HasColumnName("PERIOD_KEY");
+
+                    b.Property<string>("SequenceKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("SEQUENCE_KEY");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("TENANT_ID");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("UPDATED_AT_UTC");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "SequenceKey", "PeriodKey")
+                        .IsUnique();
+
+                    b.ToTable("CORE_SEQUENCE_COUNTERS", "CORE");
+                });
+
             modelBuilder.Entity("Core.Domain.Entities.ModuleIdempotencyReceipt", b =>
                 {
                     b.Property<Guid>("Id")

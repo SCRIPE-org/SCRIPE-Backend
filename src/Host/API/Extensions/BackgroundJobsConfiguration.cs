@@ -1,5 +1,6 @@
 // FILE-EXCEPTION: file length
 using System.Reflection;
+using Academy.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.BackgroundJobs;
 using CRM.Infrastructure.BackgroundJobs;
 using DataTransfer.Infrastructure.BackgroundJobs;

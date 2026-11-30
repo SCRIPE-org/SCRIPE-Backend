@@ -330,6 +330,10 @@ namespace Finance.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("TenantId", "SchedulableResourceId");
 
+                    b.HasIndex("TenantId", "SourceReference")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL AND [SourceReference] IS NOT NULL");
+
                     b.ToTable("CustomerInvoices", "finance");
                 });
 

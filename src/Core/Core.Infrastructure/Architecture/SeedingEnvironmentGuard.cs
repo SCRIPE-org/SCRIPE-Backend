@@ -91,6 +91,7 @@ public static class SeedingEnvironmentGuard
                 arg =>
                     arg.Equals("--seed-dev", StringComparison.OrdinalIgnoreCase)
                     || arg.StartsWith("--seed-dev=", StringComparison.OrdinalIgnoreCase)
+                    || arg.Equals("--seed-uat-academy", StringComparison.OrdinalIgnoreCase)
             )
             || configuration?.GetValue<bool>("SeedDatabase:SeedDevData", false) == true
             || configuration?.GetValue<bool>("SeedDatabase:IncludeDevData", false) == true;

@@ -82,9 +82,14 @@ public static class DependencyInjection
 
         // Cross-module read contract (D-12/D-25): mandatory, no permissive no-op default.
         services.AddScoped<ISiteReader, SiteReader>();
+        services.AddScoped<IBranchOperationsReader, BranchOperationsReader>();
         services.AddScoped<
             IOperationalScopeTargetOwnershipVerifier,
             SiteOperationalScopeOwnershipVerifier
+        >();
+        services.AddScoped<
+            IOperationalScopeTargetOwnershipVerifier,
+            OrganizationBranchOwnershipVerifier
         >();
         services.AddScoped<
             Core.Application.Abstractions.Crm.ICrmTenantTeamLookupReader,

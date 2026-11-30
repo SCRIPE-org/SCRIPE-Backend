@@ -4,6 +4,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
+using Venue.Application.Contracts;
 using Venue.Application.Validation;
 using Venue.Domain.Interfaces;
 
@@ -23,6 +24,7 @@ public sealed class CreateFacilityResourceProfileCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IDistributedLock _distributedLock;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
+    private readonly IVenueSportsContract? _sportsContract;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CreateFacilityResourceProfileCommandHandler"/>.
@@ -35,7 +37,8 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         IDistributedLock distributedLock,
-        FacilityOperationalScopeGuard scopeGuard
+        FacilityOperationalScopeGuard scopeGuard,
+        IVenueSportsContract? sportsContract = null
     )
     {
         _repository = repository;
@@ -46,6 +49,7 @@ public sealed class CreateFacilityResourceProfileCommandHandler
         _currentUser = currentUser;
         _distributedLock = distributedLock;
         _scopeGuard = scopeGuard;
+        _sportsContract = sportsContract;
     }
 
     /// <summary>
@@ -99,11 +103,23 @@ public sealed class CreateFacilityResourceProfileCommandHandler
 
         var usageTypesResult = FacilityResourceProfileValidation.BuildUsageTypes(
             request.UsageTypes,
-            _l
+            _l,
+            _idEncryption
         );
         if (!usageTypesResult.IsSuccess)
         {
             return usageTypesResult.Error;
+        }
+
+        var sportValidation = await FacilityResourceProfileValidation.ValidateUsageTypeSportsAsync(
+            usageTypesResult.Value,
+            _sportsContract,
+            _l,
+            ct
+        );
+        if (!sportValidation.IsSuccess)
+        {
+            return sportValidation.Error;
         }
 
         // True-concurrent duplicate-Code creation was an uncaught-500 path: two simultaneous

@@ -2,6 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace Hrms.Infrastructure.Services;
 
@@ -16,10 +17,18 @@ namespace Hrms.Infrastructure.Services;
 public sealed class StaffReader : IStaffReader
 {
     private readonly IStaffMemberRepository _repository;
+    private readonly IStaffAssignmentRepository? _assignmentRepository;
+    private readonly IIdEncryptionService? _idEncryption;
 
-    public StaffReader(IStaffMemberRepository repository)
+    public StaffReader(
+        IStaffMemberRepository repository,
+        IStaffAssignmentRepository? assignmentRepository = null,
+        IIdEncryptionService? idEncryption = null
+    )
     {
         _repository = repository;
+        _assignmentRepository = assignmentRepository;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<StaffSummary>> GetByIdAsync(
@@ -41,6 +50,119 @@ public sealed class StaffReader : IStaffReader
         }
 
         var fullName = $"{staff.FirstName} {staff.LastName}".Trim();
-        return new StaffSummary(staff.Id, tenantId, fullName, staff.Email, staff.IsActive);
+        return new StaffSummary(
+            staff.Id,
+            tenantId,
+            fullName,
+            staff.Email,
+            staff.IsActive,
+            staff.IdentityUserId
+        );
+    }
+
+    public async Task<Guid?> GetActiveStaffIdForUserAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || identityUserId == Guid.Empty)
+            return null;
+
+        var links = await _repository
+            .AsNoTracking()
+            .Where(staff =>
+                staff.TenantId == tenantId
+                && staff.IdentityUserId == identityUserId
+                && staff.IsActive
+                && !staff.IsDeleted
+            )
+            .Select(staff => staff.Id)
+            .Take(2)
+            .ToListAsync(ct);
+        return links.Count == 1 ? links[0] : null;
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> GetAssignedOrganizationUnitIdsForUserAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || identityUserId == Guid.Empty || _assignmentRepository is null)
+        {
+            return Array.Empty<Guid>();
+        }
+
+        var staffIds = await _repository
+            .AsNoTracking()
+            .Where(staff =>
+                staff.TenantId == tenantId
+                && staff.IdentityUserId == identityUserId
+                && staff.IsActive
+                && !staff.IsDeleted
+            )
+            .Select(staff => staff.Id)
+            .ToListAsync(ct);
+
+        if (staffIds.Count == 0)
+        {
+            return Array.Empty<Guid>();
+        }
+
+        var staffIdSet = staffIds.ToHashSet();
+        var utcNow = DateTime.UtcNow;
+
+        var activeAssignments = await _assignmentRepository
+            .AsNoTracking()
+            .Where(assignment =>
+                assignment.TenantId == tenantId
+                && !assignment.IsDeleted
+                && assignment.ValidFrom <= utcNow
+                && (!assignment.ValidTo.HasValue || assignment.ValidTo.Value >= utcNow)
+            )
+            .Select(assignment => new { assignment.StaffMemberId, assignment.OrganizationUnitId })
+            .ToListAsync(ct);
+
+        if (activeAssignments.Count == 0)
+        {
+            return Array.Empty<Guid>();
+        }
+
+        var unitIds = new HashSet<Guid>();
+        foreach (var assignment in activeAssignments)
+        {
+            var resolvedStaffId = TryResolveGuid(assignment.StaffMemberId);
+            if (!resolvedStaffId.HasValue || !staffIdSet.Contains(resolvedStaffId.Value))
+            {
+                continue;
+            }
+
+            var resolvedUnitId = TryResolveGuid(assignment.OrganizationUnitId);
+            if (resolvedUnitId.HasValue && resolvedUnitId.Value != Guid.Empty)
+            {
+                unitIds.Add(resolvedUnitId.Value);
+            }
+        }
+
+        return unitIds;
+    }
+
+    private Guid? TryResolveGuid(string? rawOrEncrypted)
+    {
+        if (string.IsNullOrWhiteSpace(rawOrEncrypted))
+        {
+            return null;
+        }
+
+        var decrypted = _idEncryption?.TryDecrypt(rawOrEncrypted);
+        if (decrypted.HasValue && decrypted.Value != Guid.Empty)
+        {
+            return decrypted.Value;
+        }
+
+        return Guid.TryParse(rawOrEncrypted.Trim(), out var parsed) && parsed != Guid.Empty
+            ? parsed
+            : null;
     }
 }

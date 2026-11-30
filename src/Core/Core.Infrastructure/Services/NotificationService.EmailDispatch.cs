@@ -26,11 +26,36 @@ public sealed partial class NotificationService
         CancellationToken ct
     )
     {
+        await TryEnqueueEmailNotificationAsync(
+            dbContext,
+            targetUserId,
+            title,
+            body,
+            type,
+            category,
+            actionUrl,
+            isCriticalSecurity,
+            ct
+        );
+    }
+
+    private async Task<(bool Succeeded, string? ErrorMessage)> TryEnqueueEmailNotificationAsync(
+        INotificationDbContext dbContext,
+        Guid targetUserId,
+        string title,
+        string body,
+        NotificationType type,
+        NotificationCategory category,
+        string? actionUrl,
+        bool isCriticalSecurity,
+        CancellationToken ct
+    )
+    {
         try
         {
             var recipientEmail = await dbContext.GetRecipientEmailAsync(targetUserId, ct);
             if (string.IsNullOrWhiteSpace(recipientEmail))
-                return;
+                return (true, null);
 
             var badgeColor = isCriticalSecurity ? "#EF4444" : "#84CC16";
             var safeActionUrl = EmailSecurityPolicies.SafeActionUrl(actionUrl);
@@ -66,20 +91,21 @@ public sealed partial class NotificationService
                     Subject: EmailHeaderSanitizer.Sanitize($"[SCRIPE {category}] {title}"),
                     Body: htmlBody,
                     IsHtml: true,
-                    SenderRole: isCriticalSecurity
-                        ? EmailSenderRole.Security
-                        : EmailSenderRole.Ops
+                    SenderRole: isCriticalSecurity ? EmailSenderRole.Security : EmailSenderRole.Ops
                 ),
                 ct
             );
+
+            return (true, null);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(
                 ex,
                 "Failed to enqueue email notification for user {UserId}",
                 targetUserId
             );
+            return (false, ex.Message);
         }
     }
 
@@ -122,9 +148,6 @@ public sealed partial class NotificationService
         var dbContext = scope.ServiceProvider.GetRequiredService<INotificationDbContext>();
         return await dbContext
             .UserNotifications.IgnoreQueryFilters()
-            .CountAsync(
-                n => n.UserId == userId && !n.IsRead && n.TenantId == tenantId,
-                ct
-            );
+            .CountAsync(n => n.UserId == userId && !n.IsRead && n.TenantId == tenantId, ct);
     }
 }

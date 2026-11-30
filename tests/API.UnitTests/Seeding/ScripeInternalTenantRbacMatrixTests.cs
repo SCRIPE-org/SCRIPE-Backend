@@ -20,7 +20,7 @@ namespace API.UnitTests.Seeding;
 
 /// <summary>
 /// Full-catalog live-provider acceptance tests for the sovereign <c>SCRIPE</c> internal tenant:
-/// verifies all 19 compiled permission providers (<c>490</c> catalog -> <c>389</c> active pool),
+/// verifies compiled permission providers (<c>538</c> catalog -> <c>437</c> active pool),
 /// exact 16-role permission counts/scopes/FLS/SoD invariants, 10 UserGroups,
 /// <c>GRP_SCRIPE_PII_MASKED</c> dotted-resource overlays, workspace entry policies,
 /// <c>MR-01..MR-05</c> multi-role resolution, and repeat-seed idempotency.
@@ -30,7 +30,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
     private static readonly IReadOnlyDictionary<string, int> ExpectedRolePermissionCounts =
         new Dictionary<string, int>(StringComparer.Ordinal)
         {
-            ["T_SCRIPE_SA"] = 389,
+            ["T_SCRIPE_SA"] = 437,
             ["T_SCRIPE_EXEC_LEAD"] = 59,
             ["T_SCRIPE_IT_SEC"] = 133,
             ["T_SCRIPE_COMPLIANCE_DPO"] = 56,
@@ -72,7 +72,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
     };
 
     [Fact]
-    public async Task LiveCatalogSeed_ProducesExact389Pool16Roles10Groups5Policies_AndIsIdempotentOnRestart()
+    public async Task LiveCatalogSeed_ProducesExact437Pool16Roles10Groups5Policies_AndIsIdempotentOnRestart()
     {
         var dbName = $"ScripeLiveMatrix_{Guid.NewGuid():N}";
         await using var sp = BuildSeedServiceProvider(dbName);
@@ -126,7 +126,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             );
         }
 
-        catalogPerms.Should().HaveCount(490);
+        catalogPerms.Should().HaveCount(538);
         catalogPerms.Count(p => p.PlatformOnly).Should().Be(69);
 
         var devSeeder = new IdentityDevDataSeeder();
@@ -170,7 +170,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             .Include(tp => tp.Permission)
             .Where(tp => tp.TenantId == scripeTenant.Id && !tp.IsDeleted && tp.IsActive)
             .ToListAsync();
-        tenantPerms.Should().HaveCount(389);
+        tenantPerms.Should().HaveCount(437);
         tenantPerms
             .Should()
             .OnlyContain(tp =>
@@ -452,7 +452,7 @@ public sealed class ScripeInternalTenantRbacMatrixTests
             .Include(tp => tp.Permission)
             .Where(tp => tp.TenantId == scripeId && !tp.IsDeleted)
             .ToListAsync();
-        activeTenantPerms.Should().HaveCount(389);
+        activeTenantPerms.Should().HaveCount(437);
         activeTenantPerms
             .Should()
             .NotContain(tp => tp.Permission.RequiredModule is "Plugins" or "Marketplace");
@@ -475,9 +475,11 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         Guid scripeId
     )
     {
-        var catalog = (
-            await verifyDb.Permissions.AsNoTracking().ToListAsync()
-        ).ToDictionary(p => p.PermissionCode, p => p.Resource, StringComparer.OrdinalIgnoreCase);
+        var catalog = (await verifyDb.Permissions.AsNoTracking().ToListAsync()).ToDictionary(
+            p => p.PermissionCode,
+            p => p.Resource,
+            StringComparer.OrdinalIgnoreCase
+        );
         var knownResources = catalog.Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         async Task<(
@@ -553,7 +555,9 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         // MR-01: CRM Rep (60) + HR Coord (75)
         var (mr01Fls, _, mr01Landing) = await ResolveAsync("scripe_mr_crm_hr");
         mr01Landing.Should().Be("workspace:crm");
-        mr01Fls["crm.opportunities"].Should().Contain(["estimatedAmount", "closeNotes", "approvalEvidenceRef"]);
+        mr01Fls["crm.opportunities"]
+            .Should()
+            .Contain(["estimatedAmount", "closeNotes", "approvalEvidenceRef"]);
         mr01Fls["crm.opportunities"].Should().HaveCount(3);
         mr01Fls["employment-records"].Should().Contain(["startDate", "endDate", "employmentType"]);
         mr01Fls["employment-records"].Should().HaveCount(3);
@@ -578,7 +582,12 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         var (mr05Fls, _, _) = await ResolveAsync("scripe_mr_pii_masked");
         mr05Fls["crm.opportunities"]
             .Should()
-            .Contain(["estimatedAmount", "directCreateRationale", "closeNotes", "approvalEvidenceRef"]);
+            .Contain([
+                "estimatedAmount",
+                "directCreateRationale",
+                "closeNotes",
+                "approvalEvidenceRef",
+            ]);
         mr05Fls["crm.opportunities"].Should().HaveCount(4);
         mr05Fls["admins"].Should().Contain(["phoneNumber", "email", "notes", "lastLoginAt"]);
         mr05Fls["admins"].Should().HaveCount(4);

@@ -1,4 +1,4 @@
-﻿using Core.Infrastructure.Persistence;
+using Core.Infrastructure.Persistence;
 using Finance.Domain.Entities;
 using Finance.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +35,42 @@ public sealed class CustomerInvoiceRepository
                 e => e.TenantId == tenantId && e.ReservationId == reservationId,
                 ct
             );
+
+    public Task<CustomerInvoice?> GetBySourceReferenceAsync(
+        Guid tenantId,
+        string sourceReference,
+        CancellationToken ct = default
+    ) =>
+        AsQueryableIgnoreFilters()
+            .FirstOrDefaultAsync(
+                e => e.TenantId == tenantId && e.SourceReference == sourceReference,
+                ct
+            );
+
+    public Task<CustomerInvoice?> GetByInvoiceNumberAsync(
+        Guid tenantId,
+        string invoiceNumber,
+        CancellationToken ct = default
+    ) =>
+        AsQueryableIgnoreFilters()
+            .FirstOrDefaultAsync(
+                e => e.TenantId == tenantId && e.InvoiceNumber == invoiceNumber,
+                ct
+            );
+
+    public async Task<IReadOnlyList<CustomerInvoice>> GetBySourceReferencesAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string> sourceReferences,
+        CancellationToken ct = default
+    )
+    {
+        if (sourceReferences.Count == 0)
+            return Array.Empty<CustomerInvoice>();
+
+        return await AsQueryableIgnoreFilters()
+            .Where(e => e.TenantId == tenantId && sourceReferences.Contains(e.SourceReference))
+            .ToListAsync(ct);
+    }
 
     public async Task<(IReadOnlyList<CustomerInvoice> Items, int TotalCount)> GetPagedAsync(
         int page,

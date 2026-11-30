@@ -109,10 +109,14 @@ public sealed class AccountPlanCapabilityTests
         );
         Assert.DoesNotContain(
             disabledPlan.Value.Quotas,
+            q => q.QuotaCode.StartsWith("Academy.", StringComparison.Ordinal)
+        );
+        Assert.DoesNotContain(
+            disabledPlan.Value.Quotas,
             q => q.QuotaCode == "Integrations.ApiKeys.MaxPerTenant"
         );
 
-        // Enable Integrations + Venue + CRM
+        // Enable Integrations + Venue + CRM + Academy
         _featureChecker
             .IsEnabledAsync(tenantId, "Integrations.Access", Arg.Any<CancellationToken>())
             .Returns(true);
@@ -127,6 +131,9 @@ public sealed class AccountPlanCapabilityTests
             .Returns(true);
         _featureChecker
             .IsEnabledAsync(tenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        _featureChecker
+            .IsEnabledAsync(tenantId, "Academy.Enabled", Arg.Any<CancellationToken>())
             .Returns(true);
         _featureChecker
             .GetLimitAsync(
@@ -150,6 +157,15 @@ public sealed class AccountPlanCapabilityTests
         _featureChecker
             .GetLimitAsync(tenantId, "CRM.MaxLeads", Arg.Any<CancellationToken>())
             .Returns(-1);
+        _featureChecker
+            .GetLimitAsync(tenantId, "Academy.MaxAthletes", Arg.Any<CancellationToken>())
+            .Returns(250);
+        _featureChecker
+            .GetLimitAsync(tenantId, "Academy.MaxPrograms", Arg.Any<CancellationToken>())
+            .Returns(10);
+        _featureChecker
+            .GetLimitAsync(tenantId, "Academy.MaxTrainingGroups", Arg.Any<CancellationToken>())
+            .Returns(20);
 
         var enabledPlan = await handler.Handle(new GetAccountPlanQuery(), CancellationToken.None);
         Assert.True(enabledPlan.IsSuccess);
@@ -176,6 +192,18 @@ public sealed class AccountPlanCapabilityTests
         Assert.Contains(
             enabledPlan.Value.Quotas,
             q => q.QuotaCode == "CRM.MaxLeads" && q.IsUnlimited
+        );
+        Assert.Contains(
+            enabledPlan.Value.Quotas,
+            q => q.QuotaCode == "Academy.MaxAthletes" && q.Limit == 250
+        );
+        Assert.Contains(
+            enabledPlan.Value.Quotas,
+            q => q.QuotaCode == "Academy.MaxPrograms" && q.Limit == 10
+        );
+        Assert.Contains(
+            enabledPlan.Value.Quotas,
+            q => q.QuotaCode == "Academy.MaxTrainingGroups" && q.Limit == 20
         );
     }
 
@@ -204,7 +232,14 @@ public sealed class AccountPlanCapabilityTests
 
         Assert.True(result.IsSuccess);
         var caps = result.Value.Capabilities;
-        Assert.DoesNotContain(caps, c => c.ModuleName is "Academy" or "FootballIntelligence");
+        Assert.DoesNotContain(caps, c => c.ModuleName == "FootballIntelligence");
+        Assert.Contains(
+            caps,
+            c =>
+                c.ModuleName == "Academy"
+                && c.AccessState == "LockedUpgradeRequired"
+                && c.RequiredPermissionCode == "academy-programs.view"
+        );
         Assert.Contains(
             caps,
             c => c.ModuleName == "Venue" && c.AccessState == "LockedUpgradeRequired"

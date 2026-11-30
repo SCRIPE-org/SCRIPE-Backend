@@ -1961,6 +1961,10 @@ namespace Venue.Infrastructure.Migrations.Oracle
                                 .HasColumnType("RAW(2000)")
                                 .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
+                            b1.Property<Guid?>("SportId")
+                                .HasColumnType("RAW(16)")
+                                .HasColumnName("S_P_O_R_T__I_D");
+
                             b1.HasKey("Id");
 
                             b1.HasIndex("FacilityResourceProfileId", "Code")

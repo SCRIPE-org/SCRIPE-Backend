@@ -13,7 +13,7 @@ public sealed class DataTransferJobConfiguration : IEntityTypeConfiguration<Data
     /// <param name="builder">Entity type builder for <see cref="DataTransferJob"/>.</param>
     public void Configure(EntityTypeBuilder<DataTransferJob> builder)
     {
-        builder.ToTable("data_transfer_jobs", "datatransfer");
+        builder.ToTable("data_transfer_jobs");
         builder.HasKey(x => x.Id);
         builder.Ignore(x => x.DomainEvents);
 

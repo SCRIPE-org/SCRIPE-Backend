@@ -69,6 +69,8 @@ services:
       - ServiceDiscovery__Services__Finance=http://finance:8080
       - ServiceDiscovery__Services__CRM=http://crm:8080
       - ServiceDiscovery__Services__DataTransfer=http://data-transfer:8080
+      - ServiceDiscovery__Services__Academy=http://academy:8080
+      - ServiceDiscovery__Services__SportsCore=http://academy:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -531,6 +533,29 @@ services:
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
       - Database__Modules__DataTransfer__ConnectionString=Server=host.docker.internal\SEIF;Database=DataTransfer;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Academy Module -- Port 5023 (uses SQL Server) ──
+  academy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:5023:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Academy
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Academy__ConnectionString=Server=host.docker.internal\SEIF;Database=Academy;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__SportsCore__ConnectionString=Server=host.docker.internal\SEIF;Database=SportsCore;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started

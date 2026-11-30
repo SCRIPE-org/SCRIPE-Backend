@@ -622,6 +622,7 @@ public static class EditionSeeder
         values["DataTransfer.Import"] = "false";
         values["DataTransfer.Export"] = "true";
         values["DataTransfer.MultiSheetMigration"] = "false";
+        values["SportsCore.Enabled"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -681,6 +682,11 @@ public static class EditionSeeder
         values["DataTransfer.Import"] = "true";
         values["DataTransfer.Export"] = "true";
         values["DataTransfer.MultiSheetMigration"] = "false";
+        values["Academy.Enabled"] = "true";
+        values["Academy.MaxAthletes"] = "250";
+        values["Academy.MaxPrograms"] = "10";
+        values["Academy.MaxTrainingGroups"] = "20";
+        values["SportsCore.Enabled"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -713,6 +719,11 @@ public static class EditionSeeder
         values["Venue.MaxReservationsPerMonth"] = "2500";
         values["Venue.MaxActiveHolds"] = "50";
         values["Venue.MaxBookingDaysInAdvance"] = "90";
+        values["Academy.Enabled"] = "true";
+        values["Academy.MaxAthletes"] = "1000";
+        values["Academy.MaxPrograms"] = "50";
+        values["Academy.MaxTrainingGroups"] = "100";
+        values["SportsCore.Enabled"] = "true";
         values["OrganizationCore.Enabled"] = "true";
         values["OrganizationCore.Access"] = "true";
         values["OrganizationCore.Branches.MaxPerTenant"] = "10";
@@ -772,6 +783,11 @@ public static class EditionSeeder
         values["Venue.MaxReservationsPerMonth"] = "-1";
         values["Venue.MaxActiveHolds"] = "-1";
         values["Venue.MaxBookingDaysInAdvance"] = "-1";
+        values["Academy.Enabled"] = "true";
+        values["Academy.MaxAthletes"] = "-1";
+        values["Academy.MaxPrograms"] = "-1";
+        values["Academy.MaxTrainingGroups"] = "-1";
+        values["SportsCore.Enabled"] = "true";
         values["OrganizationCore.Enabled"] = "true";
         values["OrganizationCore.Access"] = "true";
         values["OrganizationCore.Branches.MaxPerTenant"] = "-1";
@@ -862,10 +878,11 @@ public static class EditionSeeder
         values["Marketplace.Reviews"] = "false";
         values["Marketplace.CommissionRatePercent"] = "0";
 
-        values["Academy.Enabled"] = "false";
-        values["Academy.MaxAthletes"] = "0";
-        values["Academy.MaxPrograms"] = "0";
-        values["Academy.MaxTrainingGroups"] = "0";
+        values["Academy.Enabled"] = "true";
+        values["Academy.MaxAthletes"] = "-1";
+        values["Academy.MaxPrograms"] = "-1";
+        values["Academy.MaxTrainingGroups"] = "-1";
+        values["SportsCore.Enabled"] = "true";
 
         values["FootballIntelligence.Enabled"] = "false";
         values["FootballIntelligence.MaxEvaluationTemplates"] = "0";
@@ -1025,6 +1042,7 @@ public static class EditionSeeder
             ["Academy.MaxAthletes"] = "0",
             ["Academy.MaxPrograms"] = "0",
             ["Academy.MaxTrainingGroups"] = "0",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
@@ -1280,13 +1298,12 @@ public static class EditionSeeder
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "true",
             ["Finance.Enabled"] = "true",
             ["Finance.OnlineGateways.Enabled"] = "true",
-            // Academy and FootballIntelligence are NOT shipped modules (no directory under
-            // src/Modules). They stay disabled until those modules exist, so no plan sells
-            // what the product cannot deliver. Re-enable together with the module. See VEN-03.
-            ["Academy.Enabled"] = "false",
-            ["Academy.MaxAthletes"] = "0",
-            ["Academy.MaxPrograms"] = "0",
-            ["Academy.MaxTrainingGroups"] = "0",
+            // Academy is shipped (Standard / Pro tier). FootballIntelligence remains unshipped until implemented.
+            ["Academy.Enabled"] = "true",
+            ["Academy.MaxAthletes"] = "250",
+            ["Academy.MaxPrograms"] = "10",
+            ["Academy.MaxTrainingGroups"] = "20",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
@@ -1620,13 +1637,12 @@ public static class EditionSeeder
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "true",
             ["Finance.Enabled"] = "true",
             ["Finance.OnlineGateways.Enabled"] = "true",
-            // Academy and FootballIntelligence are NOT shipped modules (no directory under
-            // src/Modules). They stay disabled until those modules exist, so no plan sells
-            // what the product cannot deliver. Re-enable together with the module. See VEN-03.
-            ["Academy.Enabled"] = "false",
-            ["Academy.MaxAthletes"] = "0",
-            ["Academy.MaxPrograms"] = "0",
-            ["Academy.MaxTrainingGroups"] = "0",
+            // Academy is shipped (Enterprise tier). FootballIntelligence remains unshipped until implemented.
+            ["Academy.Enabled"] = "true",
+            ["Academy.MaxAthletes"] = "-1",
+            ["Academy.MaxPrograms"] = "-1",
+            ["Academy.MaxTrainingGroups"] = "-1",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
@@ -1846,6 +1862,7 @@ public static class EditionSeeder
             ["Academy.MaxAthletes"] = "0",
             ["Academy.MaxPrograms"] = "0",
             ["Academy.MaxTrainingGroups"] = "0",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
@@ -2048,6 +2065,7 @@ public static class EditionSeeder
             ["Academy.MaxAthletes"] = "0",
             ["Academy.MaxPrograms"] = "0",
             ["Academy.MaxTrainingGroups"] = "0",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",

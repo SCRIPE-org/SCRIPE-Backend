@@ -13,6 +13,11 @@ COPY ["src/Core/Core.Domain/Core.Domain.csproj", "src/Core/Core.Domain/"]
 COPY ["src/Core/Core.Application/Core.Application.csproj", "src/Core/Core.Application/"]
 COPY ["src/Core/Core.Infrastructure/Core.Infrastructure.csproj", "src/Core/Core.Infrastructure/"]
 
+# Copy Module projects — Academy
+COPY ["src/Modules/Academy/Academy.Domain/Academy.Domain.csproj", "src/Modules/Academy/Academy.Domain/"]
+COPY ["src/Modules/Academy/Academy.Application/Academy.Application.csproj", "src/Modules/Academy/Academy.Application/"]
+COPY ["src/Modules/Academy/Academy.Infrastructure/Academy.Infrastructure.csproj", "src/Modules/Academy/Academy.Infrastructure/"]
+
 # Copy Module projects — Analytics
 COPY ["src/Modules/Analytics/Analytics.Domain/Analytics.Domain.csproj", "src/Modules/Analytics/Analytics.Domain/"]
 COPY ["src/Modules/Analytics/Analytics.Application/Analytics.Application.csproj", "src/Modules/Analytics/Analytics.Application/"]
@@ -97,6 +102,11 @@ COPY ["src/Modules/PartyKernel/PartyKernel.Infrastructure/PartyKernel.Infrastruc
 COPY ["src/Modules/Plugins/Plugins.Domain/Plugins.Domain.csproj", "src/Modules/Plugins/Plugins.Domain/"]
 COPY ["src/Modules/Plugins/Plugins.Application/Plugins.Application.csproj", "src/Modules/Plugins/Plugins.Application/"]
 COPY ["src/Modules/Plugins/Plugins.Infrastructure/Plugins.Infrastructure.csproj", "src/Modules/Plugins/Plugins.Infrastructure/"]
+
+# Copy Module projects — SportsCore
+COPY ["src/Modules/SportsCore/SportsCore.Domain/SportsCore.Domain.csproj", "src/Modules/SportsCore/SportsCore.Domain/"]
+COPY ["src/Modules/SportsCore/SportsCore.Application/SportsCore.Application.csproj", "src/Modules/SportsCore/SportsCore.Application/"]
+COPY ["src/Modules/SportsCore/SportsCore.Infrastructure/SportsCore.Infrastructure.csproj", "src/Modules/SportsCore/SportsCore.Infrastructure/"]
 
 # Copy Module projects — Venue
 COPY ["src/Modules/Venue/Venue.Domain/Venue.Domain.csproj", "src/Modules/Venue/Venue.Domain/"]
