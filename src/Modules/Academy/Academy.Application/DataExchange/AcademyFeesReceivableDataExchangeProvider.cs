@@ -259,17 +259,15 @@ public sealed class AcademyFeesReceivableDataExchangeProvider(
         DataExchangeRowPayload row,
         DataExchangeExecutionContext context
     ) =>
-        ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>(
-            [
-                new DataExchangeRowValidationError(
-                    row.RowNumber,
-                    row.SheetName,
-                    string.Empty,
-                    "DataTransfer.ExportOnly",
-                    "academy.fees-receivable is strictly ExportOnly and cannot be imported."
-                ),
-            ]
-        );
+        ValueTask.FromResult<IReadOnlyList<DataExchangeRowValidationError>>([
+            new DataExchangeRowValidationError(
+                row.RowNumber,
+                row.SheetName,
+                string.Empty,
+                "DataTransfer.ExportOnly",
+                "academy.fees-receivable is strictly ExportOnly and cannot be imported."
+            ),
+        ]);
 
     public ValueTask<DataExchangeChunkResult> ExecuteChunkAsync(
         IReadOnlyList<DataExchangeRowPayload> rows,
@@ -296,7 +294,10 @@ public sealed class AcademyFeesReceivableDataExchangeProvider(
     )
     {
         var selected = AcademyDataExchangeHelpers.BuildSelectedColumnSet(query);
-        var restricted = new HashSet<string>(query.RestrictedFields, StringComparer.OrdinalIgnoreCase);
+        var restricted = new HashSet<string>(
+            query.RestrictedFields,
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (
             var field in await restrictedFieldsResolver.GetRestrictedFieldsAsync(
                 "academy-enrollments",
@@ -338,17 +339,11 @@ public sealed class AcademyFeesReceivableDataExchangeProvider(
         ).ToDictionary(o => o.Id);
 
         var programMap = (
-            await programRepository.FindAsync(
-                p => p.TenantId == query.TenantId && !p.IsDeleted,
-                ct
-            )
+            await programRepository.FindAsync(p => p.TenantId == query.TenantId && !p.IsDeleted, ct)
         ).ToDictionary(p => p.Id);
 
         var athleteMap = (
-            await athleteRepository.FindAsync(
-                a => a.TenantId == query.TenantId && !a.IsDeleted,
-                ct
-            )
+            await athleteRepository.FindAsync(a => a.TenantId == query.TenantId && !a.IsDeleted, ct)
         ).ToDictionary(a => a.Id);
 
         var allowedBranches = await AcademyDataExchangeHelpers.ResolveAccessibleBranchSetAsync(
@@ -406,7 +401,9 @@ public sealed class AcademyFeesReceivableDataExchangeProvider(
             FinanceReceivableDetailsDto? financeDetails = null;
             if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
                 financeMap.TryGetValue(enrollment.FinanceInvoiceReference, out financeDetails);
-            financeDetails ??= financeMap.GetValueOrDefault($"academy-enrollment:{enrollment.Id:N}");
+            financeDetails ??= financeMap.GetValueOrDefault(
+                $"academy-enrollment:{enrollment.Id:N}"
+            );
 
             var athleteNameEn = athlete is null
                 ? null

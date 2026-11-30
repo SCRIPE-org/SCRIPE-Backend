@@ -1,22 +1,22 @@
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Academy.Application.Queries;
 
-public sealed record GetProgramsQuery(
-    Guid? SportId = null,
-    bool? IsPublishedOnly = null
-) : IQuery<Result<IReadOnlyList<ProgramDto>>>, IRequireFeature
+public sealed record GetProgramsQuery(Guid? SportId = null, bool? IsPublishedOnly = null)
+    : IQuery<Result<IReadOnlyList<ProgramDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class GetProgramsQueryHandler : IRequestHandler<GetProgramsQuery, Result<IReadOnlyList<ProgramDto>>>
+public sealed class GetProgramsQueryHandler
+    : IRequestHandler<GetProgramsQuery, Result<IReadOnlyList<ProgramDto>>>
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly ICurrentUser _currentUser;
@@ -27,7 +27,8 @@ public sealed class GetProgramsQueryHandler : IRequestHandler<GetProgramsQuery, 
         IAcademyRepository<AcademyProgram> programRepository,
         ICurrentUser currentUser,
         IAcademyRepository<ProgramOffering> offeringRepository,
-        IAcademyRepository<TrainingGroup> groupRepository)
+        IAcademyRepository<TrainingGroup> groupRepository
+    )
     {
         _programRepository = programRepository;
         _currentUser = currentUser;
@@ -35,15 +36,23 @@ public sealed class GetProgramsQueryHandler : IRequestHandler<GetProgramsQuery, 
         _groupRepository = groupRepository;
     }
 
-    public async Task<Result<IReadOnlyList<ProgramDto>>> Handle(GetProgramsQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<ProgramDto>>> Handle(
+        GetProgramsQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null)
         {
-            return Result.Failure<IReadOnlyList<ProgramDto>>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<IReadOnlyList<ProgramDto>>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
-        var programs = await _programRepository.FindAsync(p => p.TenantId == tenantId && !p.IsDeleted, ct);
+        var programs = await _programRepository.FindAsync(
+            p => p.TenantId == tenantId && !p.IsDeleted,
+            ct
+        );
         IEnumerable<AcademyProgram> query = programs;
 
         if (request.SportId.HasValue)
@@ -58,21 +67,28 @@ public sealed class GetProgramsQueryHandler : IRequestHandler<GetProgramsQuery, 
 
         // Authoritative reconciliation of distinct group counts per program (DEF-004)
         // Deduplicates groups by distinct GroupId across multi-term / seasonal offerings.
-        var offerings = await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted, ct);
+        var offerings = await _offeringRepository.FindAsync(
+            o => o.TenantId == tenantId && !o.IsDeleted,
+            ct
+        );
         var offeringToProgram = offerings.ToDictionary(o => o.Id, o => o.ProgramId);
         var offeringIds = offeringToProgram.Keys.ToHashSet();
 
-        var groups = offeringIds.Count == 0
-            ? Array.Empty<TrainingGroup>()
-            : await _groupRepository.FindAsync(g => g.TenantId == tenantId && !g.IsDeleted && offeringIds.Contains(g.OfferingId), ct);
+        var groups =
+            offeringIds.Count == 0
+                ? Array.Empty<TrainingGroup>()
+                : await _groupRepository.FindAsync(
+                    g =>
+                        g.TenantId == tenantId
+                        && !g.IsDeleted
+                        && offeringIds.Contains(g.OfferingId),
+                    ct
+                );
 
         var groupCountsByProgram = groups
             .Where(g => offeringToProgram.ContainsKey(g.OfferingId))
             .GroupBy(g => offeringToProgram[g.OfferingId])
-            .ToDictionary(
-                g => g.Key,
-                g => g.Select(x => x.Id).Distinct().Count()
-            );
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Id).Distinct().Count());
 
         IReadOnlyList<ProgramDto> dtos = query
             .OrderBy(p => p.NameEn)
@@ -99,12 +115,15 @@ public sealed class GetProgramsQueryHandler : IRequestHandler<GetProgramsQuery, 
     }
 }
 
-public sealed record GetProgramByIdQuery(Guid ProgramId) : IQuery<Result<ProgramDto>>, IRequireFeature
+public sealed record GetProgramByIdQuery(Guid ProgramId)
+    : IQuery<Result<ProgramDto>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class GetProgramByIdQueryHandler : IRequestHandler<GetProgramByIdQuery, Result<ProgramDto>>
+public sealed class GetProgramByIdQueryHandler
+    : IRequestHandler<GetProgramByIdQuery, Result<ProgramDto>>
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly ICurrentUser _currentUser;
@@ -115,7 +134,8 @@ public sealed class GetProgramByIdQueryHandler : IRequestHandler<GetProgramByIdQ
         IAcademyRepository<AcademyProgram> programRepository,
         ICurrentUser currentUser,
         IAcademyRepository<ProgramOffering> offeringRepository,
-        IAcademyRepository<TrainingGroup> groupRepository)
+        IAcademyRepository<TrainingGroup> groupRepository
+    )
     {
         _programRepository = programRepository;
         _currentUser = currentUser;
@@ -127,7 +147,9 @@ public sealed class GetProgramByIdQueryHandler : IRequestHandler<GetProgramByIdQ
     {
         if (_currentUser.TenantId == null)
         {
-            return Result.Failure<ProgramDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<ProgramDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -137,11 +159,21 @@ public sealed class GetProgramByIdQueryHandler : IRequestHandler<GetProgramByIdQ
             return Result.Failure<ProgramDto>(Error.NotFound("Program not found."));
         }
 
-        var offerings = await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted && o.ProgramId == program.Id, ct);
+        var offerings = await _offeringRepository.FindAsync(
+            o => o.TenantId == tenantId && !o.IsDeleted && o.ProgramId == program.Id,
+            ct
+        );
         var offeringIds = offerings.Select(o => o.Id).ToHashSet();
-        var groups = offeringIds.Count == 0
-            ? Array.Empty<TrainingGroup>()
-            : await _groupRepository.FindAsync(g => g.TenantId == tenantId && !g.IsDeleted && offeringIds.Contains(g.OfferingId), ct);
+        var groups =
+            offeringIds.Count == 0
+                ? Array.Empty<TrainingGroup>()
+                : await _groupRepository.FindAsync(
+                    g =>
+                        g.TenantId == tenantId
+                        && !g.IsDeleted
+                        && offeringIds.Contains(g.OfferingId),
+                    ct
+                );
         var groupCount = groups.Select(g => g.Id).Distinct().Count();
 
         var dto = new ProgramDto(

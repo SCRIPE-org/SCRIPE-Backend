@@ -1,19 +1,22 @@
+using Academy.Application.Abstractions;
+using Academy.Application.DTOs;
+using Academy.Domain.Entities;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
-using Academy.Application.Abstractions;
-using Academy.Application.DTOs;
-using Academy.Domain.Entities;
 
 namespace Academy.Application.Queries;
 
-public sealed record GetAcademySetupSportsQuery : IQuery<Result<IReadOnlyList<AcademySetupSportDto>>>, IRequireFeature
+public sealed record GetAcademySetupSportsQuery
+    : IQuery<Result<IReadOnlyList<AcademySetupSportDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class GetAcademySetupSportsQueryHandler : IRequestHandler<GetAcademySetupSportsQuery, Result<IReadOnlyList<AcademySetupSportDto>>>
+public sealed class GetAcademySetupSportsQueryHandler
+    : IRequestHandler<GetAcademySetupSportsQuery, Result<IReadOnlyList<AcademySetupSportDto>>>
 {
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
@@ -24,7 +27,8 @@ public sealed class GetAcademySetupSportsQueryHandler : IRequestHandler<GetAcade
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
         IAcademyRepository<AcademyProgram> programRepository,
         ISportsCoreContract sportsContract,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _tenantSportRepository = tenantSportRepository;
         _programRepository = programRepository;
@@ -32,11 +36,16 @@ public sealed class GetAcademySetupSportsQueryHandler : IRequestHandler<GetAcade
         _currentUser = currentUser;
     }
 
-    public async Task<Result<IReadOnlyList<AcademySetupSportDto>>> Handle(GetAcademySetupSportsQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<AcademySetupSportDto>>> Handle(
+        GetAcademySetupSportsQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null)
         {
-            return Result.Failure<IReadOnlyList<AcademySetupSportDto>>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<IReadOnlyList<AcademySetupSportDto>>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -48,8 +57,14 @@ public sealed class GetAcademySetupSportsQueryHandler : IRequestHandler<GetAcade
         }
 
         var canonicalSports = sportsResult.Value;
-        var tenantSports = await _tenantSportRepository.FindAsync(ts => ts.TenantId == tenantId, ct);
-        var activePrograms = await _programRepository.FindAsync(p => p.TenantId == tenantId && !p.IsDeleted, ct);
+        var tenantSports = await _tenantSportRepository.FindAsync(
+            ts => ts.TenantId == tenantId,
+            ct
+        );
+        var activePrograms = await _programRepository.FindAsync(
+            p => p.TenantId == tenantId && !p.IsDeleted,
+            ct
+        );
 
         var programCountBySport = activePrograms
             .GroupBy(p => p.SportId)
@@ -60,28 +75,33 @@ public sealed class GetAcademySetupSportsQueryHandler : IRequestHandler<GetAcade
             .Select(ts => ts.SportId)
             .ToHashSet();
 
-        var result = canonicalSports.Select(s => new AcademySetupSportDto(
-            s.Id,
-            s.Code,
-            s.NameEn,
-            s.NameAr,
-            s.DescriptionEn,
-            s.DescriptionAr,
-            enabledSportIds.Contains(s.Id),
-            programCountBySport.GetValueOrDefault(s.Id, 0)
-        )).ToList();
+        var result = canonicalSports
+            .Select(s => new AcademySetupSportDto(
+                s.Id,
+                s.Code,
+                s.NameEn,
+                s.NameAr,
+                s.DescriptionEn,
+                s.DescriptionAr,
+                enabledSportIds.Contains(s.Id),
+                programCountBySport.GetValueOrDefault(s.Id, 0)
+            ))
+            .ToList();
 
         IReadOnlyList<AcademySetupSportDto> dtos = result;
         return Result<IReadOnlyList<AcademySetupSportDto>>.Success(dtos);
     }
 }
 
-public sealed record GetAcademyTenantSportsQuery : IQuery<Result<IReadOnlyList<SportDto>>>, IRequireFeature
+public sealed record GetAcademyTenantSportsQuery
+    : IQuery<Result<IReadOnlyList<SportDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class GetAcademyTenantSportsQueryHandler : IRequestHandler<GetAcademyTenantSportsQuery, Result<IReadOnlyList<SportDto>>>
+public sealed class GetAcademyTenantSportsQueryHandler
+    : IRequestHandler<GetAcademyTenantSportsQuery, Result<IReadOnlyList<SportDto>>>
 {
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
     private readonly ISportsCoreContract _sportsContract;
@@ -90,18 +110,24 @@ public sealed class GetAcademyTenantSportsQueryHandler : IRequestHandler<GetAcad
     public GetAcademyTenantSportsQueryHandler(
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
         ISportsCoreContract sportsContract,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _tenantSportRepository = tenantSportRepository;
         _sportsContract = sportsContract;
         _currentUser = currentUser;
     }
 
-    public async Task<Result<IReadOnlyList<SportDto>>> Handle(GetAcademyTenantSportsQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<SportDto>>> Handle(
+        GetAcademyTenantSportsQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null)
         {
-            return Result.Failure<IReadOnlyList<SportDto>>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<IReadOnlyList<SportDto>>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -112,14 +138,18 @@ public sealed class GetAcademyTenantSportsQueryHandler : IRequestHandler<GetAcad
         }
 
         var canonicalSports = sportsResult.Value;
-        var tenantSports = await _tenantSportRepository.FindAsync(ts => ts.TenantId == tenantId && ts.IsActive, ct);
+        var tenantSports = await _tenantSportRepository.FindAsync(
+            ts => ts.TenantId == tenantId && ts.IsActive,
+            ct
+        );
 
         var enabledSportIds = tenantSports.Select(ts => ts.SportId).ToHashSet();
 
         // If tenant has no explicitly configured tenant sports, return all canonical sports
-        IReadOnlyList<SportDto> filtered = enabledSportIds.Count == 0
-            ? canonicalSports
-            : canonicalSports.Where(s => enabledSportIds.Contains(s.Id)).ToList();
+        IReadOnlyList<SportDto> filtered =
+            enabledSportIds.Count == 0
+                ? canonicalSports
+                : canonicalSports.Where(s => enabledSportIds.Contains(s.Id)).ToList();
 
         return Result<IReadOnlyList<SportDto>>.Success(filtered);
     }

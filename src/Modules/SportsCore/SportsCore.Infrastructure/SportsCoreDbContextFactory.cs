@@ -1,24 +1,27 @@
 using Core.Infrastructure.Database;
-using SportsCore.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
+using SportsCore.Infrastructure.Persistence;
 
 namespace SportsCore.Infrastructure;
 
 /// <summary>
 /// Base Design-time factory for SportsCore Module DbContexts.
 /// </summary>
-public abstract class BaseSportsCoreDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
+public abstract class BaseSportsCoreDbContextFactory<TContext>
+    : IDesignTimeDbContextFactory<TContext>
     where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
@@ -36,8 +39,10 @@ public abstract class BaseSportsCoreDbContextFactory<TContext> : IDesignTimeDbCo
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -46,7 +51,8 @@ public abstract class BaseSportsCoreDbContextFactory<TContext> : IDesignTimeDbCo
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -62,7 +68,8 @@ public abstract class BaseSportsCoreDbContextFactory<TContext> : IDesignTimeDbCo
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("SportsCore");
@@ -73,7 +80,7 @@ public abstract class BaseSportsCoreDbContextFactory<TContext> : IDesignTimeDbCo
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -91,10 +98,19 @@ public abstract class BaseSportsCoreDbContextFactory<TContext> : IDesignTimeDbCo
 
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions, null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -123,38 +139,57 @@ public abstract class BaseSportsCoreDbContextFactory<TContext> : IDesignTimeDbCo
     }
 }
 
-public class SqlServerSportsCoreDbContextFactory : BaseSportsCoreDbContextFactory<SqlServerSportsCoreDbContext>
+public class SqlServerSportsCoreDbContextFactory
+    : BaseSportsCoreDbContextFactory<SqlServerSportsCoreDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-            o.MigrationsAssembly(typeof(SqlServerSportsCoreDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(SqlServerSportsCoreDbContext).Assembly.GetName().Name)
+        );
     }
 }
 
-public class OracleSportsCoreDbContextFactory : BaseSportsCoreDbContextFactory<OracleSportsCoreDbContext>
+public class OracleSportsCoreDbContextFactory
+    : BaseSportsCoreDbContextFactory<OracleSportsCoreDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OracleSportsCoreDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OracleSportsCoreDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
-public class PostgreSqlSportsCoreDbContextFactory : BaseSportsCoreDbContextFactory<PostgreSqlSportsCoreDbContext>
+public class PostgreSqlSportsCoreDbContextFactory
+    : BaseSportsCoreDbContextFactory<PostgreSqlSportsCoreDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-            o.MigrationsAssembly(typeof(PostgreSqlSportsCoreDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(PostgreSqlSportsCoreDbContext).Assembly.GetName().Name)
+        );
     }
 }

@@ -1,3 +1,6 @@
+using Academy.Application.Commands;
+using Academy.Application.DTOs;
+using Academy.Application.Queries;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -5,9 +8,6 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Academy.Application.Commands;
-using Academy.Application.DTOs;
-using Academy.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -37,17 +37,23 @@ public sealed class AcademyAthletesController : ControllerBase
     [PermissionRequired("academy-athletes.view")]
     [ProducesResponseType(typeof(IReadOnlyList<AthleteWireResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAthletes(
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? sportId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? branchId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? sportId = null,
         [FromQuery] string? search = null,
         [FromQuery] bool? minorsOnly = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var clampedPage = Math.Max(1, page);
         var clampedSize = Math.Clamp(pageSize, 1, 100);
-        var result = await _mediator.Send(new GetAthletesQuery(branchId, sportId, search, minorsOnly, clampedPage, clampedSize), ct);
+        var result = await _mediator.Send(
+            new GetAthletesQuery(branchId, sportId, search, minorsOnly, clampedPage, clampedSize),
+            ct
+        );
         return result.IsSuccess
             ? Ok(result.Value.Select(a => AcademyWireMapping.MapAthlete(_idEncryption, a)).ToList())
             : this.ErrorResult(result.Error);
@@ -55,15 +61,22 @@ public sealed class AcademyAthletesController : ControllerBase
 
     [HttpGet("guardians")]
     [PermissionRequired("academy-athletes.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<GuardianSummaryWireResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<GuardianSummaryWireResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> SearchGuardians(
         [FromQuery] string? query = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
-        CancellationToken ct = default)
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? branchId = null,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new SearchGuardiansQuery(query, branchId), ct);
         return result.IsSuccess
-            ? Ok(result.Value.Select(g => AcademyWireMapping.MapGuardian(_idEncryption, g)).ToList())
+            ? Ok(
+                result.Value.Select(g => AcademyWireMapping.MapGuardian(_idEncryption, g)).ToList()
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -77,7 +90,10 @@ public sealed class AcademyAthletesController : ControllerBase
     [EnableRateLimiting("public-discovery")]
     [ProducesResponseType(typeof(AthleteCardDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetAthleteCard(string cardToken, CancellationToken ct = default)
+    public async Task<IActionResult> GetAthleteCard(
+        string cardToken,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetAthleteCardQuery(cardToken), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -92,7 +108,8 @@ public sealed class AcademyAthletesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAthleteQr(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetAthleteQrQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -107,7 +124,8 @@ public sealed class AcademyAthletesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RotateAthleteQr(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new RotateAthleteQrCommand(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -119,21 +137,47 @@ public sealed class AcademyAthletesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAthleteById(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetAthleteByIdQuery(id), ct);
-        return result.IsSuccess ? Ok(AcademyWireMapping.MapAthlete(_idEncryption, result.Value)) : this.ErrorResult(result.Error);
+        return result.IsSuccess
+            ? Ok(AcademyWireMapping.MapAthlete(_idEncryption, result.Value))
+            : this.ErrorResult(result.Error);
     }
 
     [HttpPost("child")]
     [PermissionRequired("academy-athletes.create")]
     [ProducesResponseType(typeof(AthleteWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RegisterChildAthlete([FromBody] RegisterChildAthleteRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> RegisterChildAthlete(
+        [FromBody] RegisterChildAthleteRequest request,
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptOptional(_idEncryption, request.PrimaryBranchId, nameof(request.PrimaryBranchId), out var primaryBranchId, out var err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.InitialSportId, nameof(request.InitialSportId), out var initialSportId, out err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.InitialDisciplineId, nameof(request.InitialDisciplineId), out var initialDisciplineId, out err))
+        if (
+            !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.PrimaryBranchId,
+                nameof(request.PrimaryBranchId),
+                out var primaryBranchId,
+                out var err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.InitialSportId,
+                nameof(request.InitialSportId),
+                out var initialSportId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.InitialDisciplineId,
+                nameof(request.InitialDisciplineId),
+                out var initialDisciplineId,
+                out err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -162,7 +206,10 @@ public sealed class AcademyAthletesController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapAthlete(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapAthlete(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -170,11 +217,34 @@ public sealed class AcademyAthletesController : ControllerBase
     [PermissionRequired("academy-athletes.create")]
     [ProducesResponseType(typeof(AthleteWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RegisterAdultAthlete([FromBody] RegisterAdultAthleteRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> RegisterAdultAthlete(
+        [FromBody] RegisterAdultAthleteRequest request,
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptOptional(_idEncryption, request.PrimaryBranchId, nameof(request.PrimaryBranchId), out var primaryBranchId, out var err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.InitialSportId, nameof(request.InitialSportId), out var initialSportId, out err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.InitialDisciplineId, nameof(request.InitialDisciplineId), out var initialDisciplineId, out err))
+        if (
+            !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.PrimaryBranchId,
+                nameof(request.PrimaryBranchId),
+                out var primaryBranchId,
+                out var err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.InitialSportId,
+                nameof(request.InitialSportId),
+                out var initialSportId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.InitialDisciplineId,
+                nameof(request.InitialDisciplineId),
+                out var initialDisciplineId,
+                out err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -200,7 +270,10 @@ public sealed class AcademyAthletesController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapAthlete(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapAthlete(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -208,12 +281,41 @@ public sealed class AcademyAthletesController : ControllerBase
     [PermissionRequired("academy-athletes.create")]
     [ProducesResponseType(typeof(AthleteWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> LinkSiblingAthlete([FromBody] LinkSiblingAthleteRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> LinkSiblingAthlete(
+        [FromBody] LinkSiblingAthleteRequest request,
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.GuardianPartyId, nameof(request.GuardianPartyId), out var guardianPartyId, out var err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.PrimaryBranchId, nameof(request.PrimaryBranchId), out var primaryBranchId, out err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.InitialSportId, nameof(request.InitialSportId), out var initialSportId, out err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.InitialDisciplineId, nameof(request.InitialDisciplineId), out var initialDisciplineId, out err))
+        if (
+            !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.GuardianPartyId,
+                nameof(request.GuardianPartyId),
+                out var guardianPartyId,
+                out var err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.PrimaryBranchId,
+                nameof(request.PrimaryBranchId),
+                out var primaryBranchId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.InitialSportId,
+                nameof(request.InitialSportId),
+                out var initialSportId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.InitialDisciplineId,
+                nameof(request.InitialDisciplineId),
+                out var initialDisciplineId,
+                out err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -243,21 +345,42 @@ public sealed class AcademyAthletesController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapAthlete(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapAthlete(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
     [HttpPost("{id}/participations")]
     [PermissionRequired("academy-athletes.update")]
-    [ProducesResponseType(typeof(AthleteSportParticipationWireResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(
+        typeof(AthleteSportParticipationWireResponse),
+        StatusCodes.Status201Created
+    )]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> AddSportParticipation(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] AddSportParticipationRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.SportId, nameof(request.SportId), out var sportId, out var err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.DisciplineId, nameof(request.DisciplineId), out var disciplineId, out err))
+        if (
+            !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.SportId,
+                nameof(request.SportId),
+                out var sportId,
+                out var err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.DisciplineId,
+                nameof(request.DisciplineId),
+                out var disciplineId,
+                out err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -271,7 +394,10 @@ public sealed class AcademyAthletesController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapParticipation(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapParticipation(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 }

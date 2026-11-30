@@ -1,12 +1,12 @@
+using System.Linq.Expressions;
 using System.Text;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using System.Linq.Expressions;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 using NSubstitute;
 using Xunit;
 
@@ -14,13 +14,27 @@ namespace Academy.Application.Tests.Analytics;
 
 public class AcademyExportSecurityTests
 {
-    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-    private readonly IAcademyRepository<ProgramOffering> _offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-    private readonly IAcademyRepository<AcademyProgram> _programRepo = Substitute.For<IAcademyRepository<AcademyProgram>>();
-    private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-    private readonly IAcademyRepository<TrainingGroup> _groupRepo = Substitute.For<IAcademyRepository<TrainingGroup>>();
-    private readonly IAcademyRepository<GroupMembership> _membershipRepo = Substitute.For<IAcademyRepository<GroupMembership>>();
-    private readonly IAcademyRepository<AcademyTrial> _trialRepo = Substitute.For<IAcademyRepository<AcademyTrial>>();
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepo = Substitute.For<
+        IAcademyRepository<AcademyEnrollment>
+    >();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepo = Substitute.For<
+        IAcademyRepository<ProgramOffering>
+    >();
+    private readonly IAcademyRepository<AcademyProgram> _programRepo = Substitute.For<
+        IAcademyRepository<AcademyProgram>
+    >();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<
+        IAcademyRepository<AcademyAthlete>
+    >();
+    private readonly IAcademyRepository<TrainingGroup> _groupRepo = Substitute.For<
+        IAcademyRepository<TrainingGroup>
+    >();
+    private readonly IAcademyRepository<GroupMembership> _membershipRepo = Substitute.For<
+        IAcademyRepository<GroupMembership>
+    >();
+    private readonly IAcademyRepository<AcademyTrial> _trialRepo = Substitute.For<
+        IAcademyRepository<AcademyTrial>
+    >();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
@@ -43,7 +57,7 @@ public class AcademyExportSecurityTests
             ProgramId = _programId,
             BranchId = _branchId,
             NameEn = "Test Offering",
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
         var program = new AcademyProgram
@@ -51,13 +65,21 @@ public class AcademyExportSecurityTests
             Id = _programId,
             TenantId = _tenantId,
             NameEn = "Test Program",
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
 
-        _offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+        _offeringRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<ProgramOffering, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ProgramOffering> { offering });
 
-        _programRepo.FindAsync(Arg.Any<Expression<Func<AcademyProgram, bool>>>(), Arg.Any<CancellationToken>())
+        _programRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyProgram, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyProgram> { program });
     }
 
@@ -76,7 +98,7 @@ public class AcademyExportSecurityTests
             DateOfBirth = new DateOnly(2012, 1, 1),
             Gender = "Mixed",
             MedicalClearanceSigned = true,
-            Status = "Active"
+            Status = "Active",
         };
 
         var enrollment = new AcademyEnrollment
@@ -85,23 +107,43 @@ public class AcademyExportSecurityTests
             TenantId = _tenantId,
             AthleteId = maliciousAthlete.Id,
             OfferingId = _offeringId,
-            Status = EnrollmentStatus.Active
+            Status = EnrollmentStatus.Active,
         };
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment> { enrollment });
 
-        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        _athleteRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyAthlete> { maliciousAthlete });
 
         var handler = new ExportAcademyOperationalDataQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _currentUser,
-            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            AcademyTestDoubles.UnrestrictedFieldsResolver(), AcademyTestDoubles.PassthroughIdEncryption());
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _currentUser,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(),
+            AcademyTestDoubles.PassthroughIdEncryption()
+        );
 
         // Act
-        var result = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+        var result = await handler.Handle(
+            new ExportAcademyOperationalDataQuery("athletes"),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -132,7 +174,7 @@ public class AcademyExportSecurityTests
             GuardianPhone = "+966501234567",
             MedicalNotes = "Severe asthma requires inhaler on bench",
             MedicalClearanceSigned = true,
-            Status = "Active"
+            Status = "Active",
         };
 
         var enrollment = new AcademyEnrollment
@@ -141,23 +183,43 @@ public class AcademyExportSecurityTests
             TenantId = _tenantId,
             AthleteId = minorAthlete.Id,
             OfferingId = _offeringId,
-            Status = EnrollmentStatus.Active
+            Status = EnrollmentStatus.Active,
         };
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment> { enrollment });
 
-        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        _athleteRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyAthlete> { minorAthlete });
 
         var handler = new ExportAcademyOperationalDataQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _currentUser,
-            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            AcademyTestDoubles.UnrestrictedFieldsResolver(), AcademyTestDoubles.PassthroughIdEncryption());
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _currentUser,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(),
+            AcademyTestDoubles.PassthroughIdEncryption()
+        );
 
         // Act
-        var result = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+        var result = await handler.Handle(
+            new ExportAcademyOperationalDataQuery("athletes"),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -179,19 +241,39 @@ public class AcademyExportSecurityTests
     public async Task A8_04_ShouldIncludeUtf8BomForExcelCompatibility()
     {
         // Arrange
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
-        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        _athleteRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyAthlete>());
 
         var handler = new ExportAcademyOperationalDataQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _currentUser,
-            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            AcademyTestDoubles.UnrestrictedFieldsResolver(), AcademyTestDoubles.PassthroughIdEncryption());
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _currentUser,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(),
+            AcademyTestDoubles.PassthroughIdEncryption()
+        );
 
         // Act
-        var result = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+        var result = await handler.Handle(
+            new ExportAcademyOperationalDataQuery("athletes"),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -219,7 +301,7 @@ public class AcademyExportSecurityTests
             BranchId = branchAuthorizedId,
             NameEn = "Football Authorized Branch",
             MaxCapacity = 20,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
         var offUnauthorized = new ProgramOffering
         {
@@ -229,11 +311,15 @@ public class AcademyExportSecurityTests
             BranchId = branchUnauthorizedId,
             NameEn = "Football Unauthorized Branch",
             MaxCapacity = 20,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
         var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-        offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+        offeringRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<ProgramOffering, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ProgramOffering> { offAuthorized, offUnauthorized });
 
         var branchRestrictedUser = Substitute.For<ICurrentUser>();
@@ -255,7 +341,7 @@ public class AcademyExportSecurityTests
                 TenantId = _tenantId,
                 OfferingId = offAuthorized.Id,
                 AthleteId = Guid.NewGuid(),
-                Status = EnrollmentStatus.Active
+                Status = EnrollmentStatus.Active,
             },
             new()
             {
@@ -263,12 +349,16 @@ public class AcademyExportSecurityTests
                 TenantId = _tenantId,
                 OfferingId = offUnauthorized.Id,
                 AthleteId = Guid.NewGuid(),
-                Status = EnrollmentStatus.Active
-            }
+                Status = EnrollmentStatus.Active,
+            },
         };
 
         var enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-        enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
                 var predicate = callInfo.Arg<Expression<Func<AcademyEnrollment, bool>>>().Compile();
@@ -276,13 +366,25 @@ public class AcademyExportSecurityTests
             });
 
         var handler = new ExportAcademyOperationalDataQueryHandler(
-            enrollmentRepo, offeringRepo, _programRepo, _athleteRepo,
-            _groupRepo, _membershipRepo, _trialRepo, branchRestrictedUser,
-            AcademyTestDoubles.SingleBranchScope(branchAuthorizedId), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            AcademyTestDoubles.UnrestrictedFieldsResolver(), AcademyTestDoubles.PassthroughIdEncryption());
+            enrollmentRepo,
+            offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            branchRestrictedUser,
+            AcademyTestDoubles.SingleBranchScope(branchAuthorizedId),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(),
+            AcademyTestDoubles.PassthroughIdEncryption()
+        );
 
         // Act: Export enrollments without specifying BranchId
-        var result = await handler.Handle(new ExportAcademyOperationalDataQuery("enrollments", BranchId: null), CancellationToken.None);
+        var result = await handler.Handle(
+            new ExportAcademyOperationalDataQuery("enrollments", BranchId: null),
+            CancellationToken.None
+        );
 
         // Assert: Only 1 row exported (the authorized branch enrollment)
         result.IsSuccess.Should().BeTrue();

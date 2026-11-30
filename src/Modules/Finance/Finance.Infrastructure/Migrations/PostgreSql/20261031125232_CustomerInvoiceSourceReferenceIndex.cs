@@ -15,7 +15,8 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
                 schema: "finance",
                 table: "customer_invoices",
                 columns: new[] { "tenant_id", "source_reference" },
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
@@ -24,7 +25,8 @@ namespace Finance.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropIndex(
                 name: "IX_customer_invoices_tenant_id_source_reference",
                 schema: "finance",
-                table: "customer_invoices");
+                table: "customer_invoices"
+            );
         }
     }
 }

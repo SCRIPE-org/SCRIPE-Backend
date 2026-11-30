@@ -1,24 +1,27 @@
-using Core.Application.Abstractions;
-using Core.Application.Localization;
+using System.Linq.Expressions;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
-using Core.Application.Abstractions.Sports;
-using Core.Application.Common;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using NSubstitute;
 using AstraFlow.Assertions;
-using System.Linq.Expressions;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Academy.Application.Tests.Programs;
 
 public class ProgramTests
 {
-    private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
+    private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<
+        IAcademyRepository<AcademyProgram>
+    >();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
-    private readonly ISportsCoreContract _sportsContract = AcademyTestDoubles.DefaultSportsContract();
+    private readonly ISportsCoreContract _sportsContract =
+        AcademyTestDoubles.DefaultSportsContract();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
@@ -28,10 +31,20 @@ public class ProgramTests
     public ProgramTests()
     {
         _createHandler = new CreateProgramCommandHandler(
-            _programRepository, _unitOfWork, _sportsContract, _currentUser, _localizer, AcademyTestDoubles.EnabledFeatures());
+            _programRepository,
+            _unitOfWork,
+            _sportsContract,
+            _currentUser,
+            _localizer,
+            AcademyTestDoubles.EnabledFeatures()
+        );
 
         _publishHandler = new PublishProgramCommandHandler(
-            _programRepository, _unitOfWork, _currentUser, AcademyTestDoubles.EnabledFeatures());
+            _programRepository,
+            _unitOfWork,
+            _currentUser,
+            AcademyTestDoubles.EnabledFeatures()
+        );
     }
 
     [Fact]
@@ -42,7 +55,8 @@ public class ProgramTests
         var sportId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        _sportsContract.GetSportByIdAsync(sportId, Arg.Any<CancellationToken>())
+        _sportsContract
+            .GetSportByIdAsync(sportId, Arg.Any<CancellationToken>())
             .Returns(new SportDto(sportId, "FB", "Football", "كرة القدم", null, null, true));
 
         var command = new CreateProgramCommand(
@@ -71,7 +85,9 @@ public class ProgramTests
         result.Value.MinAge.Should().Be(6);
         result.Value.MaxAge.Should().Be(12);
 
-        await _programRepository.Received(1).AddAsync(Arg.Any<AcademyProgram>(), Arg.Any<CancellationToken>());
+        await _programRepository
+            .Received(1)
+            .AddAsync(Arg.Any<AcademyProgram>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -112,7 +128,8 @@ public class ProgramTests
         var sportId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        _sportsContract.GetSportByIdAsync(sportId, Arg.Any<CancellationToken>())
+        _sportsContract
+            .GetSportByIdAsync(sportId, Arg.Any<CancellationToken>())
             .Returns(Result.Failure<SportDto>(Error.NotFound("Sport not found.")));
 
         var command = new CreateProgramCommand(
@@ -156,10 +173,11 @@ public class ProgramTests
             MinAge = 7,
             MaxAge = 14,
             Status = ProgramStatus.Draft,
-            Version = 1
+            Version = 1,
         };
 
-        _programRepository.GetByIdAsync(programId, Arg.Any<CancellationToken>())
+        _programRepository
+            .GetByIdAsync(programId, Arg.Any<CancellationToken>())
             .Returns(existingProgram);
 
         var command = new PublishProgramCommand(programId);
@@ -172,7 +190,9 @@ public class ProgramTests
         result.Value.Status.Should().Be("Published");
         result.Value.Version.Should().Be(2);
 
-        _programRepository.Received(1).Update(Arg.Is<AcademyProgram>(p => p.Status == ProgramStatus.Published));
+        _programRepository
+            .Received(1)
+            .Update(Arg.Is<AcademyProgram>(p => p.Status == ProgramStatus.Published));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -190,7 +210,7 @@ public class ProgramTests
             SportId = Guid.NewGuid(),
             Code = "PROG-01",
             NameEn = "Youth Football Academy",
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
         var program2 = new AcademyProgram
         {
@@ -199,31 +219,85 @@ public class ProgramTests
             SportId = Guid.NewGuid(),
             Code = "PROG-02",
             NameEn = "Junior Swimming Academy",
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
 
-        _programRepository.GetAllAsync(Arg.Any<CancellationToken>())
+        _programRepository
+            .GetAllAsync(Arg.Any<CancellationToken>())
             .Returns(new List<AcademyProgram> { program1, program2 });
-        _programRepository.FindAsync(Arg.Any<Expression<Func<AcademyProgram, bool>>>(), Arg.Any<CancellationToken>())
+        _programRepository
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyProgram, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyProgram> { program1, program2 });
 
-        var offering1 = new ProgramOffering { Id = Guid.NewGuid(), TenantId = tenantId, ProgramId = program1.Id, NameEn = "Fall Term" };
-        var offering2 = new ProgramOffering { Id = Guid.NewGuid(), TenantId = tenantId, ProgramId = program1.Id, NameEn = "Spring Term" };
-        var offering3 = new ProgramOffering { Id = Guid.NewGuid(), TenantId = tenantId, ProgramId = program2.Id, NameEn = "Annual Term" };
+        var offering1 = new ProgramOffering
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ProgramId = program1.Id,
+            NameEn = "Fall Term",
+        };
+        var offering2 = new ProgramOffering
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ProgramId = program1.Id,
+            NameEn = "Spring Term",
+        };
+        var offering3 = new ProgramOffering
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ProgramId = program2.Id,
+            NameEn = "Annual Term",
+        };
 
         var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-        offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+        offeringRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<ProgramOffering, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ProgramOffering> { offering1, offering2, offering3 });
 
-        var group1 = new TrainingGroup { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = offering1.Id, NameEn = "U10 Squad A" };
-        var group2 = new TrainingGroup { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = offering2.Id, NameEn = "U12 Squad B" };
-        var group3 = new TrainingGroup { Id = Guid.NewGuid(), TenantId = tenantId, OfferingId = offering3.Id, NameEn = "Swim Starters" };
+        var group1 = new TrainingGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            OfferingId = offering1.Id,
+            NameEn = "U10 Squad A",
+        };
+        var group2 = new TrainingGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            OfferingId = offering2.Id,
+            NameEn = "U12 Squad B",
+        };
+        var group3 = new TrainingGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            OfferingId = offering3.Id,
+            NameEn = "Swim Starters",
+        };
 
         var groupRepo = Substitute.For<IAcademyRepository<TrainingGroup>>();
-        groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+        groupRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingGroup, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingGroup> { group1, group2, group3 });
 
-        var handler = new GetProgramsQueryHandler(_programRepository, _currentUser, offeringRepo, groupRepo);
+        var handler = new GetProgramsQueryHandler(
+            _programRepository,
+            _currentUser,
+            offeringRepo,
+            groupRepo
+        );
 
         // Act
         var result = await handler.Handle(new GetProgramsQuery(), CancellationToken.None);

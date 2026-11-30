@@ -238,7 +238,8 @@ public sealed class AcademyGroupDataExchangeProvider(
             !AcademyDataExchangeHelpers.TryParseIntStrict(
                 AcademyDataExchangeHelpers.GetValue(row.Values, "MaxCapacity"),
                 out var maxCap
-            ) || maxCap < 1
+            )
+            || maxCap < 1
         )
         {
             errors.Add(
@@ -451,7 +452,10 @@ public sealed class AcademyGroupDataExchangeProvider(
     )
     {
         var selected = AcademyDataExchangeHelpers.BuildSelectedColumnSet(query);
-        var restricted = new HashSet<string>(query.RestrictedFields, StringComparer.OrdinalIgnoreCase);
+        var restricted = new HashSet<string>(
+            query.RestrictedFields,
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (
             var field in await restrictedFieldsResolver.GetRestrictedFieldsAsync(
                 "academy-groups",
@@ -470,10 +474,7 @@ public sealed class AcademyGroupDataExchangeProvider(
         ).ToDictionary(o => o.Id);
 
         var rows = (
-            await groupRepository.FindAsync(
-                g => g.TenantId == query.TenantId && !g.IsDeleted,
-                ct
-            )
+            await groupRepository.FindAsync(g => g.TenantId == query.TenantId && !g.IsDeleted, ct)
         )
             .OrderBy(g => g.NameEn, StringComparer.OrdinalIgnoreCase)
             .ThenBy(g => g.Id)
@@ -603,7 +604,11 @@ public sealed class AcademyGroupDataExchangeProvider(
         CancellationToken ct = default
     ) => await groupRepository.CountAsync(g => g.TenantId == tenantId && !g.IsDeleted, ct);
 
-    private static void ApplyColumns(TrainingGroup target, DataExchangeRowPayload row, Guid offeringId)
+    private static void ApplyColumns(
+        TrainingGroup target,
+        DataExchangeRowPayload row,
+        Guid offeringId
+    )
     {
         target.OfferingId = offeringId;
         target.Code = AcademyDataExchangeHelpers.GetValue(row.Values, "Code") ?? target.Code;
@@ -614,7 +619,8 @@ public sealed class AcademyGroupDataExchangeProvider(
             AcademyDataExchangeHelpers.TryParseIntStrict(
                 AcademyDataExchangeHelpers.GetValue(row.Values, "MinCapacity"),
                 out var minCap
-            ) && minCap >= 1
+            )
+            && minCap >= 1
         )
         {
             target.MinCapacity = minCap;
@@ -624,7 +630,8 @@ public sealed class AcademyGroupDataExchangeProvider(
             AcademyDataExchangeHelpers.TryParseIntStrict(
                 AcademyDataExchangeHelpers.GetValue(row.Values, "MaxCapacity"),
                 out var maxCap
-            ) && maxCap >= 1
+            )
+            && maxCap >= 1
         )
         {
             target.MaxCapacity = maxCap;

@@ -9,10 +9,9 @@ public sealed class SqlServerSportsCoreDbContext : SportsCoreDbContext
     public SqlServerSportsCoreDbContext(
         DbContextOptions<SqlServerSportsCoreDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 public sealed class OracleSportsCoreDbContext : SportsCoreDbContext
@@ -20,10 +19,9 @@ public sealed class OracleSportsCoreDbContext : SportsCoreDbContext
     public OracleSportsCoreDbContext(
         DbContextOptions<OracleSportsCoreDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 public sealed class PostgreSqlSportsCoreDbContext : SportsCoreDbContext
@@ -31,8 +29,7 @@ public sealed class PostgreSqlSportsCoreDbContext : SportsCoreDbContext
     public PostgreSqlSportsCoreDbContext(
         DbContextOptions<PostgreSqlSportsCoreDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

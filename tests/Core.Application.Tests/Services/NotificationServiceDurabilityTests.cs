@@ -39,7 +39,13 @@ public sealed class NotificationServiceDurabilityTests
         var emailQueue = Substitute.For<IEmailQueue>();
         var idEncryption = CreateRealIdEncryption();
 
-        await using var provider = BuildProvider(dbName, tenantId, clientProxy, emailQueue, idEncryption);
+        await using var provider = BuildProvider(
+            dbName,
+            tenantId,
+            clientProxy,
+            emailQueue,
+            idEncryption
+        );
         await SeedAdminAsync(provider, tenantId, userId, "user1@example.test");
 
         using (var sendScope = provider.CreateScope())
@@ -135,7 +141,13 @@ public sealed class NotificationServiceDurabilityTests
         var emailQueue = Substitute.For<IEmailQueue>();
         var idEncryption = CreateRealIdEncryption();
 
-        await using var provider = BuildProvider(dbName, tenantId, clientProxy, emailQueue, idEncryption);
+        await using var provider = BuildProvider(
+            dbName,
+            tenantId,
+            clientProxy,
+            emailQueue,
+            idEncryption
+        );
         await SeedAdminAsync(provider, tenantId, userId, "emailonly@example.test");
 
         using (var prefScope = provider.CreateScope())
@@ -222,13 +234,21 @@ public sealed class NotificationServiceDurabilityTests
                 attempt++;
                 if (attempt == 1)
                 {
-                    return ValueTask.FromException(new InvalidOperationException("SMTP gateway timeout"));
+                    return ValueTask.FromException(
+                        new InvalidOperationException("SMTP gateway timeout")
+                    );
                 }
 
                 return ValueTask.CompletedTask;
             });
 
-        await using var provider = BuildProvider(dbName, tenantId, clientProxy, emailQueue, idEncryption);
+        await using var provider = BuildProvider(
+            dbName,
+            tenantId,
+            clientProxy,
+            emailQueue,
+            idEncryption
+        );
         await SeedAdminAsync(provider, tenantId, userId, "retry@example.test");
 
         using (var firstScope = provider.CreateScope())
@@ -276,7 +296,9 @@ public sealed class NotificationServiceDurabilityTests
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
 
         // In-app notification created exactly once; email retried and marked dispatched cleanly.
-        (await verifyDb.UserNotifications.IgnoreQueryFilters().CountAsync()).Should().Be(1);
+        (await verifyDb.UserNotifications.IgnoreQueryFilters().CountAsync())
+            .Should()
+            .Be(1);
         await clientProxy.Received(1).ReceiveNotification(Arg.Any<NotificationPushDto>());
         await emailQueue
             .Received(2)
@@ -324,7 +346,11 @@ public sealed class NotificationServiceDurabilityTests
             CancellationToken ct = default
         ) =>
             Task.FromResult<IReadOnlySet<string>>(
-                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "personalPhone", "nationalId" }
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "personalPhone",
+                    "nationalId",
+                }
             );
     }
 
@@ -358,7 +384,9 @@ public sealed class NotificationServiceDurabilityTests
         services.AddSingleton(idEncryption);
         services.AddSingleton(emailQueue);
         services.AddLogging();
-        services.AddSingleton<ILogger<NotificationService>>(NullLogger<NotificationService>.Instance);
+        services.AddSingleton<ILogger<NotificationService>>(
+            NullLogger<NotificationService>.Instance
+        );
         services.AddScoped<INotificationService, NotificationService>();
 
         return services.BuildServiceProvider();

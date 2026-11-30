@@ -23,7 +23,9 @@ public sealed class SportsCoreContractTenantGuardTests
     {
         // The denied operation must return Result.Failure before opening a database connection.
         var options = new DbContextOptionsBuilder<PostgreSqlSportsCoreDbContext>()
-            .UseNpgsql("Host=127.0.0.1;Database=SCRIPE_SPORTSCORE_GUARD_TEST;Username=guard;Timeout=1")
+            .UseNpgsql(
+                "Host=127.0.0.1;Database=SCRIPE_SPORTSCORE_GUARD_TEST;Username=guard;Timeout=1"
+            )
             .Options;
         var context = new PostgreSqlSportsCoreDbContext(
             options,
@@ -89,7 +91,11 @@ public sealed class SportsCoreContractTenantGuardTests
         var user = CreateAuthenticatedUser(Guid.NewGuid());
         var contract = CreateContract(user);
 
-        var result = await contract.EndSportParticipationAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var result = await contract.EndSportParticipationAsync(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid()
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Unauthorized);

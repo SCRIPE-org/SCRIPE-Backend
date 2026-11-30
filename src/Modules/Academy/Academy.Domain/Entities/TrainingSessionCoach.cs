@@ -9,6 +9,7 @@ public sealed class TrainingSessionCoach : AuditableEntity<Guid>, ITenantAwareEn
     public Guid? TenantId { get; set; }
     public Guid SessionId { get; set; }
     public Guid StaffMemberId { get; set; }
+
     [AuditRedacted]
     public string FullName { get; set; } = string.Empty;
     public bool IsSubstitute { get; set; }

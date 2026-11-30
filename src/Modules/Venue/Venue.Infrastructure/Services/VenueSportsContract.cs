@@ -8,7 +8,8 @@ namespace Venue.Infrastructure.Services;
 /// Venue Infrastructure adapter delegating <see cref="IVenueSportsContract"/> calls
 /// to the canonical <see cref="ISportsCoreContract"/> Shared Kernel contract.
 /// </summary>
-public sealed class VenueSportsContract(ISportsCoreContract sportsCoreContract) : IVenueSportsContract
+public sealed class VenueSportsContract(ISportsCoreContract sportsCoreContract)
+    : IVenueSportsContract
 {
     public Task<Result<IReadOnlyList<SportDto>>> GetActiveSportsAsync(
         CancellationToken ct = default
@@ -19,8 +20,6 @@ public sealed class VenueSportsContract(ISportsCoreContract sportsCoreContract) 
         CancellationToken ct = default
     ) => sportsCoreContract.GetSportByIdAsync(sportId, ct);
 
-    public Task<Result<bool>> IsSportValidAsync(
-        Guid sportId,
-        CancellationToken ct = default
-    ) => sportsCoreContract.IsSportValidAsync(sportId, ct);
+    public Task<Result<bool>> IsSportValidAsync(Guid sportId, CancellationToken ct = default) =>
+        sportsCoreContract.IsSportValidAsync(sportId, ct);
 }

@@ -1,6 +1,6 @@
+using Academy.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Academy.Infrastructure.Persistence;
 
 #nullable disable
 
@@ -16,7 +16,8 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                 table: "TrainingGroups",
                 type: "character varying(50)",
                 maxLength: 50,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "schedule_start_time",
@@ -24,7 +25,8 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                 table: "TrainingGroups",
                 type: "character varying(10)",
                 maxLength: 10,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "schedule_end_time",
@@ -32,7 +34,8 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                 table: "TrainingGroups",
                 type: "character varying(10)",
                 maxLength: 10,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "schedule_time_zone_id",
@@ -40,7 +43,8 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                 table: "TrainingGroups",
                 type: "character varying(100)",
                 maxLength: 100,
-                nullable: true);
+                nullable: true
+            );
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
@@ -48,22 +52,26 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropColumn(
                 name: "schedule_days_of_week",
                 schema: "academy",
-                table: "TrainingGroups");
+                table: "TrainingGroups"
+            );
 
             migrationBuilder.DropColumn(
                 name: "schedule_start_time",
                 schema: "academy",
-                table: "TrainingGroups");
+                table: "TrainingGroups"
+            );
 
             migrationBuilder.DropColumn(
                 name: "schedule_end_time",
                 schema: "academy",
-                table: "TrainingGroups");
+                table: "TrainingGroups"
+            );
 
             migrationBuilder.DropColumn(
                 name: "schedule_time_zone_id",
                 schema: "academy",
-                table: "TrainingGroups");
+                table: "TrainingGroups"
+            );
         }
     }
 }

@@ -39,7 +39,11 @@ public sealed partial class GrantOperationalScopeCommandHandler
             );
         }
 
-        if (_scopeAccessResolver is null || _currentUser.IsSystemProtectedAdmin || _currentUser.IsSuperAdmin)
+        if (
+            _scopeAccessResolver is null
+            || _currentUser.IsSystemProtectedAdmin
+            || _currentUser.IsSuperAdmin
+        )
         {
             return null;
         }

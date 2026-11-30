@@ -1,6 +1,6 @@
+using Academy.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Academy.Domain.Entities;
 
 namespace Academy.Infrastructure.Persistence.Configurations;
 

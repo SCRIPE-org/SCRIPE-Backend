@@ -415,7 +415,11 @@ public sealed class AcademyGroupMembershipDataExchangeProvider(
                     "TransferReason"
                 );
                 membershipRepository.Update(existing);
-                if (wasActive && status != GroupMembershipStatus.Active && group.ActiveMemberCount > 0)
+                if (
+                    wasActive
+                    && status != GroupMembershipStatus.Active
+                    && group.ActiveMemberCount > 0
+                )
                 {
                     group.ActiveMemberCount--;
                     groupRepository.Update(group);
@@ -436,7 +440,10 @@ public sealed class AcademyGroupMembershipDataExchangeProvider(
                 continue;
             }
 
-            if (status == GroupMembershipStatus.Active && group.ActiveMemberCount >= group.MaxCapacity)
+            if (
+                status == GroupMembershipStatus.Active
+                && group.ActiveMemberCount >= group.MaxCapacity
+            )
             {
                 outcomes.Add(
                     AcademyDataExchangeHelpers.RejectedOutcome(
@@ -497,7 +504,10 @@ public sealed class AcademyGroupMembershipDataExchangeProvider(
     )
     {
         var selected = AcademyDataExchangeHelpers.BuildSelectedColumnSet(query);
-        var restricted = new HashSet<string>(query.RestrictedFields, StringComparer.OrdinalIgnoreCase);
+        var restricted = new HashSet<string>(
+            query.RestrictedFields,
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (
             var field in await restrictedFieldsResolver.GetRestrictedFieldsAsync(
                 "academy-groups",
@@ -509,10 +519,7 @@ public sealed class AcademyGroupMembershipDataExchangeProvider(
         }
 
         var groupMap = (
-            await groupRepository.FindAsync(
-                g => g.TenantId == query.TenantId && !g.IsDeleted,
-                ct
-            )
+            await groupRepository.FindAsync(g => g.TenantId == query.TenantId && !g.IsDeleted, ct)
         ).ToDictionary(g => g.Id);
 
         var offeringMap = (

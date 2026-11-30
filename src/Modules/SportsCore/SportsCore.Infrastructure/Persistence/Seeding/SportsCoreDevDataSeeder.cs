@@ -19,7 +19,8 @@ public static class SportsCoreDevDataSeeder
     public static readonly Guid HandballId = SportsCoreModuleSeeder.HandballId;
     public static readonly Guid SquashId = SportsCoreModuleSeeder.SquashId;
 
-    public static IReadOnlyList<Sport> CanonicalSports => SportsCoreModuleSeeder.CreateCanonicalSports();
+    public static IReadOnlyList<Sport> CanonicalSports =>
+        SportsCoreModuleSeeder.CreateCanonicalSports();
 
     public static IReadOnlyList<Discipline> CanonicalDisciplines =>
         SportsCoreModuleSeeder.CreateCanonicalDisciplines();

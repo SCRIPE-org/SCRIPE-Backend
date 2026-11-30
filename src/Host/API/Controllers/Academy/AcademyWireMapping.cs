@@ -3,11 +3,11 @@ using System.Text.Json.Nodes;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Domain.Enums;
+using AstraFlow.Security;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Security;
 
 namespace API.Controllers;
 
@@ -22,7 +22,8 @@ internal static class AcademyWireMapping
         string? token,
         string fieldName,
         out Guid id,
-        out Error? error)
+        out Error? error
+    )
     {
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -49,7 +50,8 @@ internal static class AcademyWireMapping
         string? token,
         string fieldName,
         out Guid? id,
-        out Error? error)
+        out Error? error
+    )
     {
         if (string.IsNullOrWhiteSpace(token))
         {
@@ -73,7 +75,8 @@ internal static class AcademyWireMapping
         IReadOnlyList<string>? tokens,
         string fieldName,
         out IReadOnlyList<Guid>? ids,
-        out Error? error)
+        out Error? error
+    )
     {
         if (tokens == null)
         {
@@ -108,12 +111,33 @@ internal static class AcademyWireMapping
         IIdEncryptionService idEncryption,
         ApiTrainingSessionFilter? filter,
         out TrainingSessionFilter bound,
-        out Error? error)
+        out Error? error
+    )
     {
         var f = filter ?? new ApiTrainingSessionFilter();
-        if (!TryDecryptOptional(idEncryption, f.BranchId, nameof(f.BranchId), out var branchId, out error) ||
-            !TryDecryptOptional(idEncryption, f.GroupId, nameof(f.GroupId), out var groupId, out error) ||
-            !TryDecryptOptional(idEncryption, f.CoachStaffMemberId, nameof(f.CoachStaffMemberId), out var coachId, out error))
+        if (
+            !TryDecryptOptional(
+                idEncryption,
+                f.BranchId,
+                nameof(f.BranchId),
+                out var branchId,
+                out error
+            )
+            || !TryDecryptOptional(
+                idEncryption,
+                f.GroupId,
+                nameof(f.GroupId),
+                out var groupId,
+                out error
+            )
+            || !TryDecryptOptional(
+                idEncryption,
+                f.CoachStaffMemberId,
+                nameof(f.CoachStaffMemberId),
+                out var coachId,
+                out error
+            )
+        )
         {
             bound = null!;
             return false;
@@ -127,36 +151,113 @@ internal static class AcademyWireMapping
             BranchId: branchId,
             GroupId: groupId,
             Status: f.Status,
-            CoachStaffMemberId: coachId);
+            CoachStaffMemberId: coachId
+        );
         error = null;
         return true;
     }
 
-    public static AcademySetupSportWireResponse MapSetupSport(IIdEncryptionService codec, AcademySetupSportDto dto) =>
-        new(EncryptReq(codec, dto.SportId), dto.Code, dto.NameEn, dto.NameAr, dto.DescriptionEn, dto.DescriptionAr, dto.IsEnabled, dto.ActiveProgramsCount);
+    public static AcademySetupSportWireResponse MapSetupSport(
+        IIdEncryptionService codec,
+        AcademySetupSportDto dto
+    ) =>
+        new(
+            EncryptReq(codec, dto.SportId),
+            dto.Code,
+            dto.NameEn,
+            dto.NameAr,
+            dto.DescriptionEn,
+            dto.DescriptionAr,
+            dto.IsEnabled,
+            dto.ActiveProgramsCount
+        );
 
     public static SeasonWireResponse MapSeason(IIdEncryptionService codec, SeasonDto dto) =>
-        new(EncryptReq(codec, dto.Id), dto.NameEn, dto.NameAr, dto.StartDate, dto.EndDate, dto.Status, dto.RowVersion);
+        new(
+            EncryptReq(codec, dto.Id),
+            dto.NameEn,
+            dto.NameAr,
+            dto.StartDate,
+            dto.EndDate,
+            dto.Status,
+            dto.RowVersion
+        );
 
     public static ProgramWireResponse MapProgram(IIdEncryptionService codec, ProgramDto dto) =>
-        new(EncryptReq(codec, dto.Id), EncryptReq(codec, dto.SportId), EncryptOpt(codec, dto.DisciplineId),
-            dto.Code, dto.NameEn, dto.NameAr, dto.DescriptionEn, dto.DescriptionAr,
-            dto.MinAge, dto.MaxAge, dto.Level, dto.GenderCriteria, dto.Status, dto.Version, dto.GroupsCount);
+        new(
+            EncryptReq(codec, dto.Id),
+            EncryptReq(codec, dto.SportId),
+            EncryptOpt(codec, dto.DisciplineId),
+            dto.Code,
+            dto.NameEn,
+            dto.NameAr,
+            dto.DescriptionEn,
+            dto.DescriptionAr,
+            dto.MinAge,
+            dto.MaxAge,
+            dto.Level,
+            dto.GenderCriteria,
+            dto.Status,
+            dto.Version,
+            dto.GroupsCount
+        );
 
-    public static ExternalLocationWireResponse MapLocation(IIdEncryptionService codec, ExternalLocationDto dto) =>
-        new(EncryptReq(codec, dto.Id), EncryptOpt(codec, dto.BranchId), dto.NameEn, dto.NameAr,
-            dto.Address, dto.ContactName, dto.ContactPhone, dto.Notes, dto.AvailabilityDisclaimer, dto.IsActive);
+    public static ExternalLocationWireResponse MapLocation(
+        IIdEncryptionService codec,
+        ExternalLocationDto dto
+    ) =>
+        new(
+            EncryptReq(codec, dto.Id),
+            EncryptOpt(codec, dto.BranchId),
+            dto.NameEn,
+            dto.NameAr,
+            dto.Address,
+            dto.ContactName,
+            dto.ContactPhone,
+            dto.Notes,
+            dto.AvailabilityDisclaimer,
+            dto.IsActive
+        );
 
-    public static ProgramOfferingWireResponse MapOffering(IIdEncryptionService codec, ProgramOfferingDto dto) =>
-        new(EncryptReq(codec, dto.Id), EncryptReq(codec, dto.ProgramId), EncryptReq(codec, dto.BranchId),
-            EncryptReq(codec, dto.SeasonId), EncryptOpt(codec, dto.ExternalLocationId),
-            dto.NameEn, dto.NameAr, dto.StartDate, dto.EndDate, dto.MaxCapacity, dto.MinCapacity, dto.EnrolledCount,
-            EncryptOpt(codec, dto.CatalogPriceDefinitionId), dto.Status, dto.RowVersion);
+    public static ProgramOfferingWireResponse MapOffering(
+        IIdEncryptionService codec,
+        ProgramOfferingDto dto
+    ) =>
+        new(
+            EncryptReq(codec, dto.Id),
+            EncryptReq(codec, dto.ProgramId),
+            EncryptReq(codec, dto.BranchId),
+            EncryptReq(codec, dto.SeasonId),
+            EncryptOpt(codec, dto.ExternalLocationId),
+            dto.NameEn,
+            dto.NameAr,
+            dto.StartDate,
+            dto.EndDate,
+            dto.MaxCapacity,
+            dto.MinCapacity,
+            dto.EnrolledCount,
+            EncryptOpt(codec, dto.CatalogPriceDefinitionId),
+            dto.Status,
+            dto.RowVersion
+        );
 
-    public static AthleteSportParticipationWireResponse MapParticipation(IIdEncryptionService codec, AthleteSportParticipationDto dto) =>
-        new(EncryptReq(codec, dto.Id), EncryptReq(codec, dto.AthleteProfileId), EncryptReq(codec, dto.SportId),
-            dto.SportNameEn, dto.SportNameAr, EncryptOpt(codec, dto.DisciplineId),
-            dto.DisciplineNameEn, dto.DisciplineNameAr, dto.SkillLevel, dto.JoinedDate, dto.IsActive);
+    public static AthleteSportParticipationWireResponse MapParticipation(
+        IIdEncryptionService codec,
+        AthleteSportParticipationDto dto
+    ) =>
+        new(
+            EncryptReq(codec, dto.Id),
+            EncryptReq(codec, dto.AthleteProfileId),
+            EncryptReq(codec, dto.SportId),
+            dto.SportNameEn,
+            dto.SportNameAr,
+            EncryptOpt(codec, dto.DisciplineId),
+            dto.DisciplineNameEn,
+            dto.DisciplineNameAr,
+            dto.SkillLevel,
+            dto.JoinedDate,
+            dto.IsActive
+        );
 
     public static AthleteWireResponse MapAthlete(IIdEncryptionService codec, AthleteDto dto) =>
         new(
@@ -185,14 +286,28 @@ internal static class AcademyWireMapping
             dto.GuardianConsentSigned,
             dto.IntakeDate,
             dto.Status,
-            dto.Participations.Select(p => MapParticipation(codec, p)).ToList());
+            dto.Participations.Select(p => MapParticipation(codec, p)).ToList()
+        );
 
-    public static GuardianSummaryWireResponse MapGuardian(IIdEncryptionService codec, GuardianSummaryDto dto) =>
-        new(EncryptReq(codec, dto.GuardianPartyId), dto.GuardianName, dto.GuardianPhone, dto.GuardianRelationship, dto.EnrolledAthletesCount);
+    public static GuardianSummaryWireResponse MapGuardian(
+        IIdEncryptionService codec,
+        GuardianSummaryDto dto
+    ) =>
+        new(
+            EncryptReq(codec, dto.GuardianPartyId),
+            dto.GuardianName,
+            dto.GuardianPhone,
+            dto.GuardianRelationship,
+            dto.EnrolledAthletesCount
+        );
 
     public static TrialRubricDto MapTrialRubric(IIdEncryptionService codec, TrialRubricDto dto)
     {
-        if (!string.IsNullOrWhiteSpace(dto.SportId) && Guid.TryParse(dto.SportId, out var sportGuid) && sportGuid != Guid.Empty)
+        if (
+            !string.IsNullOrWhiteSpace(dto.SportId)
+            && Guid.TryParse(dto.SportId, out var sportGuid)
+            && sportGuid != Guid.Empty
+        )
         {
             return dto with { SportId = codec.Encrypt(sportGuid) };
         }
@@ -227,9 +342,13 @@ internal static class AcademyWireMapping
             dto.OverallScore,
             EncryptRubricBreakdownJson(codec, dto.RubricBreakdownJson),
             EncryptOpt(codec, dto.SportId),
-            dto.SportCode);
+            dto.SportCode
+        );
 
-    public static EnrollmentWireResponse MapEnrollment(IIdEncryptionService codec, EnrollmentDto dto) =>
+    public static EnrollmentWireResponse MapEnrollment(
+        IIdEncryptionService codec,
+        EnrollmentDto dto
+    ) =>
         new(
             EncryptReq(codec, dto.Id),
             EncryptReq(codec, dto.AthleteId),
@@ -251,53 +370,65 @@ internal static class AcademyWireMapping
             dto.AthleteDateOfBirth,
             dto.AthleteExactAge,
             dto.AthleteCompetitionAge,
-            dto.IsAgeOverride);
+            dto.IsAgeOverride
+        );
 
-    public static AcademyFeesReceivablesWireResponse MapFeesReceivables(IIdEncryptionService codec, AcademyFeesReceivablesResponse dto) =>
+    public static AcademyFeesReceivablesWireResponse MapFeesReceivables(
+        IIdEncryptionService codec,
+        AcademyFeesReceivablesResponse dto
+    ) =>
         new(
             dto.Items.Select(item => new AcademyFeeReceivableItemWireResponse(
-                EncryptReq(codec, item.EnrollmentId),
-                EncryptReq(codec, item.AthleteId),
-                item.AthleteNameEn,
-                item.AthleteNameAr,
-                EncryptReq(codec, item.OfferingId),
-                item.OfferingNameEn,
-                item.OfferingNameAr,
-                EncryptReq(codec, item.ProgramId),
-                item.ProgramNameEn,
-                item.ProgramNameAr,
-                EncryptReq(codec, item.BranchId),
-                item.EnrollmentDate,
-                item.EnrollmentStatus,
-                item.BillingStatus,
-                item.QuoteAmount,
-                item.PriceCurrency,
-                item.FinanceInvoiceReference,
-                item.FinanceInvoiceStatus,
-                item.TotalInvoicedAmount,
-                item.PaidAmount,
-                item.OutstandingAmount,
-                item.IssuedAtUtc,
-                item.DueAtUtc,
-                item.IsOverdue,
-                item.DaysOverdue,
-                EncryptOpt(codec, item.PayerPartyId),
-                item.Notes,
-                item.Allocations.Select(a => new AcademyPaymentAllocationDto(
-                    EncryptReq(codec, a.PaymentId),
-                    a.PaymentNumber,
-                    a.Amount,
-                    a.CurrencyCode,
-                    a.AllocatedAtUtc,
-                    a.ReceiptNumber)).ToList())).ToList(),
+                    EncryptReq(codec, item.EnrollmentId),
+                    EncryptReq(codec, item.AthleteId),
+                    item.AthleteNameEn,
+                    item.AthleteNameAr,
+                    EncryptReq(codec, item.OfferingId),
+                    item.OfferingNameEn,
+                    item.OfferingNameAr,
+                    EncryptReq(codec, item.ProgramId),
+                    item.ProgramNameEn,
+                    item.ProgramNameAr,
+                    EncryptReq(codec, item.BranchId),
+                    item.EnrollmentDate,
+                    item.EnrollmentStatus,
+                    item.BillingStatus,
+                    item.QuoteAmount,
+                    item.PriceCurrency,
+                    item.FinanceInvoiceReference,
+                    item.FinanceInvoiceStatus,
+                    item.TotalInvoicedAmount,
+                    item.PaidAmount,
+                    item.OutstandingAmount,
+                    item.IssuedAtUtc,
+                    item.DueAtUtc,
+                    item.IsOverdue,
+                    item.DaysOverdue,
+                    EncryptOpt(codec, item.PayerPartyId),
+                    item.Notes,
+                    item.Allocations.Select(a => new AcademyPaymentAllocationDto(
+                            EncryptReq(codec, a.PaymentId),
+                            a.PaymentNumber,
+                            a.Amount,
+                            a.CurrencyCode,
+                            a.AllocatedAtUtc,
+                            a.ReceiptNumber
+                        ))
+                        .ToList()
+                ))
+                .ToList(),
             dto.Summaries,
             dto.TotalCount,
             dto.Page,
             dto.PageSize,
             dto.AsOfUtc,
-            dto.BlockedCapabilities);
+            dto.BlockedCapabilities
+        );
 
-    public static AcademyOperationalMetricsWireResponse MapOperationalMetrics(IIdEncryptionService codec, AcademyOperationalMetricsResponse dto) =>
+    public static AcademyOperationalMetricsWireResponse MapOperationalMetrics(
+        IIdEncryptionService codec,
+        AcademyOperationalMetricsResponse dto
+    ) =>
         new(
             dto.TotalRegisteredAthletes,
             dto.UniqueAthletesWithEnrollments,
@@ -307,31 +438,54 @@ internal static class AcademyWireMapping
             dto.MultiSportAthletesCount,
             dto.EnrollmentsByStatus,
             dto.EnrollmentsBySport.Select(s => new SportEnrollmentMetricWireResponse(
-                EncryptReq(codec, s.SportId), s.SportNameEn, s.SportNameAr, s.EnrollmentCount, s.UniqueAthletesCount)).ToList(),
+                    EncryptReq(codec, s.SportId),
+                    s.SportNameEn,
+                    s.SportNameAr,
+                    s.EnrollmentCount,
+                    s.UniqueAthletesCount
+                ))
+                .ToList(),
             dto.EnrollmentsByProgram.Select(p => new ProgramEnrollmentMetricWireResponse(
-                EncryptReq(codec, p.ProgramId), p.ProgramNameEn, p.ProgramNameAr, p.EnrollmentCount)).ToList(),
+                    EncryptReq(codec, p.ProgramId),
+                    p.ProgramNameEn,
+                    p.ProgramNameAr,
+                    p.EnrollmentCount
+                ))
+                .ToList(),
             dto.EnrollmentsByBranch.Select(b => new BranchEnrollmentMetricWireResponse(
-                EncryptReq(codec, b.BranchId), b.EnrollmentCount, b.UniqueAthletesCount)).ToList(),
+                    EncryptReq(codec, b.BranchId),
+                    b.EnrollmentCount,
+                    b.UniqueAthletesCount
+                ))
+                .ToList(),
             dto.EnrollmentsBySeason.Select(s => new SeasonEnrollmentMetricWireResponse(
-                EncryptReq(codec, s.SeasonId), s.SeasonNameEn, s.SeasonNameAr, s.EnrollmentCount)).ToList(),
+                    EncryptReq(codec, s.SeasonId),
+                    s.SeasonNameEn,
+                    s.SeasonNameAr,
+                    s.EnrollmentCount
+                ))
+                .ToList(),
             new GroupUtilizationMetricWireResponse(
                 dto.GroupCapacityUtilization.TotalGroups,
                 dto.GroupCapacityUtilization.TotalCapacity,
                 dto.GroupCapacityUtilization.TotalActiveMembers,
                 dto.GroupCapacityUtilization.AverageFillRatePercent,
                 dto.GroupCapacityUtilization.Groups.Select(g => new GroupDetailMetricWireResponse(
-                    EncryptReq(codec, g.GroupId),
-                    g.GroupNameEn,
-                    g.GroupNameAr,
-                    EncryptReq(codec, g.OfferingId),
-                    g.OfferingNameEn,
-                    g.OfferingNameAr,
-                    EncryptReq(codec, g.BranchId),
-                    g.MinCapacity,
-                    g.MaxCapacity,
-                    g.ActiveMembers,
-                    g.FillRatePercent,
-                    g.Status)).ToList()),
+                        EncryptReq(codec, g.GroupId),
+                        g.GroupNameEn,
+                        g.GroupNameAr,
+                        EncryptReq(codec, g.OfferingId),
+                        g.OfferingNameEn,
+                        g.OfferingNameAr,
+                        EncryptReq(codec, g.BranchId),
+                        g.MinCapacity,
+                        g.MaxCapacity,
+                        g.ActiveMembers,
+                        g.FillRatePercent,
+                        g.Status
+                    ))
+                    .ToList()
+            ),
             dto.TrialFunnel,
             dto.FinancialReceivables,
             new MetricFreshnessMetadataWireResponse(
@@ -340,14 +494,31 @@ internal static class AcademyWireMapping
                 dto.Metadata.TimeBoundaryEndUtc,
                 EncryptReq(codec, dto.Metadata.TenantId),
                 dto.Metadata.ScopedBranchIds.Select(codec.Encrypt).ToList(),
-                dto.Metadata.DenominatorRules),
-            dto.SessionMetrics);
+                dto.Metadata.DenominatorRules
+            ),
+            dto.SessionMetrics
+        );
 
-    public static GroupCoachWireResponse MapGroupCoach(IIdEncryptionService codec, GroupCoachDto dto) =>
-        new(EncryptReq(codec, dto.Id), EncryptReq(codec, dto.GroupId), EncryptReq(codec, dto.StaffMemberId),
-            dto.StaffFullName, dto.StaffEmail, dto.Role, dto.AssignedDate, dto.UnassignedDate, dto.IsActive);
+    public static GroupCoachWireResponse MapGroupCoach(
+        IIdEncryptionService codec,
+        GroupCoachDto dto
+    ) =>
+        new(
+            EncryptReq(codec, dto.Id),
+            EncryptReq(codec, dto.GroupId),
+            EncryptReq(codec, dto.StaffMemberId),
+            dto.StaffFullName,
+            dto.StaffEmail,
+            dto.Role,
+            dto.AssignedDate,
+            dto.UnassignedDate,
+            dto.IsActive
+        );
 
-    public static TrainingGroupWireResponse MapGroup(IIdEncryptionService codec, TrainingGroupDto dto) =>
+    public static TrainingGroupWireResponse MapGroup(
+        IIdEncryptionService codec,
+        TrainingGroupDto dto
+    ) =>
         new(
             EncryptReq(codec, dto.Id),
             EncryptReq(codec, dto.OfferingId),
@@ -372,9 +543,13 @@ internal static class AcademyWireMapping
             dto.MaxAge,
             dto.SeasonReferenceYear,
             dto.CapacityStatus,
-            dto.RowVersion);
+            dto.RowVersion
+        );
 
-    public static GroupMembershipWireResponse MapMembership(IIdEncryptionService codec, GroupMembershipDto dto) =>
+    public static GroupMembershipWireResponse MapMembership(
+        IIdEncryptionService codec,
+        GroupMembershipDto dto
+    ) =>
         new(
             EncryptReq(codec, dto.Id),
             EncryptReq(codec, dto.GroupId),
@@ -388,9 +563,13 @@ internal static class AcademyWireMapping
             dto.EndDate,
             dto.Status,
             dto.TransferReason,
-            dto.RowVersion);
+            dto.RowVersion
+        );
 
-    public static GroupRosterItemWireResponse MapRosterItem(IIdEncryptionService codec, GroupRosterItemDto dto) =>
+    public static GroupRosterItemWireResponse MapRosterItem(
+        IIdEncryptionService codec,
+        GroupRosterItemDto dto
+    ) =>
         new(
             EncryptReq(codec, dto.MembershipId),
             EncryptReq(codec, dto.AthleteId),
@@ -405,13 +584,28 @@ internal static class AcademyWireMapping
             dto.GuardianNameEn,
             dto.EmergencyPhone,
             dto.EmergencyContactName,
-            dto.EmergencyContactPhone);
+            dto.EmergencyContactPhone
+        );
 
-    public static AvailableCoachWireResponse MapAvailableCoach(IIdEncryptionService codec, AvailableCoachDto dto) =>
-        new(EncryptReq(codec, dto.StaffMemberId), dto.FullName, dto.Email, EncryptReq(codec, dto.SportId),
-            dto.SportNameEn, dto.SportNameAr, dto.QualificationLevel, dto.LicenseExpiryDate);
+    public static AvailableCoachWireResponse MapAvailableCoach(
+        IIdEncryptionService codec,
+        AvailableCoachDto dto
+    ) =>
+        new(
+            EncryptReq(codec, dto.StaffMemberId),
+            dto.FullName,
+            dto.Email,
+            EncryptReq(codec, dto.SportId),
+            dto.SportNameEn,
+            dto.SportNameAr,
+            dto.QualificationLevel,
+            dto.LicenseExpiryDate
+        );
 
-    public static TrainingSessionWireResponse MapSession(IIdEncryptionService codec, TrainingSessionDto dto) =>
+    public static TrainingSessionWireResponse MapSession(
+        IIdEncryptionService codec,
+        TrainingSessionDto dto
+    ) =>
         new(
             EncryptReq(codec, dto.Id),
             EncryptReq(codec, dto.GroupId),
@@ -434,39 +628,81 @@ internal static class AcademyWireMapping
             EncryptOpt(codec, dto.VenueReservationId),
             dto.Status,
             dto.CancellationReason,
-            dto.Coaches.Select(c => new SessionCoachWireResponse(EncryptReq(codec, c.StaffMemberId), c.FullName, c.IsSubstitute)).ToList(),
+            dto.Coaches.Select(c => new SessionCoachWireResponse(
+                    EncryptReq(codec, c.StaffMemberId),
+                    c.FullName,
+                    c.IsSubstitute
+                ))
+                .ToList(),
             dto.Version,
             dto.CreatedAt,
-            dto.ModifiedAt);
+            dto.ModifiedAt
+        );
 
-    public static TrainingSessionsPageWireResponse MapSessionsPage(IIdEncryptionService codec, TrainingSessionsPage page) =>
-        new(page.Items.Select(s => MapSession(codec, s)).ToList(), page.TotalCount, page.Page, page.PageSize);
+    public static TrainingSessionsPageWireResponse MapSessionsPage(
+        IIdEncryptionService codec,
+        TrainingSessionsPage page
+    ) =>
+        new(
+            page.Items.Select(s => MapSession(codec, s)).ToList(),
+            page.TotalCount,
+            page.Page,
+            page.PageSize
+        );
 
-    public static TrainingSessionGroupContextWireResponse MapSessionGroupContext(IIdEncryptionService codec, TrainingSessionGroupContextDto dto) =>
-        new(EncryptReq(codec, dto.BranchId), dto.BranchName, dto.TimeZoneId, EncryptReq(codec, dto.SportId));
+    public static TrainingSessionGroupContextWireResponse MapSessionGroupContext(
+        IIdEncryptionService codec,
+        TrainingSessionGroupContextDto dto
+    ) =>
+        new(
+            EncryptReq(codec, dto.BranchId),
+            dto.BranchName,
+            dto.TimeZoneId,
+            EncryptReq(codec, dto.SportId)
+        );
 
-    public static AttendanceRecordWireResponse MapAttendanceRecord(IIdEncryptionService codec, AttendanceRecord rec) =>
-        new(EncryptReq(codec, rec.AthleteId), rec.Status, rec.Reason, EncryptReq(codec, rec.RecordedBy), rec.RecordedAtUtc, rec.Version);
+    public static AttendanceRecordWireResponse MapAttendanceRecord(
+        IIdEncryptionService codec,
+        AttendanceRecord rec
+    ) =>
+        new(
+            EncryptReq(codec, rec.AthleteId),
+            rec.Status,
+            rec.Reason,
+            EncryptReq(codec, rec.RecordedBy),
+            rec.RecordedAtUtc,
+            rec.Version
+        );
 
-    public static AttendanceRegisterWireResponse MapAttendanceRegister(IIdEncryptionService codec, AttendanceRegister reg) =>
+    public static AttendanceRegisterWireResponse MapAttendanceRegister(
+        IIdEncryptionService codec,
+        AttendanceRegister reg
+    ) =>
         new(
             MapSession(codec, reg.Session),
             reg.CanRecord,
             reg.CanCorrect,
             reg.Rows.Select(r => new AttendanceRowWireResponse(
-                EncryptReq(codec, r.AthleteId),
-                r.DisplayNameEn,
-                r.DisplayNameAr,
-                r.IsEligible,
-                r.Attendance != null ? MapAttendanceRecord(codec, r.Attendance) : null)).ToList());
+                    EncryptReq(codec, r.AthleteId),
+                    r.DisplayNameEn,
+                    r.DisplayNameAr,
+                    r.IsEligible,
+                    r.Attendance != null ? MapAttendanceRecord(codec, r.Attendance) : null
+                ))
+                .ToList()
+        );
 
-    public static AttendanceHistoryEntryWireResponse MapAttendanceHistoryEntry(IIdEncryptionService codec, AttendanceHistoryEntry entry) =>
+    public static AttendanceHistoryEntryWireResponse MapAttendanceHistoryEntry(
+        IIdEncryptionService codec,
+        AttendanceHistoryEntry entry
+    ) =>
         new(
             EncryptReq(codec, entry.ActorId),
             entry.ChangedAtUtc,
             entry.CorrectionReason,
             MapAttendanceRecord(codec, entry.Before),
-            MapAttendanceRecord(codec, entry.After));
+            MapAttendanceRecord(codec, entry.After)
+        );
 
     private static string? EncryptRubricBreakdownJson(IIdEncryptionService codec, string? rawJson)
     {
@@ -478,11 +714,13 @@ internal static class AcademyWireMapping
         try
         {
             var node = JsonNode.Parse(rawJson);
-            if (node is JsonObject obj &&
-                obj["sportId"] is JsonValue val &&
-                val.TryGetValue<string>(out var sportIdStr) &&
-                Guid.TryParse(sportIdStr, out var sportGuid) &&
-                sportGuid != Guid.Empty)
+            if (
+                node is JsonObject obj
+                && obj["sportId"] is JsonValue val
+                && val.TryGetValue<string>(out var sportIdStr)
+                && Guid.TryParse(sportIdStr, out var sportGuid)
+                && sportGuid != Guid.Empty
+            )
             {
                 obj["sportId"] = codec.Encrypt(sportGuid);
                 return obj.ToJsonString();
@@ -517,7 +755,8 @@ public sealed record AcademySetupSportWireResponse(
     string? DescriptionEn,
     string? DescriptionAr,
     bool IsEnabled,
-    int ActiveProgramsCount);
+    int ActiveProgramsCount
+);
 
 public sealed record SeasonWireResponse(
     string Id,
@@ -526,7 +765,8 @@ public sealed record SeasonWireResponse(
     DateOnly StartDate,
     DateOnly EndDate,
     string Status,
-    string? RowVersion = null);
+    string? RowVersion = null
+);
 
 public sealed record ProgramWireResponse(
     string Id,
@@ -543,7 +783,8 @@ public sealed record ProgramWireResponse(
     string GenderCriteria,
     string Status,
     int Version,
-    int GroupsCount = 0);
+    int GroupsCount = 0
+);
 
 public sealed record ExternalLocationWireResponse(
     string Id,
@@ -555,7 +796,8 @@ public sealed record ExternalLocationWireResponse(
     string? ContactPhone,
     string? Notes,
     string AvailabilityDisclaimer,
-    bool IsActive);
+    bool IsActive
+);
 
 public sealed record ProgramOfferingWireResponse(
     string Id,
@@ -572,7 +814,8 @@ public sealed record ProgramOfferingWireResponse(
     int EnrolledCount,
     string? CatalogPriceDefinitionId,
     string Status,
-    string? RowVersion = null);
+    string? RowVersion = null
+);
 
 public sealed record AthleteSportParticipationWireResponse(
     string Id,
@@ -585,7 +828,8 @@ public sealed record AthleteSportParticipationWireResponse(
     string? DisciplineNameAr,
     string SkillLevel,
     DateOnly JoinedDate,
-    bool IsActive);
+    bool IsActive
+);
 
 public sealed record AthleteWireResponse(
     string Id,
@@ -613,14 +857,16 @@ public sealed record AthleteWireResponse(
     bool GuardianConsentSigned,
     DateOnly IntakeDate,
     string Status,
-    IReadOnlyList<AthleteSportParticipationWireResponse> Participations);
+    IReadOnlyList<AthleteSportParticipationWireResponse> Participations
+);
 
 public sealed record GuardianSummaryWireResponse(
     string GuardianPartyId,
     string GuardianName,
     [property: AstraSensitive] string GuardianPhone,
     string GuardianRelationship,
-    int EnrolledAthletesCount);
+    int EnrolledAthletesCount
+);
 
 public sealed record TrialWireResponse(
     string Id,
@@ -649,7 +895,8 @@ public sealed record TrialWireResponse(
     decimal? OverallScore,
     string? RubricBreakdownJson,
     string? SportId,
-    string? SportCode);
+    string? SportCode
+);
 
 public sealed record EnrollmentWireResponse(
     string Id,
@@ -672,7 +919,8 @@ public sealed record EnrollmentWireResponse(
     DateOnly? AthleteDateOfBirth,
     int? AthleteExactAge,
     int? AthleteCompetitionAge,
-    bool IsAgeOverride);
+    bool IsAgeOverride
+);
 
 public sealed record AcademyFeeReceivableItemWireResponse(
     string EnrollmentId,
@@ -702,7 +950,8 @@ public sealed record AcademyFeeReceivableItemWireResponse(
     int DaysOverdue,
     string? PayerPartyId,
     string? Notes,
-    IReadOnlyList<AcademyPaymentAllocationDto> Allocations);
+    IReadOnlyList<AcademyPaymentAllocationDto> Allocations
+);
 
 public sealed record AcademyFeesReceivablesWireResponse(
     IReadOnlyList<AcademyFeeReceivableItemWireResponse> Items,
@@ -711,31 +960,36 @@ public sealed record AcademyFeesReceivablesWireResponse(
     int Page,
     int PageSize,
     DateTime AsOfUtc,
-    IReadOnlyList<string> BlockedCapabilities);
+    IReadOnlyList<string> BlockedCapabilities
+);
 
 public sealed record SportEnrollmentMetricWireResponse(
     string SportId,
     string SportNameEn,
     string SportNameAr,
     int EnrollmentCount,
-    int UniqueAthletesCount);
+    int UniqueAthletesCount
+);
 
 public sealed record ProgramEnrollmentMetricWireResponse(
     string ProgramId,
     string ProgramNameEn,
     string ProgramNameAr,
-    int EnrollmentCount);
+    int EnrollmentCount
+);
 
 public sealed record BranchEnrollmentMetricWireResponse(
     string BranchId,
     int EnrollmentCount,
-    int UniqueAthletesCount);
+    int UniqueAthletesCount
+);
 
 public sealed record SeasonEnrollmentMetricWireResponse(
     string SeasonId,
     string SeasonNameEn,
     string SeasonNameAr,
-    int EnrollmentCount);
+    int EnrollmentCount
+);
 
 public sealed record GroupDetailMetricWireResponse(
     string GroupId,
@@ -749,14 +1003,16 @@ public sealed record GroupDetailMetricWireResponse(
     int MaxCapacity,
     int ActiveMembers,
     decimal FillRatePercent,
-    string Status);
+    string Status
+);
 
 public sealed record GroupUtilizationMetricWireResponse(
     int TotalGroups,
     int TotalCapacity,
     int TotalActiveMembers,
     decimal AverageFillRatePercent,
-    IReadOnlyList<GroupDetailMetricWireResponse> Groups);
+    IReadOnlyList<GroupDetailMetricWireResponse> Groups
+);
 
 public sealed record MetricFreshnessMetadataWireResponse(
     DateTime AsOfUtc,
@@ -764,7 +1020,8 @@ public sealed record MetricFreshnessMetadataWireResponse(
     DateTime? TimeBoundaryEndUtc,
     string TenantId,
     IReadOnlyList<string> ScopedBranchIds,
-    IReadOnlyDictionary<string, string> DenominatorRules);
+    IReadOnlyDictionary<string, string> DenominatorRules
+);
 
 public sealed record AcademyOperationalMetricsWireResponse(
     int TotalRegisteredAthletes,
@@ -782,7 +1039,8 @@ public sealed record AcademyOperationalMetricsWireResponse(
     TrialFunnelMetricDto TrialFunnel,
     FinancialReceivablesSnapshotDto FinancialReceivables,
     MetricFreshnessMetadataWireResponse Metadata,
-    SessionAttendanceMetricsDto? SessionMetrics);
+    SessionAttendanceMetricsDto? SessionMetrics
+);
 
 public sealed record GroupCoachWireResponse(
     string Id,
@@ -793,7 +1051,8 @@ public sealed record GroupCoachWireResponse(
     string Role,
     DateOnly AssignedDate,
     DateOnly? UnassignedDate,
-    bool IsActive);
+    bool IsActive
+);
 
 public sealed record TrainingGroupWireResponse(
     string Id,
@@ -819,7 +1078,8 @@ public sealed record TrainingGroupWireResponse(
     int? MaxAge,
     int? SeasonReferenceYear,
     string? CapacityStatus,
-    string? RowVersion);
+    string? RowVersion
+);
 
 public sealed record GroupMembershipWireResponse(
     string Id,
@@ -834,7 +1094,8 @@ public sealed record GroupMembershipWireResponse(
     DateOnly? EndDate,
     string Status,
     string? TransferReason,
-    string? RowVersion);
+    string? RowVersion
+);
 
 public sealed record GroupRosterItemWireResponse(
     string MembershipId,
@@ -850,7 +1111,8 @@ public sealed record GroupRosterItemWireResponse(
     string? GuardianNameEn,
     [property: AstraSensitive] string? EmergencyPhone,
     string? EmergencyContactName,
-    [property: AstraSensitive] string? EmergencyContactPhone);
+    [property: AstraSensitive] string? EmergencyContactPhone
+);
 
 public sealed record AvailableCoachWireResponse(
     string StaffMemberId,
@@ -860,12 +1122,14 @@ public sealed record AvailableCoachWireResponse(
     string SportNameEn,
     string SportNameAr,
     string? QualificationLevel,
-    DateOnly? LicenseExpiryDate);
+    DateOnly? LicenseExpiryDate
+);
 
 public sealed record SessionCoachWireResponse(
     string StaffMemberId,
     string FullName,
-    bool IsSubstitute);
+    bool IsSubstitute
+);
 
 public sealed record TrainingSessionWireResponse(
     string Id,
@@ -892,19 +1156,22 @@ public sealed record TrainingSessionWireResponse(
     IReadOnlyList<SessionCoachWireResponse> Coaches,
     string Version,
     DateTime CreatedAt,
-    DateTime? ModifiedAt);
+    DateTime? ModifiedAt
+);
 
 public sealed record TrainingSessionsPageWireResponse(
     IReadOnlyList<TrainingSessionWireResponse> Items,
     int TotalCount,
     int Page,
-    int PageSize);
+    int PageSize
+);
 
 public sealed record TrainingSessionGroupContextWireResponse(
     string BranchId,
     string BranchName,
     string? TimeZoneId,
-    string SportId);
+    string SportId
+);
 
 public sealed record AttendanceRecordWireResponse(
     string AthleteId,
@@ -912,27 +1179,32 @@ public sealed record AttendanceRecordWireResponse(
     string? Reason,
     string RecordedBy,
     DateTime RecordedAtUtc,
-    string Version);
+    string Version
+);
 
 public sealed record AttendanceRowWireResponse(
     string AthleteId,
     string DisplayNameEn,
     string DisplayNameAr,
     bool IsEligible,
-    AttendanceRecordWireResponse? Attendance);
+    AttendanceRecordWireResponse? Attendance
+);
 
 public sealed record AttendanceRegisterWireResponse(
     TrainingSessionWireResponse Session,
     bool CanRecord,
     bool CanCorrect,
-    IReadOnlyList<AttendanceRowWireResponse> Rows);
+    IReadOnlyList<AttendanceRowWireResponse> Rows
+);
 
 public sealed record BulkAttendanceWireResponse(
-    IReadOnlyList<AttendanceRecordWireResponse> Records);
+    IReadOnlyList<AttendanceRecordWireResponse> Records
+);
 
 public sealed record AttendanceHistoryEntryWireResponse(
     string ActorId,
     DateTime ChangedAtUtc,
     string CorrectionReason,
     AttendanceRecordWireResponse Before,
-    AttendanceRecordWireResponse After);
+    AttendanceRecordWireResponse After
+);

@@ -20,11 +20,20 @@ public class AthleteParticipationTests
 {
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _branchId = Guid.NewGuid();
-    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<IAcademyRepository<ProgramOffering>>();
-    private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
-    private readonly ISportsCoreContract _sportsContract = AcademyTestDoubles.DefaultSportsContract();
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository = Substitute.For<
+        IAcademyRepository<AcademyEnrollment>
+    >();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<
+        IAcademyRepository<AcademyAthlete>
+    >();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<
+        IAcademyRepository<ProgramOffering>
+    >();
+    private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<
+        IAcademyRepository<AcademyProgram>
+    >();
+    private readonly ISportsCoreContract _sportsContract =
+        AcademyTestDoubles.DefaultSportsContract();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
@@ -57,9 +66,11 @@ public class AthleteParticipationTests
             OfferingId = offeringId,
             BillingStatus = BillingStatus.Paid,
             Status = EnrollmentStatus.PendingFinance,
-            EnrollmentDate = new DateOnly(2026, 11, 10)
+            EnrollmentDate = new DateOnly(2026, 11, 10),
         };
-        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _enrollmentRepository
+            .GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>())
+            .Returns(enrollment);
 
         var offering = new ProgramOffering
         {
@@ -67,16 +78,18 @@ public class AthleteParticipationTests
             TenantId = _tenantId,
             ProgramId = programId,
             BranchId = _branchId,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
             Id = programId,
             TenantId = _tenantId,
             SportId = sportId,
-            NameEn = "Youth Football"
+            NameEn = "Youth Football",
         };
         _programRepository.GetByIdAsync(programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -87,14 +100,21 @@ public class AthleteParticipationTests
             AthleteProfileId = profileId,
             FirstNameEn = "Tariq",
             LastNameEn = "Fahad",
-            DateOfBirth = new DateOnly(2014, 5, 1)
+            DateOfBirth = new DateOnly(2014, 5, 1),
         };
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
 
         var handler = new ActivateEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository,
-            _unitOfWork, _currentUser, _programRepository, _sportsContract,
-            AcademyTestDoubles.AllowAllBranches(), Substitute.For<IAuditService>());
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _unitOfWork,
+            _currentUser,
+            _programRepository,
+            _sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            Substitute.For<IAuditService>()
+        );
 
         var command = new ActivateEnrollmentCommand(enrollmentId);
 
@@ -104,8 +124,17 @@ public class AthleteParticipationTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         enrollment.Status.Should().Be(EnrollmentStatus.Active);
-        await _sportsContract.Received(1).AddSportParticipationAsync(
-            _tenantId, profileId, sportId, Arg.Any<Guid?>(), Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>());
+        await _sportsContract
+            .Received(1)
+            .AddSportParticipationAsync(
+                _tenantId,
+                profileId,
+                sportId,
+                Arg.Any<Guid?>(),
+                Arg.Any<string>(),
+                Arg.Any<DateOnly>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -126,9 +155,11 @@ public class AthleteParticipationTests
             AthleteId = athleteId,
             OfferingId = offeringId,
             Status = EnrollmentStatus.Active,
-            EnrollmentDate = new DateOnly(2026, 11, 10)
+            EnrollmentDate = new DateOnly(2026, 11, 10),
         };
-        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _enrollmentRepository
+            .GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>())
+            .Returns(enrollment);
 
         var offering = new ProgramOffering
         {
@@ -137,16 +168,18 @@ public class AthleteParticipationTests
             ProgramId = programId,
             BranchId = _branchId,
             EnrolledCount = 5,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
             Id = programId,
             TenantId = _tenantId,
             SportId = sportId,
-            NameEn = "Youth Football"
+            NameEn = "Youth Football",
         };
         _programRepository.GetByIdAsync(programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -157,18 +190,30 @@ public class AthleteParticipationTests
             AthleteProfileId = profileId,
             FirstNameEn = "Tariq",
             LastNameEn = "Fahad",
-            DateOfBirth = new DateOnly(2014, 5, 1)
+            DateOfBirth = new DateOnly(2014, 5, 1),
         };
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
 
         // No other active enrollments
-        _enrollmentRepository.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<AcademyEnrollment>>(new List<AcademyEnrollment>()));
+        _enrollmentRepository
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Task.FromResult<IReadOnlyList<AcademyEnrollment>>(new List<AcademyEnrollment>())
+            );
 
         var handler = new WithdrawEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository,
-            _programRepository, _sportsContract, _unitOfWork, _currentUser,
-            AcademyTestDoubles.AllowAllBranches());
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _programRepository,
+            _sportsContract,
+            _unitOfWork,
+            _currentUser,
+            AcademyTestDoubles.AllowAllBranches()
+        );
 
         var command = new WithdrawEnrollmentCommand(enrollmentId, "Relocating abroad");
 
@@ -179,6 +224,13 @@ public class AthleteParticipationTests
         result.IsSuccess.Should().BeTrue();
         enrollment.Status.Should().Be(EnrollmentStatus.Withdrawn);
         offering.EnrolledCount.Should().Be(4);
-        await _sportsContract.Received(1).EndSportParticipationAsync(_tenantId, profileId, sportId, Arg.Any<CancellationToken>());
+        await _sportsContract
+            .Received(1)
+            .EndSportParticipationAsync(
+                _tenantId,
+                profileId,
+                sportId,
+                Arg.Any<CancellationToken>()
+            );
     }
 }

@@ -17,19 +17,24 @@ public sealed class AthleteNumberGenerator : IAthleteNumberGenerator
 
     public AthleteNumberGenerator(ISequenceGenerator sequenceGenerator)
     {
-        _sequenceGenerator = sequenceGenerator ?? throw new ArgumentNullException(nameof(sequenceGenerator));
+        _sequenceGenerator =
+            sequenceGenerator ?? throw new ArgumentNullException(nameof(sequenceGenerator));
     }
 
     public Task<string> NextAthleteNumberAsync(Guid tenantId, CancellationToken ct = default)
     {
         if (tenantId == Guid.Empty)
-            throw new ArgumentException("TenantId is required for athlete number generation.", nameof(tenantId));
+            throw new ArgumentException(
+                "TenantId is required for athlete number generation.",
+                nameof(tenantId)
+            );
 
         return _sequenceGenerator.NextAsync(
             tenantId,
             SequenceKey,
             NumberPattern,
             SequenceResetPeriod.None,
-            ct);
+            ct
+        );
     }
 }

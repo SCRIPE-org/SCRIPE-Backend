@@ -17,7 +17,10 @@ public sealed class GetSportsQueryHandler
         _sportsContract = sportsContract;
     }
 
-    public async Task<Result<IReadOnlyList<SportDto>>> Handle(GetSportsQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<SportDto>>> Handle(
+        GetSportsQuery request,
+        CancellationToken ct
+    )
     {
         return await _sportsContract.GetActiveSportsAsync(ct);
     }
@@ -48,8 +51,7 @@ public sealed class GetDisciplinesBySportQueryHandler
 /// <summary>
 /// Handles <see cref="GetSportByIdQuery"/> by resolving a single active canonical sport.
 /// </summary>
-public sealed class GetSportByIdQueryHandler
-    : IRequestHandler<GetSportByIdQuery, Result<SportDto>>
+public sealed class GetSportByIdQueryHandler : IRequestHandler<GetSportByIdQuery, Result<SportDto>>
 {
     private readonly ISportsCoreContract _sportsContract;
 

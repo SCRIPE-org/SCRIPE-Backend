@@ -7,24 +7,28 @@ public sealed record SportEnrollmentMetricDto(
     string SportNameEn,
     string SportNameAr,
     int EnrollmentCount,
-    int UniqueAthletesCount);
+    int UniqueAthletesCount
+);
 
 public sealed record ProgramEnrollmentMetricDto(
     Guid ProgramId,
     string ProgramNameEn,
     string ProgramNameAr,
-    int EnrollmentCount);
+    int EnrollmentCount
+);
 
 public sealed record BranchEnrollmentMetricDto(
     Guid BranchId,
     int EnrollmentCount,
-    int UniqueAthletesCount);
+    int UniqueAthletesCount
+);
 
 public sealed record SeasonEnrollmentMetricDto(
     Guid SeasonId,
     string SeasonNameEn,
     string SeasonNameAr,
-    int EnrollmentCount);
+    int EnrollmentCount
+);
 
 public sealed record GroupDetailMetricDto(
     Guid GroupId,
@@ -38,14 +42,16 @@ public sealed record GroupDetailMetricDto(
     int ActiveMembers,
     decimal FillRatePercent,
     string Status,
-    string OfferingNameAr = "");
+    string OfferingNameAr = ""
+);
 
 public sealed record GroupUtilizationMetricDto(
     int TotalGroups,
     int TotalCapacity,
     int TotalActiveMembers,
     decimal AverageFillRatePercent,
-    IReadOnlyList<GroupDetailMetricDto> Groups);
+    IReadOnlyList<GroupDetailMetricDto> Groups
+);
 
 public sealed record TrialFunnelMetricDto(
     int TotalTrials,
@@ -54,11 +60,13 @@ public sealed record TrialFunnelMetricDto(
     int CompletedCount,
     int AcceptedCount,
     int RejectedCount,
-    decimal ConversionRatePercent);
+    decimal ConversionRatePercent
+);
 
 public sealed record FinancialReceivablesSnapshotDto(
     IReadOnlyList<AcademyFeesSummaryByCurrencyDto> CurrencySummaries,
-    DateTime AsOfUtc);
+    DateTime AsOfUtc
+);
 
 public sealed record SessionAttendanceMetricsDto(
     decimal? AttendanceRatePercent,
@@ -69,7 +77,8 @@ public sealed record SessionAttendanceMetricsDto(
     int RecordedAttendanceCount,
     int PresentOrLateCount,
     string Status,
-    IReadOnlyList<string> IncludedMetrics);
+    IReadOnlyList<string> IncludedMetrics
+);
 
 public sealed record MetricFreshnessMetadataDto(
     DateTime AsOfUtc,
@@ -77,7 +86,8 @@ public sealed record MetricFreshnessMetadataDto(
     DateTime? TimeBoundaryEndUtc,
     Guid TenantId,
     IReadOnlyList<Guid> ScopedBranchIds,
-    IReadOnlyDictionary<string, string> DenominatorRules);
+    IReadOnlyDictionary<string, string> DenominatorRules
+);
 
 /// <summary>
 /// Operational reporting metrics response for SCRIPE Academy.
@@ -100,4 +110,5 @@ public sealed record AcademyOperationalMetricsResponse(
     TrialFunnelMetricDto TrialFunnel,
     FinancialReceivablesSnapshotDto FinancialReceivables,
     MetricFreshnessMetadataDto Metadata,
-    SessionAttendanceMetricsDto? SessionMetrics = null);
+    SessionAttendanceMetricsDto? SessionMetrics = null
+);

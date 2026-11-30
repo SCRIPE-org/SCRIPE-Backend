@@ -12,7 +12,10 @@ public sealed class AcademySportsControllerTests
     [InlineData(nameof(AcademySportsController.GetTenantSports), "academy-programs.view")]
     [InlineData(nameof(AcademySportsController.EnableSport), "academy-programs.update")]
     [InlineData(nameof(AcademySportsController.DisableSport), "academy-programs.update")]
-    public void Actions_require_the_expected_academy_permission(string actionName, string permission)
+    public void Actions_require_the_expected_academy_permission(
+        string actionName,
+        string permission
+    )
     {
         var action = typeof(AcademySportsController).GetMethod(actionName);
 

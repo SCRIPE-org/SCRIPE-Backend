@@ -1,10 +1,10 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using CatalogPricing.Application.Abstractions;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Domain.Interfaces;
 using CatalogPricing.Infrastructure.Services;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using NSubstitute;
 
 namespace CatalogPricing.Application.Tests.Services;
@@ -13,8 +13,10 @@ public class CatalogPricingContractIntegrityTests
 {
     private readonly IPriceQuoteRepository _quotes = Substitute.For<IPriceQuoteRepository>();
     private readonly IPriceEntryRepository _priceEntries = Substitute.For<IPriceEntryRepository>();
-    private readonly ICustomerAgreementRateRepository _agreements = Substitute.For<ICustomerAgreementRateRepository>();
-    private readonly ICatalogPricingUnitOfWork _unitOfWork = Substitute.For<ICatalogPricingUnitOfWork>();
+    private readonly ICustomerAgreementRateRepository _agreements =
+        Substitute.For<ICustomerAgreementRateRepository>();
+    private readonly ICatalogPricingUnitOfWork _unitOfWork =
+        Substitute.For<ICatalogPricingUnitOfWork>();
 
     private readonly CatalogPricingContract _sut;
 
@@ -40,13 +42,19 @@ public class CatalogPricingContractIntegrityTests
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(3)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(3),
         };
 
         _quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(existingQuote);
 
         var result = await _sut.ValidateOrResolveQuoteAsync(
-            tenantId, quoteId, offeringId, partyId, "SAR", 1500m);
+            tenantId,
+            quoteId,
+            offeringId,
+            partyId,
+            "SAR",
+            1500m
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.QuoteId.Should().Be(quoteId);
@@ -71,14 +79,20 @@ public class CatalogPricingContractIntegrityTests
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(3)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(3),
         };
 
         _quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(existingQuote);
 
         // Client tampers with price, attempting to pay 800 SAR instead of 1500 SAR
         var result = await _sut.ValidateOrResolveQuoteAsync(
-            tenantId, quoteId, offeringId, partyId, "SAR", 800m);
+            tenantId,
+            quoteId,
+            offeringId,
+            partyId,
+            "SAR",
+            800m
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("PriceMismatch");
@@ -101,13 +115,19 @@ public class CatalogPricingContractIntegrityTests
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(-2) // Expired 2 days ago
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(-2), // Expired 2 days ago
         };
 
         _quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(expiredQuote);
 
         var result = await _sut.ValidateOrResolveQuoteAsync(
-            tenantId, quoteId, offeringId, partyId, "SAR", 1500m);
+            tenantId,
+            quoteId,
+            offeringId,
+            partyId,
+            "SAR",
+            1500m
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("QuoteExpired");
@@ -131,14 +151,20 @@ public class CatalogPricingContractIntegrityTests
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(5)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(5),
         };
 
         _quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(quoteForOfferingA);
 
         // Requested for offeringB with quote calculated for offeringA
         var result = await _sut.ValidateOrResolveQuoteAsync(
-            tenantId, quoteId, offeringB, partyId, "SAR", 1500m);
+            tenantId,
+            quoteId,
+            offeringB,
+            partyId,
+            "SAR",
+            1500m
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("OfferingMismatch");
@@ -162,14 +188,20 @@ public class CatalogPricingContractIntegrityTests
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(5)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(5),
         };
 
         _quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(quoteForPartyA);
 
         // Requested for partyB with quote calculated for partyA
         var result = await _sut.ValidateOrResolveQuoteAsync(
-            tenantId, quoteId, offeringId, partyB, "SAR", 1500m);
+            tenantId,
+            quoteId,
+            offeringId,
+            partyB,
+            "SAR",
+            1500m
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("PayerMismatch");
@@ -193,13 +225,19 @@ public class CatalogPricingContractIntegrityTests
             CurrencyCode = "SAR",
             GrandTotal = 1500m,
             Status = PriceQuoteStatus.Active,
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(5)
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(5),
         };
 
         _quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(quoteTenantB);
 
         var result = await _sut.ValidateOrResolveQuoteAsync(
-            tenantA, quoteId, offeringId, partyId, "SAR", 1500m);
+            tenantA,
+            quoteId,
+            offeringId,
+            partyId,
+            "SAR",
+            1500m
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -212,7 +250,8 @@ public class CatalogPricingContractIntegrityTests
         var offeringId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
 
-        _agreements.GetByPartyAndOfferingAsync(partyId, offeringId, Arg.Any<CancellationToken>())
+        _agreements
+            .GetByPartyAndOfferingAsync(partyId, offeringId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomerAgreementRate>());
 
         var effectiveEntry = new EffectivePriceBookEntry(
@@ -226,25 +265,41 @@ public class CatalogPricingContractIntegrityTests
             EffectiveToUtc: null
         );
 
-        _priceEntries.GetEffectiveByOfferingAsync(offeringId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _priceEntries
+            .GetEffectiveByOfferingAsync(
+                offeringId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<EffectivePriceBookEntry> { effectiveEntry });
 
         var result = await _sut.ValidateOrResolveQuoteAsync(
-            tenantId, null, offeringId, partyId, "SAR", null);
+            tenantId,
+            null,
+            offeringId,
+            partyId,
+            "SAR",
+            null
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.GrandTotal.Should().Be(1800m);
         result.Value.CurrencyCode.Should().Be("SAR");
 
         // Verify that a real quote was created and persisted in CatalogPricing
-        await _quotes.Received(1).AddAsync(Arg.Is<PriceQuote>(q =>
-            q.TenantId == tenantId &&
-            q.OfferingId == offeringId &&
-            q.PartyId == partyId &&
-            q.GrandTotal == 1800m &&
-            q.QuoteNumber.StartsWith("QTE-") &&
-            q.Status == PriceQuoteStatus.Active
-        ), Arg.Any<CancellationToken>());
+        await _quotes
+            .Received(1)
+            .AddAsync(
+                Arg.Is<PriceQuote>(q =>
+                    q.TenantId == tenantId
+                    && q.OfferingId == offeringId
+                    && q.PartyId == partyId
+                    && q.GrandTotal == 1800m
+                    && q.QuoteNumber.StartsWith("QTE-")
+                    && q.Status == PriceQuoteStatus.Active
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -256,15 +311,27 @@ public class CatalogPricingContractIntegrityTests
         var offeringId = Guid.NewGuid();
         var partyId = Guid.NewGuid();
 
-        _agreements.GetByPartyAndOfferingAsync(partyId, offeringId, Arg.Any<CancellationToken>())
+        _agreements
+            .GetByPartyAndOfferingAsync(partyId, offeringId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomerAgreementRate>());
 
-        _priceEntries.GetEffectiveByOfferingAsync(offeringId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _priceEntries
+            .GetEffectiveByOfferingAsync(
+                offeringId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<EffectivePriceBookEntry>());
 
         // Act: No quote, no agreement, no price book entry
         var result = await _sut.ValidateOrResolveQuoteAsync(
-            tenantId, null, offeringId, partyId, "SAR", null);
+            tenantId,
+            null,
+            offeringId,
+            partyId,
+            "SAR",
+            null
+        );
 
         // Assert: Rejects fail-closed rather than fabricating 500m
         result.IsSuccess.Should().BeFalse();

@@ -11,8 +11,10 @@ namespace Finance.Application.Tests.Services;
 
 public class FinanceContractIntegrityTests
 {
-    private readonly ICustomerInvoiceRepository _invoices = Substitute.For<ICustomerInvoiceRepository>();
-    private readonly ICustomerInvoiceLineRepository _lines = Substitute.For<ICustomerInvoiceLineRepository>();
+    private readonly ICustomerInvoiceRepository _invoices =
+        Substitute.For<ICustomerInvoiceRepository>();
+    private readonly ICustomerInvoiceLineRepository _lines =
+        Substitute.For<ICustomerInvoiceLineRepository>();
     private readonly IFinanceUnitOfWork _unitOfWork = Substitute.For<IFinanceUnitOfWork>();
 
     private readonly FinanceContract _sut;
@@ -31,14 +33,24 @@ public class FinanceContractIntegrityTests
         var payerPartyId = Guid.NewGuid();
         var idempotencyKey = $"ACADEMY-ENROLL-{enrollmentId:N}";
 
-        _invoices.GetBySourceReferenceAsync(tenantId, idempotencyKey, Arg.Any<CancellationToken>())
+        _invoices
+            .GetBySourceReferenceAsync(tenantId, idempotencyKey, Arg.Any<CancellationToken>())
             .Returns((CustomerInvoice?)null);
 
-        _invoices.InvoiceNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _invoices
+            .InvoiceNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
         var result = await _sut.CreateEnrollmentInvoiceAsync(
-            tenantId, enrollmentId, customerPartyId, payerPartyId, 1200m, "SAR", "Junior Term 1", idempotencyKey);
+            tenantId,
+            enrollmentId,
+            customerPartyId,
+            payerPartyId,
+            1200m,
+            "SAR",
+            "Junior Term 1",
+            idempotencyKey
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.InvoiceNumber.Should().StartWith("INV-");
@@ -46,18 +58,25 @@ public class FinanceContractIntegrityTests
         result.Value.TotalAmount.Should().Be(1200m);
         result.Value.Status.Should().Be("Issued");
 
-        await _invoices.Received(1).AddAsync(Arg.Is<CustomerInvoice>(i =>
-            i.TenantId == tenantId &&
-            i.CustomerPartyId == customerPartyId &&
-            i.PayerPartyId == payerPartyId &&
-            i.SourceReference == idempotencyKey &&
-            i.TotalAmount == 1200m
-        ), Arg.Any<CancellationToken>());
+        await _invoices
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CustomerInvoice>(i =>
+                    i.TenantId == tenantId
+                    && i.CustomerPartyId == customerPartyId
+                    && i.PayerPartyId == payerPartyId
+                    && i.SourceReference == idempotencyKey
+                    && i.TotalAmount == 1200m
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
-        await _lines.Received(1).AddAsync(Arg.Is<CustomerInvoiceLine>(l =>
-            l.TenantId == tenantId &&
-            l.TotalAmount == 1200m
-        ), Arg.Any<CancellationToken>());
+        await _lines
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CustomerInvoiceLine>(l => l.TenantId == tenantId && l.TotalAmount == 1200m),
+                Arg.Any<CancellationToken>()
+            );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -83,21 +102,34 @@ public class FinanceContractIntegrityTests
             CustomerPartyId = customerPartyId,
             PayerPartyId = payerPartyId,
             SourceReference = idempotencyKey,
-            CreatedAt = DateTime.UtcNow.AddMinutes(-5)
+            CreatedAt = DateTime.UtcNow.AddMinutes(-5),
         };
 
-        _invoices.GetBySourceReferenceAsync(tenantId, idempotencyKey, Arg.Any<CancellationToken>())
+        _invoices
+            .GetBySourceReferenceAsync(tenantId, idempotencyKey, Arg.Any<CancellationToken>())
             .Returns(existingInvoice);
 
         var result = await _sut.CreateEnrollmentInvoiceAsync(
-            tenantId, enrollmentId, customerPartyId, payerPartyId, 1200m, "SAR", "Junior Term 1", idempotencyKey);
+            tenantId,
+            enrollmentId,
+            customerPartyId,
+            payerPartyId,
+            1200m,
+            "SAR",
+            "Junior Term 1",
+            idempotencyKey
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.InvoiceId.Should().Be(existingInvoiceId);
         result.Value.InvoiceNumber.Should().Be("INV-20261031-ABC123");
 
-        await _invoices.DidNotReceive().AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
-        await _lines.DidNotReceive().AddAsync(Arg.Any<CustomerInvoiceLine>(), Arg.Any<CancellationToken>());
+        await _invoices
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerInvoice>(), Arg.Any<CancellationToken>());
+        await _lines
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CustomerInvoiceLine>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -116,10 +148,11 @@ public class FinanceContractIntegrityTests
             CurrencyCode = "SAR",
             CustomerPartyId = Guid.NewGuid(),
             PayerPartyId = Guid.NewGuid(),
-            SourceReference = reference
+            SourceReference = reference,
         };
 
-        _invoices.GetBySourceReferenceAsync(tenantId, reference, Arg.Any<CancellationToken>())
+        _invoices
+            .GetBySourceReferenceAsync(tenantId, reference, Arg.Any<CancellationToken>())
             .Returns(invoice);
 
         var result = await _sut.GetInvoiceByReferenceAsync(tenantId, reference);
@@ -144,13 +177,15 @@ public class FinanceContractIntegrityTests
             TotalAmount = 1500m,
             CurrencyCode = "SAR",
             CustomerPartyId = Guid.NewGuid(),
-            PayerPartyId = Guid.NewGuid()
+            PayerPartyId = Guid.NewGuid(),
         };
 
-        _invoices.GetBySourceReferenceAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
+        _invoices
+            .GetBySourceReferenceAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
             .Returns((CustomerInvoice?)null);
 
-        _invoices.GetByInvoiceNumberAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
+        _invoices
+            .GetByInvoiceNumberAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
             .Returns(invoice);
 
         var result = await _sut.GetInvoiceByReferenceAsync(tenantId, invNumber);
@@ -160,7 +195,9 @@ public class FinanceContractIntegrityTests
         result.Value!.InvoiceNumber.Should().Be(invNumber);
 
         // Verify direct indexed repository lookup was called, not fragile pagination
-        await _invoices.Received(1).GetByInvoiceNumberAsync(tenantId, invNumber, Arg.Any<CancellationToken>());
+        await _invoices
+            .Received(1)
+            .GetByInvoiceNumberAsync(tenantId, invNumber, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -178,10 +215,11 @@ public class FinanceContractIntegrityTests
             PaidAmount = 0m,
             AdjustmentAmount = 0m,
             CurrencyCode = "SAR",
-            DueAtUtc = DateTime.UtcNow.AddDays(-10) // in the past, but invoice is voided!
+            DueAtUtc = DateTime.UtcNow.AddDays(-10), // in the past, but invoice is voided!
         };
 
-        _invoices.GetBySourceReferenceAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
+        _invoices
+            .GetBySourceReferenceAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
             .Returns(voidedInvoice);
 
         var result = await _sut.GetReceivableDetailsByReferenceAsync(tenantId, invNumber);
@@ -208,12 +246,13 @@ public class FinanceContractIntegrityTests
             Status = InvoiceStatus.PartiallyPaid,
             TotalAmount = 1000m,
             AdjustmentAmount = -100m, // -100 discount/adjustment -> EffectiveTotal = 900
-            PaidAmount = 400m,        // 400 paid -> Outstanding = 500
+            PaidAmount = 400m, // 400 paid -> Outstanding = 500
             CurrencyCode = "SAR",
-            DueAtUtc = DateTime.UtcNow.AddDays(15)
+            DueAtUtc = DateTime.UtcNow.AddDays(15),
         };
 
-        _invoices.GetBySourceReferenceAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
+        _invoices
+            .GetBySourceReferenceAsync(tenantId, invNumber, Arg.Any<CancellationToken>())
             .Returns(invoice);
 
         var result = await _sut.GetReceivableDetailsByReferenceAsync(tenantId, invNumber);

@@ -10,9 +10,12 @@ namespace Academy.Application.Security;
 /// </summary>
 public sealed class AcademyYouthSafeguardingFieldEvaluator(
     ICurrentUser currentUser,
-    IAcademyAssignmentScopeGuard assignmentScopeGuard) : IContextualFieldRestrictionEvaluator
+    IAcademyAssignmentScopeGuard assignmentScopeGuard
+) : IContextualFieldRestrictionEvaluator
 {
-    private static readonly HashSet<string> SupportedResources = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> SupportedResources = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         "academy-athletes",
         "academy.athletes",
@@ -21,29 +24,39 @@ public sealed class AcademyYouthSafeguardingFieldEvaluator(
         "academy-enrollments",
         "academy.enrollments",
         "academy-trials",
-        "academy.trials"
+        "academy.trials",
     };
 
     public bool CanEvaluate(FieldRestrictionContext context) =>
-        !string.IsNullOrWhiteSpace(context.Resource) && SupportedResources.Contains(context.Resource);
+        !string.IsNullOrWhiteSpace(context.Resource)
+        && SupportedResources.Contains(context.Resource);
 
     public async Task<IReadOnlySet<string>> GetRestrictedFieldsAsync(
         FieldRestrictionContext context,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var tenantId = context.TenantId ?? currentUser.TenantId ?? Guid.Empty;
         if (tenantId == Guid.Empty || !currentUser.CanAccessTenant(tenantId))
         {
-            return new HashSet<string>(YouthSafeguardingPolicy.SensitiveFields, StringComparer.OrdinalIgnoreCase);
+            return new HashSet<string>(
+                YouthSafeguardingPolicy.SensitiveFields,
+                StringComparer.OrdinalIgnoreCase
+            );
         }
 
         var isAssignedCoach = false;
         if (context.SubjectId.HasValue && context.SubjectId.Value != Guid.Empty)
         {
-            isAssignedCoach = await assignmentScopeGuard.IsAssignedCoachForAthleteAsync(tenantId, context.SubjectId.Value, ct);
+            isAssignedCoach = await assignmentScopeGuard.IsAssignedCoachForAthleteAsync(
+                tenantId,
+                context.SubjectId.Value,
+                ct
+            );
         }
 
-        var hasEmergencyCarePurpose = context.Attributes is not null
+        var hasEmergencyCarePurpose =
+            context.Attributes is not null
             && context.Attributes.TryGetValue("emergencyCarePurpose", out var careFlag)
             && string.Equals(careFlag, "true", StringComparison.OrdinalIgnoreCase);
 
@@ -53,7 +66,8 @@ public sealed class AcademyYouthSafeguardingFieldEvaluator(
             TargetAthleteId: context.SubjectId ?? Guid.Empty,
             IsAssignedCoachForSession: isAssignedCoach,
             HasEmergencyCarePurpose: hasEmergencyCarePurpose,
-            HasAuditedPlatformOverride: false);
+            HasAuditedPlatformOverride: false
+        );
 
         return YouthSafeguardingPolicy.GetRestrictedFieldsForContext(safeguardingContext);
     }

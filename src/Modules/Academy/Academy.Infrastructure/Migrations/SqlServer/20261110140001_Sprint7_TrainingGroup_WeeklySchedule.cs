@@ -14,7 +14,8 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "TrainingGroups",
                 type: "nvarchar(50)",
                 maxLength: 50,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "ScheduleStartTime",
@@ -22,7 +23,8 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "TrainingGroups",
                 type: "nvarchar(10)",
                 maxLength: 10,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "ScheduleEndTime",
@@ -30,7 +32,8 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "TrainingGroups",
                 type: "nvarchar(10)",
                 maxLength: 10,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "ScheduleTimeZoneId",
@@ -38,15 +41,32 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "TrainingGroups",
                 type: "nvarchar(100)",
                 maxLength: 100,
-                nullable: true);
+                nullable: true
+            );
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(name: "ScheduleDaysOfWeek", schema: "academy", table: "TrainingGroups");
-            migrationBuilder.DropColumn(name: "ScheduleStartTime", schema: "academy", table: "TrainingGroups");
-            migrationBuilder.DropColumn(name: "ScheduleEndTime", schema: "academy", table: "TrainingGroups");
-            migrationBuilder.DropColumn(name: "ScheduleTimeZoneId", schema: "academy", table: "TrainingGroups");
+            migrationBuilder.DropColumn(
+                name: "ScheduleDaysOfWeek",
+                schema: "academy",
+                table: "TrainingGroups"
+            );
+            migrationBuilder.DropColumn(
+                name: "ScheduleStartTime",
+                schema: "academy",
+                table: "TrainingGroups"
+            );
+            migrationBuilder.DropColumn(
+                name: "ScheduleEndTime",
+                schema: "academy",
+                table: "TrainingGroups"
+            );
+            migrationBuilder.DropColumn(
+                name: "ScheduleTimeZoneId",
+                schema: "academy",
+                table: "TrainingGroups"
+            );
         }
     }
 }

@@ -113,9 +113,8 @@ public sealed class AcademyIntakeDuplicateService(
                 new YouthSafeguardingContext(currentUser, tenantId)
             );
 
-        NormalizedSearchPhone? effectiveQueryPhone = canUsePhoneField && hasQueryPhone
-            ? normalizedPhone
-            : null;
+        NormalizedSearchPhone? effectiveQueryPhone =
+            canUsePhoneField && hasQueryPhone ? normalizedPhone : null;
         NormalizedSearchText? effectiveQueryName = hasQueryName ? normalizedName : null;
         NormalizedSearchEmail? effectiveQueryEmail = hasQueryEmail ? normalizedEmail : null;
 
@@ -129,10 +128,7 @@ public sealed class AcademyIntakeDuplicateService(
         }
 
         var tenantAthletes = (
-            await athleteRepository.FindAsync(
-                a => a.TenantId == tenantId && !a.IsDeleted,
-                ct
-            )
+            await athleteRepository.FindAsync(a => a.TenantId == tenantId && !a.IsDeleted, ct)
         ).ToList();
 
         if (tenantAthletes.Count == 0)

@@ -10,12 +10,19 @@ public interface ISessionLifecycleNotificationService
     /// and dispatches durable in-app and SignalR notifications to assigned coaches and authorized operations users.
     /// Idempotent across retries, restarts, and multiple nodes.
     /// </summary>
-    Task<int> ProcessDueRemindersAsync(DateTime? referenceTimeUtc = null, CancellationToken ct = default);
+    Task<int> ProcessDueRemindersAsync(
+        DateTime? referenceTimeUtc = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Dispatches in-app and SignalR notifications to assigned coaches and authorized operations users
     /// when a session actually transitions to Completed status.
     /// Checks actual session state at delivery time and guarantees durable idempotency.
     /// </summary>
-    Task<bool> NotifySessionCompletedAsync(Guid tenantId, Guid sessionId, CancellationToken ct = default);
+    Task<bool> NotifySessionCompletedAsync(
+        Guid tenantId,
+        Guid sessionId,
+        CancellationToken ct = default
+    );
 }

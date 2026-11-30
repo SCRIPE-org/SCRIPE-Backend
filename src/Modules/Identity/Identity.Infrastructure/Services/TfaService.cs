@@ -54,14 +54,20 @@ public sealed class TfaService : ITfaService
             $"otpauth://totp/{Uri.EscapeDataString(issuer)}:{Uri.EscapeDataString(email)}"
             + $"?secret={secret}&issuer={Uri.EscapeDataString(issuer)}&digits=6&period=30";
 
-        var qrCodeDataUri = _qrCodeGenerator.GeneratePngDataUri(provisioningUri, pixelsPerModule: 5);
+        var qrCodeDataUri = _qrCodeGenerator.GeneratePngDataUri(
+            provisioningUri,
+            pixelsPerModule: 5
+        );
 
-        return new TfaSetupResult(Secret: secret, QrCodeDataUri: qrCodeDataUri, ManualEntryKey: secret);
+        return new TfaSetupResult(
+            Secret: secret,
+            QrCodeDataUri: qrCodeDataUri,
+            ManualEntryKey: secret
+        );
     }
 
     /// <inheritdoc />
-    public bool VerifyCode(string secret, string code) =>
-        VerifyCodeWithStep(secret, code, out _);
+    public bool VerifyCode(string secret, string code) => VerifyCodeWithStep(secret, code, out _);
 
     /// <inheritdoc />
     public bool VerifyCodeWithStep(string secret, string code, out long matchedStep)

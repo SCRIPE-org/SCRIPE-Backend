@@ -29,7 +29,8 @@ public sealed partial class PartyKernelContract : IPartyKernelContract
         IPartyRelationshipRepository relationships,
         IContactPointRepository contactPoints,
         IPartyPersonCreateReceiptRepository receipts,
-        IPartyKernelUnitOfWork unitOfWork)
+        IPartyKernelUnitOfWork unitOfWork
+    )
     {
         _parties = parties;
         _people = people;
@@ -48,7 +49,8 @@ public sealed partial class PartyKernelContract : IPartyKernelContract
         bool isMinor,
         string? phone = null,
         string? idempotencyKey = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty)
         {
@@ -79,11 +81,17 @@ public sealed partial class PartyKernelContract : IPartyKernelContract
         if (!string.IsNullOrWhiteSpace(phone))
         {
             var normalizedPhone = phone.Trim();
-            var (contactMatches, _) = await _contactPoints.GetPagedAsync(1, 20, normalizedPhone, ct);
+            var (contactMatches, _) = await _contactPoints.GetPagedAsync(
+                1,
+                20,
+                normalizedPhone,
+                ct
+            );
             var phoneMatch = contactMatches.FirstOrDefault(c =>
-                c.TenantId == tenantId &&
-                c.Type == ContactPointType.Phone &&
-                string.Equals(c.Value, normalizedPhone, StringComparison.OrdinalIgnoreCase));
+                c.TenantId == tenantId
+                && c.Type == ContactPointType.Phone
+                && string.Equals(c.Value, normalizedPhone, StringComparison.OrdinalIgnoreCase)
+            );
 
             if (phoneMatch != null)
             {
@@ -94,9 +102,16 @@ public sealed partial class PartyKernelContract : IPartyKernelContract
         // 3. Search-before-create: search for existing person by exact name and birth date within tenant
         var (existingPeople, _) = await _people.GetPagedAsync(1, 100, normalizedName, ct);
         var match = existingPeople.FirstOrDefault(p =>
-            p.TenantId == tenantId &&
-            string.Equals(p.FullName, normalizedName, StringComparison.OrdinalIgnoreCase) &&
-            (!dateOfBirth.HasValue || (p.DateOfBirth.HasValue && DateOnly.FromDateTime(p.DateOfBirth.Value) == dateOfBirth.Value)));
+            p.TenantId == tenantId
+            && string.Equals(p.FullName, normalizedName, StringComparison.OrdinalIgnoreCase)
+            && (
+                !dateOfBirth.HasValue
+                || (
+                    p.DateOfBirth.HasValue
+                    && DateOnly.FromDateTime(p.DateOfBirth.Value) == dateOfBirth.Value
+                )
+            )
+        );
 
         if (match != null)
         {
@@ -110,7 +125,7 @@ public sealed partial class PartyKernelContract : IPartyKernelContract
             Id = partyId,
             TenantId = tenantId,
             Type = PartyType.Person,
-            DisplayName = normalizedName
+            DisplayName = normalizedName,
         };
 
         var person = new PartyPerson
@@ -121,9 +136,12 @@ public sealed partial class PartyKernelContract : IPartyKernelContract
             GivenName = string.IsNullOrWhiteSpace(givenName) ? null : givenName.Trim(),
             FamilyName = string.IsNullOrWhiteSpace(familyName) ? null : familyName.Trim(),
             DateOfBirth = dateOfBirth.HasValue
-                ? DateTime.SpecifyKind(dateOfBirth.Value.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
+                ? DateTime.SpecifyKind(
+                    dateOfBirth.Value.ToDateTime(TimeOnly.MinValue),
+                    DateTimeKind.Utc
+                )
                 : null,
-            IsMinor = isMinor
+            IsMinor = isMinor,
         };
 
         await _parties.AddAsync(party, ct);
@@ -138,7 +156,7 @@ public sealed partial class PartyKernelContract : IPartyKernelContract
                 PartyId = partyId,
                 Type = ContactPointType.Phone,
                 Value = phone.Trim(),
-                IsPrimary = true
+                IsPrimary = true,
             };
             await _contactPoints.AddAsync(contactPoint, ct);
         }
@@ -146,14 +164,21 @@ public sealed partial class PartyKernelContract : IPartyKernelContract
         string? requestHash = null;
         if (keyHash != null)
         {
-            requestHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{tenantId}:{normalizedName}:{dateOfBirth}")));
-            await _receipts.AddAsync(new PartyPersonCreateReceipt
-            {
-                TenantId = tenantId,
-                KeyHash = keyHash,
-                RequestHash = requestHash,
-                PartyId = partyId
-            }, ct);
+            requestHash = Convert.ToHexString(
+                SHA256.HashData(
+                    Encoding.UTF8.GetBytes($"{tenantId}:{normalizedName}:{dateOfBirth}")
+                )
+            );
+            await _receipts.AddAsync(
+                new PartyPersonCreateReceipt
+                {
+                    TenantId = tenantId,
+                    KeyHash = keyHash,
+                    RequestHash = requestHash,
+                    PartyId = partyId,
+                },
+                ct
+            );
         }
 
         PartyCreateSaveOutcome saveOutcome;

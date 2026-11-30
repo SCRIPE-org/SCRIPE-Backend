@@ -11,7 +11,10 @@ namespace Academy.Application.Commands;
 
 /// <summary>Records new marks for a training session via pipeline 3-TX idempotency.</summary>
 public sealed record RecordSessionAttendanceCommand(Guid SessionId, BulkAttendanceRequest Request)
-    : ICommand<BulkAttendanceResponse>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+    : ICommand<BulkAttendanceResponse>,
+        IRequireFeature,
+        IIdempotentCommand,
+        IHasRestrictableFields
 {
     public string RequiredFeatureName => "Academy.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -19,8 +22,11 @@ public sealed record RecordSessionAttendanceCommand(Guid SessionId, BulkAttendan
 }
 
 /// <summary>Corrects a saved mark and appends the committed before/after audit.</summary>
-public sealed record CorrectSessionAttendanceCommand(Guid SessionId, Guid AthleteId, CorrectAttendanceRequest Request)
-    : ICommand<AttendanceRecord>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
+public sealed record CorrectSessionAttendanceCommand(
+    Guid SessionId,
+    Guid AthleteId,
+    CorrectAttendanceRequest Request
+) : ICommand<AttendanceRecord>, IRequireFeature, IIdempotentCommand, IHasRestrictableFields
 {
     public string RequiredFeatureName => "Academy.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
@@ -31,10 +37,13 @@ public sealed class RecordSessionAttendanceCommandHandler(
     SessionAttendanceService service,
     ICurrentUser currentUser,
     IRestrictedFieldsResolver restrictedFieldsResolver,
-    ILocalizer localizer)
-    : IRequestHandler<RecordSessionAttendanceCommand, Result<BulkAttendanceResponse>>
+    ILocalizer localizer
+) : IRequestHandler<RecordSessionAttendanceCommand, Result<BulkAttendanceResponse>>
 {
-    public async Task<Result<BulkAttendanceResponse>> Handle(RecordSessionAttendanceCommand command, CancellationToken ct)
+    public async Task<Result<BulkAttendanceResponse>> Handle(
+        RecordSessionAttendanceCommand command,
+        CancellationToken ct
+    )
     {
         var flsError = await AttendanceWriteRestrictionGuard.ValidateAsync(
             currentUser,
@@ -43,7 +52,8 @@ public sealed class RecordSessionAttendanceCommandHandler(
             command.RestrictableResource,
             command.Request,
             command.Request.Entries,
-            ct);
+            ct
+        );
         if (flsError is not null)
         {
             return Result.Failure<BulkAttendanceResponse>(flsError);
@@ -57,10 +67,13 @@ public sealed class CorrectSessionAttendanceCommandHandler(
     SessionAttendanceService service,
     ICurrentUser currentUser,
     IRestrictedFieldsResolver restrictedFieldsResolver,
-    ILocalizer localizer)
-    : IRequestHandler<CorrectSessionAttendanceCommand, Result<AttendanceRecord>>
+    ILocalizer localizer
+) : IRequestHandler<CorrectSessionAttendanceCommand, Result<AttendanceRecord>>
 {
-    public async Task<Result<AttendanceRecord>> Handle(CorrectSessionAttendanceCommand command, CancellationToken ct)
+    public async Task<Result<AttendanceRecord>> Handle(
+        CorrectSessionAttendanceCommand command,
+        CancellationToken ct
+    )
     {
         var flsError = await AttendanceWriteRestrictionGuard.ValidateAsync(
             currentUser,
@@ -69,13 +82,19 @@ public sealed class CorrectSessionAttendanceCommandHandler(
             command.RestrictableResource,
             command.Request,
             entries: null,
-            ct);
+            ct
+        );
         if (flsError is not null)
         {
             return Result.Failure<AttendanceRecord>(flsError);
         }
 
-        return await service.CorrectAsync(command.SessionId, command.AthleteId, command.Request, ct);
+        return await service.CorrectAsync(
+            command.SessionId,
+            command.AthleteId,
+            command.Request,
+            ct
+        );
     }
 }
 
@@ -88,23 +107,41 @@ internal static class AttendanceWriteRestrictionGuard
         string resource,
         object payload,
         IEnumerable<AttendanceEntry?>? entries,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (currentUser.IsSystemProtectedAdmin)
         {
             return null;
         }
 
-        var restrictedFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync(resource, ct);
+        var restrictedFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            resource,
+            ct
+        );
         if (restrictedFields.Count == 0)
         {
             return null;
         }
 
-        if (FieldRestrictionWriteValidator.HasRestrictedWriteViolation(payload, restrictedFields)
-            || (entries is not null && entries.Any(e => e is not null && FieldRestrictionWriteValidator.HasRestrictedWriteViolation(e, restrictedFields))))
+        if (
+            FieldRestrictionWriteValidator.HasRestrictedWriteViolation(payload, restrictedFields)
+            || (
+                entries is not null
+                && entries.Any(e =>
+                    e is not null
+                    && FieldRestrictionWriteValidator.HasRestrictedWriteViolation(
+                        e,
+                        restrictedFields
+                    )
+                )
+            )
+        )
         {
-            return Error.Forbidden(ErrorCodes.FieldRestricted, localizer["field.restrictedWrite", new { resource }]);
+            return Error.Forbidden(
+                ErrorCodes.FieldRestricted,
+                localizer["field.restrictedWrite", new { resource }]
+            );
         }
 
         return null;

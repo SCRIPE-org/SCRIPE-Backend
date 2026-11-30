@@ -14,10 +14,8 @@ public sealed class CrmSportsContract(ISportsCoreContract sportsCoreContract) : 
         CancellationToken ct = default
     ) => sportsCoreContract.GetActiveSportsAsync(ct);
 
-    public Task<Result<bool>> IsSportValidAsync(
-        Guid sportId,
-        CancellationToken ct = default
-    ) => sportsCoreContract.IsSportValidAsync(sportId, ct);
+    public Task<Result<bool>> IsSportValidAsync(Guid sportId, CancellationToken ct = default) =>
+        sportsCoreContract.IsSportValidAsync(sportId, ct);
 
     public Task<Result<AthleteProfileDto>> GetOrCreateAthleteProfileAsync(
         Guid tenantId,

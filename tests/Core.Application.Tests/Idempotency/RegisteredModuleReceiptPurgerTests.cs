@@ -34,9 +34,7 @@ public sealed class RegisteredModuleReceiptPurgerTests
         services.AddDbContext<PostgreSqlCoreDbContext>(opts =>
             opts.UseInMemoryDatabase($"core-purge-{dbSuffix}")
         );
-        services.AddScoped<CoreDbContext>(sp =>
-            sp.GetRequiredService<PostgreSqlCoreDbContext>()
-        );
+        services.AddScoped<CoreDbContext>(sp => sp.GetRequiredService<PostgreSqlCoreDbContext>());
         services.AddDbContext<PostgreSqlOrganizationCoreDbContext>(opts =>
             opts.UseInMemoryDatabase($"org-purge-{dbSuffix}")
         );
@@ -54,7 +52,9 @@ public sealed class RegisteredModuleReceiptPurgerTests
 
         var customPurger = Substitute.For<IIdempotencyReceiptPurger>();
         customPurger.ModuleName.Returns("CRM");
-        customPurger.PurgeExpiredReceiptsAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(3);
+        customPurger
+            .PurgeExpiredReceiptsAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(3);
         services.AddSingleton(customPurger);
 
         await using var provider = services.BuildServiceProvider();
@@ -84,7 +84,9 @@ public sealed class RegisteredModuleReceiptPurgerTests
         var job = new IdempotencyReceiptPurgeJob(
             provider.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<IdempotencyReceiptPurgeJob>.Instance,
-            Microsoft.Extensions.Options.Options.Create(new IdempotencyOptions { DurableRetentionDays = 30 })
+            Microsoft.Extensions.Options.Options.Create(
+                new IdempotencyOptions { DurableRetentionDays = 30 }
+            )
         );
 
         await job.ExecuteAsync(CancellationToken.None);
@@ -94,13 +96,11 @@ public sealed class RegisteredModuleReceiptPurgerTests
         var verifyOrg = verifyScope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
 
         var coreRemaining = await verifyCore
-            .IdempotencyReceipts
-            .IgnoreQueryFilters()
+            .IdempotencyReceipts.IgnoreQueryFilters()
             .Select(r => r.KeyHash)
             .ToListAsync();
         var orgRemaining = await verifyOrg
-            .IdempotencyReceipts
-            .IgnoreQueryFilters()
+            .IdempotencyReceipts.IgnoreQueryFilters()
             .Select(r => r.KeyHash)
             .ToListAsync();
 
@@ -111,10 +111,7 @@ public sealed class RegisteredModuleReceiptPurgerTests
             .PurgeExpiredReceiptsAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
-    private static ModuleIdempotencyReceipt CreateReceipt(
-        string key,
-        DateTime expiresAtUtc
-    ) =>
+    private static ModuleIdempotencyReceipt CreateReceipt(string key, DateTime expiresAtUtc) =>
         new()
         {
             Id = Guid.NewGuid(),

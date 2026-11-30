@@ -6,19 +6,20 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "Academy";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "academy",
-        NameEn: "Academy Operations",
-        NameAr: "إدارة الأكاديميات",
-        Icon: "GraduationCap",
-        SortOrder: 35,
-        ColorHue: 215,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "Academy.Enabled",
-        HomeRoute: "/academy"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "academy",
+            NameEn: "Academy Operations",
+            NameAr: "إدارة الأكاديميات",
+            Icon: "GraduationCap",
+            SortOrder: 35,
+            ColorHue: 215,
+            ColorChroma: 0.18,
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "Academy.Enabled",
+            HomeRoute: "/academy"
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -71,7 +72,6 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
-
             // ── 2. Athlete Lifecycle Group ──
             new(
                 Slug: "academy-group-lifecycle",
@@ -111,7 +111,6 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
-
             // ── 3. Training Delivery Group ──
             new(
                 Slug: "academy-group-delivery",
@@ -169,7 +168,6 @@ public sealed class AcademyMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
-
             // ── 4. Settings & Locations Group ──
             new(
                 Slug: "academy-group-settings",

@@ -1,14 +1,14 @@
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Sports;
-using Core.Application.Common;
+using System.Linq.Expressions;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using System.Linq.Expressions;
 using AstraFlow.Assertions;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
+using Core.Application.Common;
 using NSubstitute;
 using Xunit;
 
@@ -16,19 +16,40 @@ namespace Academy.Application.Tests.Analytics;
 
 public class AcademyOperationalMetricsTests
 {
-    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-    private readonly IAcademyRepository<ProgramOffering> _offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-    private readonly IAcademyRepository<AcademyProgram> _programRepo = Substitute.For<IAcademyRepository<AcademyProgram>>();
-    private readonly IAcademyRepository<AcademySeason> _seasonRepo = Substitute.For<IAcademyRepository<AcademySeason>>();
-    private readonly IAcademyRepository<TrainingGroup> _groupRepo = Substitute.For<IAcademyRepository<TrainingGroup>>();
-    private readonly IAcademyRepository<GroupMembership> _membershipRepo = Substitute.For<IAcademyRepository<GroupMembership>>();
-    private readonly IAcademyRepository<AcademyTrial> _trialRepo = Substitute.For<IAcademyRepository<AcademyTrial>>();
-    private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-    private readonly IAcademyRepository<TrainingSession> _sessionRepo = Substitute.For<IAcademyRepository<TrainingSession>>();
-    private readonly IAcademyRepository<SessionAttendance> _attendanceRepo = Substitute.For<IAcademyRepository<SessionAttendance>>();
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepo = Substitute.For<
+        IAcademyRepository<AcademyEnrollment>
+    >();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepo = Substitute.For<
+        IAcademyRepository<ProgramOffering>
+    >();
+    private readonly IAcademyRepository<AcademyProgram> _programRepo = Substitute.For<
+        IAcademyRepository<AcademyProgram>
+    >();
+    private readonly IAcademyRepository<AcademySeason> _seasonRepo = Substitute.For<
+        IAcademyRepository<AcademySeason>
+    >();
+    private readonly IAcademyRepository<TrainingGroup> _groupRepo = Substitute.For<
+        IAcademyRepository<TrainingGroup>
+    >();
+    private readonly IAcademyRepository<GroupMembership> _membershipRepo = Substitute.For<
+        IAcademyRepository<GroupMembership>
+    >();
+    private readonly IAcademyRepository<AcademyTrial> _trialRepo = Substitute.For<
+        IAcademyRepository<AcademyTrial>
+    >();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<
+        IAcademyRepository<AcademyAthlete>
+    >();
+    private readonly IAcademyRepository<TrainingSession> _sessionRepo = Substitute.For<
+        IAcademyRepository<TrainingSession>
+    >();
+    private readonly IAcademyRepository<SessionAttendance> _attendanceRepo = Substitute.For<
+        IAcademyRepository<SessionAttendance>
+    >();
     private readonly ISender _mediator = Substitute.For<ISender>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ISportsCoreContract _sportsContract = AcademyTestDoubles.DefaultSportsContract();
+    private readonly ISportsCoreContract _sportsContract =
+        AcademyTestDoubles.DefaultSportsContract();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _branchId = Guid.NewGuid();
@@ -53,7 +74,7 @@ public class AcademyOperationalMetricsTests
             SportId = _sportFootballId,
             NameEn = "Football Academy",
             NameAr = "أكاديمية كرة القدم",
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
 
         var progSwimming = new AcademyProgram
@@ -63,7 +84,7 @@ public class AcademyOperationalMetricsTests
             SportId = _sportSwimmingId,
             NameEn = "Swimming Academy",
             NameAr = "أكاديمية السباحة",
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
 
         var offFootball = new ProgramOffering
@@ -74,7 +95,7 @@ public class AcademyOperationalMetricsTests
             BranchId = _branchId,
             NameEn = "Football Term 1",
             MaxCapacity = 20,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
         var offSwimming = new ProgramOffering
@@ -85,32 +106,78 @@ public class AcademyOperationalMetricsTests
             BranchId = _branchId,
             NameEn = "Swimming Term 1",
             MaxCapacity = 10,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
-        _offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+        _offeringRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<ProgramOffering, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ProgramOffering> { offFootball, offSwimming });
 
-        _programRepo.FindAsync(Arg.Any<Expression<Func<AcademyProgram, bool>>>(), Arg.Any<CancellationToken>())
+        _programRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyProgram, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyProgram> { progFootball, progSwimming });
 
-        _seasonRepo.FindAsync(Arg.Any<Expression<Func<AcademySeason, bool>>>(), Arg.Any<CancellationToken>())
+        _seasonRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademySeason, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademySeason>());
 
-        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<AcademyAthlete>
-            {
-                new AcademyAthlete { Id = _multiSportAthleteId, TenantId = _tenantId, FirstNameEn = "Zaid", LastNameEn = "Ali" }
-            });
-
-        _mediator.Send(Arg.Any<GetAcademyFeesReceivablesQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new AcademyFeesReceivablesResponse(
-                Array.Empty<AcademyFeeReceivableItemDto>(),
-                new List<AcademyFeesSummaryByCurrencyDto>
+        _athleteRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<AcademyAthlete>
                 {
-                    new AcademyFeesSummaryByCurrencyDto("SAR", 3000m, 1500m, 1500m, 0m, 2, 1, 1, 0, 0, 0)
-                },
-                2, 1, 1, DateTime.UtcNow, Array.Empty<string>())));
+                    new AcademyAthlete
+                    {
+                        Id = _multiSportAthleteId,
+                        TenantId = _tenantId,
+                        FirstNameEn = "Zaid",
+                        LastNameEn = "Ali",
+                    },
+                }
+            );
+
+        _mediator
+            .Send(Arg.Any<GetAcademyFeesReceivablesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new AcademyFeesReceivablesResponse(
+                        Array.Empty<AcademyFeeReceivableItemDto>(),
+                        new List<AcademyFeesSummaryByCurrencyDto>
+                        {
+                            new AcademyFeesSummaryByCurrencyDto(
+                                "SAR",
+                                3000m,
+                                1500m,
+                                1500m,
+                                0m,
+                                2,
+                                1,
+                                1,
+                                0,
+                                0,
+                                0
+                            ),
+                        },
+                        2,
+                        1,
+                        1,
+                        DateTime.UtcNow,
+                        Array.Empty<string>()
+                    )
+                )
+            );
     }
 
     [Fact]
@@ -125,7 +192,7 @@ public class AcademyOperationalMetricsTests
             OfferingId = _offeringFootballId,
             Status = EnrollmentStatus.Active,
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
         var enrollSwimming = new AcademyEnrollment
@@ -136,27 +203,58 @@ public class AcademyOperationalMetricsTests
             OfferingId = _offeringSwimmingId,
             Status = EnrollmentStatus.Active,
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment> { enrollFootball, enrollSwimming });
 
-        _groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+        _groupRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingGroup, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingGroup>());
-        _membershipRepo.FindAsync(Arg.Any<Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
+        _membershipRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<GroupMembership, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<GroupMembership>());
-        _trialRepo.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
+        _trialRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyTrial, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyTrial>());
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
-            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _athleteRepo,
+            _mediator,
+            _currentUser,
+            _sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -194,7 +292,7 @@ public class AcademyOperationalMetricsTests
             NameEn = "Group A (Full)",
             MaxCapacity = 10,
             MinCapacity = 1,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
 
         var group2Empty = new TrainingGroup
@@ -205,54 +303,91 @@ public class AcademyOperationalMetricsTests
             NameEn = "Group B (Empty)",
             MaxCapacity = 10,
             MinCapacity = 1,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
 
-        _groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+        _groupRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingGroup, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingGroup> { group1, group2Empty });
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         // 8 active members within effective dates
-        var activeMemberships = Enumerable.Range(0, 8).Select(_ => new GroupMembership
-        {
-            Id = Guid.NewGuid(),
-            TenantId = _tenantId,
-            GroupId = group1Id,
-            StartDate = today.AddDays(-30),
-            EndDate = today.AddDays(30),
-            Status = GroupMembershipStatus.Active
-        }).ToList();
+        var activeMemberships = Enumerable
+            .Range(0, 8)
+            .Select(_ => new GroupMembership
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                GroupId = group1Id,
+                StartDate = today.AddDays(-30),
+                EndDate = today.AddDays(30),
+                Status = GroupMembershipStatus.Active,
+            })
+            .ToList();
 
         // 2 expired memberships (EndDate in the past) - must NOT be counted in active roster!
-        var expiredMemberships = Enumerable.Range(0, 2).Select(_ => new GroupMembership
-        {
-            Id = Guid.NewGuid(),
-            TenantId = _tenantId,
-            GroupId = group1Id,
-            StartDate = today.AddDays(-60),
-            EndDate = today.AddDays(-1),
-            Status = GroupMembershipStatus.Active
-        }).ToList();
+        var expiredMemberships = Enumerable
+            .Range(0, 2)
+            .Select(_ => new GroupMembership
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                GroupId = group1Id,
+                StartDate = today.AddDays(-60),
+                EndDate = today.AddDays(-1),
+                Status = GroupMembershipStatus.Active,
+            })
+            .ToList();
 
         var allMemberships = activeMemberships.Concat(expiredMemberships).ToList();
 
-        _membershipRepo.FindAsync(Arg.Any<Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
+        _membershipRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<GroupMembership, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(allMemberships);
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
-        _trialRepo.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
+        _trialRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyTrial, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyTrial>());
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
-            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _athleteRepo,
+            _mediator,
+            _currentUser,
+            _sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -288,7 +423,7 @@ public class AcademyOperationalMetricsTests
             EndUtc = startUtc.AddHours(2),
             TimeZoneId = "UTC",
             OccurrenceDate = DateOnly.FromDateTime(startUtc),
-            LocationMode = TrainingSessionLocationMode.ExternalLocation
+            LocationMode = TrainingSessionLocationMode.ExternalLocation,
         };
         completedSession.TryTransition(TrainingSessionStatus.InProgress, null);
         completedSession.TryTransition(TrainingSessionStatus.Completed, null);
@@ -304,7 +439,7 @@ public class AcademyOperationalMetricsTests
             EndUtc = startUtc.AddDays(1).AddHours(1),
             TimeZoneId = "UTC",
             OccurrenceDate = DateOnly.FromDateTime(startUtc.AddDays(1)),
-            LocationMode = TrainingSessionLocationMode.ExternalLocation
+            LocationMode = TrainingSessionLocationMode.ExternalLocation,
         };
 
         var present = new SessionAttendance
@@ -312,7 +447,7 @@ public class AcademyOperationalMetricsTests
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
             SessionId = completedSession.Id,
-            AthleteId = _multiSportAthleteId
+            AthleteId = _multiSportAthleteId,
         };
         present.Record(AttendanceStatus.Present, null, Guid.NewGuid(), startUtc);
 
@@ -321,31 +456,75 @@ public class AcademyOperationalMetricsTests
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
             SessionId = completedSession.Id,
-            AthleteId = Guid.NewGuid()
+            AthleteId = Guid.NewGuid(),
         };
-        absent.Record(AttendanceStatus.AbsentUnexcused, "Unexcused absence", Guid.NewGuid(), startUtc);
+        absent.Record(
+            AttendanceStatus.AbsentUnexcused,
+            "Unexcused absence",
+            Guid.NewGuid(),
+            startUtc
+        );
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
-        _groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+        _groupRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingGroup, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingGroup>());
-        _membershipRepo.FindAsync(Arg.Any<Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
+        _membershipRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<GroupMembership, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<GroupMembership>());
-        _trialRepo.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
+        _trialRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyTrial, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyTrial>());
-        _sessionRepo.FindAsync(Arg.Any<Expression<Func<TrainingSession, bool>>>(), Arg.Any<CancellationToken>())
+        _sessionRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingSession, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingSession> { completedSession, scheduledSession });
-        _attendanceRepo.FindAsync(Arg.Any<Expression<Func<SessionAttendance, bool>>>(), Arg.Any<CancellationToken>())
+        _attendanceRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<SessionAttendance, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<SessionAttendance> { present, absent });
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
-            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _athleteRepo,
+            _mediator,
+            _currentUser,
+            _sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -378,7 +557,7 @@ public class AcademyOperationalMetricsTests
             BranchId = branchAuthorizedId,
             NameEn = "Football Authorized Branch",
             MaxCapacity = 20,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
         var offUnauthorized = new ProgramOffering
         {
@@ -388,11 +567,15 @@ public class AcademyOperationalMetricsTests
             BranchId = branchUnauthorizedId,
             NameEn = "Football Unauthorized Branch",
             MaxCapacity = 20,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
         var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-        offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+        offeringRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<ProgramOffering, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ProgramOffering> { offAuthorized, offUnauthorized });
 
         var branchRestrictedUser = Substitute.For<ICurrentUser>();
@@ -413,7 +596,7 @@ public class AcademyOperationalMetricsTests
                 TenantId = _tenantId,
                 OfferingId = offAuthorized.Id,
                 AthleteId = Guid.NewGuid(),
-                Status = EnrollmentStatus.Active
+                Status = EnrollmentStatus.Active,
             },
             new()
             {
@@ -421,41 +604,80 @@ public class AcademyOperationalMetricsTests
                 TenantId = _tenantId,
                 OfferingId = offUnauthorized.Id,
                 AthleteId = Guid.NewGuid(),
-                Status = EnrollmentStatus.Active
-            }
+                Status = EnrollmentStatus.Active,
+            },
         };
 
         var enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-        enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
                 var predicate = callInfo.Arg<Expression<Func<AcademyEnrollment, bool>>>().Compile();
                 return enrollments.Where(predicate).ToList();
             });
 
-        _groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+        _groupRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingGroup, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingGroup>());
-        _membershipRepo.FindAsync(Arg.Any<Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
+        _membershipRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<GroupMembership, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<GroupMembership>());
-        _trialRepo.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
+        _trialRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyTrial, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyTrial>());
-        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        _athleteRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyAthlete>());
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            enrollmentRepo, offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, branchRestrictedUser,
-            _sportsContract, AcademyTestDoubles.SingleBranchScope(branchAuthorizedId), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            enrollmentRepo,
+            offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _athleteRepo,
+            _mediator,
+            branchRestrictedUser,
+            _sportsContract,
+            AcademyTestDoubles.SingleBranchScope(branchAuthorizedId),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act: Request without BranchId
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(BranchId: null), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(BranchId: null),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.ActiveEnrollmentsCount.Should().Be(1);
-        result.Value.EnrollmentsByBranch.Should().ContainSingle(b => b.BranchId == branchAuthorizedId);
-        result.Value.EnrollmentsByBranch.Should().NotContain(b => b.BranchId == branchUnauthorizedId);
+        result
+            .Value.EnrollmentsByBranch.Should()
+            .ContainSingle(b => b.BranchId == branchAuthorizedId);
+        result
+            .Value.EnrollmentsByBranch.Should()
+            .NotContain(b => b.BranchId == branchUnauthorizedId);
     }
 
     [Fact]
@@ -476,13 +698,28 @@ public class AcademyOperationalMetricsTests
         branchRestrictedUser.GetClaim("branch_id").Returns(branchAuthorizedId.ToString());
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, branchRestrictedUser,
-            _sportsContract, AcademyTestDoubles.SingleBranchScope(branchAuthorizedId), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _athleteRepo,
+            _mediator,
+            branchRestrictedUser,
+            _sportsContract,
+            AcademyTestDoubles.SingleBranchScope(branchAuthorizedId),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act: Restricted user requesting an unauthorized branch
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(BranchId: branchUnauthorizedId), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(BranchId: branchUnauthorizedId),
+            CancellationToken.None
+        );
 
         // Assert: Fail-closed with 403 Forbidden
         result.IsSuccess.Should().BeFalse();
@@ -498,22 +735,72 @@ public class AcademyOperationalMetricsTests
 
         var athletes = new List<AcademyAthlete>
         {
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = branchA, FirstNameEn = "Athlete A1" },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = branchA, FirstNameEn = "Athlete A2" },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = branchB, FirstNameEn = "Athlete B1" },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = branchB, FirstNameEn = "Athlete B2" },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = null, FirstNameEn = "Athlete Unassigned" }
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PrimaryBranchId = branchA,
+                FirstNameEn = "Athlete A1",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PrimaryBranchId = branchA,
+                FirstNameEn = "Athlete A2",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PrimaryBranchId = branchB,
+                FirstNameEn = "Athlete B1",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PrimaryBranchId = branchB,
+                FirstNameEn = "Athlete B2",
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                PrimaryBranchId = null,
+                FirstNameEn = "Athlete Unassigned",
+            },
         };
 
-        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        _athleteRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(athletes);
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
-        _groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+        _groupRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingGroup, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingGroup>());
-        _membershipRepo.FindAsync(Arg.Any<Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
+        _membershipRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<GroupMembership, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<GroupMembership>());
-        _trialRepo.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
+        _trialRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyTrial, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyTrial>());
 
         var directorUser = Substitute.For<ICurrentUser>();
@@ -525,13 +812,28 @@ public class AcademyOperationalMetricsTests
         directorUser.HasRole("AcademyDirector").Returns(true);
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, directorUser,
-            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _athleteRepo,
+            _mediator,
+            directorUser,
+            _sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act: Director queries tenant without branch filter
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(BranchId: null), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(BranchId: null),
+            CancellationToken.None
+        );
 
         // Assert: Aggregates all 5 athletes across all branches
         result.IsSuccess.Should().BeTrue();
@@ -552,7 +854,7 @@ public class AcademyOperationalMetricsTests
             ProgramId = _programFootballId,
             BranchId = branchAuthorized,
             NameEn = "Football Authorized",
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
         var offUnauthorized = new ProgramOffering
         {
@@ -561,22 +863,64 @@ public class AcademyOperationalMetricsTests
             ProgramId = _programFootballId,
             BranchId = branchUnauthorized,
             NameEn = "Football Unauthorized",
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
         var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-        offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+        offeringRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<ProgramOffering, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ProgramOffering> { offAuthorized, offUnauthorized });
 
-        var athBranchA1 = new AcademyAthlete { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = branchAuthorized };
-        var athBranchA2 = new AcademyAthlete { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = null }; // enrolled in branchAuthorized
-        var athBranchB1 = new AcademyAthlete { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = branchUnauthorized };
-        var athBranchB2 = new AcademyAthlete { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = branchUnauthorized };
-        var athBranchB3 = new AcademyAthlete { Id = Guid.NewGuid(), TenantId = _tenantId, PrimaryBranchId = branchUnauthorized };
+        var athBranchA1 = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PrimaryBranchId = branchAuthorized,
+        };
+        var athBranchA2 = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PrimaryBranchId = null,
+        }; // enrolled in branchAuthorized
+        var athBranchB1 = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PrimaryBranchId = branchUnauthorized,
+        };
+        var athBranchB2 = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PrimaryBranchId = branchUnauthorized,
+        };
+        var athBranchB3 = new AcademyAthlete
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            PrimaryBranchId = branchUnauthorized,
+        };
 
         var athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<AcademyAthlete> { athBranchA1, athBranchA2, athBranchB1, athBranchB2, athBranchB3 });
+        athleteRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<AcademyAthlete>
+                {
+                    athBranchA1,
+                    athBranchA2,
+                    athBranchB1,
+                    athBranchB2,
+                    athBranchB3,
+                }
+            );
 
         var enrollments = new List<AcademyEnrollment>
         {
@@ -586,7 +930,7 @@ public class AcademyOperationalMetricsTests
                 TenantId = _tenantId,
                 OfferingId = offAuthorized.Id,
                 AthleteId = athBranchA2.Id,
-                Status = EnrollmentStatus.Active
+                Status = EnrollmentStatus.Active,
             },
             new()
             {
@@ -594,12 +938,16 @@ public class AcademyOperationalMetricsTests
                 TenantId = _tenantId,
                 OfferingId = offUnauthorized.Id,
                 AthleteId = athBranchB1.Id,
-                Status = EnrollmentStatus.Active
-            }
+                Status = EnrollmentStatus.Active,
+            },
         };
 
         var enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-        enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
                 var predicate = callInfo.Arg<Expression<Func<AcademyEnrollment, bool>>>().Compile();
@@ -617,13 +965,28 @@ public class AcademyOperationalMetricsTests
         branchRestrictedUser.GetClaim("branch_id").Returns(branchAuthorized.ToString());
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            enrollmentRepo, offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, athleteRepo, _mediator, branchRestrictedUser,
-            _sportsContract, AcademyTestDoubles.SingleBranchScope(branchAuthorized), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            enrollmentRepo,
+            offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            athleteRepo,
+            _mediator,
+            branchRestrictedUser,
+            _sportsContract,
+            AcademyTestDoubles.SingleBranchScope(branchAuthorized),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act: Branch restricted user queries without branchId
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(BranchId: null), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(BranchId: null),
+            CancellationToken.None
+        );
 
         // Assert: Exactly 2 athletes counted (athBranchA1 by PrimaryBranchId, athBranchA2 by accessible offering enrollment)
         // 3 athletes from Branch B are strictly excluded and not leaked!
@@ -647,7 +1010,7 @@ public class AcademyOperationalMetricsTests
             NameEn = "Football Group 1",
             MaxCapacity = 15,
             MinCapacity = 8,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
 
         var group2 = new TrainingGroup
@@ -658,52 +1021,87 @@ public class AcademyOperationalMetricsTests
             NameEn = "Swimming Group 1",
             MaxCapacity = 10,
             MinCapacity = 5,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
 
-        _groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+        _groupRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingGroup, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingGroup> { group1, group2 });
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         // Group 1: 12 active memberships
-        var group1Members = Enumerable.Range(0, 12).Select(_ => new GroupMembership
-        {
-            Id = Guid.NewGuid(),
-            TenantId = _tenantId,
-            GroupId = group1Id,
-            StartDate = today.AddDays(-10),
-            EndDate = today.AddDays(50),
-            Status = GroupMembershipStatus.Active
-        });
+        var group1Members = Enumerable
+            .Range(0, 12)
+            .Select(_ => new GroupMembership
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                GroupId = group1Id,
+                StartDate = today.AddDays(-10),
+                EndDate = today.AddDays(50),
+                Status = GroupMembershipStatus.Active,
+            });
 
         // Group 2: 10 active memberships
-        var group2Members = Enumerable.Range(0, 10).Select(_ => new GroupMembership
-        {
-            Id = Guid.NewGuid(),
-            TenantId = _tenantId,
-            GroupId = group2Id,
-            StartDate = today.AddDays(-10),
-            EndDate = today.AddDays(50),
-            Status = GroupMembershipStatus.Active
-        });
+        var group2Members = Enumerable
+            .Range(0, 10)
+            .Select(_ => new GroupMembership
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                GroupId = group2Id,
+                StartDate = today.AddDays(-10),
+                EndDate = today.AddDays(50),
+                Status = GroupMembershipStatus.Active,
+            });
 
-        _membershipRepo.FindAsync(Arg.Any<Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
+        _membershipRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<GroupMembership, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(group1Members.Concat(group2Members).ToList());
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
-        _trialRepo.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
+        _trialRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyTrial, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyTrial>());
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
-            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _athleteRepo,
+            _mediator,
+            _currentUser,
+            _sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -731,33 +1129,112 @@ public class AcademyOperationalMetricsTests
         // Admission conversion: Accepted / (Accepted + Rejected) = 2 / (2 + 1) = 66.7%
         var trials = new List<AcademyTrial>
         {
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OfferingId = _offeringFootballId, Status = TrialStatus.Accepted },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OfferingId = _offeringFootballId, Status = TrialStatus.Accepted },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OfferingId = _offeringFootballId, Status = TrialStatus.Rejected },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OfferingId = _offeringFootballId, Status = TrialStatus.Attended },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OfferingId = _offeringFootballId, Status = TrialStatus.Evaluated },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OfferingId = _offeringFootballId, Status = TrialStatus.Evaluated },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OfferingId = _offeringFootballId, Status = TrialStatus.Scheduled },
-            new() { Id = Guid.NewGuid(), TenantId = _tenantId, OfferingId = _offeringFootballId, Status = TrialStatus.Requested }
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = _offeringFootballId,
+                Status = TrialStatus.Accepted,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = _offeringFootballId,
+                Status = TrialStatus.Accepted,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = _offeringFootballId,
+                Status = TrialStatus.Rejected,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = _offeringFootballId,
+                Status = TrialStatus.Attended,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = _offeringFootballId,
+                Status = TrialStatus.Evaluated,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = _offeringFootballId,
+                Status = TrialStatus.Evaluated,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = _offeringFootballId,
+                Status = TrialStatus.Scheduled,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                OfferingId = _offeringFootballId,
+                Status = TrialStatus.Requested,
+            },
         };
 
-        _trialRepo.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
+        _trialRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyTrial, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(trials);
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
-        _groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+        _groupRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingGroup, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingGroup>());
-        _membershipRepo.FindAsync(Arg.Any<Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
+        _membershipRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<GroupMembership, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<GroupMembership>());
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
-            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _athleteRepo,
+            _mediator,
+            _currentUser,
+            _sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -788,34 +1265,42 @@ public class AcademyOperationalMetricsTests
         // 12 Football enrollments (10 single sport + 2 multi sport)
         foreach (var athId in athleteFootballOnly.Concat(athleteMultiSport))
         {
-            enrollments.Add(new AcademyEnrollment
-            {
-                Id = Guid.NewGuid(),
-                TenantId = _tenantId,
-                AthleteId = athId,
-                OfferingId = _offeringFootballId,
-                Status = EnrollmentStatus.Active,
-                PriceAmount = 1500m,
-                PriceCurrency = "SAR"
-            });
+            enrollments.Add(
+                new AcademyEnrollment
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    AthleteId = athId,
+                    OfferingId = _offeringFootballId,
+                    Status = EnrollmentStatus.Active,
+                    PriceAmount = 1500m,
+                    PriceCurrency = "SAR",
+                }
+            );
         }
 
         // 10 Swimming enrollments (8 single sport + 2 multi sport)
         foreach (var athId in athleteSwimmingOnly.Concat(athleteMultiSport))
         {
-            enrollments.Add(new AcademyEnrollment
-            {
-                Id = Guid.NewGuid(),
-                TenantId = _tenantId,
-                AthleteId = athId,
-                OfferingId = _offeringSwimmingId,
-                Status = EnrollmentStatus.Active,
-                PriceAmount = 1500m,
-                PriceCurrency = "SAR"
-            });
+            enrollments.Add(
+                new AcademyEnrollment
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = _tenantId,
+                    AthleteId = athId,
+                    OfferingId = _offeringSwimmingId,
+                    Status = EnrollmentStatus.Active,
+                    PriceAmount = 1500m,
+                    PriceCurrency = "SAR",
+                }
+            );
         }
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(enrollments);
 
         var group1Id = Guid.NewGuid();
@@ -829,7 +1314,7 @@ public class AcademyOperationalMetricsTests
             NameEn = "Football Group 1",
             MaxCapacity = 15,
             MinCapacity = 8,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
 
         var group2 = new TrainingGroup
@@ -840,59 +1325,96 @@ public class AcademyOperationalMetricsTests
             NameEn = "Swimming Group 1",
             MaxCapacity = 10,
             MinCapacity = 5,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
 
-        _groupRepo.FindAsync(Arg.Any<Expression<Func<TrainingGroup, bool>>>(), Arg.Any<CancellationToken>())
+        _groupRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<TrainingGroup, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<TrainingGroup> { group1, group2 });
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var group1Members = Enumerable.Range(0, 12).Select(_ => new GroupMembership
-        {
-            Id = Guid.NewGuid(),
-            TenantId = _tenantId,
-            GroupId = group1Id,
-            StartDate = today.AddDays(-5),
-            EndDate = today.AddDays(45),
-            Status = GroupMembershipStatus.Active
-        });
+        var group1Members = Enumerable
+            .Range(0, 12)
+            .Select(_ => new GroupMembership
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                GroupId = group1Id,
+                StartDate = today.AddDays(-5),
+                EndDate = today.AddDays(45),
+                Status = GroupMembershipStatus.Active,
+            });
 
-        var group2Members = Enumerable.Range(0, 10).Select(_ => new GroupMembership
-        {
-            Id = Guid.NewGuid(),
-            TenantId = _tenantId,
-            GroupId = group2Id,
-            StartDate = today.AddDays(-5),
-            EndDate = today.AddDays(45),
-            Status = GroupMembershipStatus.Active
-        });
+        var group2Members = Enumerable
+            .Range(0, 10)
+            .Select(_ => new GroupMembership
+            {
+                Id = Guid.NewGuid(),
+                TenantId = _tenantId,
+                GroupId = group2Id,
+                StartDate = today.AddDays(-5),
+                EndDate = today.AddDays(45),
+                Status = GroupMembershipStatus.Active,
+            });
 
-        _membershipRepo.FindAsync(Arg.Any<Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
+        _membershipRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<GroupMembership, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(group1Members.Concat(group2Members).ToList());
 
-        _trialRepo.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
+        _trialRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyTrial, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyTrial>());
 
-        var allAthletes = athletePool.Select(id => new AcademyAthlete
-        {
-            Id = id,
-            TenantId = _tenantId,
-            PrimaryBranchId = _branchId,
-            FirstNameEn = $"Athlete-{id.ToString()[..4]}"
-        }).ToList();
+        var allAthletes = athletePool
+            .Select(id => new AcademyAthlete
+            {
+                Id = id,
+                TenantId = _tenantId,
+                PrimaryBranchId = _branchId,
+                FirstNameEn = $"Athlete-{id.ToString()[..4]}",
+            })
+            .ToList();
 
-        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        _athleteRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(allAthletes);
 
         var handler = new GetAcademyOperationalMetricsQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _seasonRepo,
-            _groupRepo, _membershipRepo, _trialRepo, _athleteRepo, _mediator, _currentUser,
-            _sportsContract, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            _sessionRepo, _attendanceRepo);
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _seasonRepo,
+            _groupRepo,
+            _membershipRepo,
+            _trialRepo,
+            _athleteRepo,
+            _mediator,
+            _currentUser,
+            _sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            _sessionRepo,
+            _attendanceRepo
+        );
 
         // Act
-        var result = await handler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyOperationalMetricsQuery(),
+            CancellationToken.None
+        );
 
         // Assert: Full reconciliation
         result.IsSuccess.Should().BeTrue();

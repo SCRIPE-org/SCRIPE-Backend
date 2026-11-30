@@ -26,7 +26,7 @@ public static class AcademyRoleTemplateCatalog
         HeadCoach,
         Coach,
         SpecialistStaff,
-        FinanceOperator
+        FinanceOperator,
     };
 
     public static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> RolePermissions =
@@ -80,7 +80,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-assessments.view",
                 "academy-assessments.record",
                 "academy-assessments.update",
-                "academy-safeguarding.view"
+                "academy-safeguarding.view",
             },
 
             [TenantAdmin] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -131,7 +131,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-assessments.view",
                 "academy-assessments.record",
                 "academy-assessments.update",
-                "academy-safeguarding.view"
+                "academy-safeguarding.view",
             },
 
             [AcademyDirector] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -182,7 +182,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-assessments.view",
                 "academy-assessments.record",
                 "academy-assessments.update",
-                "academy-safeguarding.view"
+                "academy-safeguarding.view",
             },
 
             [AcademyAdmin] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -213,7 +213,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-locations.view",
                 "academy-locations.create",
                 "academy-locations.update",
-                "academy-assessments.view"
+                "academy-assessments.view",
             },
 
             [HeadCoach] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -242,7 +242,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-locations.view",
                 "academy-assessments.view",
                 "academy-assessments.record",
-                "academy-assessments.update"
+                "academy-assessments.update",
             },
 
             [Coach] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -257,7 +257,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-locations.view",
                 "academy-assessments.view",
                 "academy-assessments.record",
-                "academy-assessments.update"
+                "academy-assessments.update",
             },
 
             [SpecialistStaff] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -272,7 +272,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-locations.view",
                 "academy-assessments.view",
                 "academy-assessments.record",
-                "academy-assessments.update"
+                "academy-assessments.update",
             },
 
             [FinanceOperator] = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -281,7 +281,7 @@ public static class AcademyRoleTemplateCatalog
                 "academy-programs.view",
                 "academy-offerings.view",
                 "academy-enrollments.view",
-                "academy-enrollments.commercial-override"
-            }
+                "academy-enrollments.commercial-override",
+            },
         };
 }

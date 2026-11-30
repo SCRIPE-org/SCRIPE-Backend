@@ -1,7 +1,7 @@
+using Academy.Domain.Entities;
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
-using Academy.Domain.Entities;
 
 namespace Academy.Infrastructure.Persistence;
 
@@ -14,10 +14,9 @@ public abstract class AcademyDbContext : BaseDbContext
     public AcademyDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     protected override string? ModuleName => "Academy";
 

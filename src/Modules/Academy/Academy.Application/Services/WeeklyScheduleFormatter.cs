@@ -19,7 +19,7 @@ public static class WeeklyScheduleFormatter
         { 3, ("Wednesday", "الأربعاء") },
         { 4, ("Thursday", "الخميس") },
         { 5, ("Friday", "الجمعة") },
-        { 6, ("Saturday", "السبت") }
+        { 6, ("Saturday", "السبت") },
     };
 
     public static bool TryParseTime(string? timeStr, out TimeSpan time)
@@ -29,9 +29,11 @@ public static class WeeklyScheduleFormatter
             return false;
 
         var trimmed = timeStr.Trim();
-        if (TimeSpan.TryParseExact(trimmed, @"h\:mm", CultureInfo.InvariantCulture, out time) ||
-            TimeSpan.TryParseExact(trimmed, @"hh\:mm", CultureInfo.InvariantCulture, out time) ||
-            TimeSpan.TryParse(trimmed, CultureInfo.InvariantCulture, out time))
+        if (
+            TimeSpan.TryParseExact(trimmed, @"h\:mm", CultureInfo.InvariantCulture, out time)
+            || TimeSpan.TryParseExact(trimmed, @"hh\:mm", CultureInfo.InvariantCulture, out time)
+            || TimeSpan.TryParse(trimmed, CultureInfo.InvariantCulture, out time)
+        )
         {
             return true;
         }
@@ -39,7 +41,11 @@ public static class WeeklyScheduleFormatter
         return false;
     }
 
-    public static bool IsValidTimeRange(string? startTime, string? endTime, out string validationError)
+    public static bool IsValidTimeRange(
+        string? startTime,
+        string? endTime,
+        out string validationError
+    )
     {
         validationError = string.Empty;
 
@@ -80,7 +86,8 @@ public static class WeeklyScheduleFormatter
         IEnumerable<int> daysOfWeek,
         string startTime,
         string endTime,
-        string? timeZoneId = null)
+        string? timeZoneId = null
+    )
     {
         var sortedDays = daysOfWeek
             .Distinct()
@@ -102,7 +109,8 @@ public static class WeeklyScheduleFormatter
         IEnumerable<int> daysOfWeek,
         string startTime,
         string endTime,
-        string? timeZoneId = null)
+        string? timeZoneId = null
+    )
     {
         var sortedDays = daysOfWeek
             .Distinct()

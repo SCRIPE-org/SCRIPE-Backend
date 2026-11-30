@@ -1,16 +1,18 @@
-using Core.Application.Abstractions;
-using Core.Application.Localization;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
 using Academy.Domain.Entities;
-using NSubstitute;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Academy.Application.Tests.Locations;
 
 public class LocationTests
 {
-    private readonly IAcademyRepository<ExternalLocation> _locationRepository = Substitute.For<IAcademyRepository<ExternalLocation>>();
+    private readonly IAcademyRepository<ExternalLocation> _locationRepository = Substitute.For<
+        IAcademyRepository<ExternalLocation>
+    >();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -52,11 +54,17 @@ public class LocationTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
-        result.Value.AvailabilityDisclaimer.Should().Be("Externally managed - availability unverified",
-            "External locations must always truthfully disclose unverified availability");
+        result
+            .Value.AvailabilityDisclaimer.Should()
+            .Be(
+                "Externally managed - availability unverified",
+                "External locations must always truthfully disclose unverified availability"
+            );
         result.Value.NameEn.Should().Be("Community Sports Dome");
 
-        await _locationRepository.Received(1).AddAsync(Arg.Any<ExternalLocation>(), Arg.Any<CancellationToken>());
+        await _locationRepository
+            .Received(1)
+            .AddAsync(Arg.Any<ExternalLocation>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

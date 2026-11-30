@@ -201,7 +201,12 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             idEncryption
         );
         var phoneOnlyQueryResult = await duplicateServiceNoPhoneAuth.FindCandidatesAsync(
-            new AcademyDuplicateCheckRequest(FullName: null, Email: null, Phone: "+966501234567", PhoneRegionCode: "SA"),
+            new AcademyDuplicateCheckRequest(
+                FullName: null,
+                Email: null,
+                Phone: "+966501234567",
+                PhoneRegionCode: "SA"
+            ),
             CancellationToken.None
         );
         phoneOnlyQueryResult.IsSuccess.Should().BeTrue();
@@ -289,7 +294,10 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             AcademyTestDoubles.AllowAllBranches(),
             scopeGuard
         );
-        var initialQrResult = await getQrHandler.Handle(new GetAthleteQrQuery(athleteDto.Id), CancellationToken.None);
+        var initialQrResult = await getQrHandler.Handle(
+            new GetAthleteQrQuery(athleteDto.Id),
+            CancellationToken.None
+        );
         initialQrResult.IsSuccess.Should().BeTrue();
         ctx.ChangeTracker.HasChanges().Should().BeFalse();
         var initialToken = initialQrResult.Value.CardToken;
@@ -307,16 +315,25 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             auditService,
             idEncryption
         );
-        var rotateResult = await rotateQrHandler.Handle(new RotateAthleteQrCommand(athleteDto.Id), CancellationToken.None);
+        var rotateResult = await rotateQrHandler.Handle(
+            new RotateAthleteQrCommand(athleteDto.Id),
+            CancellationToken.None
+        );
         rotateResult.IsSuccess.Should().BeTrue();
         var rotatedToken = rotateResult.Value.CardToken;
         rotatedToken.Should().NotBe(initialToken);
-        rotateResult.Value.CardUrl.Should().Be($"/academy/card/{Uri.EscapeDataString(rotatedToken)}");
-        await auditService.Received(1).LogSecurityEventAsync(
-            "ACADEMY_ATHLETE_QR_ROTATED",
-            Arg.Is<string>(s => s.Contains($"enc-{athleteDto.Id:N}") && !s.Contains(athleteDto.Id.ToString())),
-            Arg.Any<CancellationToken>()
-        );
+        rotateResult
+            .Value.CardUrl.Should()
+            .Be($"/academy/card/{Uri.EscapeDataString(rotatedToken)}");
+        await auditService
+            .Received(1)
+            .LogSecurityEventAsync(
+                "ACADEMY_ATHLETE_QR_ROTATED",
+                Arg.Is<string>(s =>
+                    s.Contains($"enc-{athleteDto.Id:N}") && !s.Contains(athleteDto.Id.ToString())
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         var branchReader = BuildBranchReader();
         var cardHandler = new GetAthleteCardQueryHandler(
@@ -327,24 +344,34 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             branchReader
         );
 
-        var oldCardResult = await cardHandler.Handle(new GetAthleteCardQuery(initialToken), CancellationToken.None);
+        var oldCardResult = await cardHandler.Handle(
+            new GetAthleteCardQuery(initialToken),
+            CancellationToken.None
+        );
         oldCardResult.IsFailure.Should().BeTrue();
 
-        var activeCardResult = await cardHandler.Handle(new GetAthleteCardQuery(rotatedToken), CancellationToken.None);
+        var activeCardResult = await cardHandler.Handle(
+            new GetAthleteCardQuery(rotatedToken),
+            CancellationToken.None
+        );
         activeCardResult.IsSuccess.Should().BeTrue();
         var card = activeCardResult.Value;
         card.MembershipNumber.Should().Be("ATH-00001");
         card.AcademyNameEn.Should().Be("Hilal Sports Club");
         card.AcademyNameAr.Should().Be("Hilal Sports Club");
         card.PrimaryBranchNameEn.Should().Be("Riyadh Main Branch");
-        card.Sports.Should().ContainSingle(s => s.SportNameEn == "Football" && s.SportNameAr == "كرة القدم");
+        card.Sports.Should()
+            .ContainSingle(s => s.SportNameEn == "Football" && s.SportNameAr == "كرة القدم");
         typeof(AthleteCardDto).GetProperty("AthleteId").Should().BeNull();
 
         // Disabled feature fails closed 404 on public card
         featureChecker
             .IsEnabledAsync(_tenantId, "Academy.Enabled", Arg.Any<CancellationToken>())
             .Returns(false);
-        var disabledCardResult = await cardHandler.Handle(new GetAthleteCardQuery(rotatedToken), CancellationToken.None);
+        var disabledCardResult = await cardHandler.Handle(
+            new GetAthleteCardQuery(rotatedToken),
+            CancellationToken.None
+        );
         disabledCardResult.IsFailure.Should().BeTrue();
     }
 
@@ -366,7 +393,11 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         var featureChecker = AcademyTestDoubles.EnabledFeatures();
         var localizer = Substitute.For<ILocalizer>();
 
-        var rubricHandler = new GetActiveTrialRubricQueryHandler(user, sportsContract, idEncryption);
+        var rubricHandler = new GetActiveTrialRubricQueryHandler(
+            user,
+            sportsContract,
+            idEncryption
+        );
         var footballRubricRes = await rubricHandler.Handle(
             new GetActiveTrialRubricQuery(SportId: TrialRubricPolicy.FootballSportId),
             CancellationToken.None
@@ -383,36 +414,91 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         footballRubricRes.Value.SportId.Should().Be($"enc-{TrialRubricPolicy.FootballSportId:N}");
         footballRubricRes.Value.Criteria.Sum(c => c.WeightPercent).Should().Be(100m);
         swimmingRubricRes.Value.Criteria.Sum(c => c.WeightPercent).Should().Be(100m);
-        footballRubricRes.Value.Criteria.Select(c => c.Key)
-            .Should().NotBeEquivalentTo(swimmingRubricRes.Value.Criteria.Select(c => c.Key));
+        footballRubricRes
+            .Value.Criteria.Select(c => c.Key)
+            .Should()
+            .NotBeEquivalentTo(swimmingRubricRes.Value.Criteria.Select(c => c.Key));
 
         // Seed Season, Programs (Football + Swimming), Offerings, and Athlete
-        var seasonRes = await new CreateSeasonCommandHandler(seasonRepo, unitOfWork, user, localizer).Handle(
-            new CreateSeasonCommand("2026 Season", "موسم 2026", new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31)),
+        var seasonRes = await new CreateSeasonCommandHandler(
+            seasonRepo,
+            unitOfWork,
+            user,
+            localizer
+        ).Handle(
+            new CreateSeasonCommand(
+                "2026 Season",
+                "موسم 2026",
+                new DateOnly(2026, 1, 1),
+                new DateOnly(2026, 12, 31)
+            ),
             CancellationToken.None
         );
         seasonRes.IsSuccess.Should().BeTrue();
 
         var createProgHandler = new CreateProgramCommandHandler(
-            programRepo, unitOfWork, sportsContract, user, localizer, featureChecker);
-        var publishProgHandler = new PublishProgramCommandHandler(programRepo, unitOfWork, user, featureChecker);
+            programRepo,
+            unitOfWork,
+            sportsContract,
+            user,
+            localizer,
+            featureChecker
+        );
+        var publishProgHandler = new PublishProgramCommandHandler(
+            programRepo,
+            unitOfWork,
+            user,
+            featureChecker
+        );
 
         var swimProgRes = await createProgHandler.Handle(
             new CreateProgramCommand(
-                TrialRubricPolicy.SwimmingSportId, null, "SWIM-U12", "Swimming U12", "سباحة تحت 12",
-                null, null, 8, 12, ProgramLevel.Intermediate, GenderCriteria.Mixed),
+                TrialRubricPolicy.SwimmingSportId,
+                null,
+                "SWIM-U12",
+                "Swimming U12",
+                "سباحة تحت 12",
+                null,
+                null,
+                8,
+                12,
+                ProgramLevel.Intermediate,
+                GenderCriteria.Mixed
+            ),
             CancellationToken.None
         );
         swimProgRes.IsSuccess.Should().BeTrue();
-        (await publishProgHandler.Handle(new PublishProgramCommand(swimProgRes.Value.Id), CancellationToken.None)).IsSuccess.Should().BeTrue();
+        (
+            await publishProgHandler.Handle(
+                new PublishProgramCommand(swimProgRes.Value.Id),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
 
         var offeringRes = await new CreateProgramOfferingCommandHandler(
-            offeringRepo, programRepo, seasonRepo, locationRepo, unitOfWork, user, localizer, AcademyTestDoubles.AllowAllBranches()
+            offeringRepo,
+            programRepo,
+            seasonRepo,
+            locationRepo,
+            unitOfWork,
+            user,
+            localizer,
+            AcademyTestDoubles.AllowAllBranches()
         ).Handle(
             new CreateProgramOfferingCommand(
-                swimProgRes.Value.Id, _branchId, seasonRes.Value.Id, null,
-                "Swimming U12 Riyadh", "سباحة تحت 12 الرياض",
-                new DateOnly(2026, 2, 1), new DateOnly(2026, 11, 30), 20, 2),
+                swimProgRes.Value.Id,
+                _branchId,
+                seasonRes.Value.Id,
+                null,
+                "Swimming U12 Riyadh",
+                "سباحة تحت 12 الرياض",
+                new DateOnly(2026, 2, 1),
+                new DateOnly(2026, 11, 30),
+                20,
+                2
+            ),
             CancellationToken.None
         );
         offeringRes.IsSuccess.Should().BeTrue();
@@ -433,26 +519,52 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             DateOfBirth = new DateOnly(2016, 4, 10),
             Gender = "Male",
             IsMinor = true,
-            Status = "Active"
+            Status = "Active",
         };
         await athleteRepo.AddAsync(athlete, CancellationToken.None);
         await unitOfWork.SaveChangesAsync(CancellationToken.None);
 
         var trialRes = await new RequestTrialCommandHandler(
-            trialRepo, athleteRepo, offeringRepo, unitOfWork, user, AcademyTestDoubles.AllowAllBranches()
+            trialRepo,
+            athleteRepo,
+            offeringRepo,
+            unitOfWork,
+            user,
+            AcademyTestDoubles.AllowAllBranches()
         ).Handle(
-            new RequestTrialCommand(athlete.Id, offeringRes.Value.Id, new DateOnly(2026, 3, 1), "16:30"),
+            new RequestTrialCommand(
+                athlete.Id,
+                offeringRes.Value.Id,
+                new DateOnly(2026, 3, 1),
+                "16:30"
+            ),
             CancellationToken.None
         );
         trialRes.IsSuccess.Should().BeTrue();
 
-        var rubricScores = swimmingRubricRes.Value.Criteria
-            .Select((c, idx) => new RubricCriterionScoreDto(c.Key, c.LabelEn, c.LabelAr, c.WeightPercent, idx == 0 ? 9.0m : 8.0m))
+        var rubricScores = swimmingRubricRes
+            .Value.Criteria.Select(
+                (c, idx) =>
+                    new RubricCriterionScoreDto(
+                        c.Key,
+                        c.LabelEn,
+                        c.LabelAr,
+                        c.WeightPercent,
+                        idx == 0 ? 9.0m : 8.0m
+                    )
+            )
             .ToList();
 
         var evalRes = await new SubmitTrialEvaluationCommandHandler(
-            trialRepo, athleteRepo, offeringRepo, unitOfWork, user, programRepo, sportsContract,
-            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard()
+            trialRepo,
+            athleteRepo,
+            offeringRepo,
+            unitOfWork,
+            user,
+            programRepo,
+            sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard()
         ).Handle(
             new SubmitTrialEvaluationCommand(
                 trialRes.Value.Id,
@@ -460,7 +572,8 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                 ProgramLevel.Intermediate,
                 null,
                 "Strong stroke form",
-                rubricScores),
+                rubricScores
+            ),
             CancellationToken.None
         );
 
@@ -471,12 +584,25 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         evalRes.Value.RubricBreakdownJson.Should().NotBeNullOrWhiteSpace();
         var breakdown = JsonNode.Parse(evalRes.Value.RubricBreakdownJson!)!;
         breakdown["schemaVersion"]!.GetValue<int>().Should().Be(1);
-        breakdown["sportId"]!.GetValue<string>().Should().Be(TrialRubricPolicy.SwimmingSportId.ToString());
+        breakdown["sportId"]!
+            .GetValue<string>()
+            .Should()
+            .Be(TrialRubricPolicy.SwimmingSportId.ToString());
 
         var decideRes = await new DecideTrialCommandHandler(
-            trialRepo, athleteRepo, offeringRepo, unitOfWork, user, AcademyTestDoubles.AllowAllBranches()
+            trialRepo,
+            athleteRepo,
+            offeringRepo,
+            unitOfWork,
+            user,
+            AcademyTestDoubles.AllowAllBranches()
         ).Handle(
-            new DecideTrialCommand(evalRes.Value.Id, Approved: true, Waitlisted: false, "Accepted into U12"),
+            new DecideTrialCommand(
+                evalRes.Value.Id,
+                Approved: true,
+                Waitlisted: false,
+                "Accepted into U12"
+            ),
             CancellationToken.None
         );
         decideRes.IsSuccess.Should().BeTrue();
@@ -504,7 +630,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             NameAr = "موسم 2026",
             StartDate = new DateOnly(2026, 1, 1),
             EndDate = new DateOnly(2026, 12, 31),
-            Status = SeasonStatus.Active
+            Status = SeasonStatus.Active,
         };
         var program = new AcademyProgram
         {
@@ -518,7 +644,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             MaxAge = 12,
             Level = ProgramLevel.Intermediate,
             GenderCriteria = GenderCriteria.Mixed,
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
         var offering = new ProgramOffering
         {
@@ -533,7 +659,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             EndDate = new DateOnly(2026, 11, 30),
             MaxCapacity = 25,
             MinCapacity = 5,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
         var overAgeAthlete = new AcademyAthlete
@@ -552,7 +678,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             DateOfBirth = new DateOnly(2012, 6, 1), // CompetitionAge in 2026 = 14 (> 12)
             Gender = "Male",
             IsMinor = true,
-            Status = "Active"
+            Status = "Active",
         };
 
         var underAgeAthlete = new AcademyAthlete
@@ -571,7 +697,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             DateOfBirth = new DateOnly(2018, 6, 1), // CompetitionAge in 2026 = 8 (< 10)
             Gender = "Male",
             IsMinor = true,
-            Status = "Active"
+            Status = "Active",
         };
 
         await seasonRepo.AddAsync(season, CancellationToken.None);
@@ -588,11 +714,24 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
         // 1. Over-age is ALWAYS hard-blocked even when caller has academy-enrollments.override
         var enrollHandlerWithOverride = new CreateGovernedEnrollmentCommandHandler(
-            enrollmentRepo, athleteRepo, offeringRepo, trialRepo, pricingContract, unitOfWork,
-            userWithAll, programRepo, seasonRepo, auditService, AcademyTestDoubles.AllowAllBranches()
+            enrollmentRepo,
+            athleteRepo,
+            offeringRepo,
+            trialRepo,
+            pricingContract,
+            unitOfWork,
+            userWithAll,
+            programRepo,
+            seasonRepo,
+            auditService,
+            AcademyTestDoubles.AllowAllBranches()
         );
         var overAgeRes = await enrollHandlerWithOverride.Handle(
-            new CreateGovernedEnrollmentCommand(overAgeAthlete.Id, offering.Id, AgeOverrideJustification: "Director attempt"),
+            new CreateGovernedEnrollmentCommand(
+                overAgeAthlete.Id,
+                offering.Id,
+                AgeOverrideJustification: "Director attempt"
+            ),
             CancellationToken.None
         );
         overAgeRes.IsFailure.Should().BeTrue();
@@ -605,11 +744,24 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             .WithId(_actorUserId)
             .WithPermissions("academy-enrollments.create", "branches.scope-override");
         var enrollHandlerNoOverride = new CreateGovernedEnrollmentCommandHandler(
-            enrollmentRepo, athleteRepo, offeringRepo, trialRepo, pricingContract, unitOfWork,
-            userWithoutOverride, programRepo, seasonRepo, auditService, AcademyTestDoubles.AllowAllBranches()
+            enrollmentRepo,
+            athleteRepo,
+            offeringRepo,
+            trialRepo,
+            pricingContract,
+            unitOfWork,
+            userWithoutOverride,
+            programRepo,
+            seasonRepo,
+            auditService,
+            AcademyTestDoubles.AllowAllBranches()
         );
         var underAgeForbidden = await enrollHandlerNoOverride.Handle(
-            new CreateGovernedEnrollmentCommand(underAgeAthlete.Id, offering.Id, AgeOverrideJustification: "Exceptional talent"),
+            new CreateGovernedEnrollmentCommand(
+                underAgeAthlete.Id,
+                offering.Id,
+                AgeOverrideJustification: "Exceptional talent"
+            ),
             CancellationToken.None
         );
         underAgeForbidden.IsFailure.Should().BeTrue();
@@ -618,7 +770,11 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
         // 3. Under-age with permission but blank justification -> Validation
         var underAgeNoReason = await enrollHandlerWithOverride.Handle(
-            new CreateGovernedEnrollmentCommand(underAgeAthlete.Id, offering.Id, AgeOverrideJustification: "  "),
+            new CreateGovernedEnrollmentCommand(
+                underAgeAthlete.Id,
+                offering.Id,
+                AgeOverrideJustification: "  "
+            ),
             CancellationToken.None
         );
         underAgeNoReason.IsFailure.Should().BeTrue();
@@ -636,27 +792,48 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         );
         underAgeApproved.IsSuccess.Should().BeTrue();
         underAgeApproved.Value.IsAgeOverride.Should().BeTrue();
-        await auditService.Received(1).LogEntityChangeAsync(
-            "AgeOverride",
-            "AcademyEnrollment",
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Is<string>(s => s.Contains("UnderAgeEnrollmentOverride") && s.Contains("Head Coach playing-up endorsement")),
-            "AgeEligibilityOverride",
-            Arg.Any<CancellationToken>()
-        );
+        await auditService
+            .Received(1)
+            .LogEntityChangeAsync(
+                "AgeOverride",
+                "AcademyEnrollment",
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Is<string>(s =>
+                    s.Contains("UnderAgeEnrollmentOverride")
+                    && s.Contains("Head Coach playing-up endorsement")
+                ),
+                "AgeEligibilityOverride",
+                Arg.Any<CancellationToken>()
+            );
 
         // 5. Handoff to Finance (Invoiced) + Commercial Waiver enforcement on Activate
         var handoffRes = await new HandoffEnrollmentToFinanceCommandHandler(
-            enrollmentRepo, athleteRepo, offeringRepo, financeContract, unitOfWork, userWithAll, AcademyTestDoubles.AllowAllBranches()
-        ).Handle(new HandoffEnrollmentToFinanceCommand(underAgeApproved.Value.Id), CancellationToken.None);
+            enrollmentRepo,
+            athleteRepo,
+            offeringRepo,
+            financeContract,
+            unitOfWork,
+            userWithAll,
+            AcademyTestDoubles.AllowAllBranches()
+        ).Handle(
+            new HandoffEnrollmentToFinanceCommand(underAgeApproved.Value.Id),
+            CancellationToken.None
+        );
         handoffRes.IsSuccess.Should().BeTrue();
         handoffRes.Value.BillingStatus.Should().Be("Invoiced");
 
         // Missing commercial waiver reason -> Validation
         var activateHandlerFull = new ActivateEnrollmentCommandHandler(
-            enrollmentRepo, athleteRepo, offeringRepo, unitOfWork, userWithAll, programRepo,
-            sportsContract, AcademyTestDoubles.AllowAllBranches(), auditService
+            enrollmentRepo,
+            athleteRepo,
+            offeringRepo,
+            unitOfWork,
+            userWithAll,
+            programRepo,
+            sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            auditService
         );
         var missingWaiverRes = await activateHandlerFull.Handle(
             new ActivateEnrollmentCommand(underAgeApproved.Value.Id),
@@ -672,11 +849,23 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             .WithId(_actorUserId)
             .WithPermissions("academy-enrollments.update", "branches.scope-override");
         var activateHandlerDenied = new ActivateEnrollmentCommandHandler(
-            enrollmentRepo, athleteRepo, offeringRepo, unitOfWork, userNoCommercialPerm, programRepo,
-            sportsContract, AcademyTestDoubles.AllowAllBranches(), auditService
+            enrollmentRepo,
+            athleteRepo,
+            offeringRepo,
+            unitOfWork,
+            userNoCommercialPerm,
+            programRepo,
+            sportsContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            auditService
         );
         var deniedWaiverRes = await activateHandlerDenied.Handle(
-            new ActivateEnrollmentCommand(underAgeApproved.Value.Id, null, "Scholarship", "Board approved"),
+            new ActivateEnrollmentCommand(
+                underAgeApproved.Value.Id,
+                null,
+                "Scholarship",
+                "Board approved"
+            ),
             CancellationToken.None
         );
         deniedWaiverRes.IsFailure.Should().BeTrue();
@@ -684,20 +873,27 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
         // Authorized commercial waiver -> Active + SportParticipation synced + Audit logged
         var activeRes = await activateHandlerFull.Handle(
-            new ActivateEnrollmentCommand(underAgeApproved.Value.Id, "Term A", "Scholarship", "Full club waiver #44"),
+            new ActivateEnrollmentCommand(
+                underAgeApproved.Value.Id,
+                "Term A",
+                "Scholarship",
+                "Full club waiver #44"
+            ),
             CancellationToken.None
         );
         activeRes.IsSuccess.Should().BeTrue();
         activeRes.Value.Status.Should().Be("Active");
-        await sportsContract.Received(1).AddSportParticipationAsync(
-            _tenantId,
-            underAgeAthlete.AthleteProfileId,
-            program.SportId,
-            program.DisciplineId,
-            "Beginner",
-            Arg.Any<DateOnly>(),
-            Arg.Any<CancellationToken>()
-        );
+        await sportsContract
+            .Received(1)
+            .AddSportParticipationAsync(
+                _tenantId,
+                underAgeAthlete.AthleteProfileId,
+                program.SportId,
+                program.DisciplineId,
+                "Beginner",
+                Arg.Any<DateOnly>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -728,7 +924,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             NameAr = "خريف 2026",
             StartDate = new DateOnly(2026, 1, 1),
             EndDate = new DateOnly(2026, 12, 31),
-            Status = SeasonStatus.Active
+            Status = SeasonStatus.Active,
         };
         var program = new AcademyProgram
         {
@@ -742,7 +938,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             MaxAge = 16,
             Level = ProgramLevel.Intermediate,
             GenderCriteria = GenderCriteria.Mixed,
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
         var offering = new ProgramOffering
         {
@@ -757,7 +953,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             EndDate = new DateOnly(2026, 12, 31),
             MaxCapacity = 20,
             MinCapacity = 2,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
         var location = new ExternalLocation
         {
@@ -766,7 +962,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             BranchId = _branchId,
             NameEn = "North Pitch",
             NameAr = "الملعب الشمالي",
-            IsActive = true
+            IsActive = true,
         };
         var athlete = new AcademyAthlete
         {
@@ -784,7 +980,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             DateOfBirth = new DateOnly(2014, 5, 12),
             Gender = "Male",
             IsMinor = true,
-            Status = "Active"
+            Status = "Active",
         };
         var enrollment = new AcademyEnrollment
         {
@@ -796,7 +992,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             Status = EnrollmentStatus.Active,
             BillingStatus = BillingStatus.Paid,
             PriceAmount = 1000m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
         await seasonRepo.AddAsync(season, CancellationToken.None);
@@ -818,13 +1014,26 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
         var branchReader = BuildBranchReader();
         var createGroupHandler = new CreateTrainingGroupCommandHandler(
-            groupRepo, offeringRepo, unitOfWork, user, branchReader, quotaFeatureChecker, AcademyTestDoubles.AllowAllBranches()
+            groupRepo,
+            offeringRepo,
+            unitOfWork,
+            user,
+            branchReader,
+            quotaFeatureChecker,
+            AcademyTestDoubles.AllowAllBranches()
         );
 
         var badTzRes = await createGroupHandler.Handle(
             new CreateTrainingGroupCommand(
-                offering.Id, "Bad TZ Group", "مجموعة خاطئة", "BAD-TZ", 12, 2,
-                ScheduleDaysOfWeek: [1, 3], ScheduleStartTime: "17:00", ScheduleEndTime: "18:30",
+                offering.Id,
+                "Bad TZ Group",
+                "مجموعة خاطئة",
+                "BAD-TZ",
+                12,
+                2,
+                ScheduleDaysOfWeek: [1, 3],
+                ScheduleStartTime: "17:00",
+                ScheduleEndTime: "18:30",
                 ScheduleTimeZoneId: "Mars/Olympus_Mons"
             ),
             CancellationToken.None
@@ -834,8 +1043,15 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
         var groupRes = await createGroupHandler.Handle(
             new CreateTrainingGroupCommand(
-                offering.Id, "Squad Alpha", "المجموعة ألفا", "SQ-A", 12, 2,
-                ScheduleDaysOfWeek: [1, 3], ScheduleStartTime: "17:00", ScheduleEndTime: "18:30",
+                offering.Id,
+                "Squad Alpha",
+                "المجموعة ألفا",
+                "SQ-A",
+                12,
+                2,
+                ScheduleDaysOfWeek: [1, 3],
+                ScheduleStartTime: "17:00",
+                ScheduleEndTime: "18:30",
                 ScheduleTimeZoneId: "Africa/Cairo"
             ),
             CancellationToken.None
@@ -844,7 +1060,14 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         groupRes.Value.ScheduleTimeZoneId.Should().Be("Africa/Cairo");
 
         var groupQuotaRes = await createGroupHandler.Handle(
-            new CreateTrainingGroupCommand(offering.Id, "Squad Beta", "المجموعة بيتا", "SQ-B", 12, 2),
+            new CreateTrainingGroupCommand(
+                offering.Id,
+                "Squad Beta",
+                "المجموعة بيتا",
+                "SQ-B",
+                12,
+                2
+            ),
             CancellationToken.None
         );
         groupQuotaRes.IsFailure.Should().BeTrue();
@@ -852,21 +1075,63 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
         // 2. Assign athlete & qualified coach
         var assignAthleteRes = await new AssignAthleteToGroupCommandHandler(
-            groupRepo, enrollmentRepo, athleteRepo, membershipRepo, offeringRepo, unitOfWork,
-            user, programRepo, seasonRepo, Substitute.For<IAuditService>(), AcademyTestDoubles.AllowAllBranches()
-        ).Handle(new AssignAthleteToGroupCommand(groupRes.Value.Id, enrollment.Id, StartDate: new DateOnly(2026, 6, 1)), CancellationToken.None);
+            groupRepo,
+            enrollmentRepo,
+            athleteRepo,
+            membershipRepo,
+            offeringRepo,
+            unitOfWork,
+            user,
+            programRepo,
+            seasonRepo,
+            Substitute.For<IAuditService>(),
+            AcademyTestDoubles.AllowAllBranches()
+        ).Handle(
+            new AssignAthleteToGroupCommand(
+                groupRes.Value.Id,
+                enrollment.Id,
+                StartDate: new DateOnly(2026, 6, 1)
+            ),
+            CancellationToken.None
+        );
         assignAthleteRes.IsSuccess.Should().BeTrue();
 
         var staffReader = Substitute.For<IStaffReader>();
         staffReader
             .GetByIdAsync(_tenantId, coachStaffId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new StaffSummary(coachStaffId, _tenantId, "Coach Tarek", "coach@hilal.local", true, coachUserId)));
+            .Returns(
+                Result.Success(
+                    new StaffSummary(
+                        coachStaffId,
+                        _tenantId,
+                        "Coach Tarek",
+                        "coach@hilal.local",
+                        true,
+                        coachUserId
+                    )
+                )
+            );
 
         var sportsContract = BuildSportsCatalogContract(coachStaffId);
         var assignCoachRes = await new AssignGroupCoachCommandHandler(
-            groupRepo, coachRepo, offeringRepo, programRepo, staffReader, sportsContract,
-            unitOfWork, user, AcademyTestDoubles.AllowAllBranches()
-        ).Handle(new AssignGroupCoachCommand(groupRes.Value.Id, coachStaffId, GroupCoachRole.HeadCoach, AssignedDate: new DateOnly(2026, 6, 1)), CancellationToken.None);
+            groupRepo,
+            coachRepo,
+            offeringRepo,
+            programRepo,
+            staffReader,
+            sportsContract,
+            unitOfWork,
+            user,
+            AcademyTestDoubles.AllowAllBranches()
+        ).Handle(
+            new AssignGroupCoachCommand(
+                groupRes.Value.Id,
+                coachStaffId,
+                GroupCoachRole.HeadCoach,
+                AssignedDate: new DateOnly(2026, 6, 1)
+            ),
+            CancellationToken.None
+        );
         assignCoachRes.IsSuccess.Should().BeTrue();
 
         // 3. Session creation -> Start -> Bulk Attendance -> Correction -> Complete -> Bilingual Encrypted Notifications
@@ -875,8 +1140,15 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         var notificationService = Substitute.For<INotificationService>();
         var adminReader = Substitute.For<IAdminReader>();
         adminReader
-            .GetAdminsWithPermissionAsync(_tenantId, "academy-sessions.view", _branchId, Arg.Any<CancellationToken>())
-            .Returns([new AdminSummary(opsAdminId, _tenantId, "ops.admin", "ops@hilal.local", "en")]);
+            .GetAdminsWithPermissionAsync(
+                _tenantId,
+                "academy-sessions.view",
+                _branchId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([
+                new AdminSummary(opsAdminId, _tenantId, "ops.admin", "ops@hilal.local", "en"),
+            ]);
 
         var lifecycleNotifications = new SessionLifecycleNotificationService(
             ctx,
@@ -925,25 +1197,33 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         createSessionRes.IsSuccess.Should().BeTrue();
 
         // 15m reminder notification emits bilingual titles/bodies and encrypted session ID
-        var reminderCount = await lifecycleNotifications.ProcessDueRemindersAsync(nowUtc, CancellationToken.None);
-        reminderCount.Should().Be(2);
-        await notificationService.Received(1).SendAsync(
-            Arg.Is<string>(t => t.Contains("Upcoming Training Session")),
-            Arg.Any<string>(),
-            NotificationType.Info,
-            NotificationTarget.User,
-            coachUserId,
-            _tenantId,
-            NotificationCategory.Activity,
-            $"/academy/sessions/enc-{createSessionRes.Value.Id:N}",
-            Arg.Is<string>(m => m.Contains($"enc-{createSessionRes.Value.Id:N}") && !m.Contains(createSessionRes.Value.Id.ToString())),
-            Arg.Any<CancellationToken>(),
-            $"academy:session:{createSessionRes.Value.Id:N}:reminder15m:{sessionStartUtc:yyyyMMddHHmmss}:{coachUserId:N}",
-            Arg.Is<string?>(te => !string.IsNullOrWhiteSpace(te)),
-            Arg.Is<string?>(ta => !string.IsNullOrWhiteSpace(ta)),
-            Arg.Is<string?>(be => !string.IsNullOrWhiteSpace(be)),
-            Arg.Is<string?>(ba => !string.IsNullOrWhiteSpace(ba))
+        var reminderCount = await lifecycleNotifications.ProcessDueRemindersAsync(
+            nowUtc,
+            CancellationToken.None
         );
+        reminderCount.Should().Be(2);
+        await notificationService
+            .Received(1)
+            .SendAsync(
+                Arg.Is<string>(t => t.Contains("Upcoming Training Session")),
+                Arg.Any<string>(),
+                NotificationType.Info,
+                NotificationTarget.User,
+                coachUserId,
+                _tenantId,
+                NotificationCategory.Activity,
+                $"/academy/sessions/enc-{createSessionRes.Value.Id:N}",
+                Arg.Is<string>(m =>
+                    m.Contains($"enc-{createSessionRes.Value.Id:N}")
+                    && !m.Contains(createSessionRes.Value.Id.ToString())
+                ),
+                Arg.Any<CancellationToken>(),
+                $"academy:session:{createSessionRes.Value.Id:N}:reminder15m:{sessionStartUtc:yyyyMMddHHmmss}:{coachUserId:N}",
+                Arg.Is<string?>(te => !string.IsNullOrWhiteSpace(te)),
+                Arg.Is<string?>(ta => !string.IsNullOrWhiteSpace(ta)),
+                Arg.Is<string?>(be => !string.IsNullOrWhiteSpace(be)),
+                Arg.Is<string?>(ba => !string.IsNullOrWhiteSpace(ba))
+            );
 
         var startedRes = await sessionService.TransitionAsync(
             createSessionRes.Value.Id,
@@ -978,7 +1258,10 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         var recordedMark = Assert.Single(bulkRes.Value.Records);
 
         // Reload session version after bulk save and apply attendance correction
-        var refreshedSessionRes = await sessionService.GetAsync(startedRes.Value.Id, CancellationToken.None);
+        var refreshedSessionRes = await sessionService.GetAsync(
+            startedRes.Value.Id,
+            CancellationToken.None
+        );
         refreshedSessionRes.IsSuccess.Should().BeTrue();
 
         var correctedRes = await attendanceService.CorrectAsync(
@@ -996,14 +1279,21 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         correctedRes.IsSuccess.Should().BeTrue();
         correctedRes.Value.Status.Should().Be("Late");
 
-        var historyRes = await attendanceService.HistoryAsync(startedRes.Value.Id, athlete.Id, CancellationToken.None);
+        var historyRes = await attendanceService.HistoryAsync(
+            startedRes.Value.Id,
+            athlete.Id,
+            CancellationToken.None
+        );
         historyRes.IsSuccess.Should().BeTrue();
         var historyItem = Assert.Single(historyRes.Value);
         historyItem.Before.Status.Should().Be("Present");
         historyItem.After.Status.Should().Be("Late");
         historyItem.CorrectionReason.Should().Be("Verified gate log timestamp");
 
-        var afterCorrectionSessionRes = await sessionService.GetAsync(startedRes.Value.Id, CancellationToken.None);
+        var afterCorrectionSessionRes = await sessionService.GetAsync(
+            startedRes.Value.Id,
+            CancellationToken.None
+        );
         afterCorrectionSessionRes.IsSuccess.Should().BeTrue();
 
         var completedRes = await sessionService.TransitionAsync(
@@ -1042,7 +1332,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             NameAr = "ربيع 2026",
             StartDate = new DateOnly(2026, 1, 1),
             EndDate = new DateOnly(2026, 12, 31),
-            Status = SeasonStatus.Active
+            Status = SeasonStatus.Active,
         };
         var fbProgram = new AcademyProgram
         {
@@ -1056,7 +1346,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             MaxAge = 14,
             Level = ProgramLevel.Advanced,
             GenderCriteria = GenderCriteria.BoysOnly,
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
         var swimProgram = new AcademyProgram
         {
@@ -1070,7 +1360,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             MaxAge = 14,
             Level = ProgramLevel.Intermediate,
             GenderCriteria = GenderCriteria.Mixed,
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
         var fbOffering = new ProgramOffering
         {
@@ -1084,7 +1374,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             StartDate = new DateOnly(2026, 1, 1),
             EndDate = new DateOnly(2026, 12, 31),
             MaxCapacity = 20,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
         var swimOffering = new ProgramOffering
         {
@@ -1098,7 +1388,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             StartDate = new DateOnly(2026, 1, 1),
             EndDate = new DateOnly(2026, 12, 31),
             MaxCapacity = 15,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
         var group = new TrainingGroup
         {
@@ -1111,7 +1401,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             MinCapacity = 2,
             MaxCapacity = 10,
             ActiveMemberCount = 1,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
         // Include CWE-1236 payload + bidi control to verify export neutralization
         var athlete = new AcademyAthlete
@@ -1130,7 +1420,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             DateOfBirth = new DateOnly(2014, 3, 1),
             Gender = "Male",
             IsMinor = true,
-            Status = "Active"
+            Status = "Active",
         };
         var fbEnrollment = new AcademyEnrollment
         {
@@ -1143,7 +1433,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             BillingStatus = BillingStatus.Invoiced,
             FinanceInvoiceReference = "INV-SAR-001",
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
         var swimEnrollment = new AcademyEnrollment
         {
@@ -1156,7 +1446,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             BillingStatus = BillingStatus.Invoiced,
             FinanceInvoiceReference = "INV-USD-002",
             PriceAmount = 400m,
-            PriceCurrency = "USD"
+            PriceCurrency = "USD",
         };
         var membership = new GroupMembership
         {
@@ -1166,7 +1456,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             EnrollmentId = fbEnrollment.Id,
             AthleteId = athlete.Id,
             StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-10)),
-            Status = GroupMembershipStatus.Active
+            Status = GroupMembershipStatus.Active,
         };
         var completedSession = new TrainingSession
         {
@@ -1184,7 +1474,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             TimeZoneId = "Asia/Riyadh",
             OccurrenceDate = new DateOnly(2026, 5, 1),
             LocationMode = TrainingSessionLocationMode.ExternalLocation,
-            ExternalLocationId = Guid.NewGuid()
+            ExternalLocationId = Guid.NewGuid(),
         };
         completedSession.TryTransition(TrainingSessionStatus.InProgress, null);
         completedSession.TryTransition(TrainingSessionStatus.Completed, null);
@@ -1193,7 +1483,7 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             Id = Guid.NewGuid(),
             TenantId = _tenantId,
             SessionId = completedSession.Id,
-            AthleteId = athlete.Id
+            AthleteId = athlete.Id,
         };
         attendance.Record(AttendanceStatus.Present, null, _actorUserId, DateTime.UtcNow);
 
@@ -1213,9 +1503,15 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
         var idEncryption = AcademyTestDoubles.PassthroughIdEncryption();
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(_tenantId, "Academy.MaxAthletes", Arg.Any<CancellationToken>()).Returns(500);
-        featureChecker.GetLimitAsync(_tenantId, "Academy.MaxPrograms", Arg.Any<CancellationToken>()).Returns(50);
-        featureChecker.GetLimitAsync(_tenantId, "Academy.MaxTrainingGroups", Arg.Any<CancellationToken>()).Returns(50);
+        featureChecker
+            .GetLimitAsync(_tenantId, "Academy.MaxAthletes", Arg.Any<CancellationToken>())
+            .Returns(500);
+        featureChecker
+            .GetLimitAsync(_tenantId, "Academy.MaxPrograms", Arg.Any<CancellationToken>())
+            .Returns(50);
+        featureChecker
+            .GetLimitAsync(_tenantId, "Academy.MaxTrainingGroups", Arg.Any<CancellationToken>())
+            .Returns(50);
 
         // 1. Overview live quotas + counts
         var overviewRes = await new GetAcademyOverviewQueryHandler(
@@ -1242,46 +1538,125 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         var paymentId = Guid.NewGuid();
         var financeContract = Substitute.For<IFinanceContract>();
         financeContract
-            .GetReceivablesBySourceReferencesAsync(_tenantId, Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(
-            [
-                new FinanceReceivableDetailsDto(
-                    Guid.NewGuid(), "INV-SAR-001", "PartiallyPaid", 1500m, 0m, 500m, 1000m, "SAR",
-                    athlete.PartyId, athlete.PartyId, "Academy", "INV-SAR-001",
-                    DateTime.UtcNow.AddDays(-5), DateTime.UtcNow.AddDays(5), false, 0, DateTime.UtcNow,
-                    [new FinancePaymentAllocationSummaryDto(paymentId, "PAY-001", 500m, "SAR", DateTime.UtcNow, "RCPT-1")]
-                ),
-                new FinanceReceivableDetailsDto(
-                    Guid.NewGuid(), "INV-USD-002", "Issued", 400m, 0m, 0m, 400m, "USD",
-                    athlete.PartyId, athlete.PartyId, "Academy", "INV-USD-002",
-                    DateTime.UtcNow.AddDays(-2), DateTime.UtcNow.AddDays(10), false, 0, DateTime.UtcNow,
-                    Array.Empty<FinancePaymentAllocationSummaryDto>()
-                )
-            ]));
+            .GetReceivablesBySourceReferencesAsync(
+                _tenantId,
+                Arg.Any<IReadOnlyList<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>([
+                    new FinanceReceivableDetailsDto(
+                        Guid.NewGuid(),
+                        "INV-SAR-001",
+                        "PartiallyPaid",
+                        1500m,
+                        0m,
+                        500m,
+                        1000m,
+                        "SAR",
+                        athlete.PartyId,
+                        athlete.PartyId,
+                        "Academy",
+                        "INV-SAR-001",
+                        DateTime.UtcNow.AddDays(-5),
+                        DateTime.UtcNow.AddDays(5),
+                        false,
+                        0,
+                        DateTime.UtcNow,
+                        [
+                            new FinancePaymentAllocationSummaryDto(
+                                paymentId,
+                                "PAY-001",
+                                500m,
+                                "SAR",
+                                DateTime.UtcNow,
+                                "RCPT-1"
+                            ),
+                        ]
+                    ),
+                    new FinanceReceivableDetailsDto(
+                        Guid.NewGuid(),
+                        "INV-USD-002",
+                        "Issued",
+                        400m,
+                        0m,
+                        0m,
+                        400m,
+                        "USD",
+                        athlete.PartyId,
+                        athlete.PartyId,
+                        "Academy",
+                        "INV-USD-002",
+                        DateTime.UtcNow.AddDays(-2),
+                        DateTime.UtcNow.AddDays(10),
+                        false,
+                        0,
+                        DateTime.UtcNow,
+                        Array.Empty<FinancePaymentAllocationSummaryDto>()
+                    ),
+                ])
+            );
 
         var feesHandler = new GetAcademyFeesReceivablesQueryHandler(
-            enrollmentRepo, offeringRepo, programRepo, athleteRepo, financeContract, user,
-            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard()
+            enrollmentRepo,
+            offeringRepo,
+            programRepo,
+            athleteRepo,
+            financeContract,
+            user,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard()
         );
-        var feesRes = await feesHandler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
+        var feesRes = await feesHandler.Handle(
+            new GetAcademyFeesReceivablesQuery(),
+            CancellationToken.None
+        );
         feesRes.IsSuccess.Should().BeTrue();
         feesRes.Value.Items.Should().HaveCount(2);
-        feesRes.Value.Items.Should().Contain(i => i.ProgramNameAr == "كرة قدم النخبة" && i.Allocations.Any(a => a.PaymentId == paymentId));
+        feesRes
+            .Value.Items.Should()
+            .Contain(i =>
+                i.ProgramNameAr == "كرة قدم النخبة"
+                && i.Allocations.Any(a => a.PaymentId == paymentId)
+            );
         feesRes.Value.Items.Should().Contain(i => i.ProgramNameAr == "السباحة للمحترفين");
         feesRes.Value.Summaries.Should().HaveCount(2);
-        feesRes.Value.Summaries.Single(s => s.CurrencyCode == "SAR").TotalOutstanding.Should().Be(1000m);
-        feesRes.Value.Summaries.Single(s => s.CurrencyCode == "USD").TotalOutstanding.Should().Be(400m);
+        feesRes
+            .Value.Summaries.Single(s => s.CurrencyCode == "SAR")
+            .TotalOutstanding.Should()
+            .Be(1000m);
+        feesRes
+            .Value.Summaries.Single(s => s.CurrencyCode == "USD")
+            .TotalOutstanding.Should()
+            .Be(400m);
 
         // 3. Operational Metrics (bilingual SportNameAr, OfferingNameAr, multi-sport dedup, live SessionMetrics)
         var mediator = Substitute.For<ISender>();
-        mediator.Send(Arg.Any<GetAcademyFeesReceivablesQuery>(), Arg.Any<CancellationToken>())
-            .Returns(ci => feesHandler.Handle(ci.ArgAt<GetAcademyFeesReceivablesQuery>(0), ci.ArgAt<CancellationToken>(1)));
+        mediator
+            .Send(Arg.Any<GetAcademyFeesReceivablesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                feesHandler.Handle(
+                    ci.ArgAt<GetAcademyFeesReceivablesQuery>(0),
+                    ci.ArgAt<CancellationToken>(1)
+                )
+            );
 
         var metricsRes = await new GetAcademyOperationalMetricsQueryHandler(
-            enrollmentRepo, offeringRepo, programRepo, seasonRepo, groupRepo, membershipRepo,
-            trialRepo, athleteRepo, mediator, user, BuildSportsCatalogContract(),
-            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            sessionRepo, attendanceRepo
+            enrollmentRepo,
+            offeringRepo,
+            programRepo,
+            seasonRepo,
+            groupRepo,
+            membershipRepo,
+            trialRepo,
+            athleteRepo,
+            mediator,
+            user,
+            BuildSportsCatalogContract(),
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            sessionRepo,
+            attendanceRepo
         ).Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
 
         metricsRes.IsSuccess.Should().BeTrue();
@@ -1289,9 +1664,15 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         metrics.TotalUniqueAthletes.Should().Be(1);
         metrics.MultiSportAthletesCount.Should().Be(1);
         metrics.ActiveEnrollmentsCount.Should().Be(2);
-        metrics.EnrollmentsBySport.Should().Contain(s => s.SportNameEn == "Football" && s.SportNameAr == "كرة القدم");
-        metrics.EnrollmentsBySport.Should().Contain(s => s.SportNameEn == "Swimming" && s.SportNameAr == "السباحة");
-        metrics.GroupCapacityUtilization.Groups.Should().ContainSingle(g => g.OfferingNameAr == "دفعة كرة قدم النخبة");
+        metrics
+            .EnrollmentsBySport.Should()
+            .Contain(s => s.SportNameEn == "Football" && s.SportNameAr == "كرة القدم");
+        metrics
+            .EnrollmentsBySport.Should()
+            .Contain(s => s.SportNameEn == "Swimming" && s.SportNameAr == "السباحة");
+        metrics
+            .GroupCapacityUtilization.Groups.Should()
+            .ContainSingle(g => g.OfferingNameAr == "دفعة كرة قدم النخبة");
         metrics.SessionMetrics.Should().NotBeNull();
         metrics.SessionMetrics!.Status.Should().Be("INTEGRATED");
         metrics.SessionMetrics.TotalCompletedSessions.Should().Be(1);
@@ -1304,9 +1685,18 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
             .WithId(_actorUserId)
             .WithPermissions("academy-overview.view", "branches.scope-override");
         var exportHandlerDenied = new ExportAcademyOperationalDataQueryHandler(
-            enrollmentRepo, offeringRepo, programRepo, athleteRepo, groupRepo, membershipRepo, trialRepo,
-            overviewOnlyUser, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            AcademyTestDoubles.UnrestrictedFieldsResolver(), idEncryption
+            enrollmentRepo,
+            offeringRepo,
+            programRepo,
+            athleteRepo,
+            groupRepo,
+            membershipRepo,
+            trialRepo,
+            overviewOnlyUser,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(),
+            idEncryption
         );
         var invalidDatasetRes = await exportHandlerDenied.Handle(
             new ExportAcademyOperationalDataQuery("payments"),
@@ -1323,11 +1713,23 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
         missingDatasetPermRes.Error.Type.Should().Be(ErrorType.Forbidden);
 
         var exportHandlerFull = new ExportAcademyOperationalDataQueryHandler(
-            enrollmentRepo, offeringRepo, programRepo, athleteRepo, groupRepo, membershipRepo, trialRepo,
-            user, AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            AcademyTestDoubles.UnrestrictedFieldsResolver(), idEncryption
+            enrollmentRepo,
+            offeringRepo,
+            programRepo,
+            athleteRepo,
+            groupRepo,
+            membershipRepo,
+            trialRepo,
+            user,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.UnrestrictedFieldsResolver(),
+            idEncryption
         );
-        var csvRes = await exportHandlerFull.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+        var csvRes = await exportHandlerFull.Handle(
+            new ExportAcademyOperationalDataQuery("athletes"),
+            CancellationToken.None
+        );
         csvRes.IsSuccess.Should().BeTrue();
         var csvText = Encoding.UTF8.GetString(csvRes.Value.CsvBytes);
         csvText.Should().Contain($"enc-{athlete.Id:N}");
@@ -1337,31 +1739,64 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
         // 5. AcademyFeesReceivableDataExchangeProvider (ExportOnly + encrypted IDs + CsvFormulaGuard)
         var feesProvider = new AcademyFeesReceivableDataExchangeProvider(
-            enrollmentRepo, athleteRepo, offeringRepo, programRepo, financeContract,
-            AcademyTestDoubles.AllowAllBranches(), idEncryption, AcademyTestDoubles.UnrestrictedFieldsResolver()
+            enrollmentRepo,
+            athleteRepo,
+            offeringRepo,
+            programRepo,
+            financeContract,
+            AcademyTestDoubles.AllowAllBranches(),
+            idEncryption,
+            AcademyTestDoubles.UnrestrictedFieldsResolver()
         );
         var descriptor = await feesProvider.GetDescriptorAsync(_tenantId, CancellationToken.None);
         descriptor.EntityKey.Should().Be("academy.fees-receivable");
         descriptor.SupportedModes.Should().BeEmpty();
 
         var importErrors = await feesProvider.ValidateRowAsync(
-            new DataExchangeRowPayload("Data", 2, null, new Dictionary<string, string?>(), new Dictionary<string, Guid>()),
+            new DataExchangeRowPayload(
+                "Data",
+                2,
+                null,
+                new Dictionary<string, string?>(),
+                new Dictionary<string, Guid>()
+            ),
             new DataExchangeExecutionContext(
-                _tenantId, _actorUserId, Guid.NewGuid(), DataExchangeImportMode.Insert,
-                new HashSet<string>(), DataExchangeIdentityOnboardingMode.StagedPendingInvite, false, null, CancellationToken.None
+                _tenantId,
+                _actorUserId,
+                Guid.NewGuid(),
+                DataExchangeImportMode.Insert,
+                new HashSet<string>(),
+                DataExchangeIdentityOnboardingMode.StagedPendingInvite,
+                false,
+                null,
+                CancellationToken.None
             )
         );
         importErrors.Should().ContainSingle(e => e.ErrorCode == "DataTransfer.ExportOnly");
 
         var exportedRows = new List<IReadOnlyDictionary<string, string?>>();
-        await foreach (var row in feesProvider.ExportRowsAsync(
-            new DataExchangeExportQuery(_tenantId, null, null, null, new HashSet<string>(StringComparer.OrdinalIgnoreCase))))
+        await foreach (
+            var row in feesProvider.ExportRowsAsync(
+                new DataExchangeExportQuery(
+                    _tenantId,
+                    null,
+                    null,
+                    null,
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                )
+            )
+        )
         {
             exportedRows.Add(row);
         }
         exportedRows.Should().HaveCount(2);
-        exportedRows.Should().OnlyContain(r => r["EnrollmentId"]!.StartsWith("enc-", StringComparison.Ordinal));
-        exportedRows.First(r => r["PriceCurrency"] == "SAR")["AthleteNameEn"].Should().StartWith("'=CMD(");
+        exportedRows
+            .Should()
+            .OnlyContain(r => r["EnrollmentId"]!.StartsWith("enc-", StringComparison.Ordinal));
+        exportedRows
+            .First(r => r["PriceCurrency"] == "SAR")["AthleteNameEn"]
+            .Should()
+            .StartWith("'=CMD(");
     }
 
     private PostgreSqlAcademyDbContext OpenContext(ICurrentUser currentUser)
@@ -1423,37 +1858,128 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
 
     private ISportsCoreContract BuildSportsCatalogContract(Guid? coachStaffId = null)
     {
-        var football = new SportDto(TrialRubricPolicy.FootballSportId, "FOOTBALL", "Football", "كرة القدم", null, null, true);
-        var swimming = new SportDto(TrialRubricPolicy.SwimmingSportId, "SWIMMING", "Swimming", "السباحة", null, null, true);
+        var football = new SportDto(
+            TrialRubricPolicy.FootballSportId,
+            "FOOTBALL",
+            "Football",
+            "كرة القدم",
+            null,
+            null,
+            true
+        );
+        var swimming = new SportDto(
+            TrialRubricPolicy.SwimmingSportId,
+            "SWIMMING",
+            "Swimming",
+            "السباحة",
+            null,
+            null,
+            true
+        );
         var profileId = Guid.NewGuid();
 
         var sports = Substitute.For<ISportsCoreContract>();
-        sports.GetActiveSportsAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(Result.Success<IReadOnlyList<SportDto>>([football, swimming])));
-        sports.GetSportByIdAsync(TrialRubricPolicy.FootballSportId, Arg.Any<CancellationToken>())
+        sports
+            .GetActiveSportsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(Result.Success<IReadOnlyList<SportDto>>([football, swimming]))
+            );
+        sports
+            .GetSportByIdAsync(TrialRubricPolicy.FootballSportId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(Result.Success<SportDto?>(football)));
-        sports.GetSportByIdAsync(TrialRubricPolicy.SwimmingSportId, Arg.Any<CancellationToken>())
+        sports
+            .GetSportByIdAsync(TrialRubricPolicy.SwimmingSportId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(Result.Success<SportDto?>(swimming)));
-        sports.GetDisciplinesBySportAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(Result.Success<IReadOnlyList<DisciplineDto>>(Array.Empty<DisciplineDto>())));
-        sports.GetOrCreateAthleteProfileAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new AthleteProfileDto(
-                profileId, ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(0), true, Array.Empty<AthleteSportParticipationDto>()))));
-        sports.AddSportParticipationAsync(
-                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid?>(),
-                Arg.Any<string?>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new AthleteSportParticipationDto(
-                Guid.NewGuid(), ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(2),
-                ci.ArgAt<Guid>(2) == TrialRubricPolicy.SwimmingSportId ? "Swimming" : "Football",
-                ci.ArgAt<Guid>(2) == TrialRubricPolicy.SwimmingSportId ? "السباحة" : "كرة القدم",
-                ci.ArgAt<Guid?>(3), null, null, ci.ArgAt<string?>(4) ?? "Beginner", ci.ArgAt<DateOnly>(5), true))));
-        sports.GetPublicAthleteSportsAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(Result.Success<IReadOnlyList<PublicAthleteSportDto>>(
-                [new PublicAthleteSportDto("Football", "كرة القدم", null, null)])));
-        sports.GetAthleteParticipationsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(Array.Empty<AthleteSportParticipationDto>())));
-        sports.GetAthleteParticipationsAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(Array.Empty<AthleteSportParticipationDto>())));
+        sports
+            .GetDisciplinesBySportAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(
+                    Result.Success<IReadOnlyList<DisciplineDto>>(Array.Empty<DisciplineDto>())
+                )
+            );
+        sports
+            .GetOrCreateAthleteProfileAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new AthleteProfileDto(
+                            profileId,
+                            ci.ArgAt<Guid>(1),
+                            ci.ArgAt<Guid>(0),
+                            true,
+                            Array.Empty<AthleteSportParticipationDto>()
+                        )
+                    )
+                )
+            );
+        sports
+            .AddSportParticipationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<DateOnly>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new AthleteSportParticipationDto(
+                            Guid.NewGuid(),
+                            ci.ArgAt<Guid>(1),
+                            ci.ArgAt<Guid>(2),
+                            ci.ArgAt<Guid>(2) == TrialRubricPolicy.SwimmingSportId
+                                ? "Swimming"
+                                : "Football",
+                            ci.ArgAt<Guid>(2) == TrialRubricPolicy.SwimmingSportId
+                                ? "السباحة"
+                                : "كرة القدم",
+                            ci.ArgAt<Guid?>(3),
+                            null,
+                            null,
+                            ci.ArgAt<string?>(4) ?? "Beginner",
+                            ci.ArgAt<DateOnly>(5),
+                            true
+                        )
+                    )
+                )
+            );
+        sports
+            .GetPublicAthleteSportsAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(
+                    Result.Success<IReadOnlyList<PublicAthleteSportDto>>([
+                        new PublicAthleteSportDto("Football", "كرة القدم", null, null),
+                    ])
+                )
+            );
+        sports
+            .GetAthleteParticipationsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(
+                    Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(
+                        Array.Empty<AthleteSportParticipationDto>()
+                    )
+                )
+            );
+        sports
+            .GetAthleteParticipationsAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Task.FromResult(
+                    Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(
+                        Array.Empty<AthleteSportParticipationDto>()
+                    )
+                )
+            );
 
         if (coachStaffId.HasValue)
         {
@@ -1472,9 +1998,21 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                 new DateOnly(2028, 12, 31),
                 true
             );
-            sports.GetCoachProfilesAsync(coachStaffId.Value, _tenantId, Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult(Result.Success<IReadOnlyList<CoachSportProfileDto>>([coachProfile])));
-            sports.IsCoachQualifiedForSportAsync(_tenantId, coachStaffId.Value, TrialRubricPolicy.FootballSportId, Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            sports
+                .GetCoachProfilesAsync(coachStaffId.Value, _tenantId, Arg.Any<CancellationToken>())
+                .Returns(
+                    Task.FromResult(
+                        Result.Success<IReadOnlyList<CoachSportProfileDto>>([coachProfile])
+                    )
+                );
+            sports
+                .IsCoachQualifiedForSportAsync(
+                    _tenantId,
+                    coachStaffId.Value,
+                    TrialRubricPolicy.FootballSportId,
+                    Arg.Any<Guid?>(),
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(Task.FromResult(Result.Success(true)));
         }
 
@@ -1484,7 +2022,8 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
     private IPartyKernelContract BuildPartyContract()
     {
         var party = Substitute.For<IPartyKernelContract>();
-        party.GetOrCreatePersonPartyAsync(
+        party
+            .GetOrCreatePersonPartyAsync(
                 _tenantId,
                 Arg.Any<string>(),
                 Arg.Any<string?>(),
@@ -1493,73 +2032,131 @@ public sealed class AcademyConvergenceFlowTests : IDisposable
                 Arg.Any<bool>(),
                 Arg.Any<string?>(),
                 Arg.Any<string?>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ => Task.FromResult(Result.Success(Guid.NewGuid())));
-        party.EnsureGuardianRelationshipAsync(_tenantId, Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new CanonicalGuardianLinkDto(
-                Guid.NewGuid(), ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(2), "Guardian"))));
+        party
+            .EnsureGuardianRelationshipAsync(
+                _tenantId,
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new CanonicalGuardianLinkDto(
+                            Guid.NewGuid(),
+                            ci.ArgAt<Guid>(1),
+                            ci.ArgAt<Guid>(2),
+                            "Guardian"
+                        )
+                    )
+                )
+            );
         return party;
     }
 
     private ITenantInfoResolver BuildTenantInfoResolver(bool isActive, bool isSuspended)
     {
         var resolver = Substitute.For<ITenantInfoResolver>();
-        resolver.GetByIdAsync(_tenantId, Arg.Any<CancellationToken>())
-            .Returns(new TenantBasicInfo(
-                _tenantId,
-                "Hilal Club",
-                "HILAL",
-                CompanyName: "Hilal Sports Club",
-                IsActive: isActive,
-                IsSuspended: isSuspended,
-                IsDeleted: false
-            ));
+        resolver
+            .GetByIdAsync(_tenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(
+                    _tenantId,
+                    "Hilal Club",
+                    "HILAL",
+                    CompanyName: "Hilal Sports Club",
+                    IsActive: isActive,
+                    IsSuspended: isSuspended,
+                    IsDeleted: false
+                )
+            );
         return resolver;
     }
 
     private IBranchOperationsReader BuildBranchReader()
     {
         var reader = Substitute.For<IBranchOperationsReader>();
-        reader.GetActiveByIdAsync(_tenantId, _branchId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new BranchOperationsSummary(_branchId, _tenantId, "Riyadh Main Branch", "Africa/Cairo")));
+        reader
+            .GetActiveByIdAsync(_tenantId, _branchId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new BranchOperationsSummary(
+                        _branchId,
+                        _tenantId,
+                        "Riyadh Main Branch",
+                        "Africa/Cairo"
+                    )
+                )
+            );
         return reader;
     }
 
     private static ICatalogPricingContract BuildPricingContract(decimal amount, string currency)
     {
         var pricing = Substitute.For<ICatalogPricingContract>();
-        pricing.ValidateOrResolveQuoteAsync(
-                Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<Guid>(), Arg.Any<Guid>(),
-                Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new CatalogQuoteValidationDto(
-                ci.ArgAt<Guid?>(1) ?? Guid.NewGuid(),
-                ci.ArgAt<Guid>(2),
-                ci.ArgAt<Guid>(3),
-                amount,
-                currency,
-                DateTime.UtcNow.AddDays(7),
-                true
-            ))));
+        pricing
+            .ValidateOrResolveQuoteAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<decimal?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new CatalogQuoteValidationDto(
+                            ci.ArgAt<Guid?>(1) ?? Guid.NewGuid(),
+                            ci.ArgAt<Guid>(2),
+                            ci.ArgAt<Guid>(3),
+                            amount,
+                            currency,
+                            DateTime.UtcNow.AddDays(7),
+                            true
+                        )
+                    )
+                )
+            );
         return pricing;
     }
 
     private static IFinanceContract BuildFinanceContract()
     {
         var finance = Substitute.For<IFinanceContract>();
-        finance.CreateEnrollmentInvoiceAsync(
-                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(),
-                Arg.Any<decimal>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new FinanceInvoiceSummaryDto(
-                Guid.NewGuid(),
-                "INV-2026-0001",
-                "Issued",
-                ci.ArgAt<decimal>(4),
-                ci.ArgAt<string>(5),
-                ci.ArgAt<Guid>(2),
-                ci.ArgAt<Guid>(3),
-                ci.ArgAt<string>(7),
-                DateTime.UtcNow
-            ))));
+        finance
+            .CreateEnrollmentInvoiceAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<decimal>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new FinanceInvoiceSummaryDto(
+                            Guid.NewGuid(),
+                            "INV-2026-0001",
+                            "Issued",
+                            ci.ArgAt<decimal>(4),
+                            ci.ArgAt<string>(5),
+                            ci.ArgAt<Guid>(2),
+                            ci.ArgAt<Guid>(3),
+                            ci.ArgAt<string>(7),
+                            DateTime.UtcNow
+                        )
+                    )
+                )
+            );
         return finance;
     }
 }

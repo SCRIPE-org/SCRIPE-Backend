@@ -1,18 +1,18 @@
-using Core.Domain.Abstractions;
+using Academy.Application;
+using Academy.Application.Abstractions;
+using Academy.Application.Security;
+using Academy.Infrastructure.BackgroundJobs;
+using Academy.Infrastructure.Persistence;
+using Academy.Infrastructure.Providers;
+using Academy.Infrastructure.Security;
+using Academy.Infrastructure.Services;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
-using Academy.Application;
-using Academy.Application.Abstractions;
-using Academy.Application.Security;
-using Academy.Infrastructure.BackgroundJobs;
-using Academy.Infrastructure.Providers;
-using Academy.Infrastructure.Persistence;
-using Academy.Infrastructure.Security;
-using Academy.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,7 +30,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddAcademyModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddAcademyApplication();
@@ -57,17 +58,22 @@ public static class DependencyInjection
         services.AddScoped<ISessionAttendanceStore, SessionAttendanceStore>();
         services.AddScoped<IAthleteNumberGenerator, AthleteNumberGenerator>();
 
-        services.AddScoped<ISessionLifecycleNotificationService, SessionLifecycleNotificationService>();
+        services.AddScoped<
+            ISessionLifecycleNotificationService,
+            SessionLifecycleNotificationService
+        >();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<AcademySoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<AcademySoftDeleteCleanupJob>());
+            sp.GetRequiredService<AcademySoftDeleteCleanupJob>()
+        );
 
         // Register session start reminder background job
         services.AddScoped<SessionStartReminderJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<SessionStartReminderJob>());
+            sp.GetRequiredService<SessionStartReminderJob>()
+        );
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new AcademyModuleRegistration());

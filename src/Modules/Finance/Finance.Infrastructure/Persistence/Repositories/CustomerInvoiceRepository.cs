@@ -39,21 +39,30 @@ public sealed class CustomerInvoiceRepository
     public Task<CustomerInvoice?> GetBySourceReferenceAsync(
         Guid tenantId,
         string sourceReference,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         AsQueryableIgnoreFilters()
-            .FirstOrDefaultAsync(e => e.TenantId == tenantId && e.SourceReference == sourceReference, ct);
+            .FirstOrDefaultAsync(
+                e => e.TenantId == tenantId && e.SourceReference == sourceReference,
+                ct
+            );
 
     public Task<CustomerInvoice?> GetByInvoiceNumberAsync(
         Guid tenantId,
         string invoiceNumber,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default
+    ) =>
         AsQueryableIgnoreFilters()
-            .FirstOrDefaultAsync(e => e.TenantId == tenantId && e.InvoiceNumber == invoiceNumber, ct);
+            .FirstOrDefaultAsync(
+                e => e.TenantId == tenantId && e.InvoiceNumber == invoiceNumber,
+                ct
+            );
 
     public async Task<IReadOnlyList<CustomerInvoice>> GetBySourceReferencesAsync(
         Guid tenantId,
         IReadOnlyCollection<string> sourceReferences,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (sourceReferences.Count == 0)
             return Array.Empty<CustomerInvoice>();

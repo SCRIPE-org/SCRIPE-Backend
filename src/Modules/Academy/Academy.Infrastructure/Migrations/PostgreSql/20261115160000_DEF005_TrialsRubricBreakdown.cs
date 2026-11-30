@@ -15,20 +15,23 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
                 type: "numeric(4,2)",
                 precision: 4,
                 scale: 2,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "rubric_breakdown_json",
                 schema: "academy",
                 table: "Trials",
                 type: "jsonb",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddCheckConstraint(
                 name: "CK_Trials_OverallScore_Range",
                 schema: "academy",
                 table: "Trials",
-                sql: "overall_score IS NULL OR (overall_score >= 0 AND overall_score <= 10)");
+                sql: "overall_score IS NULL OR (overall_score >= 0 AND overall_score <= 10)"
+            );
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
@@ -36,17 +39,16 @@ namespace Academy.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropCheckConstraint(
                 name: "CK_Trials_OverallScore_Range",
                 schema: "academy",
-                table: "Trials");
+                table: "Trials"
+            );
 
-            migrationBuilder.DropColumn(
-                name: "overall_score",
-                schema: "academy",
-                table: "Trials");
+            migrationBuilder.DropColumn(name: "overall_score", schema: "academy", table: "Trials");
 
             migrationBuilder.DropColumn(
                 name: "rubric_breakdown_json",
                 schema: "academy",
-                table: "Trials");
+                table: "Trials"
+            );
         }
     }
 }

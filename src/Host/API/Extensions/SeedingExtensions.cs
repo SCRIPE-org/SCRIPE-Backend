@@ -73,10 +73,7 @@ public static class SeedingExtensions
                 .CreateLogger("SCRIPE.CliSeed");
             try
             {
-                SeedingEnvironmentGuard.EnsureDevSeedingAllowed(
-                    app.Environment,
-                    app.Configuration
-                );
+                SeedingEnvironmentGuard.EnsureDevSeedingAllowed(app.Environment, app.Configuration);
                 using (var scope = app.Services.CreateScope())
                 {
                     await API.Seeding.AcademyUatEnvironmentProvisioner.ProvisionAsync(
@@ -95,11 +92,7 @@ public static class SeedingExtensions
             }
             catch (Exception ex)
             {
-                uatLogger.LogCritical(
-                    ex,
-                    "Academy UAT provisioning failed: {Message}",
-                    ex.Message
-                );
+                uatLogger.LogCritical(ex, "Academy UAT provisioning failed: {Message}", ex.Message);
                 await Console.Error.WriteLineAsync($"[SCRIPE SEED ERROR] {ex.Message}");
                 Environment.ExitCode = 1;
                 await app.DisposeAsync();

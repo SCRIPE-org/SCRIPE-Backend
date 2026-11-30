@@ -1,3 +1,5 @@
+using Academy.Application.Commands;
+using Academy.Application.Queries;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -5,8 +7,6 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Academy.Application.Commands;
-using Academy.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -36,16 +36,27 @@ public sealed class AcademyEnrollmentsController : ControllerBase
     [PermissionRequired("academy-enrollments.view")]
     [ProducesResponseType(typeof(IReadOnlyList<EnrollmentWireResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetEnrollments(
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? offeringId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? athleteId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? offeringId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? athleteId = null,
         [FromQuery] string? status = null,
         [FromQuery] string? billingStatus = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
-        CancellationToken ct = default)
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? branchId = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetEnrollmentsQuery(offeringId, athleteId, status, billingStatus, branchId), ct);
+        var result = await _mediator.Send(
+            new GetEnrollmentsQuery(offeringId, athleteId, status, billingStatus, branchId),
+            ct
+        );
         return result.IsSuccess
-            ? Ok(result.Value.Select(e => AcademyWireMapping.MapEnrollment(_idEncryption, e)).ToList())
+            ? Ok(
+                result
+                    .Value.Select(e => AcademyWireMapping.MapEnrollment(_idEncryption, e))
+                    .ToList()
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -55,7 +66,8 @@ public sealed class AcademyEnrollmentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetEnrollmentById(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetEnrollmentByIdQuery(id), ct);
         return result.IsSuccess
@@ -68,13 +80,48 @@ public sealed class AcademyEnrollmentsController : ControllerBase
     [ProducesResponseType(typeof(EnrollmentWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> CreateEnrollment([FromBody] CreateEnrollmentRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> CreateEnrollment(
+        [FromBody] CreateEnrollmentRequest request,
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.AthleteId, nameof(request.AthleteId), out var athleteId, out var err) ||
-            !AcademyWireMapping.TryDecryptRequired(_idEncryption, request.OfferingId, nameof(request.OfferingId), out var offeringId, out err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.CatalogPriceId, nameof(request.CatalogPriceId), out var catalogPriceId, out err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.PayerPartyId, nameof(request.PayerPartyId), out var payerPartyId, out err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.TrialId, nameof(request.TrialId), out var trialId, out err))
+        if (
+            !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.AthleteId,
+                nameof(request.AthleteId),
+                out var athleteId,
+                out var err
+            )
+            || !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.OfferingId,
+                nameof(request.OfferingId),
+                out var offeringId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.CatalogPriceId,
+                nameof(request.CatalogPriceId),
+                out var catalogPriceId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.PayerPartyId,
+                nameof(request.PayerPartyId),
+                out var payerPartyId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.TrialId,
+                nameof(request.TrialId),
+                out var trialId,
+                out err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -93,7 +140,10 @@ public sealed class AcademyEnrollmentsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapEnrollment(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapEnrollment(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -104,18 +154,23 @@ public sealed class AcademyEnrollmentsController : ControllerBase
     public async Task<IActionResult> HandoffToFinance(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] FinanceHandoffRequest? request = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptOptional(_idEncryption, request?.PayerPartyId, nameof(request.PayerPartyId), out var payerPartyId, out var err))
+        if (
+            !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request?.PayerPartyId,
+                nameof(request.PayerPartyId),
+                out var payerPartyId,
+                out var err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
 
-        var command = new HandoffEnrollmentToFinanceCommand(
-            id,
-            request?.Notes,
-            payerPartyId
-        );
+        var command = new HandoffEnrollmentToFinanceCommand(id, request?.Notes, payerPartyId);
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
@@ -131,7 +186,8 @@ public sealed class AcademyEnrollmentsController : ControllerBase
     public async Task<IActionResult> ActivateEnrollment(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] ActivateEnrollmentRequest? request = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new ActivateEnrollmentCommand(
             id,
@@ -154,12 +210,10 @@ public sealed class AcademyEnrollmentsController : ControllerBase
     public async Task<IActionResult> WithdrawEnrollment(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] WithdrawEnrollmentRequest? request = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var command = new WithdrawEnrollmentCommand(
-            id,
-            request?.Reason
-        );
+        var command = new WithdrawEnrollmentCommand(id, request?.Reason);
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
@@ -168,9 +222,7 @@ public sealed class AcademyEnrollmentsController : ControllerBase
     }
 }
 
-public sealed record WithdrawEnrollmentRequest(
-    string? Reason = null
-);
+public sealed record WithdrawEnrollmentRequest(string? Reason = null);
 
 public sealed record CreateEnrollmentRequest(
     string AthleteId,
@@ -184,10 +236,7 @@ public sealed record CreateEnrollmentRequest(
     string? AgeOverrideJustification = null
 );
 
-public sealed record FinanceHandoffRequest(
-    string? PayerPartyId = null,
-    string? Notes = null
-);
+public sealed record FinanceHandoffRequest(string? PayerPartyId = null, string? Notes = null);
 
 public sealed record ActivateEnrollmentRequest(
     string? Notes = null,

@@ -73,112 +73,99 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         SelfServiceAdminOnlyEndpoint,
     }
 
-    private static readonly Dictionary<string, UnreferencedPermissionCategory>
-        ExpectedUnreferencedClassification = new(StringComparer.OrdinalIgnoreCase)
-        {
-            // Polymorphic EntityTypeRegistry / CustomFields (.update/.view) & Media upload bridges
-            ["compliance_dsr.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["compliance_retention.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["compliance_data_inventory.update"] =
-                UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["tenant_payment_gateways.update"] =
-                UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["appreviews.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["plugins_installed.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["reservations.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["availability-exceptions.update"] =
-                UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["crm.accounts.view"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["crm.contacts.view"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["crm.opportunities.view"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
-            ["crm.activities.view"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+    private static readonly Dictionary<
+        string,
+        UnreferencedPermissionCategory
+    > ExpectedUnreferencedClassification = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Polymorphic EntityTypeRegistry / CustomFields (.update/.view) & Media upload bridges
+        ["compliance_dsr.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["compliance_retention.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["compliance_data_inventory.update"] =
+            UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["tenant_payment_gateways.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["appreviews.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["plugins_installed.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["reservations.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["availability-exceptions.update"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["crm.accounts.view"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["crm.contacts.view"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["crm.opportunities.view"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
+        ["crm.activities.view"] = UnreferencedPermissionCategory.PolymorphicEntityBridge,
 
-            // MenuPermissionEvaluator resolves "{MenuItem.Resource}.view" dynamically
-            ["themes.view"] = UnreferencedPermissionCategory.MenuResourceConvention,
-            ["analytics.view"] = UnreferencedPermissionCategory.MenuResourceConvention,
-            ["venue-reports.view"] = UnreferencedPermissionCategory.MenuResourceConvention,
+        // MenuPermissionEvaluator resolves "{MenuItem.Resource}.view" dynamically
+        ["themes.view"] = UnreferencedPermissionCategory.MenuResourceConvention,
+        ["analytics.view"] = UnreferencedPermissionCategory.MenuResourceConvention,
+        ["venue-reports.view"] = UnreferencedPermissionCategory.MenuResourceConvention,
 
-            // Declared ahead of controllers or inside DI-disabled modules (Plugins)
-            ["catalog-pricing.set-price-rule.manage"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["catalog-pricing.apply-contract-rate.manage"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["catalog-pricing.validate-eligibility.view"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["catalog-pricing.snapshot-price.manage"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["catalog-pricing.retire-offering.manage"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["bundles.view"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["bundles.view_details"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["bundles.create"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["bundles.update"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["bundles.delete"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["plugins_installed.configure"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["plugins_data_store.view"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["plugins_data_store.manage"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["menus.manage_links"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
-            ["sports-core.sports.manage"] =
-                UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        // Declared ahead of controllers or inside DI-disabled modules (Plugins)
+        ["catalog-pricing.set-price-rule.manage"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["catalog-pricing.apply-contract-rate.manage"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["catalog-pricing.validate-eligibility.view"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["catalog-pricing.snapshot-price.manage"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["catalog-pricing.retire-offering.manage"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["bundles.view"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["bundles.view_details"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["bundles.create"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["bundles.update"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["bundles.delete"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["plugins_installed.configure"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["plugins_data_store.view"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["plugins_data_store.manage"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["menus.manage_links"] = UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
+        ["sports-core.sports.manage"] =
+            UnreferencedPermissionCategory.UnimplementedOrDeferredApiSurface,
 
-            // Granular DataExchange or reserved action variants not mapped to active controller routes
-            ["parties.audit"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["parties.import"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["parties.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["invoices.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["commissions.export"] =
-                UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["user_subscriptions.delete"] =
-                UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["stripe_connect.delete"] =
-                UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["audit.view_children"] =
-                UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["audit.export_pdf"] =
-                UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["analytics.view_children"] =
-                UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
-            ["analytics.export"] =
-                UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        // Granular DataExchange or reserved action variants not mapped to active controller routes
+        ["parties.audit"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["parties.import"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["parties.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["invoices.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["commissions.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["user_subscriptions.delete"] =
+            UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["stripe_connect.delete"] =
+            UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["audit.view_children"] =
+            UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["audit.export_pdf"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["analytics.view_children"] =
+            UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
+        ["analytics.export"] = UnreferencedPermissionCategory.DataExchangeOrReservedActionVariant,
 
-            // Consolidated in controllers onto a sibling permission (e.g. admins.view / roles.create / tenants.update)
-            ["features.resolve"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["admins.view_details"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["admins.bulk_activate"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["admins.bulk_deactivate"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["admins.bulk_delete"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["roles.clone"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["tenants.manage_quotas"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["tenants.manage_settings"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["security.manage_settings"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["system.impersonate"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["system.manage_settings"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["users.reset_password"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["users.impersonate"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
-            ["users.assign_group"] =
-                UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        // Consolidated in controllers onto a sibling permission (e.g. admins.view / roles.create / tenants.update)
+        ["features.resolve"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["admins.view_details"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["admins.bulk_activate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["admins.bulk_deactivate"] =
+            UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["admins.bulk_delete"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["roles.clone"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["tenants.manage_quotas"] =
+            UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["tenants.manage_settings"] =
+            UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["security.manage_settings"] =
+            UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["system.impersonate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["system.manage_settings"] =
+            UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["users.reset_password"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["users.impersonate"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
+        ["users.assign_group"] = UnreferencedPermissionCategory.ConsolidatedIntoSiblingPermission,
 
-            // Self-service Account endpoints guarded by authenticated [AdminOnly] ownership checks
-            ["profile.view"] = UnreferencedPermissionCategory.SelfServiceAdminOnlyEndpoint,
-            ["profile.update"] = UnreferencedPermissionCategory.SelfServiceAdminOnlyEndpoint,
-        };
+        // Self-service Account endpoints guarded by authenticated [AdminOnly] ownership checks
+        ["profile.view"] = UnreferencedPermissionCategory.SelfServiceAdminOnlyEndpoint,
+        ["profile.update"] = UnreferencedPermissionCategory.SelfServiceAdminOnlyEndpoint,
+    };
 
     [GeneratedRegex(@"""([^""\r\n]+)""", RegexOptions.Compiled)]
     private static partial Regex QuotedStringLiteralRegex();
@@ -187,9 +174,7 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         ProviderAssemblies
             .SelectMany(a => a.GetTypes())
             .Where(t =>
-                typeof(IModulePermissionProvider).IsAssignableFrom(t)
-                && t.IsClass
-                && !t.IsAbstract
+                typeof(IModulePermissionProvider).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract
             )
             .Select(t => (IModulePermissionProvider)Activator.CreateInstance(t)!)
             .ToList();
@@ -198,9 +183,7 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         ProviderAssemblies
             .SelectMany(a => a.GetTypes())
             .Where(t =>
-                typeof(IModuleFeatureProvider).IsAssignableFrom(t)
-                && t.IsClass
-                && !t.IsAbstract
+                typeof(IModuleFeatureProvider).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract
             )
             .Select(t => (IModuleFeatureProvider)Activator.CreateInstance(t)!)
             .SelectMany(p => p.GetFeatures())
@@ -399,7 +382,10 @@ public sealed partial class PermissionFeatureCatalogIntegrityTests
         var cache = new PermissionCatalogCache(providers);
 
         var referencedLiterals = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var catalogCodes = cache.GetAll().Select(p => p.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var catalogCodes = cache
+            .GetAll()
+            .Select(p => p.Code)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (
             var csFile in Directory.EnumerateFiles(srcRoot, "*.cs", SearchOption.AllDirectories)

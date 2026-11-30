@@ -26,11 +26,28 @@ public class SportsCoreTests
     {
         IReadOnlyList<SportDto> sports = new List<SportDto>
         {
-            new(SportsCoreModuleSeeder.FootballId, "FOOTBALL", "Football", "كرة القدم", "Soccer", "كرة القدم", true),
-            new(SportsCoreModuleSeeder.BasketballId, "BASKETBALL", "Basketball", "كرة السلة", "Basketball", "كرة السلة", true),
+            new(
+                SportsCoreModuleSeeder.FootballId,
+                "FOOTBALL",
+                "Football",
+                "كرة القدم",
+                "Soccer",
+                "كرة القدم",
+                true
+            ),
+            new(
+                SportsCoreModuleSeeder.BasketballId,
+                "BASKETBALL",
+                "Basketball",
+                "كرة السلة",
+                "Basketball",
+                "كرة السلة",
+                true
+            ),
         };
 
-        _contract.GetActiveSportsAsync(Arg.Any<CancellationToken>())
+        _contract
+            .GetActiveSportsAsync(Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<SportDto>>.Success(sports));
 
         var query = new GetSportsQuery();
@@ -50,11 +67,21 @@ public class SportsCoreTests
         var sportId = SportsCoreModuleSeeder.FootballId;
         IReadOnlyList<DisciplineDto> disciplines = new List<DisciplineDto>
         {
-            new(Guid.NewGuid(), sportId, "11-A-SIDE", "11-a-side Football", "كرة القدم 11 ضد 11", null, null, true),
+            new(
+                Guid.NewGuid(),
+                sportId,
+                "11-A-SIDE",
+                "11-a-side Football",
+                "كرة القدم 11 ضد 11",
+                null,
+                null,
+                true
+            ),
             new(Guid.NewGuid(), sportId, "FUTSAL", "Futsal", "كرة الصالات", null, null, true),
         };
 
-        _contract.GetDisciplinesBySportAsync(sportId, Arg.Any<CancellationToken>())
+        _contract
+            .GetDisciplinesBySportAsync(sportId, Arg.Any<CancellationToken>())
             .Returns(Result<IReadOnlyList<DisciplineDto>>.Success(disciplines));
 
         var query = new GetDisciplinesBySportQuery(sportId);
@@ -72,7 +99,8 @@ public class SportsCoreTests
     public async Task GetSportByIdQuery_ReturnsNotFound_WhenMissing()
     {
         var sportId = Guid.NewGuid();
-        _contract.GetSportByIdAsync(sportId, Arg.Any<CancellationToken>())
+        _contract
+            .GetSportByIdAsync(sportId, Arg.Any<CancellationToken>())
             .Returns(Result.Success<SportDto?>(null));
 
         var query = new GetSportByIdQuery(sportId);
@@ -95,19 +123,20 @@ public class SportsCoreTests
         ReferenceEquals(sports1[0], sports2[0]).Should().BeFalse();
 
         var codes = sports1.Select(s => s.Code).ToList();
-        codes.Should().Contain(
-        [
-            "FOOTBALL",
-            "SWIMMING",
-            "BASKETBALL",
-            "TENNIS",
-            "MARTIAL_ARTS",
-            "PADEL",
-            "BADMINTON",
-            "TABLE_TENNIS",
-            "HANDBALL",
-            "SQUASH",
-        ]);
+        codes
+            .Should()
+            .Contain([
+                "FOOTBALL",
+                "SWIMMING",
+                "BASKETBALL",
+                "TENNIS",
+                "MARTIAL_ARTS",
+                "PADEL",
+                "BADMINTON",
+                "TABLE_TENNIS",
+                "HANDBALL",
+                "SQUASH",
+            ]);
 
         var disciplines = SportsCoreModuleSeeder.CreateCanonicalDisciplines();
         disciplines.Should().NotBeEmpty();
@@ -123,12 +152,22 @@ public class SportsCoreTests
         var permProvider = new SportsCorePermissionProvider();
         permProvider.ModuleName.Should().Be("SportsCore");
         var perms = permProvider.GetPermissions();
-        perms.Select(p => p.Code).Should().BeEquivalentTo(["sports-core.sports.view", "sports-core.sports.manage"]);
-        perms.Should().OnlyContain(p => p.RequiredModule == "SportsCore" && p.RequiredFeature == "SportsCore.Enabled");
+        perms
+            .Select(p => p.Code)
+            .Should()
+            .BeEquivalentTo(["sports-core.sports.view", "sports-core.sports.manage"]);
+        perms
+            .Should()
+            .OnlyContain(p =>
+                p.RequiredModule == "SportsCore" && p.RequiredFeature == "SportsCore.Enabled"
+            );
 
         var featureProvider = new SportsCoreFeatureProvider();
         featureProvider.ModuleName.Should().Be("SportsCore");
-        featureProvider.GetFeatures().Should().ContainSingle(f => f.Key == "SportsCore.Enabled" && f.DefaultValue == "true");
+        featureProvider
+            .GetFeatures()
+            .Should()
+            .ContainSingle(f => f.Key == "SportsCore.Enabled" && f.DefaultValue == "true");
 
         var registry = new EntityTypeRegistry();
         new SportsCoreEntityTypeCatalog().Register(registry);
@@ -167,16 +206,18 @@ public class SportsCoreTests
 
         // Add a soft-deleted sport to confirm !IsDeleted filtering
         var deletedSportId = Guid.NewGuid();
-        context.Sports.Add(new Sport
-        {
-            Id = deletedSportId,
-            Code = "SOFT_DELETED",
-            NameEn = "Deleted Sport",
-            NameAr = "محذوفة",
-            IsActive = true,
-            IsDeleted = true,
-            CreatedAt = DateTime.UtcNow,
-        });
+        context.Sports.Add(
+            new Sport
+            {
+                Id = deletedSportId,
+                Code = "SOFT_DELETED",
+                NameEn = "Deleted Sport",
+                NameAr = "محذوفة",
+                IsActive = true,
+                IsDeleted = true,
+                CreatedAt = DateTime.UtcNow,
+            }
+        );
         await context.SaveChangesAsync();
 
         var contract = new SportsCoreContract(context, user);
@@ -232,7 +273,10 @@ public class SportsCoreTests
         part.IsSuccess.Should().BeTrue();
 
         var anonymousContract = new SportsCoreContract(context, currentUser: null);
-        var publicSports = await anonymousContract.GetPublicAthleteSportsAsync(tenantId, profile.Value.Id);
+        var publicSports = await anonymousContract.GetPublicAthleteSportsAsync(
+            tenantId,
+            profile.Value.Id
+        );
         publicSports.IsSuccess.Should().BeTrue();
         publicSports.Value.Should().ContainSingle();
         publicSports.Value[0].SportNameEn.Should().Be("Football (Soccer)");
@@ -246,9 +290,7 @@ public class SportsCoreTests
             DatabaseOptions databaseOptions,
             ICurrentUser? currentUser = null
         )
-            : base(options, databaseOptions, currentUser)
-        {
-        }
+            : base(options, databaseOptions, currentUser) { }
 
         protected override string? Schema => null;
     }

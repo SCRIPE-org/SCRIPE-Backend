@@ -5,9 +5,9 @@ using Academy.Application.DTOs;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Domain.Policies;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
-using AstraFlow.Assertions;
 using NSubstitute;
 using Xunit;
 
@@ -15,10 +15,18 @@ namespace Academy.Application.Tests.Trials;
 
 public sealed class TrialRubricScoringTests
 {
-    private readonly IAcademyRepository<AcademyTrial> _trialRepo = Substitute.For<IAcademyRepository<AcademyTrial>>();
-    private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-    private readonly IAcademyRepository<ProgramOffering> _offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-    private readonly IAcademyRepository<AcademyProgram> _programRepo = Substitute.For<IAcademyRepository<AcademyProgram>>();
+    private readonly IAcademyRepository<AcademyTrial> _trialRepo = Substitute.For<
+        IAcademyRepository<AcademyTrial>
+    >();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<
+        IAcademyRepository<AcademyAthlete>
+    >();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepo = Substitute.For<
+        IAcademyRepository<ProgramOffering>
+    >();
+    private readonly IAcademyRepository<AcademyProgram> _programRepo = Substitute.For<
+        IAcademyRepository<AcademyProgram>
+    >();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
@@ -61,7 +69,9 @@ public sealed class TrialRubricScoringTests
     [Fact]
     public void Football_Rubric_Configuration_Has_30_20_20_15_15_Weights_Summing_To_100()
     {
-        var footballRubric = TrialRubricPolicy.GetActiveRubricForSport(TrialRubricPolicy.FootballSportId);
+        var footballRubric = TrialRubricPolicy.GetActiveRubricForSport(
+            TrialRubricPolicy.FootballSportId
+        );
 
         footballRubric.Should().HaveCount(5);
         footballRubric.Select(c => c.WeightPercent).Sum().Should().Be(100m);
@@ -98,7 +108,7 @@ public sealed class TrialRubricScoringTests
             new("tactical_awareness", "Tactical", "التكتيك", 20m, 8.5m),
             new("speed_endurance", "Speed", "السرعة", 20m, 8.0m),
             new("composure", "Composure", "الانضباط", 15m, 9.0m),
-            new("game_simulation", "Simulation", "المحاكاة", 15m, 8.5m)
+            new("game_simulation", "Simulation", "المحاكاة", 15m, 8.5m),
         };
 
         decimal overall = TrialRubricPolicy.CalculateOverallScore(inputs);
@@ -114,7 +124,7 @@ public sealed class TrialRubricScoringTests
             new("tactical_awareness", "Tactical", "التكتيك", 20m, 8.0m),
             new("speed_endurance", "Speed", "السرعة", 20m, 8.0m),
             new("composure", "Composure", "الانضباط", 15m, 8.0m),
-            new("game_simulation", "Simulation", "المحاكاة", 10m, 8.0m) // Total 95%
+            new("game_simulation", "Simulation", "المحاكاة", 10m, 8.0m), // Total 95%
         };
 
         var result = TrialRubricPolicy.Evaluate(TrialRubricPolicy.FootballSportId, inputs);
@@ -136,7 +146,7 @@ public sealed class TrialRubricScoringTests
             new("tactical_awareness", "Tactical", "التكتيك", 20m, 8.0m),
             new("speed_endurance", "Speed", "السرعة", 20m, 8.0m),
             new("composure", "Composure", "الانضباط", 15m, 8.0m),
-            new("game_simulation", "Simulation", "المحاكاة", 15m, 8.0m)
+            new("game_simulation", "Simulation", "المحاكاة", 15m, 8.0m),
         };
 
         var result = TrialRubricPolicy.Evaluate(TrialRubricPolicy.FootballSportId, inputs);
@@ -154,7 +164,7 @@ public sealed class TrialRubricScoringTests
             new("tactical_awareness", "Tactical", "التكتيك", 20m, 8.0m),
             new("speed_endurance", "Speed", "السرعة", 20m, 8.0m),
             new("composure", "Composure", "الانضباط", 15m, 8.0m),
-            new("game_simulation", "Simulation", "المحاكاة", 15m, 8.0m)
+            new("game_simulation", "Simulation", "المحاكاة", 15m, 8.0m),
         };
 
         var result = TrialRubricPolicy.Evaluate(TrialRubricPolicy.FootballSportId, inputs);
@@ -169,10 +179,16 @@ public sealed class TrialRubricScoringTests
         var inputs = new List<RubricCriterionInput>
         {
             new("ball_control", "Ball Control & Agility", "التحكم بالكرة والمراوغة", 30m, 8.5m),
-            new("tactical_awareness", "Tactical Awareness", "الوعي التكتيكي واتخاذ القرار", 20m, 9.0m),
+            new(
+                "tactical_awareness",
+                "Tactical Awareness",
+                "الوعي التكتيكي واتخاذ القرار",
+                20m,
+                9.0m
+            ),
             new("speed_endurance", "Speed & Endurance", "السرعة واللياقة البدنية", 20m, 8.0m),
             new("composure", "Coachability & Composure", "الانضباط وقابلية التوجيه", 15m, 8.5m),
-            new("game_simulation", "Game Simulation", "أداء مباريات المحاكاة", 15m, 9.0m)
+            new("game_simulation", "Game Simulation", "أداء مباريات المحاكاة", 15m, 9.0m),
         };
 
         var result = TrialRubricPolicy.Evaluate(TrialRubricPolicy.FootballSportId, inputs);
@@ -217,7 +233,7 @@ public sealed class TrialRubricScoringTests
             AthleteId = athleteId,
             OfferingId = offeringId,
             Status = TrialStatus.Scheduled,
-            ScheduledDate = DateOnly.FromDateTime(DateTime.UtcNow)
+            ScheduledDate = DateOnly.FromDateTime(DateTime.UtcNow),
         };
 
         var offering = new ProgramOffering
@@ -227,7 +243,7 @@ public sealed class TrialRubricScoringTests
             BranchId = Guid.NewGuid(),
             ProgramId = programId,
             NameEn = "Elite Football Academy",
-            NameAr = "أكاديمية كرة القدم النخبة"
+            NameAr = "أكاديمية كرة القدم النخبة",
         };
 
         var program = new AcademyProgram
@@ -236,7 +252,7 @@ public sealed class TrialRubricScoringTests
             TenantId = tenantId,
             SportId = TrialRubricPolicy.FootballSportId,
             NameEn = "Football Program",
-            NameAr = "برنامج كرة القدم"
+            NameAr = "برنامج كرة القدم",
         };
 
         var athlete = new AcademyAthlete
@@ -247,7 +263,7 @@ public sealed class TrialRubricScoringTests
             LastNameEn = "Al-Mansour",
             FirstNameAr = "يوسف",
             LastNameAr = "المنصور",
-            DateOfBirth = new DateOnly(2014, 5, 10)
+            DateOfBirth = new DateOnly(2014, 5, 10),
         };
 
         _trialRepo.GetByIdAsync(trialId, Arg.Any<CancellationToken>()).Returns(trial);
@@ -258,10 +274,16 @@ public sealed class TrialRubricScoringTests
         var rubricScores = new List<RubricCriterionScoreDto>
         {
             new("ball_control", "Ball Control & Agility", "التحكم بالكرة والمراوغة", 30m, 8.8m),
-            new("tactical_awareness", "Tactical Awareness", "الوعي التكتيكي واتخاذ القرار", 20m, 8.5m),
+            new(
+                "tactical_awareness",
+                "Tactical Awareness",
+                "الوعي التكتيكي واتخاذ القرار",
+                20m,
+                8.5m
+            ),
             new("speed_endurance", "Speed & Endurance", "السرعة واللياقة البدنية", 20m, 8.0m),
             new("composure", "Coachability & Composure", "الانضباط وقابلية التوجيه", 15m, 9.0m),
-            new("game_simulation", "Game Simulation", "أداء مباريات المحاكاة", 15m, 8.5m)
+            new("game_simulation", "Game Simulation", "أداء مباريات المحاكاة", 15m, 8.5m),
         };
 
         var command = new SubmitTrialEvaluationCommand(
@@ -313,7 +335,7 @@ public sealed class TrialRubricScoringTests
             AthleteId = athleteId,
             OfferingId = offeringId,
             Status = TrialStatus.Scheduled,
-            ScheduledDate = DateOnly.FromDateTime(DateTime.UtcNow)
+            ScheduledDate = DateOnly.FromDateTime(DateTime.UtcNow),
         };
 
         var offering = new ProgramOffering
@@ -323,7 +345,7 @@ public sealed class TrialRubricScoringTests
             BranchId = Guid.NewGuid(),
             ProgramId = Guid.NewGuid(),
             NameEn = "Football Academy",
-            NameAr = "أكاديمية كرة القدم"
+            NameAr = "أكاديمية كرة القدم",
         };
 
         _trialRepo.GetByIdAsync(trialId, Arg.Any<CancellationToken>()).Returns(trial);

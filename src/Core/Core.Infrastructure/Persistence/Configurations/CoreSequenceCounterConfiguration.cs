@@ -7,8 +7,7 @@ namespace Core.Infrastructure.Persistence.Configurations;
 /// <summary>
 /// Entity Framework Core configuration for <see cref="CoreSequenceCounter"/> in the <c>core</c> schema.
 /// </summary>
-public sealed class CoreSequenceCounterConfiguration
-    : IEntityTypeConfiguration<CoreSequenceCounter>
+public sealed class CoreSequenceCounterConfiguration : IEntityTypeConfiguration<CoreSequenceCounter>
 {
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<CoreSequenceCounter> builder)

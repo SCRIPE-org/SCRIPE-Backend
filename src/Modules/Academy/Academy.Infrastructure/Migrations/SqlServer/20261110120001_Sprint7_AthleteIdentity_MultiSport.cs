@@ -16,7 +16,8 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 type: "nvarchar(50)",
                 maxLength: 50,
                 nullable: false,
-                defaultValue: "");
+                defaultValue: ""
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "PhoneNumber",
@@ -24,7 +25,8 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "Athletes",
                 type: "nvarchar(50)",
                 maxLength: 50,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "QrCodeToken",
@@ -32,7 +34,8 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "Athletes",
                 type: "nvarchar(64)",
                 maxLength: 64,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateTable(
                 name: "AthleteNumberSequences",
@@ -40,12 +43,13 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    LastNumber = table.Column<int>(type: "int", nullable: false)
+                    LastNumber = table.Column<int>(type: "int", nullable: false),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AthleteNumberSequences", x => x.TenantId);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "TenantSports",
@@ -61,22 +65,28 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_TenantSports", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_Athletes_QrCodeToken",
                 schema: "academy",
                 table: "Athletes",
-                column: "QrCodeToken");
+                column: "QrCodeToken"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_Athletes_TenantId_MembershipNumber",
@@ -84,13 +94,15 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "Athletes",
                 columns: new[] { "TenantId", "MembershipNumber" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantSports_TenantId_IsActive",
                 schema: "academy",
                 table: "TenantSports",
-                columns: new[] { "TenantId", "IsActive" });
+                columns: new[] { "TenantId", "IsActive" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantSports_TenantId_SportId",
@@ -98,16 +110,29 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                 table: "TenantSports",
                 columns: new[] { "TenantId", "SportId" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(name: "AthleteNumberSequences", schema: "academy");
             migrationBuilder.DropTable(name: "TenantSports", schema: "academy");
-            migrationBuilder.DropIndex(name: "IX_Athletes_QrCodeToken", schema: "academy", table: "Athletes");
-            migrationBuilder.DropIndex(name: "IX_Athletes_TenantId_MembershipNumber", schema: "academy", table: "Athletes");
-            migrationBuilder.DropColumn(name: "MembershipNumber", schema: "academy", table: "Athletes");
+            migrationBuilder.DropIndex(
+                name: "IX_Athletes_QrCodeToken",
+                schema: "academy",
+                table: "Athletes"
+            );
+            migrationBuilder.DropIndex(
+                name: "IX_Athletes_TenantId_MembershipNumber",
+                schema: "academy",
+                table: "Athletes"
+            );
+            migrationBuilder.DropColumn(
+                name: "MembershipNumber",
+                schema: "academy",
+                table: "Athletes"
+            );
             migrationBuilder.DropColumn(name: "PhoneNumber", schema: "academy", table: "Athletes");
             migrationBuilder.DropColumn(name: "QrCodeToken", schema: "academy", table: "Athletes");
         }

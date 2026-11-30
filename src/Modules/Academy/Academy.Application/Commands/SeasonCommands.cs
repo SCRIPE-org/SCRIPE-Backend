@@ -1,12 +1,12 @@
+using Academy.Application.Abstractions;
+using Academy.Application.DTOs;
+using Academy.Domain.Entities;
+using Academy.Domain.Enums;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using Academy.Application.Abstractions;
-using Academy.Application.DTOs;
-using Academy.Domain.Entities;
-using Academy.Domain.Enums;
 
 namespace Academy.Application.Commands;
 
@@ -22,7 +22,8 @@ public sealed record CreateSeasonCommand(
     public string RestrictableResource => "academy-programs";
 }
 
-public sealed class CreateSeasonCommandHandler : IRequestHandler<CreateSeasonCommand, Result<SeasonDto>>
+public sealed class CreateSeasonCommandHandler
+    : IRequestHandler<CreateSeasonCommand, Result<SeasonDto>>
 {
     private readonly IAcademyRepository<AcademySeason> _seasonRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
@@ -33,7 +34,8 @@ public sealed class CreateSeasonCommandHandler : IRequestHandler<CreateSeasonCom
         IAcademyRepository<AcademySeason> seasonRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _seasonRepository = seasonRepository;
         _unitOfWork = unitOfWork;
@@ -45,22 +47,30 @@ public sealed class CreateSeasonCommandHandler : IRequestHandler<CreateSeasonCom
     {
         if (_currentUser.TenantId == null)
         {
-            return Result.Failure<SeasonDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<SeasonDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.NameEn))
         {
-            return Result.Failure<SeasonDto>(Error.Validation("NameEn", "English season name is required."));
+            return Result.Failure<SeasonDto>(
+                Error.Validation("NameEn", "English season name is required.")
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.NameAr))
         {
-            return Result.Failure<SeasonDto>(Error.Validation("NameAr", "Arabic season name is required."));
+            return Result.Failure<SeasonDto>(
+                Error.Validation("NameAr", "Arabic season name is required.")
+            );
         }
 
         if (request.EndDate < request.StartDate)
         {
-            return Result.Failure<SeasonDto>(Error.Validation("EndDate", "End date must be on or after start date."));
+            return Result.Failure<SeasonDto>(
+                Error.Validation("EndDate", "End date must be on or after start date.")
+            );
         }
 
         var season = new AcademySeason
@@ -71,7 +81,7 @@ public sealed class CreateSeasonCommandHandler : IRequestHandler<CreateSeasonCom
             NameAr = request.NameAr.Trim(),
             StartDate = request.StartDate,
             EndDate = request.EndDate,
-            Status = SeasonStatus.Draft
+            Status = SeasonStatus.Draft,
         };
         season.AdvanceRowVersion();
 
@@ -107,7 +117,8 @@ public sealed record UpdateSeasonCommand(
     public string RestrictableResource => "academy-programs";
 }
 
-public sealed class UpdateSeasonCommandHandler : IRequestHandler<UpdateSeasonCommand, Result<SeasonDto>>
+public sealed class UpdateSeasonCommandHandler
+    : IRequestHandler<UpdateSeasonCommand, Result<SeasonDto>>
 {
     private readonly IAcademyRepository<AcademySeason> _seasonRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
@@ -118,7 +129,8 @@ public sealed class UpdateSeasonCommandHandler : IRequestHandler<UpdateSeasonCom
         IAcademyRepository<AcademySeason> seasonRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _seasonRepository = seasonRepository;
         _unitOfWork = unitOfWork;
@@ -130,35 +142,59 @@ public sealed class UpdateSeasonCommandHandler : IRequestHandler<UpdateSeasonCom
     {
         if (_currentUser.TenantId == null)
         {
-            return Result.Failure<SeasonDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<SeasonDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.NameEn))
         {
-            return Result.Failure<SeasonDto>(Error.Validation("NameEn", "English season name is required."));
+            return Result.Failure<SeasonDto>(
+                Error.Validation("NameEn", "English season name is required.")
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.NameAr))
         {
-            return Result.Failure<SeasonDto>(Error.Validation("NameAr", "Arabic season name is required."));
+            return Result.Failure<SeasonDto>(
+                Error.Validation("NameAr", "Arabic season name is required.")
+            );
         }
 
         if (request.EndDate < request.StartDate)
         {
-            return Result.Failure<SeasonDto>(Error.Validation("EndDate", "End date must be on or after start date."));
+            return Result.Failure<SeasonDto>(
+                Error.Validation("EndDate", "End date must be on or after start date.")
+            );
         }
 
         var season = await _seasonRepository.GetByIdAsync(request.Id, ct);
         if (season == null || season.TenantId != _currentUser.TenantId || season.IsDeleted)
         {
-            return Result.Failure<SeasonDto>(Error.NotFound("Season", "The requested season was not found."));
+            return Result.Failure<SeasonDto>(
+                Error.NotFound("Season", "The requested season was not found.")
+            );
         }
 
-        if (!string.IsNullOrWhiteSpace(request.ExpectedVersion) && season.RowVersion is { Length: > 0 })
+        if (
+            !string.IsNullOrWhiteSpace(request.ExpectedVersion)
+            && season.RowVersion is { Length: > 0 }
+        )
         {
-            if (!string.Equals(request.ExpectedVersion, Convert.ToBase64String(season.RowVersion), StringComparison.Ordinal))
+            if (
+                !string.Equals(
+                    request.ExpectedVersion,
+                    Convert.ToBase64String(season.RowVersion),
+                    StringComparison.Ordinal
+                )
+            )
             {
-                return Result.Failure<SeasonDto>(Error.Conflict("ConcurrencyConflict", "Season was modified concurrently. Reload and retry."));
+                return Result.Failure<SeasonDto>(
+                    Error.Conflict(
+                        "ConcurrencyConflict",
+                        "Season was modified concurrently. Reload and retry."
+                    )
+                );
             }
         }
 

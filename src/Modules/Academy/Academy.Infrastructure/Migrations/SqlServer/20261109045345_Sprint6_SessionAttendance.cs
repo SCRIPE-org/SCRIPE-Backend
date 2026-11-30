@@ -21,8 +21,12 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     SessionId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     ActorId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     IdempotencyKey = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Fingerprint = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: false),
-                    ResponseJson = table.Column<string>(type: "nvarchar(max)", nullable: false)
+                    Fingerprint = table.Column<string>(
+                        type: "nvarchar(64)",
+                        maxLength: 64,
+                        nullable: false
+                    ),
+                    ResponseJson = table.Column<string>(type: "nvarchar(max)", nullable: false),
                 },
                 constraints: table =>
                 {
@@ -33,8 +37,10 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         principalSchema: "academy",
                         principalTable: "TrainingSessions",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "AttendanceCorrections",
@@ -47,9 +53,13 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     AthleteId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     ActorId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     ChangedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    Reason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    Reason = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
                     BeforeJson = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    AfterJson = table.Column<string>(type: "nvarchar(max)", nullable: false)
+                    AfterJson = table.Column<string>(type: "nvarchar(max)", nullable: false),
                 },
                 constraints: table =>
                 {
@@ -60,8 +70,10 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         principalSchema: "academy",
                         principalTable: "TrainingSessions",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "SessionAttendance",
@@ -73,7 +85,11 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     SessionId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     AthleteId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     Status = table.Column<int>(type: "int", nullable: false),
-                    Reason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Reason = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     RecordedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     RecordedAtUtc = table.Column<DateTime>(type: "datetime2", nullable: false),
                     RowVersion = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -81,11 +97,15 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -96,62 +116,64 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         principalSchema: "academy",
                         principalTable: "TrainingSessions",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AttendanceBulkReceipts_SessionId",
                 schema: "academy",
                 table: "AttendanceBulkReceipts",
-                column: "SessionId");
+                column: "SessionId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AttendanceBulkReceipts_TenantId_SessionId_ActorId_IdempotencyKey",
                 schema: "academy",
                 table: "AttendanceBulkReceipts",
                 columns: new[] { "TenantId", "SessionId", "ActorId", "IdempotencyKey" },
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AttendanceCorrections_SessionId",
                 schema: "academy",
                 table: "AttendanceCorrections",
-                column: "SessionId");
+                column: "SessionId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AttendanceCorrections_TenantId_SessionId_AthleteId_ChangedAtUtc",
                 schema: "academy",
                 table: "AttendanceCorrections",
-                columns: new[] { "TenantId", "SessionId", "AthleteId", "ChangedAtUtc" });
+                columns: new[] { "TenantId", "SessionId", "AthleteId", "ChangedAtUtc" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_SessionAttendance_SessionId",
                 schema: "academy",
                 table: "SessionAttendance",
-                column: "SessionId");
+                column: "SessionId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_SessionAttendance_TenantId_SessionId_AthleteId",
                 schema: "academy",
                 table: "SessionAttendance",
                 columns: new[] { "TenantId", "SessionId", "AthleteId" },
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "AttendanceBulkReceipts",
-                schema: "academy");
+            migrationBuilder.DropTable(name: "AttendanceBulkReceipts", schema: "academy");
 
-            migrationBuilder.DropTable(
-                name: "AttendanceCorrections",
-                schema: "academy");
+            migrationBuilder.DropTable(name: "AttendanceCorrections", schema: "academy");
 
-            migrationBuilder.DropTable(
-                name: "SessionAttendance",
-                schema: "academy");
+            migrationBuilder.DropTable(name: "SessionAttendance", schema: "academy");
         }
     }
 }

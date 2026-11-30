@@ -11,8 +11,7 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.EnsureSchema(
-                name: "sportscore");
+            migrationBuilder.EnsureSchema(name: "sportscore");
 
             migrationBuilder.CreateTable(
                 name: "AthleteProfiles",
@@ -26,16 +25,21 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AthleteProfiles", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "Disciplines",
@@ -44,25 +48,42 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     SportId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    NameEn = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    NameAr = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
+                    Code = table.Column<string>(
+                        type: "nvarchar(50)",
+                        maxLength: 50,
+                        nullable: false
+                    ),
+                    NameEn = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: false
+                    ),
+                    NameAr = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: false
+                    ),
                     DescriptionEn = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     DescriptionAr = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Disciplines", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "InboxMessages",
@@ -70,13 +91,18 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     EventId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    HandlerName = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
-                    ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: false)
+                    HandlerName = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
+                    ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_InboxMessages", x => new { x.EventId, x.HandlerName });
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "OutboxMessages",
@@ -84,17 +110,22 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Type = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    Type = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: false
+                    ),
                     Content = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     OccurredOn = table.Column<DateTime>(type: "datetime2", nullable: false),
                     ProcessedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     RetryCount = table.Column<int>(type: "int", nullable: false),
-                    Error = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                    Error = table.Column<string>(type: "nvarchar(max)", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_OutboxMessages", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "Sports",
@@ -102,25 +133,42 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    NameEn = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    NameAr = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
+                    Code = table.Column<string>(
+                        type: "nvarchar(50)",
+                        maxLength: 50,
+                        nullable: false
+                    ),
+                    NameEn = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: false
+                    ),
+                    NameAr = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: false
+                    ),
                     DescriptionEn = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     DescriptionAr = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Sports", x => x.Id);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "AthleteSportParticipations",
@@ -129,20 +177,31 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    AthleteProfileId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    AthleteProfileId = table.Column<Guid>(
+                        type: "uniqueidentifier",
+                        nullable: false
+                    ),
                     SportId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     DisciplineId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    SkillLevel = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    SkillLevel = table.Column<string>(
+                        type: "nvarchar(50)",
+                        maxLength: 50,
+                        nullable: false
+                    ),
                     JoinedDate = table.Column<DateOnly>(type: "date", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -153,22 +212,26 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                         principalSchema: "sportscore",
                         principalTable: "AthleteProfiles",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Cascade
+                    );
                     table.ForeignKey(
                         name: "FK_AthleteSportParticipations_Disciplines_DisciplineId",
                         column: x => x.DisciplineId,
                         principalSchema: "sportscore",
                         principalTable: "Disciplines",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
+                        onDelete: ReferentialAction.SetNull
+                    );
                     table.ForeignKey(
                         name: "FK_AthleteSportParticipations_Sports_SportId",
                         column: x => x.SportId,
                         principalSchema: "sportscore",
                         principalTable: "Sports",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "CoachSportProfiles",
@@ -180,18 +243,30 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                     StaffMemberId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     SportId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     DisciplineId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    QualificationLevel = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    LicenseNumber = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    QualificationLevel = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: true
+                    ),
+                    LicenseNumber = table.Column<string>(
+                        type: "nvarchar(100)",
+                        maxLength: 100,
+                        nullable: true
+                    ),
                     LicenseExpiryDate = table.Column<DateOnly>(type: "date", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -202,15 +277,18 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                         principalSchema: "sportscore",
                         principalTable: "Disciplines",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
+                        onDelete: ReferentialAction.SetNull
+                    );
                     table.ForeignKey(
                         name: "FK_CoachSportProfiles_Sports_SportId",
                         column: x => x.SportId,
                         principalSchema: "sportscore",
                         principalTable: "Sports",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AthleteProfiles_TenantId_PartyId",
@@ -218,101 +296,98 @@ namespace SportsCore.Infrastructure.Migrations.SqlServer
                 table: "AthleteProfiles",
                 columns: new[] { "TenantId", "PartyId" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AthleteSportParticipations_AthleteProfileId_SportId_DisciplineId",
                 schema: "sportscore",
                 table: "AthleteSportParticipations",
-                columns: new[] { "AthleteProfileId", "SportId", "DisciplineId" });
+                columns: new[] { "AthleteProfileId", "SportId", "DisciplineId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AthleteSportParticipations_DisciplineId",
                 schema: "sportscore",
                 table: "AthleteSportParticipations",
-                column: "DisciplineId");
+                column: "DisciplineId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_AthleteSportParticipations_SportId",
                 schema: "sportscore",
                 table: "AthleteSportParticipations",
-                column: "SportId");
+                column: "SportId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_CoachSportProfiles_DisciplineId",
                 schema: "sportscore",
                 table: "CoachSportProfiles",
-                column: "DisciplineId");
+                column: "DisciplineId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_CoachSportProfiles_SportId",
                 schema: "sportscore",
                 table: "CoachSportProfiles",
-                column: "SportId");
+                column: "SportId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_CoachSportProfiles_TenantId_StaffMemberId_SportId",
                 schema: "sportscore",
                 table: "CoachSportProfiles",
-                columns: new[] { "TenantId", "StaffMemberId", "SportId" });
+                columns: new[] { "TenantId", "StaffMemberId", "SportId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_Disciplines_SportId_Code",
                 schema: "sportscore",
                 table: "Disciplines",
                 columns: new[] { "SportId", "Code" },
-                unique: true);
+                unique: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_sportscore_InboxMessages_ProcessedOn",
                 schema: "sportscore",
                 table: "InboxMessages",
-                column: "ProcessedOn");
+                column: "ProcessedOn"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_sportscore_OutboxMessages_ProcessedOn",
                 schema: "sportscore",
                 table: "OutboxMessages",
-                column: "ProcessedOn");
+                column: "ProcessedOn"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_Sports_Code",
                 schema: "sportscore",
                 table: "Sports",
                 column: "Code",
-                unique: true);
+                unique: true
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "AthleteSportParticipations",
-                schema: "sportscore");
+            migrationBuilder.DropTable(name: "AthleteSportParticipations", schema: "sportscore");
 
-            migrationBuilder.DropTable(
-                name: "CoachSportProfiles",
-                schema: "sportscore");
+            migrationBuilder.DropTable(name: "CoachSportProfiles", schema: "sportscore");
 
-            migrationBuilder.DropTable(
-                name: "InboxMessages",
-                schema: "sportscore");
+            migrationBuilder.DropTable(name: "InboxMessages", schema: "sportscore");
 
-            migrationBuilder.DropTable(
-                name: "OutboxMessages",
-                schema: "sportscore");
+            migrationBuilder.DropTable(name: "OutboxMessages", schema: "sportscore");
 
-            migrationBuilder.DropTable(
-                name: "AthleteProfiles",
-                schema: "sportscore");
+            migrationBuilder.DropTable(name: "AthleteProfiles", schema: "sportscore");
 
-            migrationBuilder.DropTable(
-                name: "Disciplines",
-                schema: "sportscore");
+            migrationBuilder.DropTable(name: "Disciplines", schema: "sportscore");
 
-            migrationBuilder.DropTable(
-                name: "Sports",
-                schema: "sportscore");
+            migrationBuilder.DropTable(name: "Sports", schema: "sportscore");
         }
     }
 }

@@ -16,7 +16,8 @@ namespace Venue.Infrastructure.Migrations.SqlServer
                 schema: "venue",
                 table: "FacilityResourceUsageType",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace Venue.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropColumn(
                 name: "SportId",
                 schema: "venue",
-                table: "FacilityResourceUsageType");
+                table: "FacilityResourceUsageType"
+            );
         }
     }
 }

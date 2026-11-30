@@ -136,20 +136,14 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
 
         if (_scopeFactory is not null)
         {
-            await EnsureFloorDurableAsync(
-                tenantId,
-                normalizedKey,
-                periodKey,
-                minValue,
-                utcNow,
-                ct
-            );
+            await EnsureFloorDurableAsync(tenantId, normalizedKey, periodKey, minValue, utcNow, ct);
             return;
         }
 
         if (_cache is not null && _lock is not null)
         {
-            var cacheScope = tenantId == Guid.Empty ? normalizedKey : $"{tenantId:N}:{normalizedKey}";
+            var cacheScope =
+                tenantId == Guid.Empty ? normalizedKey : $"{tenantId:N}:{normalizedKey}";
             var lockKey = $"seq-lock:{cacheScope}:{periodKey}";
             var cacheKey = $"seq-val:{cacheScope}:{periodKey}";
 
@@ -180,9 +174,10 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
     )
     {
         var cacheScope = tenantId == Guid.Empty ? sequenceKey : $"{tenantId:N}:{sequenceKey}";
-        var lockKey = tenantId == Guid.Empty && periodKey != "ALL"
-            ? $"seq-lock:{sequenceKey}"
-            : $"seq-lock:{cacheScope}:{periodKey}";
+        var lockKey =
+            tenantId == Guid.Empty && periodKey != "ALL"
+                ? $"seq-lock:{sequenceKey}"
+                : $"seq-lock:{cacheScope}:{periodKey}";
         var cacheKey = $"seq-val:{cacheScope}:{periodKey}";
 
         await using var handle = await _lock!.AcquireAsync(
@@ -482,7 +477,11 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         CancellationToken ct
     )
     {
-        var qualifiedTable = FormatQualifiedTable(meta.Schema, meta.Table, DatabaseProvider.PostgreSql);
+        var qualifiedTable = FormatQualifiedTable(
+            meta.Schema,
+            meta.Table,
+            DatabaseProvider.PostgreSql
+        );
         var idCol = QuotePg(meta.IdColumn);
         var tenantCol = QuotePg(meta.TenantIdColumn);
         var seqCol = QuotePg(meta.SequenceKeyColumn);
@@ -490,8 +489,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         var lastCol = QuotePg(meta.LastNumberColumn);
         var updatedCol = QuotePg(meta.UpdatedAtUtcColumn);
 
-        var sql =
-            $"""
+        var sql = $"""
             INSERT INTO {qualifiedTable} ({idCol}, {tenantCol}, {seqCol}, {periodCol}, {lastCol}, {updatedCol})
             VALUES (@p0, @p1, @p2, @p3, 1, @p4)
             ON CONFLICT ({tenantCol}, {seqCol}, {periodCol})
@@ -523,7 +521,11 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         CancellationToken ct
     )
     {
-        var qualifiedTable = FormatQualifiedTable(meta.Schema, meta.Table, DatabaseProvider.PostgreSql);
+        var qualifiedTable = FormatQualifiedTable(
+            meta.Schema,
+            meta.Table,
+            DatabaseProvider.PostgreSql
+        );
         var idCol = QuotePg(meta.IdColumn);
         var tenantCol = QuotePg(meta.TenantIdColumn);
         var seqCol = QuotePg(meta.SequenceKeyColumn);
@@ -531,8 +533,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         var lastCol = QuotePg(meta.LastNumberColumn);
         var updatedCol = QuotePg(meta.UpdatedAtUtcColumn);
 
-        var sql =
-            $"""
+        var sql = $"""
             INSERT INTO {qualifiedTable} ({idCol}, {tenantCol}, {seqCol}, {periodCol}, {lastCol}, {updatedCol})
             VALUES (@p0, @p1, @p2, @p3, @p4, @p5)
             ON CONFLICT ({tenantCol}, {seqCol}, {periodCol})
@@ -562,7 +563,11 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         CancellationToken ct
     )
     {
-        var qualifiedTable = FormatQualifiedTable(meta.Schema, meta.Table, DatabaseProvider.SqlServer);
+        var qualifiedTable = FormatQualifiedTable(
+            meta.Schema,
+            meta.Table,
+            DatabaseProvider.SqlServer
+        );
         var idCol = QuoteSqlServer(meta.IdColumn);
         var tenantCol = QuoteSqlServer(meta.TenantIdColumn);
         var seqCol = QuoteSqlServer(meta.SequenceKeyColumn);
@@ -570,8 +575,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         var lastCol = QuoteSqlServer(meta.LastNumberColumn);
         var updatedCol = QuoteSqlServer(meta.UpdatedAtUtcColumn);
 
-        var sql =
-            $"""
+        var sql = $"""
             MERGE {qualifiedTable} WITH (HOLDLOCK) AS [t]
             USING (SELECT @p0 AS [id], @p1 AS [tenant_id], @p2 AS [seq_key], @p3 AS [period_key], @p4 AS [updated_at]) AS [s]
             ON ([t].{tenantCol} = [s].[tenant_id] AND [t].{seqCol} = [s].[seq_key] AND [t].{periodCol} = [s].[period_key])
@@ -607,7 +611,11 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         CancellationToken ct
     )
     {
-        var qualifiedTable = FormatQualifiedTable(meta.Schema, meta.Table, DatabaseProvider.SqlServer);
+        var qualifiedTable = FormatQualifiedTable(
+            meta.Schema,
+            meta.Table,
+            DatabaseProvider.SqlServer
+        );
         var idCol = QuoteSqlServer(meta.IdColumn);
         var tenantCol = QuoteSqlServer(meta.TenantIdColumn);
         var seqCol = QuoteSqlServer(meta.SequenceKeyColumn);
@@ -615,8 +623,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         var lastCol = QuoteSqlServer(meta.LastNumberColumn);
         var updatedCol = QuoteSqlServer(meta.UpdatedAtUtcColumn);
 
-        var sql =
-            $"""
+        var sql = $"""
             MERGE {qualifiedTable} WITH (HOLDLOCK) AS [t]
             USING (SELECT @p0 AS [id], @p1 AS [tenant_id], @p2 AS [seq_key], @p3 AS [period_key], @p4 AS [min_val], @p5 AS [updated_at]) AS [s]
             ON ([t].{tenantCol} = [s].[tenant_id] AND [t].{seqCol} = [s].[seq_key] AND [t].{periodCol} = [s].[period_key])
@@ -667,8 +674,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
 
         try
         {
-            var updateSql =
-                $"""
+            var updateSql = $"""
                 UPDATE {qualifiedTable}
                 SET {lastCol} = {lastCol} + 1, {updatedCol} = :p0
                 WHERE {tenantCol} = :p1 AND {seqCol} = :p2 AND {periodCol} = :p3
@@ -695,8 +701,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                 {
                     try
                     {
-                        var insertSql =
-                            $"""
+                        var insertSql = $"""
                             INSERT INTO {qualifiedTable} ({idCol}, {tenantCol}, {seqCol}, {periodCol}, {lastCol}, {updatedCol})
                             VALUES (:p0, :p1, :p2, :p3, 1, :p4)
                             """;
@@ -744,15 +749,20 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                 }
             }
 
-            var selectSql =
-                $"""
+            var selectSql = $"""
                 SELECT {lastCol}
                 FROM {qualifiedTable}
                 WHERE {tenantCol} = :p0 AND {seqCol} = :p1 AND {periodCol} = :p2
                 """;
             await using var selectCmd = CreateCommand(db, connection, selectSql);
             AddMappedParameter(selectCmd, mappingSource, "p0", tenantId, meta.TenantIdProperty);
-            AddMappedParameter(selectCmd, mappingSource, "p1", sequenceKey, meta.SequenceKeyProperty);
+            AddMappedParameter(
+                selectCmd,
+                mappingSource,
+                "p1",
+                sequenceKey,
+                meta.SequenceKeyProperty
+            );
             AddMappedParameter(selectCmd, mappingSource, "p2", periodKey, meta.PeriodKeyProperty);
 
             var scalar = await selectCmd.ExecuteScalarAsync(ct);
@@ -809,8 +819,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
 
         try
         {
-            var updateSql =
-                $"""
+            var updateSql = $"""
                 UPDATE {qualifiedTable}
                 SET {lastCol} = CASE WHEN {lastCol} < :p0 THEN :p1 ELSE {lastCol} END, {updatedCol} = :p2
                 WHERE {tenantCol} = :p3 AND {seqCol} = :p4 AND {periodCol} = :p5
@@ -840,8 +849,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
                 {
                     try
                     {
-                        var insertSql =
-                            $"""
+                        var insertSql = $"""
                             INSERT INTO {qualifiedTable} ({idCol}, {tenantCol}, {seqCol}, {periodCol}, {lastCol}, {updatedCol})
                             VALUES (:p0, :p1, :p2, :p3, :p4, :p5)
                             """;
@@ -931,11 +939,7 @@ public sealed partial class SequenceGenerator : ISequenceGenerator
         return ex.Message.Contains("ORA-00001", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static DbCommand CreateCommand(
-        CoreDbContext db,
-        DbConnection connection,
-        string sql
-    )
+    private static DbCommand CreateCommand(CoreDbContext db, DbConnection connection, string sql)
     {
         var cmd = connection.CreateCommand();
         cmd.CommandText = sql;

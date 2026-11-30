@@ -12,7 +12,8 @@ public sealed record CatalogQuoteValidationDto(
     decimal GrandTotal,
     string CurrencyCode,
     DateTime ExpiresAtUtc,
-    bool IsValid);
+    bool IsValid
+);
 
 /// <summary>
 /// Cross-module contract for CatalogPricing commercial price authority.
@@ -32,5 +33,6 @@ public interface ICatalogPricingContract
         Guid partyId,
         string requestedCurrency,
         decimal? clientPrice,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

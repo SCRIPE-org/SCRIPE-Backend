@@ -22,27 +22,53 @@ public sealed class TrainingSessionConfiguration : IEntityTypeConfiguration<Trai
         builder.Property(e => e.PartnerReservationReference).HasMaxLength(200);
         builder.Property(e => e.CancellationReason).HasMaxLength(500);
         // BaseDbContext advances the portable token. Every provider compares the original bytes on UPDATE.
-        builder.Property(e => e.RowVersion).IsRequired().HasMaxLength(16).IsConcurrencyToken().ValueGeneratedNever();
+        builder
+            .Property(e => e.RowVersion)
+            .IsRequired()
+            .HasMaxLength(16)
+            .IsConcurrencyToken()
+            .ValueGeneratedNever();
         builder.HasIndex(e => new { e.TenantId, e.StartUtc });
-        builder.HasIndex(e => new { e.TenantId, e.BranchId, e.StartUtc });
-        builder.HasIndex(e => new { e.TenantId, e.GroupId, e.StartUtc });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.BranchId,
+            e.StartUtc,
+        });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.GroupId,
+            e.StartUtc,
+        });
     }
 }
 
-public sealed class TrainingSessionCoachConfiguration : IEntityTypeConfiguration<TrainingSessionCoach>
+public sealed class TrainingSessionCoachConfiguration
+    : IEntityTypeConfiguration<TrainingSessionCoach>
 {
     public void Configure(EntityTypeBuilder<TrainingSessionCoach> builder)
     {
         builder.ToTable("TrainingSessionCoaches");
         builder.Property(e => e.TenantId).IsRequired();
         builder.Property(e => e.FullName).IsRequired().HasMaxLength(300);
-        builder.HasOne<TrainingSession>().WithMany().HasForeignKey(e => e.SessionId).OnDelete(DeleteBehavior.Restrict);
+        builder
+            .HasOne<TrainingSession>()
+            .WithMany()
+            .HasForeignKey(e => e.SessionId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(e => new { e.TenantId, e.SessionId });
-        builder.HasIndex(e => new { e.TenantId, e.StaffMemberId, e.SessionId });
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.StaffMemberId,
+            e.SessionId,
+        });
     }
 }
 
-public sealed class TrainingSessionSchedulingFenceConfiguration : IEntityTypeConfiguration<TrainingSessionSchedulingFence>
+public sealed class TrainingSessionSchedulingFenceConfiguration
+    : IEntityTypeConfiguration<TrainingSessionSchedulingFence>
 {
     public void Configure(EntityTypeBuilder<TrainingSessionSchedulingFence> builder)
     {

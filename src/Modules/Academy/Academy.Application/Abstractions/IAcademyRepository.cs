@@ -13,5 +13,6 @@ public interface IAcademyRepository<TEntity> : IRepository<TEntity, Guid>
 {
     Task<TEntity?> FirstOrDefaultIgnoreFiltersAsync(
         Expression<Func<TEntity, bool>> predicate,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

@@ -16,7 +16,8 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
                 schema: "venue",
                 table: "FacilityResourceUsageType",
                 type: "uuid",
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace Venue.Infrastructure.Migrations.PostgreSql
             migrationBuilder.DropColumn(
                 name: "sport_id",
                 schema: "venue",
-                table: "FacilityResourceUsageType");
+                table: "FacilityResourceUsageType"
+            );
         }
     }
 }

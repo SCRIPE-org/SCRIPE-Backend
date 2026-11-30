@@ -1,28 +1,32 @@
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Sports;
-using Core.Application.Common;
-using Core.Application.Localization;
+using System.Linq.Expressions;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
-using NSubstitute;
 using AstraFlow.Assertions;
-using System.Linq.Expressions;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Academy.Application.Tests.Athletes;
 
 public class AthleteTests
 {
-    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<IAcademyRepository<AcademyAthlete>>();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<
+        IAcademyRepository<AcademyAthlete>
+    >();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
-    private readonly ISportsCoreContract _sportsContract = AcademyTestDoubles.DefaultSportsContract();
+    private readonly ISportsCoreContract _sportsContract =
+        AcademyTestDoubles.DefaultSportsContract();
     private readonly IPartyKernelContract _partyContract = Substitute.For<IPartyKernelContract>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IAthleteNumberGenerator _numberGenerator = Substitute.For<IAthleteNumberGenerator>();
+    private readonly IAthleteNumberGenerator _numberGenerator =
+        Substitute.For<IAthleteNumberGenerator>();
 
     private readonly RegisterChildAthleteCommandHandler _registerChildHandler;
     private readonly RegisterAdultAthleteCommandHandler _registerAdultHandler;
@@ -33,25 +37,82 @@ public class AthleteTests
 
     public AthleteTests()
     {
-        _partyContract.GetOrCreatePersonPartyAsync(
-            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string?>(),
-            Arg.Any<DateOnly?>(), Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _partyContract
+            .GetOrCreatePersonPartyAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<DateOnly?>(),
+                Arg.Any<bool>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Task.FromResult(Result.Success(Guid.NewGuid())));
 
-        _partyContract.EnsureGuardianRelationshipAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new CanonicalGuardianLinkDto(
-                Guid.NewGuid(), ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(2), "Guardian"))));
+        _partyContract
+            .EnsureGuardianRelationshipAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new CanonicalGuardianLinkDto(
+                            Guid.NewGuid(),
+                            ci.ArgAt<Guid>(1),
+                            ci.ArgAt<Guid>(2),
+                            "Guardian"
+                        )
+                    )
+                )
+            );
 
-        _partyContract.GetPersonByPartyIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success<CanonicalPartyPersonDto?>(new CanonicalPartyPersonDto(
-                ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(0), "Guardian Person", null, null, null, false, null, null))));
+        _partyContract
+            .GetPersonByPartyIdAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success<CanonicalPartyPersonDto?>(
+                        new CanonicalPartyPersonDto(
+                            ci.ArgAt<Guid>(1),
+                            ci.ArgAt<Guid>(0),
+                            "Guardian Person",
+                            null,
+                            null,
+                            null,
+                            false,
+                            null,
+                            null
+                        )
+                    )
+                )
+            );
 
-        _sportsContract.GetOrCreateAthleteProfileAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new AthleteProfileDto(
-                Guid.NewGuid(), ci.ArgAt<Guid>(1), ci.ArgAt<Guid>(0), true, Array.Empty<AthleteSportParticipationDto>()))));
+        _sportsContract
+            .GetOrCreateAthleteProfileAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new AthleteProfileDto(
+                            Guid.NewGuid(),
+                            ci.ArgAt<Guid>(1),
+                            ci.ArgAt<Guid>(0),
+                            true,
+                            Array.Empty<AthleteSportParticipationDto>()
+                        )
+                    )
+                )
+            );
 
-        _numberGenerator.NextAthleteNumberAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _numberGenerator
+            .NextAthleteNumberAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult("ACA-2026-00001"));
 
         var featureChecker = AcademyTestDoubles.EnabledFeatures();
@@ -65,27 +126,73 @@ public class AthleteTests
         var scopeGuard = AcademyTestDoubles.UnrestrictedScopeGuard();
 
         _registerChildHandler = new RegisterChildAthleteCommandHandler(
-            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser, _localizer,
-            featureChecker, scopeResolver, tenantInfoResolver, safeguardingEvaluator);
+            _athleteRepository,
+            _unitOfWork,
+            _sportsContract,
+            _partyContract,
+            _numberGenerator,
+            _currentUser,
+            _localizer,
+            featureChecker,
+            scopeResolver,
+            tenantInfoResolver,
+            safeguardingEvaluator
+        );
 
         _registerAdultHandler = new RegisterAdultAthleteCommandHandler(
-            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser,
-            featureChecker, scopeResolver, tenantInfoResolver);
+            _athleteRepository,
+            _unitOfWork,
+            _sportsContract,
+            _partyContract,
+            _numberGenerator,
+            _currentUser,
+            featureChecker,
+            scopeResolver,
+            tenantInfoResolver
+        );
 
         _linkSiblingHandler = new LinkSiblingAthleteCommandHandler(
-            _athleteRepository, _unitOfWork, _sportsContract, _partyContract, _numberGenerator, _currentUser,
-            featureChecker, scopeResolver, tenantInfoResolver, safeguardingEvaluator);
+            _athleteRepository,
+            _unitOfWork,
+            _sportsContract,
+            _partyContract,
+            _numberGenerator,
+            _currentUser,
+            featureChecker,
+            scopeResolver,
+            tenantInfoResolver,
+            safeguardingEvaluator
+        );
 
         _addParticipationHandler = new AddAthleteSportParticipationCommandHandler(
-            _athleteRepository, _sportsContract, _currentUser, scopeResolver);
+            _athleteRepository,
+            _sportsContract,
+            _currentUser,
+            scopeResolver
+        );
 
         _getAthletesHandler = new GetAthletesQueryHandler(
-            _athleteRepository, _sportsContract, _currentUser, enrollmentRepo, offeringRepo, programRepo,
-            scopeResolver, scopeGuard, membershipRepo);
+            _athleteRepository,
+            _sportsContract,
+            _currentUser,
+            enrollmentRepo,
+            offeringRepo,
+            programRepo,
+            scopeResolver,
+            scopeGuard,
+            membershipRepo
+        );
 
         _getAthleteByIdHandler = new GetAthleteByIdQueryHandler(
-            _athleteRepository, _sportsContract, _currentUser, enrollmentRepo, offeringRepo, programRepo,
-            scopeResolver, scopeGuard);
+            _athleteRepository,
+            _sportsContract,
+            _currentUser,
+            enrollmentRepo,
+            offeringRepo,
+            programRepo,
+            scopeResolver,
+            scopeGuard
+        );
     }
 
     [Fact]
@@ -103,41 +210,93 @@ public class AthleteTests
         var childPartyId = Guid.NewGuid();
         var guardianPartyId = Guid.NewGuid();
 
-        _partyContract.GetOrCreatePersonPartyAsync(
-            tenantId,
-            Arg.Is<string>(s => s.Contains("Leo")),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<DateOnly?>(),
-            true,
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>())
+        _partyContract
+            .GetOrCreatePersonPartyAsync(
+                tenantId,
+                Arg.Is<string>(s => s.Contains("Leo")),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<DateOnly?>(),
+                true,
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(childPartyId));
 
-        _partyContract.GetOrCreatePersonPartyAsync(
-            tenantId,
-            Arg.Is<string>(s => s.Contains("Jorge")),
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<DateOnly?>(),
-            false,
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Any<CancellationToken>())
+        _partyContract
+            .GetOrCreatePersonPartyAsync(
+                tenantId,
+                Arg.Is<string>(s => s.Contains("Jorge")),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<DateOnly?>(),
+                false,
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(guardianPartyId));
 
-        _partyContract.EnsureGuardianRelationshipAsync(
-            tenantId, guardianPartyId, childPartyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new CanonicalGuardianLinkDto(Guid.NewGuid(), guardianPartyId, childPartyId, "Guardian")));
+        _partyContract
+            .EnsureGuardianRelationshipAsync(
+                tenantId,
+                guardianPartyId,
+                childPartyId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new CanonicalGuardianLinkDto(
+                        Guid.NewGuid(),
+                        guardianPartyId,
+                        childPartyId,
+                        "Guardian"
+                    )
+                )
+            );
 
-        _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, childPartyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new AthleteProfileDto(profileId, childPartyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>())));
+        _sportsContract
+            .GetOrCreateAthleteProfileAsync(tenantId, childPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new AthleteProfileDto(
+                        profileId,
+                        childPartyId,
+                        tenantId,
+                        true,
+                        Array.Empty<AthleteSportParticipationDto>()
+                    )
+                )
+            );
 
-        _sportsContract.AddSportParticipationAsync(
-            tenantId, profileId, sportId, null, "Beginner", Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new AthleteSportParticipationDto(
-                Guid.NewGuid(), profileId, sportId, "Football", "كرة القدم", null, null, null, "Beginner", DateOnly.FromDateTime(DateTime.UtcNow), true)));
+        _sportsContract
+            .AddSportParticipationAsync(
+                tenantId,
+                profileId,
+                sportId,
+                null,
+                "Beginner",
+                Arg.Any<DateOnly>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new AthleteSportParticipationDto(
+                        Guid.NewGuid(),
+                        profileId,
+                        sportId,
+                        "Football",
+                        "كرة القدم",
+                        null,
+                        null,
+                        null,
+                        "Beginner",
+                        DateOnly.FromDateTime(DateTime.UtcNow),
+                        true
+                    )
+                )
+            );
 
         var command = new RegisterChildAthleteCommand(
             PrimaryBranchId: Guid.NewGuid(),
@@ -172,9 +331,20 @@ public class AthleteTests
         result.Value.Participations.Should().HaveCount(1);
         result.Value.PartyId.Should().Be(childPartyId);
         result.Value.GuardianPartyId.Should().Be(guardianPartyId);
-        await _partyContract.Received(1).EnsureGuardianRelationshipAsync(tenantId, guardianPartyId, childPartyId, Arg.Any<CancellationToken>());
-        await _sportsContract.Received(1).GetOrCreateAthleteProfileAsync(tenantId, childPartyId, Arg.Any<CancellationToken>());
-        await _athleteRepository.Received(1).AddAsync(Arg.Any<AcademyAthlete>(), Arg.Any<CancellationToken>());
+        await _partyContract
+            .Received(1)
+            .EnsureGuardianRelationshipAsync(
+                tenantId,
+                guardianPartyId,
+                childPartyId,
+                Arg.Any<CancellationToken>()
+            );
+        await _sportsContract
+            .Received(1)
+            .GetOrCreateAthleteProfileAsync(tenantId, childPartyId, Arg.Any<CancellationToken>());
+        await _athleteRepository
+            .Received(1)
+            .AddAsync(Arg.Any<AcademyAthlete>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -224,12 +394,33 @@ public class AthleteTests
         _currentUser.HasPermission("academy-programs.manage").Returns(true);
 
         var adultPartyId = Guid.NewGuid();
-        _partyContract.GetOrCreatePersonPartyAsync(
-            tenantId, "Cristiano Ronaldo", "Cristiano", "Ronaldo", new DateOnly(1995, 2, 5), false, null, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _partyContract
+            .GetOrCreatePersonPartyAsync(
+                tenantId,
+                "Cristiano Ronaldo",
+                "Cristiano",
+                "Ronaldo",
+                new DateOnly(1995, 2, 5),
+                false,
+                null,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(adultPartyId));
 
-        _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, adultPartyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new AthleteProfileDto(profileId, adultPartyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>())));
+        _sportsContract
+            .GetOrCreateAthleteProfileAsync(tenantId, adultPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new AthleteProfileDto(
+                        profileId,
+                        adultPartyId,
+                        tenantId,
+                        true,
+                        Array.Empty<AthleteSportParticipationDto>()
+                    )
+                )
+            );
 
         var command = new RegisterAdultAthleteCommand(
             PrimaryBranchId: Guid.NewGuid(),
@@ -270,16 +461,51 @@ public class AthleteTests
         _currentUser.HasPermission("academy-overview.view").Returns(true);
         _currentUser.HasPermission("academy-programs.manage").Returns(true);
 
-        _partyContract.GetOrCreatePersonPartyAsync(
-            tenantId, "Thiago Messi", "Thiago", "Messi", new DateOnly(2012, 11, 2), true, null, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _partyContract
+            .GetOrCreatePersonPartyAsync(
+                tenantId,
+                "Thiago Messi",
+                "Thiago",
+                "Messi",
+                new DateOnly(2012, 11, 2),
+                true,
+                null,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(siblingPartyId));
 
-        _partyContract.EnsureGuardianRelationshipAsync(
-            tenantId, existingGuardianPartyId, siblingPartyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new CanonicalGuardianLinkDto(Guid.NewGuid(), existingGuardianPartyId, siblingPartyId, "Guardian")));
+        _partyContract
+            .EnsureGuardianRelationshipAsync(
+                tenantId,
+                existingGuardianPartyId,
+                siblingPartyId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new CanonicalGuardianLinkDto(
+                        Guid.NewGuid(),
+                        existingGuardianPartyId,
+                        siblingPartyId,
+                        "Guardian"
+                    )
+                )
+            );
 
-        _sportsContract.GetOrCreateAthleteProfileAsync(tenantId, siblingPartyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new AthleteProfileDto(profileId, siblingPartyId, tenantId, true, Array.Empty<AthleteSportParticipationDto>())));
+        _sportsContract
+            .GetOrCreateAthleteProfileAsync(tenantId, siblingPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new AthleteProfileDto(
+                        profileId,
+                        siblingPartyId,
+                        tenantId,
+                        true,
+                        Array.Empty<AthleteSportParticipationDto>()
+                    )
+                )
+            );
 
         var command = new LinkSiblingAthleteCommand(
             GuardianPartyId: existingGuardianPartyId,
@@ -309,7 +535,14 @@ public class AthleteTests
         result.Value.GuardianPartyId.Should().Be(existingGuardianPartyId);
         result.Value.PartyId.Should().Be(siblingPartyId);
         // Verify guardian party was NOT created again - existing guardian party was linked
-        await _partyContract.Received(1).EnsureGuardianRelationshipAsync(tenantId, existingGuardianPartyId, siblingPartyId, Arg.Any<CancellationToken>());
+        await _partyContract
+            .Received(1)
+            .EnsureGuardianRelationshipAsync(
+                tenantId,
+                existingGuardianPartyId,
+                siblingPartyId,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -344,12 +577,21 @@ public class AthleteTests
             GuardianName = "Jorge Messi",
             GuardianPhone = "+966500000001",
             MedicalNotes = "Severe peanut allergy",
-            Status = "Active"
+            Status = "Active",
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(Array.Empty<AthleteSportParticipationDto>()));
+        _sportsContract
+            .GetAthleteParticipationsAsync(
+                athlete.AthleteProfileId,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(
+                    Array.Empty<AthleteSportParticipationDto>()
+                )
+            );
 
         // Act: unassigned coach without active session assignment
         var unassignedCoachHandler = new GetAthleteByIdQueryHandler(
@@ -360,8 +602,12 @@ public class AthleteTests
             Substitute.For<IAcademyRepository<ProgramOffering>>(),
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
             AcademyTestDoubles.AllowAllBranches(),
-            Substitute.For<IAcademyAssignmentScopeGuard>());
-        var result = await unassignedCoachHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+            Substitute.For<IAcademyAssignmentScopeGuard>()
+        );
+        var result = await unassignedCoachHandler.Handle(
+            new GetAthleteByIdQuery(athleteId),
+            CancellationToken.None
+        );
 
         // Assert: Sensitive minor PII is masked fail-closed
         result.IsSuccess.Should().BeTrue();
@@ -398,12 +644,21 @@ public class AthleteTests
             GuardianName = "Jorge Messi",
             GuardianPhone = "+966500000001",
             MedicalNotes = "Severe peanut allergy",
-            Status = "Active"
+            Status = "Active",
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(Array.Empty<AthleteSportParticipationDto>()));
+        _sportsContract
+            .GetAthleteParticipationsAsync(
+                athlete.AthleteProfileId,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(
+                    Array.Empty<AthleteSportParticipationDto>()
+                )
+            );
 
         // Act: unassigned coach without active session assignment
         var unassignedCoachHandler = new GetAthleteByIdQueryHandler(
@@ -414,8 +669,12 @@ public class AthleteTests
             Substitute.For<IAcademyRepository<ProgramOffering>>(),
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
             AcademyTestDoubles.AllowAllBranches(),
-            Substitute.For<IAcademyAssignmentScopeGuard>());
-        var result = await unassignedCoachHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+            Substitute.For<IAcademyAssignmentScopeGuard>()
+        );
+        var result = await unassignedCoachHandler.Handle(
+            new GetAthleteByIdQuery(athleteId),
+            CancellationToken.None
+        );
 
         // Assert: Safeguarding officer sees medical notes, but NationalId is still restricted
         result.IsSuccess.Should().BeTrue();
@@ -451,12 +710,21 @@ public class AthleteTests
             GuardianName = "Jorge Messi",
             GuardianPhone = "+966500000001",
             MedicalNotes = "Severe peanut allergy",
-            Status = "Active"
+            Status = "Active",
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, tenantId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(Array.Empty<AthleteSportParticipationDto>()));
+        _sportsContract
+            .GetAthleteParticipationsAsync(
+                athlete.AthleteProfileId,
+                tenantId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(
+                    Array.Empty<AthleteSportParticipationDto>()
+                )
+            );
 
         var handler = new GetAthleteByIdQueryHandler(
             _athleteRepository,
@@ -466,8 +734,12 @@ public class AthleteTests
             Substitute.For<IAcademyRepository<ProgramOffering>>(),
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
             AcademyTestDoubles.AllowAllBranches(),
-            Substitute.For<IAcademyAssignmentScopeGuard>());
-        var result = await handler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+            Substitute.For<IAcademyAssignmentScopeGuard>()
+        );
+        var result = await handler.Handle(
+            new GetAthleteByIdQuery(athleteId),
+            CancellationToken.None
+        );
 
         // Assert: Compliance officer sees NationalId and medical notes
         result.IsSuccess.Should().BeTrue();
@@ -500,7 +772,7 @@ public class AthleteTests
             DateOfBirth = new DateOnly(2010, 1, 1),
             Gender = "Male",
             IsMinor = false,
-            Status = "Active"
+            Status = "Active",
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
@@ -514,8 +786,12 @@ public class AthleteTests
             Substitute.For<IAcademyRepository<ProgramOffering>>(),
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
             AcademyTestDoubles.AllowAllBranches(),
-            Substitute.For<IAcademyAssignmentScopeGuard>());
-        var result = await unassignedCoachHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+            Substitute.For<IAcademyAssignmentScopeGuard>()
+        );
+        var result = await unassignedCoachHandler.Handle(
+            new GetAthleteByIdQuery(athleteId),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeFalse();
@@ -542,7 +818,7 @@ public class AthleteTests
             AthleteProfileId = Guid.NewGuid(),
             FirstNameEn = "Leo",
             LastNameEn = "Messi",
-            Status = "Active"
+            Status = "Active",
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
@@ -555,9 +831,13 @@ public class AthleteTests
             Substitute.For<IAcademyRepository<ProgramOffering>>(),
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
             AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()),
-            Substitute.For<IAcademyAssignmentScopeGuard>());
+            Substitute.For<IAcademyAssignmentScopeGuard>()
+        );
 
-        var result = await deniedScopeHandler.Handle(new GetAthleteByIdQuery(athleteId), CancellationToken.None);
+        var result = await deniedScopeHandler.Handle(
+            new GetAthleteByIdQuery(athleteId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("Error.NotFound");

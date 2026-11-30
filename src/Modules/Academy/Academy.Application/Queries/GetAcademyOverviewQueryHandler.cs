@@ -1,12 +1,12 @@
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 
 namespace Academy.Application.Queries;
 
@@ -38,7 +38,8 @@ public sealed class GetAcademyOverviewQueryHandler
         IFeatureChecker featureChecker,
         IOperationalScopeAccessResolver scopeResolver,
         IIdEncryptionService idEncryption,
-        IAcademyAssignmentScopeGuard assignmentScopeGuard)
+        IAcademyAssignmentScopeGuard assignmentScopeGuard
+    )
     {
         _programRepository = programRepository;
         _offeringRepository = offeringRepository;
@@ -52,12 +53,16 @@ public sealed class GetAcademyOverviewQueryHandler
         _assignmentScopeGuard = assignmentScopeGuard;
     }
 
-    public async Task<Result<AcademyOverviewResponse>> Handle(GetAcademyOverviewQuery request, CancellationToken ct)
+    public async Task<Result<AcademyOverviewResponse>> Handle(
+        GetAcademyOverviewQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
             return Result.Failure<AcademyOverviewResponse>(
-                Error.Unauthorized("A valid tenant context is required."));
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -65,61 +70,103 @@ public sealed class GetAcademyOverviewQueryHandler
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
             return Result.Failure<AcademyOverviewResponse>(
-                Error.Forbidden("Operational branch scope access resolver is required."));
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var activeProgramsCount = await _programRepository.CountAsync(
-            p => p.TenantId == tenantId && !p.IsDeleted && p.Status == ProgramStatus.Published, ct);
+            p => p.TenantId == tenantId && !p.IsDeleted && p.Status == ProgramStatus.Published,
+            ct
+        );
         var totalProgramsCount = await _programRepository.CountAsync(
-            p => p.TenantId == tenantId && !p.IsDeleted, ct);
+            p => p.TenantId == tenantId && !p.IsDeleted,
+            ct
+        );
 
         var tenantOfferings = await _offeringRepository.FindAsync(
-            o => o.TenantId == tenantId && !o.IsDeleted, ct);
+            o => o.TenantId == tenantId && !o.IsDeleted,
+            ct
+        );
 
         HashSet<Guid>? accessibleBranches = null;
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
         {
             var distinctBranches = tenantOfferings.Select(o => o.BranchId).Distinct().ToList();
-            accessibleBranches = distinctBranches.Count == 0
-                ? new HashSet<Guid>()
-                : (await _scopeResolver.GetAccessibleBranchIdsAsync(tenantId, distinctBranches, "branches.scope-override", ct)).ToHashSet();
+            accessibleBranches =
+                distinctBranches.Count == 0
+                    ? new HashSet<Guid>()
+                    : (
+                        await _scopeResolver.GetAccessibleBranchIdsAsync(
+                            tenantId,
+                            distinctBranches,
+                            "branches.scope-override",
+                            ct
+                        )
+                    ).ToHashSet();
         }
 
-        var scopedOfferings = accessibleBranches != null
-            ? tenantOfferings.Where(o => accessibleBranches.Contains(o.BranchId)).ToList()
-            : tenantOfferings.ToList();
+        var scopedOfferings =
+            accessibleBranches != null
+                ? tenantOfferings.Where(o => accessibleBranches.Contains(o.BranchId)).ToList()
+                : tenantOfferings.ToList();
         var scopedOfferingIds = scopedOfferings.Select(o => o.Id).ToHashSet();
 
-        var activeOfferingsCount = scopedOfferings.Count(
-            o => o.Status == OfferingStatus.OpenForEnrollment || o.Status == OfferingStatus.InProgress || o.Status == OfferingStatus.Draft);
+        var activeOfferingsCount = scopedOfferings.Count(o =>
+            o.Status == OfferingStatus.OpenForEnrollment
+            || o.Status == OfferingStatus.InProgress
+            || o.Status == OfferingStatus.Draft
+        );
 
-        var activeEnrollments = _enrollmentRepository != null
-            ? (await _enrollmentRepository.FindAsync(
-                e => e.TenantId == tenantId && !e.IsDeleted && e.Status == EnrollmentStatus.Active, ct))
-                .Where(e => accessibleBranches == null || scopedOfferingIds.Contains(e.OfferingId))
-                .ToList()
-            : new List<AcademyEnrollment>();
+        var activeEnrollments =
+            _enrollmentRepository != null
+                ? (
+                    await _enrollmentRepository.FindAsync(
+                        e =>
+                            e.TenantId == tenantId
+                            && !e.IsDeleted
+                            && e.Status == EnrollmentStatus.Active,
+                        ct
+                    )
+                )
+                    .Where(e =>
+                        accessibleBranches == null || scopedOfferingIds.Contains(e.OfferingId)
+                    )
+                    .ToList()
+                : new List<AcademyEnrollment>();
 
         var activeEnrolledAthletesCount = activeEnrollments
             .Select(e => e.AthleteId)
             .Distinct()
             .Count();
 
-        var pendingTrialsCount = _trialRepository != null
-            ? (await _trialRepository.FindAsync(
-                t => t.TenantId == tenantId && !t.IsDeleted && (t.Status == TrialStatus.Requested || t.Status == TrialStatus.Scheduled), ct))
-                .Count(t => accessibleBranches == null || scopedOfferingIds.Contains(t.OfferingId))
-            : 0;
+        var pendingTrialsCount =
+            _trialRepository != null
+                ? (
+                    await _trialRepository.FindAsync(
+                        t =>
+                            t.TenantId == tenantId
+                            && !t.IsDeleted
+                            && (
+                                t.Status == TrialStatus.Requested
+                                || t.Status == TrialStatus.Scheduled
+                            ),
+                        ct
+                    )
+                ).Count(t => accessibleBranches == null || scopedOfferingIds.Contains(t.OfferingId))
+                : 0;
 
-        int? maxAthletes = _featureChecker != null
-            ? await _featureChecker.GetLimitAsync(tenantId, "Academy.MaxAthletes", ct)
-            : null;
-        int? maxPrograms = _featureChecker != null
-            ? await _featureChecker.GetLimitAsync(tenantId, "Academy.MaxPrograms", ct)
-            : null;
-        int? maxTrainingGroups = _featureChecker != null
-            ? await _featureChecker.GetLimitAsync(tenantId, "Academy.MaxTrainingGroups", ct)
-            : null;
+        int? maxAthletes =
+            _featureChecker != null
+                ? await _featureChecker.GetLimitAsync(tenantId, "Academy.MaxAthletes", ct)
+                : null;
+        int? maxPrograms =
+            _featureChecker != null
+                ? await _featureChecker.GetLimitAsync(tenantId, "Academy.MaxPrograms", ct)
+                : null;
+        int? maxTrainingGroups =
+            _featureChecker != null
+                ? await _featureChecker.GetLimitAsync(tenantId, "Academy.MaxTrainingGroups", ct)
+                : null;
 
         var isConfigured = activeOfferingsCount > 0;
         var setupStatus = isConfigured
@@ -130,12 +177,10 @@ public sealed class GetAcademyOverviewQueryHandler
         {
             "Configured" => "Academy operational. Programs and offerings active.",
             "PartiallyConfigured" => "Programs configured. Seasonal offerings setup required.",
-            _ => "Academy capability active. Multi-sport programs and offerings setup required."
+            _ => "Academy capability active. Multi-sport programs and offerings setup required.",
         };
 
-        var encryptedTenantId = _idEncryption != null
-            ? _idEncryption.Encrypt(tenantId)
-            : null;
+        var encryptedTenantId = _idEncryption != null ? _idEncryption.Encrypt(tenantId) : null;
 
         var response = new AcademyOverviewResponse(
             IsEnabled: true,
@@ -154,7 +199,7 @@ public sealed class GetAcademyOverviewQueryHandler
                 "Trials",
                 "Enrollments",
                 "Groups",
-                "Locations"
+                "Locations",
             },
             StatusMessage: statusMessage,
             SetupStatus: setupStatus,

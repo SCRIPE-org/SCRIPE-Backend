@@ -13,9 +13,14 @@ public sealed class AttendanceModelTests
         var model = db.Model.FindEntityType("Academy.Domain.Entities.SessionAttendance");
 
         Assert.NotNull(model);
-        Assert.Contains(model.GetIndexes(), index => index.IsUnique &&
-            index.Properties.Select(property => property.Name)
-                .SequenceEqual(new[] { "TenantId", "SessionId", "AthleteId" }));
+        Assert.Contains(
+            model.GetIndexes(),
+            index =>
+                index.IsUnique
+                && index
+                    .Properties.Select(property => property.Name)
+                    .SequenceEqual(new[] { "TenantId", "SessionId", "AthleteId" })
+        );
         Assert.True(model.FindProperty("RowVersion")?.IsConcurrencyToken);
     }
 
@@ -31,7 +36,10 @@ public sealed class AttendanceModelTests
     }
 
     private static PostgreSqlAcademyDbContext OpenModel() =>
-        new(new DbContextOptionsBuilder<PostgreSqlAcademyDbContext>()
-            .UseNpgsql("Host=127.0.0.1;Database=model_only").Options,
-            new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" });
+        new(
+            new DbContextOptionsBuilder<PostgreSqlAcademyDbContext>()
+                .UseNpgsql("Host=127.0.0.1;Database=model_only")
+                .Options,
+            new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" }
+        );
 }

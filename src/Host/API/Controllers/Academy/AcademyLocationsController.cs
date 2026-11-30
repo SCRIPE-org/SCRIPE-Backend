@@ -1,3 +1,5 @@
+using Academy.Application.Commands;
+using Academy.Application.Queries;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -5,8 +7,6 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Academy.Application.Commands;
-using Academy.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -34,14 +34,21 @@ public sealed class AcademyLocationsController : ControllerBase
 
     [HttpGet]
     [PermissionRequired("academy-locations.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<ExternalLocationWireResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<ExternalLocationWireResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetLocations(
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
-        CancellationToken ct = default)
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? branchId = null,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetExternalLocationsQuery(branchId), ct);
         return result.IsSuccess
-            ? Ok(result.Value.Select(l => AcademyWireMapping.MapLocation(_idEncryption, l)).ToList())
+            ? Ok(
+                result.Value.Select(l => AcademyWireMapping.MapLocation(_idEncryption, l)).ToList()
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -49,9 +56,20 @@ public sealed class AcademyLocationsController : ControllerBase
     [PermissionRequired("academy-locations.create")]
     [ProducesResponseType(typeof(ExternalLocationWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateLocation([FromBody] CreateExternalLocationRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> CreateLocation(
+        [FromBody] CreateExternalLocationRequest request,
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptOptional(_idEncryption, request.BranchId, nameof(request.BranchId), out var branchId, out var err))
+        if (
+            !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.BranchId,
+                nameof(request.BranchId),
+                out var branchId,
+                out var err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -68,7 +86,10 @@ public sealed class AcademyLocationsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapLocation(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapLocation(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 }

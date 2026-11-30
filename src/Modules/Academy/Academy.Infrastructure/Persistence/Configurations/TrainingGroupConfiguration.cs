@@ -1,6 +1,6 @@
+using Academy.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Academy.Domain.Entities;
 
 namespace Academy.Infrastructure.Persistence.Configurations;
 
@@ -22,7 +22,8 @@ public sealed class TrainingGroupConfiguration : IEntityTypeConfiguration<Traini
         builder.Property(e => e.ScheduleTimeZoneId).HasMaxLength(100);
         builder.Property(e => e.RowVersion).IsRowVersion();
 
-        builder.HasOne(e => e.Offering)
+        builder
+            .HasOne(e => e.Offering)
             .WithMany()
             .HasForeignKey(e => e.OfferingId)
             .OnDelete(DeleteBehavior.Restrict);

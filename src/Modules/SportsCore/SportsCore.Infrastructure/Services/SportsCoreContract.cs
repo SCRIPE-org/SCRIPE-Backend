@@ -28,7 +28,11 @@ public sealed class SportsCoreContract : ISportsCoreContract
     {
         // The caller-provided tenant ID is never authority for tenant data. The
         // effective tenant includes an authorized platform-admin drill-down.
-        if (tenantId != Guid.Empty && _currentUser?.IsAuthenticated == true && _currentUser.TenantId == tenantId)
+        if (
+            tenantId != Guid.Empty
+            && _currentUser?.IsAuthenticated == true
+            && _currentUser.TenantId == tenantId
+        )
         {
             error = Error.None;
             return true;
@@ -49,10 +53,12 @@ public sealed class SportsCoreContract : ISportsCoreContract
         return false;
     }
 
-    public async Task<Result<IReadOnlyList<SportDto>>> GetActiveSportsAsync(CancellationToken ct = default)
+    public async Task<Result<IReadOnlyList<SportDto>>> GetActiveSportsAsync(
+        CancellationToken ct = default
+    )
     {
-        IReadOnlyList<SportDto> sports = await _context.Sports
-            .AsNoTracking()
+        IReadOnlyList<SportDto> sports = await _context
+            .Sports.AsNoTracking()
             .Where(s => !s.IsDeleted && s.IsActive)
             .OrderBy(s => s.NameEn)
             .Select(s => new SportDto(
@@ -74,8 +80,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
         CancellationToken ct = default
     )
     {
-        IReadOnlyList<DisciplineDto> disciplines = await _context.Disciplines
-            .AsNoTracking()
+        IReadOnlyList<DisciplineDto> disciplines = await _context
+            .Disciplines.AsNoTracking()
             .Where(d => d.SportId == sportId && !d.IsDeleted && d.IsActive)
             .OrderBy(d => d.NameEn)
             .Select(d => new DisciplineDto(
@@ -93,10 +99,13 @@ public sealed class SportsCoreContract : ISportsCoreContract
         return Result<IReadOnlyList<DisciplineDto>>.Success(disciplines);
     }
 
-    public async Task<Result<SportDto?>> GetSportByIdAsync(Guid sportId, CancellationToken ct = default)
+    public async Task<Result<SportDto?>> GetSportByIdAsync(
+        Guid sportId,
+        CancellationToken ct = default
+    )
     {
-        var sport = await _context.Sports
-            .AsNoTracking()
+        var sport = await _context
+            .Sports.AsNoTracking()
             .Where(s => s.Id == sportId && !s.IsDeleted)
             .Select(s => new SportDto(
                 s.Id,
@@ -117,8 +126,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
         CancellationToken ct = default
     )
     {
-        var discipline = await _context.Disciplines
-            .AsNoTracking()
+        var discipline = await _context
+            .Disciplines.AsNoTracking()
             .Where(d => d.Id == disciplineId && !d.IsDeleted)
             .Select(d => new DisciplineDto(
                 d.Id,
@@ -137,8 +146,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
 
     public async Task<Result<bool>> IsSportValidAsync(Guid sportId, CancellationToken ct = default)
     {
-        var valid = await _context.Sports
-            .AsNoTracking()
+        var valid = await _context
+            .Sports.AsNoTracking()
             .AnyAsync(s => s.Id == sportId && !s.IsDeleted && s.IsActive, ct);
 
         return Result<bool>.Success(valid);
@@ -150,8 +159,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
         CancellationToken ct = default
     )
     {
-        var valid = await _context.Disciplines
-            .AsNoTracking()
+        var valid = await _context
+            .Disciplines.AsNoTracking()
             .AnyAsync(
                 d => d.Id == disciplineId && d.SportId == sportId && !d.IsDeleted && d.IsActive,
                 ct
@@ -178,8 +187,10 @@ public sealed class SportsCoreContract : ISportsCoreContract
             );
         }
 
-        var profile = await _context.AthleteProfiles
-            .Include(p => p.Participations.Where(part => !part.IsDeleted && part.IsActive))
+        var profile = await _context
+            .AthleteProfiles.Include(p =>
+                p.Participations.Where(part => !part.IsDeleted && part.IsActive)
+            )
                 .ThenInclude(part => part.Sport)
             .Include(p => p.Participations.Where(part => !part.IsDeleted && part.IsActive))
                 .ThenInclude(part => part.Discipline)
@@ -202,8 +213,10 @@ public sealed class SportsCoreContract : ISportsCoreContract
             await _context.SaveChangesAsync(ct);
         }
 
-        var participationDtos = profile.Participations
-            .Where(part => !part.IsDeleted && (part.Sport == null || !part.Sport.IsDeleted))
+        var participationDtos = profile
+            .Participations.Where(part =>
+                !part.IsDeleted && (part.Sport == null || !part.Sport.IsDeleted)
+            )
             .Select(part => new AthleteSportParticipationDto(
                 part.Id,
                 part.AthleteProfileId,
@@ -211,8 +224,12 @@ public sealed class SportsCoreContract : ISportsCoreContract
                 part.Sport?.NameEn ?? "Unknown Sport",
                 part.Sport?.NameAr ?? "رياضة غير معروفة",
                 part.DisciplineId,
-                part.Discipline != null && !part.Discipline.IsDeleted ? part.Discipline.NameEn : null,
-                part.Discipline != null && !part.Discipline.IsDeleted ? part.Discipline.NameAr : null,
+                part.Discipline != null && !part.Discipline.IsDeleted
+                    ? part.Discipline.NameEn
+                    : null,
+                part.Discipline != null && !part.Discipline.IsDeleted
+                    ? part.Discipline.NameAr
+                    : null,
                 part.SkillLevel,
                 part.JoinedDate,
                 part.IsActive
@@ -246,10 +263,14 @@ public sealed class SportsCoreContract : ISportsCoreContract
         }
 
         // Strict tenant isolation: verify athlete profile belongs to this tenant and is active/non-deleted
-        var profileExists = await _context.AthleteProfiles
-            .AsNoTracking()
+        var profileExists = await _context
+            .AthleteProfiles.AsNoTracking()
             .AnyAsync(
-                p => p.Id == athleteProfileId && p.TenantId == tenantId && !p.IsDeleted && p.IsActive,
+                p =>
+                    p.Id == athleteProfileId
+                    && p.TenantId == tenantId
+                    && !p.IsDeleted
+                    && p.IsActive,
                 ct
             );
 
@@ -263,8 +284,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
             );
         }
 
-        var sport = await _context.Sports
-            .AsNoTracking()
+        var sport = await _context
+            .Sports.AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == sportId && !s.IsDeleted && s.IsActive, ct);
 
         if (sport == null)
@@ -280,8 +301,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
         Discipline? discipline = null;
         if (disciplineId.HasValue)
         {
-            discipline = await _context.Disciplines
-                .AsNoTracking()
+            discipline = await _context
+                .Disciplines.AsNoTracking()
                 .FirstOrDefaultAsync(
                     d =>
                         d.Id == disciplineId.Value
@@ -303,15 +324,14 @@ public sealed class SportsCoreContract : ISportsCoreContract
         }
 
         // Idempotent upsert on (tenantId, athleteProfileId, sportId)
-        var existing = await _context.AthleteSportParticipations
-            .FirstOrDefaultAsync(
-                p =>
-                    p.TenantId == tenantId
-                    && p.AthleteProfileId == athleteProfileId
-                    && p.SportId == sportId
-                    && !p.IsDeleted,
-                ct
-            );
+        var existing = await _context.AthleteSportParticipations.FirstOrDefaultAsync(
+            p =>
+                p.TenantId == tenantId
+                && p.AthleteProfileId == athleteProfileId
+                && p.SportId == sportId
+                && !p.IsDeleted,
+            ct
+        );
 
         AthleteSportParticipation participation;
         if (existing != null)
@@ -371,7 +391,9 @@ public sealed class SportsCoreContract : ISportsCoreContract
         );
     }
 
-    public async Task<Result<IReadOnlyList<AthleteSportParticipationDto>>> GetAthleteParticipationsAsync(
+    public async Task<
+        Result<IReadOnlyList<AthleteSportParticipationDto>>
+    > GetAthleteParticipationsAsync(
         Guid athleteProfileId,
         Guid? tenantId,
         CancellationToken ct = default
@@ -384,8 +406,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
         }
 
         // Ensure the athlete profile belongs to the authorized effective tenant.
-        var profileExists = await _context.AthleteProfiles
-            .AsNoTracking()
+        var profileExists = await _context
+            .AthleteProfiles.AsNoTracking()
             .AnyAsync(
                 p => p.Id == athleteProfileId && p.TenantId == authorizedTenantId && !p.IsDeleted,
                 ct
@@ -394,12 +416,13 @@ public sealed class SportsCoreContract : ISportsCoreContract
         if (!profileExists)
         {
             // Strict isolation: do not return records for an athlete belonging to a different tenant.
-            IReadOnlyList<AthleteSportParticipationDto> empty = Array.Empty<AthleteSportParticipationDto>();
+            IReadOnlyList<AthleteSportParticipationDto> empty =
+                Array.Empty<AthleteSportParticipationDto>();
             return Result<IReadOnlyList<AthleteSportParticipationDto>>.Success(empty);
         }
 
-        var list = await _context.AthleteSportParticipations
-            .AsNoTracking()
+        var list = await _context
+            .AthleteSportParticipations.AsNoTracking()
             .Include(p => p.Sport)
             .Include(p => p.Discipline)
             .Where(p =>
@@ -417,8 +440,12 @@ public sealed class SportsCoreContract : ISportsCoreContract
                 part.Sport != null ? part.Sport.NameEn : "Sport",
                 part.Sport != null ? part.Sport.NameAr : "رياضة",
                 part.DisciplineId,
-                part.Discipline != null && !part.Discipline.IsDeleted ? part.Discipline.NameEn : null,
-                part.Discipline != null && !part.Discipline.IsDeleted ? part.Discipline.NameAr : null,
+                part.Discipline != null && !part.Discipline.IsDeleted
+                    ? part.Discipline.NameEn
+                    : null,
+                part.Discipline != null && !part.Discipline.IsDeleted
+                    ? part.Discipline.NameAr
+                    : null,
                 part.SkillLevel,
                 part.JoinedDate,
                 part.IsActive
@@ -426,8 +453,7 @@ public sealed class SportsCoreContract : ISportsCoreContract
             .ToListAsync(ct);
 
         // Read-time deduplication by SportId
-        IReadOnlyList<AthleteSportParticipationDto> deduplicated = list
-            .GroupBy(p => p.SportId)
+        IReadOnlyList<AthleteSportParticipationDto> deduplicated = list.GroupBy(p => p.SportId)
             .Select(g => g.First())
             .ToList();
 
@@ -451,8 +477,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
             return Result.Failure<bool>(error);
         }
 
-        var participations = await _context.AthleteSportParticipations
-            .Where(p =>
+        var participations = await _context
+            .AthleteSportParticipations.Where(p =>
                 p.TenantId == tenantId
                 && p.AthleteProfileId == athleteProfileId
                 && p.SportId == sportId
@@ -494,10 +520,14 @@ public sealed class SportsCoreContract : ISportsCoreContract
 
         // Anonymous-safe non-PII projection: callers MUST have already verified the
         // active athlete, active tenant, and Academy.Enabled via cardToken.
-        var activeProfileExists = await _context.AthleteProfiles
-            .AsNoTracking()
+        var activeProfileExists = await _context
+            .AthleteProfiles.AsNoTracking()
             .AnyAsync(
-                p => p.Id == athleteProfileId && p.TenantId == tenantId && !p.IsDeleted && p.IsActive,
+                p =>
+                    p.Id == athleteProfileId
+                    && p.TenantId == tenantId
+                    && !p.IsDeleted
+                    && p.IsActive,
                 ct
             );
 
@@ -507,8 +537,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
             return Result<IReadOnlyList<PublicAthleteSportDto>>.Success(empty);
         }
 
-        var sports = await _context.AthleteSportParticipations
-            .AsNoTracking()
+        var sports = await _context
+            .AthleteSportParticipations.AsNoTracking()
             .Where(p =>
                 p.TenantId == tenantId
                 && p.AthleteProfileId == athleteProfileId
@@ -547,8 +577,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
             return Result.Failure<IReadOnlyList<CoachSportProfileDto>>(error);
         }
 
-        IReadOnlyList<CoachSportProfileDto> list = await _context.CoachSportProfiles
-            .AsNoTracking()
+        IReadOnlyList<CoachSportProfileDto> list = await _context
+            .CoachSportProfiles.AsNoTracking()
             .Include(c => c.Sport)
             .Include(c => c.Discipline)
             .Where(c =>
@@ -595,8 +625,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
         }
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var query = _context.CoachSportProfiles
-            .AsNoTracking()
+        var query = _context
+            .CoachSportProfiles.AsNoTracking()
             .Include(c => c.Sport)
             .Include(c => c.Discipline)
             .Where(c =>
@@ -647,8 +677,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
         }
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var query = _context.CoachSportProfiles
-            .AsNoTracking()
+        var query = _context
+            .CoachSportProfiles.AsNoTracking()
             .Where(c =>
                 c.TenantId == tenantId
                 && c.StaffMemberId == staffMemberId
@@ -660,7 +690,9 @@ public sealed class SportsCoreContract : ISportsCoreContract
 
         if (disciplineId.HasValue)
         {
-            query = query.Where(c => c.DisciplineId == null || c.DisciplineId == disciplineId.Value);
+            query = query.Where(c =>
+                c.DisciplineId == null || c.DisciplineId == disciplineId.Value
+            );
         }
 
         var qualified = await query.AnyAsync(ct);
@@ -690,22 +722,25 @@ public sealed class SportsCoreContract : ISportsCoreContract
             );
         }
 
-        var sport = await _context.Sports
-            .AsNoTracking()
+        var sport = await _context
+            .Sports.AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == sportId && !s.IsDeleted && s.IsActive, ct);
 
         if (sport == null)
         {
             return Result.Failure<CoachSportProfileDto>(
-                Error.NotFound("SportsCore.Sport.NotFound", $"Active sport '{sportId}' was not found.")
+                Error.NotFound(
+                    "SportsCore.Sport.NotFound",
+                    $"Active sport '{sportId}' was not found."
+                )
             );
         }
 
         Discipline? discipline = null;
         if (disciplineId.HasValue)
         {
-            discipline = await _context.Disciplines
-                .AsNoTracking()
+            discipline = await _context
+                .Disciplines.AsNoTracking()
                 .FirstOrDefaultAsync(
                     d =>
                         d.Id == disciplineId.Value
@@ -726,8 +761,8 @@ public sealed class SportsCoreContract : ISportsCoreContract
             }
         }
 
-        var duplicateExists = await _context.CoachSportProfiles
-            .AsNoTracking()
+        var duplicateExists = await _context
+            .CoachSportProfiles.AsNoTracking()
             .AnyAsync(
                 c =>
                     c.TenantId == tenantId

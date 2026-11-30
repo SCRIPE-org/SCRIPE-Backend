@@ -1,3 +1,6 @@
+using Academy.Application.Commands;
+using Academy.Application.Queries;
+using Academy.Domain.Enums;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -5,9 +8,6 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Academy.Application.Commands;
-using Academy.Application.Queries;
-using Academy.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -35,14 +35,23 @@ public sealed class AcademyGroupsController : ControllerBase
 
     [HttpGet]
     [PermissionRequired("academy-groups.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<TrainingGroupWireResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<TrainingGroupWireResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetGroups(
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? offeringId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? offeringId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? branchId = null,
         [FromQuery] TrainingGroupStatus? status = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetTrainingGroupsQuery(offeringId, branchId, status), ct);
+        var result = await _mediator.Send(
+            new GetTrainingGroupsQuery(offeringId, branchId, status),
+            ct
+        );
         return result.IsSuccess
             ? Ok(result.Value.Select(g => AcademyWireMapping.MapGroup(_idEncryption, g)).ToList())
             : this.ErrorResult(result.Error);
@@ -54,7 +63,8 @@ public sealed class AcademyGroupsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetGroupById(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetTrainingGroupByIdQuery(id), ct);
         return result.IsSuccess
@@ -67,9 +77,20 @@ public sealed class AcademyGroupsController : ControllerBase
     [ProducesResponseType(typeof(TrainingGroupWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> CreateGroup([FromBody] CreateTrainingGroupRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> CreateGroup(
+        [FromBody] CreateTrainingGroupRequest request,
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.OfferingId, nameof(request.OfferingId), out var offeringId, out var err))
+        if (
+            !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.OfferingId,
+                nameof(request.OfferingId),
+                out var offeringId,
+                out var err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -91,7 +112,10 @@ public sealed class AcademyGroupsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapGroup(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapGroup(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -103,7 +127,8 @@ public sealed class AcademyGroupsController : ControllerBase
     public async Task<IActionResult> UpdateGroup(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] UpdateTrainingGroupRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateTrainingGroupCommand(
             id,
@@ -135,7 +160,8 @@ public sealed class AcademyGroupsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ArchiveGroup(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new ArchiveTrainingGroupCommand(id), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -143,30 +169,48 @@ public sealed class AcademyGroupsController : ControllerBase
 
     [HttpGet("{id}/roster")]
     [PermissionRequired("academy-groups.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<GroupRosterItemWireResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<GroupRosterItemWireResponse>),
+        StatusCodes.Status200OK
+    )]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetRoster(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromQuery] bool activeOnly = true,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetGroupRosterQuery(id, activeOnly), ct);
         return result.IsSuccess
-            ? Ok(result.Value.Select(r => AcademyWireMapping.MapRosterItem(_idEncryption, r)).ToList())
+            ? Ok(
+                result
+                    .Value.Select(r => AcademyWireMapping.MapRosterItem(_idEncryption, r))
+                    .ToList()
+            )
             : this.ErrorResult(result.Error);
     }
 
     [HttpGet("available-coaches")]
     [PermissionRequired("academy-groups.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<AvailableCoachWireResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<AvailableCoachWireResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetAvailableCoaches(
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? sportId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
-        CancellationToken ct = default)
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? sportId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? branchId = null,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetAvailableCoachesQuery(sportId, branchId), ct);
         return result.IsSuccess
-            ? Ok(result.Value.Select(c => AcademyWireMapping.MapAvailableCoach(_idEncryption, c)).ToList())
+            ? Ok(
+                result
+                    .Value.Select(c => AcademyWireMapping.MapAvailableCoach(_idEncryption, c))
+                    .ToList()
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -179,17 +223,34 @@ public sealed class AcademyGroupsController : ControllerBase
     public async Task<IActionResult> AssignAthlete(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] AssignAthleteToGroupRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.EnrollmentId, nameof(request.EnrollmentId), out var enrollmentId, out var err))
+        if (
+            !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.EnrollmentId,
+                nameof(request.EnrollmentId),
+                out var enrollmentId,
+                out var err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
 
-        var command = new AssignAthleteToGroupCommand(id, enrollmentId, request.StartDate, request.AgeOverrideJustification);
+        var command = new AssignAthleteToGroupCommand(
+            id,
+            enrollmentId,
+            request.StartDate,
+            request.AgeOverrideJustification
+        );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapMembership(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapMembership(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -202,7 +263,8 @@ public sealed class AcademyGroupsController : ControllerBase
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid membershipId,
         [FromQuery] string? reason = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new RemoveAthleteFromGroupCommand(id, membershipId, reason);
         var result = await _mediator.Send(command, ct);
@@ -219,14 +281,29 @@ public sealed class AcademyGroupsController : ControllerBase
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid membershipId,
         [FromBody] TransferAthleteGroupRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.TargetGroupId, nameof(request.TargetGroupId), out var targetGroupId, out var err))
+        if (
+            !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.TargetGroupId,
+                nameof(request.TargetGroupId),
+                out var targetGroupId,
+                out var err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
 
-        var command = new TransferAthleteGroupCommand(membershipId, targetGroupId, request.Reason, request.EffectiveDate, request.AgeOverrideJustification);
+        var command = new TransferAthleteGroupCommand(
+            membershipId,
+            targetGroupId,
+            request.Reason,
+            request.EffectiveDate,
+            request.AgeOverrideJustification
+        );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
             ? Ok(AcademyWireMapping.MapMembership(_idEncryption, result.Value))
@@ -242,17 +319,34 @@ public sealed class AcademyGroupsController : ControllerBase
     public async Task<IActionResult> AssignCoach(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] AssignGroupCoachRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.StaffMemberId, nameof(request.StaffMemberId), out var staffMemberId, out var err))
+        if (
+            !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.StaffMemberId,
+                nameof(request.StaffMemberId),
+                out var staffMemberId,
+                out var err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
 
-        var command = new AssignGroupCoachCommand(id, staffMemberId, request.Role, request.AssignedDate);
+        var command = new AssignGroupCoachCommand(
+            id,
+            staffMemberId,
+            request.Role,
+            request.AssignedDate
+        );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapGroupCoach(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapGroupCoach(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -264,7 +358,8 @@ public sealed class AcademyGroupsController : ControllerBase
     public async Task<IActionResult> RemoveCoach(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid coachId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new RemoveGroupCoachCommand(id, coachId);
         var result = await _mediator.Send(command, ct);

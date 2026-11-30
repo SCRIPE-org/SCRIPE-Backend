@@ -15,17 +15,16 @@ public static class DependencyInjection
     /// <summary>
     /// Add Academy Application services.
     /// </summary>
-    public static IServiceCollection AddAcademyApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddAcademyApplication(this IServiceCollection services)
     {
         services.AddScoped<AcademyYouthSafeguardingFieldEvaluator>();
         services.AddScoped<IContextualFieldRestrictionEvaluator>(sp =>
-            sp.GetRequiredService<AcademyYouthSafeguardingFieldEvaluator>());
+            sp.GetRequiredService<AcademyYouthSafeguardingFieldEvaluator>()
+        );
 
         services.AddAcademySearchAndDataExchange();
 
-        return services.AddScoped<TrainingSessionService>()
-            .AddScoped<SessionAttendanceService>();
+        return services.AddScoped<TrainingSessionService>().AddScoped<SessionAttendanceService>();
     }
 
     /// <summary>

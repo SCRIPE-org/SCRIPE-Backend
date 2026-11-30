@@ -1,6 +1,6 @@
+using Academy.Domain.Enums;
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using Academy.Domain.Enums;
 
 namespace Academy.Domain.Entities;
 
@@ -8,7 +8,10 @@ namespace Academy.Domain.Entities;
 /// Operational term or season within an Academy tenant.
 /// Governs the delivery window for program offerings.
 /// </summary>
-public sealed class AcademySeason : AuditableEntity<Guid>, ITenantAwareEntity, IConcurrencyAwareEntity
+public sealed class AcademySeason
+    : AuditableEntity<Guid>,
+        ITenantAwareEntity,
+        IConcurrencyAwareEntity
 {
     public Guid? TenantId { get; set; }
     public string NameEn { get; set; } = string.Empty;

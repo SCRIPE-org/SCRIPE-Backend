@@ -364,7 +364,16 @@ public sealed partial class RuntimeArchitectureTests
             {
                 "Academy",
                 ["Academy"],
-                ["Auth", "Compliance", "Entitlements", "Identity", "Integrations", "Marketplace", "Plugins", "Venue"]
+                [
+                    "Auth",
+                    "Compliance",
+                    "Entitlements",
+                    "Identity",
+                    "Integrations",
+                    "Marketplace",
+                    "Plugins",
+                    "Venue",
+                ]
             },
             {
                 "Identity",

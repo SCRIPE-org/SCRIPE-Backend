@@ -1,3 +1,5 @@
+using Academy.Application.Commands;
+using Academy.Application.Queries;
 using API.Controllers.SportsCore;
 using API.Extensions;
 using API.Filters;
@@ -8,8 +10,6 @@ using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Architecture;
-using Academy.Application.Commands;
-using Academy.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -41,12 +41,19 @@ public sealed class AcademySportsController : ControllerBase
     /// </summary>
     [HttpGet("setup/sports")]
     [PermissionRequired("academy-programs.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<AcademySetupSportWireResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<AcademySetupSportWireResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetSetupSports(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetAcademySetupSportsQuery(), ct);
         return result.IsSuccess
-            ? Ok(result.Value.Select(s => AcademyWireMapping.MapSetupSport(_idEncryption, s)).ToList())
+            ? Ok(
+                result
+                    .Value.Select(s => AcademyWireMapping.MapSetupSport(_idEncryption, s))
+                    .ToList()
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -59,11 +66,14 @@ public sealed class AcademySportsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> EnableSport(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sportId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (sportId == Guid.Empty)
         {
-            return this.ErrorResult(Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier."));
+            return this.ErrorResult(
+                Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier.")
+            );
         }
 
         var result = await _mediator.Send(new EnableAcademySportCommand(sportId), ct);
@@ -80,11 +90,14 @@ public sealed class AcademySportsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DisableSport(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sportId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (sportId == Guid.Empty)
         {
-            return this.ErrorResult(Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier."));
+            return this.ErrorResult(
+                Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier.")
+            );
         }
 
         var result = await _mediator.Send(new DisableAcademySportCommand(sportId), ct);
@@ -106,14 +119,17 @@ public sealed class AcademySportsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        IReadOnlyList<SportResponse> response = result.Value.Select(s => new SportResponse(
-            AcademyWireMapping.EncryptReq(_idEncryption, s.Id),
-            s.Code,
-            s.NameEn,
-            s.NameAr,
-            s.DescriptionEn,
-            s.DescriptionAr,
-            s.IsActive)).ToList();
+        IReadOnlyList<SportResponse> response = result
+            .Value.Select(s => new SportResponse(
+                AcademyWireMapping.EncryptReq(_idEncryption, s.Id),
+                s.Code,
+                s.NameEn,
+                s.NameAr,
+                s.DescriptionEn,
+                s.DescriptionAr,
+                s.IsActive
+            ))
+            .ToList();
         return Ok(response);
     }
 }

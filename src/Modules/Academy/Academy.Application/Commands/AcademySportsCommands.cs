@@ -1,11 +1,11 @@
+using Academy.Application.Abstractions;
+using Academy.Domain.Entities;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using Academy.Application.Abstractions;
-using Academy.Domain.Entities;
 
 namespace Academy.Application.Commands;
 
@@ -15,7 +15,8 @@ public sealed record EnableAcademySportCommand(Guid SportId) : ICommand, IRequir
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class EnableAcademySportCommandHandler : IRequestHandler<EnableAcademySportCommand, Result>
+public sealed class EnableAcademySportCommandHandler
+    : IRequestHandler<EnableAcademySportCommand, Result>
 {
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
@@ -26,7 +27,8 @@ public sealed class EnableAcademySportCommandHandler : IRequestHandler<EnableAca
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
         IAcademyUnitOfWork unitOfWork,
         ISportsCoreContract sportsContract,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _tenantSportRepository = tenantSportRepository;
         _unitOfWork = unitOfWork;
@@ -43,7 +45,9 @@ public sealed class EnableAcademySportCommandHandler : IRequestHandler<EnableAca
 
         if (request.SportId == Guid.Empty)
         {
-            return Result.Failure(Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier."));
+            return Result.Failure(
+                Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -60,8 +64,12 @@ public sealed class EnableAcademySportCommandHandler : IRequestHandler<EnableAca
             return Result.Failure(Error.NotFound("Sport not found in canonical catalog."));
         }
 
-        var existing = (await _tenantSportRepository.FindAsync(
-            ts => ts.TenantId == tenantId && ts.SportId == request.SportId, ct)).FirstOrDefault();
+        var existing = (
+            await _tenantSportRepository.FindAsync(
+                ts => ts.TenantId == tenantId && ts.SportId == request.SportId,
+                ct
+            )
+        ).FirstOrDefault();
 
         if (existing == null)
         {
@@ -72,7 +80,7 @@ public sealed class EnableAcademySportCommandHandler : IRequestHandler<EnableAca
                 SportId = request.SportId,
                 IsActive = true,
                 EnabledAt = DateTime.UtcNow,
-                DisabledAt = null
+                DisabledAt = null,
             };
             await _tenantSportRepository.AddAsync(tenantSport, ct);
         }
@@ -95,7 +103,8 @@ public sealed record DisableAcademySportCommand(Guid SportId) : ICommand, IRequi
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class DisableAcademySportCommandHandler : IRequestHandler<DisableAcademySportCommand, Result>
+public sealed class DisableAcademySportCommandHandler
+    : IRequestHandler<DisableAcademySportCommand, Result>
 {
     private readonly IAcademyRepository<AcademyTenantSport> _tenantSportRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
@@ -106,7 +115,8 @@ public sealed class DisableAcademySportCommandHandler : IRequestHandler<DisableA
         IAcademyRepository<AcademyTenantSport> tenantSportRepository,
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyUnitOfWork unitOfWork,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _tenantSportRepository = tenantSportRepository;
         _programRepository = programRepository;
@@ -123,23 +133,34 @@ public sealed class DisableAcademySportCommandHandler : IRequestHandler<DisableA
 
         if (request.SportId == Guid.Empty)
         {
-            return Result.Failure(Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier."));
+            return Result.Failure(
+                Error.Validation(ErrorCodes.InvalidId, "Invalid sport identifier.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         var activePrograms = await _programRepository.FindAsync(
-            p => p.TenantId == tenantId && p.SportId == request.SportId && !p.IsDeleted, ct);
+            p => p.TenantId == tenantId && p.SportId == request.SportId && !p.IsDeleted,
+            ct
+        );
 
         if (activePrograms.Count > 0)
         {
             var programNames = string.Join(", ", activePrograms.Select(p => p.NameEn));
-            return Result.Failure(Error.Conflict(
-                $"Cannot disable sport while active programs exist ({programNames}). Please archive or reassign programs first."));
+            return Result.Failure(
+                Error.Conflict(
+                    $"Cannot disable sport while active programs exist ({programNames}). Please archive or reassign programs first."
+                )
+            );
         }
 
-        var existing = (await _tenantSportRepository.FindAsync(
-            ts => ts.TenantId == tenantId && ts.SportId == request.SportId, ct)).FirstOrDefault();
+        var existing = (
+            await _tenantSportRepository.FindAsync(
+                ts => ts.TenantId == tenantId && ts.SportId == request.SportId,
+                ct
+            )
+        ).FirstOrDefault();
 
         if (existing != null)
         {

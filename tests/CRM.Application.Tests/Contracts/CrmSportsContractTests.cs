@@ -13,15 +13,7 @@ public sealed class CrmSportsContractTests
         var sportsCore = Substitute.For<ISportsCoreContract>();
         IReadOnlyList<SportDto> expected =
         [
-            new SportDto(
-                Guid.NewGuid(),
-                "FOOTBALL",
-                "Football",
-                "كرة القدم",
-                null,
-                null,
-                true
-            ),
+            new SportDto(Guid.NewGuid(), "FOOTBALL", "Football", "كرة القدم", null, null, true),
         ];
         sportsCore
             .GetActiveSportsAsync(Arg.Any<CancellationToken>())
@@ -58,23 +50,21 @@ public sealed class CrmSportsContractTests
         sportsCore
             .GetAthleteParticipationsAsync(profileId, tenantId, Arg.Any<CancellationToken>())
             .Returns(
-                Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(
-                    [
-                        new AthleteSportParticipationDto(
-                            Guid.NewGuid(),
-                            profileId,
-                            sportId,
-                            "Padel",
-                            "بادل",
-                            null,
-                            null,
-                            null,
-                            "Intermediate",
-                            new DateOnly(2026, 9, 1),
-                            true
-                        ),
-                    ]
-                )
+                Result.Success<IReadOnlyList<AthleteSportParticipationDto>>([
+                    new AthleteSportParticipationDto(
+                        Guid.NewGuid(),
+                        profileId,
+                        sportId,
+                        "Padel",
+                        "بادل",
+                        null,
+                        null,
+                        null,
+                        "Intermediate",
+                        new DateOnly(2026, 9, 1),
+                        true
+                    ),
+                ])
             );
 
         var sut = new CrmSportsContract(sportsCore);

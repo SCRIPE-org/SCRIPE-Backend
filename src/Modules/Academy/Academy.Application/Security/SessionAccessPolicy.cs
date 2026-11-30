@@ -11,9 +11,20 @@ public static class SessionAccessPolicy
     public const string Update = "academy-sessions.update";
     public const string Cancel = "academy-sessions.cancel";
 
-    public static bool CanAccess(ICurrentUser user, Guid tenant, Guid branch, string permission, bool assigned)
+    public static bool CanAccess(
+        ICurrentUser user,
+        Guid tenant,
+        Guid branch,
+        string permission,
+        bool assigned
+    )
     {
-        if (tenant == Guid.Empty || branch == Guid.Empty || user.TenantId != tenant || !user.HasPermission(permission))
+        if (
+            tenant == Guid.Empty
+            || branch == Guid.Empty
+            || user.TenantId != tenant
+            || !user.HasPermission(permission)
+        )
             return false;
 
         if (user.IsSystemProtectedAdmin)
@@ -25,7 +36,11 @@ public static class SessionAccessPolicy
         return GetScope(user, permission).Allows(branch, assigned);
     }
 
-    public static SessionPermissionScope GetScope(ICurrentUser user, string permission, string? unassignedPermission = null)
+    public static SessionPermissionScope GetScope(
+        ICurrentUser user,
+        string permission,
+        string? unassignedPermission = null
+    )
     {
         if (user.IsSystemProtectedAdmin)
             return new(true, null, false, false);
@@ -41,7 +56,8 @@ public static class SessionAccessPolicy
         {
             var expansionPermission = unassignedPermission ?? ViewAll;
             var unassignedScope = user.PermissionScopes?.GetValueOrDefault(expansionPermission);
-            assignmentOnly |= !user.HasPermission(expansionPermission)
+            assignmentOnly |=
+                !user.HasPermission(expansionPermission)
                 || string.Equals(unassignedScope, "own", StringComparison.OrdinalIgnoreCase);
         }
 
@@ -52,9 +68,17 @@ public static class SessionAccessPolicy
 }
 
 public readonly record struct SessionPermissionScope(
-    bool AllBranches, Guid? BranchId, bool AssignmentOnly, bool AssignmentGrantsBranch)
+    bool AllBranches,
+    Guid? BranchId,
+    bool AssignmentOnly,
+    bool AssignmentGrantsBranch
+)
 {
     public bool Allows(Guid branch, bool assigned) =>
-        (!AssignmentOnly || assigned) &&
-        (AllBranches || BranchId == branch || (BranchId is null && AssignmentGrantsBranch && assigned));
+        (!AssignmentOnly || assigned)
+        && (
+            AllBranches
+            || BranchId == branch
+            || (BranchId is null && AssignmentGrantsBranch && assigned)
+        );
 }

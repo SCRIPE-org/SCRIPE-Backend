@@ -1,13 +1,13 @@
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Sports;
-using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
+using Core.Application.Common;
 
 namespace Academy.Application.Queries;
 
@@ -23,7 +23,8 @@ public sealed record GetAthletesQuery(
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, Result<IReadOnlyList<AthleteDto>>>
+public sealed class GetAthletesQueryHandler
+    : IRequestHandler<GetAthletesQuery, Result<IReadOnlyList<AthleteDto>>>
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly ISportsCoreContract _sportsContract;
@@ -44,7 +45,8 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
         IAcademyRepository<AcademyProgram> programRepository,
         IOperationalScopeAccessResolver scopeResolver,
         IAcademyAssignmentScopeGuard assignmentScopeGuard,
-        IAcademyRepository<GroupMembership> membershipRepository)
+        IAcademyRepository<GroupMembership> membershipRepository
+    )
     {
         _athleteRepository = athleteRepository;
         _sportsContract = sportsContract;
@@ -57,29 +59,48 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
         _membershipRepository = membershipRepository;
     }
 
-    public async Task<Result<IReadOnlyList<AthleteDto>>> Handle(GetAthletesQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<AthleteDto>>> Handle(
+        GetAthletesQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<IReadOnlyList<AthleteDto>>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<IReadOnlyList<AthleteDto>>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<IReadOnlyList<AthleteDto>>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<IReadOnlyList<AthleteDto>>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, request.BranchId.Value, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    request.BranchId.Value,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
-                return Result.Failure<IReadOnlyList<AthleteDto>>(Error.Forbidden("Access to athletes in this branch is not authorized."));
+                return Result.Failure<IReadOnlyList<AthleteDto>>(
+                    Error.Forbidden("Access to athletes in this branch is not authorized.")
+                );
             }
         }
 
-        var athletes = await _athleteRepository.FindAsync(a => a.TenantId == tenantId && !a.IsDeleted, ct);
+        var athletes = await _athleteRepository.FindAsync(
+            a => a.TenantId == tenantId && !a.IsDeleted,
+            ct
+        );
 
         if (request.BranchId.HasValue)
         {
@@ -93,31 +114,58 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
                 .Distinct()
                 .ToList();
 
-            var accessibleBranches = distinctBranches.Count == 0
-                ? new HashSet<Guid>()
-                : (await _scopeResolver.GetAccessibleBranchIdsAsync(tenantId, distinctBranches, "branches.scope-override", ct)).ToHashSet();
+            var accessibleBranches =
+                distinctBranches.Count == 0
+                    ? new HashSet<Guid>()
+                    : (
+                        await _scopeResolver.GetAccessibleBranchIdsAsync(
+                            tenantId,
+                            distinctBranches,
+                            "branches.scope-override",
+                            ct
+                        )
+                    ).ToHashSet();
 
             var isTenantWide = _currentUser.HasPermission("branches.scope-override");
             athletes = athletes
-                .Where(a => a.PrimaryBranchId.HasValue
-                    ? accessibleBranches.Contains(a.PrimaryBranchId.Value)
-                    : isTenantWide)
+                .Where(a =>
+                    a.PrimaryBranchId.HasValue
+                        ? accessibleBranches.Contains(a.PrimaryBranchId.Value)
+                        : isTenantWide
+                )
                 .ToList();
         }
 
-        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted("academy-athletes.view") ?? false;
-        if (isAssignmentRestricted && _assignmentScopeGuard != null && _membershipRepository != null)
+        var isAssignmentRestricted =
+            _assignmentScopeGuard?.IsAssignmentRestricted("academy-athletes.view") ?? false;
+        if (
+            isAssignmentRestricted
+            && _assignmentScopeGuard != null
+            && _membershipRepository != null
+        )
         {
-            var assignedGroupIds = await _assignmentScopeGuard.GetAssignedGroupIdsAsync(tenantId, ct);
+            var assignedGroupIds = await _assignmentScopeGuard.GetAssignedGroupIdsAsync(
+                tenantId,
+                ct
+            );
             if (assignedGroupIds.Count == 0)
             {
-                return Result<IReadOnlyList<AthleteDto>>.Success((IReadOnlyList<AthleteDto>)Array.Empty<AthleteDto>());
+                return Result<IReadOnlyList<AthleteDto>>.Success(
+                    (IReadOnlyList<AthleteDto>)Array.Empty<AthleteDto>()
+                );
             }
 
             var assignedGroupSet = assignedGroupIds.ToHashSet();
-            var assignedAthleteIds = (await _membershipRepository.FindAsync(
-                m => m.TenantId == tenantId && assignedGroupSet.Contains(m.GroupId) && m.Status == GroupMembershipStatus.Active && m.EndDate == null,
-                ct))
+            var assignedAthleteIds = (
+                await _membershipRepository.FindAsync(
+                    m =>
+                        m.TenantId == tenantId
+                        && assignedGroupSet.Contains(m.GroupId)
+                        && m.Status == GroupMembershipStatus.Active
+                        && m.EndDate == null,
+                    ct
+                )
+            )
                 .Select(m => m.AthleteId)
                 .ToHashSet();
 
@@ -127,7 +175,10 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
         if (request.MinorsOnly.HasValue)
         {
             athletes = athletes
-                .Where(a => (a.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(a.DateOfBirth)) == request.MinorsOnly.Value)
+                .Where(a =>
+                    (a.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(a.DateOfBirth))
+                    == request.MinorsOnly.Value
+                )
                 .ToList();
         }
 
@@ -135,42 +186,69 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
         {
             var search = request.Search.Trim().ToLowerInvariant();
             var canSearchPhones = YouthSafeguardingPolicy.HasGuardianPhoneAuthority(
-                new YouthSafeguardingContext(_currentUser, tenantId, Guid.Empty, isAssignmentRestricted, false, false));
+                new YouthSafeguardingContext(
+                    _currentUser,
+                    tenantId,
+                    Guid.Empty,
+                    isAssignmentRestricted,
+                    false,
+                    false
+                )
+            );
 
-            athletes = athletes.Where(a =>
-                a.FirstNameEn.ToLowerInvariant().Contains(search) ||
-                a.LastNameEn.ToLowerInvariant().Contains(search) ||
-                a.FirstNameAr.ToLowerInvariant().Contains(search) ||
-                a.LastNameAr.ToLowerInvariant().Contains(search) ||
-                a.MembershipNumber.ToLowerInvariant().Contains(search) ||
-                (canSearchPhones && a.GuardianPhone != null && a.GuardianPhone.Contains(search)) ||
-                (canSearchPhones && a.PhoneNumber != null && a.PhoneNumber.Contains(search))
-            ).ToList();
+            athletes = athletes
+                .Where(a =>
+                    a.FirstNameEn.ToLowerInvariant().Contains(search)
+                    || a.LastNameEn.ToLowerInvariant().Contains(search)
+                    || a.FirstNameAr.ToLowerInvariant().Contains(search)
+                    || a.LastNameAr.ToLowerInvariant().Contains(search)
+                    || a.MembershipNumber.ToLowerInvariant().Contains(search)
+                    || (
+                        canSearchPhones
+                        && a.GuardianPhone != null
+                        && a.GuardianPhone.Contains(search)
+                    )
+                    || (canSearchPhones && a.PhoneNumber != null && a.PhoneNumber.Contains(search))
+                )
+                .ToList();
         }
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
         var filtered = new List<AthleteDto>();
 
-        foreach (var athlete in athletes.OrderBy(a => a.MembershipNumber, StringComparer.Ordinal).ThenBy(a => a.Id))
+        foreach (
+            var athlete in athletes
+                .OrderBy(a => a.MembershipNumber, StringComparer.Ordinal)
+                .ThenBy(a => a.Id)
+        )
         {
-            var partResult = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
+            var partResult = await _sportsContract.GetAthleteParticipationsAsync(
+                athlete.AthleteProfileId,
+                athlete.TenantId,
+                ct
+            );
             if (!partResult.IsSuccess)
             {
                 return Result.Failure<IReadOnlyList<AthleteDto>>(partResult.Error);
             }
 
-            var participations = partResult.Value
-                .GroupBy(p => p.SportId)
+            var participations = partResult
+                .Value.GroupBy(p => p.SportId)
                 .Select(g => g.First())
                 .ToList();
 
-            if (request.SportId.HasValue && !participations.Any(p => p.SportId == request.SportId.Value))
+            if (
+                request.SportId.HasValue
+                && !participations.Any(p => p.SportId == request.SportId.Value)
+            )
             {
                 continue;
             }
 
-            filtered.Add(ToSanitizedAthleteDto(athlete, participations, tenantId, isAssignmentRestricted));
+            filtered.Add(
+                ToSanitizedAthleteDto(athlete, participations, tenantId, isAssignmentRestricted)
+            );
         }
 
         IReadOnlyList<AthleteDto> dtos = filtered
@@ -185,9 +263,11 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
         AcademyAthlete athlete,
         IReadOnlyList<AthleteSportParticipationDto> participations,
         Guid tenantId,
-        bool isAssignedCoach)
+        bool isAssignedCoach
+    )
     {
-        var isMinor = athlete.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(athlete.DateOfBirth);
+        var isMinor =
+            athlete.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(athlete.DateOfBirth);
         var sanitized = YouthSafeguardingPolicy.SanitizeForUser(
             new YouthAthleteRecord(
                 athlete.Id,
@@ -239,12 +319,14 @@ public sealed class GetAthletesQueryHandler : IRequestHandler<GetAthletesQuery, 
 }
 
 public sealed record GetAthleteByIdQuery(Guid AthleteId)
-    : IQuery<Result<AthleteDto>>, IRequireFeature
+    : IQuery<Result<AthleteDto>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQuery, Result<AthleteDto>>
+public sealed class GetAthleteByIdQueryHandler
+    : IRequestHandler<GetAthleteByIdQuery, Result<AthleteDto>>
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly ISportsCoreContract _sportsContract;
@@ -263,7 +345,8 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyRepository<AcademyProgram> programRepository,
         IOperationalScopeAccessResolver scopeResolver,
-        IAcademyAssignmentScopeGuard assignmentScopeGuard)
+        IAcademyAssignmentScopeGuard assignmentScopeGuard
+    )
     {
         _athleteRepository = athleteRepository;
         _sportsContract = sportsContract;
@@ -279,13 +362,17 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<AthleteDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<AthleteDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<AthleteDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<AthleteDto>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var athlete = await _athleteRepository.GetByIdAsync(request.AthleteId, ct);
@@ -294,10 +381,14 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
             return Result.Failure<AthleteDto>(Error.NotFound("Athlete not found."));
         }
 
-        var isAssignedCoach = _assignmentScopeGuard != null
+        var isAssignedCoach =
+            _assignmentScopeGuard != null
             && await _assignmentScopeGuard.IsAssignedCoachForAthleteAsync(tenantId, athlete.Id, ct);
 
-        if (_assignmentScopeGuard?.IsAssignmentRestricted("academy-athletes.view") == true && !isAssignedCoach)
+        if (
+            _assignmentScopeGuard?.IsAssignmentRestricted("academy-athletes.view") == true
+            && !isAssignedCoach
+        )
         {
             return Result.Failure<AthleteDto>(Error.NotFound("Athlete not found."));
         }
@@ -306,7 +397,14 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
         {
             if (athlete.PrimaryBranchId.HasValue)
             {
-                if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, athlete.PrimaryBranchId.Value, "branches.scope-override", ct))
+                if (
+                    !await _scopeResolver!.CanAccessBranchAsync(
+                        tenantId,
+                        athlete.PrimaryBranchId.Value,
+                        "branches.scope-override",
+                        ct
+                    )
+                )
                 {
                     return Result.Failure<AthleteDto>(Error.NotFound("Athlete not found."));
                 }
@@ -317,18 +415,23 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
             }
         }
 
-        var partResult = await _sportsContract.GetAthleteParticipationsAsync(athlete.AthleteProfileId, athlete.TenantId, ct);
+        var partResult = await _sportsContract.GetAthleteParticipationsAsync(
+            athlete.AthleteProfileId,
+            athlete.TenantId,
+            ct
+        );
         if (!partResult.IsSuccess)
         {
             return Result.Failure<AthleteDto>(partResult.Error);
         }
 
-        var participations = partResult.Value
-            .GroupBy(p => p.SportId)
+        var participations = partResult
+            .Value.GroupBy(p => p.SportId)
             .Select(g => g.First())
             .ToList();
 
-        var isMinor = athlete.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(athlete.DateOfBirth);
+        var isMinor =
+            athlete.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(athlete.DateOfBirth);
         var sanitized = YouthSafeguardingPolicy.SanitizeForUser(
             new YouthAthleteRecord(
                 athlete.Id,
@@ -383,7 +486,8 @@ public sealed class GetAthleteByIdQueryHandler : IRequestHandler<GetAthleteByIdQ
 
 public sealed record GetAthleteCardQuery(string CardToken) : IQuery<Result<AthleteCardDto>>;
 
-public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQuery, Result<AthleteCardDto>>
+public sealed class GetAthleteCardQueryHandler
+    : IRequestHandler<GetAthleteCardQuery, Result<AthleteCardDto>>
 {
     private const int MaxCardTokenLength = 128;
 
@@ -400,7 +504,8 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
         IFeatureChecker featureChecker,
         ITenantInfoResolver tenantInfoResolver,
         IBranchOperationsReader branchReader,
-        IQrCodeGenerator? qrGenerator = null)
+        IQrCodeGenerator? qrGenerator = null
+    )
     {
         _athleteRepository = athleteRepository;
         _sportsCoreContract = sportsCoreContract;
@@ -410,21 +515,29 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
         _qrGenerator = qrGenerator;
     }
 
-    public async Task<Result<AthleteCardDto>> Handle(GetAthleteCardQuery request, CancellationToken ct)
+    public async Task<Result<AthleteCardDto>> Handle(
+        GetAthleteCardQuery request,
+        CancellationToken ct
+    )
     {
         var token = request.CardToken?.Trim();
         if (string.IsNullOrWhiteSpace(token) || token.Length > MaxCardTokenLength)
         {
-            return Result.Failure<AthleteCardDto>(Error.NotFound("Digital athlete card not found."));
+            return Result.Failure<AthleteCardDto>(
+                Error.NotFound("Digital athlete card not found.")
+            );
         }
 
         var athlete = await _athleteRepository.FirstOrDefaultIgnoreFiltersAsync(
             a => !a.IsDeleted && a.Status == "Active" && a.QrCodeToken == token,
-            ct);
+            ct
+        );
 
         if (athlete == null || !athlete.TenantId.HasValue || athlete.TenantId.Value == Guid.Empty)
         {
-            return Result.Failure<AthleteCardDto>(Error.NotFound("Digital athlete card not found."));
+            return Result.Failure<AthleteCardDto>(
+                Error.NotFound("Digital athlete card not found.")
+            );
         }
 
         var tenantId = athlete.TenantId.Value;
@@ -432,19 +545,27 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
         var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
         if (tenantInfo is not { IsActive: true, IsSuspended: false, IsDeleted: false })
         {
-            return Result.Failure<AthleteCardDto>(Error.NotFound("Digital athlete card not found."));
+            return Result.Failure<AthleteCardDto>(
+                Error.NotFound("Digital athlete card not found.")
+            );
         }
 
         if (!await _featureChecker.IsEnabledAsync(tenantId, "Academy.Enabled", ct))
         {
-            return Result.Failure<AthleteCardDto>(Error.NotFound("Digital athlete card not found."));
+            return Result.Failure<AthleteCardDto>(
+                Error.NotFound("Digital athlete card not found.")
+            );
         }
 
         string? primaryBranchNameEn = null;
         string? primaryBranchNameAr = null;
         if (athlete.PrimaryBranchId.HasValue)
         {
-            var branchResult = await _branchReader.GetActiveByIdAsync(tenantId, athlete.PrimaryBranchId.Value, ct);
+            var branchResult = await _branchReader.GetActiveByIdAsync(
+                tenantId,
+                athlete.PrimaryBranchId.Value,
+                ct
+            );
             if (branchResult.IsSuccess)
             {
                 primaryBranchNameEn = branchResult.Value.BranchName;
@@ -453,11 +574,20 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
         }
 
         IReadOnlyList<AthleteCardSportDto> sports = Array.Empty<AthleteCardSportDto>();
-        var publicSportsResult = await _sportsCoreContract.GetPublicAthleteSportsAsync(tenantId, athlete.AthleteProfileId, ct);
+        var publicSportsResult = await _sportsCoreContract.GetPublicAthleteSportsAsync(
+            tenantId,
+            athlete.AthleteProfileId,
+            ct
+        );
         if (publicSportsResult.IsSuccess && publicSportsResult.Value != null)
         {
-            sports = publicSportsResult.Value
-                .Select(s => new AthleteCardSportDto(s.SportNameEn, s.SportNameAr, s.DisciplineNameEn, s.DisciplineNameAr))
+            sports = publicSportsResult
+                .Value.Select(s => new AthleteCardSportDto(
+                    s.SportNameEn,
+                    s.SportNameAr,
+                    s.DisciplineNameEn,
+                    s.DisciplineNameAr
+                ))
                 .Distinct()
                 .ToList();
         }
@@ -466,7 +596,9 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
             ? tenantInfo.CompanyName
             : tenantInfo.Name;
 
-        var qrCodeDataUri = _qrGenerator?.GeneratePngDataUri($"/academy/card/{Uri.EscapeDataString(athlete.QrCodeToken!)}");
+        var qrCodeDataUri = _qrGenerator?.GeneratePngDataUri(
+            $"/academy/card/{Uri.EscapeDataString(athlete.QrCodeToken!)}"
+        );
 
         var cardDto = new AthleteCardDto(
             athlete.MembershipNumber,
@@ -490,12 +622,14 @@ public sealed class GetAthleteCardQueryHandler : IRequestHandler<GetAthleteCardQ
 }
 
 public sealed record GetAthleteQrQuery(Guid AthleteId)
-    : IQuery<Result<AthleteQrDto>>, IRequireFeature
+    : IQuery<Result<AthleteQrDto>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class GetAthleteQrQueryHandler : IRequestHandler<GetAthleteQrQuery, Result<AthleteQrDto>>
+public sealed class GetAthleteQrQueryHandler
+    : IRequestHandler<GetAthleteQrQuery, Result<AthleteQrDto>>
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly IQrCodeGenerator _qrGenerator;
@@ -508,7 +642,8 @@ public sealed class GetAthleteQrQueryHandler : IRequestHandler<GetAthleteQrQuery
         IQrCodeGenerator qrGenerator,
         ICurrentUser currentUser,
         IOperationalScopeAccessResolver scopeResolver,
-        IAcademyAssignmentScopeGuard assignmentScopeGuard)
+        IAcademyAssignmentScopeGuard assignmentScopeGuard
+    )
     {
         _athleteRepository = athleteRepository;
         _qrGenerator = qrGenerator;
@@ -521,7 +656,9 @@ public sealed class GetAthleteQrQueryHandler : IRequestHandler<GetAthleteQrQuery
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<AthleteQrDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<AthleteQrDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -532,9 +669,16 @@ public sealed class GetAthleteQrQueryHandler : IRequestHandler<GetAthleteQrQuery
             return Result.Failure<AthleteQrDto>(Error.NotFound("Athlete not found."));
         }
 
-        var isAssignedCoach = await _assignmentScopeGuard.IsAssignedCoachForAthleteAsync(tenantId, athlete.Id, ct);
+        var isAssignedCoach = await _assignmentScopeGuard.IsAssignedCoachForAthleteAsync(
+            tenantId,
+            athlete.Id,
+            ct
+        );
 
-        if (_assignmentScopeGuard.IsAssignmentRestricted("academy-athletes.view") && !isAssignedCoach)
+        if (
+            _assignmentScopeGuard.IsAssignmentRestricted("academy-athletes.view")
+            && !isAssignedCoach
+        )
         {
             return Result.Failure<AthleteQrDto>(Error.NotFound("Athlete not found."));
         }
@@ -543,7 +687,14 @@ public sealed class GetAthleteQrQueryHandler : IRequestHandler<GetAthleteQrQuery
         {
             if (athlete.PrimaryBranchId.HasValue)
             {
-                if (!await _scopeResolver.CanAccessBranchAsync(tenantId, athlete.PrimaryBranchId.Value, "branches.scope-override", ct))
+                if (
+                    !await _scopeResolver.CanAccessBranchAsync(
+                        tenantId,
+                        athlete.PrimaryBranchId.Value,
+                        "branches.scope-override",
+                        ct
+                    )
+                )
                 {
                     return Result.Failure<AthleteQrDto>(Error.NotFound("Athlete not found."));
                 }
@@ -556,28 +707,31 @@ public sealed class GetAthleteQrQueryHandler : IRequestHandler<GetAthleteQrQuery
 
         if (string.IsNullOrWhiteSpace(athlete.QrCodeToken))
         {
-            return Result.Failure<AthleteQrDto>(Error.NotFound("Athlete QR pass token is not provisioned; rotate QR pass to issue a token."));
+            return Result.Failure<AthleteQrDto>(
+                Error.NotFound(
+                    "Athlete QR pass token is not provisioned; rotate QR pass to issue a token."
+                )
+            );
         }
 
         var cardUrl = $"/academy/card/{Uri.EscapeDataString(athlete.QrCodeToken)}";
         var qrCodeDataUri = _qrGenerator.GeneratePngDataUri(cardUrl);
 
-        return Result<AthleteQrDto>.Success(new AthleteQrDto(
-            athlete.MembershipNumber,
-            athlete.QrCodeToken,
-            cardUrl,
-            qrCodeDataUri
-        ));
+        return Result<AthleteQrDto>.Success(
+            new AthleteQrDto(athlete.MembershipNumber, athlete.QrCodeToken, cardUrl, qrCodeDataUri)
+        );
     }
 }
 
 public sealed record SearchGuardiansQuery(string? Query = null, Guid? BranchId = null)
-    : IQuery<Result<IReadOnlyList<GuardianSummaryDto>>>, IRequireFeature
+    : IQuery<Result<IReadOnlyList<GuardianSummaryDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class SearchGuardiansQueryHandler : IRequestHandler<SearchGuardiansQuery, Result<IReadOnlyList<GuardianSummaryDto>>>
+public sealed class SearchGuardiansQueryHandler
+    : IRequestHandler<SearchGuardiansQuery, Result<IReadOnlyList<GuardianSummaryDto>>>
 {
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
     private readonly ICurrentUser _currentUser;
@@ -590,7 +744,8 @@ public sealed class SearchGuardiansQueryHandler : IRequestHandler<SearchGuardian
         ICurrentUser currentUser,
         IOperationalScopeAccessResolver scopeResolver,
         IAcademyAssignmentScopeGuard assignmentScopeGuard,
-        IAcademyRepository<GroupMembership> membershipRepository)
+        IAcademyRepository<GroupMembership> membershipRepository
+    )
     {
         _athleteRepository = athleteRepository;
         _currentUser = currentUser;
@@ -599,28 +754,47 @@ public sealed class SearchGuardiansQueryHandler : IRequestHandler<SearchGuardian
         _membershipRepository = membershipRepository;
     }
 
-    public async Task<Result<IReadOnlyList<GuardianSummaryDto>>> Handle(SearchGuardiansQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<GuardianSummaryDto>>> Handle(
+        SearchGuardiansQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<IReadOnlyList<GuardianSummaryDto>>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<IReadOnlyList<GuardianSummaryDto>>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<IReadOnlyList<GuardianSummaryDto>>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<IReadOnlyList<GuardianSummaryDto>>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, request.BranchId.Value, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    request.BranchId.Value,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
-                return Result.Failure<IReadOnlyList<GuardianSummaryDto>>(Error.Forbidden("Access to guardians in this branch is not authorized."));
+                return Result.Failure<IReadOnlyList<GuardianSummaryDto>>(
+                    Error.Forbidden("Access to guardians in this branch is not authorized.")
+                );
             }
         }
 
-        var athletes = await _athleteRepository.FindAsync(a => a.TenantId == tenantId && !a.IsDeleted && a.GuardianPartyId != null, ct);
+        var athletes = await _athleteRepository.FindAsync(
+            a => a.TenantId == tenantId && !a.IsDeleted && a.GuardianPartyId != null,
+            ct
+        );
 
         if (request.BranchId.HasValue)
         {
@@ -634,30 +808,56 @@ public sealed class SearchGuardiansQueryHandler : IRequestHandler<SearchGuardian
                 .Distinct()
                 .ToList();
 
-            var accessibleBranches = distinctBranches.Count == 0
-                ? new HashSet<Guid>()
-                : (await _scopeResolver.GetAccessibleBranchIdsAsync(tenantId, distinctBranches, "branches.scope-override", ct)).ToHashSet();
+            var accessibleBranches =
+                distinctBranches.Count == 0
+                    ? new HashSet<Guid>()
+                    : (
+                        await _scopeResolver.GetAccessibleBranchIdsAsync(
+                            tenantId,
+                            distinctBranches,
+                            "branches.scope-override",
+                            ct
+                        )
+                    ).ToHashSet();
 
             var isTenantWide = _currentUser.HasPermission("branches.scope-override");
             athletes = athletes
-                .Where(a => a.PrimaryBranchId.HasValue
-                    ? accessibleBranches.Contains(a.PrimaryBranchId.Value)
-                    : isTenantWide)
+                .Where(a =>
+                    a.PrimaryBranchId.HasValue
+                        ? accessibleBranches.Contains(a.PrimaryBranchId.Value)
+                        : isTenantWide
+                )
                 .ToList();
         }
 
-        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted("academy-athletes.view") ?? false;
-        if (isAssignmentRestricted && _assignmentScopeGuard != null && _membershipRepository != null)
+        var isAssignmentRestricted =
+            _assignmentScopeGuard?.IsAssignmentRestricted("academy-athletes.view") ?? false;
+        if (
+            isAssignmentRestricted
+            && _assignmentScopeGuard != null
+            && _membershipRepository != null
+        )
         {
-            var assignedGroupSet = (await _assignmentScopeGuard.GetAssignedGroupIdsAsync(tenantId, ct)).ToHashSet();
+            var assignedGroupSet = (
+                await _assignmentScopeGuard.GetAssignedGroupIdsAsync(tenantId, ct)
+            ).ToHashSet();
             if (assignedGroupSet.Count == 0)
             {
-                return Result<IReadOnlyList<GuardianSummaryDto>>.Success((IReadOnlyList<GuardianSummaryDto>)Array.Empty<GuardianSummaryDto>());
+                return Result<IReadOnlyList<GuardianSummaryDto>>.Success(
+                    (IReadOnlyList<GuardianSummaryDto>)Array.Empty<GuardianSummaryDto>()
+                );
             }
 
-            var assignedAthleteIds = (await _membershipRepository.FindAsync(
-                m => m.TenantId == tenantId && assignedGroupSet.Contains(m.GroupId) && m.Status == GroupMembershipStatus.Active && m.EndDate == null,
-                ct))
+            var assignedAthleteIds = (
+                await _membershipRepository.FindAsync(
+                    m =>
+                        m.TenantId == tenantId
+                        && assignedGroupSet.Contains(m.GroupId)
+                        && m.Status == GroupMembershipStatus.Active
+                        && m.EndDate == null,
+                    ct
+                )
+            )
                 .Select(m => m.AthleteId)
                 .ToHashSet();
 
@@ -665,15 +865,25 @@ public sealed class SearchGuardiansQueryHandler : IRequestHandler<SearchGuardian
         }
 
         var canViewPhone = YouthSafeguardingPolicy.HasGuardianPhoneAuthority(
-            new YouthSafeguardingContext(_currentUser, tenantId, Guid.Empty, isAssignmentRestricted, false, false));
+            new YouthSafeguardingContext(
+                _currentUser,
+                tenantId,
+                Guid.Empty,
+                isAssignmentRestricted,
+                false,
+                false
+            )
+        );
 
         if (!string.IsNullOrWhiteSpace(request.Query))
         {
             var q = request.Query.Trim().ToLowerInvariant();
-            athletes = athletes.Where(a =>
-                (a.GuardianName != null && a.GuardianName.ToLowerInvariant().Contains(q)) ||
-                (canViewPhone && a.GuardianPhone != null && a.GuardianPhone.Contains(q))
-            ).ToList();
+            athletes = athletes
+                .Where(a =>
+                    (a.GuardianName != null && a.GuardianName.ToLowerInvariant().Contains(q))
+                    || (canViewPhone && a.GuardianPhone != null && a.GuardianPhone.Contains(q))
+                )
+                .ToList();
         }
 
         var grouped = athletes

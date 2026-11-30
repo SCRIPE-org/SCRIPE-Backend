@@ -26,9 +26,7 @@ public sealed class QrCodeServiceTests
     public void GenerateDataUri_WithDefaultPixelsPerModule_ShouldPassFive()
     {
         var coreGenerator = Substitute.For<IQrCodeGenerator>();
-        coreGenerator
-            .GeneratePngDataUri("ATH-00001", 5)
-            .Returns("data:image/png;base64,AQID");
+        coreGenerator.GeneratePngDataUri("ATH-00001", 5).Returns("data:image/png;base64,AQID");
 
         var sut = new QrCodeService(coreGenerator);
 

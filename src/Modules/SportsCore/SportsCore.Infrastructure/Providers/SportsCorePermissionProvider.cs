@@ -25,11 +25,7 @@ public sealed class SportsCorePermissionProvider : IModulePermissionProvider
         "CRM_MANAGER",
     ];
 
-    private static readonly string[] DefaultSportAdminRoles =
-    [
-        "TENANT_OWNER",
-        "TENANT_ADMIN",
-    ];
+    private static readonly string[] DefaultSportAdminRoles = ["TENANT_OWNER", "TENANT_ADMIN"];
 
     /// <inheritdoc />
     public string ModuleName => "SportsCore";

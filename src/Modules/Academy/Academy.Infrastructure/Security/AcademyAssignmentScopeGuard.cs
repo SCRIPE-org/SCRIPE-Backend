@@ -13,14 +13,22 @@ namespace Academy.Infrastructure.Security;
 public sealed class AcademyAssignmentScopeGuard(
     AcademyDbContext db,
     ICurrentUser currentUser,
-    IStaffReader staffReader) : IAcademyAssignmentScopeGuard
+    IStaffReader staffReader
+) : IAcademyAssignmentScopeGuard
 {
-    public bool IsAssignmentRestricted(string permission, string? expansionPermission = SessionAccessPolicy.ViewAll)
+    public bool IsAssignmentRestricted(
+        string permission,
+        string? expansionPermission = SessionAccessPolicy.ViewAll
+    )
     {
         if (currentUser.IsSystemProtectedAdmin)
             return false;
 
-        if (!currentUser.Id.HasValue || currentUser.Id == Guid.Empty || !currentUser.HasPermission(permission))
+        if (
+            !currentUser.Id.HasValue
+            || currentUser.Id == Guid.Empty
+            || !currentUser.HasPermission(permission)
+        )
             return true;
 
         var scope = currentUser.PermissionScopes?.GetValueOrDefault(permission);
@@ -37,7 +45,10 @@ public sealed class AcademyAssignmentScopeGuard(
         return string.Equals(expansionScope, "own", StringComparison.OrdinalIgnoreCase);
     }
 
-    public async Task<Guid?> GetCurrentStaffMemberIdAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<Guid?> GetCurrentStaffMemberIdAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty || !currentUser.CanAccessTenant(tenantId))
             return null;
@@ -48,21 +59,31 @@ public sealed class AcademyAssignmentScopeGuard(
         return await staffReader.GetActiveStaffIdForUserAsync(tenantId, currentUser.Id.Value, ct);
     }
 
-    public async Task<IReadOnlyList<Guid>> GetAssignedGroupIdsAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetAssignedGroupIdsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         var staffId = await GetCurrentStaffMemberIdAsync(tenantId, ct);
         if (!staffId.HasValue)
             return [];
 
-        return await db.GroupCoaches
-            .AsNoTracking()
-            .Where(gc => gc.TenantId == tenantId && gc.StaffMemberId == staffId.Value && gc.UnassignedDate == null)
+        return await db
+            .GroupCoaches.AsNoTracking()
+            .Where(gc =>
+                gc.TenantId == tenantId
+                && gc.StaffMemberId == staffId.Value
+                && gc.UnassignedDate == null
+            )
             .Select(gc => gc.GroupId)
             .Distinct()
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlySet<Guid>> GetAssignedAthleteIdsAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlySet<Guid>> GetAssignedAthleteIdsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         var staffId = await GetCurrentStaffMemberIdAsync(tenantId, ct);
         if (!staffId.HasValue)
@@ -71,19 +92,26 @@ public sealed class AcademyAssignmentScopeGuard(
         var ids = await (
             from gm in db.GroupMemberships.AsNoTracking()
             join gc in db.GroupCoaches.AsNoTracking() on gm.GroupId equals gc.GroupId
-            where gm.TenantId == tenantId
-                  && gm.Status == GroupMembershipStatus.Active
-                  && gm.EndDate == null
-                  && gc.TenantId == tenantId
-                  && gc.StaffMemberId == staffId.Value
-                  && gc.UnassignedDate == null
+            where
+                gm.TenantId == tenantId
+                && gm.Status == GroupMembershipStatus.Active
+                && gm.EndDate == null
+                && gc.TenantId == tenantId
+                && gc.StaffMemberId == staffId.Value
+                && gc.UnassignedDate == null
             select gm.AthleteId
-        ).Distinct().ToListAsync(ct);
+        )
+            .Distinct()
+            .ToListAsync(ct);
 
         return ids.ToHashSet();
     }
 
-    public async Task<bool> IsAssignedCoachForGroupAsync(Guid tenantId, Guid groupId, CancellationToken ct = default)
+    public async Task<bool> IsAssignedCoachForGroupAsync(
+        Guid tenantId,
+        Guid groupId,
+        CancellationToken ct = default
+    )
     {
         if (groupId == Guid.Empty)
             return false;
@@ -92,16 +120,23 @@ public sealed class AcademyAssignmentScopeGuard(
         if (!staffId.HasValue)
             return false;
 
-        return await db.GroupCoaches
-            .AsNoTracking()
-            .AnyAsync(gc =>
-                gc.TenantId == tenantId &&
-                gc.GroupId == groupId &&
-                gc.StaffMemberId == staffId.Value &&
-                gc.UnassignedDate == null, ct);
+        return await db
+            .GroupCoaches.AsNoTracking()
+            .AnyAsync(
+                gc =>
+                    gc.TenantId == tenantId
+                    && gc.GroupId == groupId
+                    && gc.StaffMemberId == staffId.Value
+                    && gc.UnassignedDate == null,
+                ct
+            );
     }
 
-    public async Task<bool> IsAssignedCoachForSessionAsync(Guid tenantId, Guid sessionId, CancellationToken ct = default)
+    public async Task<bool> IsAssignedCoachForSessionAsync(
+        Guid tenantId,
+        Guid sessionId,
+        CancellationToken ct = default
+    )
     {
         if (sessionId == Guid.Empty)
             return false;
@@ -110,15 +145,22 @@ public sealed class AcademyAssignmentScopeGuard(
         if (!staffId.HasValue)
             return false;
 
-        return await db.SessionCoaches
-            .AsNoTracking()
-            .AnyAsync(sc =>
-                sc.TenantId == tenantId &&
-                sc.SessionId == sessionId &&
-                sc.StaffMemberId == staffId.Value, ct);
+        return await db
+            .SessionCoaches.AsNoTracking()
+            .AnyAsync(
+                sc =>
+                    sc.TenantId == tenantId
+                    && sc.SessionId == sessionId
+                    && sc.StaffMemberId == staffId.Value,
+                ct
+            );
     }
 
-    public async Task<bool> IsAssignedCoachForAthleteAsync(Guid tenantId, Guid athleteId, CancellationToken ct = default)
+    public async Task<bool> IsAssignedCoachForAthleteAsync(
+        Guid tenantId,
+        Guid athleteId,
+        CancellationToken ct = default
+    )
     {
         if (athleteId == Guid.Empty)
             return false;
@@ -130,18 +172,23 @@ public sealed class AcademyAssignmentScopeGuard(
         return await (
             from gm in db.GroupMemberships.AsNoTracking()
             join gc in db.GroupCoaches.AsNoTracking() on gm.GroupId equals gc.GroupId
-            where gm.TenantId == tenantId
-                  && gm.AthleteId == athleteId
-                  && gm.Status == GroupMembershipStatus.Active
-                  && gm.EndDate == null
-                  && gc.TenantId == tenantId
-                  && gc.StaffMemberId == staffId.Value
-                  && gc.UnassignedDate == null
+            where
+                gm.TenantId == tenantId
+                && gm.AthleteId == athleteId
+                && gm.Status == GroupMembershipStatus.Active
+                && gm.EndDate == null
+                && gc.TenantId == tenantId
+                && gc.StaffMemberId == staffId.Value
+                && gc.UnassignedDate == null
             select gm.Id
         ).AnyAsync(ct);
     }
 
-    public async Task<bool> IsAssignedCoachForEnrollmentAsync(Guid tenantId, Guid enrollmentId, CancellationToken ct = default)
+    public async Task<bool> IsAssignedCoachForEnrollmentAsync(
+        Guid tenantId,
+        Guid enrollmentId,
+        CancellationToken ct = default
+    )
     {
         if (enrollmentId == Guid.Empty)
             return false;
@@ -153,18 +200,23 @@ public sealed class AcademyAssignmentScopeGuard(
         return await (
             from gm in db.GroupMemberships.AsNoTracking()
             join gc in db.GroupCoaches.AsNoTracking() on gm.GroupId equals gc.GroupId
-            where gm.TenantId == tenantId
-                  && gm.EnrollmentId == enrollmentId
-                  && gm.Status == GroupMembershipStatus.Active
-                  && gm.EndDate == null
-                  && gc.TenantId == tenantId
-                  && gc.StaffMemberId == staffId.Value
-                  && gc.UnassignedDate == null
+            where
+                gm.TenantId == tenantId
+                && gm.EnrollmentId == enrollmentId
+                && gm.Status == GroupMembershipStatus.Active
+                && gm.EndDate == null
+                && gc.TenantId == tenantId
+                && gc.StaffMemberId == staffId.Value
+                && gc.UnassignedDate == null
             select gm.Id
         ).AnyAsync(ct);
     }
 
-    public async Task<bool> IsAssignedCoachForTrialAsync(Guid tenantId, Guid trialId, CancellationToken ct = default)
+    public async Task<bool> IsAssignedCoachForTrialAsync(
+        Guid tenantId,
+        Guid trialId,
+        CancellationToken ct = default
+    )
     {
         if (trialId == Guid.Empty)
             return false;
@@ -173,12 +225,15 @@ public sealed class AcademyAssignmentScopeGuard(
         if (!staffId.HasValue)
             return false;
 
-        var isEvaluatingCoach = await db.Trials
-            .AsNoTracking()
-            .AnyAsync(t =>
-                t.TenantId == tenantId &&
-                t.Id == trialId &&
-                t.EvaluatingCoachId == staffId.Value, ct);
+        var isEvaluatingCoach = await db
+            .Trials.AsNoTracking()
+            .AnyAsync(
+                t =>
+                    t.TenantId == tenantId
+                    && t.Id == trialId
+                    && t.EvaluatingCoachId == staffId.Value,
+                ct
+            );
 
         if (isEvaluatingCoach)
             return true;
@@ -187,12 +242,13 @@ public sealed class AcademyAssignmentScopeGuard(
             from t in db.Trials.AsNoTracking()
             join tg in db.TrainingGroups.AsNoTracking() on t.OfferingId equals tg.OfferingId
             join gc in db.GroupCoaches.AsNoTracking() on tg.Id equals gc.GroupId
-            where t.TenantId == tenantId
-                  && t.Id == trialId
-                  && tg.TenantId == tenantId
-                  && gc.TenantId == tenantId
-                  && gc.StaffMemberId == staffId.Value
-                  && gc.UnassignedDate == null
+            where
+                t.TenantId == tenantId
+                && t.Id == trialId
+                && tg.TenantId == tenantId
+                && gc.TenantId == tenantId
+                && gc.StaffMemberId == staffId.Value
+                && gc.UnassignedDate == null
             select t.Id
         ).AnyAsync(ct);
     }

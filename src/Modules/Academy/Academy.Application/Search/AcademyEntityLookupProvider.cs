@@ -64,7 +64,10 @@ public sealed class AcademyEntityLookupProvider(
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, PagedResult<EntityLookupRow>.MaxPageSize);
 
-        var hasQuery = MultilingualSearchNormalizer.TryNormalize(request.Search, out var normalizedQuery);
+        var hasQuery = MultilingualSearchNormalizer.TryNormalize(
+            request.Search,
+            out var normalizedQuery
+        );
         if (!string.IsNullOrWhiteSpace(request.Search) && !hasQuery)
         {
             return EmptyPage(page, pageSize);
@@ -118,7 +121,12 @@ public sealed class AcademyEntityLookupProvider(
             return null;
 
         var normalizedKey = entityTypeKey.Trim().ToLowerInvariant();
-        var candidates = await LoadScopedCandidatesAsync(normalizedKey, scope, ct, targetId: entityId);
+        var candidates = await LoadScopedCandidatesAsync(
+            normalizedKey,
+            scope,
+            ct,
+            targetId: entityId
+        );
         return candidates.FirstOrDefault().Row;
     }
 
@@ -150,7 +158,9 @@ public sealed class AcademyEntityLookupProvider(
         foreach (var rawKey in cleanKeys)
         {
             var match = candidates.FirstOrDefault(c =>
-                c.NaturalKeys.Any(nk => string.Equals(nk, rawKey, StringComparison.OrdinalIgnoreCase))
+                c.NaturalKeys.Any(nk =>
+                    string.Equals(nk, rawKey, StringComparison.OrdinalIgnoreCase)
+                )
             );
             if (match.Row is not null)
             {
@@ -281,23 +291,32 @@ public sealed class AcademyEntityLookupProvider(
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-programs", ct);
+        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "academy-programs",
+            ct
+        );
         var hideNameAr = restricted.Contains("NameAr");
         var list = QueryScopedEntities(seasons, scope, targetId);
 
         return list.Select(s =>
-        {
-            var primary = string.IsNullOrWhiteSpace(s.NameEn) ? s.Id.ToString() : s.NameEn;
-            var secondary = hideNameAr ? null : s.NameAr;
-            return new CandidateEntry(
-                new EntityLookupRow(
-                    new EntityLookupItem(s.Id, primary, secondary, s.Status != SeasonStatus.Closed),
-                    s.TenantId
-                ),
-                [s.NameEn, hideNameAr ? null : s.NameAr],
-                [s.NameEn, .. (hideNameAr ? Array.Empty<string>() : [s.NameAr])]
-            );
-        }).ToList();
+            {
+                var primary = string.IsNullOrWhiteSpace(s.NameEn) ? s.Id.ToString() : s.NameEn;
+                var secondary = hideNameAr ? null : s.NameAr;
+                return new CandidateEntry(
+                    new EntityLookupRow(
+                        new EntityLookupItem(
+                            s.Id,
+                            primary,
+                            secondary,
+                            s.Status != SeasonStatus.Closed
+                        ),
+                        s.TenantId
+                    ),
+                    [s.NameEn, hideNameAr ? null : s.NameAr],
+                    [s.NameEn, .. (hideNameAr ? Array.Empty<string>() : [s.NameAr])]
+                );
+            })
+            .ToList();
     }
 
     private async Task<List<CandidateEntry>> LoadProgramsAsync(
@@ -306,23 +325,39 @@ public sealed class AcademyEntityLookupProvider(
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-programs", ct);
+        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "academy-programs",
+            ct
+        );
         var hideCode = restricted.Contains("Code");
         var list = QueryScopedEntities(programs, scope, targetId);
 
         return list.Select(p =>
-        {
-            var primary = string.IsNullOrWhiteSpace(p.NameEn) ? p.Code : p.NameEn;
-            var secondary = hideCode ? null : p.Code;
-            return new CandidateEntry(
-                new EntityLookupRow(
-                    new EntityLookupItem(p.Id, primary, secondary, p.Status != ProgramStatus.Archived),
-                    p.TenantId
-                ),
-                [p.NameEn, p.NameAr, hideCode ? null : p.Code],
-                [.. (hideCode || string.IsNullOrWhiteSpace(p.Code) ? Array.Empty<string>() : [p.Code]), p.NameEn]
-            );
-        }).ToList();
+            {
+                var primary = string.IsNullOrWhiteSpace(p.NameEn) ? p.Code : p.NameEn;
+                var secondary = hideCode ? null : p.Code;
+                return new CandidateEntry(
+                    new EntityLookupRow(
+                        new EntityLookupItem(
+                            p.Id,
+                            primary,
+                            secondary,
+                            p.Status != ProgramStatus.Archived
+                        ),
+                        p.TenantId
+                    ),
+                    [p.NameEn, p.NameAr, hideCode ? null : p.Code],
+                    [
+                        .. (
+                            hideCode || string.IsNullOrWhiteSpace(p.Code)
+                                ? Array.Empty<string>()
+                                : [p.Code]
+                        ),
+                        p.NameEn,
+                    ]
+                );
+            })
+            .ToList();
     }
 
     private async Task<List<CandidateEntry>> LoadOfferingsAsync(
@@ -331,29 +366,35 @@ public sealed class AcademyEntityLookupProvider(
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-offerings", ct);
+        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "academy-offerings",
+            ct
+        );
         var hideNameAr = restricted.Contains("NameAr");
         var raw = QueryScopedEntities(offerings, scope, targetId);
         var list = await FilterByBranchAsync(raw, o => o.TenantId!.Value, o => o.BranchId, ct);
 
         return list.Select(o =>
-        {
-            var primary = string.IsNullOrWhiteSpace(o.NameEn) ? o.Id.ToString() : o.NameEn;
-            var secondary = hideNameAr ? null : o.NameAr;
-            return new CandidateEntry(
-                new EntityLookupRow(
-                    new EntityLookupItem(
-                        o.Id,
-                        primary,
-                        secondary,
-                        o.Status is not OfferingStatus.Cancelled and not OfferingStatus.Completed
+            {
+                var primary = string.IsNullOrWhiteSpace(o.NameEn) ? o.Id.ToString() : o.NameEn;
+                var secondary = hideNameAr ? null : o.NameAr;
+                return new CandidateEntry(
+                    new EntityLookupRow(
+                        new EntityLookupItem(
+                            o.Id,
+                            primary,
+                            secondary,
+                            o.Status
+                                is not OfferingStatus.Cancelled
+                                    and not OfferingStatus.Completed
+                        ),
+                        o.TenantId
                     ),
-                    o.TenantId
-                ),
-                [o.NameEn, hideNameAr ? null : o.NameAr],
-                [o.NameEn, .. (hideNameAr ? Array.Empty<string>() : [o.NameAr])]
-            );
-        }).ToList();
+                    [o.NameEn, hideNameAr ? null : o.NameAr],
+                    [o.NameEn, .. (hideNameAr ? Array.Empty<string>() : [o.NameAr])]
+                );
+            })
+            .ToList();
     }
 
     private async Task<List<CandidateEntry>> LoadAthletesAsync(
@@ -362,36 +403,45 @@ public sealed class AcademyEntityLookupProvider(
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-athletes", ct);
+        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "academy-athletes",
+            ct
+        );
         var hideMembership = restricted.Contains("MembershipNumber");
         var raw = QueryScopedEntities(athletes, scope, targetId);
-        var list = await FilterByBranchAsync(raw, a => a.TenantId!.Value, a => a.PrimaryBranchId, ct);
+        var list = await FilterByBranchAsync(
+            raw,
+            a => a.TenantId!.Value,
+            a => a.PrimaryBranchId,
+            ct
+        );
 
         return list.Select(a =>
-        {
-            var fullEn = $"{a.FirstNameEn} {a.LastNameEn}".Trim();
-            var fullAr = $"{a.FirstNameAr} {a.LastNameAr}".Trim();
-            var primary = string.IsNullOrWhiteSpace(fullEn)
-                ? (string.IsNullOrWhiteSpace(fullAr) ? a.MembershipNumber : fullAr)
-                : fullEn;
-            // Strictly non-PII disambiguator (MembershipNumber only — never phone, DOB, national ID, or guardian PII).
-            var secondary = hideMembership ? null : a.MembershipNumber;
-            return new CandidateEntry(
-                new EntityLookupRow(
-                    new EntityLookupItem(
-                        a.Id,
-                        string.IsNullOrWhiteSpace(primary) ? a.Id.ToString() : primary,
-                        secondary,
-                        string.Equals(a.Status, "Active", StringComparison.OrdinalIgnoreCase)
+            {
+                var fullEn = $"{a.FirstNameEn} {a.LastNameEn}".Trim();
+                var fullAr = $"{a.FirstNameAr} {a.LastNameAr}".Trim();
+                var primary = string.IsNullOrWhiteSpace(fullEn)
+                    ? (string.IsNullOrWhiteSpace(fullAr) ? a.MembershipNumber : fullAr)
+                    : fullEn;
+                // Strictly non-PII disambiguator (MembershipNumber only — never phone, DOB, national ID, or guardian PII).
+                var secondary = hideMembership ? null : a.MembershipNumber;
+                return new CandidateEntry(
+                    new EntityLookupRow(
+                        new EntityLookupItem(
+                            a.Id,
+                            string.IsNullOrWhiteSpace(primary) ? a.Id.ToString() : primary,
+                            secondary,
+                            string.Equals(a.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                        ),
+                        a.TenantId
                     ),
-                    a.TenantId
-                ),
-                [fullEn, fullAr, hideMembership ? null : a.MembershipNumber],
-                hideMembership || string.IsNullOrWhiteSpace(a.MembershipNumber)
-                    ? []
-                    : [a.MembershipNumber]
-            );
-        }).ToList();
+                    [fullEn, fullAr, hideMembership ? null : a.MembershipNumber],
+                    hideMembership || string.IsNullOrWhiteSpace(a.MembershipNumber)
+                        ? []
+                        : [a.MembershipNumber]
+                );
+            })
+            .ToList();
     }
 
     private async Task<List<CandidateEntry>> LoadTrialsAsync(
@@ -414,31 +464,33 @@ public sealed class AcademyEntityLookupProvider(
 
         var athleteMap = QueryScopedEntities(athletes, scope, null).ToDictionary(a => a.Id);
 
-        return branchFiltered.Select(t =>
-        {
-            athleteMap.TryGetValue(t.AthleteId, out var athlete);
-            var offering = offeringMap[t.OfferingId];
-            var athleteLabel = athlete is null
-                ? offering.NameEn
-                : $"{athlete.FirstNameEn} {athlete.LastNameEn}".Trim();
-            var dateStr = t.ScheduledDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var primary = string.IsNullOrWhiteSpace(athleteLabel)
-                ? $"Trial {dateStr}"
-                : $"{athleteLabel} ({dateStr})";
-            return new CandidateEntry(
-                new EntityLookupRow(
-                    new EntityLookupItem(
-                        t.Id,
-                        primary,
-                        $"{offering.NameEn} · {t.Status}",
-                        t.Status is not TrialStatus.Cancelled and not TrialStatus.Rejected
+        return branchFiltered
+            .Select(t =>
+            {
+                athleteMap.TryGetValue(t.AthleteId, out var athlete);
+                var offering = offeringMap[t.OfferingId];
+                var athleteLabel = athlete is null
+                    ? offering.NameEn
+                    : $"{athlete.FirstNameEn} {athlete.LastNameEn}".Trim();
+                var dateStr = t.ScheduledDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var primary = string.IsNullOrWhiteSpace(athleteLabel)
+                    ? $"Trial {dateStr}"
+                    : $"{athleteLabel} ({dateStr})";
+                return new CandidateEntry(
+                    new EntityLookupRow(
+                        new EntityLookupItem(
+                            t.Id,
+                            primary,
+                            $"{offering.NameEn} · {t.Status}",
+                            t.Status is not TrialStatus.Cancelled and not TrialStatus.Rejected
+                        ),
+                        t.TenantId
                     ),
-                    t.TenantId
-                ),
-                [athleteLabel, offering.NameEn, t.Status.ToString(), dateStr],
-                []
-            );
-        }).ToList();
+                    [athleteLabel, offering.NameEn, t.Status.ToString(), dateStr],
+                    []
+                );
+            })
+            .ToList();
     }
 
     private async Task<List<CandidateEntry>> LoadEnrollmentsAsync(
@@ -461,36 +513,41 @@ public sealed class AcademyEntityLookupProvider(
 
         var athleteMap = QueryScopedEntities(athletes, scope, null).ToDictionary(a => a.Id);
 
-        return branchFiltered.Select(e =>
-        {
-            athleteMap.TryGetValue(e.AthleteId, out var athlete);
-            var offering = offeringMap[e.OfferingId];
-            var athleteCode = athlete?.MembershipNumber;
-            var athleteName = athlete is null
-                ? offering.NameEn
-                : $"{athlete.FirstNameEn} {athlete.LastNameEn}".Trim();
-            var primary = string.IsNullOrWhiteSpace(athleteName)
-                ? offering.NameEn
-                : $"{athleteName} — {offering.NameEn}";
-            var secondary = string.IsNullOrWhiteSpace(athleteCode)
-                ? e.Status.ToString()
-                : $"{athleteCode} · {e.Status}";
-            return new CandidateEntry(
-                new EntityLookupRow(
-                    new EntityLookupItem(
-                        e.Id,
-                        primary,
-                        secondary,
-                        e.Status is EnrollmentStatus.Active or EnrollmentStatus.PendingFinance or EnrollmentStatus.Review
+        return branchFiltered
+            .Select(e =>
+            {
+                athleteMap.TryGetValue(e.AthleteId, out var athlete);
+                var offering = offeringMap[e.OfferingId];
+                var athleteCode = athlete?.MembershipNumber;
+                var athleteName = athlete is null
+                    ? offering.NameEn
+                    : $"{athlete.FirstNameEn} {athlete.LastNameEn}".Trim();
+                var primary = string.IsNullOrWhiteSpace(athleteName)
+                    ? offering.NameEn
+                    : $"{athleteName} — {offering.NameEn}";
+                var secondary = string.IsNullOrWhiteSpace(athleteCode)
+                    ? e.Status.ToString()
+                    : $"{athleteCode} · {e.Status}";
+                return new CandidateEntry(
+                    new EntityLookupRow(
+                        new EntityLookupItem(
+                            e.Id,
+                            primary,
+                            secondary,
+                            e.Status
+                                is EnrollmentStatus.Active
+                                    or EnrollmentStatus.PendingFinance
+                                    or EnrollmentStatus.Review
+                        ),
+                        e.TenantId
                     ),
-                    e.TenantId
-                ),
-                [athleteName, athleteCode, offering.NameEn, e.FinanceInvoiceReference],
-                string.IsNullOrWhiteSpace(e.FinanceInvoiceReference)
-                    ? []
-                    : [e.FinanceInvoiceReference]
-            );
-        }).ToList();
+                    [athleteName, athleteCode, offering.NameEn, e.FinanceInvoiceReference],
+                    string.IsNullOrWhiteSpace(e.FinanceInvoiceReference)
+                        ? []
+                        : [e.FinanceInvoiceReference]
+                );
+            })
+            .ToList();
     }
 
     private async Task<List<CandidateEntry>> LoadGroupsAsync(
@@ -499,7 +556,10 @@ public sealed class AcademyEntityLookupProvider(
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-groups", ct);
+        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "academy-groups",
+            ct
+        );
         var hideCode = restricted.Contains("Code");
         var raw = QueryScopedEntities(groups, scope, targetId);
         if (raw.Count == 0)
@@ -513,27 +573,35 @@ public sealed class AcademyEntityLookupProvider(
             ct
         );
 
-        return branchFiltered.Select(g =>
-        {
-            var primary = string.IsNullOrWhiteSpace(g.NameEn) ? (g.Code ?? g.Id.ToString()) : g.NameEn;
-            var secondary = hideCode ? null : g.Code;
-            return new CandidateEntry(
-                new EntityLookupRow(
-                    new EntityLookupItem(
-                        g.Id,
-                        primary,
-                        secondary,
-                        g.Status is TrainingGroupStatus.Active or TrainingGroupStatus.Draft
+        return branchFiltered
+            .Select(g =>
+            {
+                var primary = string.IsNullOrWhiteSpace(g.NameEn)
+                    ? (g.Code ?? g.Id.ToString())
+                    : g.NameEn;
+                var secondary = hideCode ? null : g.Code;
+                return new CandidateEntry(
+                    new EntityLookupRow(
+                        new EntityLookupItem(
+                            g.Id,
+                            primary,
+                            secondary,
+                            g.Status is TrainingGroupStatus.Active or TrainingGroupStatus.Draft
+                        ),
+                        g.TenantId
                     ),
-                    g.TenantId
-                ),
-                [g.NameEn, g.NameAr, hideCode ? null : g.Code],
-                [
-                    .. (hideCode || string.IsNullOrWhiteSpace(g.Code) ? Array.Empty<string>() : [g.Code]),
-                    g.NameEn,
-                ]
-            );
-        }).ToList();
+                    [g.NameEn, g.NameAr, hideCode ? null : g.Code],
+                    [
+                        .. (
+                            hideCode || string.IsNullOrWhiteSpace(g.Code)
+                                ? Array.Empty<string>()
+                                : [g.Code]
+                        ),
+                        g.NameEn,
+                    ]
+                );
+            })
+            .ToList();
     }
 
     private async Task<List<CandidateEntry>> LoadSessionsAsync(
@@ -546,23 +614,24 @@ public sealed class AcademyEntityLookupProvider(
         var list = await FilterByBranchAsync(raw, s => s.TenantId!.Value, s => s.BranchId, ct);
 
         return list.Select(s =>
-        {
-            var dateStr = s.OccurrenceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var primary = $"{s.GroupNameEn} ({dateStr})";
-            return new CandidateEntry(
-                new EntityLookupRow(
-                    new EntityLookupItem(
-                        s.Id,
-                        primary,
-                        s.OfferingNameEn,
-                        s.Status != TrainingSessionStatus.Cancelled
+            {
+                var dateStr = s.OccurrenceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var primary = $"{s.GroupNameEn} ({dateStr})";
+                return new CandidateEntry(
+                    new EntityLookupRow(
+                        new EntityLookupItem(
+                            s.Id,
+                            primary,
+                            s.OfferingNameEn,
+                            s.Status != TrainingSessionStatus.Cancelled
+                        ),
+                        s.TenantId
                     ),
-                    s.TenantId
-                ),
-                [s.GroupNameEn, s.GroupNameAr, s.OfferingNameEn, s.OfferingNameAr, dateStr],
-                []
-            );
-        }).ToList();
+                    [s.GroupNameEn, s.GroupNameAr, s.OfferingNameEn, s.OfferingNameAr, dateStr],
+                    []
+                );
+            })
+            .ToList();
     }
 
     private async Task<List<CandidateEntry>> LoadLocationsAsync(
@@ -571,23 +640,27 @@ public sealed class AcademyEntityLookupProvider(
         CancellationToken ct
     )
     {
-        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-locations", ct);
+        var restricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "academy-locations",
+            ct
+        );
         var hideNameAr = restricted.Contains("NameAr");
         var raw = QueryScopedEntities(locations, scope, targetId);
         var list = await FilterByBranchAsync(raw, l => l.TenantId!.Value, l => l.BranchId, ct);
 
         return list.Select(l =>
-        {
-            var primary = string.IsNullOrWhiteSpace(l.NameEn) ? l.Id.ToString() : l.NameEn;
-            var secondary = hideNameAr ? null : l.NameAr;
-            return new CandidateEntry(
-                new EntityLookupRow(
-                    new EntityLookupItem(l.Id, primary, secondary, true),
-                    l.TenantId
-                ),
-                [l.NameEn, hideNameAr ? null : l.NameAr],
-                [l.NameEn, .. (hideNameAr ? Array.Empty<string>() : [l.NameAr])]
-            );
-        }).ToList();
+            {
+                var primary = string.IsNullOrWhiteSpace(l.NameEn) ? l.Id.ToString() : l.NameEn;
+                var secondary = hideNameAr ? null : l.NameAr;
+                return new CandidateEntry(
+                    new EntityLookupRow(
+                        new EntityLookupItem(l.Id, primary, secondary, true),
+                        l.TenantId
+                    ),
+                    [l.NameEn, hideNameAr ? null : l.NameAr],
+                    [l.NameEn, .. (hideNameAr ? Array.Empty<string>() : [l.NameAr])]
+                );
+            })
+            .ToList();
     }
 }

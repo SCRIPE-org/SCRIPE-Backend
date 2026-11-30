@@ -157,10 +157,7 @@ public static class FacilityResourceProfileValidation
                 var decrypted = idEncryption?.TryDecrypt(input.SportId);
                 if (decrypted is null || decrypted == Guid.Empty)
                 {
-                    return Error.Validation(
-                        ErrorCodes.InvalidId,
-                        l["usageType.invalidSportId"]
-                    );
+                    return Error.Validation(ErrorCodes.InvalidId, l["usageType.invalidSportId"]);
                 }
 
                 sportId = decrypted.Value;

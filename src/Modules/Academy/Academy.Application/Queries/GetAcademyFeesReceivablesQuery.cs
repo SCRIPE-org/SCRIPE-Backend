@@ -1,7 +1,7 @@
+using Academy.Application.DTOs;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Academy.Application.DTOs;
 
 namespace Academy.Application.Queries;
 

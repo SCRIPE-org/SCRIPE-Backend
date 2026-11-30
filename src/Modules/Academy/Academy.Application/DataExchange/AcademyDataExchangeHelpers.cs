@@ -130,9 +130,10 @@ internal static class AcademyDataExchangeHelpers
         if (restricted.Contains(key))
             return;
 
-        row[key] = id is { } valid && valid != Guid.Empty
-            ? CsvFormulaGuard.Neutralize(idEncryption.Encrypt(valid))
-            : null;
+        row[key] =
+            id is { } valid && valid != Guid.Empty
+                ? CsvFormulaGuard.Neutralize(idEncryption.Encrypt(valid))
+                : null;
     }
 
     public static bool TryResolveEncryptedOrLookupId(
@@ -142,10 +143,7 @@ internal static class AcademyDataExchangeHelpers
         out Guid resolvedId
     )
     {
-        if (
-            row.ResolvedLookups.TryGetValue(columnKey, out resolvedId)
-            && resolvedId != Guid.Empty
-        )
+        if (row.ResolvedLookups.TryGetValue(columnKey, out resolvedId) && resolvedId != Guid.Empty)
         {
             return true;
         }

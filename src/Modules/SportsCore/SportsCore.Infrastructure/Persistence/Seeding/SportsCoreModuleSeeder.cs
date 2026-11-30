@@ -315,8 +315,8 @@ public sealed class SportsCoreModuleSeeder : IModuleSeeder
         CancellationToken ct = default
     )
     {
-        var existingSports = await context.Sports
-            .IgnoreQueryFilters()
+        var existingSports = await context
+            .Sports.IgnoreQueryFilters()
             .AsNoTracking()
             .Select(s => new { s.Id, s.Code })
             .ToListAsync(ct);
@@ -336,10 +336,15 @@ public sealed class SportsCoreModuleSeeder : IModuleSeeder
 
         await context.SaveChangesAsync(ct);
 
-        var existingDisciplines = await context.Disciplines
-            .IgnoreQueryFilters()
+        var existingDisciplines = await context
+            .Disciplines.IgnoreQueryFilters()
             .AsNoTracking()
-            .Select(d => new { d.Id, d.SportId, d.Code })
+            .Select(d => new
+            {
+                d.Id,
+                d.SportId,
+                d.Code,
+            })
             .ToListAsync(ct);
 
         var existingDisciplineIds = existingDisciplines.Select(d => d.Id).ToHashSet();
@@ -350,7 +355,10 @@ public sealed class SportsCoreModuleSeeder : IModuleSeeder
         foreach (var discipline in CreateCanonicalDisciplines())
         {
             var key = (discipline.SportId, discipline.Code.ToUpperInvariant());
-            if (!existingDisciplineIds.Contains(discipline.Id) && !existingDisciplineKeys.Contains(key))
+            if (
+                !existingDisciplineIds.Contains(discipline.Id)
+                && !existingDisciplineKeys.Contains(key)
+            )
             {
                 await context.Disciplines.AddAsync(discipline, ct);
             }

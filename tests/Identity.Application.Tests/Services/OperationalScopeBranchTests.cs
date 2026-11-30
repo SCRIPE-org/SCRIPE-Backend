@@ -59,7 +59,11 @@ public sealed class OperationalScopeBranchTests
             .GetActiveForAdminAndTenantAsync(_adminId, _tenantId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<OperationalScopeGrant>());
         _staffReader
-            .GetAssignedOrganizationUnitIdsForUserAsync(_tenantId, _adminId, Arg.Any<CancellationToken>())
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                _tenantId,
+                _adminId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Array.Empty<Guid>());
     }
 
@@ -95,9 +99,7 @@ public sealed class OperationalScopeBranchTests
 
         allowed.Should().BeFalse();
         batch.Should().BeEmpty();
-        await _tenants
-            .DidNotReceive()
-            .GetByIdAsync(_foreignTenantId, Arg.Any<CancellationToken>());
+        await _tenants.DidNotReceive().GetByIdAsync(_foreignTenantId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -251,7 +253,11 @@ public sealed class OperationalScopeBranchTests
     {
         var unverifiedForeignUnit = Guid.NewGuid();
         _staffReader
-            .GetAssignedOrganizationUnitIdsForUserAsync(_tenantId, _adminId, Arg.Any<CancellationToken>())
+            .GetAssignedOrganizationUnitIdsForUserAsync(
+                _tenantId,
+                _adminId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns([_branchA, unverifiedForeignUnit]);
         _branchVerifier
             .VerifyAsync(_tenantId, "Branch", _branchA, Arg.Any<CancellationToken>())
@@ -304,10 +310,20 @@ public sealed class OperationalScopeBranchTests
             .Returns(new OperationalScopeTargetOwnershipResult(false, TargetCoordinates: null));
 
         scopeResolver
-            .CanAccessBranchAsync(_tenantId, _branchB, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .CanAccessBranchAsync(
+                _tenantId,
+                _branchB,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
         scopeResolver
-            .CanAccessBranchAsync(_tenantId, _branchA, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .CanAccessBranchAsync(
+                _tenantId,
+                _branchA,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         var handler = new GrantOperationalScopeCommandHandler(
@@ -323,15 +339,33 @@ public sealed class OperationalScopeBranchTests
         );
 
         var notFound = await handler.Handle(
-            new GrantOperationalScopeCommand("peer", OperationalScopeTargetKind.Branch, "branch-unowned", "cover", null),
+            new GrantOperationalScopeCommand(
+                "peer",
+                OperationalScopeTargetKind.Branch,
+                "branch-unowned",
+                "cover",
+                null
+            ),
             CancellationToken.None
         );
         var forbidden = await handler.Handle(
-            new GrantOperationalScopeCommand("peer", OperationalScopeTargetKind.Branch, "branch-denied", "escalate", null),
+            new GrantOperationalScopeCommand(
+                "peer",
+                OperationalScopeTargetKind.Branch,
+                "branch-denied",
+                "escalate",
+                null
+            ),
             CancellationToken.None
         );
         var granted = await handler.Handle(
-            new GrantOperationalScopeCommand("peer", OperationalScopeTargetKind.Branch, "branch-allowed", "shift cover", null),
+            new GrantOperationalScopeCommand(
+                "peer",
+                OperationalScopeTargetKind.Branch,
+                "branch-allowed",
+                "shift cover",
+                null
+            ),
             CancellationToken.None
         );
 
@@ -352,15 +386,7 @@ public sealed class OperationalScopeBranchTests
     }
 
     private OperationalScopeAccessResolver CreateResolver() =>
-        new(
-            _currentUser,
-            _tenants,
-            _admins,
-            _grants,
-            _audit,
-            _staffReader,
-            [_branchVerifier]
-        );
+        new(_currentUser, _tenants, _admins, _grants, _audit, _staffReader, [_branchVerifier]);
 
     private OperationalScopeGrant CreateBranchGrant(
         Guid branchId,
@@ -388,11 +414,7 @@ public sealed class OperationalScopeBranchTests
             Name = "Academy Tenant",
             Code = $"ACAD-{tenantId.ToString("N")[..6]}",
             IsActive = true,
-            Settings = new TenantSettings
-            {
-                TenantId = tenantId,
-                VenueOperatorScopeMode = mode,
-            },
+            Settings = new TenantSettings { TenantId = tenantId, VenueOperatorScopeMode = mode },
         };
 
     private static bool IsValidAuditPermissionJson(string? json, string expectedPermission)

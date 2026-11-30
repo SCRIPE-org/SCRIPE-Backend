@@ -1,4 +1,5 @@
 using System.Text;
+using Academy.Application.Queries;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -7,7 +8,6 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.DataExchange;
 using Core.Infrastructure.Architecture;
-using Academy.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -36,7 +36,8 @@ public sealed class AcademyFinanceController : ControllerBase
     public AcademyFinanceController(
         ISender mediator,
         IIdEncryptionService idEncryption,
-        IRestrictedFieldsResolver restrictedFieldsResolver)
+        IRestrictedFieldsResolver restrictedFieldsResolver
+    )
     {
         _mediator = mediator;
         _idEncryption = idEncryption;
@@ -53,16 +54,21 @@ public sealed class AcademyFinanceController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetFeesReceivables(
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? programId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? offeringId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? payerPartyId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? branchId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? programId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? offeringId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? payerPartyId = null,
         [FromQuery] string? billingStatus = null,
         [FromQuery] bool? overdueOnly = null,
         [FromQuery] string? currencyCode = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var clampedPage = Math.Max(1, page);
         var clampedSize = Math.Clamp(pageSize, 1, 100);
@@ -97,14 +103,19 @@ public sealed class AcademyFinanceController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ExportFeesReceivablesCsv(
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? programId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? offeringId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? payerPartyId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? branchId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? programId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? offeringId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? payerPartyId = null,
         [FromQuery] string? billingStatus = null,
         [FromQuery] bool? overdueOnly = null,
         [FromQuery] string? currencyCode = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = new GetAcademyFeesReceivablesQuery(
             branchId,
@@ -124,40 +135,95 @@ public sealed class AcademyFinanceController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        var enrollmentRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-enrollments", ct);
-        var athleteRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-athletes", ct);
-        var restricted = new HashSet<string>(enrollmentRestricted, StringComparer.OrdinalIgnoreCase);
+        var enrollmentRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "academy-enrollments",
+            ct
+        );
+        var athleteRestricted = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            "academy-athletes",
+            ct
+        );
+        var restricted = new HashSet<string>(
+            enrollmentRestricted,
+            StringComparer.OrdinalIgnoreCase
+        );
         restricted.UnionWith(athleteRestricted);
         bool IsRestricted(string field) => restricted.Contains(field);
 
         var sb = new StringBuilder();
         sb.Append('\uFEFF');
-        sb.AppendLine("EnrollmentId,AthleteNameEn,AthleteNameAr,Program,Offering,EnrollmentDate,EnrollmentStatus,BillingStatus,QuoteAmount,Currency,InvoiceReference,TotalInvoiced,PaidAmount,OutstandingAmount,IssuedAt,DueAt,IsOverdue,DaysOverdue");
+        sb.AppendLine(
+            "EnrollmentId,AthleteNameEn,AthleteNameAr,Program,Offering,EnrollmentDate,EnrollmentStatus,BillingStatus,QuoteAmount,Currency,InvoiceReference,TotalInvoiced,PaidAmount,OutstandingAmount,IssuedAt,DueAt,IsOverdue,DaysOverdue"
+        );
 
         var hideQuote = IsRestricted("quoteAmount") || IsRestricted("priceAmount");
-        var hideTotals = IsRestricted("totalInvoicedAmount") || IsRestricted("paidAmount") || IsRestricted("outstandingAmount");
-        var hideAthleteEn = IsRestricted("athleteNameEn") || IsRestricted("firstNameEn") || IsRestricted("lastNameEn");
-        var hideAthleteAr = IsRestricted("athleteNameAr") || IsRestricted("firstNameAr") || IsRestricted("lastNameAr");
+        var hideTotals =
+            IsRestricted("totalInvoicedAmount")
+            || IsRestricted("paidAmount")
+            || IsRestricted("outstandingAmount");
+        var hideAthleteEn =
+            IsRestricted("athleteNameEn")
+            || IsRestricted("firstNameEn")
+            || IsRestricted("lastNameEn");
+        var hideAthleteAr =
+            IsRestricted("athleteNameAr")
+            || IsRestricted("firstNameAr")
+            || IsRestricted("lastNameAr");
         var hideInvoiceRef = IsRestricted("financeInvoiceReference");
 
         foreach (var item in result.Value.Items)
         {
             sb.Append(SanitizeForCsv(_idEncryption.Encrypt(item.EnrollmentId))).Append(',');
-            sb.Append(SanitizeForCsv(hideAthleteEn ? "[REDACTED]" : (item.AthleteNameEn ?? string.Empty))).Append(',');
-            sb.Append(SanitizeForCsv(hideAthleteAr ? "[REDACTED]" : (item.AthleteNameAr ?? string.Empty))).Append(',');
+            sb.Append(
+                    SanitizeForCsv(
+                        hideAthleteEn ? "[REDACTED]" : (item.AthleteNameEn ?? string.Empty)
+                    )
+                )
+                .Append(',');
+            sb.Append(
+                    SanitizeForCsv(
+                        hideAthleteAr ? "[REDACTED]" : (item.AthleteNameAr ?? string.Empty)
+                    )
+                )
+                .Append(',');
             sb.Append(SanitizeForCsv(item.ProgramNameEn)).Append(',');
             sb.Append(SanitizeForCsv(item.OfferingNameEn)).Append(',');
             sb.Append(SanitizeForCsv(item.EnrollmentDate.ToString("yyyy-MM-dd"))).Append(',');
-            sb.Append(SanitizeForCsv(IsRestricted("status") ? "[REDACTED]" : item.EnrollmentStatus)).Append(',');
-            sb.Append(SanitizeForCsv(IsRestricted("billingStatus") ? "[REDACTED]" : item.BillingStatus)).Append(',');
-            sb.Append(SanitizeForCsv(hideQuote ? "[REDACTED]" : item.QuoteAmount.ToString("F2"))).Append(',');
+            sb.Append(SanitizeForCsv(IsRestricted("status") ? "[REDACTED]" : item.EnrollmentStatus))
+                .Append(',');
+            sb.Append(
+                    SanitizeForCsv(
+                        IsRestricted("billingStatus") ? "[REDACTED]" : item.BillingStatus
+                    )
+                )
+                .Append(',');
+            sb.Append(SanitizeForCsv(hideQuote ? "[REDACTED]" : item.QuoteAmount.ToString("F2")))
+                .Append(',');
             sb.Append(SanitizeForCsv(item.PriceCurrency)).Append(',');
-            sb.Append(SanitizeForCsv(hideInvoiceRef ? "[REDACTED]" : (item.FinanceInvoiceReference ?? "Unbilled"))).Append(',');
-            sb.Append(SanitizeForCsv(hideTotals ? "[REDACTED]" : item.TotalInvoicedAmount.ToString("F2"))).Append(',');
-            sb.Append(SanitizeForCsv(hideTotals ? "[REDACTED]" : item.PaidAmount.ToString("F2"))).Append(',');
-            sb.Append(SanitizeForCsv(hideTotals ? "[REDACTED]" : item.OutstandingAmount.ToString("F2"))).Append(',');
-            sb.Append(SanitizeForCsv(item.IssuedAtUtc?.ToString("yyyy-MM-dd") ?? string.Empty)).Append(',');
-            sb.Append(SanitizeForCsv(item.DueAtUtc?.ToString("yyyy-MM-dd") ?? string.Empty)).Append(',');
+            sb.Append(
+                    SanitizeForCsv(
+                        hideInvoiceRef ? "[REDACTED]" : (item.FinanceInvoiceReference ?? "Unbilled")
+                    )
+                )
+                .Append(',');
+            sb.Append(
+                    SanitizeForCsv(
+                        hideTotals ? "[REDACTED]" : item.TotalInvoicedAmount.ToString("F2")
+                    )
+                )
+                .Append(',');
+            sb.Append(SanitizeForCsv(hideTotals ? "[REDACTED]" : item.PaidAmount.ToString("F2")))
+                .Append(',');
+            sb.Append(
+                    SanitizeForCsv(
+                        hideTotals ? "[REDACTED]" : item.OutstandingAmount.ToString("F2")
+                    )
+                )
+                .Append(',');
+            sb.Append(SanitizeForCsv(item.IssuedAtUtc?.ToString("yyyy-MM-dd") ?? string.Empty))
+                .Append(',');
+            sb.Append(SanitizeForCsv(item.DueAtUtc?.ToString("yyyy-MM-dd") ?? string.Empty))
+                .Append(',');
             sb.Append(item.IsOverdue ? "Yes" : "No").Append(',');
             sb.Append(item.DaysOverdue);
             sb.AppendLine();
@@ -171,7 +237,8 @@ public sealed class AcademyFinanceController : ControllerBase
 
     private static string SanitizeForCsv(string value)
     {
-        if (string.IsNullOrEmpty(value)) return "\"\"";
+        if (string.IsNullOrEmpty(value))
+            return "\"\"";
         var cleaned = CsvFormulaGuard.StripBidiControls(value);
         var sanitized = CsvFormulaGuard.Neutralize(cleaned).Replace("\"", "\"\"");
         return $"\"{sanitized}\"";

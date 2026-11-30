@@ -63,20 +63,24 @@ public sealed class AcademySequenceAndConcurrencyTests
         await using var createDb = new PostgreSqlAcademyDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" },
-            currentUser);
+            currentUser
+        );
         var createHandler = new CreateSeasonCommandHandler(
             new AcademyRepository<AcademySeason>(createDb),
             new AcademyUnitOfWork(createDb),
             currentUser,
-            localizer);
+            localizer
+        );
 
         var created = await createHandler.Handle(
             new CreateSeasonCommand(
                 "Autumn Term",
                 "فصل الخريف",
                 new DateOnly(2026, 9, 1),
-                new DateOnly(2026, 12, 20)),
-            CancellationToken.None);
+                new DateOnly(2026, 12, 20)
+            ),
+            CancellationToken.None
+        );
 
         created.IsSuccess.Should().BeTrue();
         var initialVersion = created.Value.RowVersion;
@@ -85,12 +89,14 @@ public sealed class AcademySequenceAndConcurrencyTests
         await using var updateDb = new PostgreSqlAcademyDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" },
-            currentUser);
+            currentUser
+        );
         var updateHandler = new UpdateSeasonCommandHandler(
             new AcademyRepository<AcademySeason>(updateDb),
             new AcademyUnitOfWork(updateDb),
             currentUser,
-            localizer);
+            localizer
+        );
 
         var updated = await updateHandler.Handle(
             new UpdateSeasonCommand(
@@ -100,8 +106,10 @@ public sealed class AcademySequenceAndConcurrencyTests
                 new DateOnly(2026, 9, 1),
                 new DateOnly(2026, 12, 22),
                 SeasonStatus.Active,
-                ExpectedVersion: initialVersion),
-            CancellationToken.None);
+                ExpectedVersion: initialVersion
+            ),
+            CancellationToken.None
+        );
 
         updated.IsSuccess.Should().BeTrue();
         updated.Value.RowVersion.Should().NotBeNullOrEmpty();
@@ -110,12 +118,14 @@ public sealed class AcademySequenceAndConcurrencyTests
         await using var staleDb = new PostgreSqlAcademyDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" },
-            currentUser);
+            currentUser
+        );
         var staleHandler = new UpdateSeasonCommandHandler(
             new AcademyRepository<AcademySeason>(staleDb),
             new AcademyUnitOfWork(staleDb),
             currentUser,
-            localizer);
+            localizer
+        );
 
         var staleAttempt = await staleHandler.Handle(
             new UpdateSeasonCommand(
@@ -125,8 +135,10 @@ public sealed class AcademySequenceAndConcurrencyTests
                 new DateOnly(2026, 9, 1),
                 new DateOnly(2026, 12, 25),
                 SeasonStatus.Closed,
-                ExpectedVersion: initialVersion),
-            CancellationToken.None);
+                ExpectedVersion: initialVersion
+            ),
+            CancellationToken.None
+        );
 
         staleAttempt.IsFailure.Should().BeTrue();
         staleAttempt.Error.Type.Should().Be(ErrorType.Conflict);
@@ -135,7 +147,8 @@ public sealed class AcademySequenceAndConcurrencyTests
         await using var verifyDb = new PostgreSqlAcademyDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" },
-            currentUser);
+            currentUser
+        );
         var persisted = await verifyDb.Seasons.SingleAsync(s => s.Id == created.Value.Id);
         persisted.NameEn.Should().Be("Autumn Term Updated");
         persisted.Status.Should().Be(SeasonStatus.Active);
@@ -161,17 +174,25 @@ public sealed class AcademySequenceAndConcurrencyTests
                 .UseInMemoryDatabase(dbName)
                 .Options,
             new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" },
-            currentUser));
-        services.AddScoped<AcademyDbContext>(sp => sp.GetRequiredService<PostgreSqlAcademyDbContext>());
+            currentUser
+        ));
+        services.AddScoped<AcademyDbContext>(sp =>
+            sp.GetRequiredService<PostgreSqlAcademyDbContext>()
+        );
         services.AddModuleReceiptContext<AcademyDbContext>("Academy");
 
         await using var provider = services.BuildServiceProvider();
 
         // 1. CreateSeasonCommand replay & payload mismatch (409)
         var seasonKey = $"season-key-{Guid.NewGuid():N}";
-        var cmd1 = new CreateSeasonCommand("Spring", "الربيع", new DateOnly(2027, 2, 1), new DateOnly(2027, 5, 15))
+        var cmd1 = new CreateSeasonCommand(
+            "Spring",
+            "الربيع",
+            new DateOnly(2027, 2, 1),
+            new DateOnly(2027, 5, 15)
+        )
         {
-            IdempotencyKey = seasonKey
+            IdempotencyKey = seasonKey,
         };
         var seasonDto = new SeasonDto(
             Guid.NewGuid(),
@@ -180,20 +201,26 @@ public sealed class AcademySequenceAndConcurrencyTests
             cmd1.StartDate,
             cmd1.EndDate,
             SeasonStatus.Draft.ToString(),
-            Convert.ToBase64String(Guid.NewGuid().ToByteArray()));
+            Convert.ToBase64String(Guid.NewGuid().ToByteArray())
+        );
         var createCalls = 0;
 
         using (var scope1 = provider.CreateScope())
         {
             var behavior = new IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>(
                 scope1.ServiceProvider,
-                NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance);
+                NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance
+            );
             var ctx = scope1.ServiceProvider.GetRequiredService<IIdempotencyContext>();
-            var first = await behavior.Handle(cmd1, () =>
-            {
-                createCalls++;
-                return Task.FromResult(Result<SeasonDto>.Success(seasonDto));
-            }, CancellationToken.None);
+            var first = await behavior.Handle(
+                cmd1,
+                () =>
+                {
+                    createCalls++;
+                    return Task.FromResult(Result<SeasonDto>.Success(seasonDto));
+                },
+                CancellationToken.None
+            );
 
             first.IsSuccess.Should().BeTrue();
             first.IsReplay().Should().BeFalse();
@@ -203,20 +230,27 @@ public sealed class AcademySequenceAndConcurrencyTests
         // Clear L1 cache to prove L2 durable receipt replay works across cache miss
         using (var flushScope = provider.CreateScope())
         {
-            ((MemoryCache)flushScope.ServiceProvider.GetRequiredService<IMemoryCache>()).Compact(1.0);
+            ((MemoryCache)flushScope.ServiceProvider.GetRequiredService<IMemoryCache>()).Compact(
+                1.0
+            );
         }
 
         using (var scope2 = provider.CreateScope())
         {
             var behavior = new IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>(
                 scope2.ServiceProvider,
-                NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance);
+                NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance
+            );
             var ctx = scope2.ServiceProvider.GetRequiredService<IIdempotencyContext>();
-            var replay = await behavior.Handle(cmd1, () =>
-            {
-                createCalls++;
-                return Task.FromResult(Result<SeasonDto>.Success(seasonDto));
-            }, CancellationToken.None);
+            var replay = await behavior.Handle(
+                cmd1,
+                () =>
+                {
+                    createCalls++;
+                    return Task.FromResult(Result<SeasonDto>.Success(seasonDto));
+                },
+                CancellationToken.None
+            );
 
             replay.IsSuccess.Should().BeTrue();
             replay.IsReplay().Should().BeTrue();
@@ -229,13 +263,18 @@ public sealed class AcademySequenceAndConcurrencyTests
         {
             var behavior = new IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>(
                 scope3.ServiceProvider,
-                NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance);
+                NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance
+            );
             var mismatchedCmd = cmd1 with { NameEn = "Spring Modified" };
-            var conflict = await behavior.Handle(mismatchedCmd, () =>
-            {
-                createCalls++;
-                return Task.FromResult(Result<SeasonDto>.Success(seasonDto));
-            }, CancellationToken.None);
+            var conflict = await behavior.Handle(
+                mismatchedCmd,
+                () =>
+                {
+                    createCalls++;
+                    return Task.FromResult(Result<SeasonDto>.Success(seasonDto));
+                },
+                CancellationToken.None
+            );
 
             conflict.IsFailure.Should().BeTrue();
             conflict.Error.Type.Should().Be(ErrorType.Conflict);
@@ -250,19 +289,27 @@ public sealed class AcademySequenceAndConcurrencyTests
             "ATH-00001",
             "secret-qr-token-32bytes",
             "/academy/card/secret-qr-token-32bytes",
-            "data:image/png;base64,AAAA");
+            "data:image/png;base64,AAAA"
+        );
         var rotateCalls = 0;
 
         using (var qrScope1 = provider.CreateScope())
         {
             var behavior = new IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>(
                 qrScope1.ServiceProvider,
-                NullLogger<IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>>.Instance);
-            var first = await behavior.Handle(rotateCmd, () =>
-            {
-                rotateCalls++;
-                return Task.FromResult(Result<AthleteQrDto>.Success(qrDto));
-            }, CancellationToken.None);
+                NullLogger<
+                    IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>
+                >.Instance
+            );
+            var first = await behavior.Handle(
+                rotateCmd,
+                () =>
+                {
+                    rotateCalls++;
+                    return Task.FromResult(Result<AthleteQrDto>.Success(qrDto));
+                },
+                CancellationToken.None
+            );
 
             first.IsSuccess.Should().BeTrue();
         }
@@ -271,12 +318,19 @@ public sealed class AcademySequenceAndConcurrencyTests
         {
             var behavior = new IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>(
                 qrScope2.ServiceProvider,
-                NullLogger<IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>>.Instance);
-            var replayAttempt = await behavior.Handle(rotateCmd, () =>
-            {
-                rotateCalls++;
-                return Task.FromResult(Result<AthleteQrDto>.Success(qrDto));
-            }, CancellationToken.None);
+                NullLogger<
+                    IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>
+                >.Instance
+            );
+            var replayAttempt = await behavior.Handle(
+                rotateCmd,
+                () =>
+                {
+                    rotateCalls++;
+                    return Task.FromResult(Result<AthleteQrDto>.Success(qrDto));
+                },
+                CancellationToken.None
+            );
 
             replayAttempt.IsFailure.Should().BeTrue();
             replayAttempt.Error.Type.Should().Be(ErrorType.Conflict);
@@ -298,24 +352,31 @@ public sealed class AcademySequenceAndConcurrencyTests
             // 1. 24 parallel concurrent allocations behind a start barrier -> strictly ATH-00001..ATH-00024
             await using (var provider1 = BuildPostgreSqlCoreProvider(connStr))
             {
-                var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                var tasks = Enumerable.Range(0, 24).Select(async _ =>
-                {
-                    await gate.Task;
-                    using var scope = provider1.CreateScope();
-                    var numberGen = scope.ServiceProvider.GetRequiredService<IAthleteNumberGenerator>();
-                    return await numberGen.NextAthleteNumberAsync(tenantConcurrent);
-                }).ToArray();
+                var gate = new TaskCompletionSource(
+                    TaskCreationOptions.RunContinuationsAsynchronously
+                );
+                var tasks = Enumerable
+                    .Range(0, 24)
+                    .Select(async _ =>
+                    {
+                        await gate.Task;
+                        using var scope = provider1.CreateScope();
+                        var numberGen =
+                            scope.ServiceProvider.GetRequiredService<IAthleteNumberGenerator>();
+                        return await numberGen.NextAthleteNumberAsync(tenantConcurrent);
+                    })
+                    .ToArray();
 
                 gate.SetResult();
                 var generated = await Task.WhenAll(tasks);
 
                 generated.Should().HaveCount(24);
                 generated.Distinct(StringComparer.Ordinal).Should().HaveCount(24);
-                var expected = Enumerable.Range(1, 24)
-                    .Select(i => $"ATH-{i:D5}")
-                    .ToArray();
-                generated.OrderBy(static x => x, StringComparer.Ordinal).Should().BeEquivalentTo(expected);
+                var expected = Enumerable.Range(1, 24).Select(i => $"ATH-{i:D5}").ToArray();
+                generated
+                    .OrderBy(static x => x, StringComparer.Ordinal)
+                    .Should()
+                    .BeEquivalentTo(expected);
 
                 // Flush ICacheService / IMemoryCache while provider1 is alive
                 var cache = provider1.GetRequiredService<ICacheService>();
@@ -332,15 +393,27 @@ public sealed class AcademySequenceAndConcurrencyTests
 
                 // 3. EnsureFloorAsync (Baseline B LastNumber=3 -> ATH-00004) + monotonic non-regression
                 var seqGen = provider2.GetRequiredService<ISequenceGenerator>();
-                await seqGen.EnsureFloorAsync(tenantFloor, AthleteNumberGenerator.SequenceKey, 3, SequenceResetPeriod.None);
+                await seqGen.EnsureFloorAsync(
+                    tenantFloor,
+                    AthleteNumberGenerator.SequenceKey,
+                    3,
+                    SequenceResetPeriod.None
+                );
                 (await numberGen2.NextAthleteNumberAsync(tenantFloor)).Should().Be("ATH-00004");
 
-                await seqGen.EnsureFloorAsync(tenantFloor, AthleteNumberGenerator.SequenceKey, 2, SequenceResetPeriod.None);
+                await seqGen.EnsureFloorAsync(
+                    tenantFloor,
+                    AthleteNumberGenerator.SequenceKey,
+                    2,
+                    SequenceResetPeriod.None
+                );
                 (await numberGen2.NextAthleteNumberAsync(tenantFloor)).Should().Be("ATH-00005");
 
                 // 4. ResetPeriod.Yearly Jan-1 rollover vs ResetPeriod.None continuity
                 var nowUtc = DateTime.UtcNow;
-                var priorYearKey = (nowUtc.Year - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var priorYearKey = (nowUtc.Year - 1).ToString(
+                    System.Globalization.CultureInfo.InvariantCulture
+                );
 
                 using (var seedScope = provider2.CreateScope())
                 {
@@ -353,7 +426,7 @@ public sealed class AcademySequenceAndConcurrencyTests
                             SequenceKey = "QA-YEARLY",
                             PeriodKey = priorYearKey,
                             LastNumber = 77,
-                            UpdatedAtUtc = nowUtc.AddDays(-366)
+                            UpdatedAtUtc = nowUtc.AddDays(-366),
                         },
                         new CoreSequenceCounter
                         {
@@ -362,8 +435,9 @@ public sealed class AcademySequenceAndConcurrencyTests
                             SequenceKey = "QA-NONE",
                             PeriodKey = "ALL",
                             LastNumber = 50,
-                            UpdatedAtUtc = nowUtc.AddDays(-366)
-                        });
+                            UpdatedAtUtc = nowUtc.AddDays(-366),
+                        }
+                    );
                     await db.SaveChangesAsync();
                 }
 
@@ -371,21 +445,27 @@ public sealed class AcademySequenceAndConcurrencyTests
                     tenantRollover,
                     "QA-YEARLY",
                     "YR-{YYYY}-{0000}",
-                    SequenceResetPeriod.Yearly);
+                    SequenceResetPeriod.Yearly
+                );
                 yearlyVal.Should().Be($"YR-{nowUtc:yyyy}-0001");
 
                 var noneVal = await seqGen.NextAsync(
                     tenantRollover,
                     "QA-NONE",
                     "NO-{0000}",
-                    SequenceResetPeriod.None);
+                    SequenceResetPeriod.None
+                );
                 noneVal.Should().Be("NO-0051");
 
                 using var verifyScope = provider2.CreateScope();
                 var verifyDb = verifyScope.ServiceProvider.GetRequiredService<CoreDbContext>();
-                var priorRow = await verifyDb.CoreSequenceCounters
-                    .AsNoTracking()
-                    .SingleAsync(c => c.TenantId == tenantRollover && c.SequenceKey == "QA-YEARLY" && c.PeriodKey == priorYearKey);
+                var priorRow = await verifyDb
+                    .CoreSequenceCounters.AsNoTracking()
+                    .SingleAsync(c =>
+                        c.TenantId == tenantRollover
+                        && c.SequenceKey == "QA-YEARLY"
+                        && c.PeriodKey == priorYearKey
+                    );
                 priorRow.LastNumber.Should().Be(77);
             }
         }
@@ -394,8 +474,12 @@ public sealed class AcademySequenceAndConcurrencyTests
             await using var cleanupProvider = BuildPostgreSqlCoreProvider(connStr);
             using var cleanupScope = cleanupProvider.CreateScope();
             var db = cleanupScope.ServiceProvider.GetRequiredService<CoreDbContext>();
-            await db.CoreSequenceCounters
-                .Where(c => c.TenantId == tenantConcurrent || c.TenantId == tenantFloor || c.TenantId == tenantRollover)
+            await db
+                .CoreSequenceCounters.Where(c =>
+                    c.TenantId == tenantConcurrent
+                    || c.TenantId == tenantFloor
+                    || c.TenantId == tenantRollover
+                )
                 .ExecuteDeleteAsync();
         }
     }
@@ -422,9 +506,10 @@ public sealed class AcademySequenceAndConcurrencyTests
                 "Live PG Season",
                 "موسم تجريبي",
                 new DateOnly(2027, 1, 10),
-                new DateOnly(2027, 4, 30))
+                new DateOnly(2027, 4, 30)
+            )
             {
-                IdempotencyKey = idemKey
+                IdempotencyKey = idemKey,
             };
 
             SeasonDto firstSeason;
@@ -435,12 +520,18 @@ public sealed class AcademySequenceAndConcurrencyTests
                     new AcademyRepository<AcademySeason>(db),
                     new AcademyUnitOfWork(db),
                     currentUser,
-                    localizer);
+                    localizer
+                );
                 var behavior = new IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>(
                     scope1.ServiceProvider,
-                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance);
+                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance
+                );
 
-                var res1 = await behavior.Handle(cmd, () => handler.Handle(cmd, CancellationToken.None), CancellationToken.None);
+                var res1 = await behavior.Handle(
+                    cmd,
+                    () => handler.Handle(cmd, CancellationToken.None),
+                    CancellationToken.None
+                );
                 res1.IsSuccess.Should().BeTrue();
                 res1.IsReplay().Should().BeFalse();
                 firstSeason = res1.Value;
@@ -458,18 +549,26 @@ public sealed class AcademySequenceAndConcurrencyTests
                     new AcademyRepository<AcademySeason>(db),
                     new AcademyUnitOfWork(db),
                     currentUser,
-                    localizer);
+                    localizer
+                );
                 var behavior = new IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>(
                     scope2.ServiceProvider,
-                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance);
+                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance
+                );
 
-                var replay = await behavior.Handle(cmd, () => handler.Handle(cmd, CancellationToken.None), CancellationToken.None);
+                var replay = await behavior.Handle(
+                    cmd,
+                    () => handler.Handle(cmd, CancellationToken.None),
+                    CancellationToken.None
+                );
                 replay.IsSuccess.Should().BeTrue();
                 replay.IsReplay().Should().BeTrue();
                 ctx.IsReplay.Should().BeTrue();
                 replay.Value.Id.Should().Be(firstSeason.Id);
 
-                var seasonCount = await db.Seasons.CountAsync(s => s.TenantId == tenantId && !s.IsDeleted);
+                var seasonCount = await db.Seasons.CountAsync(s =>
+                    s.TenantId == tenantId && !s.IsDeleted
+                );
                 seasonCount.Should().Be(1);
             }
 
@@ -481,13 +580,19 @@ public sealed class AcademySequenceAndConcurrencyTests
                     new AcademyRepository<AcademySeason>(db),
                     new AcademyUnitOfWork(db),
                     currentUser,
-                    localizer);
+                    localizer
+                );
                 var behavior = new IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>(
                     scope3.ServiceProvider,
-                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance);
+                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance
+                );
 
                 var mismatchCmd = cmd with { NameEn = "Live PG Season Tampered" };
-                var mismatch = await behavior.Handle(mismatchCmd, () => handler.Handle(mismatchCmd, CancellationToken.None), CancellationToken.None);
+                var mismatch = await behavior.Handle(
+                    mismatchCmd,
+                    () => handler.Handle(mismatchCmd, CancellationToken.None),
+                    CancellationToken.None
+                );
                 mismatch.IsFailure.Should().BeTrue();
                 mismatch.Error.Type.Should().Be(ErrorType.Conflict);
                 mismatch.Error.Code.Should().Be("idempotency.payload_mismatch");
@@ -501,7 +606,8 @@ public sealed class AcademySequenceAndConcurrencyTests
                     new AcademyRepository<AcademySeason>(db),
                     new AcademyUnitOfWork(db),
                     currentUser,
-                    localizer);
+                    localizer
+                );
 
                 var staleRes = await updateHandler.Handle(
                     new UpdateSeasonCommand(
@@ -511,8 +617,10 @@ public sealed class AcademySequenceAndConcurrencyTests
                         firstSeason.StartDate,
                         firstSeason.EndDate,
                         SeasonStatus.Active,
-                        ExpectedVersion: Convert.ToBase64String(Guid.NewGuid().ToByteArray())),
-                    CancellationToken.None);
+                        ExpectedVersion: Convert.ToBase64String(Guid.NewGuid().ToByteArray())
+                    ),
+                    CancellationToken.None
+                );
                 staleRes.IsFailure.Should().BeTrue();
                 staleRes.Error.Type.Should().Be(ErrorType.Conflict);
 
@@ -524,8 +632,10 @@ public sealed class AcademySequenceAndConcurrencyTests
                         firstSeason.StartDate,
                         firstSeason.EndDate,
                         SeasonStatus.Active,
-                        ExpectedVersion: firstSeason.RowVersion),
-                    CancellationToken.None);
+                        ExpectedVersion: firstSeason.RowVersion
+                    ),
+                    CancellationToken.None
+                );
                 validRes.IsSuccess.Should().BeTrue();
                 validRes.Value.RowVersion.Should().NotBe(firstSeason.RowVersion);
             }
@@ -536,13 +646,18 @@ public sealed class AcademySequenceAndConcurrencyTests
                 "Concurrent Season",
                 "موسم متزامن",
                 new DateOnly(2027, 6, 1),
-                new DateOnly(2027, 8, 30))
+                new DateOnly(2027, 8, 30)
+            )
             {
-                IdempotencyKey = raceKey
+                IdempotencyKey = raceKey,
             };
 
-            var tx1EnteredHandler = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var releaseTx1Handler = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var tx1EnteredHandler = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            var releaseTx1Handler = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
             var handlerCalls = 0;
 
             var winnerTask = Task.Run(async () =>
@@ -553,18 +668,24 @@ public sealed class AcademySequenceAndConcurrencyTests
                     new AcademyRepository<AcademySeason>(db),
                     new AcademyUnitOfWork(db),
                     currentUser,
-                    localizer);
+                    localizer
+                );
                 var behavior = new IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>(
                     scope.ServiceProvider,
-                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance);
+                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance
+                );
 
-                return await behavior.Handle(raceCmd, async () =>
-                {
-                    Interlocked.Increment(ref handlerCalls);
-                    tx1EnteredHandler.TrySetResult();
-                    await releaseTx1Handler.Task;
-                    return await handler.Handle(raceCmd, CancellationToken.None);
-                }, CancellationToken.None);
+                return await behavior.Handle(
+                    raceCmd,
+                    async () =>
+                    {
+                        Interlocked.Increment(ref handlerCalls);
+                        tx1EnteredHandler.TrySetResult();
+                        await releaseTx1Handler.Task;
+                        return await handler.Handle(raceCmd, CancellationToken.None);
+                    },
+                    CancellationToken.None
+                );
             });
 
             await tx1EnteredHandler.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -574,12 +695,21 @@ public sealed class AcademySequenceAndConcurrencyTests
             {
                 var racerBehavior = new IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>(
                     racerScope.ServiceProvider,
-                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance);
-                racerResult = await racerBehavior.Handle(raceCmd, () =>
-                {
-                    Interlocked.Increment(ref handlerCalls);
-                    return Task.FromResult(Result.Failure<SeasonDto>(Error.Problem("Should not execute concurrently")));
-                }, CancellationToken.None);
+                    NullLogger<IdempotencyBehavior<CreateSeasonCommand, Result<SeasonDto>>>.Instance
+                );
+                racerResult = await racerBehavior.Handle(
+                    raceCmd,
+                    () =>
+                    {
+                        Interlocked.Increment(ref handlerCalls);
+                        return Task.FromResult(
+                            Result.Failure<SeasonDto>(
+                                Error.Problem("Should not execute concurrently")
+                            )
+                        );
+                    },
+                    CancellationToken.None
+                );
             }
 
             releaseTx1Handler.SetResult();
@@ -598,37 +728,81 @@ public sealed class AcademySequenceAndConcurrencyTests
             {
                 var dbA = dupScopeA.ServiceProvider.GetRequiredService<AcademyDbContext>();
                 var dbB = dupScopeB.ServiceProvider.GetRequiredService<AcademyDbContext>();
-                var dupKeyHash = IdempotencyReceiptHelper.ComputeKeyHash($"raw-dup-{Guid.NewGuid():N}");
+                var dupKeyHash = IdempotencyReceiptHelper.ComputeKeyHash(
+                    $"raw-dup-{Guid.NewGuid():N}"
+                );
 
-                var rowA = CreateTestReceipt(tenantId, "actor-dup", "OpDup", dupKeyHash, DateTime.UtcNow.AddDays(10));
-                var rowB = CreateTestReceipt(tenantId, "actor-dup", "OpDup", dupKeyHash, DateTime.UtcNow.AddDays(10));
+                var rowA = CreateTestReceipt(
+                    tenantId,
+                    "actor-dup",
+                    "OpDup",
+                    dupKeyHash,
+                    DateTime.UtcNow.AddDays(10)
+                );
+                var rowB = CreateTestReceipt(
+                    tenantId,
+                    "actor-dup",
+                    "OpDup",
+                    dupKeyHash,
+                    DateTime.UtcNow.AddDays(10)
+                );
 
                 dbA.IdempotencyReceipts.Add(rowA);
                 await dbA.SaveChangesAsync();
 
                 dbB.IdempotencyReceipts.Add(rowB);
-                var dupEx = await Assert.ThrowsAsync<DbUpdateException>(() => dbB.SaveChangesAsync());
+                var dupEx = await Assert.ThrowsAsync<DbUpdateException>(() =>
+                    dbB.SaveChangesAsync()
+                );
                 dupEx.InnerException.Should().NotBeNull();
             }
 
             // 4. RotateAthleteQrCommand on live PG receipt store -> 409 idempotency.non_replayable_secret on replay
             var rotateKey = $"pg-rotate-{Guid.NewGuid():N}";
-            var rotateCmd = new RotateAthleteQrCommand(Guid.NewGuid()) { IdempotencyKey = rotateKey };
-            var qrPayload = new AthleteQrDto("ATH-00099", "secret-tok", "/academy/card/secret-tok", "data:image/png;base64,AAAA");
+            var rotateCmd = new RotateAthleteQrCommand(Guid.NewGuid())
+            {
+                IdempotencyKey = rotateKey,
+            };
+            var qrPayload = new AthleteQrDto(
+                "ATH-00099",
+                "secret-tok",
+                "/academy/card/secret-tok",
+                "data:image/png;base64,AAAA"
+            );
             using (var qrScope1 = provider.CreateScope())
             {
-                var behavior = new IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>(
+                var behavior = new IdempotencyBehavior<
+                    RotateAthleteQrCommand,
+                    Result<AthleteQrDto>
+                >(
                     qrScope1.ServiceProvider,
-                    NullLogger<IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>>.Instance);
-                var res = await behavior.Handle(rotateCmd, () => Task.FromResult(Result<AthleteQrDto>.Success(qrPayload)), CancellationToken.None);
+                    NullLogger<
+                        IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>
+                    >.Instance
+                );
+                var res = await behavior.Handle(
+                    rotateCmd,
+                    () => Task.FromResult(Result<AthleteQrDto>.Success(qrPayload)),
+                    CancellationToken.None
+                );
                 res.IsSuccess.Should().BeTrue();
             }
             using (var qrScope2 = provider.CreateScope())
             {
-                var behavior = new IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>(
+                var behavior = new IdempotencyBehavior<
+                    RotateAthleteQrCommand,
+                    Result<AthleteQrDto>
+                >(
                     qrScope2.ServiceProvider,
-                    NullLogger<IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>>.Instance);
-                var res2 = await behavior.Handle(rotateCmd, () => Task.FromResult(Result<AthleteQrDto>.Success(qrPayload)), CancellationToken.None);
+                    NullLogger<
+                        IdempotencyBehavior<RotateAthleteQrCommand, Result<AthleteQrDto>>
+                    >.Instance
+                );
+                var res2 = await behavior.Handle(
+                    rotateCmd,
+                    () => Task.FromResult(Result<AthleteQrDto>.Success(qrPayload)),
+                    CancellationToken.None
+                );
                 res2.IsFailure.Should().BeTrue();
                 res2.Error.Type.Should().Be(ErrorType.Conflict);
                 res2.Error.Code.Should().Be("idempotency.non_replayable_secret");
@@ -647,11 +821,37 @@ public sealed class AcademySequenceAndConcurrencyTests
                 var now = DateTime.UtcNow;
 
                 coreDb.IdempotencyReceipts.AddRange(
-                    CreateTestReceipt(tenantId, "actor-purge", "OpPurge", expiredCoreKey, now.AddDays(-45)),
-                    CreateTestReceipt(tenantId, "actor-purge", "OpPurge", activeCoreKey, now.AddDays(10)));
+                    CreateTestReceipt(
+                        tenantId,
+                        "actor-purge",
+                        "OpPurge",
+                        expiredCoreKey,
+                        now.AddDays(-45)
+                    ),
+                    CreateTestReceipt(
+                        tenantId,
+                        "actor-purge",
+                        "OpPurge",
+                        activeCoreKey,
+                        now.AddDays(10)
+                    )
+                );
                 acadDb.IdempotencyReceipts.AddRange(
-                    CreateTestReceipt(tenantId, "actor-purge", "OpPurge", expiredAcadKey, now.AddDays(-45)),
-                    CreateTestReceipt(tenantId, "actor-purge", "OpPurge", activeAcadKey, now.AddDays(10)));
+                    CreateTestReceipt(
+                        tenantId,
+                        "actor-purge",
+                        "OpPurge",
+                        expiredAcadKey,
+                        now.AddDays(-45)
+                    ),
+                    CreateTestReceipt(
+                        tenantId,
+                        "actor-purge",
+                        "OpPurge",
+                        activeAcadKey,
+                        now.AddDays(10)
+                    )
+                );
 
                 await coreDb.SaveChangesAsync();
                 await acadDb.SaveChangesAsync();
@@ -660,19 +860,25 @@ public sealed class AcademySequenceAndConcurrencyTests
             var purgeJob = new IdempotencyReceiptPurgeJob(
                 provider.GetRequiredService<IServiceScopeFactory>(),
                 NullLogger<IdempotencyReceiptPurgeJob>.Instance,
-                Microsoft.Extensions.Options.Options.Create(new IdempotencyOptions { DurableRetentionDays = 30 }));
+                Microsoft.Extensions.Options.Options.Create(
+                    new IdempotencyOptions { DurableRetentionDays = 30 }
+                )
+            );
             await purgeJob.ExecuteAsync(CancellationToken.None);
 
             using (var verifyPurgeScope = provider.CreateScope())
             {
                 var coreDb = verifyPurgeScope.ServiceProvider.GetRequiredService<CoreDbContext>();
-                var acadDb = verifyPurgeScope.ServiceProvider.GetRequiredService<AcademyDbContext>();
+                var acadDb =
+                    verifyPurgeScope.ServiceProvider.GetRequiredService<AcademyDbContext>();
 
-                var remainingCore = await coreDb.IdempotencyReceipts.IgnoreQueryFilters()
+                var remainingCore = await coreDb
+                    .IdempotencyReceipts.IgnoreQueryFilters()
                     .Where(r => r.TenantId == tenantId && r.Operation == "OpPurge")
                     .Select(r => r.KeyHash)
                     .ToListAsync();
-                var remainingAcad = await acadDb.IdempotencyReceipts.IgnoreQueryFilters()
+                var remainingAcad = await acadDb
+                    .IdempotencyReceipts.IgnoreQueryFilters()
                     .Where(r => r.TenantId == tenantId && r.Operation == "OpPurge")
                     .Select(r => r.KeyHash)
                     .ToListAsync();
@@ -687,15 +893,18 @@ public sealed class AcademySequenceAndConcurrencyTests
             var coreDb = cleanScope.ServiceProvider.GetRequiredService<CoreDbContext>();
             var acadDb = cleanScope.ServiceProvider.GetRequiredService<AcademyDbContext>();
 
-            await coreDb.IdempotencyReceipts.IgnoreQueryFilters()
+            await coreDb
+                .IdempotencyReceipts.IgnoreQueryFilters()
                 .Where(r => r.TenantId == tenantId)
                 .ExecuteDeleteAsync();
-            await acadDb.IdempotencyReceipts.IgnoreQueryFilters()
+            await acadDb
+                .IdempotencyReceipts.IgnoreQueryFilters()
                 .Where(r => r.TenantId == tenantId)
                 .ExecuteDeleteAsync();
             if (createdSeasonIds.Count > 0)
             {
-                await acadDb.Seasons.IgnoreQueryFilters()
+                await acadDb
+                    .Seasons.IgnoreQueryFilters()
                     .Where(s => createdSeasonIds.Contains(s.Id))
                     .ExecuteDeleteAsync();
             }
@@ -721,7 +930,9 @@ public sealed class AcademySequenceAndConcurrencyTests
                 var attempt = Interlocked.Increment(ref emailAttempts);
                 if (attempt == 1)
                 {
-                    return ValueTask.FromException(new InvalidOperationException("Simulated SMTP transient failure"));
+                    return ValueTask.FromException(
+                        new InvalidOperationException("Simulated SMTP transient failure")
+                    );
                 }
 
                 return ValueTask.CompletedTask;
@@ -732,7 +943,8 @@ public sealed class AcademySequenceAndConcurrencyTests
             tenantId,
             validRecipients,
             clientProxy,
-            emailQueue);
+            emailQueue
+        );
 
         var raceKey = $"qa-pg-notif-race-{Guid.NewGuid():N}";
         var retryKey = $"qa-pg-notif-retry-{Guid.NewGuid():N}";
@@ -740,46 +952,53 @@ public sealed class AcademySequenceAndConcurrencyTests
         try
         {
             // 1. 12 concurrent workers racing on identical (ScopeTenantId, DispatchKey, TargetUserId) in live PostgreSQL
-            var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var raceTasks = Enumerable.Range(0, 12).Select(async _ =>
-            {
-                await barrier.Task;
-                using var scope = provider.CreateScope();
-                var svc = scope.ServiceProvider.GetRequiredService<INotificationService>();
-                await svc.SendAsync(
-                    title: "Session Reminder",
-                    body: "Starts in 15 minutes",
-                    type: NotificationType.Info,
-                    target: NotificationTarget.User,
-                    userId: raceUserId,
-                    tenantId: tenantId,
-                    category: NotificationCategory.Activity,
-                    actionUrl: "/academy/sessions/enc-1",
-                    metadataJson: null,
-                    ct: CancellationToken.None,
-                    idempotencyKey: raceKey,
-                    titleEn: "Session Reminder",
-                    titleAr: "تذكير بالجلسة",
-                    bodyEn: "Starts in 15 minutes",
-                    bodyAr: "تبدأ خلال 15 دقيقة");
-            }).ToArray();
+            var barrier = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            var raceTasks = Enumerable
+                .Range(0, 12)
+                .Select(async _ =>
+                {
+                    await barrier.Task;
+                    using var scope = provider.CreateScope();
+                    var svc = scope.ServiceProvider.GetRequiredService<INotificationService>();
+                    await svc.SendAsync(
+                        title: "Session Reminder",
+                        body: "Starts in 15 minutes",
+                        type: NotificationType.Info,
+                        target: NotificationTarget.User,
+                        userId: raceUserId,
+                        tenantId: tenantId,
+                        category: NotificationCategory.Activity,
+                        actionUrl: "/academy/sessions/enc-1",
+                        metadataJson: null,
+                        ct: CancellationToken.None,
+                        idempotencyKey: raceKey,
+                        titleEn: "Session Reminder",
+                        titleAr: "تذكير بالجلسة",
+                        bodyEn: "Starts in 15 minutes",
+                        bodyAr: "تبدأ خلال 15 دقيقة"
+                    );
+                })
+                .ToArray();
 
             barrier.SetResult();
             await Task.WhenAll(raceTasks);
 
             using (var verifyRaceScope = provider.CreateScope())
             {
-                var db = verifyRaceScope.ServiceProvider.GetRequiredService<NotificationPostgreSqlTestContext>();
-                var dispatches = await db.NotificationDispatchRecords
-                    .AsNoTracking()
+                var db =
+                    verifyRaceScope.ServiceProvider.GetRequiredService<NotificationPostgreSqlTestContext>();
+                var dispatches = await db
+                    .NotificationDispatchRecords.AsNoTracking()
                     .Where(d => d.ScopeTenantId == tenantId && d.DispatchKey == raceKey)
                     .ToListAsync();
                 dispatches.Should().ContainSingle();
                 dispatches[0].Status.Should().Be(NotificationDispatchStatus.Dispatched);
                 dispatches[0].InAppDispatched.Should().BeTrue();
 
-                var notifications = await db.UserNotifications
-                    .AsNoTracking()
+                var notifications = await db
+                    .UserNotifications.AsNoTracking()
                     .Where(n => n.UserId == raceUserId)
                     .ToListAsync();
                 notifications.Should().ContainSingle();
@@ -806,14 +1025,16 @@ public sealed class AcademySequenceAndConcurrencyTests
                     actionUrl: "/academy/sessions/enc-2",
                     metadataJson: null,
                     ct: CancellationToken.None,
-                    idempotencyKey: retryKey);
+                    idempotencyKey: retryKey
+                );
             }
 
             using (var midScope = provider.CreateScope())
             {
-                var db = midScope.ServiceProvider.GetRequiredService<NotificationPostgreSqlTestContext>();
-                var failedRow = await db.NotificationDispatchRecords
-                    .AsNoTracking()
+                var db =
+                    midScope.ServiceProvider.GetRequiredService<NotificationPostgreSqlTestContext>();
+                var failedRow = await db
+                    .NotificationDispatchRecords.AsNoTracking()
                     .SingleAsync(d => d.ScopeTenantId == tenantId && d.DispatchKey == retryKey);
                 failedRow.Status.Should().Be(NotificationDispatchStatus.Failed);
                 failedRow.InAppDispatched.Should().BeTrue();
@@ -836,20 +1057,22 @@ public sealed class AcademySequenceAndConcurrencyTests
                     actionUrl: "/academy/sessions/enc-2",
                     metadataJson: null,
                     ct: CancellationToken.None,
-                    idempotencyKey: retryKey);
+                    idempotencyKey: retryKey
+                );
             }
 
             using (var verifyRetryScope = provider.CreateScope())
             {
-                var db = verifyRetryScope.ServiceProvider.GetRequiredService<NotificationPostgreSqlTestContext>();
-                var retryNotifications = await db.UserNotifications
-                    .AsNoTracking()
+                var db =
+                    verifyRetryScope.ServiceProvider.GetRequiredService<NotificationPostgreSqlTestContext>();
+                var retryNotifications = await db
+                    .UserNotifications.AsNoTracking()
                     .Where(n => n.UserId == retryUserId)
                     .ToListAsync();
                 retryNotifications.Should().ContainSingle();
 
-                var finalDispatch = await db.NotificationDispatchRecords
-                    .AsNoTracking()
+                var finalDispatch = await db
+                    .NotificationDispatchRecords.AsNoTracking()
                     .SingleAsync(d => d.ScopeTenantId == tenantId && d.DispatchKey == retryKey);
                 finalDispatch.Status.Should().Be(NotificationDispatchStatus.Dispatched);
                 finalDispatch.InAppDispatched.Should().BeTrue();
@@ -860,17 +1083,20 @@ public sealed class AcademySequenceAndConcurrencyTests
 
             // Total SignalR calls across raceUser (1) + retryUser (1) must equal 2 (never 3 on retry)
             await clientProxy.Received(2).ReceiveNotification(Arg.Any<NotificationPushDto>());
-            await emailQueue.Received(2).QueueEmailAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>());
+            await emailQueue
+                .Received(2)
+                .QueueEmailAsync(Arg.Any<EmailMessage>(), Arg.Any<CancellationToken>());
         }
         finally
         {
             using var cleanupScope = provider.CreateScope();
-            var db = cleanupScope.ServiceProvider.GetRequiredService<NotificationPostgreSqlTestContext>();
-            await db.NotificationDispatchRecords
-                .Where(d => d.ScopeTenantId == tenantId)
+            var db =
+                cleanupScope.ServiceProvider.GetRequiredService<NotificationPostgreSqlTestContext>();
+            await db
+                .NotificationDispatchRecords.Where(d => d.ScopeTenantId == tenantId)
                 .ExecuteDeleteAsync();
-            await db.UserNotifications
-                .Where(n => n.UserId == raceUserId || n.UserId == retryUserId)
+            await db
+                .UserNotifications.Where(n => n.UserId == raceUserId || n.UserId == retryUserId)
                 .ExecuteDeleteAsync();
         }
     }
@@ -887,17 +1113,28 @@ public sealed class AcademySequenceAndConcurrencyTests
             var seqGen = provider.GetRequiredService<ISequenceGenerator>();
             var athleteGen = provider.GetRequiredService<IAthleteNumberGenerator>();
 
-            await seqGen.EnsureFloorAsync(tenantId, AthleteNumberGenerator.SequenceKey, 3, SequenceResetPeriod.None);
+            await seqGen.EnsureFloorAsync(
+                tenantId,
+                AthleteNumberGenerator.SequenceKey,
+                3,
+                SequenceResetPeriod.None
+            );
             (await athleteGen.NextAthleteNumberAsync(tenantId)).Should().Be("ATH-00004");
 
-            var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var tasks = Enumerable.Range(0, 20).Select(async _ =>
-            {
-                await barrier.Task;
-                using var scope = provider.CreateScope();
-                return await scope.ServiceProvider.GetRequiredService<IAthleteNumberGenerator>()
-                    .NextAthleteNumberAsync(tenantId);
-            }).ToArray();
+            var barrier = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            var tasks = Enumerable
+                .Range(0, 20)
+                .Select(async _ =>
+                {
+                    await barrier.Task;
+                    using var scope = provider.CreateScope();
+                    return await scope
+                        .ServiceProvider.GetRequiredService<IAthleteNumberGenerator>()
+                        .NextAthleteNumberAsync(tenantId);
+                })
+                .ToArray();
 
             barrier.SetResult();
             var generated = await Task.WhenAll(tasks);
@@ -905,15 +1142,16 @@ public sealed class AcademySequenceAndConcurrencyTests
             generated.Should().HaveCount(20);
             generated.Distinct(StringComparer.Ordinal).Should().HaveCount(20);
             var expected = Enumerable.Range(5, 20).Select(i => $"ATH-{i:D5}").ToArray();
-            generated.OrderBy(static x => x, StringComparer.Ordinal).Should().BeEquivalentTo(expected);
+            generated
+                .OrderBy(static x => x, StringComparer.Ordinal)
+                .Should()
+                .BeEquivalentTo(expected);
         }
         finally
         {
             using var cleanupScope = provider.CreateScope();
             var db = cleanupScope.ServiceProvider.GetRequiredService<CoreDbContext>();
-            await db.CoreSequenceCounters
-                .Where(c => c.TenantId == tenantId)
-                .ExecuteDeleteAsync();
+            await db.CoreSequenceCounters.Where(c => c.TenantId == tenantId).ExecuteDeleteAsync();
         }
     }
 
@@ -929,17 +1167,28 @@ public sealed class AcademySequenceAndConcurrencyTests
             var seqGen = provider.GetRequiredService<ISequenceGenerator>();
             var athleteGen = provider.GetRequiredService<IAthleteNumberGenerator>();
 
-            await seqGen.EnsureFloorAsync(tenantId, AthleteNumberGenerator.SequenceKey, 3, SequenceResetPeriod.None);
+            await seqGen.EnsureFloorAsync(
+                tenantId,
+                AthleteNumberGenerator.SequenceKey,
+                3,
+                SequenceResetPeriod.None
+            );
             (await athleteGen.NextAthleteNumberAsync(tenantId)).Should().Be("ATH-00004");
 
-            var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var tasks = Enumerable.Range(0, 20).Select(async _ =>
-            {
-                await barrier.Task;
-                using var scope = provider.CreateScope();
-                return await scope.ServiceProvider.GetRequiredService<IAthleteNumberGenerator>()
-                    .NextAthleteNumberAsync(tenantId);
-            }).ToArray();
+            var barrier = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            var tasks = Enumerable
+                .Range(0, 20)
+                .Select(async _ =>
+                {
+                    await barrier.Task;
+                    using var scope = provider.CreateScope();
+                    return await scope
+                        .ServiceProvider.GetRequiredService<IAthleteNumberGenerator>()
+                        .NextAthleteNumberAsync(tenantId);
+                })
+                .ToArray();
 
             barrier.SetResult();
             var generated = await Task.WhenAll(tasks);
@@ -947,15 +1196,16 @@ public sealed class AcademySequenceAndConcurrencyTests
             generated.Should().HaveCount(20);
             generated.Distinct(StringComparer.Ordinal).Should().HaveCount(20);
             var expected = Enumerable.Range(5, 20).Select(i => $"ATH-{i:D5}").ToArray();
-            generated.OrderBy(static x => x, StringComparer.Ordinal).Should().BeEquivalentTo(expected);
+            generated
+                .OrderBy(static x => x, StringComparer.Ordinal)
+                .Should()
+                .BeEquivalentTo(expected);
         }
         finally
         {
             using var cleanupScope = provider.CreateScope();
             var db = cleanupScope.ServiceProvider.GetRequiredService<CoreDbContext>();
-            await db.CoreSequenceCounters
-                .Where(c => c.TenantId == tenantId)
-                .ExecuteDeleteAsync();
+            await db.CoreSequenceCounters.Where(c => c.TenantId == tenantId).ExecuteDeleteAsync();
         }
     }
 
@@ -972,7 +1222,8 @@ public sealed class AcademySequenceAndConcurrencyTests
                 .Options;
             return new PostgreSqlCoreDbContext(
                 opts,
-                new DatabaseOptions { Provider = "PostgreSql", Schema = "core" });
+                new DatabaseOptions { Provider = "PostgreSql", Schema = "core" }
+            );
         });
         services.AddScoped<CoreDbContext>(sp => sp.GetRequiredService<PostgreSqlCoreDbContext>());
         services.AddSingleton<ISequenceGenerator, SequenceGenerator>();
@@ -993,7 +1244,8 @@ public sealed class AcademySequenceAndConcurrencyTests
                 .Options;
             return new SqlServerCoreDbContext(
                 opts,
-                new DatabaseOptions { Provider = "SqlServer", Schema = "core" });
+                new DatabaseOptions { Provider = "SqlServer", Schema = "core" }
+            );
         });
         services.AddScoped<CoreDbContext>(sp => sp.GetRequiredService<SqlServerCoreDbContext>());
         services.AddSingleton<ISequenceGenerator, SequenceGenerator>();
@@ -1010,11 +1262,15 @@ public sealed class AcademySequenceAndConcurrencyTests
         services.AddScoped(_ =>
         {
             var opts = new DbContextOptionsBuilder<OracleCoreDbContext>()
-                .UseOracle(connectionString, o => o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19))
+                .UseOracle(
+                    connectionString,
+                    o => o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19)
+                )
                 .Options;
             return new OracleCoreDbContext(
                 opts,
-                new DatabaseOptions { Provider = "Oracle", Schema = "CORE" });
+                new DatabaseOptions { Provider = "Oracle", Schema = "CORE" }
+            );
         });
         services.AddScoped<CoreDbContext>(sp => sp.GetRequiredService<OracleCoreDbContext>());
         services.AddSingleton<ISequenceGenerator, SequenceGenerator>();
@@ -1024,7 +1280,8 @@ public sealed class AcademySequenceAndConcurrencyTests
 
     private static ServiceProvider BuildPostgreSqlAcademyAndCoreProvider(
         string connectionString,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -1041,7 +1298,8 @@ public sealed class AcademySequenceAndConcurrencyTests
             return new PostgreSqlCoreDbContext(
                 opts,
                 new DatabaseOptions { Provider = "PostgreSql", Schema = "core" },
-                currentUser);
+                currentUser
+            );
         });
         services.AddScoped<CoreDbContext>(sp => sp.GetRequiredService<PostgreSqlCoreDbContext>());
         services.AddScoped(_ =>
@@ -1052,9 +1310,12 @@ public sealed class AcademySequenceAndConcurrencyTests
             return new PostgreSqlAcademyDbContext(
                 opts,
                 new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" },
-                currentUser);
+                currentUser
+            );
         });
-        services.AddScoped<AcademyDbContext>(sp => sp.GetRequiredService<PostgreSqlAcademyDbContext>());
+        services.AddScoped<AcademyDbContext>(sp =>
+            sp.GetRequiredService<PostgreSqlAcademyDbContext>()
+        );
         services.AddModuleReceiptContext<CoreDbContext>("Core");
         services.AddModuleReceiptContext<AcademyDbContext>("Academy");
         services.AddScoped<IIdempotencyReceiptPurger, RegisteredModuleReceiptPurger>();
@@ -1066,7 +1327,8 @@ public sealed class AcademySequenceAndConcurrencyTests
         Guid tenantId,
         HashSet<Guid> validRecipients,
         INotificationHubClient clientProxy,
-        IEmailQueue emailQueue)
+        IEmailQueue emailQueue
+    )
     {
         var clients = Substitute.For<IHubClients<INotificationHubClient>>();
         clients.Group(Arg.Any<string>()).Returns(clientProxy);
@@ -1082,7 +1344,9 @@ public sealed class AcademySequenceAndConcurrencyTests
         services.AddSingleton(hub);
         services.AddSingleton(CreateTestIdEncryptionService());
         services.AddSingleton(emailQueue);
-        services.AddSingleton<ILogger<NotificationService>>(NullLogger<NotificationService>.Instance);
+        services.AddSingleton<ILogger<NotificationService>>(
+            NullLogger<NotificationService>.Instance
+        );
         services.AddScoped(_ =>
         {
             var opts = new DbContextOptionsBuilder<NotificationPostgreSqlTestContext>()
@@ -1093,27 +1357,34 @@ public sealed class AcademySequenceAndConcurrencyTests
                 new DatabaseOptions { Provider = "PostgreSql", Schema = "identity" },
                 tenantId,
                 validRecipients,
-                currentUser);
+                currentUser
+            );
         });
-        services.AddScoped<INotificationDbContext>(sp => sp.GetRequiredService<NotificationPostgreSqlTestContext>());
+        services.AddScoped<INotificationDbContext>(sp =>
+            sp.GetRequiredService<NotificationPostgreSqlTestContext>()
+        );
         services.AddScoped<INotificationService, NotificationService>();
         return services.BuildServiceProvider();
     }
 
     private static IIdEncryptionService CreateTestIdEncryptionService() =>
         new IdEncryptionService(
-            Microsoft.Extensions.Options.Options.Create(new IdEncryptionOptions
-            {
-                Key = "test-strong-encryption-key-material-32bytes!",
-                RejectPlaceholderKeysInProduction = false
-            }));
+            Microsoft.Extensions.Options.Options.Create(
+                new IdEncryptionOptions
+                {
+                    Key = "test-strong-encryption-key-material-32bytes!",
+                    RejectPlaceholderKeysInProduction = false,
+                }
+            )
+        );
 
     private static ModuleIdempotencyReceipt CreateTestReceipt(
         Guid tenantId,
         string actorKey,
         string operation,
         string keyHash,
-        DateTime expiresAtUtc) =>
+        DateTime expiresAtUtc
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -1124,7 +1395,7 @@ public sealed class AcademySequenceAndConcurrencyTests
             PayloadHash = "payload-hash",
             Status = IdempotencyReceiptStatus.Completed,
             CreatedAtUtc = expiresAtUtc.AddDays(-30),
-            ExpiresAtUtc = expiresAtUtc
+            ExpiresAtUtc = expiresAtUtc,
         };
 
     private static string GetApprovedPostgreSqlConnectionString()
@@ -1146,8 +1417,10 @@ public sealed class AcademySequenceAndConcurrencyTests
             ? s?.ToString()
             : (builder.TryGetValue("Data Source", out var ds) ? ds?.ToString() : null);
         Assert.True(
-            !string.IsNullOrWhiteSpace(server) && server.StartsWith("localhost", StringComparison.OrdinalIgnoreCase),
-            "SQL Server disposable tests must target localhost.");
+            !string.IsNullOrWhiteSpace(server)
+                && server.StartsWith("localhost", StringComparison.OrdinalIgnoreCase),
+            "SQL Server disposable tests must target localhost."
+        );
         var database = builder.TryGetValue("Database", out var db)
             ? db?.ToString()
             : (builder.TryGetValue("Initial Catalog", out var ic) ? ic?.ToString() : null);
@@ -1163,15 +1436,19 @@ public sealed class AcademySequenceAndConcurrencyTests
         var dataSource = builder.TryGetValue("Data Source", out var ds) ? ds?.ToString() : null;
         Assert.True(
             !string.IsNullOrWhiteSpace(dataSource)
-            && (dataSource.Contains("localhost", StringComparison.OrdinalIgnoreCase)
-                || dataSource.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase)),
-            "Oracle disposable tests must target localhost/127.0.0.1.");
+                && (
+                    dataSource.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+                    || dataSource.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase)
+                ),
+            "Oracle disposable tests must target localhost/127.0.0.1."
+        );
         return builder.ConnectionString;
     }
 
     private static void AssertLoopbackHost(string? host)
     {
-        var isLoopback = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+        var isLoopback =
+            string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
             || (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
         Assert.True(isLoopback, "Database concurrency tests require a loopback host.");
     }
@@ -1180,9 +1457,14 @@ public sealed class AcademySequenceAndConcurrencyTests
     {
         Assert.False(
             string.IsNullOrWhiteSpace(database)
-            || string.Equals(database, "SCRIPE_UAT", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(database, "SCRIPE_CRM_DISPOSABLE_TEST", StringComparison.OrdinalIgnoreCase),
-            "Tests must target an isolated disposable database, never SCRIPE_UAT or SCRIPE_CRM_DISPOSABLE_TEST.");
+                || string.Equals(database, "SCRIPE_UAT", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    database,
+                    "SCRIPE_CRM_DISPOSABLE_TEST",
+                    StringComparison.OrdinalIgnoreCase
+                ),
+            "Tests must target an isolated disposable database, never SCRIPE_UAT or SCRIPE_CRM_DISPOSABLE_TEST."
+        );
     }
 
     private sealed class NotificationPostgreSqlTestContext : BaseDbContext, INotificationDbContext
@@ -1195,7 +1477,8 @@ public sealed class AcademySequenceAndConcurrencyTests
             DatabaseOptions databaseOptions,
             Guid tenantId,
             HashSet<Guid> validRecipients,
-            ICurrentUser? currentUser = null)
+            ICurrentUser? currentUser = null
+        )
             : base(options, databaseOptions, currentUser)
         {
             _tenantId = tenantId;
@@ -1206,8 +1489,10 @@ public sealed class AcademySequenceAndConcurrencyTests
         protected override string? Schema => "identity";
 
         public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
-        public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
-        public DbSet<NotificationDispatchRecord> NotificationDispatchRecords => Set<NotificationDispatchRecord>();
+        public DbSet<NotificationPreference> NotificationPreferences =>
+            Set<NotificationPreference>();
+        public DbSet<NotificationDispatchRecord> NotificationDispatchRecords =>
+            Set<NotificationDispatchRecord>();
 
         protected override void ApplyConfigurations(ModelBuilder modelBuilder)
         {
@@ -1237,33 +1522,58 @@ public sealed class AcademySequenceAndConcurrencyTests
                 entity.Property(r => r.Category).HasConversion<string>().HasMaxLength(24);
                 entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(24);
                 entity.Property(r => r.LastError).HasMaxLength(500);
-                entity.HasIndex(r => new { r.ScopeTenantId, r.DispatchKey, r.TargetUserId }).IsUnique();
+                entity
+                    .HasIndex(r => new
+                    {
+                        r.ScopeTenantId,
+                        r.DispatchKey,
+                        r.TargetUserId,
+                    })
+                    .IsUnique();
             });
         }
 
-        public Task<List<Guid>> GetUserIdsByRoleAsync(Guid roleId, Guid? tenantId, CancellationToken ct = default) =>
-            Task.FromResult(new List<Guid>());
+        public Task<List<Guid>> GetUserIdsByRoleAsync(
+            Guid roleId,
+            Guid? tenantId,
+            CancellationToken ct = default
+        ) => Task.FromResult(new List<Guid>());
 
-        public Task<bool> IsRecipientInTenantScopeAsync(Guid recipientId, Guid? tenantId, CancellationToken ct = default) =>
-            Task.FromResult(tenantId == _tenantId && _validRecipients.Contains(recipientId));
+        public Task<bool> IsRecipientInTenantScopeAsync(
+            Guid recipientId,
+            Guid? tenantId,
+            CancellationToken ct = default
+        ) => Task.FromResult(tenantId == _tenantId && _validRecipients.Contains(recipientId));
 
-        public Task<List<Guid>> GetUserIdsByTenantAsync(Guid tenantId, CancellationToken ct = default) =>
-            Task.FromResult(tenantId == _tenantId ? _validRecipients.ToList() : new List<Guid>());
+        public Task<List<Guid>> GetUserIdsByTenantAsync(
+            Guid tenantId,
+            CancellationToken ct = default
+        ) => Task.FromResult(tenantId == _tenantId ? _validRecipients.ToList() : new List<Guid>());
 
         public Task<List<Guid>> GetAllUserIdsAsync(CancellationToken ct = default) =>
             Task.FromResult(_validRecipients.ToList());
 
-        public Task<string?> GetRecipientEmailAsync(Guid recipientId, CancellationToken ct = default) =>
-            Task.FromResult<string?>(_validRecipients.Contains(recipientId) ? "qa-notif@example.test" : null);
+        public Task<string?> GetRecipientEmailAsync(
+            Guid recipientId,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult<string?>(
+                _validRecipients.Contains(recipientId) ? "qa-notif@example.test" : null
+            );
     }
 
     public sealed class DisposablePostgreSqlFactAttribute : FactAttribute
     {
         public DisposablePostgreSqlFactAttribute()
         {
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgreSqlConnectionVar)))
+            if (
+                string.IsNullOrWhiteSpace(
+                    Environment.GetEnvironmentVariable(PostgreSqlConnectionVar)
+                )
+            )
             {
-                Skip = $"Set {PostgreSqlConnectionVar} to a loopback disposable PostgreSQL database.";
+                Skip =
+                    $"Set {PostgreSqlConnectionVar} to a loopback disposable PostgreSQL database.";
             }
         }
     }
@@ -1272,9 +1582,14 @@ public sealed class AcademySequenceAndConcurrencyTests
     {
         public DisposableSqlServerFactAttribute()
         {
-            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SqlServerConnectionVar)))
+            if (
+                string.IsNullOrWhiteSpace(
+                    Environment.GetEnvironmentVariable(SqlServerConnectionVar)
+                )
+            )
             {
-                Skip = $"Set {SqlServerConnectionVar} to a loopback disposable SQL Server database.";
+                Skip =
+                    $"Set {SqlServerConnectionVar} to a loopback disposable SQL Server database.";
             }
         }
     }

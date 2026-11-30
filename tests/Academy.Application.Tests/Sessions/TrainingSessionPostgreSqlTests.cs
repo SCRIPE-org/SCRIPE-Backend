@@ -28,13 +28,22 @@ public sealed class TrainingSessionPostgreSqlTests
 
         var outcomes = await Task.WhenAll(
             new TrainingSessionStore(firstContext).SaveScheduleAsync(first, true, [coach], default),
-            new TrainingSessionStore(secondContext).SaveScheduleAsync(second, true, [coach], default));
+            new TrainingSessionStore(secondContext).SaveScheduleAsync(
+                second,
+                true,
+                [coach],
+                default
+            )
+        );
 
         Assert.Single(outcomes.Where(success => success));
         await using var persisted = Open(tenant);
         Assert.Single(await persisted.TrainingSessions.AsNoTracking().ToListAsync());
         Assert.Single(await persisted.SessionCoaches.AsNoTracking().ToListAsync());
-        Assert.Equal(1L, (await persisted.Set<TrainingSessionSchedulingFence>().SingleAsync()).Revision);
+        Assert.Equal(
+            1L,
+            (await persisted.Set<TrainingSessionSchedulingFence>().SingleAsync()).Revision
+        );
     }
 
     [IsolatedPostgreSqlFact]
@@ -50,7 +59,9 @@ public sealed class TrainingSessionPostgreSqlTests
         Assert.True(await firstStore.SaveScheduleAsync(first, true, [coach], default));
         var firstVersion = first.RowVersion!.ToArray();
 
-        var second = Assert.IsType<TrainingSession>(await secondStore.FindAsync(tenant, first.Id, true, default));
+        var second = Assert.IsType<TrainingSession>(
+            await secondStore.FindAsync(tenant, first.Id, true, default)
+        );
         Assert.True(first.TryTransition(TrainingSessionStatus.Cancelled, "Synthetic cancellation"));
         Assert.True(second.TryTransition(TrainingSessionStatus.InProgress, null));
         Assert.True(await firstStore.SaveTransitionAsync(first, default));
@@ -67,22 +78,35 @@ public sealed class TrainingSessionPostgreSqlTests
 
     private static PostgreSqlAcademyDbContext Open(Guid tenant, params IInterceptor[] interceptors)
     {
-        var connection = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable(ConnectionVariable));
+        var connection = new NpgsqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable(ConnectionVariable)
+        );
         var host = connection.Host;
         var isLoopback =
             string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
-            || (System.Net.IPAddress.TryParse(host, out var address) && System.Net.IPAddress.IsLoopback(address));
+            || (
+                System.Net.IPAddress.TryParse(host, out var address)
+                && System.Net.IPAddress.IsLoopback(address)
+            );
         Assert.True(isLoopback, "Academy PostgreSQL tests require a loopback database host.");
         Assert.False(
             string.IsNullOrWhiteSpace(connection.Database)
-                || string.Equals(connection.Database, "SCRIPE_UAT", StringComparison.OrdinalIgnoreCase),
+                || string.Equals(
+                    connection.Database,
+                    "SCRIPE_UAT",
+                    StringComparison.OrdinalIgnoreCase
+                ),
             "Academy PostgreSQL tests must target an isolated disposable scratch database, never SCRIPE_UAT."
         );
         var options = new DbContextOptionsBuilder<PostgreSqlAcademyDbContext>()
-            .UseNpgsql(connection.ConnectionString).AddInterceptors(interceptors).Options;
-        return new PostgreSqlAcademyDbContext(options,
+            .UseNpgsql(connection.ConnectionString)
+            .AddInterceptors(interceptors)
+            .Options;
+        return new PostgreSqlAcademyDbContext(
+            options,
             new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" },
-            FakeCurrentUser.Authenticated().ForTenant(tenant));
+            FakeCurrentUser.Authenticated().ForTenant(tenant)
+        );
     }
 
     private static TrainingSession NewSession(Guid tenant)
@@ -90,12 +114,21 @@ public sealed class TrainingSessionPostgreSqlTests
         var start = new DateTime(2026, 11, 10, 17, 0, 0, DateTimeKind.Utc);
         return new TrainingSession
         {
-            Id = Guid.NewGuid(), TenantId = tenant, GroupId = Guid.NewGuid(), OfferingId = Guid.NewGuid(),
-            BranchId = Guid.NewGuid(), GroupNameEn = "Synthetic Group", GroupNameAr = "مجموعة اختبار",
-            OfferingNameEn = "Synthetic Offering", OfferingNameAr = "برنامج اختبار",
-            StartUtc = start, EndUtc = start.AddHours(1), TimeZoneId = "Africa/Cairo",
-            OccurrenceDate = DateOnly.FromDateTime(start), LocationMode = TrainingSessionLocationMode.ExternalLocation,
-            ExternalLocationId = Guid.NewGuid()
+            Id = Guid.NewGuid(),
+            TenantId = tenant,
+            GroupId = Guid.NewGuid(),
+            OfferingId = Guid.NewGuid(),
+            BranchId = Guid.NewGuid(),
+            GroupNameEn = "Synthetic Group",
+            GroupNameAr = "مجموعة اختبار",
+            OfferingNameEn = "Synthetic Offering",
+            OfferingNameAr = "برنامج اختبار",
+            StartUtc = start,
+            EndUtc = start.AddHours(1),
+            TimeZoneId = "Africa/Cairo",
+            OccurrenceDate = DateOnly.FromDateTime(start),
+            LocationMode = TrainingSessionLocationMode.ExternalLocation,
+            ExternalLocationId = Guid.NewGuid(),
         };
     }
 
@@ -104,20 +137,29 @@ public sealed class TrainingSessionPostgreSqlTests
         public IsolatedPostgreSqlFactAttribute()
         {
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ConnectionVariable)))
-                Skip = $"Set {ConnectionVariable} to the migrated isolated Codex PostgreSQL fixture.";
+                Skip =
+                    $"Set {ConnectionVariable} to the migrated isolated Codex PostgreSQL fixture.";
         }
     }
 
     private sealed class SynchronizeOverlapReads : DbCommandInterceptor
     {
         private int _readCount;
-        private readonly TaskCompletionSource _bothRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _bothRead = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
-        public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
-            DbDataReader result, CancellationToken cancellationToken = default)
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            DbDataReader result,
+            CancellationToken cancellationToken = default
+        )
         {
-            if (command.CommandText.Contains("SELECT EXISTS", StringComparison.OrdinalIgnoreCase)
-                && command.CommandText.Contains("TrainingSessions", StringComparison.Ordinal))
+            if (
+                command.CommandText.Contains("SELECT EXISTS", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.Contains("TrainingSessions", StringComparison.Ordinal)
+            )
             {
                 if (Interlocked.Increment(ref _readCount) == 2)
                     _bothRead.SetResult();

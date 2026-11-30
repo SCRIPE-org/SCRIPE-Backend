@@ -27,9 +27,9 @@ public sealed class VenueSportsContractAndUsageTypeTests
         sportsCore
             .GetActiveSportsAsync(Arg.Any<CancellationToken>())
             .Returns(
-                Result.Success<IReadOnlyList<SportDto>>(
-                    [new(sportId, "PADEL", "Padel", "بادل", null, null, true)]
-                )
+                Result.Success<IReadOnlyList<SportDto>>([
+                    new(sportId, "PADEL", "Padel", "بادل", null, null, true),
+                ])
             );
         sportsCore
             .GetSportByIdAsync(sportId, Arg.Any<CancellationToken>())
@@ -67,7 +67,14 @@ public sealed class VenueSportsContractAndUsageTypeTests
         var facilityRepo = Substitute.For<IFacilityRepository>();
         facilityRepo
             .GetByIdAsync(facilityId, Arg.Any<CancellationToken>())
-            .Returns(new Facility { Id = facilityId, TenantId = tenantId, IsDeleted = false });
+            .Returns(
+                new Facility
+                {
+                    Id = facilityId,
+                    TenantId = tenantId,
+                    IsDeleted = false,
+                }
+            );
 
         var idEnc = CreatePrefixIdEncryption();
         var uow = Substitute.For<IVenueUnitOfWork>();
@@ -168,7 +175,14 @@ public sealed class VenueSportsContractAndUsageTypeTests
         var facilityRepo = Substitute.For<IFacilityRepository>();
         facilityRepo
             .GetByIdAsync(facilityId, Arg.Any<CancellationToken>())
-            .Returns(new Facility { Id = facilityId, TenantId = tenantId, IsDeleted = false });
+            .Returns(
+                new Facility
+                {
+                    Id = facilityId,
+                    TenantId = tenantId,
+                    IsDeleted = false,
+                }
+            );
 
         var idEnc = CreatePrefixIdEncryption();
         var uow = Substitute.For<IVenueUnitOfWork>();

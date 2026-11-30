@@ -19,25 +19,53 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     TenantId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     OfferingId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    NameEn = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    NameAr = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    NameEn = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: false
+                    ),
+                    NameAr = table.Column<string>(
+                        type: "nvarchar(150)",
+                        maxLength: 150,
+                        nullable: false
+                    ),
+                    Code = table.Column<string>(
+                        type: "nvarchar(50)",
+                        maxLength: 50,
+                        nullable: true
+                    ),
                     MinCapacity = table.Column<int>(type: "int", nullable: false),
                     MaxCapacity = table.Column<int>(type: "int", nullable: false),
                     ActiveMemberCount = table.Column<int>(type: "int", nullable: false),
                     Status = table.Column<int>(type: "int", nullable: false),
-                    ScheduleDescriptionEn = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    ScheduleDescriptionAr = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: true),
+                    ScheduleDescriptionEn = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
+                    ScheduleDescriptionAr = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
+                    RowVersion = table.Column<byte[]>(
+                        type: "rowversion",
+                        rowVersion: true,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -48,8 +76,10 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         principalSchema: "academy",
                         principalTable: "Offerings",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
+                        onDelete: ReferentialAction.Restrict
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "GroupCoaches",
@@ -67,11 +97,15 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -82,8 +116,10 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         principalSchema: "academy",
                         principalTable: "TrainingGroups",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "GroupMemberships",
@@ -98,17 +134,29 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                     StartDate = table.Column<DateOnly>(type: "date", nullable: false),
                     EndDate = table.Column<DateOnly>(type: "date", nullable: true),
                     Status = table.Column<int>(type: "int", nullable: false),
-                    TransferReason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: true),
+                    TransferReason = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
+                    RowVersion = table.Column<byte[]>(
+                        type: "rowversion",
+                        rowVersion: true,
+                        nullable: true
+                    ),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DeletedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Notes = table.Column<string>(
+                        type: "nvarchar(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     ModifiedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true)
+                    ModifiedBy = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                 },
                 constraints: table =>
                 {
@@ -119,116 +167,127 @@ namespace Academy.Infrastructure.Migrations.SqlServer
                         principalSchema: "academy",
                         principalTable: "Athletes",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Restrict
+                    );
                     table.ForeignKey(
                         name: "FK_GroupMemberships_Enrollments_EnrollmentId",
                         column: x => x.EnrollmentId,
                         principalSchema: "academy",
                         principalTable: "Enrollments",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Restrict
+                    );
                     table.ForeignKey(
                         name: "FK_GroupMemberships_TrainingGroups_GroupId",
                         column: x => x.GroupId,
                         principalSchema: "academy",
                         principalTable: "TrainingGroups",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
+                        onDelete: ReferentialAction.Cascade
+                    );
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupCoaches_GroupId",
                 schema: "academy",
                 table: "GroupCoaches",
-                column: "GroupId");
+                column: "GroupId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupCoaches_TenantId_GroupId",
                 schema: "academy",
                 table: "GroupCoaches",
-                columns: new[] { "TenantId", "GroupId" });
+                columns: new[] { "TenantId", "GroupId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupCoaches_TenantId_StaffMemberId",
                 schema: "academy",
                 table: "GroupCoaches",
-                columns: new[] { "TenantId", "StaffMemberId" });
+                columns: new[] { "TenantId", "StaffMemberId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupMemberships_AthleteId",
                 schema: "academy",
                 table: "GroupMemberships",
-                column: "AthleteId");
+                column: "AthleteId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupMemberships_EnrollmentId",
                 schema: "academy",
                 table: "GroupMemberships",
-                column: "EnrollmentId");
+                column: "EnrollmentId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupMemberships_GroupId",
                 schema: "academy",
                 table: "GroupMemberships",
-                column: "GroupId");
+                column: "GroupId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupMemberships_TenantId_AthleteId",
                 schema: "academy",
                 table: "GroupMemberships",
-                columns: new[] { "TenantId", "AthleteId" });
+                columns: new[] { "TenantId", "AthleteId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupMemberships_TenantId_EnrollmentId",
                 schema: "academy",
                 table: "GroupMemberships",
-                columns: new[] { "TenantId", "EnrollmentId" });
+                columns: new[] { "TenantId", "EnrollmentId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupMemberships_TenantId_GroupId",
                 schema: "academy",
                 table: "GroupMemberships",
-                columns: new[] { "TenantId", "GroupId" });
+                columns: new[] { "TenantId", "GroupId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_GroupMemberships_TenantId_Status",
                 schema: "academy",
                 table: "GroupMemberships",
-                columns: new[] { "TenantId", "Status" });
+                columns: new[] { "TenantId", "Status" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TrainingGroups_OfferingId",
                 schema: "academy",
                 table: "TrainingGroups",
-                column: "OfferingId");
+                column: "OfferingId"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TrainingGroups_TenantId_OfferingId",
                 schema: "academy",
                 table: "TrainingGroups",
-                columns: new[] { "TenantId", "OfferingId" });
+                columns: new[] { "TenantId", "OfferingId" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TrainingGroups_TenantId_Status",
                 schema: "academy",
                 table: "TrainingGroups",
-                columns: new[] { "TenantId", "Status" });
+                columns: new[] { "TenantId", "Status" }
+            );
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "GroupCoaches",
-                schema: "academy");
+            migrationBuilder.DropTable(name: "GroupCoaches", schema: "academy");
 
-            migrationBuilder.DropTable(
-                name: "GroupMemberships",
-                schema: "academy");
+            migrationBuilder.DropTable(name: "GroupMemberships", schema: "academy");
 
-            migrationBuilder.DropTable(
-                name: "TrainingGroups",
-                schema: "academy");
+            migrationBuilder.DropTable(name: "TrainingGroups", schema: "academy");
         }
     }
 }

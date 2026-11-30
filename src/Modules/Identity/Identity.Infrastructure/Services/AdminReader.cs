@@ -53,7 +53,8 @@ public sealed class AdminReader : IAdminReader
         Guid tenantId,
         string permission,
         Guid? branchId = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (_context is null || tenantId == Guid.Empty || string.IsNullOrWhiteSpace(permission))
         {
@@ -73,34 +74,52 @@ public sealed class AdminReader : IAdminReader
             return [];
         }
 
-        var activeRoles = _context.Roles
-            .IgnoreQueryFilters()
+        var activeRoles = _context
+            .Roles.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(r => !r.IsDeleted && r.IsActive && (r.TenantId == null || r.TenantId == tenantId));
+            .Where(r =>
+                !r.IsDeleted && r.IsActive && (r.TenantId == null || r.TenantId == tenantId)
+            );
 
         var grantingRoleIds = await (
             from rp in _context.RolePermissions.IgnoreQueryFilters().AsNoTracking()
-            join p in _context.Permissions.IgnoreQueryFilters().AsNoTracking() on rp.PermissionId equals p.Id
+            join p in _context.Permissions.IgnoreQueryFilters().AsNoTracking()
+                on rp.PermissionId equals p.Id
             join r in activeRoles on rp.RoleId equals r.Id
-            where !rp.IsDeleted
-                  && rp.IsActive
-                  && !p.IsDeleted
-                  && p.Resource.ToLower() == permResource
-                  && p.Action.ToLower() == permAction
+            where
+                !rp.IsDeleted
+                && rp.IsActive
+                && !p.IsDeleted
+                && p.Resource.ToLower() == permResource
+                && p.Action.ToLower() == permAction
             select rp.RoleId
-        ).Distinct().ToListAsync(ct);
+        )
+            .Distinct()
+            .ToListAsync(ct);
 
         var candidateAdmins = await (
             from a in _context.Admins.IgnoreQueryFilters().AsNoTracking()
-            where a.TenantId == tenantId && !a.IsDeleted && a.IsActive
-                  && (a.IsSuperAdmin || a.IsProtected || _context.AdminRoles.IgnoreQueryFilters().Any(ar =>
-                      ar.AdminId == a.Id
-                      && !ar.IsDeleted
-                      && ar.IsActive
-                      && grantingRoleIds.Contains(ar.RoleId)
-                      && (ar.TenantId == null || ar.TenantId == tenantId)))
+            where
+                a.TenantId == tenantId
+                && !a.IsDeleted
+                && a.IsActive
+                && (
+                    a.IsSuperAdmin
+                    || a.IsProtected
+                    || _context
+                        .AdminRoles.IgnoreQueryFilters()
+                        .Any(ar =>
+                            ar.AdminId == a.Id
+                            && !ar.IsDeleted
+                            && ar.IsActive
+                            && grantingRoleIds.Contains(ar.RoleId)
+                            && (ar.TenantId == null || ar.TenantId == tenantId)
+                        )
+                )
             select a
-        ).Distinct().ToListAsync(ct);
+        )
+            .Distinct()
+            .ToListAsync(ct);
 
         if (candidateAdmins.Count == 0)
         {
@@ -131,27 +150,32 @@ public sealed class AdminReader : IAdminReader
         {
             var overrideRoleIds = await (
                 from rp in _context.RolePermissions.IgnoreQueryFilters().AsNoTracking()
-                join p in _context.Permissions.IgnoreQueryFilters().AsNoTracking() on rp.PermissionId equals p.Id
+                join p in _context.Permissions.IgnoreQueryFilters().AsNoTracking()
+                    on rp.PermissionId equals p.Id
                 join r in activeRoles on rp.RoleId equals r.Id
-                where !rp.IsDeleted
-                      && rp.IsActive
-                      && !p.IsDeleted
-                      && p.Resource.ToLower() == "branches"
-                      && p.Action.ToLower() == "scope-override"
+                where
+                    !rp.IsDeleted
+                    && rp.IsActive
+                    && !p.IsDeleted
+                    && p.Resource.ToLower() == "branches"
+                    && p.Action.ToLower() == "scope-override"
                 select rp.RoleId
-            ).Distinct().ToListAsync(ct);
+            )
+                .Distinct()
+                .ToListAsync(ct);
 
             if (overrideRoleIds.Count > 0)
             {
-                var overrideMatches = await _context.AdminRoles
-                    .IgnoreQueryFilters()
+                var overrideMatches = await _context
+                    .AdminRoles.IgnoreQueryFilters()
                     .AsNoTracking()
                     .Where(ar =>
                         restrictedAdminIds.Contains(ar.AdminId)
                         && !ar.IsDeleted
                         && ar.IsActive
                         && overrideRoleIds.Contains(ar.RoleId)
-                        && (ar.TenantId == null || ar.TenantId == tenantId))
+                        && (ar.TenantId == null || ar.TenantId == tenantId)
+                    )
                     .Select(ar => ar.AdminId)
                     .Distinct()
                     .ToListAsync(ct);
@@ -160,8 +184,8 @@ public sealed class AdminReader : IAdminReader
             }
 
             var now = DateTime.UtcNow;
-            var branchGrants = await _context.OperationalScopeGrants
-                .IgnoreQueryFilters()
+            var branchGrants = await _context
+                .OperationalScopeGrants.IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(g =>
                     restrictedAdminIds.Contains(g.AdminId)
@@ -170,7 +194,8 @@ public sealed class AdminReader : IAdminReader
                     && !g.IsRevoked
                     && g.TargetKind == Identity.Domain.Enums.OperationalScopeTargetKind.Branch
                     && g.TargetId == branchId.Value
-                    && (g.ExpiresAt == null || g.ExpiresAt > now))
+                    && (g.ExpiresAt == null || g.ExpiresAt > now)
+                )
                 .Select(g => g.AdminId)
                 .Distinct()
                 .ToListAsync(ct);

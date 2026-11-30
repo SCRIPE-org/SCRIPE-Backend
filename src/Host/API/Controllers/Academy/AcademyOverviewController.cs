@@ -1,11 +1,11 @@
+using Academy.Application.DTOs;
+using Academy.Application.Queries;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Academy.Application.DTOs;
-using Academy.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;

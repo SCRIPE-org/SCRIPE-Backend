@@ -29,7 +29,8 @@ public sealed class FinanceContract : IFinanceContract
         IFinanceUnitOfWork unitOfWork,
         IPaymentAllocationRepository? allocations = null,
         IRecordedPaymentRepository? payments = null,
-        IPaymentReceiptRepository? receipts = null)
+        IPaymentReceiptRepository? receipts = null
+    )
     {
         _invoices = invoices;
         _lines = lines;
@@ -48,7 +49,8 @@ public sealed class FinanceContract : IFinanceContract
         string currencyCode,
         string description,
         string idempotencyKey,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty || enrollmentId == Guid.Empty)
         {
@@ -58,7 +60,10 @@ public sealed class FinanceContract : IFinanceContract
         var normalizedKey = idempotencyKey?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(normalizedKey))
         {
-            return Error.Validation(ErrorCodes.Required, "An idempotencyKey / source reference is required.");
+            return Error.Validation(
+                ErrorCodes.Required,
+                "An idempotencyKey / source reference is required."
+            );
         }
 
         // 1. Direct database lookup by source reference (durable idempotency)
@@ -80,7 +85,9 @@ public sealed class FinanceContract : IFinanceContract
 
         // 2. Generate canonical sequential invoice number following Finance INV-{date}-{suffix} pattern
         var invoiceNumber = await GenerateInvoiceNumberAsync(ct);
-        var normalizedCurrency = string.IsNullOrWhiteSpace(currencyCode) ? "SAR" : currencyCode.Trim().ToUpperInvariant();
+        var normalizedCurrency = string.IsNullOrWhiteSpace(currencyCode)
+            ? "SAR"
+            : currencyCode.Trim().ToUpperInvariant();
         var invoiceId = Guid.NewGuid();
 
         var invoice = new CustomerInvoice
@@ -100,7 +107,7 @@ public sealed class FinanceContract : IFinanceContract
             Source = "AcademyEnrollment",
             SourceReference = normalizedKey,
             IssuedAtUtc = DateTime.UtcNow,
-            DueAtUtc = DateTime.UtcNow.AddDays(30)
+            DueAtUtc = DateTime.UtcNow.AddDays(30),
         };
 
         var line = new CustomerInvoiceLine
@@ -109,13 +116,15 @@ public sealed class FinanceContract : IFinanceContract
             TenantId = tenantId,
             InvoiceId = invoiceId,
             LineType = InvoiceLineType.Charge,
-            Description = string.IsNullOrWhiteSpace(description) ? "Academy Program Enrollment Fee" : description.Trim(),
+            Description = string.IsNullOrWhiteSpace(description)
+                ? "Academy Program Enrollment Fee"
+                : description.Trim(),
             Quantity = 1m,
             UnitAmount = amount,
             DiscountAmount = 0m,
             TaxAmount = 0m,
             TotalAmount = amount,
-            SortOrder = 1
+            SortOrder = 1,
         };
 
         await _invoices.AddAsync(invoice, ct);
@@ -144,10 +153,21 @@ public sealed class FinanceContract : IFinanceContract
                 );
             }
 
-            if (_unitOfWork.IsUniqueConstraintViolation(ex, FinanceUniqueConstraint.CustomerInvoiceSourceReference) ||
-                _unitOfWork.IsUniqueConstraintViolation(ex, FinanceUniqueConstraint.CustomerInvoiceNumber))
+            if (
+                _unitOfWork.IsUniqueConstraintViolation(
+                    ex,
+                    FinanceUniqueConstraint.CustomerInvoiceSourceReference
+                )
+                || _unitOfWork.IsUniqueConstraintViolation(
+                    ex,
+                    FinanceUniqueConstraint.CustomerInvoiceNumber
+                )
+            )
             {
-                return Error.Conflict(ErrorCodes.AlreadyExists, "Invoice with this source reference or number already exists.");
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    "Invoice with this source reference or number already exists."
+                );
             }
 
             throw;
@@ -169,7 +189,8 @@ public sealed class FinanceContract : IFinanceContract
     public async Task<Result<FinanceInvoiceSummaryDto?>> GetInvoiceByReferenceAsync(
         Guid tenantId,
         string invoiceReference,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty || string.IsNullOrWhiteSpace(invoiceReference))
         {
@@ -220,7 +241,8 @@ public sealed class FinanceContract : IFinanceContract
     public async Task<Result<FinanceReceivableDetailsDto?>> GetReceivableDetailsByReferenceAsync(
         Guid tenantId,
         string invoiceReference,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty || string.IsNullOrWhiteSpace(invoiceReference))
         {
@@ -255,17 +277,19 @@ public sealed class FinanceContract : IFinanceContract
 
         var now = DateTime.UtcNow;
         var isVoided = match.Status == InvoiceStatus.Voided;
-        
+
         // Canonical Finance calculations incorporating adjustments, partial payments, and void state
         var totalAmount = isVoided ? 0m : match.TotalAmount;
         var adjustmentAmount = isVoided ? 0m : match.AdjustmentAmount;
         var paidAmount = isVoided ? 0m : match.PaidAmount;
         var outstandingAmount = isVoided ? 0m : match.OutstandingAmount;
 
-        var isOverdue = !isVoided && outstandingAmount > 0 && match.DueAtUtc.HasValue && match.DueAtUtc.Value < now;
-        var daysOverdue = isOverdue
-            ? (int)Math.Max(0, (now - match.DueAtUtc!.Value).TotalDays)
-            : 0;
+        var isOverdue =
+            !isVoided
+            && outstandingAmount > 0
+            && match.DueAtUtc.HasValue
+            && match.DueAtUtc.Value < now;
+        var daysOverdue = isOverdue ? (int)Math.Max(0, (now - match.DueAtUtc!.Value).TotalDays) : 0;
 
         var allocationDtos = new List<FinancePaymentAllocationSummaryDto>();
         if (_allocations != null && !isVoided)
@@ -287,8 +311,13 @@ public sealed class FinanceContract : IFinanceContract
 
                         if (_receipts != null)
                         {
-                            var receipts = await _receipts.GetByRecordedPaymentIdAsync(payment.Id, ct);
-                            var primaryReceipt = receipts.FirstOrDefault(r => r.TenantId == tenantId);
+                            var receipts = await _receipts.GetByRecordedPaymentIdAsync(
+                                payment.Id,
+                                ct
+                            );
+                            var primaryReceipt = receipts.FirstOrDefault(r =>
+                                r.TenantId == tenantId
+                            );
                             if (primaryReceipt != null)
                             {
                                 receiptNumber = primaryReceipt.ReceiptNumber;
@@ -297,14 +326,16 @@ public sealed class FinanceContract : IFinanceContract
                     }
                 }
 
-                allocationDtos.Add(new FinancePaymentAllocationSummaryDto(
-                    alloc.PaymentId,
-                    paymentNumber,
-                    alloc.Amount,
-                    currency,
-                    alloc.AllocatedAtUtc,
-                    receiptNumber
-                ));
+                allocationDtos.Add(
+                    new FinancePaymentAllocationSummaryDto(
+                        alloc.PaymentId,
+                        paymentNumber,
+                        alloc.Amount,
+                        currency,
+                        alloc.AllocatedAtUtc,
+                        receiptNumber
+                    )
+                );
             }
         }
 
@@ -332,20 +363,30 @@ public sealed class FinanceContract : IFinanceContract
         return Result.Success<FinanceReceivableDetailsDto?>(details);
     }
 
-    public async Task<Result<IReadOnlyList<FinanceReceivableDetailsDto>>> GetReceivablesBySourceReferencesAsync(
+    public async Task<
+        Result<IReadOnlyList<FinanceReceivableDetailsDto>>
+    > GetReceivablesBySourceReferencesAsync(
         Guid tenantId,
         IEnumerable<string> sourceReferences,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty || sourceReferences == null)
         {
-            return Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(Array.Empty<FinanceReceivableDetailsDto>());
+            return Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(
+                Array.Empty<FinanceReceivableDetailsDto>()
+            );
         }
 
-        var distinctRefs = sourceReferences.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().ToList();
+        var distinctRefs = sourceReferences
+            .Where(r => !string.IsNullOrWhiteSpace(r))
+            .Distinct()
+            .ToList();
         if (distinctRefs.Count == 0)
         {
-            return Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(Array.Empty<FinanceReceivableDetailsDto>());
+            return Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(
+                Array.Empty<FinanceReceivableDetailsDto>()
+            );
         }
 
         var results = new List<FinanceReceivableDetailsDto>();

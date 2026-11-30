@@ -661,7 +661,10 @@ public sealed class AcademyAthleteDataExchangeProvider(
     )
     {
         var selected = AcademyDataExchangeHelpers.BuildSelectedColumnSet(query);
-        var restricted = new HashSet<string>(query.RestrictedFields, StringComparer.OrdinalIgnoreCase);
+        var restricted = new HashSet<string>(
+            query.RestrictedFields,
+            StringComparer.OrdinalIgnoreCase
+        );
         var runtimeRestricted = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
             YouthSafeguardingPolicy.ResourceName,
             ct
@@ -670,10 +673,7 @@ public sealed class AcademyAthleteDataExchangeProvider(
             restricted.Add(field);
 
         var rows = (
-            await athleteRepository.FindAsync(
-                a => a.TenantId == query.TenantId && !a.IsDeleted,
-                ct
-            )
+            await athleteRepository.FindAsync(a => a.TenantId == query.TenantId && !a.IsDeleted, ct)
         )
             .OrderBy(a => a.MembershipNumber, StringComparer.OrdinalIgnoreCase)
             .ThenBy(a => a.Id)
@@ -692,7 +692,14 @@ public sealed class AcademyAthleteDataExchangeProvider(
             if (ct.IsCancellationRequested || emitted >= query.MaxRows)
                 yield break;
 
-            if (!AcademyDataExchangeHelpers.IsBranchPermitted(athlete.PrimaryBranchId, allowedBranches, currentUser, query.TenantId))
+            if (
+                !AcademyDataExchangeHelpers.IsBranchPermitted(
+                    athlete.PrimaryBranchId,
+                    allowedBranches,
+                    currentUser,
+                    query.TenantId
+                )
+            )
                 continue;
 
             var sanitized = YouthSafeguardingPolicy.SanitizeForUser(
@@ -875,7 +882,8 @@ public sealed class AcademyAthleteDataExchangeProvider(
     ) => await athleteRepository.CountAsync(a => a.TenantId == tenantId && !a.IsDeleted, ct);
 
     private static string GenerateQrCodeToken() =>
-        Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+        Convert
+            .ToBase64String(RandomNumberGenerator.GetBytes(32))
             .TrimEnd('=')
             .Replace('+', '-')
             .Replace('/', '_');
@@ -908,10 +916,14 @@ public sealed class AcademyAthleteDataExchangeProvider(
         Guid? branchId
     )
     {
-        target.FirstNameEn = AcademyDataExchangeHelpers.GetValue(row.Values, "FirstNameEn") ?? target.FirstNameEn;
-        target.LastNameEn = AcademyDataExchangeHelpers.GetValue(row.Values, "LastNameEn") ?? target.LastNameEn;
-        target.FirstNameAr = AcademyDataExchangeHelpers.GetValue(row.Values, "FirstNameAr") ?? target.FirstNameAr;
-        target.LastNameAr = AcademyDataExchangeHelpers.GetValue(row.Values, "LastNameAr") ?? target.LastNameAr;
+        target.FirstNameEn =
+            AcademyDataExchangeHelpers.GetValue(row.Values, "FirstNameEn") ?? target.FirstNameEn;
+        target.LastNameEn =
+            AcademyDataExchangeHelpers.GetValue(row.Values, "LastNameEn") ?? target.LastNameEn;
+        target.FirstNameAr =
+            AcademyDataExchangeHelpers.GetValue(row.Values, "FirstNameAr") ?? target.FirstNameAr;
+        target.LastNameAr =
+            AcademyDataExchangeHelpers.GetValue(row.Values, "LastNameAr") ?? target.LastNameAr;
         target.DateOfBirth = dob;
         target.IsMinor = isMinor;
         target.PrimaryBranchId = branchId;

@@ -20,7 +20,9 @@ public class AcademyModuleSeeder : IModuleSeeder
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("AcademySeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("AcademySeeder");
 
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AcademyDbContext>();
@@ -43,24 +45,26 @@ public class AcademyModuleSeeder : IModuleSeeder
     private static async Task EnsureAthleteSequenceFloorsAsync(
         AcademyDbContext context,
         ISequenceGenerator sequenceGenerator,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var tenantMaxMap = new Dictionary<Guid, long>();
 
-        var legacySequences = await context.AthleteNumberSequences
-            .AsNoTracking()
-            .ToListAsync(ct);
+        var legacySequences = await context.AthleteNumberSequences.AsNoTracking().ToListAsync(ct);
 
         foreach (var seq in legacySequences)
         {
             if (seq.TenantId != Guid.Empty && seq.LastNumber > 0)
             {
-                tenantMaxMap[seq.TenantId] = Math.Max(tenantMaxMap.GetValueOrDefault(seq.TenantId), seq.LastNumber);
+                tenantMaxMap[seq.TenantId] = Math.Max(
+                    tenantMaxMap.GetValueOrDefault(seq.TenantId),
+                    seq.LastNumber
+                );
             }
         }
 
-        var athleteNumbers = await context.Athletes
-            .IgnoreQueryFilters()
+        var athleteNumbers = await context
+            .Athletes.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(a => a.TenantId.HasValue && a.MembershipNumber.StartsWith("ATH-"))
             .Select(a => new { TenantId = a.TenantId!.Value, a.MembershipNumber })
@@ -69,9 +73,20 @@ public class AcademyModuleSeeder : IModuleSeeder
         foreach (var item in athleteNumbers)
         {
             var suffix = item.MembershipNumber.AsSpan(4);
-            if (long.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) && parsed > 0)
+            if (
+                long.TryParse(
+                    suffix,
+                    NumberStyles.None,
+                    CultureInfo.InvariantCulture,
+                    out var parsed
+                )
+                && parsed > 0
+            )
             {
-                tenantMaxMap[item.TenantId] = Math.Max(tenantMaxMap.GetValueOrDefault(item.TenantId), parsed);
+                tenantMaxMap[item.TenantId] = Math.Max(
+                    tenantMaxMap.GetValueOrDefault(item.TenantId),
+                    parsed
+                );
             }
         }
 
@@ -82,7 +97,8 @@ public class AcademyModuleSeeder : IModuleSeeder
                 AthleteNumberGenerator.SequenceKey,
                 floor,
                 SequenceResetPeriod.None,
-                ct);
+                ct
+            );
         }
     }
 }

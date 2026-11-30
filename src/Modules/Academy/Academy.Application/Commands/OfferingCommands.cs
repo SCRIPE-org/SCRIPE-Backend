@@ -1,12 +1,12 @@
+using Academy.Application.Abstractions;
+using Academy.Application.DTOs;
+using Academy.Domain.Entities;
+using Academy.Domain.Enums;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using Academy.Application.Abstractions;
-using Academy.Application.DTOs;
-using Academy.Domain.Entities;
-using Academy.Domain.Enums;
 
 namespace Academy.Application.Commands;
 
@@ -29,7 +29,8 @@ public sealed record CreateProgramOfferingCommand(
     public string RestrictableResource => "academy-offerings";
 }
 
-public sealed class CreateProgramOfferingCommandHandler : IRequestHandler<CreateProgramOfferingCommand, Result<ProgramOfferingDto>>
+public sealed class CreateProgramOfferingCommandHandler
+    : IRequestHandler<CreateProgramOfferingCommand, Result<ProgramOfferingDto>>
 {
     private readonly IAcademyRepository<ProgramOffering> _offeringRepository;
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
@@ -48,7 +49,8 @@ public sealed class CreateProgramOfferingCommandHandler : IRequestHandler<Create
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IOperationalScopeAccessResolver scopeResolver)
+        IOperationalScopeAccessResolver scopeResolver
+    )
     {
         _offeringRepository = offeringRepository;
         _programRepository = programRepository;
@@ -60,62 +62,98 @@ public sealed class CreateProgramOfferingCommandHandler : IRequestHandler<Create
         _scopeResolver = scopeResolver ?? throw new ArgumentNullException(nameof(scopeResolver));
     }
 
-    public async Task<Result<ProgramOfferingDto>> Handle(CreateProgramOfferingCommand request, CancellationToken ct)
+    public async Task<Result<ProgramOfferingDto>> Handle(
+        CreateProgramOfferingCommand request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null)
         {
-            return Result.Failure<ProgramOfferingDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<ProgramOfferingDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
-        if (!_currentUser.IsSystemProtectedAdmin
-            && !await _scopeResolver.CanAccessBranchAsync(tenantId, request.BranchId, "branches.scope-override", ct))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && !await _scopeResolver.CanAccessBranchAsync(
+                tenantId,
+                request.BranchId,
+                "branches.scope-override",
+                ct
+            )
+        )
         {
-            return Result.Failure<ProgramOfferingDto>(Error.Forbidden("You do not have authorization to manage offerings for this branch."));
+            return Result.Failure<ProgramOfferingDto>(
+                Error.Forbidden(
+                    "You do not have authorization to manage offerings for this branch."
+                )
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.NameEn))
         {
-            return Result.Failure<ProgramOfferingDto>(Error.Validation("NameEn", "English offering name is required."));
+            return Result.Failure<ProgramOfferingDto>(
+                Error.Validation("NameEn", "English offering name is required.")
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.NameAr))
         {
-            return Result.Failure<ProgramOfferingDto>(Error.Validation("NameAr", "Arabic offering name is required."));
+            return Result.Failure<ProgramOfferingDto>(
+                Error.Validation("NameAr", "Arabic offering name is required.")
+            );
         }
 
         if (request.EndDate < request.StartDate)
         {
-            return Result.Failure<ProgramOfferingDto>(Error.Validation("EndDate", "End date must be on or after start date."));
+            return Result.Failure<ProgramOfferingDto>(
+                Error.Validation("EndDate", "End date must be on or after start date.")
+            );
         }
 
         if (request.MinCapacity < 1 || request.MaxCapacity < request.MinCapacity)
         {
-            return Result.Failure<ProgramOfferingDto>(Error.Validation("Capacity", "Invalid capacity bounds (MinCapacity >= 1 and MaxCapacity >= MinCapacity)."));
+            return Result.Failure<ProgramOfferingDto>(
+                Error.Validation(
+                    "Capacity",
+                    "Invalid capacity bounds (MinCapacity >= 1 and MaxCapacity >= MinCapacity)."
+                )
+            );
         }
 
         // 2. Validate Program exists
         var program = await _programRepository.GetByIdAsync(request.ProgramId, ct);
         if (program == null || program.TenantId != tenantId || program.IsDeleted)
         {
-            return Result.Failure<ProgramOfferingDto>(Error.NotFound("Associated Program does not exist."));
+            return Result.Failure<ProgramOfferingDto>(
+                Error.NotFound("Associated Program does not exist.")
+            );
         }
 
         // 3. Validate Season exists
         var season = await _seasonRepository.GetByIdAsync(request.SeasonId, ct);
         if (season == null || season.TenantId != tenantId || season.IsDeleted)
         {
-            return Result.Failure<ProgramOfferingDto>(Error.NotFound("Associated Season does not exist."));
+            return Result.Failure<ProgramOfferingDto>(
+                Error.NotFound("Associated Season does not exist.")
+            );
         }
 
         // 4. Validate ExternalLocation if provided
         if (request.ExternalLocationId.HasValue)
         {
-            var location = await _locationRepository.GetByIdAsync(request.ExternalLocationId.Value, ct);
+            var location = await _locationRepository.GetByIdAsync(
+                request.ExternalLocationId.Value,
+                ct
+            );
             if (location == null || location.TenantId != tenantId || location.IsDeleted)
             {
-                return Result.Failure<ProgramOfferingDto>(Error.NotFound("Associated External Location does not exist."));
+                return Result.Failure<ProgramOfferingDto>(
+                    Error.NotFound("Associated External Location does not exist.")
+                );
             }
         }
 
@@ -135,7 +173,7 @@ public sealed class CreateProgramOfferingCommandHandler : IRequestHandler<Create
             MinCapacity = request.MinCapacity,
             EnrolledCount = 0,
             CatalogPriceDefinitionId = request.CatalogPriceDefinitionId,
-            Status = OfferingStatus.Draft
+            Status = OfferingStatus.Draft,
         };
 
         await _offeringRepository.AddAsync(offering, ct);

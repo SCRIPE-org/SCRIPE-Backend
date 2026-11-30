@@ -5,7 +5,11 @@ namespace Academy.Application.Services;
 
 public sealed partial class TrainingSessionService
 {
-    private static void ApplySchedule(TrainingSession session, TrainingSessionSchedule request, ResolvedSchedule resolved)
+    private static void ApplySchedule(
+        TrainingSession session,
+        TrainingSessionSchedule request,
+        ResolvedSchedule resolved
+    )
     {
         session.GroupId = resolved.Group.Id;
         session.GroupNameEn = resolved.Group.NameEn;

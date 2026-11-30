@@ -27,8 +27,16 @@ public class AcademyPermissionProviderTests
         var permissions = _provider.GetPermissions();
         foreach (var perm in permissions)
         {
-            perm.RequiredModule.Should().Be("Academy", $"Permission {perm.Resource}.{perm.Action} must declare RequiredModule = Academy");
-            perm.RequiredFeature.Should().Be("Academy.Enabled", $"Permission {perm.Resource}.{perm.Action} must declare RequiredFeature = Academy.Enabled");
+            perm.RequiredModule.Should()
+                .Be(
+                    "Academy",
+                    $"Permission {perm.Resource}.{perm.Action} must declare RequiredModule = Academy"
+                );
+            perm.RequiredFeature.Should()
+                .Be(
+                    "Academy.Enabled",
+                    $"Permission {perm.Resource}.{perm.Action} must declare RequiredFeature = Academy.Enabled"
+                );
             perm.Resource.Should().NotBeNullOrWhiteSpace();
             perm.Action.Should().NotBeNullOrWhiteSpace();
             perm.NameEn.Should().NotBeNullOrWhiteSpace();
@@ -61,6 +69,10 @@ public class AcademyPermissionProviderTests
         var keys = permissions.Select(p => $"{p.Resource}.{p.Action}").ToList();
         var distinctKeys = keys.Distinct().ToList();
 
-        keys.Count.Should().Be(distinctKeys.Count, "All permission resource+action keys must be globally unique within the module");
+        keys.Count.Should()
+            .Be(
+                distinctKeys.Count,
+                "All permission resource+action keys must be globally unique within the module"
+            );
     }
 }

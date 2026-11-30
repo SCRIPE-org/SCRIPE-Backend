@@ -16,5 +16,6 @@ public sealed class AthleteProfile : AuditableEntity<Guid>, ITenantAwareEntity
     /// </summary>
     public Guid PartyId { get; set; }
 
-    public ICollection<AthleteSportParticipation> Participations { get; set; } = new List<AthleteSportParticipation>();
+    public ICollection<AthleteSportParticipation> Participations { get; set; } =
+        new List<AthleteSportParticipation>();
 }

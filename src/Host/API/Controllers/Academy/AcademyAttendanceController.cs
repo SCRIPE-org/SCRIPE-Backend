@@ -23,14 +23,25 @@ namespace API.Controllers;
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public sealed class AcademyAttendanceController(ISender mediator, IIdEncryptionService idEncryption) : ControllerBase
+public sealed class AcademyAttendanceController(ISender mediator, IIdEncryptionService idEncryption)
+    : ControllerBase
 {
     [HttpGet]
     [PermissionRequired(AttendanceAccessPolicy.View)]
     [ProducesResponseType(typeof(TrainingSessionsPageWireResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] ApiTrainingSessionFilter filter, CancellationToken ct)
+    public async Task<IActionResult> List(
+        [FromQuery] ApiTrainingSessionFilter filter,
+        CancellationToken ct
+    )
     {
-        if (!AcademyWireMapping.TryBindSessionFilter(idEncryption, filter, out var bound, out var err))
+        if (
+            !AcademyWireMapping.TryBindSessionFilter(
+                idEncryption,
+                filter,
+                out var bound,
+                out var err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -46,7 +57,8 @@ public sealed class AcademyAttendanceController(ISender mediator, IIdEncryptionS
     [ProducesResponseType(typeof(AttendanceRegisterWireResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sessionId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await mediator.Send(new GetAttendanceRegisterQuery(sessionId), ct);
         return result.IsSuccess
@@ -60,7 +72,8 @@ public sealed class AcademyAttendanceController(ISender mediator, IIdEncryptionS
     public async Task<IActionResult> Record(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sessionId,
         [FromBody] BulkAttendanceWireRequest request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         List<AttendanceEntry?>? entries = null;
         if (request.Entries != null)
@@ -74,7 +87,15 @@ public sealed class AcademyAttendanceController(ISender mediator, IIdEncryptionS
                     continue;
                 }
 
-                if (!AcademyWireMapping.TryDecryptRequired(idEncryption, entry.AthleteId, nameof(entry.AthleteId), out var athleteId, out var err))
+                if (
+                    !AcademyWireMapping.TryDecryptRequired(
+                        idEncryption,
+                        entry.AthleteId,
+                        nameof(entry.AthleteId),
+                        out var athleteId,
+                        out var err
+                    )
+                )
                 {
                     return this.ErrorResult(err!);
                 }
@@ -84,23 +105,44 @@ public sealed class AcademyAttendanceController(ISender mediator, IIdEncryptionS
         }
 
         var commandRequest = new BulkAttendanceRequest(request.ExpectedSessionVersion, entries);
-        var result = await mediator.Send(new RecordSessionAttendanceCommand(sessionId, commandRequest), ct);
+        var result = await mediator.Send(
+            new RecordSessionAttendanceCommand(sessionId, commandRequest),
+            ct
+        );
         return result.IsSuccess
-            ? Ok(new BulkAttendanceWireResponse(result.Value.Records.Select(r => AcademyWireMapping.MapAttendanceRecord(idEncryption, r)).ToList()))
+            ? Ok(
+                new BulkAttendanceWireResponse(
+                    result
+                        .Value.Records.Select(r =>
+                            AcademyWireMapping.MapAttendanceRecord(idEncryption, r)
+                        )
+                        .ToList()
+                )
+            )
             : this.ErrorResult(result.Error);
     }
 
     [HttpGet("{sessionId}/athletes/{athleteId}/history")]
     [PermissionRequired(AttendanceAccessPolicy.View)]
-    [ProducesResponseType(typeof(IReadOnlyList<AttendanceHistoryEntryWireResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<AttendanceHistoryEntryWireResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> History(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sessionId,
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid athleteId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await mediator.Send(new GetAttendanceHistoryQuery(sessionId, athleteId), ct);
         return result.IsSuccess
-            ? Ok(result.Value.Select(h => AcademyWireMapping.MapAttendanceHistoryEntry(idEncryption, h)).ToList())
+            ? Ok(
+                result
+                    .Value.Select(h =>
+                        AcademyWireMapping.MapAttendanceHistoryEntry(idEncryption, h)
+                    )
+                    .ToList()
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -111,9 +153,13 @@ public sealed class AcademyAttendanceController(ISender mediator, IIdEncryptionS
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid sessionId,
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid athleteId,
         [FromBody] CorrectAttendanceRequest request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        var result = await mediator.Send(new CorrectSessionAttendanceCommand(sessionId, athleteId, request), ct);
+        var result = await mediator.Send(
+            new CorrectSessionAttendanceCommand(sessionId, athleteId, request),
+            ct
+        );
         return result.IsSuccess
             ? Ok(AcademyWireMapping.MapAttendanceRecord(idEncryption, result.Value))
             : this.ErrorResult(result.Error);
@@ -124,4 +170,5 @@ public sealed record AttendanceEntryWireRequest(string AthleteId, string? Status
 
 public sealed record BulkAttendanceWireRequest(
     string? ExpectedSessionVersion,
-    IReadOnlyList<AttendanceEntryWireRequest?>? Entries);
+    IReadOnlyList<AttendanceEntryWireRequest?>? Entries
+);

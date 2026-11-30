@@ -202,7 +202,9 @@ public sealed partial class NotificationService : INotificationService
             isCriticalSecurity
             || (
                 emailPref?.Enabled
-                ?? (payload.Category is NotificationCategory.Security or NotificationCategory.System)
+                ?? (
+                    payload.Category is NotificationCategory.Security or NotificationCategory.System
+                )
             );
         var shouldAttemptEmail = emailEnabled && !isQuietHours && _emailQueue is not null;
 
@@ -511,9 +513,7 @@ public sealed partial class NotificationService : INotificationService
 
         try
         {
-            await _hubContext
-                .Clients.Group($"user_{targetUserId}")
-                .ReceiveNotification(pushDto);
+            await _hubContext.Clients.Group($"user_{targetUserId}").ReceiveNotification(pushDto);
 
             var count = await dbContext
                 .UserNotifications.IgnoreQueryFilters()
@@ -524,9 +524,7 @@ public sealed partial class NotificationService : INotificationService
                         && n.TenantId == notification.TenantId,
                     ct
                 );
-            await _hubContext
-                .Clients.Group($"user_{targetUserId}")
-                .UnreadCountUpdated(count);
+            await _hubContext.Clients.Group($"user_{targetUserId}").UnreadCountUpdated(count);
         }
         catch (Exception ex)
         {
@@ -545,9 +543,7 @@ public sealed partial class NotificationService : INotificationService
             return;
         }
 
-        foreach (
-            var entry in efDb.ChangeTracker.Entries().ToList()
-        )
+        foreach (var entry in efDb.ChangeTracker.Entries().ToList())
         {
             if (
                 entry.Entity is NotificationDispatchRecord or UserNotification

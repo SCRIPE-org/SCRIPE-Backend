@@ -1,9 +1,9 @@
-using Academy.Domain.Entities;
-using Core.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Policies;
-using NSubstitute;
+using Academy.Domain.Entities;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using NSubstitute;
 
 namespace Academy.Application.Tests.Integrity;
 
@@ -36,12 +36,22 @@ public class YouthSafeguardingSecurityTests
         );
 
         var result = YouthSafeguardingPolicy.SanitizeForUser(
-            athlete, coachUser, tenantId, isAssignedCoachForSession: false);
+            athlete,
+            coachUser,
+            tenantId,
+            isAssignedCoachForSession: false
+        );
 
         // Assert: National ID and Medical Notes are strictly redacted
         result.NationalId.Should().BeNull("Non-compliance users must never see youth National ID");
-        result.MedicalNotes.Should().BeNull("Unassigned coach outside active session must not see medical notes");
-        result.GuardianPhone.Should().BeNull("Coach without safeguarding/intake authority must not see private guardian phone");
+        result
+            .MedicalNotes.Should()
+            .BeNull("Unassigned coach outside active session must not see medical notes");
+        result
+            .GuardianPhone.Should()
+            .BeNull(
+                "Coach without safeguarding/intake authority must not see private guardian phone"
+            );
         result.FullName.Should().Be("Sami Al-Jabir");
     }
 
@@ -72,11 +82,17 @@ public class YouthSafeguardingSecurityTests
 
         // Assigned coach on session roster
         var result = YouthSafeguardingPolicy.SanitizeForUser(
-            athlete, coachUser, tenantId, isAssignedCoachForSession: true);
+            athlete,
+            coachUser,
+            tenantId,
+            isAssignedCoachForSession: true
+        );
 
         // Assert: Medical notes exposed for safety, but NationalId remains masked
         result.MedicalNotes.Should().Be("Asthma: inhaler needed before sprints");
-        result.NationalId.Should().BeNull("National ID is never exposed to coaches even during active session");
+        result
+            .NationalId.Should()
+            .BeNull("National ID is never exposed to coaches even during active session");
     }
 
     [Fact]
@@ -102,8 +118,7 @@ public class YouthSafeguardingSecurityTests
             GuardianPhone: "+966555123456"
         );
 
-        var result = YouthSafeguardingPolicy.SanitizeForUser(
-            athlete, complianceUser, tenantId);
+        var result = YouthSafeguardingPolicy.SanitizeForUser(athlete, complianceUser, tenantId);
 
         result.NationalId.Should().Be("1098765432");
         result.MedicalNotes.Should().Be("Asthma: inhaler needed");
@@ -131,8 +146,7 @@ public class YouthSafeguardingSecurityTests
             GuardianPhone: "+966555123456"
         );
 
-        var result = YouthSafeguardingPolicy.SanitizeForUser(
-            athlete, user, targetTenantId);
+        var result = YouthSafeguardingPolicy.SanitizeForUser(athlete, user, targetTenantId);
 
         result.FullName.Should().Be("[REDACTED OUT OF SCOPE]");
         result.NationalId.Should().BeNull();
@@ -141,10 +155,15 @@ public class YouthSafeguardingSecurityTests
     }
 
     [Theory]
-    [InlineData(2016, 4, 12, true)]  // Tariq: 10 years old (minor)
-    [InlineData(2018, 8, 20, true)]  // Sara: 8 years old (minor)
+    [InlineData(2016, 4, 12, true)] // Tariq: 10 years old (minor)
+    [InlineData(2018, 8, 20, true)] // Sara: 8 years old (minor)
     [InlineData(1998, 2, 15, false)] // Khaled: 28 years old (adult)
-    public void IsMinorByDateOfBirth_EvaluatesAuthoritativelyAgainstAgePolicy(int year, int month, int day, bool expectedMinor)
+    public void IsMinorByDateOfBirth_EvaluatesAuthoritativelyAgainstAgePolicy(
+        int year,
+        int month,
+        int day,
+        bool expectedMinor
+    )
     {
         var dob = new DateOnly(year, month, day);
         var isMinor = YouthSafeguardingPolicy.IsMinorByDateOfBirth(dob);
@@ -169,8 +188,13 @@ public class YouthSafeguardingSecurityTests
         var storedIsMinorFlag = false;
 
         // Authoritative minor evaluation closes the bypass
-        var effectiveIsMinor = storedIsMinorFlag || YouthSafeguardingPolicy.IsMinorByDateOfBirth(childDob);
-        effectiveIsMinor.Should().BeTrue("Authoritative DateOfBirth policy must override any corrupted IsMinor database value");
+        var effectiveIsMinor =
+            storedIsMinorFlag || YouthSafeguardingPolicy.IsMinorByDateOfBirth(childDob);
+        effectiveIsMinor
+            .Should()
+            .BeTrue(
+                "Authoritative DateOfBirth policy must override any corrupted IsMinor database value"
+            );
 
         var athleteRecord = new YouthAthleteRecord(
             AthleteId: athleteId,
@@ -185,19 +209,38 @@ public class YouthSafeguardingSecurityTests
         );
 
         var sanitized = YouthSafeguardingPolicy.SanitizeForUser(
-            athleteRecord, coachUser, tenantId, isAssignedCoachForSession: false);
+            athleteRecord,
+            coachUser,
+            tenantId,
+            isAssignedCoachForSession: false
+        );
 
-        sanitized.NationalId.Should().BeNull("Youth National ID must be redacted even if stored IsMinor was false");
-        sanitized.MedicalNotes.Should().BeNull("Medical notes must be redacted from unassigned coach");
+        sanitized
+            .NationalId.Should()
+            .BeNull("Youth National ID must be redacted even if stored IsMinor was false");
+        sanitized
+            .MedicalNotes.Should()
+            .BeNull("Medical notes must be redacted from unassigned coach");
         sanitized.GuardianPhone.Should().BeNull("Private guardian contact phone must be redacted");
 
         // Verify that caller with authorized pickup / enrollment permission receives GuardianName, but NationalId stays redacted
         coachUser.HasPermission("academy-enrollments.view").Returns(true);
         var pickupView = YouthSafeguardingPolicy.SanitizeForUser(
-            athleteRecord, coachUser, tenantId, isAssignedCoachForSession: false);
+            athleteRecord,
+            coachUser,
+            tenantId,
+            isAssignedCoachForSession: false
+        );
 
-        pickupView.GuardianName.Should().Be("Fahad Al-Mansour", "Authorized pickup guardian name is visible to enrollment viewers");
-        pickupView.NationalId.Should().BeNull("National ID remains strictly redacted from enrollment viewers");
+        pickupView
+            .GuardianName.Should()
+            .Be(
+                "Fahad Al-Mansour",
+                "Authorized pickup guardian name is visible to enrollment viewers"
+            );
+        pickupView
+            .NationalId.Should()
+            .BeNull("National ID remains strictly redacted from enrollment viewers");
     }
 
     [Fact]
@@ -212,7 +255,7 @@ public class YouthSafeguardingSecurityTests
             DateOfBirth = new DateOnly(2018, 8, 20),
             IsMinor = true,
             MedicalClearanceSigned = false,
-            MedicalNotes = null
+            MedicalNotes = null,
         };
 
         // Athlete with verified clearance
@@ -224,12 +267,16 @@ public class YouthSafeguardingSecurityTests
             DateOfBirth = new DateOnly(2016, 4, 12),
             IsMinor = true,
             MedicalClearanceSigned = true,
-            MedicalNotes = null
+            MedicalNotes = null,
         };
 
         // Invariant: Missing medical notes must NEVER imply medical clearance
-        athletePendingClearance.MedicalClearanceSigned.Should().BeFalse("Absence of medical notes must not be treated as medical clearance");
-        athleteCleared.MedicalClearanceSigned.Should().BeTrue("Only an explicitly signed clearance represents approved state");
+        athletePendingClearance
+            .MedicalClearanceSigned.Should()
+            .BeFalse("Absence of medical notes must not be treated as medical clearance");
+        athleteCleared
+            .MedicalClearanceSigned.Should()
+            .BeTrue("Only an explicitly signed clearance represents approved state");
     }
 
     [Fact]
@@ -246,7 +293,7 @@ public class YouthSafeguardingSecurityTests
             GuardianPartyId = guardianPartyId,
             GuardianName = "Fahad Al-Mansour",
             GuardianPhone = "+966500000001",
-            GuardianRelationship = "Father"
+            GuardianRelationship = "Father",
         };
 
         athlete.GuardianPartyId.Should().Be(guardianPartyId);

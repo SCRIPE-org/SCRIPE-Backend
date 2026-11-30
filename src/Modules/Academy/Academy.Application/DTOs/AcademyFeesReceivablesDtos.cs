@@ -8,7 +8,8 @@ public sealed record AcademyPaymentAllocationDto(
     decimal Amount,
     string CurrencyCode,
     DateTime AllocatedAtUtc,
-    string? ReceiptNumber = null);
+    string? ReceiptNumber = null
+);
 
 /// <summary>
 /// Operational Fee &amp; Receivable item linking Academy enrollment to Finance-owned billing truth.
@@ -41,7 +42,8 @@ public sealed record AcademyFeeReceivableItemDto(
     Guid? PayerPartyId,
     string? Notes,
     IReadOnlyList<FinancePaymentAllocationSummaryDto> Allocations,
-    string? ProgramNameAr = null);
+    string? ProgramNameAr = null
+);
 
 /// <summary>
 /// Authoritative financial summary grouped strictly by currency.
@@ -58,7 +60,8 @@ public sealed record AcademyFeesSummaryByCurrencyDto(
     int OutstandingCount,
     int OverdueCount,
     int WaivedCount,
-    int UnbilledCount);
+    int UnbilledCount
+);
 
 /// <summary>
 /// Paged response for Academy Fees & Receivables with currency-specific totals,
@@ -71,4 +74,5 @@ public sealed record AcademyFeesReceivablesResponse(
     int Page,
     int PageSize,
     DateTime AsOfUtc,
-    IReadOnlyList<string> BlockedCapabilities);
+    IReadOnlyList<string> BlockedCapabilities
+);

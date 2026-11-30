@@ -7,21 +7,26 @@ using Academy.Application.Commands;
 using Academy.Application.Services;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using NSubstitute;
-using AstraFlow.Assertions;
 using Xunit;
 
 namespace Academy.Application.Tests.Groups;
 
 public class WeeklyScheduleTests
 {
-    private readonly IAcademyRepository<TrainingGroup> _groupRepository = Substitute.For<IAcademyRepository<TrainingGroup>>();
-    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<IAcademyRepository<ProgramOffering>>();
+    private readonly IAcademyRepository<TrainingGroup> _groupRepository = Substitute.For<
+        IAcademyRepository<TrainingGroup>
+    >();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<
+        IAcademyRepository<ProgramOffering>
+    >();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IBranchOperationsReader _branchReader = Substitute.For<IBranchOperationsReader>();
+    private readonly IBranchOperationsReader _branchReader =
+        Substitute.For<IBranchOperationsReader>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _branchId = Guid.NewGuid();
@@ -40,12 +45,20 @@ public class WeeklyScheduleTests
             TenantId = _tenantId,
             BranchId = _branchId,
             NameEn = "Football U12 Term 1",
-            NameAr = "كرة القدم تحت 12"
+            NameAr = "كرة القدم تحت 12",
         };
-        _offeringRepository.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
-        var branchSummary = new BranchOperationsSummary(_branchId, _tenantId, "Main Branch", "Asia/Riyadh");
-        _branchReader.GetActiveByIdAsync(_tenantId, _branchId, Arg.Any<CancellationToken>())
+        var branchSummary = new BranchOperationsSummary(
+            _branchId,
+            _tenantId,
+            "Main Branch",
+            "Asia/Riyadh"
+        );
+        _branchReader
+            .GetActiveByIdAsync(_tenantId, _branchId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(branchSummary));
     }
 
@@ -67,11 +80,19 @@ public class WeeklyScheduleTests
         valid.Should().BeTrue();
         errValid.Should().BeEmpty();
 
-        var invalidInverted = WeeklyScheduleFormatter.IsValidTimeRange("18:00", "16:00", out var errInverted);
+        var invalidInverted = WeeklyScheduleFormatter.IsValidTimeRange(
+            "18:00",
+            "16:00",
+            out var errInverted
+        );
         invalidInverted.Should().BeFalse();
         errInverted.Should().Contain("End time must be after start time");
 
-        var invalidEqual = WeeklyScheduleFormatter.IsValidTimeRange("16:00", "16:00", out var errEqual);
+        var invalidEqual = WeeklyScheduleFormatter.IsValidTimeRange(
+            "16:00",
+            "16:00",
+            out var errEqual
+        );
         invalidEqual.Should().BeFalse();
         errEqual.Should().Contain("End time must be after start time");
     }
@@ -102,14 +123,21 @@ public class WeeklyScheduleTests
         );
 
         TrainingGroup? savedGroup = null;
-        await _groupRepository.AddAsync(Arg.Do<TrainingGroup>(g => savedGroup = g), Arg.Any<CancellationToken>());
+        await _groupRepository.AddAsync(
+            Arg.Do<TrainingGroup>(g => savedGroup = g),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
-        result.Value.ScheduleDescriptionEn.Should().Be("Monday, Wednesday 16:00 - 17:30 (Asia/Riyadh)");
-        result.Value.ScheduleDescriptionAr.Should().Be("الإثنين، الأربعاء 16:00 - 17:30 (Asia/Riyadh)");
+        result
+            .Value.ScheduleDescriptionEn.Should()
+            .Be("Monday, Wednesday 16:00 - 17:30 (Asia/Riyadh)");
+        result
+            .Value.ScheduleDescriptionAr.Should()
+            .Be("الإثنين، الأربعاء 16:00 - 17:30 (Asia/Riyadh)");
         result.Value.ScheduleDaysOfWeek.Should().ContainInOrder(1, 3);
         result.Value.ScheduleStartTime.Should().Be("16:00");
         result.Value.ScheduleEndTime.Should().Be("17:30");
@@ -201,7 +229,7 @@ public class WeeklyScheduleTests
             MaxCapacity = 20,
             Status = TrainingGroupStatus.Active,
             ScheduleDescriptionEn = "Legacy Description",
-            ScheduleDescriptionAr = "وصف قديم"
+            ScheduleDescriptionAr = "وصف قديم",
         };
         _groupRepository.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(existing);
 
@@ -230,8 +258,12 @@ public class WeeklyScheduleTests
         var result = await handler.Handle(updateCommand, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.ScheduleDescriptionEn.Should().Be("Tuesday, Thursday 17:00 - 18:30 (Asia/Riyadh)");
-        result.Value.ScheduleDescriptionAr.Should().Be("الثلاثاء، الخميس 17:00 - 18:30 (Asia/Riyadh)");
+        result
+            .Value.ScheduleDescriptionEn.Should()
+            .Be("Tuesday, Thursday 17:00 - 18:30 (Asia/Riyadh)");
+        result
+            .Value.ScheduleDescriptionAr.Should()
+            .Be("الثلاثاء، الخميس 17:00 - 18:30 (Asia/Riyadh)");
         result.Value.ScheduleDaysOfWeek.Should().ContainInOrder(2, 4);
         result.Value.ScheduleStartTime.Should().Be("17:00");
         result.Value.ScheduleEndTime.Should().Be("18:30");

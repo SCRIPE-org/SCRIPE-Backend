@@ -1,5 +1,5 @@
-using Core.Application.Abstractions;
 using Academy.Application.DTOs;
+using Core.Application.Abstractions;
 
 namespace Academy.Application.Policies;
 
@@ -41,7 +41,7 @@ public static class YouthSafeguardingPolicy
         "GuardianPhone",
         "GuardianName",
         "EmergencyContactName",
-        "EmergencyContactPhone"
+        "EmergencyContactPhone",
     };
 
     /// <summary>
@@ -58,13 +58,15 @@ public static class YouthSafeguardingPolicy
     /// Determines whether the caller is authorized to inspect private guardian/emergency contact phone numbers.
     /// </summary>
     public static bool HasGuardianPhoneAuthority(YouthSafeguardingContext context) =>
-        context.User.HasPermission("compliance_dsr.view") ||
-        context.User.HasPermission("academy-safeguarding.view") ||
-        context.User.HasPermission("academy-enrollments.create") ||
-        context.User.HasPermission("academy-enrollments.update") ||
-        (context.IsAssignedCoachForSession &&
-         context.HasEmergencyCarePurpose &&
-         context.User.HasPermission("academy-attendance.record"));
+        context.User.HasPermission("compliance_dsr.view")
+        || context.User.HasPermission("academy-safeguarding.view")
+        || context.User.HasPermission("academy-enrollments.create")
+        || context.User.HasPermission("academy-enrollments.update")
+        || (
+            context.IsAssignedCoachForSession
+            && context.HasEmergencyCarePurpose
+            && context.User.HasPermission("academy-attendance.record")
+        );
 
     /// <summary>
     /// Sanitizes an athlete record according to the calling user's contextual server-side grants,
@@ -78,7 +80,8 @@ public static class YouthSafeguardingPolicy
         bool isAssignedCoachForSession = false,
         bool hasEmergencyCarePurpose = false,
         bool hasAuditedPlatformOverride = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var context = new YouthSafeguardingContext(
             User: user,
@@ -90,16 +93,19 @@ public static class YouthSafeguardingPolicy
         );
 
         var auditVerified = false;
-        if (auditService is not null
+        if (
+            auditService is not null
             && context.TargetTenantId != Guid.Empty
             && context.User.CanAccessTenant(context.TargetTenantId)
             && context.HasAuditedPlatformOverride
-            && context.User.IsSystemProtectedAdmin)
+            && context.User.IsSystemProtectedAdmin
+        )
         {
             await auditService.LogSecurityEventAsync(
                 "ACADEMY_SAFEGUARDING_PLATFORM_OVERRIDE",
                 $"TenantId={context.TargetTenantId};AthleteId={context.TargetAthleteId};ActorId={context.User.Id}",
-                ct);
+                ct
+            );
             auditVerified = true;
         }
 
@@ -116,7 +122,8 @@ public static class YouthSafeguardingPolicy
         Guid targetTenantId,
         bool isAssignedCoachForSession = false,
         bool hasEmergencyCarePurpose = false,
-        bool hasAuditedPlatformOverride = false)
+        bool hasAuditedPlatformOverride = false
+    )
     {
         var context = new YouthSafeguardingContext(
             User: user,
@@ -136,17 +143,22 @@ public static class YouthSafeguardingPolicy
     /// </summary>
     public static SanitizedYouthAthleteView SanitizeWithContext(
         YouthAthleteRecord athlete,
-        YouthSafeguardingContext context) =>
-        SanitizeWithContextInternal(athlete, context, overrideAuditVerified: false);
+        YouthSafeguardingContext context
+    ) => SanitizeWithContextInternal(athlete, context, overrideAuditVerified: false);
 
     /// <summary>
     /// Computes the set of athlete fields restricted for the specified safeguarding context.
     /// </summary>
-    public static IReadOnlySet<string> GetRestrictedFieldsForContext(YouthSafeguardingContext context)
+    public static IReadOnlySet<string> GetRestrictedFieldsForContext(
+        YouthSafeguardingContext context
+    )
     {
         var restricted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (context.TargetTenantId == Guid.Empty || !context.User.CanAccessTenant(context.TargetTenantId))
+        if (
+            context.TargetTenantId == Guid.Empty
+            || !context.User.CanAccessTenant(context.TargetTenantId)
+        )
         {
             foreach (var field in SensitiveFields)
             {
@@ -158,7 +170,10 @@ public static class YouthSafeguardingPolicy
 
         if (context.User.RestrictedFields != null)
         {
-            if (context.User.RestrictedFields.TryGetValue(ResourceName, out var athleteRestrictions) && athleteRestrictions != null)
+            if (
+                context.User.RestrictedFields.TryGetValue(ResourceName, out var athleteRestrictions)
+                && athleteRestrictions != null
+            )
             {
                 foreach (var field in athleteRestrictions)
                 {
@@ -166,7 +181,13 @@ public static class YouthSafeguardingPolicy
                 }
             }
 
-            if (context.User.RestrictedFields.TryGetValue("party-people", out var peopleRestrictions) && peopleRestrictions != null)
+            if (
+                context.User.RestrictedFields.TryGetValue(
+                    "party-people",
+                    out var peopleRestrictions
+                )
+                && peopleRestrictions != null
+            )
             {
                 foreach (var field in peopleRestrictions)
                 {
@@ -181,11 +202,16 @@ public static class YouthSafeguardingPolicy
             restricted.Add("NationalId");
         }
 
-        var canViewMedicalNotes = context.User.HasPermission("compliance_dsr.view") ||
-                                  context.User.HasPermission("academy-safeguarding.view") ||
-                                  (context.IsAssignedCoachForSession &&
-                                   (context.User.HasPermission("academy-attendance.record") ||
-                                    context.User.HasPermission("academy-sessions.view")));
+        var canViewMedicalNotes =
+            context.User.HasPermission("compliance_dsr.view")
+            || context.User.HasPermission("academy-safeguarding.view")
+            || (
+                context.IsAssignedCoachForSession
+                && (
+                    context.User.HasPermission("academy-attendance.record")
+                    || context.User.HasPermission("academy-sessions.view")
+                )
+            );
         if (!canViewMedicalNotes)
         {
             restricted.Add("MedicalNotes");
@@ -198,10 +224,11 @@ public static class YouthSafeguardingPolicy
             restricted.Add("EmergencyContactPhone");
         }
 
-        var canViewGuardianName = context.User.HasPermission("academy-enrollments.view") ||
-                                  context.User.HasPermission("academy-attendance.view") ||
-                                  context.User.HasPermission("academy-groups.view") ||
-                                  context.User.HasPermission("academy-overview.view");
+        var canViewGuardianName =
+            context.User.HasPermission("academy-enrollments.view")
+            || context.User.HasPermission("academy-attendance.view")
+            || context.User.HasPermission("academy-groups.view")
+            || context.User.HasPermission("academy-overview.view");
         if (!canViewGuardianName)
         {
             restricted.Add("GuardianName");
@@ -213,14 +240,22 @@ public static class YouthSafeguardingPolicy
     private static SanitizedYouthAthleteView SanitizeWithContextInternal(
         YouthAthleteRecord athlete,
         YouthSafeguardingContext context,
-        bool overrideAuditVerified)
+        bool overrideAuditVerified
+    )
     {
-        if (context.TargetTenantId == Guid.Empty || !context.User.CanAccessTenant(context.TargetTenantId))
+        if (
+            context.TargetTenantId == Guid.Empty
+            || !context.User.CanAccessTenant(context.TargetTenantId)
+        )
         {
             return ToRedactedView(athlete, redactAll: true);
         }
 
-        if (overrideAuditVerified && context.HasAuditedPlatformOverride && context.User.IsSystemProtectedAdmin)
+        if (
+            overrideAuditVerified
+            && context.HasAuditedPlatformOverride
+            && context.User.IsSystemProtectedAdmin
+        )
         {
             return ToUnredactedView(athlete);
         }
@@ -234,15 +269,29 @@ public static class YouthSafeguardingPolicy
     /// </summary>
     public static SanitizedYouthAthleteView SanitizeForRestrictedFields(
         YouthAthleteRecord athlete,
-        IReadOnlyCollection<string>? restrictedFields)
+        IReadOnlyCollection<string>? restrictedFields
+    )
     {
         var fields = restrictedFields ?? Array.Empty<string>();
-        var isNationalIdRestricted = fields.Contains("NationalId", StringComparer.OrdinalIgnoreCase);
+        var isNationalIdRestricted = fields.Contains(
+            "NationalId",
+            StringComparer.OrdinalIgnoreCase
+        );
         var isMedicalRestricted = fields.Contains("MedicalNotes", StringComparer.OrdinalIgnoreCase);
-        var isGuardianPhoneRestricted = fields.Contains("GuardianPhone", StringComparer.OrdinalIgnoreCase);
-        var isGuardianNameRestricted = fields.Contains("GuardianName", StringComparer.OrdinalIgnoreCase);
-        var isEmergencyNameRestricted = isGuardianPhoneRestricted || fields.Contains("EmergencyContactName", StringComparer.OrdinalIgnoreCase);
-        var isEmergencyPhoneRestricted = isGuardianPhoneRestricted || fields.Contains("EmergencyContactPhone", StringComparer.OrdinalIgnoreCase);
+        var isGuardianPhoneRestricted = fields.Contains(
+            "GuardianPhone",
+            StringComparer.OrdinalIgnoreCase
+        );
+        var isGuardianNameRestricted = fields.Contains(
+            "GuardianName",
+            StringComparer.OrdinalIgnoreCase
+        );
+        var isEmergencyNameRestricted =
+            isGuardianPhoneRestricted
+            || fields.Contains("EmergencyContactName", StringComparer.OrdinalIgnoreCase);
+        var isEmergencyPhoneRestricted =
+            isGuardianPhoneRestricted
+            || fields.Contains("EmergencyContactPhone", StringComparer.OrdinalIgnoreCase);
 
         return new SanitizedYouthAthleteView(
             AthleteId: athlete.AthleteId,
@@ -259,7 +308,10 @@ public static class YouthSafeguardingPolicy
         );
     }
 
-    private static SanitizedYouthAthleteView ToRedactedView(YouthAthleteRecord athlete, bool redactAll)
+    private static SanitizedYouthAthleteView ToRedactedView(
+        YouthAthleteRecord athlete,
+        bool redactAll
+    )
     {
         if (redactAll)
         {

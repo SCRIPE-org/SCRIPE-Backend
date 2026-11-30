@@ -32,13 +32,34 @@ public sealed class SequenceGeneratorTests
         var tenantB = Guid.NewGuid();
         var year = DateTime.UtcNow.ToString("yyyy");
 
-        (await generator.NextAsync(tenantA, "ACADEMY-ATHLETE", "ATH-{00000}", SequenceResetPeriod.None))
+        (
+            await generator.NextAsync(
+                tenantA,
+                "ACADEMY-ATHLETE",
+                "ATH-{00000}",
+                SequenceResetPeriod.None
+            )
+        )
             .Should()
             .Be("ATH-00001");
-        (await generator.NextAsync(tenantA, "ACADEMY-ATHLETE", "ATH-{00000}", SequenceResetPeriod.None))
+        (
+            await generator.NextAsync(
+                tenantA,
+                "ACADEMY-ATHLETE",
+                "ATH-{00000}",
+                SequenceResetPeriod.None
+            )
+        )
             .Should()
             .Be("ATH-00002");
-        (await generator.NextAsync(tenantB, "ACADEMY-ATHLETE", "ATH-{00000}", SequenceResetPeriod.None))
+        (
+            await generator.NextAsync(
+                tenantB,
+                "ACADEMY-ATHLETE",
+                "ATH-{00000}",
+                SequenceResetPeriod.None
+            )
+        )
             .Should()
             .Be("ATH-00001");
         (await generator.NextAsync(tenantA, "INV", "INV-{YYYY}-{0000}", SequenceResetPeriod.Yearly))
@@ -56,7 +77,14 @@ public sealed class SequenceGeneratorTests
 
         await using var restartProvider = restartServices.BuildServiceProvider();
         var restartedGenerator = restartProvider.GetRequiredService<ISequenceGenerator>();
-        (await restartedGenerator.NextAsync(tenantA, "ACADEMY-ATHLETE", "ATH-{00000}", SequenceResetPeriod.None))
+        (
+            await restartedGenerator.NextAsync(
+                tenantA,
+                "ACADEMY-ATHLETE",
+                "ATH-{00000}",
+                SequenceResetPeriod.None
+            )
+        )
             .Should()
             .Be("ATH-00003");
     }
@@ -75,13 +103,27 @@ public sealed class SequenceGeneratorTests
         var tenantId = Guid.NewGuid();
 
         await generator.EnsureFloorAsync(tenantId, "ACADEMY-ATHLETE", 42, SequenceResetPeriod.None);
-        (await generator.NextAsync(tenantId, "ACADEMY-ATHLETE", "ATH-{00000}", SequenceResetPeriod.None))
+        (
+            await generator.NextAsync(
+                tenantId,
+                "ACADEMY-ATHLETE",
+                "ATH-{00000}",
+                SequenceResetPeriod.None
+            )
+        )
             .Should()
             .Be("ATH-00043");
 
         // Lower floor must never reset or decrease an existing counter.
         await generator.EnsureFloorAsync(tenantId, "ACADEMY-ATHLETE", 10, SequenceResetPeriod.None);
-        (await generator.NextAsync(tenantId, "ACADEMY-ATHLETE", "ATH-{00000}", SequenceResetPeriod.None))
+        (
+            await generator.NextAsync(
+                tenantId,
+                "ACADEMY-ATHLETE",
+                "ATH-{00000}",
+                SequenceResetPeriod.None
+            )
+        )
             .Should()
             .Be("ATH-00044");
     }
@@ -94,7 +136,12 @@ public sealed class SequenceGeneratorTests
         var generator = new SequenceGenerator(provider.GetRequiredService<IServiceScopeFactory>());
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            generator.NextAsync(Guid.NewGuid(), "ACADEMY-ATHLETE", "ATH-{00000}", SequenceResetPeriod.None)
+            generator.NextAsync(
+                Guid.NewGuid(),
+                "ACADEMY-ATHLETE",
+                "ATH-{00000}",
+                SequenceResetPeriod.None
+            )
         );
     }
 

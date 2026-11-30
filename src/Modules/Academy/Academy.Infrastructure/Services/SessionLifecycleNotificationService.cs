@@ -32,7 +32,8 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         IAdminReader adminReader,
         ILogger<SessionLifecycleNotificationService> logger,
         IIdEncryptionService idEncryption,
-        ITenantInfoResolver tenantInfoResolver)
+        ITenantInfoResolver tenantInfoResolver
+    )
     {
         _dbContext = dbContext;
         _notificationService = notificationService;
@@ -40,22 +41,28 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         _adminReader = adminReader;
         _logger = logger;
         _idEncryption = idEncryption ?? throw new ArgumentNullException(nameof(idEncryption));
-        _tenantInfoResolver = tenantInfoResolver ?? throw new ArgumentNullException(nameof(tenantInfoResolver));
+        _tenantInfoResolver =
+            tenantInfoResolver ?? throw new ArgumentNullException(nameof(tenantInfoResolver));
     }
 
-    public async Task<int> ProcessDueRemindersAsync(DateTime? referenceTimeUtc = null, CancellationToken ct = default)
+    public async Task<int> ProcessDueRemindersAsync(
+        DateTime? referenceTimeUtc = null,
+        CancellationToken ct = default
+    )
     {
         var nowUtc = referenceTimeUtc ?? DateTime.UtcNow;
         var windowEndUtc = nowUtc.AddMinutes(15);
 
-        var dueSessions = await _dbContext.TrainingSessions
-            .IgnoreQueryFilters()
+        var dueSessions = await _dbContext
+            .TrainingSessions.IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(s => !s.IsDeleted
-                        && s.TenantId.HasValue
-                        && s.Status == TrainingSessionStatus.Scheduled
-                        && s.StartUtc > nowUtc
-                        && s.StartUtc <= windowEndUtc)
+            .Where(s =>
+                !s.IsDeleted
+                && s.TenantId.HasValue
+                && s.Status == TrainingSessionStatus.Scheduled
+                && s.StartUtc > nowUtc
+                && s.StartUtc <= windowEndUtc
+            )
             .ToListAsync(ct);
 
         if (dueSessions.Count == 0)
@@ -68,7 +75,11 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
 
         foreach (var session in dueSessions)
         {
-            if (session.Status != TrainingSessionStatus.Scheduled || session.StartUtc <= nowUtc || !session.TenantId.HasValue)
+            if (
+                session.Status != TrainingSessionStatus.Scheduled
+                || session.StartUtc <= nowUtc
+                || !session.TenantId.HasValue
+            )
             {
                 continue;
             }
@@ -83,28 +94,37 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
             var encryptedGroupId = EncryptId(session.GroupId);
             var encryptedBranchId = EncryptId(session.BranchId);
 
-            var groupNameEn = !string.IsNullOrWhiteSpace(session.GroupNameEn) ? session.GroupNameEn : session.GroupNameAr;
-            var groupNameAr = !string.IsNullOrWhiteSpace(session.GroupNameAr) ? session.GroupNameAr : session.GroupNameEn;
+            var groupNameEn = !string.IsNullOrWhiteSpace(session.GroupNameEn)
+                ? session.GroupNameEn
+                : session.GroupNameAr;
+            var groupNameAr = !string.IsNullOrWhiteSpace(session.GroupNameAr)
+                ? session.GroupNameAr
+                : session.GroupNameEn;
 
             const string titleEn = "Upcoming Training Session Reminder";
             const string titleAr = "تذكير بموعد الحصة التدريبية";
-            var bodyEn = $"Training session for {groupNameEn} starts in 15 minutes at {session.StartUtc:HH:mm} UTC.";
-            var bodyAr = $"تبدأ حصة {groupNameAr} خلال 15 دقيقة ({session.StartUtc:HH:mm} بتوقيت UTC)";
+            var bodyEn =
+                $"Training session for {groupNameEn} starts in 15 minutes at {session.StartUtc:HH:mm} UTC.";
+            var bodyAr =
+                $"تبدأ حصة {groupNameAr} خلال 15 دقيقة ({session.StartUtc:HH:mm} بتوقيت UTC)";
 
-            var metadata = JsonSerializer.Serialize(new
-            {
-                sessionId = encryptedSessionId,
-                groupId = encryptedGroupId,
-                branchId = encryptedBranchId,
-                eventType = "SessionStartReminder",
-                scheduledStartUtc = session.StartUtc
-            });
+            var metadata = JsonSerializer.Serialize(
+                new
+                {
+                    sessionId = encryptedSessionId,
+                    groupId = encryptedGroupId,
+                    branchId = encryptedBranchId,
+                    eventType = "SessionStartReminder",
+                    scheduledStartUtc = session.StartUtc,
+                }
+            );
 
             var recipients = await ResolveRecipientsAsync(session, ct);
             foreach (var (userId, _, locale) in recipients)
             {
                 var isAr = string.Equals(locale, "ar", StringComparison.OrdinalIgnoreCase);
-                var idempotencyKey = $"academy:session:{session.Id:N}:reminder15m:{session.StartUtc:yyyyMMddHHmmss}:{userId:N}";
+                var idempotencyKey =
+                    $"academy:session:{session.Id:N}:reminder15m:{session.StartUtc:yyyyMMddHHmmss}:{userId:N}";
 
                 await _notificationService.SendAsync(
                     title: isAr ? titleAr : titleEn,
@@ -121,7 +141,8 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
                     titleEn: titleEn,
                     titleAr: titleAr,
                     bodyEn: bodyEn,
-                    bodyAr: bodyAr);
+                    bodyAr: bodyAr
+                );
 
                 totalDispatched++;
             }
@@ -130,7 +151,11 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         return totalDispatched;
     }
 
-    public async Task<bool> NotifySessionCompletedAsync(Guid tenantId, Guid sessionId, CancellationToken ct = default)
+    public async Task<bool> NotifySessionCompletedAsync(
+        Guid tenantId,
+        Guid sessionId,
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty || sessionId == Guid.Empty)
         {
@@ -142,10 +167,13 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
             return false;
         }
 
-        var session = await _dbContext.TrainingSessions
-            .IgnoreQueryFilters()
+        var session = await _dbContext
+            .TrainingSessions.IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == sessionId && s.TenantId == tenantId && !s.IsDeleted, ct);
+            .FirstOrDefaultAsync(
+                s => s.Id == sessionId && s.TenantId == tenantId && !s.IsDeleted,
+                ct
+            );
 
         if (session is null || session.Status != TrainingSessionStatus.Completed)
         {
@@ -156,22 +184,29 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         var encryptedGroupId = EncryptId(session.GroupId);
         var encryptedBranchId = EncryptId(session.BranchId);
 
-        var groupNameEn = !string.IsNullOrWhiteSpace(session.GroupNameEn) ? session.GroupNameEn : session.GroupNameAr;
-        var groupNameAr = !string.IsNullOrWhiteSpace(session.GroupNameAr) ? session.GroupNameAr : session.GroupNameEn;
+        var groupNameEn = !string.IsNullOrWhiteSpace(session.GroupNameEn)
+            ? session.GroupNameEn
+            : session.GroupNameAr;
+        var groupNameAr = !string.IsNullOrWhiteSpace(session.GroupNameAr)
+            ? session.GroupNameAr
+            : session.GroupNameEn;
 
         const string titleEn = "Training Session Completed";
         const string titleAr = "اكتملت الحصة التدريبية";
-        var bodyEn = $"Training session for {groupNameEn} has completed. Attendance register is ready for review.";
+        var bodyEn =
+            $"Training session for {groupNameEn} has completed. Attendance register is ready for review.";
         var bodyAr = $"تم إكمال حصة {groupNameAr} بنجاح. سجل الحضور جاهز للمراجعة.";
 
-        var metadata = JsonSerializer.Serialize(new
-        {
-            sessionId = encryptedSessionId,
-            groupId = encryptedGroupId,
-            branchId = encryptedBranchId,
-            eventType = "SessionCompleted",
-            scheduledStartUtc = session.StartUtc
-        });
+        var metadata = JsonSerializer.Serialize(
+            new
+            {
+                sessionId = encryptedSessionId,
+                groupId = encryptedGroupId,
+                branchId = encryptedBranchId,
+                eventType = "SessionCompleted",
+                scheduledStartUtc = session.StartUtc,
+            }
+        );
 
         var recipients = await ResolveRecipientsAsync(session, ct);
         var anySent = false;
@@ -179,7 +214,8 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         foreach (var (userId, _, locale) in recipients)
         {
             var isAr = string.Equals(locale, "ar", StringComparison.OrdinalIgnoreCase);
-            var idempotencyKey = $"academy:session:{session.Id:N}:completed:{session.StartUtc:yyyyMMddHHmmss}:{userId:N}";
+            var idempotencyKey =
+                $"academy:session:{session.Id:N}:completed:{session.StartUtc:yyyyMMddHHmmss}:{userId:N}";
 
             await _notificationService.SendAsync(
                 title: isAr ? titleAr : titleEn,
@@ -196,7 +232,8 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
                 titleEn: titleEn,
                 titleAr: titleAr,
                 bodyEn: bodyEn,
-                bodyAr: bodyAr);
+                bodyAr: bodyAr
+            );
 
             anySent = true;
         }
@@ -209,7 +246,8 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
     private async Task<bool> IsTenantActiveAsync(
         Guid tenantId,
         Dictionary<Guid, bool>? cache,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (cache is not null && cache.TryGetValue(tenantId, out var cached))
         {
@@ -220,7 +258,10 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         var isActive = info is { IsActive: true, IsSuspended: false, IsDeleted: false };
         if (!isActive)
         {
-            _logger.LogDebug("Skipping Academy session notification for inactive/suspended tenant {TenantId}", tenantId);
+            _logger.LogDebug(
+                "Skipping Academy session notification for inactive/suspended tenant {TenantId}",
+                tenantId
+            );
         }
 
         if (cache is not null)
@@ -231,14 +272,15 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         return isActive;
     }
 
-    private async Task<IReadOnlyList<(Guid UserId, string Role, string? Locale)>> ResolveRecipientsAsync(
-        TrainingSession session, CancellationToken ct)
+    private async Task<
+        IReadOnlyList<(Guid UserId, string Role, string? Locale)>
+    > ResolveRecipientsAsync(TrainingSession session, CancellationToken ct)
     {
         var tenantId = session.TenantId!.Value;
         var map = new Dictionary<Guid, (string Role, string? Locale)>();
 
-        var coaches = await _dbContext.SessionCoaches
-            .IgnoreQueryFilters()
+        var coaches = await _dbContext
+            .SessionCoaches.IgnoreQueryFilters()
             .AsNoTracking()
             .Where(c => c.SessionId == session.Id && c.TenantId == tenantId && !c.IsDeleted)
             .ToListAsync(ct);
@@ -246,7 +288,11 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
         foreach (var coach in coaches)
         {
             var staffResult = await _staffReader.GetByIdAsync(tenantId, coach.StaffMemberId, ct);
-            if (staffResult.IsSuccess && staffResult.Value.IsActive && staffResult.Value.IdentityUserId.HasValue)
+            if (
+                staffResult.IsSuccess
+                && staffResult.Value.IsActive
+                && staffResult.Value.IdentityUserId.HasValue
+            )
             {
                 map[staffResult.Value.IdentityUserId.Value] = ("Coach", null);
             }
@@ -256,7 +302,8 @@ public sealed class SessionLifecycleNotificationService : ISessionLifecycleNotif
             tenantId,
             "academy-sessions.view",
             session.BranchId,
-            ct);
+            ct
+        );
 
         foreach (var admin in opsUsers)
         {

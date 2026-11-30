@@ -1,22 +1,25 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Sports;
-using Core.Application.Common;
-using Core.Domain.Utilities;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Domain.Policies;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
+using Core.Application.Common;
+using Core.Domain.Utilities;
 
 namespace Academy.Application.Queries;
 
 internal static class TrialDtoMappingHelper
 {
-    public static string? EncryptRubricBreakdownJson(string? rawJson, IIdEncryptionService? idEncryption)
+    public static string? EncryptRubricBreakdownJson(
+        string? rawJson,
+        IIdEncryptionService? idEncryption
+    )
     {
         if (string.IsNullOrWhiteSpace(rawJson) || idEncryption == null)
         {
@@ -26,8 +29,13 @@ internal static class TrialDtoMappingHelper
         try
         {
             var node = JsonNode.Parse(rawJson);
-            if (node is JsonObject obj && obj["sportId"] is JsonValue val && val.TryGetValue<string>(out var sportIdStr)
-                && Guid.TryParse(sportIdStr, out var sportGuid) && sportGuid != Guid.Empty)
+            if (
+                node is JsonObject obj
+                && obj["sportId"] is JsonValue val
+                && val.TryGetValue<string>(out var sportIdStr)
+                && Guid.TryParse(sportIdStr, out var sportGuid)
+                && sportGuid != Guid.Empty
+            )
             {
                 obj["sportId"] = idEncryption.Encrypt(sportGuid);
                 return obj.ToJsonString();
@@ -42,15 +50,15 @@ internal static class TrialDtoMappingHelper
     }
 }
 
-public sealed record GetActiveTrialRubricQuery(
-    Guid? SportId = null,
-    string? SportCode = null
-) : IQuery<Result<TrialRubricDto>>, IRequireFeature
+public sealed record GetActiveTrialRubricQuery(Guid? SportId = null, string? SportCode = null)
+    : IQuery<Result<TrialRubricDto>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class GetActiveTrialRubricQueryHandler : IRequestHandler<GetActiveTrialRubricQuery, Result<TrialRubricDto>>
+public sealed class GetActiveTrialRubricQueryHandler
+    : IRequestHandler<GetActiveTrialRubricQuery, Result<TrialRubricDto>>
 {
     private readonly ICurrentUser _currentUser;
     private readonly ISportsCoreContract _sportsCoreContract;
@@ -59,28 +67,39 @@ public sealed class GetActiveTrialRubricQueryHandler : IRequestHandler<GetActive
     public GetActiveTrialRubricQueryHandler(
         ICurrentUser currentUser,
         ISportsCoreContract sportsCoreContract,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _currentUser = currentUser;
         _sportsCoreContract = sportsCoreContract;
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<TrialRubricDto>> Handle(GetActiveTrialRubricQuery request, CancellationToken ct)
+    public async Task<Result<TrialRubricDto>> Handle(
+        GetActiveTrialRubricQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<TrialRubricDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<TrialRubricDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var resolvedSportId = request.SportId;
-        var resolvedSportCode = string.IsNullOrWhiteSpace(request.SportCode) ? null : request.SportCode.Trim();
+        var resolvedSportCode = string.IsNullOrWhiteSpace(request.SportCode)
+            ? null
+            : request.SportCode.Trim();
 
         if (_sportsCoreContract != null)
         {
             if (resolvedSportId.HasValue)
             {
-                var sportResult = await _sportsCoreContract.GetSportByIdAsync(resolvedSportId.Value, ct);
+                var sportResult = await _sportsCoreContract.GetSportByIdAsync(
+                    resolvedSportId.Value,
+                    ct
+                );
                 if (sportResult.IsSuccess && sportResult.Value != null)
                 {
                     resolvedSportCode ??= sportResult.Value.Code;
@@ -92,7 +111,8 @@ public sealed class GetActiveTrialRubricQueryHandler : IRequestHandler<GetActive
                 if (activeSports.IsSuccess && activeSports.Value != null)
                 {
                     var matched = activeSports.Value.FirstOrDefault(s =>
-                        string.Equals(s.Code, resolvedSportCode, StringComparison.OrdinalIgnoreCase));
+                        string.Equals(s.Code, resolvedSportCode, StringComparison.OrdinalIgnoreCase)
+                    );
                     if (matched != null)
                     {
                         resolvedSportId = matched.Id;
@@ -102,19 +122,24 @@ public sealed class GetActiveTrialRubricQueryHandler : IRequestHandler<GetActive
             }
         }
 
-        var criteria = TrialRubricPolicy.GetActiveRubricForSport(resolvedSportId, resolvedSportCode)
+        var criteria = TrialRubricPolicy
+            .GetActiveRubricForSport(resolvedSportId, resolvedSportCode)
             .Select(c => new TrialRubricCriterionDto(c.Key, c.LabelEn, c.LabelAr, c.WeightPercent))
             .ToList();
 
-        var encryptedSportId = resolvedSportId.HasValue && resolvedSportId.Value != Guid.Empty && _idEncryption != null
-            ? _idEncryption.Encrypt(resolvedSportId.Value)
-            : null;
+        var encryptedSportId =
+            resolvedSportId.HasValue && resolvedSportId.Value != Guid.Empty && _idEncryption != null
+                ? _idEncryption.Encrypt(resolvedSportId.Value)
+                : null;
 
-        return Result<TrialRubricDto>.Success(new TrialRubricDto(
-            encryptedSportId,
-            resolvedSportCode,
-            TrialRubricPolicy.CurrentSchemaVersion,
-            criteria));
+        return Result<TrialRubricDto>.Success(
+            new TrialRubricDto(
+                encryptedSportId,
+                resolvedSportCode,
+                TrialRubricPolicy.CurrentSchemaVersion,
+                criteria
+            )
+        );
     }
 }
 
@@ -128,7 +153,8 @@ public sealed record GetTrialsQuery(
     public string RequiredFeatureName => "Academy.Enabled";
 }
 
-public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Result<IReadOnlyList<TrialDto>>>
+public sealed class GetTrialsQueryHandler
+    : IRequestHandler<GetTrialsQuery, Result<IReadOnlyList<TrialDto>>>
 {
     private readonly IAcademyRepository<AcademyTrial> _trialRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
@@ -149,7 +175,8 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
         ISportsCoreContract sportsCoreContract,
         IOperationalScopeAccessResolver scopeResolver,
         IAcademyAssignmentScopeGuard assignmentScopeGuard,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _trialRepository = trialRepository;
         _athleteRepository = athleteRepository;
@@ -162,29 +189,48 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<IReadOnlyList<TrialDto>>> Handle(GetTrialsQuery request, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<TrialDto>>> Handle(
+        GetTrialsQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<IReadOnlyList<TrialDto>>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<IReadOnlyList<TrialDto>>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<IReadOnlyList<TrialDto>>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<IReadOnlyList<TrialDto>>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         if (request.BranchId.HasValue && !_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, request.BranchId.Value, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    request.BranchId.Value,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
-                return Result.Failure<IReadOnlyList<TrialDto>>(Error.Forbidden("Access to trials in this branch is not authorized."));
+                return Result.Failure<IReadOnlyList<TrialDto>>(
+                    Error.Forbidden("Access to trials in this branch is not authorized.")
+                );
             }
         }
 
-        var trials = await _trialRepository.FindAsync(t => t.TenantId == tenantId && !t.IsDeleted, ct);
+        var trials = await _trialRepository.FindAsync(
+            t => t.TenantId == tenantId && !t.IsDeleted,
+            ct
+        );
 
         if (request.OfferingId.HasValue)
         {
@@ -196,18 +242,29 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
             trials = trials.Where(t => t.AthleteId == request.AthleteId.Value).ToList();
         }
 
-        if (!string.IsNullOrWhiteSpace(request.Status) && Enum.TryParse<TrialStatus>(request.Status, true, out var status))
+        if (
+            !string.IsNullOrWhiteSpace(request.Status)
+            && Enum.TryParse<TrialStatus>(request.Status, true, out var status)
+        )
         {
             trials = trials.Where(t => t.Status == status).ToList();
         }
 
-        var athletes = (await _athleteRepository.FindAsync(a => a.TenantId == tenantId && !a.IsDeleted, ct))
-            .ToDictionary(a => a.Id);
-        var offerings = (await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted, ct))
-            .ToDictionary(o => o.Id);
-        var programs = _programRepository != null
-            ? (await _programRepository.FindAsync(p => p.TenantId == tenantId && !p.IsDeleted, ct)).ToDictionary(p => p.Id)
-            : new Dictionary<Guid, AcademyProgram>();
+        var athletes = (
+            await _athleteRepository.FindAsync(a => a.TenantId == tenantId && !a.IsDeleted, ct)
+        ).ToDictionary(a => a.Id);
+        var offerings = (
+            await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted, ct)
+        ).ToDictionary(o => o.Id);
+        var programs =
+            _programRepository != null
+                ? (
+                    await _programRepository.FindAsync(
+                        p => p.TenantId == tenantId && !p.IsDeleted,
+                        ct
+                    )
+                ).ToDictionary(p => p.Id)
+                : new Dictionary<Guid, AcademyProgram>();
 
         var sportsMap = new Dictionary<Guid, SportDto>();
         if (_sportsCoreContract != null)
@@ -223,12 +280,21 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver != null)
         {
             var distinctBranches = offerings.Values.Select(o => o.BranchId).Distinct().ToList();
-            accessibleBranches = distinctBranches.Count == 0
-                ? new HashSet<Guid>()
-                : (await _scopeResolver.GetAccessibleBranchIdsAsync(tenantId, distinctBranches, "branches.scope-override", ct)).ToHashSet();
+            accessibleBranches =
+                distinctBranches.Count == 0
+                    ? new HashSet<Guid>()
+                    : (
+                        await _scopeResolver.GetAccessibleBranchIdsAsync(
+                            tenantId,
+                            distinctBranches,
+                            "branches.scope-override",
+                            ct
+                        )
+                    ).ToHashSet();
         }
 
-        var isAssignmentRestricted = _assignmentScopeGuard?.IsAssignmentRestricted("academy-trials.view") ?? false;
+        var isAssignmentRestricted =
+            _assignmentScopeGuard?.IsAssignmentRestricted("academy-trials.view") ?? false;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var list = new List<TrialDto>();
 
@@ -245,8 +311,11 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
                 continue;
             }
 
-            if (isAssignmentRestricted && _assignmentScopeGuard != null
-                && !await _assignmentScopeGuard.IsAssignedCoachForTrialAsync(tenantId, t.Id, ct))
+            if (
+                isAssignmentRestricted
+                && _assignmentScopeGuard != null
+                && !await _assignmentScopeGuard.IsAssignedCoachForTrialAsync(tenantId, t.Id, ct)
+            )
             {
                 continue;
             }
@@ -259,7 +328,10 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
             Guid? sportId = null;
             string? sportCode = null;
             string? sportNameEn = null;
-            if (programs.TryGetValue(offering.ProgramId, out var program) && program.SportId != Guid.Empty)
+            if (
+                programs.TryGetValue(offering.ProgramId, out var program)
+                && program.SportId != Guid.Empty
+            )
             {
                 sportId = program.SportId;
                 if (sportsMap.TryGetValue(program.SportId, out var sport))
@@ -269,39 +341,43 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
                 }
             }
 
-            int? calculatedAge = athlete != null
-                ? AgePolicy.ExactAge(athlete.DateOfBirth, today)
-                : null;
+            int? calculatedAge =
+                athlete != null ? AgePolicy.ExactAge(athlete.DateOfBirth, today) : null;
 
-            list.Add(new TrialDto(
-                t.Id,
-                t.AthleteId,
-                athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
-                athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
-                t.OfferingId,
-                offering.NameEn,
-                offering.NameAr,
-                t.ScheduledDate,
-                t.ScheduledTime,
-                t.Status.ToString(),
-                t.EvaluatingCoachId,
-                t.TechnicalRecommendation,
-                t.RecommendedLevel?.ToString(),
-                t.TechnicalScore,
-                t.TechnicalNotes,
-                t.EvaluatedAt,
-                t.AdminDecisionNotes,
-                t.DecidedBy,
-                t.DecidedAt,
-                athlete?.DateOfBirth,
-                calculatedAge,
-                athlete?.Gender,
-                sportNameEn,
-                t.OverallScore,
-                TrialDtoMappingHelper.EncryptRubricBreakdownJson(t.RubricBreakdownJson, _idEncryption),
-                sportId,
-                sportCode
-            ));
+            list.Add(
+                new TrialDto(
+                    t.Id,
+                    t.AthleteId,
+                    athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
+                    athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
+                    t.OfferingId,
+                    offering.NameEn,
+                    offering.NameAr,
+                    t.ScheduledDate,
+                    t.ScheduledTime,
+                    t.Status.ToString(),
+                    t.EvaluatingCoachId,
+                    t.TechnicalRecommendation,
+                    t.RecommendedLevel?.ToString(),
+                    t.TechnicalScore,
+                    t.TechnicalNotes,
+                    t.EvaluatedAt,
+                    t.AdminDecisionNotes,
+                    t.DecidedBy,
+                    t.DecidedAt,
+                    athlete?.DateOfBirth,
+                    calculatedAge,
+                    athlete?.Gender,
+                    sportNameEn,
+                    t.OverallScore,
+                    TrialDtoMappingHelper.EncryptRubricBreakdownJson(
+                        t.RubricBreakdownJson,
+                        _idEncryption
+                    ),
+                    sportId,
+                    sportCode
+                )
+            );
         }
 
         IReadOnlyList<TrialDto> dtos = list;
@@ -309,8 +385,7 @@ public sealed class GetTrialsQueryHandler : IRequestHandler<GetTrialsQuery, Resu
     }
 }
 
-public sealed record GetTrialByIdQuery(Guid TrialId)
-    : IQuery<Result<TrialDto>>, IRequireFeature
+public sealed record GetTrialByIdQuery(Guid TrialId) : IQuery<Result<TrialDto>>, IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
 }
@@ -336,7 +411,8 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
         ISportsCoreContract sportsCoreContract,
         IOperationalScopeAccessResolver scopeResolver,
         IAcademyAssignmentScopeGuard assignmentScopeGuard,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _trialRepository = trialRepository;
         _athleteRepository = athleteRepository;
@@ -353,14 +429,18 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<TrialDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<TrialDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<TrialDto>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var trial = await _trialRepository.GetByIdAsync(request.TrialId, ct);
@@ -377,14 +457,23 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
 
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    offering.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
                 return Result.Failure<TrialDto>(Error.NotFound("Trial not found."));
             }
         }
 
-        if (_assignmentScopeGuard?.IsAssignmentRestricted("academy-trials.view") == true
-            && !await _assignmentScopeGuard.IsAssignedCoachForTrialAsync(tenantId, trial.Id, ct))
+        if (
+            _assignmentScopeGuard?.IsAssignmentRestricted("academy-trials.view") == true
+            && !await _assignmentScopeGuard.IsAssignedCoachForTrialAsync(tenantId, trial.Id, ct)
+        )
         {
             return Result.Failure<TrialDto>(Error.NotFound("Trial not found."));
         }
@@ -402,7 +491,10 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
                 sportId = program.SportId;
                 if (_sportsCoreContract != null)
                 {
-                    var sportResult = await _sportsCoreContract.GetSportByIdAsync(program.SportId, ct);
+                    var sportResult = await _sportsCoreContract.GetSportByIdAsync(
+                        program.SportId,
+                        ct
+                    );
                     if (sportResult.IsSuccess && sportResult.Value != null)
                     {
                         sportCode = sportResult.Value.Code;
@@ -412,9 +504,10 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
             }
         }
 
-        int? calculatedAge = athlete != null
-            ? AgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow))
-            : null;
+        int? calculatedAge =
+            athlete != null
+                ? AgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow))
+                : null;
 
         var dto = new TrialDto(
             trial.Id,
@@ -441,7 +534,10 @@ public sealed class GetTrialByIdQueryHandler : IRequestHandler<GetTrialByIdQuery
             athlete?.Gender,
             sportNameEn,
             trial.OverallScore,
-            TrialDtoMappingHelper.EncryptRubricBreakdownJson(trial.RubricBreakdownJson, _idEncryption),
+            TrialDtoMappingHelper.EncryptRubricBreakdownJson(
+                trial.RubricBreakdownJson,
+                _idEncryption
+            ),
             sportId,
             sportCode
         );

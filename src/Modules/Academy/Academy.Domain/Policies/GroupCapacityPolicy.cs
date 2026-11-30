@@ -4,7 +4,7 @@ public enum GroupCapacityStatus
 {
     Active = 0,
     NearFull = 1,
-    Full = 2
+    Full = 2,
 }
 
 /// <summary>
@@ -21,17 +21,24 @@ public static class GroupCapacityPolicy
 
     public static double CalculateFillPercent(int activeMemberCount, int maxCapacity)
     {
-        if (maxCapacity <= 0) return 0.0;
+        if (maxCapacity <= 0)
+            return 0.0;
         return (double)activeMemberCount / maxCapacity * 100.0;
     }
 
     public static GroupCapacityStatus GetCapacityStatus(int activeMemberCount, int maxCapacity)
     {
-        if (maxCapacity <= 0) return GroupCapacityStatus.Active;
-        if (activeMemberCount >= maxCapacity) return GroupCapacityStatus.Full;
+        if (maxCapacity <= 0)
+            return GroupCapacityStatus.Active;
+        if (activeMemberCount >= maxCapacity)
+            return GroupCapacityStatus.Full;
 
-        var fillPercent = Math.Round((double)activeMemberCount / maxCapacity * 100.0, MidpointRounding.AwayFromZero);
-        if (fillPercent >= NearFullThresholdPercent) return GroupCapacityStatus.NearFull;
+        var fillPercent = Math.Round(
+            (double)activeMemberCount / maxCapacity * 100.0,
+            MidpointRounding.AwayFromZero
+        );
+        if (fillPercent >= NearFullThresholdPercent)
+            return GroupCapacityStatus.NearFull;
 
         return GroupCapacityStatus.Active;
     }

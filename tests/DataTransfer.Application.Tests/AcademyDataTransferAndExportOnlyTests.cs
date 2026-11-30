@@ -45,7 +45,9 @@ public sealed class AcademyDataTransferAndExportOnlyTests
         using var xlsx = BuildSingleSheetXlsx(
             "Data",
             ["EnrollmentId", "QuoteAmount"],
-            [["enc-1", "100"]]
+            [
+                ["enc-1", "100"],
+            ]
         );
         var inspect = await orchestrator.InspectUploadAsync(
             "academy.fees-receivable",
@@ -110,7 +112,10 @@ public sealed class AcademyDataTransferAndExportOnlyTests
                     Search: null,
                     SelectedColumns: null,
                     Filters: null,
-                    RestrictedFields: new HashSet<string>(["Notes"], StringComparer.OrdinalIgnoreCase)
+                    RestrictedFields: new HashSet<string>(
+                        ["Notes"],
+                        StringComparer.OrdinalIgnoreCase
+                    )
                 )
             )
         )
@@ -251,14 +256,16 @@ public sealed class AcademyDataTransferAndExportOnlyTests
         var registry = Substitute.For<IEntityTypeRegistry>();
         var catalog = new AcademyEntityTypeCatalog();
         catalog.Register(registry);
-        registry.Received(9).Register(
-            Arg.Any<string>(),
-            "Academy",
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            true
-        );
+        registry
+            .Received(9)
+            .Register(
+                Arg.Any<string>(),
+                "Academy",
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                true
+            );
 
         var tenantId = Guid.NewGuid();
         var allowedBranch = Guid.NewGuid();
@@ -316,10 +323,20 @@ public sealed class AcademyDataTransferAndExportOnlyTests
         );
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
         scopeResolver
-            .CanAccessBranchAsync(tenantId, allowedBranch, "branches.scope-override", Arg.Any<CancellationToken>())
+            .CanAccessBranchAsync(
+                tenantId,
+                allowedBranch,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         scopeResolver
-            .CanAccessBranchAsync(tenantId, deniedBranch, "branches.scope-override", Arg.Any<CancellationToken>())
+            .CanAccessBranchAsync(
+                tenantId,
+                deniedBranch,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
         scopeResolver
             .GetAccessibleBranchIdsAsync(
@@ -345,8 +362,12 @@ public sealed class AcademyDataTransferAndExportOnlyTests
         );
 
         (await existence.ExistsAsync("academy.athlete", activeAthlete.Id, null)).Should().BeTrue();
-        (await existence.ExistsAsync("academy.athlete", deletedAthlete.Id, null)).Should().BeFalse();
-        (await existence.ExistsAsync("academy.athlete", foreignBranchAthlete.Id, null)).Should().BeFalse();
+        (await existence.ExistsAsync("academy.athlete", deletedAthlete.Id, null))
+            .Should()
+            .BeFalse();
+        (await existence.ExistsAsync("academy.athlete", foreignBranchAthlete.Id, null))
+            .Should()
+            .BeFalse();
 
         var fls = CreateEmptyFlsResolver();
         var lookup = new AcademyEntityLookupProvider(
@@ -466,30 +487,28 @@ public sealed class AcademyDataTransferAndExportOnlyTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(
-                Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(
-                    [
-                        new FinanceReceivableDetailsDto(
-                            Guid.NewGuid(),
-                            "INV-1001",
-                            "PartiallyPaid",
-                            500m,
-                            0m,
-                            150m,
-                            350m,
-                            "SAR",
-                            Guid.NewGuid(),
-                            Guid.NewGuid(),
-                            "Academy",
-                            "academy-enrollment:" + enrollmentId.ToString("N"),
-                            DateTime.UtcNow.AddDays(-5),
-                            DateTime.UtcNow.AddDays(10),
-                            false,
-                            0,
-                            DateTime.UtcNow,
-                            []
-                        ),
-                    ]
-                )
+                Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>([
+                    new FinanceReceivableDetailsDto(
+                        Guid.NewGuid(),
+                        "INV-1001",
+                        "PartiallyPaid",
+                        500m,
+                        0m,
+                        150m,
+                        350m,
+                        "SAR",
+                        Guid.NewGuid(),
+                        Guid.NewGuid(),
+                        "Academy",
+                        "academy-enrollment:" + enrollmentId.ToString("N"),
+                        DateTime.UtcNow.AddDays(-5),
+                        DateTime.UtcNow.AddDays(10),
+                        false,
+                        0,
+                        DateTime.UtcNow,
+                        []
+                    ),
+                ])
             );
 
         return new AcademyFeesReceivableDataExchangeProvider(
@@ -576,7 +595,9 @@ public sealed class AcademyDataTransferAndExportOnlyTests
         repo.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(ci => items.FirstOrDefault(x => x.Id == ci.ArgAt<Guid>(0)));
         repo.FindAsync(Arg.Any<Expression<Func<TEntity, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(ci => items.Where(ci.ArgAt<Expression<Func<TEntity, bool>>>(0).Compile()).ToList());
+            .Returns(ci =>
+                items.Where(ci.ArgAt<Expression<Func<TEntity, bool>>>(0).Compile()).ToList()
+            );
         repo.CountAsync(Arg.Any<Expression<Func<TEntity, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(ci => items.Count(ci.ArgAt<Expression<Func<TEntity, bool>>>(0).Compile()));
         return repo;

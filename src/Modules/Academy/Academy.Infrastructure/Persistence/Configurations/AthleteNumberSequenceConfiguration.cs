@@ -1,10 +1,11 @@
+using Academy.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Academy.Domain.Entities;
 
 namespace Academy.Infrastructure.Persistence.Configurations;
 
-public sealed class AthleteNumberSequenceConfiguration : IEntityTypeConfiguration<AthleteNumberSequence>
+public sealed class AthleteNumberSequenceConfiguration
+    : IEntityTypeConfiguration<AthleteNumberSequence>
 {
     public void Configure(EntityTypeBuilder<AthleteNumberSequence> builder)
     {

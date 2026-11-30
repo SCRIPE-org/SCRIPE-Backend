@@ -11,6 +11,7 @@ public sealed class SessionAttendance : AuditableEntity<Guid>, ITenantAwareEntit
     public Guid SessionId { get; init; }
     public Guid AthleteId { get; init; }
     public AttendanceStatus Status { get; private set; }
+
     [AuditRedacted]
     public string? Reason { get; private set; }
     public Guid RecordedBy { get; private set; }

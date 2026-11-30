@@ -1,11 +1,11 @@
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Common;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 
 namespace Academy.Application.Queries;
 
@@ -34,7 +34,8 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         IFinanceContract financeContract,
         ICurrentUser currentUser,
         IOperationalScopeAccessResolver scopeResolver,
-        IAcademyAssignmentScopeGuard assignmentScopeGuard)
+        IAcademyAssignmentScopeGuard assignmentScopeGuard
+    )
     {
         _enrollmentRepository = enrollmentRepository;
         _offeringRepository = offeringRepository;
@@ -46,12 +47,16 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         _assignmentScopeGuard = assignmentScopeGuard;
     }
 
-    public async Task<Result<AcademyFeesReceivablesResponse>> Handle(GetAcademyFeesReceivablesQuery request, CancellationToken ct)
+    public async Task<Result<AcademyFeesReceivablesResponse>> Handle(
+        GetAcademyFeesReceivablesQuery request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
             return Result.Failure<AcademyFeesReceivablesResponse>(
-                Error.Unauthorized("A valid tenant context is required."));
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -59,24 +64,40 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
             return Result.Failure<AcademyFeesReceivablesResponse>(
-                Error.Forbidden("Operational branch scope access resolver is required."));
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
         // 1. Validate branch authorization if explicit branch requested
-        if (request.BranchId.HasValue && request.BranchId.Value != Guid.Empty && !_currentUser.IsSystemProtectedAdmin)
+        if (
+            request.BranchId.HasValue
+            && request.BranchId.Value != Guid.Empty
+            && !_currentUser.IsSystemProtectedAdmin
+        )
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, request.BranchId.Value, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    request.BranchId.Value,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
                 return Result.Failure<AcademyFeesReceivablesResponse>(
-                    Error.Forbidden("Access to financial data in this branch is not authorized."));
+                    Error.Forbidden("Access to financial data in this branch is not authorized.")
+                );
             }
         }
 
         // 2. Load offerings and filter to only branches authorized for this user
-        var allOfferings = await _offeringRepository.FindAsync(o => o.TenantId == tenantId && !o.IsDeleted, ct);
+        var allOfferings = await _offeringRepository.FindAsync(
+            o => o.TenantId == tenantId && !o.IsDeleted,
+            ct
+        );
         List<ProgramOffering> accessibleOfferings;
         if (_currentUser.IsSystemProtectedAdmin)
         {
@@ -85,44 +106,62 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         else
         {
             var candidateBranches = allOfferings.Select(o => o.BranchId).Distinct().ToList();
-            var allowedBranches = candidateBranches.Count == 0
-                ? new HashSet<Guid>()
-                : (await _scopeResolver!.GetAccessibleBranchIdsAsync(tenantId, candidateBranches, "branches.scope-override", ct)).ToHashSet();
-            accessibleOfferings = allOfferings.Where(o => allowedBranches.Contains(o.BranchId)).ToList();
+            var allowedBranches =
+                candidateBranches.Count == 0
+                    ? new HashSet<Guid>()
+                    : (
+                        await _scopeResolver!.GetAccessibleBranchIdsAsync(
+                            tenantId,
+                            candidateBranches,
+                            "branches.scope-override",
+                            ct
+                        )
+                    ).ToHashSet();
+            accessibleOfferings = allOfferings
+                .Where(o => allowedBranches.Contains(o.BranchId))
+                .ToList();
         }
 
         if (request.BranchId.HasValue && request.BranchId.Value != Guid.Empty)
         {
-            accessibleOfferings = accessibleOfferings.Where(o => o.BranchId == request.BranchId.Value).ToList();
+            accessibleOfferings = accessibleOfferings
+                .Where(o => o.BranchId == request.BranchId.Value)
+                .ToList();
         }
 
         if (request.ProgramId.HasValue && request.ProgramId.Value != Guid.Empty)
         {
-            accessibleOfferings = accessibleOfferings.Where(o => o.ProgramId == request.ProgramId.Value).ToList();
+            accessibleOfferings = accessibleOfferings
+                .Where(o => o.ProgramId == request.ProgramId.Value)
+                .ToList();
         }
 
         if (request.OfferingId.HasValue && request.OfferingId.Value != Guid.Empty)
         {
-            accessibleOfferings = accessibleOfferings.Where(o => o.Id == request.OfferingId.Value).ToList();
+            accessibleOfferings = accessibleOfferings
+                .Where(o => o.Id == request.OfferingId.Value)
+                .ToList();
         }
 
         var asOfUtc = DateTime.UtcNow;
         var blockedCapabilities = new[]
         {
-            "InstallmentSchedules: Pending Finance aggregate implementation (ADR-ACAD-A7-01)"
+            "InstallmentSchedules: Pending Finance aggregate implementation (ADR-ACAD-A7-01)",
         };
 
         if (accessibleOfferings.Count == 0)
         {
-            return Result<AcademyFeesReceivablesResponse>.Success(new AcademyFeesReceivablesResponse(
-                Array.Empty<AcademyFeeReceivableItemDto>(),
-                Array.Empty<AcademyFeesSummaryByCurrencyDto>(),
-                0,
-                page,
-                pageSize,
-                asOfUtc,
-                blockedCapabilities
-            ));
+            return Result<AcademyFeesReceivablesResponse>.Success(
+                new AcademyFeesReceivablesResponse(
+                    Array.Empty<AcademyFeeReceivableItemDto>(),
+                    Array.Empty<AcademyFeesSummaryByCurrencyDto>(),
+                    0,
+                    page,
+                    pageSize,
+                    asOfUtc,
+                    blockedCapabilities
+                )
+            );
         }
 
         var offeringIds = accessibleOfferings.Select(o => o.Id).ToHashSet();
@@ -134,32 +173,53 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             ct
         );
 
-        if (!_currentUser.IsSystemProtectedAdmin && _assignmentScopeGuard != null &&
-            _assignmentScopeGuard.IsAssignmentRestricted("academy-enrollments.view", expansionPermission: null))
+        if (
+            !_currentUser.IsSystemProtectedAdmin
+            && _assignmentScopeGuard != null
+            && _assignmentScopeGuard.IsAssignmentRestricted(
+                "academy-enrollments.view",
+                expansionPermission: null
+            )
+        )
         {
-            var assignedAthleteIds = await _assignmentScopeGuard.GetAssignedAthleteIdsAsync(tenantId, ct);
+            var assignedAthleteIds = await _assignmentScopeGuard.GetAssignedAthleteIdsAsync(
+                tenantId,
+                ct
+            );
             enrollments = enrollments.Where(e => assignedAthleteIds.Contains(e.AthleteId)).ToList();
         }
 
         if (request.PayerPartyId.HasValue && request.PayerPartyId.Value != Guid.Empty)
         {
-            enrollments = enrollments.Where(e => e.PayerPartyId == request.PayerPartyId.Value).ToList();
+            enrollments = enrollments
+                .Where(e => e.PayerPartyId == request.PayerPartyId.Value)
+                .ToList();
         }
 
         if (!string.IsNullOrWhiteSpace(request.CurrencyCode))
         {
             var cur = request.CurrencyCode.Trim().ToUpperInvariant();
-            enrollments = enrollments.Where(e => string.Equals(e.PriceCurrency, cur, StringComparison.OrdinalIgnoreCase)).ToList();
+            enrollments = enrollments
+                .Where(e => string.Equals(e.PriceCurrency, cur, StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
 
         // 4. Resolve programs and athletes
         var programIds = accessibleOfferings.Select(o => o.ProgramId).Distinct().ToHashSet();
-        var programs = (await _programRepository.FindAsync(p => p.TenantId == tenantId && !p.IsDeleted && programIds.Contains(p.Id), ct))
-            .ToDictionary(p => p.Id);
+        var programs = (
+            await _programRepository.FindAsync(
+                p => p.TenantId == tenantId && !p.IsDeleted && programIds.Contains(p.Id),
+                ct
+            )
+        ).ToDictionary(p => p.Id);
 
         var athleteIds = enrollments.Select(e => e.AthleteId).Distinct().ToHashSet();
-        var athletes = (await _athleteRepository.FindAsync(a => a.TenantId == tenantId && !a.IsDeleted && athleteIds.Contains(a.Id), ct))
-            .ToDictionary(a => a.Id);
+        var athletes = (
+            await _athleteRepository.FindAsync(
+                a => a.TenantId == tenantId && !a.IsDeleted && athleteIds.Contains(a.Id),
+                ct
+            )
+        ).ToDictionary(a => a.Id);
 
         // 5. Query Finance truth for invoiced references
         var invoiceReferences = enrollments
@@ -168,10 +228,16 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             .Distinct()
             .ToList();
 
-        var financeReceivablesMap = new Dictionary<string, FinanceReceivableDetailsDto>(StringComparer.OrdinalIgnoreCase);
+        var financeReceivablesMap = new Dictionary<string, FinanceReceivableDetailsDto>(
+            StringComparer.OrdinalIgnoreCase
+        );
         if (invoiceReferences.Count > 0)
         {
-            var financeResult = await _financeContract.GetReceivablesBySourceReferencesAsync(tenantId, invoiceReferences, ct);
+            var financeResult = await _financeContract.GetReceivablesBySourceReferencesAsync(
+                tenantId,
+                invoiceReferences,
+                ct
+            );
             if (financeResult.IsSuccess && financeResult.Value != null)
             {
                 foreach (var rec in financeResult.Value)
@@ -194,7 +260,8 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         foreach (var enrollment in enrollments)
         {
             offeringLookup.TryGetValue(enrollment.OfferingId, out var offering);
-            if (offering == null) continue;
+            if (offering == null)
+                continue;
 
             programs.TryGetValue(offering.ProgramId, out var program);
             athletes.TryGetValue(enrollment.AthleteId, out var athlete);
@@ -202,7 +269,10 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             FinanceReceivableDetailsDto? financeDetails = null;
             if (!string.IsNullOrWhiteSpace(enrollment.FinanceInvoiceReference))
             {
-                financeReceivablesMap.TryGetValue(enrollment.FinanceInvoiceReference, out financeDetails);
+                financeReceivablesMap.TryGetValue(
+                    enrollment.FinanceInvoiceReference,
+                    out financeDetails
+                );
                 if (financeDetails == null)
                 {
                     var sourceKey = $"enrollment_{enrollment.Id}";
@@ -219,7 +289,8 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             int daysOverdue;
             string reconciledBillingStatus;
             string? financeInvoiceStatus = financeDetails?.Status;
-            IReadOnlyList<FinancePaymentAllocationSummaryDto> allocations = financeDetails?.Allocations ?? Array.Empty<FinancePaymentAllocationSummaryDto>();
+            IReadOnlyList<FinancePaymentAllocationSummaryDto> allocations =
+                financeDetails?.Allocations ?? Array.Empty<FinancePaymentAllocationSummaryDto>();
 
             if (financeDetails != null)
             {
@@ -231,7 +302,10 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
                 isOverdue = financeDetails.IsOverdue;
                 daysOverdue = financeDetails.DaysOverdue;
 
-                reconciledBillingStatus = ReconcileBillingStatus(enrollment.BillingStatus, financeDetails);
+                reconciledBillingStatus = ReconcileBillingStatus(
+                    enrollment.BillingStatus,
+                    financeDetails
+                );
             }
             else
             {
@@ -313,7 +387,9 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         {
             var targetStatus = request.BillingStatus.Trim();
             filteredItems = filteredItems
-                .Where(i => string.Equals(i.BillingStatus, targetStatus, StringComparison.OrdinalIgnoreCase))
+                .Where(i =>
+                    string.Equals(i.BillingStatus, targetStatus, StringComparison.OrdinalIgnoreCase)
+                )
                 .ToList();
         }
 
@@ -324,7 +400,11 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
 
         // 8. Compute summaries grouped strictly by currency (never sum across different currencies)
         var summaries = filteredItems
-            .GroupBy(i => string.IsNullOrWhiteSpace(i.PriceCurrency) ? "SAR" : i.PriceCurrency.ToUpperInvariant())
+            .GroupBy(i =>
+                string.IsNullOrWhiteSpace(i.PriceCurrency)
+                    ? "SAR"
+                    : i.PriceCurrency.ToUpperInvariant()
+            )
             .Select(g => new AcademyFeesSummaryByCurrencyDto(
                 CurrencyCode: g.Key,
                 TotalInvoiced: g.Sum(x => x.TotalInvoicedAmount),
@@ -332,36 +412,42 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
                 TotalOutstanding: g.Sum(x => x.OutstandingAmount),
                 TotalOverdue: g.Where(x => x.IsOverdue).Sum(x => x.OutstandingAmount),
                 InvoicedCount: g.Count(x => x.TotalInvoicedAmount > 0),
-                PaidCount: g.Count(x => string.Equals(x.BillingStatus, "Paid", StringComparison.OrdinalIgnoreCase)),
+                PaidCount: g.Count(x =>
+                    string.Equals(x.BillingStatus, "Paid", StringComparison.OrdinalIgnoreCase)
+                ),
                 OutstandingCount: g.Count(x => x.OutstandingAmount > 0),
                 OverdueCount: g.Count(x => x.IsOverdue),
-                WaivedCount: g.Count(x => string.Equals(x.BillingStatus, "Waived", StringComparison.OrdinalIgnoreCase)),
-                UnbilledCount: g.Count(x => string.Equals(x.BillingStatus, "Unbilled", StringComparison.OrdinalIgnoreCase))
+                WaivedCount: g.Count(x =>
+                    string.Equals(x.BillingStatus, "Waived", StringComparison.OrdinalIgnoreCase)
+                ),
+                UnbilledCount: g.Count(x =>
+                    string.Equals(x.BillingStatus, "Unbilled", StringComparison.OrdinalIgnoreCase)
+                )
             ))
             .OrderBy(s => s.CurrencyCode)
             .ToList();
 
         // 9. Server-side pagination
         var totalCount = filteredItems.Count;
-        var pagedItems = filteredItems
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
+        var pagedItems = filteredItems.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
-        return Result<AcademyFeesReceivablesResponse>.Success(new AcademyFeesReceivablesResponse(
-            pagedItems,
-            summaries,
-            totalCount,
-            page,
-            pageSize,
-            asOfUtc,
-            blockedCapabilities
-        ));
+        return Result<AcademyFeesReceivablesResponse>.Success(
+            new AcademyFeesReceivablesResponse(
+                pagedItems,
+                summaries,
+                totalCount,
+                page,
+                pageSize,
+                asOfUtc,
+                blockedCapabilities
+            )
+        );
     }
 
     private static string ReconcileBillingStatus(
         BillingStatus enrollmentBillingStatus,
-        FinanceReceivableDetailsDto financeDetails)
+        FinanceReceivableDetailsDto financeDetails
+    )
     {
         if (enrollmentBillingStatus == BillingStatus.Waived)
         {
@@ -369,15 +455,19 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
         }
 
         var status = financeDetails.Status;
-        if (string.Equals(status, "Voided", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(status, "Void", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(status, "Voided", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(status, "Void", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return "Voided";
         }
 
-        if (string.Equals(status, "Paid", StringComparison.OrdinalIgnoreCase)
+        if (
+            string.Equals(status, "Paid", StringComparison.OrdinalIgnoreCase)
             || string.Equals(status, "CreditBalance", StringComparison.OrdinalIgnoreCase)
-            || (financeDetails.OutstandingAmount <= 0m && financeDetails.PaidAmount > 0m))
+            || (financeDetails.OutstandingAmount <= 0m && financeDetails.PaidAmount > 0m)
+        )
         {
             return "Paid";
         }
@@ -387,8 +477,10 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             return "Overdue";
         }
 
-        if (string.Equals(status, "PartiallyPaid", StringComparison.OrdinalIgnoreCase)
-            || (financeDetails.PaidAmount > 0m && financeDetails.OutstandingAmount > 0m))
+        if (
+            string.Equals(status, "PartiallyPaid", StringComparison.OrdinalIgnoreCase)
+            || (financeDetails.PaidAmount > 0m && financeDetails.OutstandingAmount > 0m)
+        )
         {
             return "PartiallyPaid";
         }
@@ -398,8 +490,10 @@ public sealed class GetAcademyFeesReceivablesQueryHandler
             return "Unbilled";
         }
 
-        if (string.Equals(status, "Issued", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(status, "Invoiced", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(status, "Issued", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(status, "Invoiced", StringComparison.OrdinalIgnoreCase)
+        )
         {
             return "Invoiced";
         }

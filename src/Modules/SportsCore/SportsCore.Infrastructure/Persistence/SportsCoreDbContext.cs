@@ -13,10 +13,9 @@ public abstract class SportsCoreDbContext : BaseDbContext
     public SportsCoreDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     protected override string? ModuleName => "SportsCore";
 
@@ -27,7 +26,8 @@ public abstract class SportsCoreDbContext : BaseDbContext
     public DbSet<Sport> Sports => Set<Sport>();
     public DbSet<Discipline> Disciplines => Set<Discipline>();
     public DbSet<AthleteProfile> AthleteProfiles => Set<AthleteProfile>();
-    public DbSet<AthleteSportParticipation> AthleteSportParticipations => Set<AthleteSportParticipation>();
+    public DbSet<AthleteSportParticipation> AthleteSportParticipations =>
+        Set<AthleteSportParticipation>();
     public DbSet<CoachSportProfile> CoachSportProfiles => Set<CoachSportProfile>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -66,19 +66,27 @@ public abstract class SportsCoreDbContext : BaseDbContext
             entity.ToTable("AthleteSportParticipations", Schema);
             entity.HasKey(e => e.Id);
             entity.Property(e => e.SkillLevel).HasMaxLength(50);
-            entity.HasOne(e => e.AthleteProfile)
+            entity
+                .HasOne(e => e.AthleteProfile)
                 .WithMany(p => p.Participations)
                 .HasForeignKey(e => e.AthleteProfileId)
                 .OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne(e => e.Sport)
+            entity
+                .HasOne(e => e.Sport)
                 .WithMany()
                 .HasForeignKey(e => e.SportId)
                 .OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(e => e.Discipline)
+            entity
+                .HasOne(e => e.Discipline)
                 .WithMany()
                 .HasForeignKey(e => e.DisciplineId)
                 .OnDelete(DeleteBehavior.SetNull);
-            entity.HasIndex(e => new { e.AthleteProfileId, e.SportId, e.DisciplineId });
+            entity.HasIndex(e => new
+            {
+                e.AthleteProfileId,
+                e.SportId,
+                e.DisciplineId,
+            });
         });
 
         modelBuilder.Entity<CoachSportProfile>(entity =>
@@ -87,15 +95,22 @@ public abstract class SportsCoreDbContext : BaseDbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.QualificationLevel).HasMaxLength(100);
             entity.Property(e => e.LicenseNumber).HasMaxLength(100);
-            entity.HasOne(e => e.Sport)
+            entity
+                .HasOne(e => e.Sport)
                 .WithMany()
                 .HasForeignKey(e => e.SportId)
                 .OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(e => e.Discipline)
+            entity
+                .HasOne(e => e.Discipline)
                 .WithMany()
                 .HasForeignKey(e => e.DisciplineId)
                 .OnDelete(DeleteBehavior.SetNull);
-            entity.HasIndex(e => new { e.TenantId, e.StaffMemberId, e.SportId });
+            entity.HasIndex(e => new
+            {
+                e.TenantId,
+                e.StaffMemberId,
+                e.SportId,
+            });
         });
 
         ApplyTenantFilters(modelBuilder);

@@ -1,12 +1,12 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
+using System.Linq.Expressions;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using System.Linq.Expressions;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
 using NSubstitute;
 using Xunit;
 
@@ -14,10 +14,18 @@ namespace Academy.Application.Tests.Finance;
 
 public class AcademyFeesReceivablesTests
 {
-    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-    private readonly IAcademyRepository<ProgramOffering> _offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-    private readonly IAcademyRepository<AcademyProgram> _programRepo = Substitute.For<IAcademyRepository<AcademyProgram>>();
-    private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepo = Substitute.For<
+        IAcademyRepository<AcademyEnrollment>
+    >();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepo = Substitute.For<
+        IAcademyRepository<ProgramOffering>
+    >();
+    private readonly IAcademyRepository<AcademyProgram> _programRepo = Substitute.For<
+        IAcademyRepository<AcademyProgram>
+    >();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepo = Substitute.For<
+        IAcademyRepository<AcademyAthlete>
+    >();
     private readonly IFinanceContract _financeContract = Substitute.For<IFinanceContract>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
@@ -43,7 +51,7 @@ public class AcademyFeesReceivablesTests
             TenantId = _tenantId,
             NameEn = "Elite Football Program",
             NameAr = "برنامج كرة القدم المتميز",
-            Status = ProgramStatus.Published
+            Status = ProgramStatus.Published,
         };
 
         var offering1 = new ProgramOffering
@@ -56,7 +64,7 @@ public class AcademyFeesReceivablesTests
             NameAr = "كرة قدم تحت 14 سنة",
             MaxCapacity = 20,
             EnrolledCount = 2,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
         var offering2 = new ProgramOffering
@@ -69,7 +77,7 @@ public class AcademyFeesReceivablesTests
             NameAr = "كرة قدم تحت 16 سنة فرع 2",
             MaxCapacity = 15,
             EnrolledCount = 1,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
         var athlete1 = new AcademyAthlete
@@ -82,7 +90,7 @@ public class AcademyFeesReceivablesTests
             LastNameAr = "الناصر",
             DateOfBirth = new DateOnly(2010, 5, 12),
             MedicalClearanceSigned = true,
-            Status = "Active"
+            Status = "Active",
         };
 
         var athlete2 = new AcademyAthlete
@@ -95,7 +103,7 @@ public class AcademyFeesReceivablesTests
             LastNameAr = "خضرة",
             DateOfBirth = new DateOnly(2011, 2, 20),
             MedicalClearanceSigned = true,
-            Status = "Active"
+            Status = "Active",
         };
 
         var athlete3 = new AcademyAthlete
@@ -108,16 +116,28 @@ public class AcademyFeesReceivablesTests
             LastNameAr = "منصور",
             DateOfBirth = new DateOnly(2010, 9, 15),
             MedicalClearanceSigned = true,
-            Status = "Active"
+            Status = "Active",
         };
 
-        _offeringRepo.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+        _offeringRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<ProgramOffering, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ProgramOffering> { offering1, offering2 });
 
-        _programRepo.FindAsync(Arg.Any<Expression<Func<AcademyProgram, bool>>>(), Arg.Any<CancellationToken>())
+        _programRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyProgram, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyProgram> { program });
 
-        _athleteRepo.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        _athleteRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyAthlete> { athlete1, athlete2, athlete3 });
     }
 
@@ -136,7 +156,7 @@ public class AcademyFeesReceivablesTests
             BillingStatus = BillingStatus.Invoiced,
             FinanceInvoiceReference = "INV-2026-0001",
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
         var enrollmentOverdue = new AcademyEnrollment
@@ -150,7 +170,7 @@ public class AcademyFeesReceivablesTests
             BillingStatus = BillingStatus.Invoiced,
             FinanceInvoiceReference = "INV-2026-0002",
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
         var enrollmentWaived = new AcademyEnrollment
@@ -164,11 +184,17 @@ public class AcademyFeesReceivablesTests
             BillingStatus = BillingStatus.Waived,
             Notes = "[COMMERCIAL-WAIVER]: Sibling scholarship approved",
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<AcademyEnrollment> { enrollmentPaid, enrollmentOverdue, enrollmentWaived });
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<AcademyEnrollment> { enrollmentPaid, enrollmentOverdue, enrollmentWaived }
+            );
 
         var financeDetails1 = new FinanceReceivableDetailsDto(
             InvoiceId: Guid.NewGuid(),
@@ -190,7 +216,14 @@ public class AcademyFeesReceivablesTests
             AsOfUtc: DateTime.UtcNow,
             Allocations: new List<FinancePaymentAllocationSummaryDto>
             {
-                new FinancePaymentAllocationSummaryDto(Guid.NewGuid(), "PAY-001", 1500m, "SAR", DateTime.UtcNow.AddDays(-15), "REC-001")
+                new FinancePaymentAllocationSummaryDto(
+                    Guid.NewGuid(),
+                    "PAY-001",
+                    1500m,
+                    "SAR",
+                    DateTime.UtcNow.AddDays(-15),
+                    "REC-001"
+                ),
             }
         );
 
@@ -215,15 +248,34 @@ public class AcademyFeesReceivablesTests
             Allocations: Array.Empty<FinancePaymentAllocationSummaryDto>()
         );
 
-        _financeContract.GetReceivablesBySourceReferencesAsync(_tenantId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(new List<FinanceReceivableDetailsDto> { financeDetails1, financeDetails2 }));
+        _financeContract
+            .GetReceivablesBySourceReferencesAsync(
+                _tenantId,
+                Arg.Any<IEnumerable<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(
+                    new List<FinanceReceivableDetailsDto> { financeDetails1, financeDetails2 }
+                )
+            );
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, _currentUser,
-            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard());
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _financeContract,
+            _currentUser,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard()
+        );
 
         // Act
-        var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -267,7 +319,7 @@ public class AcademyFeesReceivablesTests
             BillingStatus = BillingStatus.Invoiced,
             FinanceInvoiceReference = "INV-SAR-01",
             PriceAmount = 2000m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
         var enrollmentUsd = new AcademyEnrollment
@@ -281,29 +333,86 @@ public class AcademyFeesReceivablesTests
             BillingStatus = BillingStatus.Invoiced,
             FinanceInvoiceReference = "INV-USD-01",
             PriceAmount = 500m,
-            PriceCurrency = "USD"
+            PriceCurrency = "USD",
         };
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment> { enrollmentSar, enrollmentUsd });
 
         var sarDetails = new FinanceReceivableDetailsDto(
-            Guid.NewGuid(), "INV-SAR-01", "Issued", 2000m, 0m, 500m, 1500m, "SAR",
-            Guid.NewGuid(), Guid.NewGuid(), "AcademyEnrollment", "ref1", DateTime.UtcNow, DateTime.UtcNow.AddDays(10), false, 0, DateTime.UtcNow, Array.Empty<FinancePaymentAllocationSummaryDto>());
+            Guid.NewGuid(),
+            "INV-SAR-01",
+            "Issued",
+            2000m,
+            0m,
+            500m,
+            1500m,
+            "SAR",
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "AcademyEnrollment",
+            "ref1",
+            DateTime.UtcNow,
+            DateTime.UtcNow.AddDays(10),
+            false,
+            0,
+            DateTime.UtcNow,
+            Array.Empty<FinancePaymentAllocationSummaryDto>()
+        );
 
         var usdDetails = new FinanceReceivableDetailsDto(
-            Guid.NewGuid(), "INV-USD-01", "Paid", 500m, 0m, 500m, 0m, "USD",
-            Guid.NewGuid(), Guid.NewGuid(), "AcademyEnrollment", "ref2", DateTime.UtcNow, DateTime.UtcNow.AddDays(10), false, 0, DateTime.UtcNow, Array.Empty<FinancePaymentAllocationSummaryDto>());
+            Guid.NewGuid(),
+            "INV-USD-01",
+            "Paid",
+            500m,
+            0m,
+            500m,
+            0m,
+            "USD",
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "AcademyEnrollment",
+            "ref2",
+            DateTime.UtcNow,
+            DateTime.UtcNow.AddDays(10),
+            false,
+            0,
+            DateTime.UtcNow,
+            Array.Empty<FinancePaymentAllocationSummaryDto>()
+        );
 
-        _financeContract.GetReceivablesBySourceReferencesAsync(_tenantId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(new List<FinanceReceivableDetailsDto> { sarDetails, usdDetails }));
+        _financeContract
+            .GetReceivablesBySourceReferencesAsync(
+                _tenantId,
+                Arg.Any<IEnumerable<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(
+                    new List<FinanceReceivableDetailsDto> { sarDetails, usdDetails }
+                )
+            );
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, _currentUser,
-            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard());
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _financeContract,
+            _currentUser,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard()
+        );
 
         // Act
-        var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -336,11 +445,21 @@ public class AcademyFeesReceivablesTests
         unauthorizedUser.GetClaim("branch_id").Returns(Guid.NewGuid().ToString());
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, unauthorizedUser,
-            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()), AcademyTestDoubles.UnrestrictedScopeGuard());
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _financeContract,
+            unauthorizedUser,
+            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()),
+            AcademyTestDoubles.UnrestrictedScopeGuard()
+        );
 
         // Act: try accessing branch 1 which user is not assigned to
-        var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(BranchId: _branchId1), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(BranchId: _branchId1),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeFalse();
@@ -351,15 +470,29 @@ public class AcademyFeesReceivablesTests
     public async Task A7_03_InstallmentContractGap_ShouldExposeHonestBlockedDisclosures()
     {
         // Arrange
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, _currentUser,
-            AcademyTestDoubles.AllowAllBranches(), AcademyTestDoubles.UnrestrictedScopeGuard());
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _financeContract,
+            _currentUser,
+            AcademyTestDoubles.AllowAllBranches(),
+            AcademyTestDoubles.UnrestrictedScopeGuard()
+        );
 
         // Act
-        var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -390,7 +523,7 @@ public class AcademyFeesReceivablesTests
             Status = EnrollmentStatus.Active,
             BillingStatus = BillingStatus.Invoiced,
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
         var enrollment2 = new AcademyEnrollment
         {
@@ -402,25 +535,50 @@ public class AcademyFeesReceivablesTests
             Status = EnrollmentStatus.Active,
             BillingStatus = BillingStatus.Invoiced,
             PriceAmount = 2000m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
                 var predicate = callInfo.Arg<Expression<Func<AcademyEnrollment, bool>>>().Compile();
-                return new List<AcademyEnrollment> { enrollment1, enrollment2 }.Where(predicate).ToList();
+                return new List<AcademyEnrollment> { enrollment1, enrollment2 }
+                    .Where(predicate)
+                    .ToList();
             });
 
-        _financeContract.GetReceivablesBySourceReferencesAsync(_tenantId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(new List<FinanceReceivableDetailsDto>()));
+        _financeContract
+            .GetReceivablesBySourceReferencesAsync(
+                _tenantId,
+                Arg.Any<IEnumerable<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(
+                    new List<FinanceReceivableDetailsDto>()
+                )
+            );
 
         var handler = new GetAcademyFeesReceivablesQueryHandler(
-            _enrollmentRepo, _offeringRepo, _programRepo, _athleteRepo, _financeContract, branchRestrictedUser,
-            AcademyTestDoubles.SingleBranchScope(_branchId1), AcademyTestDoubles.UnrestrictedScopeGuard());
+            _enrollmentRepo,
+            _offeringRepo,
+            _programRepo,
+            _athleteRepo,
+            _financeContract,
+            branchRestrictedUser,
+            AcademyTestDoubles.SingleBranchScope(_branchId1),
+            AcademyTestDoubles.UnrestrictedScopeGuard()
+        );
 
         // Act: Query with NO BranchId specified
-        var result = await handler.Handle(new GetAcademyFeesReceivablesQuery(BranchId: null), CancellationToken.None);
+        var result = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(BranchId: null),
+            CancellationToken.None
+        );
 
         // Assert: Must ONLY return enrollment from Branch 1
         result.IsSuccess.Should().BeTrue();
@@ -439,15 +597,25 @@ public class AcademyFeesReceivablesTests
             status: "Issued",
             totalAmount: 500m,
             paidAmount: 0m,
-            outstandingAmount: 500m);
+            outstandingAmount: 500m
+        );
 
         SetupReceivablesQuery(new[] { enrollment }, new[] { details });
         var handler = CreateReceivablesHandler();
 
         // Act
-        var unfiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
-        var invoicedFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Invoiced"), CancellationToken.None);
-        var unbilledFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Unbilled"), CancellationToken.None);
+        var unfiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(),
+            CancellationToken.None
+        );
+        var invoicedFiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(BillingStatus: "Invoiced"),
+            CancellationToken.None
+        );
+        var unbilledFiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(BillingStatus: "Unbilled"),
+            CancellationToken.None
+        );
 
         // Assert
         unfiltered.IsSuccess.Should().BeTrue();
@@ -470,7 +638,9 @@ public class AcademyFeesReceivablesTests
     [Theory]
     [InlineData("Issued")]
     [InlineData("PartiallyPaid")]
-    public async Task ShouldReconcilePartiallyPaidReceivableFromAmountsAndFilterByBillingStatus(string rawFinanceStatus)
+    public async Task ShouldReconcilePartiallyPaidReceivableFromAmountsAndFilterByBillingStatus(
+        string rawFinanceStatus
+    )
     {
         // Arrange
         var enrollment = CreateEnrollment(_athleteId2, "INV-PARTIAL-0001", 1500m);
@@ -480,15 +650,25 @@ public class AcademyFeesReceivablesTests
             status: rawFinanceStatus,
             totalAmount: 1500m,
             paidAmount: 500m,
-            outstandingAmount: 1000m);
+            outstandingAmount: 1000m
+        );
 
         SetupReceivablesQuery(new[] { enrollment }, new[] { details });
         var handler = CreateReceivablesHandler();
 
         // Act
-        var unfiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
-        var partialFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "PartiallyPaid"), CancellationToken.None);
-        var invoicedFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Invoiced"), CancellationToken.None);
+        var unfiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(),
+            CancellationToken.None
+        );
+        var partialFiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(BillingStatus: "PartiallyPaid"),
+            CancellationToken.None
+        );
+        var invoicedFiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(BillingStatus: "Invoiced"),
+            CancellationToken.None
+        );
 
         // Assert
         unfiltered.IsSuccess.Should().BeTrue();
@@ -521,7 +701,8 @@ public class AcademyFeesReceivablesTests
             status: "CreditBalance",
             totalAmount: 1500m,
             paidAmount: 1600m,
-            outstandingAmount: 0m);
+            outstandingAmount: 0m
+        );
 
         var draftDetails = CreateFinanceDetails(
             draftEnrollment.Id,
@@ -529,7 +710,8 @@ public class AcademyFeesReceivablesTests
             status: "Draft",
             totalAmount: 1500m,
             paidAmount: 0m,
-            outstandingAmount: 1500m);
+            outstandingAmount: 1500m
+        );
 
         var voidedDetails = CreateFinanceDetails(
             voidedEnrollment.Id,
@@ -537,18 +719,32 @@ public class AcademyFeesReceivablesTests
             status: "Voided",
             totalAmount: 1500m,
             paidAmount: 0m,
-            outstandingAmount: 0m);
+            outstandingAmount: 0m
+        );
 
         SetupReceivablesQuery(
             new[] { creditEnrollment, draftEnrollment, voidedEnrollment },
-            new[] { creditDetails, draftDetails, voidedDetails });
+            new[] { creditDetails, draftDetails, voidedDetails }
+        );
         var handler = CreateReceivablesHandler();
 
         // Act
-        var unfiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
-        var paidFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Paid"), CancellationToken.None);
-        var unbilledFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Unbilled"), CancellationToken.None);
-        var voidedFiltered = await handler.Handle(new GetAcademyFeesReceivablesQuery(BillingStatus: "Voided"), CancellationToken.None);
+        var unfiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(),
+            CancellationToken.None
+        );
+        var paidFiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(BillingStatus: "Paid"),
+            CancellationToken.None
+        );
+        var unbilledFiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(BillingStatus: "Unbilled"),
+            CancellationToken.None
+        );
+        var voidedFiltered = await handler.Handle(
+            new GetAcademyFeesReceivablesQuery(BillingStatus: "Voided"),
+            CancellationToken.None
+        );
 
         // Assert
         unfiltered.IsSuccess.Should().BeTrue();
@@ -570,10 +766,14 @@ public class AcademyFeesReceivablesTests
         paidFiltered.Value.Items.Should().ContainSingle(i => i.EnrollmentId == creditEnrollment.Id);
 
         unbilledFiltered.IsSuccess.Should().BeTrue();
-        unbilledFiltered.Value.Items.Should().ContainSingle(i => i.EnrollmentId == draftEnrollment.Id);
+        unbilledFiltered
+            .Value.Items.Should()
+            .ContainSingle(i => i.EnrollmentId == draftEnrollment.Id);
 
         voidedFiltered.IsSuccess.Should().BeTrue();
-        voidedFiltered.Value.Items.Should().ContainSingle(i => i.EnrollmentId == voidedEnrollment.Id);
+        voidedFiltered
+            .Value.Items.Should()
+            .ContainSingle(i => i.EnrollmentId == voidedEnrollment.Id);
     }
 
     private GetAcademyFeesReceivablesQueryHandler CreateReceivablesHandler() =>
@@ -585,9 +785,14 @@ public class AcademyFeesReceivablesTests
             _financeContract,
             _currentUser,
             AcademyTestDoubles.AllowAllBranches(),
-            AcademyTestDoubles.UnrestrictedScopeGuard());
+            AcademyTestDoubles.UnrestrictedScopeGuard()
+        );
 
-    private AcademyEnrollment CreateEnrollment(Guid athleteId, string invoiceReference, decimal priceAmount) =>
+    private AcademyEnrollment CreateEnrollment(
+        Guid athleteId,
+        string invoiceReference,
+        decimal priceAmount
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -599,7 +804,7 @@ public class AcademyFeesReceivablesTests
             BillingStatus = BillingStatus.Invoiced,
             FinanceInvoiceReference = invoiceReference,
             PriceAmount = priceAmount,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
     private static FinanceReceivableDetailsDto CreateFinanceDetails(
@@ -609,7 +814,8 @@ public class AcademyFeesReceivablesTests
         decimal totalAmount,
         decimal paidAmount,
         decimal outstandingAmount,
-        bool isOverdue = false) =>
+        bool isOverdue = false
+    ) =>
         new(
             InvoiceId: Guid.NewGuid(),
             InvoiceNumber: invoiceNumber,
@@ -628,16 +834,27 @@ public class AcademyFeesReceivablesTests
             IsOverdue: isOverdue,
             DaysOverdue: 0,
             AsOfUtc: DateTime.UtcNow,
-            Allocations: Array.Empty<FinancePaymentAllocationSummaryDto>());
+            Allocations: Array.Empty<FinancePaymentAllocationSummaryDto>()
+        );
 
     private void SetupReceivablesQuery(
         IReadOnlyCollection<AcademyEnrollment> enrollments,
-        IReadOnlyList<FinanceReceivableDetailsDto> financeDetails)
+        IReadOnlyList<FinanceReceivableDetailsDto> financeDetails
+    )
     {
-        _enrollmentRepo.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepo
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(enrollments.ToList());
 
-        _financeContract.GetReceivablesBySourceReferencesAsync(_tenantId, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+        _financeContract
+            .GetReceivablesBySourceReferencesAsync(
+                _tenantId,
+                Arg.Any<IEnumerable<string>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(financeDetails));
     }
 }

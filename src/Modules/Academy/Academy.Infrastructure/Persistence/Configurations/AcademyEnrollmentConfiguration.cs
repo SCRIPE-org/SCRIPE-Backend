@@ -1,6 +1,6 @@
+using Academy.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Academy.Domain.Entities;
 
 namespace Academy.Infrastructure.Persistence.Configurations;
 
@@ -19,7 +19,14 @@ public sealed class AcademyEnrollmentConfiguration : IEntityTypeConfiguration<Ac
         builder.Property(e => e.Notes).HasMaxLength(1000);
         builder.Property(e => e.IsAgeOverride).IsRequired().HasDefaultValue(false);
 
-        builder.HasIndex(e => new { e.TenantId, e.AthleteId, e.OfferingId }).IsUnique();
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.AthleteId,
+                e.OfferingId,
+            })
+            .IsUnique();
         builder.HasIndex(e => new { e.TenantId, e.OfferingId });
         builder.HasIndex(e => new { e.TenantId, e.Status });
         builder.HasIndex(e => new { e.TenantId, e.BillingStatus });

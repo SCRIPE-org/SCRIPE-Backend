@@ -14,7 +14,8 @@ public sealed record FinanceInvoiceSummaryDto(
     Guid CustomerPartyId,
     Guid PayerPartyId,
     string? SourceReference,
-    DateTime IssuedAtUtc);
+    DateTime IssuedAtUtc
+);
 
 /// <summary>
 /// Authoritative payment allocation fact linked to a receivable.
@@ -25,7 +26,8 @@ public sealed record FinancePaymentAllocationSummaryDto(
     decimal Amount,
     string CurrencyCode,
     DateTime AllocatedAtUtc,
-    string? ReceiptNumber);
+    string? ReceiptNumber
+);
 
 /// <summary>
 /// Complete authoritative financial receivable details owned exclusively by Finance.
@@ -49,7 +51,8 @@ public sealed record FinanceReceivableDetailsDto(
     bool IsOverdue,
     int DaysOverdue,
     DateTime AsOfUtc,
-    IReadOnlyList<FinancePaymentAllocationSummaryDto> Allocations);
+    IReadOnlyList<FinancePaymentAllocationSummaryDto> Allocations
+);
 
 /// <summary>
 /// Documented architectural gap contract for installment obligations.
@@ -61,7 +64,8 @@ public interface IFinanceInstallmentContract
     Task<Result<IReadOnlyList<FinanceInstallmentDto>>> GetInstallmentScheduleAsync(
         Guid tenantId,
         Guid invoiceId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
 
 public sealed record FinanceInstallmentDto(
@@ -73,7 +77,8 @@ public sealed record FinanceInstallmentDto(
     DateTime DueDateUtc,
     string Status,
     decimal PaidAmount,
-    DateTime? PaidAtUtc);
+    DateTime? PaidAtUtc
+);
 
 /// <summary>
 /// Cross-module public contract for Finance module integration.
@@ -95,7 +100,8 @@ public interface IFinanceContract
         string currencyCode,
         string description,
         string idempotencyKey,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Reconciles an invoice's status and financial state by its canonical Finance invoice number.
@@ -103,7 +109,8 @@ public interface IFinanceContract
     Task<Result<FinanceInvoiceSummaryDto?>> GetInvoiceByReferenceAsync(
         Guid tenantId,
         string invoiceReference,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns authoritative detailed receivable state for an invoice reference (number or source key).
@@ -111,7 +118,8 @@ public interface IFinanceContract
     Task<Result<FinanceReceivableDetailsDto?>> GetReceivableDetailsByReferenceAsync(
         Guid tenantId,
         string invoiceReference,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns authoritative detailed receivable states for a batch of source references (e.g. enrollment keys).
@@ -119,5 +127,6 @@ public interface IFinanceContract
     Task<Result<IReadOnlyList<FinanceReceivableDetailsDto>>> GetReceivablesBySourceReferencesAsync(
         Guid tenantId,
         IEnumerable<string> sourceReferences,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

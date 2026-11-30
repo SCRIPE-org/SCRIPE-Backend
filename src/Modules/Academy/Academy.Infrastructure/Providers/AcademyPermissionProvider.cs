@@ -1,5 +1,5 @@
-using Core.Application.Abstractions.Seeding;
 using Academy.Application.Security;
+using Core.Application.Abstractions.Seeding;
 
 namespace Academy.Infrastructure.Providers;
 
@@ -29,7 +29,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-overview.view")
             ),
-
             // ── Safeguarding & Child Protection ──
             new(
                 Resource: "academy-safeguarding",
@@ -43,7 +42,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-safeguarding.view")
             ),
-
             // ── Athletes & Intake ──
             new(
                 Resource: "academy-athletes",
@@ -93,7 +91,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-athletes.delete")
             ),
-
             // ── Programs ──
             new(
                 Resource: "academy-programs",
@@ -143,7 +140,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-programs.delete")
             ),
-
             // ── Program Offerings ──
             new(
                 Resource: "academy-offerings",
@@ -193,7 +189,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-offerings.delete")
             ),
-
             // ── Trials & Assessments ──
             new(
                 Resource: "academy-trials",
@@ -255,7 +250,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-trials.delete")
             ),
-
             // ── Enrollments ──
             new(
                 Resource: "academy-enrollments",
@@ -341,7 +335,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-enrollments.override")
             ),
-
             // ── Training Groups ──
             new(
                 Resource: "academy-groups",
@@ -391,7 +384,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-groups.delete")
             ),
-
             // ── Training Sessions ──
             new(
                 Resource: "academy-sessions",
@@ -453,7 +445,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-sessions.cancel")
             ),
-
             // ── Attendance ──
             new(
                 Resource: "academy-attendance",
@@ -491,7 +482,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-attendance.override")
             ),
-
             // ── External Locations ──
             new(
                 Resource: "academy-locations",
@@ -541,7 +531,6 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-locations.delete")
             ),
-
             // ── Skill & Performance Assessments ──
             new(
                 Resource: "academy-assessments",
@@ -578,7 +567,7 @@ public sealed class AcademyPermissionProvider : IModulePermissionProvider
                 RequiredModule: "Academy",
                 RequiredFeature: "Academy.Enabled",
                 DefaultRoles: GetRolesForPermission("academy-assessments.update")
-            )
+            ),
         };
 
     private static IReadOnlyList<string> GetRolesForPermission(string permissionKey)

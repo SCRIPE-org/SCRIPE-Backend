@@ -1,3 +1,6 @@
+using Academy.Application.Commands;
+using Academy.Application.Queries;
+using Academy.Domain.Enums;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -5,9 +8,6 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Academy.Application.Commands;
-using Academy.Application.Queries;
-using Academy.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -37,9 +37,11 @@ public sealed class AcademyProgramsController : ControllerBase
     [PermissionRequired("academy-programs.view")]
     [ProducesResponseType(typeof(IReadOnlyList<ProgramWireResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPrograms(
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? sportId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? sportId = null,
         [FromQuery] bool? isPublishedOnly = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetProgramsQuery(sportId, isPublishedOnly), ct);
         return result.IsSuccess
@@ -53,7 +55,8 @@ public sealed class AcademyProgramsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetProgramById(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetProgramByIdQuery(id), ct);
         return result.IsSuccess
@@ -65,10 +68,27 @@ public sealed class AcademyProgramsController : ControllerBase
     [PermissionRequired("academy-programs.create")]
     [ProducesResponseType(typeof(ProgramWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateProgram([FromBody] CreateProgramRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> CreateProgram(
+        [FromBody] CreateProgramRequest request,
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.SportId, nameof(request.SportId), out var sportId, out var err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.DisciplineId, nameof(request.DisciplineId), out var disciplineId, out err))
+        if (
+            !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.SportId,
+                nameof(request.SportId),
+                out var sportId,
+                out var err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.DisciplineId,
+                nameof(request.DisciplineId),
+                out var disciplineId,
+                out err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -89,7 +109,10 @@ public sealed class AcademyProgramsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapProgram(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapProgram(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -99,7 +122,8 @@ public sealed class AcademyProgramsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> PublishProgram(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new PublishProgramCommand(id), ct);
         return result.IsSuccess

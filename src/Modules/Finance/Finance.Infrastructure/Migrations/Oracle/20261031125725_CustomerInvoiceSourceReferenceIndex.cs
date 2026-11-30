@@ -16,7 +16,8 @@ namespace Finance.Infrastructure.Migrations.Oracle
                 table: "CUSTOMER_INVOICES",
                 columns: new[] { "TENANT_ID", "SOURCE_REFERENCE" },
                 unique: true,
-                filter: "\"TENANT_ID\" IS NOT NULL AND \"SOURCE_REFERENCE\" IS NOT NULL");
+                filter: "\"TENANT_ID\" IS NOT NULL AND \"SOURCE_REFERENCE\" IS NOT NULL"
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace Finance.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_CUSTOMER_INVOICES_TENANT_ID_SOURCE_REFERENCE",
                 schema: "FINANCE",
-                table: "CUSTOMER_INVOICES");
+                table: "CUSTOMER_INVOICES"
+            );
         }
     }
 }

@@ -4,14 +4,14 @@ public enum SeasonStatus
 {
     Draft = 1,
     Active = 2,
-    Closed = 3
+    Closed = 3,
 }
 
 public enum ProgramStatus
 {
     Draft = 1,
     Published = 2,
-    Archived = 3
+    Archived = 3,
 }
 
 public enum ProgramLevel
@@ -19,14 +19,14 @@ public enum ProgramLevel
     Beginner = 1,
     Intermediate = 2,
     Advanced = 3,
-    Elite = 4
+    Elite = 4,
 }
 
 public enum GenderCriteria
 {
     Mixed = 1,
     BoysOnly = 2,
-    GirlsOnly = 3
+    GirlsOnly = 3,
 }
 
 public enum OfferingStatus
@@ -35,7 +35,7 @@ public enum OfferingStatus
     OpenForEnrollment = 2,
     InProgress = 3,
     Completed = 4,
-    Cancelled = 5
+    Cancelled = 5,
 }
 
 public enum TrialStatus
@@ -47,7 +47,7 @@ public enum TrialStatus
     Accepted = 5,
     Waitlisted = 6,
     Rejected = 7,
-    Cancelled = 8
+    Cancelled = 8,
 }
 
 public enum EnrollmentStatus
@@ -60,7 +60,7 @@ public enum EnrollmentStatus
     Transferred = 5,
     Completed = 6,
     Cancelled = 7,
-    Withdrawn = 8
+    Withdrawn = 8,
 }
 
 public enum AttendanceStatus
@@ -71,7 +71,7 @@ public enum AttendanceStatus
     AbsentExcused = 4,
     Late = 5,
     Medical = 6,
-    Remote = 7
+    Remote = 7,
 }
 
 public enum BillingStatus
@@ -80,25 +80,25 @@ public enum BillingStatus
     Invoiced = 2,
     Paid = 3,
     Overdue = 4,
-    Waived = 5
+    Waived = 5,
 }
 
 public enum TrainingGroupStatus
 {
     Draft = 1,
     Active = 2,
-    Archived = 3
+    Archived = 3,
 }
 
 public enum GroupMembershipStatus
 {
     Active = 1,
     Transferred = 2,
-    Ended = 3
+    Ended = 3,
 }
 
 public enum GroupCoachRole
 {
     HeadCoach = 1,
-    AssistantCoach = 2
+    AssistantCoach = 2,
 }

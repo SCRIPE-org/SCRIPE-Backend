@@ -1,13 +1,13 @@
 using System.Reflection;
+using Academy.Application.DTOs;
+using Academy.Application.Queries;
 using API.Controllers;
 using API.Filters;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Academy.Application.DTOs;
-using Academy.Application.Queries;
-using AstraFlow.Assertions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -37,13 +37,17 @@ public sealed class AcademyOverviewControllerTests
 
         // [Resource("academy-overview")]
         var resource = type.GetCustomAttribute<ResourceAttribute>();
-        resource.Should().NotBeNull("Controller must declare Resource attribute for field-level security");
+        resource
+            .Should()
+            .NotBeNull("Controller must declare Resource attribute for field-level security");
         resource!.ResourceName.Should().Be("academy-overview");
 
         // [Authorize] + [AdminOnly]
         var authorizeAttributes = type.GetCustomAttributes<AuthorizeAttribute>(inherit: true);
         authorizeAttributes.Should().NotBeEmpty("Controller must require authentication");
-        type.GetCustomAttribute<AdminOnlyAttribute>().Should().NotBeNull("Controller must enforce AdminOnly authorization");
+        type.GetCustomAttribute<AdminOnlyAttribute>()
+            .Should()
+            .NotBeNull("Controller must enforce AdminOnly authorization");
 
         // [EnableRateLimiting("per-user")]
         var rateLimiting = type.GetCustomAttribute<EnableRateLimitingAttribute>();
@@ -54,7 +58,9 @@ public sealed class AcademyOverviewControllerTests
     [Fact]
     public void GetOverviewAction_EnforcesAcademyOverviewViewPermission()
     {
-        var method = typeof(AcademyOverviewController).GetMethod(nameof(AcademyOverviewController.GetOverview));
+        var method = typeof(AcademyOverviewController).GetMethod(
+            nameof(AcademyOverviewController.GetOverview)
+        );
         method.Should().NotBeNull();
 
         var permAttr = method!.GetCustomAttribute<PermissionRequiredAttribute>();
@@ -79,7 +85,8 @@ public sealed class AcademyOverviewControllerTests
             StatusMessage: "Operational"
         );
 
-        _mediator.Send(Arg.Any<GetAcademyOverviewQuery>(), Arg.Any<CancellationToken>())
+        _mediator
+            .Send(Arg.Any<GetAcademyOverviewQuery>(), Arg.Any<CancellationToken>())
             .Returns(Result<AcademyOverviewResponse>.Success(expectedResponse));
 
         var actionResult = await _controller.GetOverview(CancellationToken.None);
@@ -93,8 +100,13 @@ public sealed class AcademyOverviewControllerTests
     [Fact]
     public async Task GetOverview_WhenUnauthorizedTenant_ReturnsFailureResult()
     {
-        _mediator.Send(Arg.Any<GetAcademyOverviewQuery>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<AcademyOverviewResponse>(Error.Unauthorized("Missing tenant context")));
+        _mediator
+            .Send(Arg.Any<GetAcademyOverviewQuery>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Failure<AcademyOverviewResponse>(
+                    Error.Unauthorized("Missing tenant context")
+                )
+            );
 
         var actionResult = await _controller.GetOverview(CancellationToken.None);
 

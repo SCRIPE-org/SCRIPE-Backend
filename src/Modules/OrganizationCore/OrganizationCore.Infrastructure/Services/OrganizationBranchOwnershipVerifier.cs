@@ -8,8 +8,7 @@ namespace OrganizationCore.Infrastructure.Services;
 /// Verifies that an operational scope target of kind <c>Branch</c> exists, is active,
 /// is not soft-deleted, and belongs to the specified tenant.
 /// </summary>
-public sealed class OrganizationBranchOwnershipVerifier
-    : IOperationalScopeTargetOwnershipVerifier
+public sealed class OrganizationBranchOwnershipVerifier : IOperationalScopeTargetOwnershipVerifier
 {
     private readonly OrganizationCoreDbContext _db;
 

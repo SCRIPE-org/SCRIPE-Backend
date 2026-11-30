@@ -1,19 +1,21 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
 using Academy.Application.DTOs;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using NSubstitute;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
+using NSubstitute;
 
 namespace Academy.Application.Tests.Seasons;
 
 public class SeasonCommandTests
 {
-    private readonly IAcademyRepository<AcademySeason> _seasonRepository = Substitute.For<IAcademyRepository<AcademySeason>>();
+    private readonly IAcademyRepository<AcademySeason> _seasonRepository = Substitute.For<
+        IAcademyRepository<AcademySeason>
+    >();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
@@ -25,8 +27,18 @@ public class SeasonCommandTests
     public SeasonCommandTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
-        _createHandler = new CreateSeasonCommandHandler(_seasonRepository, _unitOfWork, _currentUser, _localizer);
-        _updateHandler = new UpdateSeasonCommandHandler(_seasonRepository, _unitOfWork, _currentUser, _localizer);
+        _createHandler = new CreateSeasonCommandHandler(
+            _seasonRepository,
+            _unitOfWork,
+            _currentUser,
+            _localizer
+        );
+        _updateHandler = new UpdateSeasonCommandHandler(
+            _seasonRepository,
+            _unitOfWork,
+            _currentUser,
+            _localizer
+        );
     }
 
     [Fact]
@@ -44,7 +56,9 @@ public class SeasonCommandTests
         result.IsSuccess.Should().BeTrue();
         result.Value.NameEn.Should().Be("2026/2027 Main Season");
         result.Value.Status.Should().Be("Draft");
-        await _seasonRepository.Received(1).AddAsync(Arg.Any<AcademySeason>(), Arg.Any<CancellationToken>());
+        await _seasonRepository
+            .Received(1)
+            .AddAsync(Arg.Any<AcademySeason>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -60,10 +74,11 @@ public class SeasonCommandTests
             NameAr = "اسم قديم",
             StartDate = new DateOnly(2026, 9, 1),
             EndDate = new DateOnly(2027, 5, 31),
-            Status = SeasonStatus.Draft
+            Status = SeasonStatus.Draft,
         };
 
-        _seasonRepository.GetByIdAsync(seasonId, Arg.Any<CancellationToken>())
+        _seasonRepository
+            .GetByIdAsync(seasonId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<AcademySeason?>(existingSeason));
 
         var command = new UpdateSeasonCommand(
@@ -96,10 +111,11 @@ public class SeasonCommandTests
             NameAr = "موسم مستأجر آخر",
             StartDate = new DateOnly(2026, 9, 1),
             EndDate = new DateOnly(2027, 5, 31),
-            Status = SeasonStatus.Draft
+            Status = SeasonStatus.Draft,
         };
 
-        _seasonRepository.GetByIdAsync(seasonId, Arg.Any<CancellationToken>())
+        _seasonRepository
+            .GetByIdAsync(seasonId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<AcademySeason?>(otherTenantSeason));
 
         var command = new UpdateSeasonCommand(

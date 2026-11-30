@@ -18,4 +18,5 @@ public sealed record ExportCsvResultDto(
     byte[] CsvBytes,
     string ContentType,
     string FileName,
-    int RowCount);
+    int RowCount
+);

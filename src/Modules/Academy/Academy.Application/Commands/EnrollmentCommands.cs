@@ -1,15 +1,15 @@
 using System.Text.Json;
+using Academy.Application.Abstractions;
+using Academy.Application.DTOs;
+using Academy.Domain.Entities;
+using Academy.Domain.Enums;
+using Academy.Domain.Policies;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Domain.Utilities;
-using Academy.Application.Abstractions;
-using Academy.Application.DTOs;
-using Academy.Domain.Entities;
-using Academy.Domain.Enums;
-using Academy.Domain.Policies;
 
 namespace Academy.Application.Commands;
 
@@ -30,7 +30,8 @@ public sealed record CreateGovernedEnrollmentCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<CreateGovernedEnrollmentCommand, Result<EnrollmentDto>>
+public sealed class CreateGovernedEnrollmentCommandHandler
+    : IRequestHandler<CreateGovernedEnrollmentCommand, Result<EnrollmentDto>>
 {
     private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
@@ -55,7 +56,8 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyRepository<AcademySeason> seasonRepository,
         IAuditService auditService,
-        IOperationalScopeAccessResolver scopeResolver)
+        IOperationalScopeAccessResolver scopeResolver
+    )
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
@@ -70,18 +72,25 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
         _scopeResolver = scopeResolver;
     }
 
-    public async Task<Result<EnrollmentDto>> Handle(CreateGovernedEnrollmentCommand request, CancellationToken ct)
+    public async Task<Result<EnrollmentDto>> Handle(
+        CreateGovernedEnrollmentCommand request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<EnrollmentDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<EnrollmentDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var athlete = await _athleteRepository.GetByIdAsync(request.AthleteId, ct);
@@ -98,9 +107,18 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
 
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    offering.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
-                return Result.Failure<EnrollmentDto>(Error.Forbidden("Access to offerings in this branch is not authorized."));
+                return Result.Failure<EnrollmentDto>(
+                    Error.Forbidden("Access to offerings in this branch is not authorized.")
+                );
             }
         }
 
@@ -113,65 +131,85 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
 
             if (program != null && season != null)
             {
-                var seasonRefYear = AcademyAgePolicy.SeasonReferenceYear(season.StartDate, season.EndDate);
+                var seasonRefYear = AcademyAgePolicy.SeasonReferenceYear(
+                    season.StartDate,
+                    season.EndDate
+                );
 
                 if (athlete.DateOfBirth == default || athlete.DateOfBirth == DateOnly.MinValue)
                 {
                     if (program.MinAge > 0 || program.MaxAge > 0)
                     {
-                        return Result.Failure<EnrollmentDto>(Error.Validation(
-                            "MissingDateOfBirth",
-                            "Athlete date of birth is required to verify age eligibility."));
+                        return Result.Failure<EnrollmentDto>(
+                            Error.Validation(
+                                "MissingDateOfBirth",
+                                "Athlete date of birth is required to verify age eligibility."
+                            )
+                        );
                     }
                 }
                 else
                 {
-                    var competitionAge = AcademyAgePolicy.CompetitionAge(athlete.DateOfBirth, seasonRefYear);
+                    var competitionAge = AcademyAgePolicy.CompetitionAge(
+                        athlete.DateOfBirth,
+                        seasonRefYear
+                    );
                     competitionAgeValue = competitionAge;
 
                     if (program.MaxAge > 0 && competitionAge > program.MaxAge)
                     {
-                        return Result.Failure<EnrollmentDto>(Error.Validation(
-                            "AgeIneligibleOverAge",
-                            $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({program.MaxAge}) for program '{program.NameEn}'. Over-age athletes cannot be enrolled."));
+                        return Result.Failure<EnrollmentDto>(
+                            Error.Validation(
+                                "AgeIneligibleOverAge",
+                                $"Athlete competition age ({competitionAge}) exceeds maximum allowed age ({program.MaxAge}) for program '{program.NameEn}'. Over-age athletes cannot be enrolled."
+                            )
+                        );
                     }
 
                     if (program.MinAge > 0 && competitionAge < program.MinAge)
                     {
                         if (!_currentUser.HasPermission("academy-enrollments.override"))
                         {
-                            return Result.Failure<EnrollmentDto>(Error.Forbidden(
-                                "AgeIneligibleUnderAge",
-                                $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for program '{program.NameEn}'. Under-age enrollment requires 'academy-enrollments.override' permission."));
+                            return Result.Failure<EnrollmentDto>(
+                                Error.Forbidden(
+                                    "AgeIneligibleUnderAge",
+                                    $"Athlete competition age ({competitionAge}) is below minimum allowed age ({program.MinAge}) for program '{program.NameEn}'. Under-age enrollment requires 'academy-enrollments.override' permission."
+                                )
+                            );
                         }
 
                         if (string.IsNullOrWhiteSpace(request.AgeOverrideJustification))
                         {
-                            return Result.Failure<EnrollmentDto>(Error.Validation(
-                                "AgeIneligibleUnderAge",
-                                $"Enrolling an under-age player (competition age {competitionAge} vs minimum {program.MinAge}) requires a mandatory justification in the structured audit field."));
+                            return Result.Failure<EnrollmentDto>(
+                                Error.Validation(
+                                    "AgeIneligibleUnderAge",
+                                    $"Enrolling an under-age player (competition age {competitionAge} vs minimum {program.MinAge}) requires a mandatory justification in the structured audit field."
+                                )
+                            );
                         }
 
                         isAgeOverride = true;
 
                         if (_auditService != null)
                         {
-                            var auditDetails = JsonSerializer.Serialize(new
-                            {
-                                Action = "UnderAgeEnrollmentOverride",
-                                AthleteId = athlete.Id,
-                                OfferingId = offering.Id,
-                                ProgramId = program.Id,
-                                SeasonId = season.Id,
-                                SeasonReferenceYear = seasonRefYear,
-                                AthleteBirthYear = athlete.DateOfBirth.Year,
-                                CompetitionAge = competitionAge,
-                                ProgramMinAge = program.MinAge,
-                                ProgramMaxAge = program.MaxAge,
-                                Justification = request.AgeOverrideJustification.Trim(),
-                                AuthorizedBy = _currentUser.Id ?? Guid.Empty,
-                                AuthorizedAt = DateTimeOffset.UtcNow
-                            });
+                            var auditDetails = JsonSerializer.Serialize(
+                                new
+                                {
+                                    Action = "UnderAgeEnrollmentOverride",
+                                    AthleteId = athlete.Id,
+                                    OfferingId = offering.Id,
+                                    ProgramId = program.Id,
+                                    SeasonId = season.Id,
+                                    SeasonReferenceYear = seasonRefYear,
+                                    AthleteBirthYear = athlete.DateOfBirth.Year,
+                                    CompetitionAge = competitionAge,
+                                    ProgramMinAge = program.MinAge,
+                                    ProgramMaxAge = program.MaxAge,
+                                    Justification = request.AgeOverrideJustification.Trim(),
+                                    AuthorizedBy = _currentUser.Id ?? Guid.Empty,
+                                    AuthorizedAt = DateTimeOffset.UtcNow,
+                                }
+                            );
 
                             await _auditService.LogEntityChangeAsync(
                                 "AgeOverride",
@@ -198,7 +236,12 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
 
             if (trial.Status != TrialStatus.Accepted)
             {
-                return Result.Failure<EnrollmentDto>(Error.Validation("TrialNotAccepted", "A trial must be formally Accepted by administration before governed enrollment."));
+                return Result.Failure<EnrollmentDto>(
+                    Error.Validation(
+                        "TrialNotAccepted",
+                        "A trial must be formally Accepted by administration before governed enrollment."
+                    )
+                );
             }
         }
 
@@ -223,17 +266,30 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
 
         if (offering.EnrolledCount >= offering.MaxCapacity)
         {
-            return Result.Failure<EnrollmentDto>(Error.Validation("CapacityExceeded", "Offering has reached maximum capacity."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Validation("CapacityExceeded", "Offering has reached maximum capacity.")
+            );
         }
 
         var existing = await _enrollmentRepository.FindAsync(
-            e => e.TenantId == tenantId && !e.IsDeleted && e.AthleteId == request.AthleteId && e.OfferingId == request.OfferingId && e.Status != EnrollmentStatus.Cancelled && e.Status != EnrollmentStatus.Withdrawn,
+            e =>
+                e.TenantId == tenantId
+                && !e.IsDeleted
+                && e.AthleteId == request.AthleteId
+                && e.OfferingId == request.OfferingId
+                && e.Status != EnrollmentStatus.Cancelled
+                && e.Status != EnrollmentStatus.Withdrawn,
             ct
         );
 
         if (existing.Any())
         {
-            return Result.Failure<EnrollmentDto>(Error.Conflict("DuplicateEnrollment", "Athlete is already enrolled in this offering."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Conflict(
+                    "DuplicateEnrollment",
+                    "Athlete is already enrolled in this offering."
+                )
+            );
         }
 
         offering.EnrolledCount += 1;
@@ -255,7 +311,7 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
             PriceCurrency = quote.CurrencyCode,
             BillingStatus = BillingStatus.Unbilled,
             Notes = request.Notes?.Trim(),
-            IsAgeOverride = isAgeOverride
+            IsAgeOverride = isAgeOverride,
         };
 
         await _enrollmentRepository.AddAsync(enrollment, ct);
@@ -266,7 +322,12 @@ public sealed class CreateGovernedEnrollmentCommandHandler : IRequestHandler<Cre
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {
-            return Result.Failure<EnrollmentDto>(Error.Conflict("CapacityConflict", "The offering capacity was updated concurrently by another request. Please retry."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Conflict(
+                    "CapacityConflict",
+                    "The offering capacity was updated concurrently by another request. Please retry."
+                )
+            );
         }
 
         var dto = new EnrollmentDto(
@@ -307,7 +368,8 @@ public sealed record HandoffEnrollmentToFinanceCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<HandoffEnrollmentToFinanceCommand, Result<EnrollmentDto>>
+public sealed class HandoffEnrollmentToFinanceCommandHandler
+    : IRequestHandler<HandoffEnrollmentToFinanceCommand, Result<EnrollmentDto>>
 {
     private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
@@ -324,7 +386,8 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
         IFinanceContract financeContract,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IOperationalScopeAccessResolver scopeResolver)
+        IOperationalScopeAccessResolver scopeResolver
+    )
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
@@ -335,18 +398,25 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
         _scopeResolver = scopeResolver;
     }
 
-    public async Task<Result<EnrollmentDto>> Handle(HandoffEnrollmentToFinanceCommand request, CancellationToken ct)
+    public async Task<Result<EnrollmentDto>> Handle(
+        HandoffEnrollmentToFinanceCommand request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<EnrollmentDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<EnrollmentDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var enrollment = await _enrollmentRepository.GetByIdAsync(request.EnrollmentId, ct);
@@ -363,9 +433,18 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
 
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    offering.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
-                return Result.Failure<EnrollmentDto>(Error.Forbidden("Access to enrollments in this branch is not authorized."));
+                return Result.Failure<EnrollmentDto>(
+                    Error.Forbidden("Access to enrollments in this branch is not authorized.")
+                );
             }
         }
 
@@ -375,7 +454,11 @@ public sealed class HandoffEnrollmentToFinanceCommandHandler : IRequestHandler<H
             return Result.Failure<EnrollmentDto>(Error.NotFound("Athlete not found."));
         }
 
-        var payerPartyId = request.PayerPartyId ?? enrollment.PayerPartyId ?? athlete.GuardianPartyId ?? athlete.PartyId;
+        var payerPartyId =
+            request.PayerPartyId
+            ?? enrollment.PayerPartyId
+            ?? athlete.GuardianPartyId
+            ?? athlete.PartyId;
         if (request.PayerPartyId.HasValue)
         {
             enrollment.PayerPartyId = request.PayerPartyId;
@@ -455,7 +538,8 @@ public sealed record ActivateEnrollmentCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateEnrollmentCommand, Result<EnrollmentDto>>
+public sealed class ActivateEnrollmentCommandHandler
+    : IRequestHandler<ActivateEnrollmentCommand, Result<EnrollmentDto>>
 {
     private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
@@ -476,7 +560,8 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
         IAcademyRepository<AcademyProgram> programRepository,
         ISportsCoreContract sportsContract,
         IOperationalScopeAccessResolver scopeResolver,
-        IAuditService auditService)
+        IAuditService auditService
+    )
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
@@ -489,18 +574,25 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
         _auditService = auditService;
     }
 
-    public async Task<Result<EnrollmentDto>> Handle(ActivateEnrollmentCommand request, CancellationToken ct)
+    public async Task<Result<EnrollmentDto>> Handle(
+        ActivateEnrollmentCommand request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<EnrollmentDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<EnrollmentDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var enrollment = await _enrollmentRepository.GetByIdAsync(request.EnrollmentId, ct);
@@ -517,57 +609,83 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
 
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    offering.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
-                return Result.Failure<EnrollmentDto>(Error.Forbidden("Access to enrollments in this branch is not authorized."));
+                return Result.Failure<EnrollmentDto>(
+                    Error.Forbidden("Access to enrollments in this branch is not authorized.")
+                );
             }
         }
 
-        if (enrollment.BillingStatus != BillingStatus.Paid && enrollment.BillingStatus != BillingStatus.Waived)
+        if (
+            enrollment.BillingStatus != BillingStatus.Paid
+            && enrollment.BillingStatus != BillingStatus.Waived
+        )
         {
             var hasExceptionReason = !string.IsNullOrWhiteSpace(request.CommercialExceptionReason);
-            var hasJustification = !string.IsNullOrWhiteSpace(request.CommercialExceptionJustification);
+            var hasJustification = !string.IsNullOrWhiteSpace(
+                request.CommercialExceptionJustification
+            );
 
             if (!hasExceptionReason || !hasJustification)
             {
                 if (enrollment.BillingStatus == BillingStatus.Invoiced)
                 {
-                    return Result.Failure<EnrollmentDto>(Error.Validation(
-                        "CommercialExceptionRequired",
-                        "Activation of an unpaid invoiced enrollment requires an explicit commercial exception reason and justification."));
+                    return Result.Failure<EnrollmentDto>(
+                        Error.Validation(
+                            "CommercialExceptionRequired",
+                            "Activation of an unpaid invoiced enrollment requires an explicit commercial exception reason and justification."
+                        )
+                    );
                 }
 
-                return Result.Failure<EnrollmentDto>(Error.Validation(
-                    "UnbilledEnrollment",
-                    "Cannot activate an unbilled enrollment without Finance invoice issuance or an authorized commercial waiver."));
+                return Result.Failure<EnrollmentDto>(
+                    Error.Validation(
+                        "UnbilledEnrollment",
+                        "Cannot activate an unbilled enrollment without Finance invoice issuance or an authorized commercial waiver."
+                    )
+                );
             }
 
             if (!_currentUser.HasPermission("academy-enrollments.commercial-override"))
             {
-                return Result.Failure<EnrollmentDto>(Error.Forbidden(
-                    "CommercialOverrideDenied",
-                    "User lacks 'academy-enrollments.commercial-override' permission required to activate an enrollment without payment."));
+                return Result.Failure<EnrollmentDto>(
+                    Error.Forbidden(
+                        "CommercialOverrideDenied",
+                        "User lacks 'academy-enrollments.commercial-override' permission required to activate an enrollment without payment."
+                    )
+                );
             }
 
             var reasonTrimmed = request.CommercialExceptionReason!.Trim();
             var justificationTrimmed = request.CommercialExceptionJustification!.Trim();
-            var auditNote = $"[COMMERCIAL-OVERRIDE by {_currentUser.Id} on {DateTime.UtcNow:O}]: Reason: {reasonTrimmed} | Justification: {justificationTrimmed}";
+            var auditNote =
+                $"[COMMERCIAL-OVERRIDE by {_currentUser.Id} on {DateTime.UtcNow:O}]: Reason: {reasonTrimmed} | Justification: {justificationTrimmed}";
             enrollment.Notes = string.IsNullOrWhiteSpace(enrollment.Notes)
                 ? auditNote
                 : $"{enrollment.Notes} | {auditNote}";
 
             if (_auditService != null)
             {
-                var auditDetails = JsonSerializer.Serialize(new
-                {
-                    Action = "CommercialEnrollmentOverride",
-                    EnrollmentId = enrollment.Id,
-                    BillingStatus = enrollment.BillingStatus.ToString(),
-                    Reason = reasonTrimmed,
-                    Justification = justificationTrimmed,
-                    AuthorizedBy = _currentUser.Id ?? Guid.Empty,
-                    AuthorizedAt = DateTimeOffset.UtcNow
-                });
+                var auditDetails = JsonSerializer.Serialize(
+                    new
+                    {
+                        Action = "CommercialEnrollmentOverride",
+                        EnrollmentId = enrollment.Id,
+                        BillingStatus = enrollment.BillingStatus.ToString(),
+                        Reason = reasonTrimmed,
+                        Justification = justificationTrimmed,
+                        AuthorizedBy = _currentUser.Id ?? Guid.Empty,
+                        AuthorizedAt = DateTimeOffset.UtcNow,
+                    }
+                );
 
                 await _auditService.LogEntityChangeAsync(
                     "CommercialOverride",
@@ -636,7 +754,9 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
             enrollment.PayerPartyId,
             enrollment.TrialId,
             athlete?.DateOfBirth,
-            athlete != null ? AgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)) : null,
+            athlete != null
+                ? AgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow))
+                : null,
             null,
             enrollment.IsAgeOverride
         );
@@ -645,16 +765,17 @@ public sealed class ActivateEnrollmentCommandHandler : IRequestHandler<ActivateE
     }
 }
 
-public sealed record WithdrawEnrollmentCommand(
-    Guid EnrollmentId,
-    string? Reason = null
-) : ICommand<EnrollmentDto>, IRequireFeature, IIdempotentCommand
+public sealed record WithdrawEnrollmentCommand(Guid EnrollmentId, string? Reason = null)
+    : ICommand<EnrollmentDto>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Academy.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class WithdrawEnrollmentCommandHandler : IRequestHandler<WithdrawEnrollmentCommand, Result<EnrollmentDto>>
+public sealed class WithdrawEnrollmentCommandHandler
+    : IRequestHandler<WithdrawEnrollmentCommand, Result<EnrollmentDto>>
 {
     private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
@@ -673,7 +794,8 @@ public sealed class WithdrawEnrollmentCommandHandler : IRequestHandler<WithdrawE
         ISportsCoreContract sportsContract,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IOperationalScopeAccessResolver scopeResolver)
+        IOperationalScopeAccessResolver scopeResolver
+    )
     {
         _enrollmentRepository = enrollmentRepository;
         _athleteRepository = athleteRepository;
@@ -685,22 +807,34 @@ public sealed class WithdrawEnrollmentCommandHandler : IRequestHandler<WithdrawE
         _scopeResolver = scopeResolver;
     }
 
-    public async Task<Result<EnrollmentDto>> Handle(WithdrawEnrollmentCommand request, CancellationToken ct)
+    public async Task<Result<EnrollmentDto>> Handle(
+        WithdrawEnrollmentCommand request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
-            return Result.Failure<EnrollmentDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
-            return Result.Failure<EnrollmentDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<EnrollmentDto>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
 
         var enrollment = await _enrollmentRepository.GetByIdAsync(request.EnrollmentId, ct);
         if (enrollment == null || enrollment.TenantId != tenantId || enrollment.IsDeleted)
             return Result.Failure<EnrollmentDto>(Error.NotFound("Enrollment not found."));
 
-        if (enrollment.Status == EnrollmentStatus.Withdrawn || enrollment.Status == EnrollmentStatus.Cancelled)
-            return Result.Failure<EnrollmentDto>(Error.Validation("Enrollment is already inactive or withdrawn."));
+        if (
+            enrollment.Status == EnrollmentStatus.Withdrawn
+            || enrollment.Status == EnrollmentStatus.Cancelled
+        )
+            return Result.Failure<EnrollmentDto>(
+                Error.Validation("Enrollment is already inactive or withdrawn.")
+            );
 
         var offering = await _offeringRepository.GetByIdAsync(enrollment.OfferingId, ct);
         if (offering == null || offering.TenantId != tenantId || offering.IsDeleted)
@@ -708,8 +842,17 @@ public sealed class WithdrawEnrollmentCommandHandler : IRequestHandler<WithdrawE
 
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
-                return Result.Failure<EnrollmentDto>(Error.Forbidden("Access to enrollments in this branch is not authorized."));
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    offering.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
+                return Result.Failure<EnrollmentDto>(
+                    Error.Forbidden("Access to enrollments in this branch is not authorized.")
+                );
         }
 
         offering.EnrolledCount = Math.Max(0, offering.EnrolledCount - 1);
@@ -718,7 +861,8 @@ public sealed class WithdrawEnrollmentCommandHandler : IRequestHandler<WithdrawE
         enrollment.Status = EnrollmentStatus.Withdrawn;
         if (!string.IsNullOrWhiteSpace(request.Reason))
         {
-            var auditNote = $"[WITHDRAWN by {_currentUser.Id} on {DateTime.UtcNow:O}]: {request.Reason.Trim()}";
+            var auditNote =
+                $"[WITHDRAWN by {_currentUser.Id} on {DateTime.UtcNow:O}]: {request.Reason.Trim()}";
             enrollment.Notes = string.IsNullOrWhiteSpace(enrollment.Notes)
                 ? auditNote
                 : $"{enrollment.Notes} | {auditNote}";
@@ -734,17 +878,28 @@ public sealed class WithdrawEnrollmentCommandHandler : IRequestHandler<WithdrawE
             if (program != null && program.SportId != Guid.Empty)
             {
                 var otherActiveEnrollments = await _enrollmentRepository.FindAsync(
-                    e => e.TenantId == tenantId && !e.IsDeleted && e.AthleteId == athlete.Id && e.Id != enrollment.Id && e.Status == EnrollmentStatus.Active,
+                    e =>
+                        e.TenantId == tenantId
+                        && !e.IsDeleted
+                        && e.AthleteId == athlete.Id
+                        && e.Id != enrollment.Id
+                        && e.Status == EnrollmentStatus.Active,
                     ct
                 );
 
                 bool hasOtherActiveForSport = false;
                 foreach (var other in otherActiveEnrollments)
                 {
-                    var otherOffering = await _offeringRepository.GetByIdAsync(other.OfferingId, ct);
+                    var otherOffering = await _offeringRepository.GetByIdAsync(
+                        other.OfferingId,
+                        ct
+                    );
                     if (otherOffering != null)
                     {
-                        var otherProgram = await _programRepository.GetByIdAsync(otherOffering.ProgramId, ct);
+                        var otherProgram = await _programRepository.GetByIdAsync(
+                            otherOffering.ProgramId,
+                            ct
+                        );
                         if (otherProgram != null && otherProgram.SportId == program.SportId)
                         {
                             hasOtherActiveForSport = true;
@@ -755,7 +910,12 @@ public sealed class WithdrawEnrollmentCommandHandler : IRequestHandler<WithdrawE
 
                 if (!hasOtherActiveForSport)
                 {
-                    var endResult = await _sportsContract.EndSportParticipationAsync(tenantId, athlete.AthleteProfileId, program.SportId, ct);
+                    var endResult = await _sportsContract.EndSportParticipationAsync(
+                        tenantId,
+                        athlete.AthleteProfileId,
+                        program.SportId,
+                        ct
+                    );
                     if (!endResult.IsSuccess)
                     {
                         return Result.Failure<EnrollmentDto>(endResult.Error);
@@ -766,28 +926,35 @@ public sealed class WithdrawEnrollmentCommandHandler : IRequestHandler<WithdrawE
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        return Result<EnrollmentDto>.Success(new EnrollmentDto(
-            enrollment.Id,
-            enrollment.AthleteId,
-            athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
-            athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
-            enrollment.OfferingId,
-            offering.NameEn,
-            offering.NameAr,
-            enrollment.EnrollmentDate,
-            enrollment.Status.ToString(),
-            enrollment.CatalogPriceId,
-            enrollment.PriceAmount,
-            enrollment.PriceCurrency,
-            enrollment.BillingStatus.ToString(),
-            enrollment.FinanceInvoiceReference,
-            enrollment.Notes,
-            enrollment.PayerPartyId,
-            enrollment.TrialId,
-            athlete?.DateOfBirth,
-            athlete != null ? AgePolicy.ExactAge(athlete.DateOfBirth, DateOnly.FromDateTime(DateTime.UtcNow)) : null,
-            null,
-            enrollment.IsAgeOverride
-        ));
+        return Result<EnrollmentDto>.Success(
+            new EnrollmentDto(
+                enrollment.Id,
+                enrollment.AthleteId,
+                athlete != null ? $"{athlete.FirstNameEn} {athlete.LastNameEn}" : null,
+                athlete != null ? $"{athlete.FirstNameAr} {athlete.LastNameAr}" : null,
+                enrollment.OfferingId,
+                offering.NameEn,
+                offering.NameAr,
+                enrollment.EnrollmentDate,
+                enrollment.Status.ToString(),
+                enrollment.CatalogPriceId,
+                enrollment.PriceAmount,
+                enrollment.PriceCurrency,
+                enrollment.BillingStatus.ToString(),
+                enrollment.FinanceInvoiceReference,
+                enrollment.Notes,
+                enrollment.PayerPartyId,
+                enrollment.TrialId,
+                athlete?.DateOfBirth,
+                athlete != null
+                    ? AgePolicy.ExactAge(
+                        athlete.DateOfBirth,
+                        DateOnly.FromDateTime(DateTime.UtcNow)
+                    )
+                    : null,
+                null,
+                enrollment.IsAgeOverride
+            )
+        );
     }
 }

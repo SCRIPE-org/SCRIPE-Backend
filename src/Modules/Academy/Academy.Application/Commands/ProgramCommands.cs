@@ -1,13 +1,13 @@
+using Academy.Application.Abstractions;
+using Academy.Application.DTOs;
+using Academy.Domain.Entities;
+using Academy.Domain.Enums;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Sports;
 using Core.Application.Common;
 using Core.Application.Idempotency;
 using Core.Application.Localization;
-using Academy.Application.Abstractions;
-using Academy.Application.DTOs;
-using Academy.Domain.Entities;
-using Academy.Domain.Enums;
 
 namespace Academy.Application.Commands;
 
@@ -30,7 +30,8 @@ public sealed record CreateProgramCommand(
     public string RestrictableResource => "academy-programs";
 }
 
-public sealed class CreateProgramCommandHandler : IRequestHandler<CreateProgramCommand, Result<ProgramDto>>
+public sealed class CreateProgramCommandHandler
+    : IRequestHandler<CreateProgramCommand, Result<ProgramDto>>
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
@@ -45,7 +46,8 @@ public sealed class CreateProgramCommandHandler : IRequestHandler<CreateProgramC
         ISportsCoreContract sportsContract,
         ICurrentUser currentUser,
         ILocalizer localizer,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _programRepository = programRepository;
         _unitOfWork = unitOfWork;
@@ -59,36 +61,47 @@ public sealed class CreateProgramCommandHandler : IRequestHandler<CreateProgramC
     {
         if (_currentUser.TenantId == null)
         {
-            return Result.Failure<ProgramDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<ProgramDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (string.IsNullOrWhiteSpace(request.NameEn))
         {
-            return Result.Failure<ProgramDto>(Error.Validation("NameEn", "English program name is required."));
+            return Result.Failure<ProgramDto>(
+                Error.Validation("NameEn", "English program name is required.")
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.NameAr))
         {
-            return Result.Failure<ProgramDto>(Error.Validation("NameAr", "Arabic program name is required."));
+            return Result.Failure<ProgramDto>(
+                Error.Validation("NameAr", "Arabic program name is required.")
+            );
         }
 
         if (string.IsNullOrWhiteSpace(request.Code))
         {
-            return Result.Failure<ProgramDto>(Error.Validation("Code", "Program code is required."));
+            return Result.Failure<ProgramDto>(
+                Error.Validation("Code", "Program code is required.")
+            );
         }
 
         if (request.MinAge < 0 || request.MaxAge < request.MinAge)
         {
-            return Result.Failure<ProgramDto>(Error.Validation("AgeRange", "Valid age range is required (MinAge <= MaxAge)."));
+            return Result.Failure<ProgramDto>(
+                Error.Validation("AgeRange", "Valid age range is required (MinAge <= MaxAge).")
+            );
         }
 
         var quotaError = await ProgramQuotaGuard.EnsureWithinProgramQuotaAsync(
             tenantId,
             _programRepository,
             _featureChecker,
-            ct);
+            ct
+        );
         if (quotaError is not null)
         {
             return Result.Failure<ProgramDto>(quotaError);
@@ -103,13 +116,18 @@ public sealed class CreateProgramCommandHandler : IRequestHandler<CreateProgramC
 
         if (sportResult.Value == null)
         {
-            return Result.Failure<ProgramDto>(Error.NotFound("Sport does not exist in Sports Core catalog."));
+            return Result.Failure<ProgramDto>(
+                Error.NotFound("Sport does not exist in Sports Core catalog.")
+            );
         }
 
         // Validate Discipline belongs to Sport if provided
         if (request.DisciplineId.HasValue)
         {
-            var disciplinesResult = await _sportsContract.GetDisciplinesBySportAsync(request.SportId, ct);
+            var disciplinesResult = await _sportsContract.GetDisciplinesBySportAsync(
+                request.SportId,
+                ct
+            );
             if (!disciplinesResult.IsSuccess)
             {
                 return Result.Failure<ProgramDto>(disciplinesResult.Error);
@@ -117,7 +135,12 @@ public sealed class CreateProgramCommandHandler : IRequestHandler<CreateProgramC
 
             if (!disciplinesResult.Value.Any(d => d.Id == request.DisciplineId.Value))
             {
-                return Result.Failure<ProgramDto>(Error.Validation("DisciplineId", "Discipline does not belong to the selected Sport."));
+                return Result.Failure<ProgramDto>(
+                    Error.Validation(
+                        "DisciplineId",
+                        "Discipline does not belong to the selected Sport."
+                    )
+                );
             }
         }
 
@@ -137,7 +160,7 @@ public sealed class CreateProgramCommandHandler : IRequestHandler<CreateProgramC
             Level = request.Level,
             GenderCriteria = request.GenderCriteria,
             Status = ProgramStatus.Draft,
-            Version = 1
+            Version = 1,
         };
 
         await _programRepository.AddAsync(program, ct);
@@ -164,13 +187,17 @@ public sealed class CreateProgramCommandHandler : IRequestHandler<CreateProgramC
     }
 }
 
-public sealed record PublishProgramCommand(Guid ProgramId) : ICommand<ProgramDto>, IRequireFeature, IIdempotentCommand
+public sealed record PublishProgramCommand(Guid ProgramId)
+    : ICommand<ProgramDto>,
+        IRequireFeature,
+        IIdempotentCommand
 {
     public string RequiredFeatureName => "Academy.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class PublishProgramCommandHandler : IRequestHandler<PublishProgramCommand, Result<ProgramDto>>
+public sealed class PublishProgramCommandHandler
+    : IRequestHandler<PublishProgramCommand, Result<ProgramDto>>
 {
     private readonly IAcademyRepository<AcademyProgram> _programRepository;
     private readonly IAcademyUnitOfWork _unitOfWork;
@@ -181,7 +208,8 @@ public sealed class PublishProgramCommandHandler : IRequestHandler<PublishProgra
         IAcademyRepository<AcademyProgram> programRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IFeatureChecker featureChecker)
+        IFeatureChecker featureChecker
+    )
     {
         _programRepository = programRepository;
         _unitOfWork = unitOfWork;
@@ -189,11 +217,16 @@ public sealed class PublishProgramCommandHandler : IRequestHandler<PublishProgra
         _featureChecker = featureChecker;
     }
 
-    public async Task<Result<ProgramDto>> Handle(PublishProgramCommand request, CancellationToken ct)
+    public async Task<Result<ProgramDto>> Handle(
+        PublishProgramCommand request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null)
         {
-            return Result.Failure<ProgramDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<ProgramDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
@@ -209,7 +242,8 @@ public sealed class PublishProgramCommandHandler : IRequestHandler<PublishProgra
                 tenantId,
                 _programRepository,
                 _featureChecker,
-                ct);
+                ct
+            );
             if (quotaError is not null)
             {
                 return Result.Failure<ProgramDto>(quotaError);
@@ -218,7 +252,9 @@ public sealed class PublishProgramCommandHandler : IRequestHandler<PublishProgra
 
         if (program.MinAge < 0 || program.MaxAge < program.MinAge)
         {
-            return Result.Failure<ProgramDto>(Error.Validation("AgeRange", "Cannot publish program with invalid age bounds."));
+            return Result.Failure<ProgramDto>(
+                Error.Validation("AgeRange", "Cannot publish program with invalid age bounds.")
+            );
         }
 
         program.Status = ProgramStatus.Published;
@@ -254,7 +290,8 @@ internal static class ProgramQuotaGuard
         Guid tenantId,
         IAcademyRepository<AcademyProgram> programRepository,
         IFeatureChecker featureChecker,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var maxPrograms = await featureChecker.GetLimitAsync(tenantId, "Academy.MaxPrograms", ct);
         if (maxPrograms < 0)
@@ -264,10 +301,14 @@ internal static class ProgramQuotaGuard
 
         var currentCount = await programRepository.CountAsync(
             p => p.TenantId == tenantId && !p.IsDeleted && p.Status != ProgramStatus.Archived,
-            ct);
+            ct
+        );
 
         return currentCount >= maxPrograms
-            ? Error.Validation("Quota.MaxPrograms", $"Tenant program quota ({maxPrograms}) has been reached.")
+            ? Error.Validation(
+                "Quota.MaxPrograms",
+                $"Tenant program quota ({maxPrograms}) has been reached."
+            )
             : null;
     }
 }

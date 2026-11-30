@@ -40,13 +40,16 @@ public sealed class AcademyBranchAndFlsHardeningTests
     private static readonly Guid TenantB = Guid.Parse("bbbbbbbb-2222-2222-2222-222222222222");
     private static readonly Guid BranchA = Guid.Parse("11111111-aaaa-1111-1111-111111111111");
     private static readonly Guid BranchB = Guid.Parse("22222222-bbbb-2222-2222-222222222222");
-    private static readonly Guid FootballSportId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid FootballSportId = Guid.Parse(
+        "11111111-1111-1111-1111-111111111111"
+    );
 
     private static ICurrentUser CreateBackofficeUser(
         Guid tenantId,
         Guid? userId = null,
         IReadOnlyDictionary<string, string>? permissionScopes = null,
-        params string[] permissions)
+        params string[] permissions
+    )
     {
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(userId ?? Guid.NewGuid());
@@ -74,7 +77,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
         return new PostgreSqlAcademyDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" },
-            currentUser);
+            currentUser
+        );
     }
 
     private static ILocalizer CreateLocalizer()
@@ -82,8 +86,7 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>(), Arg.Any<object>()]
             .Returns(callInfo => $"Localized:{callInfo.ArgAt<string>(0)}");
-        localizer[Arg.Any<string>()]
-            .Returns(callInfo => $"Localized:{callInfo.ArgAt<string>(0)}");
+        localizer[Arg.Any<string>()].Returns(callInfo => $"Localized:{callInfo.ArgAt<string>(0)}");
         return localizer;
     }
 
@@ -93,12 +96,10 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var user = CreateBackofficeUser(
             TenantA,
             null,
-            new Dictionary<string, string>
-            {
-                [SessionAccessPolicy.View] = "all_branches",
-            },
+            new Dictionary<string, string> { [SessionAccessPolicy.View] = "all_branches" },
             SessionAccessPolicy.View,
-            SessionAccessPolicy.ViewAll);
+            SessionAccessPolicy.ViewAll
+        );
 
         await using var db = CreateInMemoryDb(user);
         var branchASessionId = Guid.NewGuid();
@@ -106,7 +107,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
 
         db.TrainingSessions.AddRange(
             NewSession(branchASessionId, TenantA, BranchA, DateTime.UtcNow.AddHours(2)),
-            NewSession(branchBSessionId, TenantA, BranchB, DateTime.UtcNow.AddHours(4)));
+            NewSession(branchBSessionId, TenantA, BranchB, DateTime.UtcNow.AddHours(4))
+        );
         await db.SaveChangesAsync();
 
         var store = new TrainingSessionStore(db);
@@ -119,10 +121,12 @@ public sealed class AcademyBranchAndFlsHardeningTests
             actorStaffId: null,
             new TrainingSessionFilter(),
             allowedBranchIds: new[] { BranchA },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         page.TotalCount.Should().Be(1);
-        page.Items.Should().ContainSingle(item => item.Id == branchASessionId && item.BranchId == BranchA);
+        page.Items.Should()
+            .ContainSingle(item => item.Id == branchASessionId && item.BranchId == BranchA);
     }
 
     [Fact]
@@ -131,15 +135,15 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var user = CreateBackofficeUser(
             TenantA,
             null,
-            new Dictionary<string, string>
-            {
-                [SessionAccessPolicy.View] = "own_tenant",
-            },
+            new Dictionary<string, string> { [SessionAccessPolicy.View] = "own_tenant" },
             SessionAccessPolicy.View,
-            SessionAccessPolicy.ViewAll);
+            SessionAccessPolicy.ViewAll
+        );
 
         await using var db = CreateInMemoryDb(user);
-        db.TrainingSessions.Add(NewSession(Guid.NewGuid(), TenantA, BranchB, DateTime.UtcNow.AddHours(3)));
+        db.TrainingSessions.Add(
+            NewSession(Guid.NewGuid(), TenantA, BranchB, DateTime.UtcNow.AddHours(3))
+        );
         await db.SaveChangesAsync();
 
         var store = new TrainingSessionStore(db);
@@ -151,7 +155,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
             actorStaffId: null,
             new TrainingSessionFilter(),
             allowedBranchIds: Array.Empty<Guid>(),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         page.TotalCount.Should().Be(0);
         page.Items.Should().BeEmpty();
@@ -163,27 +168,28 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var user = CreateBackofficeUser(
             TenantA,
             null,
-            new Dictionary<string, string>
-            {
-                [AttendanceAccessPolicy.View] = "own_tenant",
-            },
+            new Dictionary<string, string> { [AttendanceAccessPolicy.View] = "own_tenant" },
             AttendanceAccessPolicy.View,
-            SessionAccessPolicy.ViewAll);
+            SessionAccessPolicy.ViewAll
+        );
 
         await using var db = CreateInMemoryDb(user);
         var sessionAId = Guid.NewGuid();
         var sessionBId = Guid.NewGuid();
         db.TrainingSessions.AddRange(
             NewSession(sessionAId, TenantA, BranchA, DateTime.UtcNow.AddHours(2)),
-            NewSession(sessionBId, TenantA, BranchB, DateTime.UtcNow.AddHours(4)));
+            NewSession(sessionBId, TenantA, BranchB, DateTime.UtcNow.AddHours(4))
+        );
         await db.SaveChangesAsync();
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.GetAccessibleBranchIdsAsync(
+        scopeResolver
+            .GetAccessibleBranchIdsAsync(
                 TenantA,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 "branches.scope-override",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { BranchA });
 
         var service = new SessionAttendanceService(
@@ -193,13 +199,16 @@ public sealed class AcademyBranchAndFlsHardeningTests
             new TrainingSessionStore(db),
             Substitute.For<ISessionAttendanceStore>(),
             Substitute.For<IStringLocalizer<SessionAttendanceService>>(),
-            scopeResolver);
+            scopeResolver
+        );
 
         var result = await service.ListAsync(new TrainingSessionFilter(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TotalCount.Should().Be(1);
-        result.Value.Items.Should().ContainSingle(item => item.Id == sessionAId && item.BranchId == BranchA);
+        result
+            .Value.Items.Should()
+            .ContainSingle(item => item.Id == sessionAId && item.BranchId == BranchA);
     }
 
     [Fact]
@@ -210,11 +219,15 @@ public sealed class AcademyBranchAndFlsHardeningTests
             null,
             new Dictionary<string, string>(),
             SessionAccessPolicy.View,
-            SessionAccessPolicy.ViewAll);
+            SessionAccessPolicy.ViewAll
+        );
 
         var directorScope = SessionAccessPolicy.GetScope(director, SessionAccessPolicy.View);
-        directorScope.AssignmentOnly.Should().BeFalse(
-            "Null ScopeOverride on a director holding view-all must not mark AssignmentOnly=true");
+        directorScope
+            .AssignmentOnly.Should()
+            .BeFalse(
+                "Null ScopeOverride on a director holding view-all must not mark AssignmentOnly=true"
+            );
         directorScope.AssignmentGrantsBranch.Should().BeTrue();
 
         var missingActorId = Substitute.For<ICurrentUser>();
@@ -225,8 +238,10 @@ public sealed class AcademyBranchAndFlsHardeningTests
         missingActorId.HasPermission(SessionAccessPolicy.View).Returns(true);
         missingActorId.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
 
-        SessionAccessPolicy.CanAccess(missingActorId, TenantA, BranchA, SessionAccessPolicy.View, assigned: true)
-            .Should().BeFalse("Missing actor identity must fail closed");
+        SessionAccessPolicy
+            .CanAccess(missingActorId, TenantA, BranchA, SessionAccessPolicy.View, assigned: true)
+            .Should()
+            .BeFalse("Missing actor identity must fail closed");
     }
 
     [Fact]
@@ -234,7 +249,13 @@ public sealed class AcademyBranchAndFlsHardeningTests
     {
         var user = CreateBackofficeUser(
             TenantA,
-            permissions: new[] { SessionAccessPolicy.View, SessionAccessPolicy.Create, SessionAccessPolicy.Update });
+            permissions: new[]
+            {
+                SessionAccessPolicy.View,
+                SessionAccessPolicy.Create,
+                SessionAccessPolicy.Update,
+            }
+        );
 
         var groupId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
@@ -242,31 +263,43 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
 
-        groupRepo.GetByIdAsync(groupId, Arg.Any<CancellationToken>())
-            .Returns(new TrainingGroup
-            {
-                Id = groupId,
-                TenantId = TenantA,
-                OfferingId = offeringId,
-                NameEn = "Elite U14",
-                NameAr = "نخبة تحت 14",
-                MaxCapacity = 20,
-            });
-        offeringRepo.GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
-            .Returns(new ProgramOffering
-            {
-                Id = offeringId,
-                TenantId = TenantA,
-                ProgramId = Guid.NewGuid(),
-                BranchId = BranchB,
-                SeasonId = Guid.NewGuid(),
-                NameEn = "Autumn Football",
-                NameAr = "كرة القدم خريف",
-                StartDate = new DateOnly(2026, 9, 1),
-                EndDate = new DateOnly(2026, 12, 1),
-                MaxCapacity = 40,
-            });
-        scopeResolver.CanAccessBranchAsync(TenantA, BranchB, "branches.scope-override", Arg.Any<CancellationToken>())
+        groupRepo
+            .GetByIdAsync(groupId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TrainingGroup
+                {
+                    Id = groupId,
+                    TenantId = TenantA,
+                    OfferingId = offeringId,
+                    NameEn = "Elite U14",
+                    NameAr = "نخبة تحت 14",
+                    MaxCapacity = 20,
+                }
+            );
+        offeringRepo
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(
+                new ProgramOffering
+                {
+                    Id = offeringId,
+                    TenantId = TenantA,
+                    ProgramId = Guid.NewGuid(),
+                    BranchId = BranchB,
+                    SeasonId = Guid.NewGuid(),
+                    NameEn = "Autumn Football",
+                    NameAr = "كرة القدم خريف",
+                    StartDate = new DateOnly(2026, 9, 1),
+                    EndDate = new DateOnly(2026, 12, 1),
+                    MaxCapacity = 40,
+                }
+            );
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                BranchB,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         var service = new TrainingSessionService(
@@ -281,7 +314,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
             Substitute.For<ISportsCoreContract>(),
             Substitute.For<IStringLocalizer<TrainingSessionService>>(),
             Substitute.For<ISessionLifecycleNotificationService>(),
-            scopeResolver);
+            scopeResolver
+        );
 
         var result = await service.GetGroupContextAsync(groupId, CancellationToken.None);
 
@@ -292,7 +326,10 @@ public sealed class AcademyBranchAndFlsHardeningTests
     [Fact]
     public async Task AcademyEntityExistenceChecker_DeniesNullBranchEntitiesWithoutOverride_AndBlocksCrossTenantReads()
     {
-        var unprivilegedUser = CreateBackofficeUser(TenantA, permissions: new[] { "academy-athletes.view" });
+        var unprivilegedUser = CreateBackofficeUser(
+            TenantA,
+            permissions: new[] { "academy-athletes.view" }
+        );
 
         var nullBranchAthleteId = Guid.NewGuid();
         var foreignTenantAthleteId = Guid.NewGuid();
@@ -300,40 +337,74 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var nullBranchLocationId = Guid.NewGuid();
 
         var nullBranchAthlete = NewAthlete(nullBranchAthleteId, TenantA, primaryBranchId: null);
-        var foreignTenantAthlete = NewAthlete(foreignTenantAthleteId, TenantB, primaryBranchId: BranchB);
+        var foreignTenantAthlete = NewAthlete(
+            foreignTenantAthleteId,
+            TenantB,
+            primaryBranchId: BranchB
+        );
         var athleteRows = new[] { nullBranchAthlete, foreignTenantAthlete };
 
         var athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        athleteRepo.GetByIdAsync(nullBranchAthleteId, Arg.Any<CancellationToken>())
+        athleteRepo
+            .GetByIdAsync(nullBranchAthleteId, Arg.Any<CancellationToken>())
             .Returns(nullBranchAthlete);
-        athleteRepo.GetByIdAsync(foreignTenantAthleteId, Arg.Any<CancellationToken>())
+        athleteRepo
+            .GetByIdAsync(foreignTenantAthleteId, Arg.Any<CancellationToken>())
             .Returns(foreignTenantAthlete);
-        athleteRepo.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        athleteRepo
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
-                var predicate = callInfo.ArgAt<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(0).Compile();
+                var predicate = callInfo
+                    .ArgAt<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(0)
+                    .Compile();
                 return athleteRows.Where(predicate).ToList();
             });
 
         var locationRows = new[]
         {
-            new ExternalLocation { Id = branchALocationId, TenantId = TenantA, BranchId = BranchA, NameEn = "Pitch A", NameAr = "ملعب أ" },
-            new ExternalLocation { Id = nullBranchLocationId, TenantId = TenantA, BranchId = null, NameEn = "Shared Pitch", NameAr = "ملعب مشترك" },
+            new ExternalLocation
+            {
+                Id = branchALocationId,
+                TenantId = TenantA,
+                BranchId = BranchA,
+                NameEn = "Pitch A",
+                NameAr = "ملعب أ",
+            },
+            new ExternalLocation
+            {
+                Id = nullBranchLocationId,
+                TenantId = TenantA,
+                BranchId = null,
+                NameEn = "Shared Pitch",
+                NameAr = "ملعب مشترك",
+            },
         };
         var locationRepo = Substitute.For<IAcademyRepository<ExternalLocation>>();
-        locationRepo.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<ExternalLocation, bool>>>(), Arg.Any<CancellationToken>())
+        locationRepo
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<ExternalLocation, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(callInfo =>
             {
-                var predicate = callInfo.ArgAt<System.Linq.Expressions.Expression<Func<ExternalLocation, bool>>>(0).Compile();
+                var predicate = callInfo
+                    .ArgAt<System.Linq.Expressions.Expression<Func<ExternalLocation, bool>>>(0)
+                    .Compile();
                 return locationRows.Where(predicate).ToList();
             });
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.GetAccessibleBranchIdsAsync(
+        scopeResolver
+            .GetAccessibleBranchIdsAsync(
                 TenantA,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 "branches.scope-override",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { BranchA });
 
         var checker = new AcademyEntityExistenceChecker(
@@ -347,20 +418,29 @@ public sealed class AcademyBranchAndFlsHardeningTests
             Substitute.For<IAcademyRepository<TrainingSession>>(),
             locationRepo,
             unprivilegedUser,
-            scopeResolver);
+            scopeResolver
+        );
 
         (await checker.ExistsAsync("academy.athlete", nullBranchAthleteId, TenantA))
-            .Should().BeFalse("Null-branch minor media/entity checks must fail closed without branches.scope-override");
+            .Should()
+            .BeFalse(
+                "Null-branch minor media/entity checks must fail closed without branches.scope-override"
+            );
         (await checker.ExistsAsync("academy.athlete", foreignTenantAthleteId, TenantA))
-            .Should().BeFalse("Cross-tenant athlete existence must fail closed");
+            .Should()
+            .BeFalse("Cross-tenant athlete existence must fail closed");
 
         var batchLocations = await checker.ExistsBatchAsync(
             "academy.external-location",
             new[] { branchALocationId, nullBranchLocationId },
-            TenantA);
+            TenantA
+        );
         batchLocations.Should().BeEquivalentTo(new[] { branchALocationId });
 
-        var overrideUser = CreateBackofficeUser(TenantA, permissions: new[] { "academy-athletes.view", "branches.scope-override" });
+        var overrideUser = CreateBackofficeUser(
+            TenantA,
+            permissions: new[] { "academy-athletes.view", "branches.scope-override" }
+        );
         var overrideChecker = new AcademyEntityExistenceChecker(
             Substitute.For<IAcademyRepository<AcademySeason>>(),
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
@@ -372,31 +452,43 @@ public sealed class AcademyBranchAndFlsHardeningTests
             Substitute.For<IAcademyRepository<TrainingSession>>(),
             locationRepo,
             overrideUser,
-            scopeResolver);
+            scopeResolver
+        );
 
         (await overrideChecker.ExistsAsync("academy.athlete", nullBranchAthleteId, TenantA))
-            .Should().BeTrue();
+            .Should()
+            .BeTrue();
 
         var branchAAthleteId = Guid.NewGuid();
         var dataExchangeAthleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        dataExchangeAthleteRepo.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<AcademyAthlete>
-            {
-                NewAthlete(nullBranchAthleteId, TenantA, primaryBranchId: null),
-                NewAthlete(branchAAthleteId, TenantA, primaryBranchId: BranchA),
-            });
+        dataExchangeAthleteRepo
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<AcademyAthlete>
+                {
+                    NewAthlete(nullBranchAthleteId, TenantA, primaryBranchId: null),
+                    NewAthlete(branchAAthleteId, TenantA, primaryBranchId: BranchA),
+                }
+            );
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.Encrypt(Arg.Any<Guid>()).Returns(c => $"enc-{c.Arg<Guid>():N}".Substring(0, 12));
+        idEncryption
+            .Encrypt(Arg.Any<Guid>())
+            .Returns(c => $"enc-{c.Arg<Guid>():N}".Substring(0, 12));
         var restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
-        restrictedFields.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        restrictedFields
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         var exportQuery = new DataExchangeExportQuery(
             TenantA,
             null,
             null,
             null,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        );
 
         var unprivilegedProvider = new AcademyAthleteDataExchangeProvider(
             dataExchangeAthleteRepo,
@@ -408,12 +500,17 @@ public sealed class AcademyBranchAndFlsHardeningTests
             unprivilegedUser,
             scopeResolver,
             idEncryption,
-            restrictedFields);
+            restrictedFields
+        );
         var unprivilegedRows = new List<IReadOnlyDictionary<string, string?>>();
-        await foreach (var row in unprivilegedProvider.ExportRowsAsync(exportQuery, CancellationToken.None))
+        await foreach (
+            var row in unprivilegedProvider.ExportRowsAsync(exportQuery, CancellationToken.None)
+        )
             unprivilegedRows.Add(row);
 
-        unprivilegedRows.Should().ContainSingle(r => r["Id"] == idEncryption.Encrypt(branchAAthleteId));
+        unprivilegedRows
+            .Should()
+            .ContainSingle(r => r["Id"] == idEncryption.Encrypt(branchAAthleteId));
 
         var overrideProvider = new AcademyAthleteDataExchangeProvider(
             dataExchangeAthleteRepo,
@@ -425,9 +522,12 @@ public sealed class AcademyBranchAndFlsHardeningTests
             overrideUser,
             scopeResolver,
             idEncryption,
-            restrictedFields);
+            restrictedFields
+        );
         var overrideRows = new List<IReadOnlyDictionary<string, string?>>();
-        await foreach (var row in overrideProvider.ExportRowsAsync(exportQuery, CancellationToken.None))
+        await foreach (
+            var row in overrideProvider.ExportRowsAsync(exportQuery, CancellationToken.None)
+        )
             overrideRows.Add(row);
 
         overrideRows.Should().HaveCount(2);
@@ -438,34 +538,81 @@ public sealed class AcademyBranchAndFlsHardeningTests
     {
         var user = CreateBackofficeUser(
             TenantA,
-            permissions: new[] { "academy-athletes.view", "academy-athletes.update" });
+            permissions: new[] { "academy-athletes.view", "academy-athletes.update" }
+        );
 
         var nullBranchAthleteId = Guid.NewGuid();
         var branchBAthleteId = Guid.NewGuid();
         var branchAAthleteId = Guid.NewGuid();
 
-        var nullBranchAthlete = NewAthlete(nullBranchAthleteId, TenantA, primaryBranchId: null, qrToken: "tok-existing-null-branch");
-        var branchBAthlete = NewAthlete(branchBAthleteId, TenantA, primaryBranchId: BranchB, qrToken: "tok-branch-b");
-        var branchAAthlete = NewAthlete(branchAAthleteId, TenantA, primaryBranchId: BranchA, qrToken: "old-token-32bytes");
+        var nullBranchAthlete = NewAthlete(
+            nullBranchAthleteId,
+            TenantA,
+            primaryBranchId: null,
+            qrToken: "tok-existing-null-branch"
+        );
+        var branchBAthlete = NewAthlete(
+            branchBAthleteId,
+            TenantA,
+            primaryBranchId: BranchB,
+            qrToken: "tok-branch-b"
+        );
+        var branchAAthlete = NewAthlete(
+            branchAAthleteId,
+            TenantA,
+            primaryBranchId: BranchA,
+            qrToken: "old-token-32bytes"
+        );
 
         var athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        athleteRepo.GetByIdAsync(nullBranchAthleteId, Arg.Any<CancellationToken>()).Returns(nullBranchAthlete);
-        athleteRepo.GetByIdAsync(branchBAthleteId, Arg.Any<CancellationToken>()).Returns(branchBAthlete);
-        athleteRepo.GetByIdAsync(branchAAthleteId, Arg.Any<CancellationToken>()).Returns(branchAAthlete);
+        athleteRepo
+            .GetByIdAsync(nullBranchAthleteId, Arg.Any<CancellationToken>())
+            .Returns(nullBranchAthlete);
+        athleteRepo
+            .GetByIdAsync(branchBAthleteId, Arg.Any<CancellationToken>())
+            .Returns(branchBAthlete);
+        athleteRepo
+            .GetByIdAsync(branchAAthleteId, Arg.Any<CancellationToken>())
+            .Returns(branchAAthlete);
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.CanAccessBranchAsync(TenantA, BranchA, "branches.scope-override", Arg.Any<CancellationToken>()).Returns(true);
-        scopeResolver.CanAccessBranchAsync(TenantA, BranchB, "branches.scope-override", Arg.Any<CancellationToken>()).Returns(false);
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                BranchA,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                BranchB,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
 
         var guard = Substitute.For<IAcademyAssignmentScopeGuard>();
-        guard.IsAssignedCoachForAthleteAsync(TenantA, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);
+        guard
+            .IsAssignedCoachForAthleteAsync(TenantA, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(false);
         guard.IsAssignmentRestricted("academy-athletes.view").Returns(false);
 
         var qrGenerator = Substitute.For<IQrCodeGenerator>();
         qrGenerator.GeneratePngDataUri(Arg.Any<string>()).Returns("data:image/png;base64,QUJD");
 
-        var qrQueryHandler = new GetAthleteQrQueryHandler(athleteRepo, qrGenerator, user, scopeResolver, guard);
-        var nullBranchQr = await qrQueryHandler.Handle(new GetAthleteQrQuery(nullBranchAthleteId), CancellationToken.None);
+        var qrQueryHandler = new GetAthleteQrQueryHandler(
+            athleteRepo,
+            qrGenerator,
+            user,
+            scopeResolver,
+            guard
+        );
+        var nullBranchQr = await qrQueryHandler.Handle(
+            new GetAthleteQrQuery(nullBranchAthleteId),
+            CancellationToken.None
+        );
         nullBranchQr.IsFailure.Should().BeTrue();
         nullBranchQr.Error.Type.Should().Be(ErrorType.NotFound);
         qrGenerator.DidNotReceive().GeneratePngDataUri(Arg.Any<string>());
@@ -482,13 +629,23 @@ public sealed class AcademyBranchAndFlsHardeningTests
             user,
             scopeResolver,
             auditService,
-            idEncryption);
+            idEncryption
+        );
 
-        var deniedRotate = await rotateHandler.Handle(new RotateAthleteQrCommand(branchBAthleteId), CancellationToken.None);
+        var deniedRotate = await rotateHandler.Handle(
+            new RotateAthleteQrCommand(branchBAthleteId),
+            CancellationToken.None
+        );
         deniedRotate.IsFailure.Should().BeTrue();
         deniedRotate.Error.Type.Should().Be(ErrorType.NotFound);
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await auditService.DidNotReceive().LogSecurityEventAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await auditService
+            .DidNotReceive()
+            .LogSecurityEventAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
 
         var cmd = new RotateAthleteQrCommand(branchAAthleteId);
         (cmd is IContainsSecretsInResponse).Should().BeTrue();
@@ -498,13 +655,23 @@ public sealed class AcademyBranchAndFlsHardeningTests
         rotated.Value.CardToken.Should().NotBe("old-token-32bytes");
         rotated.Value.CardToken.Length.Should().Be(43);
 
-        await auditService.Received(1).LogSecurityEventAsync(
-            "ACADEMY_ATHLETE_QR_ROTATED",
-            Arg.Is<string>(details =>
-                details.Contains("AthleteId=enc-athlete-a", StringComparison.Ordinal)
-                && !details.Contains(branchAAthleteId.ToString("N"), StringComparison.OrdinalIgnoreCase)
-                && !details.Contains(branchAAthleteId.ToString("D"), StringComparison.OrdinalIgnoreCase)),
-            Arg.Any<CancellationToken>());
+        await auditService
+            .Received(1)
+            .LogSecurityEventAsync(
+                "ACADEMY_ATHLETE_QR_ROTATED",
+                Arg.Is<string>(details =>
+                    details.Contains("AthleteId=enc-athlete-a", StringComparison.Ordinal)
+                    && !details.Contains(
+                        branchAAthleteId.ToString("N"),
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    && !details.Contains(
+                        branchAAthleteId.ToString("D"),
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -518,15 +685,25 @@ public sealed class AcademyBranchAndFlsHardeningTests
         athlete.MedicalNotes = "Peanut allergy";
 
         var athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        athleteRepo.FirstOrDefaultIgnoreFiltersAsync(
+        athleteRepo
+            .FirstOrDefaultIgnoreFiltersAsync(
                 Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(athlete);
 
         var sportsContract = Substitute.For<ISportsCoreContract>();
-        sportsContract.GetPublicAthleteSportsAsync(TenantA, athlete.AthleteProfileId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<PublicAthleteSportDto>>(
-                new[] { new PublicAthleteSportDto("Football", "كرة القدم", "Futsal", "صالات") }));
+        sportsContract
+            .GetPublicAthleteSportsAsync(
+                TenantA,
+                athlete.AthleteProfileId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyList<PublicAthleteSportDto>>(
+                    new[] { new PublicAthleteSportDto("Football", "كرة القدم", "Futsal", "صالات") }
+                )
+            );
 
         var featureChecker = Substitute.For<IFeatureChecker>();
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
@@ -536,12 +713,22 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var expectedCardUrl = $"/academy/card/{Uri.EscapeDataString(token)}";
         qrGenerator.GeneratePngDataUri(expectedCardUrl, Arg.Any<int>()).Returns(expectedQrDataUri);
 
-        branchReader.GetActiveByIdAsync(TenantA, BranchA, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new BranchOperationsSummary(BranchA, TenantA, "Riyadh Main", "Asia/Riyadh")));
+        branchReader
+            .GetActiveByIdAsync(TenantA, BranchA, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new BranchOperationsSummary(BranchA, TenantA, "Riyadh Main", "Asia/Riyadh")
+                )
+            );
 
-        tenantResolver.GetByIdAsync(TenantA, Arg.Any<CancellationToken>())
-            .Returns(new TenantBasicInfo(TenantA, "Al Hilal", "HILAL", IsActive: true, IsSuspended: true));
-        featureChecker.IsEnabledAsync(TenantA, "Academy.Enabled", Arg.Any<CancellationToken>()).Returns(true);
+        tenantResolver
+            .GetByIdAsync(TenantA, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(TenantA, "Al Hilal", "HILAL", IsActive: true, IsSuspended: true)
+            );
+        featureChecker
+            .IsEnabledAsync(TenantA, "Academy.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var handler = new GetAthleteCardQueryHandler(
             athleteRepo,
@@ -549,27 +736,54 @@ public sealed class AcademyBranchAndFlsHardeningTests
             featureChecker,
             tenantResolver,
             branchReader,
-            qrGenerator);
-        var suspendedResult = await handler.Handle(new GetAthleteCardQuery(token), CancellationToken.None);
+            qrGenerator
+        );
+        var suspendedResult = await handler.Handle(
+            new GetAthleteCardQuery(token),
+            CancellationToken.None
+        );
         suspendedResult.IsFailure.Should().BeTrue();
         suspendedResult.Error.Type.Should().Be(ErrorType.NotFound);
 
-        tenantResolver.GetByIdAsync(TenantA, Arg.Any<CancellationToken>())
-            .Returns(new TenantBasicInfo(TenantA, "Al Hilal", "HILAL", IsActive: true, IsSuspended: false, IsDeleted: false));
-        featureChecker.IsEnabledAsync(TenantA, "Academy.Enabled", Arg.Any<CancellationToken>()).Returns(false);
+        tenantResolver
+            .GetByIdAsync(TenantA, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(
+                    TenantA,
+                    "Al Hilal",
+                    "HILAL",
+                    IsActive: true,
+                    IsSuspended: false,
+                    IsDeleted: false
+                )
+            );
+        featureChecker
+            .IsEnabledAsync(TenantA, "Academy.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
 
-        var disabledFeatureResult = await handler.Handle(new GetAthleteCardQuery(token), CancellationToken.None);
+        var disabledFeatureResult = await handler.Handle(
+            new GetAthleteCardQuery(token),
+            CancellationToken.None
+        );
         disabledFeatureResult.IsFailure.Should().BeTrue();
         disabledFeatureResult.Error.Type.Should().Be(ErrorType.NotFound);
 
-        featureChecker.IsEnabledAsync(TenantA, "Academy.Enabled", Arg.Any<CancellationToken>()).Returns(true);
-        var activeResult = await handler.Handle(new GetAthleteCardQuery(token), CancellationToken.None);
+        featureChecker
+            .IsEnabledAsync(TenantA, "Academy.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        var activeResult = await handler.Handle(
+            new GetAthleteCardQuery(token),
+            CancellationToken.None
+        );
         activeResult.IsSuccess.Should().BeTrue();
         activeResult.Value.Sports.Should().ContainSingle(s => s.SportNameEn == "Football");
         activeResult.Value.QrCodeDataUri.Should().Be(expectedQrDataUri);
         qrGenerator.Received(1).GeneratePngDataUri(expectedCardUrl, Arg.Any<int>());
 
-        var cardPropNames = typeof(AthleteCardDto).GetProperties().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var cardPropNames = typeof(AthleteCardDto)
+            .GetProperties()
+            .Select(p => p.Name)
+            .ToHashSet(StringComparer.Ordinal);
         cardPropNames.Should().NotContain("Id");
         cardPropNames.Should().NotContain("AthleteId");
         cardPropNames.Should().NotContain("QrCodeToken");
@@ -587,32 +801,66 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var branchBAthleteId = Guid.NewGuid();
 
         var athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        athleteRepo.GetByIdAsync(foreignAthleteId, Arg.Any<CancellationToken>())
+        athleteRepo
+            .GetByIdAsync(foreignAthleteId, Arg.Any<CancellationToken>())
             .Returns(NewAthlete(foreignAthleteId, TenantB, primaryBranchId: BranchB));
-        athleteRepo.GetByIdAsync(branchBAthleteId, Arg.Any<CancellationToken>())
+        athleteRepo
+            .GetByIdAsync(branchBAthleteId, Arg.Any<CancellationToken>())
             .Returns(NewAthlete(branchBAthleteId, TenantA, primaryBranchId: BranchB));
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.CanAccessBranchAsync(TenantA, BranchB, "branches.scope-override", Arg.Any<CancellationToken>())
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                BranchB,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         var sportsContract = Substitute.For<ISportsCoreContract>();
-        var handler = new AddAthleteSportParticipationCommandHandler(athleteRepo, sportsContract, user, scopeResolver);
+        var handler = new AddAthleteSportParticipationCommandHandler(
+            athleteRepo,
+            sportsContract,
+            user,
+            scopeResolver
+        );
 
         var crossTenant = await handler.Handle(
-            new AddAthleteSportParticipationCommand(foreignAthleteId, FootballSportId, null, "Intermediate"),
-            CancellationToken.None);
+            new AddAthleteSportParticipationCommand(
+                foreignAthleteId,
+                FootballSportId,
+                null,
+                "Intermediate"
+            ),
+            CancellationToken.None
+        );
         crossTenant.IsFailure.Should().BeTrue();
         crossTenant.Error.Type.Should().Be(ErrorType.NotFound);
 
         var foreignBranch = await handler.Handle(
-            new AddAthleteSportParticipationCommand(branchBAthleteId, FootballSportId, null, "Intermediate"),
-            CancellationToken.None);
+            new AddAthleteSportParticipationCommand(
+                branchBAthleteId,
+                FootballSportId,
+                null,
+                "Intermediate"
+            ),
+            CancellationToken.None
+        );
         foreignBranch.IsFailure.Should().BeTrue();
         foreignBranch.Error.Type.Should().Be(ErrorType.NotFound);
 
-        await sportsContract.DidNotReceive().AddSportParticipationAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>());
+        await sportsContract
+            .DidNotReceive()
+            .AddSportParticipationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string>(),
+                Arg.Any<DateOnly>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -640,25 +888,50 @@ public sealed class AcademyBranchAndFlsHardeningTests
         branchBAthlete.GuardianPhone = "+966555123456";
 
         var athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        athleteRepo.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        athleteRepo
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyAthlete> { branchAAthlete, branchBAthlete });
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.CanAccessBranchAsync(TenantA, BranchA, "branches.scope-override", Arg.Any<CancellationToken>()).Returns(true);
-        scopeResolver.CanAccessBranchAsync(TenantA, BranchB, "branches.scope-override", Arg.Any<CancellationToken>()).Returns(false);
-        scopeResolver.GetAccessibleBranchIdsAsync(
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                BranchA,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                BranchB,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+        scopeResolver
+            .GetAccessibleBranchIdsAsync(
                 TenantA,
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 "branches.scope-override",
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { BranchA });
 
         var guard = Substitute.For<IAcademyAssignmentScopeGuard>();
         guard.IsAssignmentRestricted("academy-athletes.view").Returns(false);
 
         var sportsContract = Substitute.For<ISportsCoreContract>();
-        sportsContract.GetAthleteParticipationsAsync(Arg.Any<Guid>(), TenantA, Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(Array.Empty<AthleteSportParticipationDto>()));
+        sportsContract
+            .GetAthleteParticipationsAsync(Arg.Any<Guid>(), TenantA, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success<IReadOnlyList<AthleteSportParticipationDto>>(
+                    Array.Empty<AthleteSportParticipationDto>()
+                )
+            );
 
         var athletesHandler = new GetAthletesQueryHandler(
             athleteRepo,
@@ -669,17 +942,31 @@ public sealed class AcademyBranchAndFlsHardeningTests
             Substitute.For<IAcademyRepository<AcademyProgram>>(),
             scopeResolver,
             guard,
-            Substitute.For<IAcademyRepository<GroupMembership>>());
+            Substitute.For<IAcademyRepository<GroupMembership>>()
+        );
 
-        var branchForbidden = await athletesHandler.Handle(new GetAthletesQuery(BranchId: BranchB), CancellationToken.None);
+        var branchForbidden = await athletesHandler.Handle(
+            new GetAthletesQuery(BranchId: BranchB),
+            CancellationToken.None
+        );
         branchForbidden.IsFailure.Should().BeTrue();
         branchForbidden.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        var phoneOracleSearch = await athletesHandler.Handle(new GetAthletesQuery(Search: "555123456"), CancellationToken.None);
+        var phoneOracleSearch = await athletesHandler.Handle(
+            new GetAthletesQuery(Search: "555123456"),
+            CancellationToken.None
+        );
         phoneOracleSearch.IsSuccess.Should().BeTrue();
-        phoneOracleSearch.Value.Should().BeEmpty("Callers lacking guardian phone authority must not perform blind-oracle phone searches");
+        phoneOracleSearch
+            .Value.Should()
+            .BeEmpty(
+                "Callers lacking guardian phone authority must not perform blind-oracle phone searches"
+            );
 
-        var nameSearch = await athletesHandler.Handle(new GetAthletesQuery(Search: "Tariq"), CancellationToken.None);
+        var nameSearch = await athletesHandler.Handle(
+            new GetAthletesQuery(Search: "Tariq"),
+            CancellationToken.None
+        );
         nameSearch.IsSuccess.Should().BeTrue();
         nameSearch.Value.Should().ContainSingle(a => a.Id == branchAAthlete.Id);
         var dto = nameSearch.Value[0];
@@ -695,60 +982,144 @@ public sealed class AcademyBranchAndFlsHardeningTests
             user,
             scopeResolver,
             guard,
-            Substitute.For<IAcademyRepository<GroupMembership>>());
+            Substitute.For<IAcademyRepository<GroupMembership>>()
+        );
 
-        var guardianBranchDenied = await guardianHandler.Handle(new SearchGuardiansQuery(BranchId: BranchB), CancellationToken.None);
+        var guardianBranchDenied = await guardianHandler.Handle(
+            new SearchGuardiansQuery(BranchId: BranchB),
+            CancellationToken.None
+        );
         guardianBranchDenied.IsFailure.Should().BeTrue();
         guardianBranchDenied.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        var guardianPhoneOracle = await guardianHandler.Handle(new SearchGuardiansQuery(Query: "555123456"), CancellationToken.None);
+        var guardianPhoneOracle = await guardianHandler.Handle(
+            new SearchGuardiansQuery(Query: "555123456"),
+            CancellationToken.None
+        );
         guardianPhoneOracle.IsSuccess.Should().BeTrue();
-        guardianPhoneOracle.Value.Should().BeEmpty("SearchGuardians must prevent blind-oracle guardian phone queries");
+        guardianPhoneOracle
+            .Value.Should()
+            .BeEmpty("SearchGuardians must prevent blind-oracle guardian phone queries");
     }
 
     [Fact]
     public async Task Offerings_Locations_Overview_And_IntakeQuotas_EnforceBranchScope_AndNumericLimits()
     {
-        var user = CreateBackofficeUser(TenantA, permissions: new[] { "academy-offerings.view", "academy-locations.view", "academy-locations.create", "academy-athletes.create", "academy-overview.view" });
+        var user = CreateBackofficeUser(
+            TenantA,
+            permissions: new[]
+            {
+                "academy-offerings.view",
+                "academy-locations.view",
+                "academy-locations.create",
+                "academy-athletes.create",
+                "academy-overview.view",
+            }
+        );
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.CanAccessBranchAsync(TenantA, BranchA, "branches.scope-override", Arg.Any<CancellationToken>()).Returns(true);
-        scopeResolver.CanAccessBranchAsync(TenantA, BranchB, "branches.scope-override", Arg.Any<CancellationToken>()).Returns(false);
-        scopeResolver.GetAccessibleBranchIdsAsync(TenantA, Arg.Any<IReadOnlyCollection<Guid>>(), "branches.scope-override", Arg.Any<CancellationToken>())
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                BranchA,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                BranchB,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(false);
+        scopeResolver
+            .GetAccessibleBranchIdsAsync(
+                TenantA,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { BranchA });
 
         var offeringsHandler = new GetProgramOfferingsQueryHandler(
             Substitute.For<IAcademyRepository<ProgramOffering>>(),
             user,
-            scopeResolver);
-        (await offeringsHandler.Handle(new GetProgramOfferingsQuery(BranchId: BranchB), CancellationToken.None))
-            .Error.Type.Should().Be(ErrorType.Forbidden);
+            scopeResolver
+        );
+        (
+            await offeringsHandler.Handle(
+                new GetProgramOfferingsQuery(BranchId: BranchB),
+                CancellationToken.None
+            )
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
 
         var getLocationsHandler = new GetExternalLocationsQueryHandler(
             Substitute.For<IAcademyRepository<ExternalLocation>>(),
             user,
-            scopeResolver);
-        (await getLocationsHandler.Handle(new GetExternalLocationsQuery(BranchId: BranchB), CancellationToken.None))
-            .Error.Type.Should().Be(ErrorType.Forbidden);
+            scopeResolver
+        );
+        (
+            await getLocationsHandler.Handle(
+                new GetExternalLocationsQuery(BranchId: BranchB),
+                CancellationToken.None
+            )
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
 
         var createLocationHandler = new CreateExternalLocationCommandHandler(
             Substitute.For<IAcademyRepository<ExternalLocation>>(),
             Substitute.For<IAcademyUnitOfWork>(),
             user,
             CreateLocalizer(),
-            scopeResolver);
-        (await createLocationHandler.Handle(
-                new CreateExternalLocationCommand(BranchId: null, "Shared Hub", "مركز مشترك", null, null, null, null),
-                CancellationToken.None))
-            .Error.Type.Should().Be(ErrorType.Forbidden);
-        (await createLocationHandler.Handle(
-                new CreateExternalLocationCommand(BranchId: BranchB, "Branch B Hub", "مركز ب", null, null, null, null),
-                CancellationToken.None))
-            .Error.Type.Should().Be(ErrorType.Forbidden);
+            scopeResolver
+        );
+        (
+            await createLocationHandler.Handle(
+                new CreateExternalLocationCommand(
+                    BranchId: null,
+                    "Shared Hub",
+                    "مركز مشترك",
+                    null,
+                    null,
+                    null,
+                    null
+                ),
+                CancellationToken.None
+            )
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
+        (
+            await createLocationHandler.Handle(
+                new CreateExternalLocationCommand(
+                    BranchId: BranchB,
+                    "Branch B Hub",
+                    "مركز ب",
+                    null,
+                    null,
+                    null,
+                    null
+                ),
+                CancellationToken.None
+            )
+        )
+            .Error.Type.Should()
+            .Be(ErrorType.Forbidden);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(TenantA, "Academy.MaxAthletes", Arg.Any<CancellationToken>()).Returns(2);
-        featureChecker.GetLimitAsync(TenantA, "Academy.MaxPrograms", Arg.Any<CancellationToken>()).Returns(10);
-        featureChecker.GetLimitAsync(TenantA, "Academy.MaxTrainingGroups", Arg.Any<CancellationToken>()).Returns(25);
+        featureChecker
+            .GetLimitAsync(TenantA, "Academy.MaxAthletes", Arg.Any<CancellationToken>())
+            .Returns(2);
+        featureChecker
+            .GetLimitAsync(TenantA, "Academy.MaxPrograms", Arg.Any<CancellationToken>())
+            .Returns(10);
+        featureChecker
+            .GetLimitAsync(TenantA, "Academy.MaxTrainingGroups", Arg.Any<CancellationToken>())
+            .Returns(25);
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.Encrypt(TenantA).Returns("enc-tenant-a");
@@ -763,9 +1134,13 @@ public sealed class AcademyBranchAndFlsHardeningTests
             featureChecker,
             scopeResolver,
             idEncryption,
-            Substitute.For<IAcademyAssignmentScopeGuard>());
+            Substitute.For<IAcademyAssignmentScopeGuard>()
+        );
 
-        var overview = await overviewHandler.Handle(new GetAcademyOverviewQuery(), CancellationToken.None);
+        var overview = await overviewHandler.Handle(
+            new GetAcademyOverviewQuery(),
+            CancellationToken.None
+        );
         overview.IsSuccess.Should().BeTrue();
         overview.Value.IsEnabled.Should().BeTrue();
         overview.Value.MaxAthletes.Should().Be(2);
@@ -774,7 +1149,11 @@ public sealed class AcademyBranchAndFlsHardeningTests
         overview.Value.TenantId.Should().Be("enc-tenant-a");
 
         var athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        athleteRepo.CountAsync(Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        athleteRepo
+            .CountAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(2);
 
         var adultHandler = new RegisterAdultAthleteCommandHandler(
@@ -786,7 +1165,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
             user,
             featureChecker,
             scopeResolver,
-            Substitute.For<ITenantInfoResolver>());
+            Substitute.For<ITenantInfoResolver>()
+        );
 
         var quotaResult = await adultHandler.Handle(
             new RegisterAdultAthleteCommand(
@@ -802,8 +1182,10 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 null,
                 null,
                 true,
-                null),
-            CancellationToken.None);
+                null
+            ),
+            CancellationToken.None
+        );
 
         quotaResult.IsFailure.Should().BeTrue();
         quotaResult.Error.Type.Should().Be(ErrorType.Conflict);
@@ -814,17 +1196,31 @@ public sealed class AcademyBranchAndFlsHardeningTests
     public async Task FieldRestrictionEnforcementBehavior_And_AllFourNestedWrapperHandlers_RejectRestrictedWrites()
     {
         var restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
-        restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-athletes", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "PhoneNumber" }));
-        restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-sessions", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ObjectivesEn" }));
-        restrictedFieldsResolver.GetRestrictedFieldsAsync("academy-attendance", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Reason" }));
+        restrictedFieldsResolver
+            .GetRestrictedFieldsAsync("academy-athletes", Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "PhoneNumber" }
+                )
+            );
+        restrictedFieldsResolver
+            .GetRestrictedFieldsAsync("academy-sessions", Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ObjectivesEn" }
+                )
+            );
+        restrictedFieldsResolver
+            .GetRestrictedFieldsAsync("academy-attendance", Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Reason" })
+            );
 
         var localizer = CreateLocalizer();
-        var behavior = new FieldRestrictionEnforcementBehavior<RegisterAdultAthleteCommand, Result<AthleteDto>>(
-            restrictedFieldsResolver,
-            localizer);
+        var behavior = new FieldRestrictionEnforcementBehavior<
+            RegisterAdultAthleteCommand,
+            Result<AthleteDto>
+        >(restrictedFieldsResolver, localizer);
 
         var handlerInvoked = false;
         var directResult = await behavior.Handle(
@@ -841,13 +1237,17 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 null,
                 null,
                 true,
-                null),
+                null
+            ),
             () =>
             {
                 handlerInvoked = true;
-                return Task.FromResult(Result.Failure<AthleteDto>(Error.Problem("Should not execute")));
+                return Task.FromResult(
+                    Result.Failure<AthleteDto>(Error.Problem("Should not execute"))
+                );
             },
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         handlerInvoked.Should().BeFalse();
         directResult.IsFailure.Should().BeTrue();
@@ -856,7 +1256,16 @@ public sealed class AcademyBranchAndFlsHardeningTests
         directResult.Error.Message.Should().NotContain("PhoneNumber");
         directResult.Error.Message.Should().NotContain("+966555888999");
 
-        var user = CreateBackofficeUser(TenantA, permissions: new[] { SessionAccessPolicy.Create, SessionAccessPolicy.Update, AttendanceAccessPolicy.Record, AttendanceAccessPolicy.Override });
+        var user = CreateBackofficeUser(
+            TenantA,
+            permissions: new[]
+            {
+                SessionAccessPolicy.Create,
+                SessionAccessPolicy.Update,
+                AttendanceAccessPolicy.Record,
+                AttendanceAccessPolicy.Override,
+            }
+        );
         var sessionStore = Substitute.For<ITrainingSessionStore>();
         var groupRepo = Substitute.For<IAcademyRepository<TrainingGroup>>();
         var sessionService = new TrainingSessionService(
@@ -871,9 +1280,15 @@ public sealed class AcademyBranchAndFlsHardeningTests
             Substitute.For<ISportsCoreContract>(),
             Substitute.For<IStringLocalizer<TrainingSessionService>>(),
             Substitute.For<ISessionLifecycleNotificationService>(),
-            Substitute.For<IOperationalScopeAccessResolver>());
+            Substitute.For<IOperationalScopeAccessResolver>()
+        );
 
-        var sessionHandler = new TrainingSessionCommandHandler(sessionService, user, restrictedFieldsResolver, localizer);
+        var sessionHandler = new TrainingSessionCommandHandler(
+            sessionService,
+            user,
+            restrictedFieldsResolver,
+            localizer
+        );
         var restrictedSchedule = new TrainingSessionSchedule(
             Guid.NewGuid(),
             DateTime.UtcNow.AddHours(2),
@@ -886,13 +1301,20 @@ public sealed class AcademyBranchAndFlsHardeningTests
             null,
             null,
             null,
-            null);
+            null
+        );
 
-        var createSessionResult = await sessionHandler.Handle(new CreateTrainingSessionCommand(restrictedSchedule), CancellationToken.None);
+        var createSessionResult = await sessionHandler.Handle(
+            new CreateTrainingSessionCommand(restrictedSchedule),
+            CancellationToken.None
+        );
         createSessionResult.IsFailure.Should().BeTrue();
         createSessionResult.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
 
-        var rescheduleResult = await sessionHandler.Handle(new RescheduleTrainingSessionCommand(Guid.NewGuid(), restrictedSchedule), CancellationToken.None);
+        var rescheduleResult = await sessionHandler.Handle(
+            new RescheduleTrainingSessionCommand(Guid.NewGuid(), restrictedSchedule),
+            CancellationToken.None
+        );
         rescheduleResult.IsFailure.Should().BeTrue();
         rescheduleResult.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
 
@@ -906,9 +1328,15 @@ public sealed class AcademyBranchAndFlsHardeningTests
             sessionStore,
             attendanceStore,
             Substitute.For<IStringLocalizer<SessionAttendanceService>>(),
-            Substitute.For<IOperationalScopeAccessResolver>());
+            Substitute.For<IOperationalScopeAccessResolver>()
+        );
 
-        var recordHandler = new RecordSessionAttendanceCommandHandler(attendanceService, user, restrictedFieldsResolver, localizer);
+        var recordHandler = new RecordSessionAttendanceCommandHandler(
+            attendanceService,
+            user,
+            restrictedFieldsResolver,
+            localizer
+        );
         var recordResult = await recordHandler.Handle(
             new RecordSessionAttendanceCommand(
                 Guid.NewGuid(),
@@ -918,29 +1346,58 @@ public sealed class AcademyBranchAndFlsHardeningTests
                     {
                         new AttendanceEntry(Guid.NewGuid(), "Present", null),
                         new AttendanceEntry(Guid.NewGuid(), "Absent", "Restricted medical reason"),
-                    })),
-            CancellationToken.None);
+                    }
+                )
+            ),
+            CancellationToken.None
+        );
         recordResult.IsFailure.Should().BeTrue();
         recordResult.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
 
-        var correctHandler = new CorrectSessionAttendanceCommandHandler(attendanceService, user, restrictedFieldsResolver, localizer);
+        var correctHandler = new CorrectSessionAttendanceCommandHandler(
+            attendanceService,
+            user,
+            restrictedFieldsResolver,
+            localizer
+        );
         var correctResult = await correctHandler.Handle(
             new CorrectSessionAttendanceCommand(
                 Guid.NewGuid(),
                 Guid.NewGuid(),
-                new CorrectAttendanceRequest("v1", "s1", "Excused", "Restricted reason update", "Coach correction")),
-            CancellationToken.None);
+                new CorrectAttendanceRequest(
+                    "v1",
+                    "s1",
+                    "Excused",
+                    "Restricted reason update",
+                    "Coach correction"
+                )
+            ),
+            CancellationToken.None
+        );
         correctResult.IsFailure.Should().BeTrue();
         correctResult.Error.Code.Should().Be(ErrorCodes.FieldRestricted);
 
-        await sessionStore.DidNotReceive().FindAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await sessionStore
+            .DidNotReceive()
+            .FindAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task YouthSafeguarding_EnforcesAuditFailClosed_CanonicalDsrPerm_AgeMinValue_Evaluator_AndGroupRosterRedaction()
     {
-        AgePolicy.ExactAge((DateOnly?)DateOnly.MinValue, new DateOnly(2026, 11, 29)).Should().BeNull();
-        YouthSafeguardingPolicy.IsMinorByDateOfBirth(DateOnly.MinValue, new DateOnly(2026, 11, 29)).Should().BeFalse();
+        AgePolicy
+            .ExactAge((DateOnly?)DateOnly.MinValue, new DateOnly(2026, 11, 29))
+            .Should()
+            .BeNull();
+        YouthSafeguardingPolicy
+            .IsMinorByDateOfBirth(DateOnly.MinValue, new DateOnly(2026, 11, 29))
+            .Should()
+            .BeFalse();
 
         var athlete = new YouthAthleteRecord(
             Guid.NewGuid(),
@@ -953,14 +1410,29 @@ public sealed class AcademyBranchAndFlsHardeningTests
             GuardianName: "Khalid Al-Qahtani",
             GuardianPhone: "+966555010203",
             EmergencyContactName: "Sara Al-Qahtani",
-            EmergencyContactPhone: "+966555090807");
+            EmergencyContactPhone: "+966555090807"
+        );
 
         var legacyPhantomUser = CreateBackofficeUser(
             TenantA,
-            permissions: new[] { "compliance.dsr.view", "party.people.manage-pii", "academy-athletes.view" });
+            permissions: new[]
+            {
+                "compliance.dsr.view",
+                "party.people.manage-pii",
+                "academy-athletes.view",
+            }
+        );
 
-        var phantomView = YouthSafeguardingPolicy.SanitizeForUser(athlete, legacyPhantomUser, TenantA);
-        phantomView.NationalId.Should().BeNull("Dotted compliance.dsr.view and party.people.manage-pii must NOT unlock NationalId");
+        var phantomView = YouthSafeguardingPolicy.SanitizeForUser(
+            athlete,
+            legacyPhantomUser,
+            TenantA
+        );
+        phantomView
+            .NationalId.Should()
+            .BeNull(
+                "Dotted compliance.dsr.view and party.people.manage-pii must NOT unlock NationalId"
+            );
         phantomView.GuardianPhone.Should().BeNull();
         phantomView.EmergencyContactName.Should().BeNull();
         phantomView.EmergencyContactPhone.Should().BeNull();
@@ -970,8 +1442,11 @@ public sealed class AcademyBranchAndFlsHardeningTests
             CreatePlatformAdminUser(TenantA),
             TenantA,
             auditService: null,
-            hasAuditedPlatformOverride: true);
-        noAuditOverrideFailClosed.NationalId.Should().BeNull("Platform override without IAuditService must fail closed");
+            hasAuditedPlatformOverride: true
+        );
+        noAuditOverrideFailClosed
+            .NationalId.Should()
+            .BeNull("Platform override without IAuditService must fail closed");
         noAuditOverrideFailClosed.GuardianPhone.Should().BeNull();
         noAuditOverrideFailClosed.EmergencyContactPhone.Should().BeNull();
 
@@ -981,87 +1456,138 @@ public sealed class AcademyBranchAndFlsHardeningTests
             legacyPhantomUser,
             TenantA,
             auditService,
-            hasAuditedPlatformOverride: true);
-        adminOverrideDenied.NationalId.Should().BeNull("Tenant backoffice admin without IsSystemProtectedAdmin must not trigger platform override");
-        await auditService.DidNotReceive().LogSecurityEventAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            hasAuditedPlatformOverride: true
+        );
+        adminOverrideDenied
+            .NationalId.Should()
+            .BeNull(
+                "Tenant backoffice admin without IsSystemProtectedAdmin must not trigger platform override"
+            );
+        await auditService
+            .DidNotReceive()
+            .LogSecurityEventAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
 
         var auditedOverrideSuccess = await YouthSafeguardingPolicy.SanitizeForUserAsync(
             athlete,
             CreatePlatformAdminUser(TenantA),
             TenantA,
             auditService,
-            hasAuditedPlatformOverride: true);
+            hasAuditedPlatformOverride: true
+        );
         auditedOverrideSuccess.NationalId.Should().Be("1099887766");
         auditedOverrideSuccess.GuardianPhone.Should().Be("+966555010203");
         auditedOverrideSuccess.EmergencyContactPhone.Should().Be("+966555090807");
-        await auditService.Received(1).LogSecurityEventAsync(
-            "ACADEMY_SAFEGUARDING_PLATFORM_OVERRIDE",
-            Arg.Is<string>(s => s.Contains($"AthleteId={athlete.AthleteId}", StringComparison.Ordinal)),
-            Arg.Any<CancellationToken>());
+        await auditService
+            .Received(1)
+            .LogSecurityEventAsync(
+                "ACADEMY_SAFEGUARDING_PLATFORM_OVERRIDE",
+                Arg.Is<string>(s =>
+                    s.Contains($"AthleteId={athlete.AthleteId}", StringComparison.Ordinal)
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         var guard = Substitute.For<IAcademyAssignmentScopeGuard>();
-        guard.IsAssignedCoachForAthleteAsync(TenantA, athlete.AthleteId, Arg.Any<CancellationToken>()).Returns(true);
+        guard
+            .IsAssignedCoachForAthleteAsync(
+                TenantA,
+                athlete.AthleteId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var evaluator = new AcademyYouthSafeguardingFieldEvaluator(
             CreateBackofficeUser(TenantA, permissions: new[] { "academy-attendance.record" }),
-            guard);
-        evaluator.CanEvaluate(new FieldRestrictionContext("academy-athletes", TenantA, athlete.AthleteId)).Should().BeTrue();
-        evaluator.CanEvaluate(new FieldRestrictionContext("crm-leads", TenantA, athlete.AthleteId)).Should().BeFalse();
+            guard
+        );
+        evaluator
+            .CanEvaluate(
+                new FieldRestrictionContext("academy-athletes", TenantA, athlete.AthleteId)
+            )
+            .Should()
+            .BeTrue();
+        evaluator
+            .CanEvaluate(new FieldRestrictionContext("crm-leads", TenantA, athlete.AthleteId))
+            .Should()
+            .BeFalse();
 
         var coachRestricted = await evaluator.GetRestrictedFieldsAsync(
             new FieldRestrictionContext(
                 "academy-athletes",
                 TenantA,
                 athlete.AthleteId,
-                Attributes: new Dictionary<string, string> { ["emergencyCarePurpose"] = "true" }));
+                Attributes: new Dictionary<string, string> { ["emergencyCarePurpose"] = "true" }
+            )
+        );
         coachRestricted.Should().Contain("NationalId");
         coachRestricted.Should().NotContain("GuardianPhone");
         coachRestricted.Should().NotContain("EmergencyContactPhone");
         coachRestricted.Should().NotContain("MedicalNotes");
 
-        var groupViewer = CreateBackofficeUser(TenantA, permissions: new[] { "academy-groups.view" });
+        var groupViewer = CreateBackofficeUser(
+            TenantA,
+            permissions: new[] { "academy-groups.view" }
+        );
         var groupId = Guid.NewGuid();
         var offeringId = Guid.NewGuid();
         var enrollmentId = Guid.NewGuid();
 
         var groupRepo = Substitute.For<IAcademyRepository<TrainingGroup>>();
-        groupRepo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(new TrainingGroup
-        {
-            Id = groupId,
-            TenantId = TenantA,
-            OfferingId = offeringId,
-            NameEn = "U12 Squad",
-            NameAr = "تحت 12",
-            MaxCapacity = 20,
-        });
-        var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-        offeringRepo.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(new ProgramOffering
-        {
-            Id = offeringId,
-            TenantId = TenantA,
-            BranchId = BranchA,
-            ProgramId = Guid.NewGuid(),
-            SeasonId = Guid.NewGuid(),
-            NameEn = "Spring",
-            NameAr = "ربيع",
-            StartDate = new DateOnly(2026, 3, 1),
-            EndDate = new DateOnly(2026, 5, 1),
-            MaxCapacity = 20,
-        });
-        var membershipRepo = Substitute.For<IAcademyRepository<GroupMembership>>();
-        membershipRepo.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<GroupMembership, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<GroupMembership>
-            {
-                new()
+        groupRepo
+            .GetByIdAsync(groupId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TrainingGroup
                 {
-                    Id = Guid.NewGuid(),
+                    Id = groupId,
                     TenantId = TenantA,
-                    GroupId = groupId,
-                    AthleteId = athlete.AthleteId,
-                    EnrollmentId = enrollmentId,
-                    StartDate = new DateOnly(2026, 3, 2),
-                    Status = GroupMembershipStatus.Active,
-                },
-            });
+                    OfferingId = offeringId,
+                    NameEn = "U12 Squad",
+                    NameAr = "تحت 12",
+                    MaxCapacity = 20,
+                }
+            );
+        var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
+        offeringRepo
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(
+                new ProgramOffering
+                {
+                    Id = offeringId,
+                    TenantId = TenantA,
+                    BranchId = BranchA,
+                    ProgramId = Guid.NewGuid(),
+                    SeasonId = Guid.NewGuid(),
+                    NameEn = "Spring",
+                    NameAr = "ربيع",
+                    StartDate = new DateOnly(2026, 3, 1),
+                    EndDate = new DateOnly(2026, 5, 1),
+                    MaxCapacity = 20,
+                }
+            );
+        var membershipRepo = Substitute.For<IAcademyRepository<GroupMembership>>();
+        membershipRepo
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<GroupMembership, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<GroupMembership>
+                {
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = TenantA,
+                        GroupId = groupId,
+                        AthleteId = athlete.AthleteId,
+                        EnrollmentId = enrollmentId,
+                        StartDate = new DateOnly(2026, 3, 2),
+                        Status = GroupMembershipStatus.Active,
+                    },
+                }
+            );
 
         var athleteEntity = NewAthlete(athlete.AthleteId, TenantA, primaryBranchId: BranchA);
         athleteEntity.DateOfBirth = athlete.DateOfBirth;
@@ -1070,16 +1596,28 @@ public sealed class AcademyBranchAndFlsHardeningTests
         athleteEntity.EmergencyContactName = athlete.EmergencyContactName;
         athleteEntity.EmergencyContactPhone = athlete.EmergencyContactPhone;
         var athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        athleteRepo.GetByIdAsync(athlete.AthleteId, Arg.Any<CancellationToken>()).Returns(athleteEntity);
+        athleteRepo
+            .GetByIdAsync(athlete.AthleteId, Arg.Any<CancellationToken>())
+            .Returns(athleteEntity);
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.CanAccessBranchAsync(TenantA, BranchA, "branches.scope-override", Arg.Any<CancellationToken>()).Returns(true);
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                BranchA,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
         var groupGuard = Substitute.For<IAcademyAssignmentScopeGuard>();
         groupGuard.IsAssignmentRestricted("academy-groups.view").Returns(false);
-        groupGuard.IsAssignedCoachForGroupAsync(TenantA, groupId, Arg.Any<CancellationToken>()).Returns(false);
+        groupGuard
+            .IsAssignedCoachForGroupAsync(TenantA, groupId, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var restrictedResolver = Substitute.For<IRestrictedFieldsResolver>();
-        restrictedResolver.GetRestrictedFieldsAsync("academy-athletes", Arg.Any<CancellationToken>())
+        restrictedResolver
+            .GetRestrictedFieldsAsync("academy-athletes", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var rosterHandler = new GetGroupRosterQueryHandler(
@@ -1091,12 +1629,21 @@ public sealed class AcademyBranchAndFlsHardeningTests
             groupViewer,
             scopeResolver,
             groupGuard,
-            restrictedResolver);
+            restrictedResolver
+        );
 
-        var roster = await rosterHandler.Handle(new GetGroupRosterQuery(groupId), CancellationToken.None);
+        var roster = await rosterHandler.Handle(
+            new GetGroupRosterQuery(groupId),
+            CancellationToken.None
+        );
         roster.IsSuccess.Should().BeTrue();
         roster.Value.Should().ContainSingle();
-        roster.Value[0].DateOfBirth.Should().BeNull("Group viewer without athletes/safeguarding/assignment cannot inspect DateOfBirth");
+        roster
+            .Value[0]
+            .DateOfBirth.Should()
+            .BeNull(
+                "Group viewer without athletes/safeguarding/assignment cannot inspect DateOfBirth"
+            );
         roster.Value[0].EmergencyPhone.Should().BeNull();
         roster.Value[0].EmergencyContactName.Should().BeNull();
         roster.Value[0].EmergencyContactPhone.Should().BeNull();
@@ -1106,28 +1653,37 @@ public sealed class AcademyBranchAndFlsHardeningTests
     [Fact]
     public async Task ExportOperationalData_EnforcesDatasetAllowlist_PerDatasetPbac_CsvNeutralization_AndEncryptedIds()
     {
-        var enrollmentOnlyUser = CreateBackofficeUser(TenantA, permissions: new[] { "academy-enrollments.view" });
+        var enrollmentOnlyUser = CreateBackofficeUser(
+            TenantA,
+            permissions: new[] { "academy-enrollments.view" }
+        );
         var offeringId = Guid.NewGuid();
         var athleteId = Guid.NewGuid();
 
         var offeringRepo = Substitute.For<IAcademyRepository<ProgramOffering>>();
-        offeringRepo.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<ProgramOffering>
-            {
-                new()
+        offeringRepo
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<ProgramOffering, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<ProgramOffering>
                 {
-                    Id = offeringId,
-                    TenantId = TenantA,
-                    ProgramId = Guid.NewGuid(),
-                    BranchId = BranchA,
-                    SeasonId = Guid.NewGuid(),
-                    NameEn = "Football Camp",
-                    NameAr = "معسكر",
-                    StartDate = new DateOnly(2026, 6, 1),
-                    EndDate = new DateOnly(2026, 8, 1),
-                    MaxCapacity = 30,
-                },
-            });
+                    new()
+                    {
+                        Id = offeringId,
+                        TenantId = TenantA,
+                        ProgramId = Guid.NewGuid(),
+                        BranchId = BranchA,
+                        SeasonId = Guid.NewGuid(),
+                        NameEn = "Football Camp",
+                        NameAr = "معسكر",
+                        StartDate = new DateOnly(2026, 6, 1),
+                        EndDate = new DateOnly(2026, 8, 1),
+                        MaxCapacity = 30,
+                    },
+                }
+            );
 
         var athlete = NewAthlete(athleteId, TenantA, primaryBranchId: BranchA);
         athlete.FirstNameEn = "\u202E=CMD|' /C calc'!A0";
@@ -1136,29 +1692,58 @@ public sealed class AcademyBranchAndFlsHardeningTests
         athlete.GuardianPhone = "+966555444333";
 
         var athleteRepo = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-        athleteRepo.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        athleteRepo
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyAthlete> { athlete });
 
         var enrollmentRepo = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-        enrollmentRepo.FindAsync(Arg.Any<System.Linq.Expressions.Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<AcademyEnrollment>
-            {
-                new() { Id = Guid.NewGuid(), TenantId = TenantA, AthleteId = athleteId, OfferingId = offeringId },
-            });
+        enrollmentRepo
+            .FindAsync(
+                Arg.Any<System.Linq.Expressions.Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<AcademyEnrollment>
+                {
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        TenantId = TenantA,
+                        AthleteId = athleteId,
+                        OfferingId = offeringId,
+                    },
+                }
+            );
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.GetAccessibleBranchIdsAsync(TenantA, Arg.Any<IReadOnlyCollection<Guid>>(), "branches.scope-override", Arg.Any<CancellationToken>())
+        scopeResolver
+            .GetAccessibleBranchIdsAsync(
+                TenantA,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { BranchA });
 
         var guard = Substitute.For<IAcademyAssignmentScopeGuard>();
         guard.IsAssignmentRestricted(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
 
         var restrictedResolver = Substitute.For<IRestrictedFieldsResolver>();
-        restrictedResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "dateOfBirth" }));
+        restrictedResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(
+                    new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "dateOfBirth" }
+                )
+            );
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.Encrypt(Arg.Any<Guid>()).Returns(callInfo => $"enc-{callInfo.Arg<Guid>():N}".Substring(0, 12));
+        idEncryption
+            .Encrypt(Arg.Any<Guid>())
+            .Returns(callInfo => $"enc-{callInfo.Arg<Guid>():N}".Substring(0, 12));
 
         var handler = new ExportAcademyOperationalDataQueryHandler(
             enrollmentRepo,
@@ -1172,18 +1757,28 @@ public sealed class AcademyBranchAndFlsHardeningTests
             scopeResolver,
             guard,
             restrictedResolver,
-            idEncryption);
+            idEncryption
+        );
 
-        var invalidDataset = await handler.Handle(new ExportAcademyOperationalDataQuery("payments"), CancellationToken.None);
+        var invalidDataset = await handler.Handle(
+            new ExportAcademyOperationalDataQuery("payments"),
+            CancellationToken.None
+        );
         invalidDataset.IsFailure.Should().BeTrue();
         invalidDataset.Error.Type.Should().Be(ErrorType.Validation);
         invalidDataset.Error.Code.Should().Be("Academy.Export.InvalidDataset");
 
-        var unauthorizedAthletesExport = await handler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+        var unauthorizedAthletesExport = await handler.Handle(
+            new ExportAcademyOperationalDataQuery("athletes"),
+            CancellationToken.None
+        );
         unauthorizedAthletesExport.IsFailure.Should().BeTrue();
         unauthorizedAthletesExport.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        var athleteViewer = CreateBackofficeUser(TenantA, permissions: new[] { "academy-athletes.view" });
+        var athleteViewer = CreateBackofficeUser(
+            TenantA,
+            permissions: new[] { "academy-athletes.view" }
+        );
         var authorizedHandler = new ExportAcademyOperationalDataQueryHandler(
             enrollmentRepo,
             offeringRepo,
@@ -1196,9 +1791,13 @@ public sealed class AcademyBranchAndFlsHardeningTests
             scopeResolver,
             guard,
             restrictedResolver,
-            idEncryption);
+            idEncryption
+        );
 
-        var csvResult = await authorizedHandler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+        var csvResult = await authorizedHandler.Handle(
+            new ExportAcademyOperationalDataQuery("athletes"),
+            CancellationToken.None
+        );
         csvResult.IsSuccess.Should().BeTrue();
         var csv = Encoding.UTF8.GetString(csvResult.Value.CsvBytes);
         csv.Should().Contain("'=CMD|' /C calc'!A0");
@@ -1221,9 +1820,27 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
 
         Assert.Throws<ArgumentNullException>(() =>
-            new SessionLifecycleNotificationService(db, notificationService, staffReader, adminReader, logger, null!, tenantResolver));
+            new SessionLifecycleNotificationService(
+                db,
+                notificationService,
+                staffReader,
+                adminReader,
+                logger,
+                null!,
+                tenantResolver
+            )
+        );
         Assert.Throws<ArgumentNullException>(() =>
-            new SessionLifecycleNotificationService(db, notificationService, staffReader, adminReader, logger, idEncryption, null!));
+            new SessionLifecycleNotificationService(
+                db,
+                notificationService,
+                staffReader,
+                adminReader,
+                logger,
+                idEncryption,
+                null!
+            )
+        );
 
         var now = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
         var suspendedSessionId = Guid.NewGuid();
@@ -1263,22 +1880,55 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 EndUtc = now.AddMinutes(70),
                 TimeZoneId = "Asia/Riyadh",
                 OccurrenceDate = new DateOnly(2026, 11, 29),
-            });
+            }
+        );
         await db.SaveChangesAsync();
 
-        tenantResolver.GetByIdAsync(TenantB, Arg.Any<CancellationToken>())
-            .Returns(new TenantBasicInfo(TenantB, "Suspended", "SUSP", IsActive: true, IsSuspended: true));
-        tenantResolver.GetByIdAsync(TenantA, Arg.Any<CancellationToken>())
-            .Returns(new TenantBasicInfo(TenantA, "Active", "ACT", IsActive: true, IsSuspended: false, IsDeleted: false));
+        tenantResolver
+            .GetByIdAsync(TenantB, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(TenantB, "Suspended", "SUSP", IsActive: true, IsSuspended: true)
+            );
+        tenantResolver
+            .GetByIdAsync(TenantA, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantBasicInfo(
+                    TenantA,
+                    "Active",
+                    "ACT",
+                    IsActive: true,
+                    IsSuspended: false,
+                    IsDeleted: false
+                )
+            );
 
         idEncryption.Encrypt(activeSessionId).Returns("enc-session-active");
         idEncryption.Encrypt(groupId).Returns("enc-group-active");
         idEncryption.Encrypt(BranchA).Returns("enc-branch-active");
 
-        adminReader.GetAdminsWithPermissionAsync(TenantA, "academy-sessions.view", BranchA, Arg.Any<CancellationToken>())
-            .Returns(new[] { new AdminSummary(adminUserId, TenantA, "director", "dir@academy.test", "en") });
-        adminReader.GetAdminsWithPermissionAsync(TenantB, "academy-sessions.view", BranchB, Arg.Any<CancellationToken>())
-            .Returns(new[] { new AdminSummary(Guid.NewGuid(), TenantB, "bdir", "b@academy.test", "en") });
+        adminReader
+            .GetAdminsWithPermissionAsync(
+                TenantA,
+                "academy-sessions.view",
+                BranchA,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new[]
+                {
+                    new AdminSummary(adminUserId, TenantA, "director", "dir@academy.test", "en"),
+                }
+            );
+        adminReader
+            .GetAdminsWithPermissionAsync(
+                TenantB,
+                "academy-sessions.view",
+                BranchB,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new[] { new AdminSummary(Guid.NewGuid(), TenantB, "bdir", "b@academy.test", "en") }
+            );
 
         var service = new SessionLifecycleNotificationService(
             db,
@@ -1287,48 +1937,73 @@ public sealed class AcademyBranchAndFlsHardeningTests
             adminReader,
             logger,
             idEncryption,
-            tenantResolver);
+            tenantResolver
+        );
 
         var dispatched = await service.ProcessDueRemindersAsync(now, CancellationToken.None);
         dispatched.Should().Be(1);
 
-        await notificationService.DidNotReceive().SendAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<NotificationType>(), Arg.Any<NotificationTarget>(),
-            Arg.Any<Guid?>(), TenantB, Arg.Any<NotificationCategory>(), Arg.Any<string?>(), Arg.Any<string?>(),
-            Arg.Any<CancellationToken>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
-            Arg.Any<string?>(), Arg.Any<string?>());
+        await notificationService
+            .DidNotReceive()
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<NotificationType>(),
+                Arg.Any<NotificationTarget>(),
+                Arg.Any<Guid?>(),
+                TenantB,
+                Arg.Any<NotificationCategory>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>()
+            );
 
-        await notificationService.Received(1).SendAsync(
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            NotificationType.Info,
-            NotificationTarget.User,
-            adminUserId,
-            TenantA,
-            NotificationCategory.Activity,
-            "/academy/sessions/enc-session-active",
-            Arg.Is<string>(meta =>
-                meta.Contains("enc-session-active", StringComparison.Ordinal)
-                && !meta.Contains(activeSessionId.ToString("D"), StringComparison.OrdinalIgnoreCase)
-                && !meta.Contains("titleEn", StringComparison.OrdinalIgnoreCase)
-                && !meta.Contains("bodyAr", StringComparison.OrdinalIgnoreCase)),
-            Arg.Any<CancellationToken>(),
-            Arg.Any<string>(),
-            Arg.Is<string>(t => t.Length > 0),
-            Arg.Is<string>(t => t.Length > 0),
-            Arg.Is<string>(b => b.Length > 0),
-            Arg.Is<string>(b => b.Length > 0));
+        await notificationService
+            .Received(1)
+            .SendAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                NotificationType.Info,
+                NotificationTarget.User,
+                adminUserId,
+                TenantA,
+                NotificationCategory.Activity,
+                "/academy/sessions/enc-session-active",
+                Arg.Is<string>(meta =>
+                    meta.Contains("enc-session-active", StringComparison.Ordinal)
+                    && !meta.Contains(
+                        activeSessionId.ToString("D"),
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                    && !meta.Contains("titleEn", StringComparison.OrdinalIgnoreCase)
+                    && !meta.Contains("bodyAr", StringComparison.OrdinalIgnoreCase)
+                ),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<string>(),
+                Arg.Is<string>(t => t.Length > 0),
+                Arg.Is<string>(t => t.Length > 0),
+                Arg.Is<string>(b => b.Length > 0),
+                Arg.Is<string>(b => b.Length > 0)
+            );
     }
 
     [Fact]
     public async Task FinanceOperator_WithOmittedPermissionScopes_ReadsScopedCommercialAndOverviewData_WhileAthletesExportRetainsViewAllGuard()
     {
-        var financePermissions = AcademyRoleTemplateCatalog.RolePermissions[AcademyRoleTemplateCatalog.FinanceOperator];
+        var financePermissions = AcademyRoleTemplateCatalog.RolePermissions[
+            AcademyRoleTemplateCatalog.FinanceOperator
+        ];
         var financeUser = CreateBackofficeUser(
             TenantA,
             Guid.NewGuid(),
             new Dictionary<string, string>(),
-            financePermissions.ToArray());
+            financePermissions.ToArray()
+        );
 
         await using var db = CreateInMemoryDb(financeUser);
         var seasonId = Guid.NewGuid();
@@ -1340,28 +2015,32 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var enrollmentAId = Guid.NewGuid();
         var enrollmentBId = Guid.NewGuid();
 
-        db.Seasons.Add(new AcademySeason
-        {
-            Id = seasonId,
-            TenantId = TenantA,
-            NameEn = "2026 Season",
-            NameAr = "موسم 2026",
-            StartDate = new DateOnly(2026, 9, 1),
-            EndDate = new DateOnly(2027, 5, 31),
-            Status = SeasonStatus.Active,
-        });
-        db.Programs.Add(new AcademyProgram
-        {
-            Id = programId,
-            TenantId = TenantA,
-            SportId = FootballSportId,
-            Code = "FB-ACADEMY",
-            NameEn = "Football Academy",
-            NameAr = "أكاديمية كرة القدم",
-            MinAge = 8,
-            MaxAge = 16,
-            Status = ProgramStatus.Published,
-        });
+        db.Seasons.Add(
+            new AcademySeason
+            {
+                Id = seasonId,
+                TenantId = TenantA,
+                NameEn = "2026 Season",
+                NameAr = "موسم 2026",
+                StartDate = new DateOnly(2026, 9, 1),
+                EndDate = new DateOnly(2027, 5, 31),
+                Status = SeasonStatus.Active,
+            }
+        );
+        db.Programs.Add(
+            new AcademyProgram
+            {
+                Id = programId,
+                TenantId = TenantA,
+                SportId = FootballSportId,
+                Code = "FB-ACADEMY",
+                NameEn = "Football Academy",
+                NameAr = "أكاديمية كرة القدم",
+                MinAge = 8,
+                MaxAge = 16,
+                Status = ProgramStatus.Published,
+            }
+        );
         db.Offerings.AddRange(
             new ProgramOffering
             {
@@ -1390,7 +2069,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 EndDate = new DateOnly(2026, 12, 31),
                 MaxCapacity = 30,
                 Status = OfferingStatus.OpenForEnrollment,
-            });
+            }
+        );
         var athleteA = NewAthlete(athleteAId, TenantA, BranchA);
         athleteA.FirstNameEn = "Tariq";
         athleteA.LastNameEn = "Al-Harbi";
@@ -1423,14 +2103,25 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 PriceAmount = 1800m,
                 PriceCurrency = "SAR",
                 BillingStatus = BillingStatus.Unbilled,
-            });
+            }
+        );
         await db.SaveChangesAsync();
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.GetAccessibleBranchIdsAsync(TenantA, Arg.Any<IReadOnlyCollection<Guid>>(), "branches.scope-override", Arg.Any<CancellationToken>())
+        scopeResolver
+            .GetAccessibleBranchIdsAsync(
+                TenantA,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { BranchA });
 
-        var realGuard = new AcademyAssignmentScopeGuard(db, financeUser, Substitute.For<IStaffReader>());
+        var realGuard = new AcademyAssignmentScopeGuard(
+            db,
+            financeUser,
+            Substitute.For<IStaffReader>()
+        );
         var enrollmentRepo = new AcademyRepository<AcademyEnrollment>(db);
         var athleteRepo = new AcademyRepository<AcademyAthlete>(db);
         var offeringRepo = new AcademyRepository<ProgramOffering>(db);
@@ -1442,14 +2133,27 @@ public sealed class AcademyBranchAndFlsHardeningTests
             offeringRepo,
             financeUser,
             scopeResolver,
-            realGuard);
-        var enrollmentsResult = await enrollmentsHandler.Handle(new GetEnrollmentsQuery(), CancellationToken.None);
+            realGuard
+        );
+        var enrollmentsResult = await enrollmentsHandler.Handle(
+            new GetEnrollmentsQuery(),
+            CancellationToken.None
+        );
         enrollmentsResult.IsSuccess.Should().BeTrue();
         enrollmentsResult.Value.Should().ContainSingle(e => e.Id == enrollmentAId);
 
         var financeContract = Substitute.For<IFinanceContract>();
-        financeContract.GetReceivablesBySourceReferencesAsync(TenantA, Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(Array.Empty<FinanceReceivableDetailsDto>()));
+        financeContract
+            .GetReceivablesBySourceReferencesAsync(
+                TenantA,
+                Arg.Any<IReadOnlyList<string>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success<IReadOnlyList<FinanceReceivableDetailsDto>>(
+                    Array.Empty<FinanceReceivableDetailsDto>()
+                )
+            );
 
         var feesHandler = new GetAcademyFeesReceivablesQueryHandler(
             enrollmentRepo,
@@ -1459,21 +2163,46 @@ public sealed class AcademyBranchAndFlsHardeningTests
             financeContract,
             financeUser,
             scopeResolver,
-            realGuard);
-        var feesResult = await feesHandler.Handle(new GetAcademyFeesReceivablesQuery(), CancellationToken.None);
+            realGuard
+        );
+        var feesResult = await feesHandler.Handle(
+            new GetAcademyFeesReceivablesQuery(),
+            CancellationToken.None
+        );
         feesResult.IsSuccess.Should().BeTrue();
         feesResult.Value.TotalCount.Should().Be(1);
-        feesResult.Value.Items.Should().ContainSingle(i => i.EnrollmentId == enrollmentAId && i.BranchId == BranchA);
+        feesResult
+            .Value.Items.Should()
+            .ContainSingle(i => i.EnrollmentId == enrollmentAId && i.BranchId == BranchA);
 
         var mediator = Substitute.For<ISender>();
-        mediator.Send(Arg.Any<GetAcademyFeesReceivablesQuery>(), Arg.Any<CancellationToken>())
-            .Returns(call => feesHandler.Handle(call.Arg<GetAcademyFeesReceivablesQuery>(), CancellationToken.None));
+        mediator
+            .Send(Arg.Any<GetAcademyFeesReceivablesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+                feesHandler.Handle(
+                    call.Arg<GetAcademyFeesReceivablesQuery>(),
+                    CancellationToken.None
+                )
+            );
         var sportsContract = Substitute.For<ISportsCoreContract>();
-        sportsContract.GetActiveSportsAsync(Arg.Any<CancellationToken>())
-            .Returns(Result.Success<IReadOnlyList<SportDto>>(new[]
-            {
-                new SportDto(FootballSportId, "FOOTBALL", "Football", "كرة القدم", null, null, true),
-            }));
+        sportsContract
+            .GetActiveSportsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success<IReadOnlyList<SportDto>>(
+                    new[]
+                    {
+                        new SportDto(
+                            FootballSportId,
+                            "FOOTBALL",
+                            "Football",
+                            "كرة القدم",
+                            null,
+                            null,
+                            true
+                        ),
+                    }
+                )
+            );
 
         var metricsHandler = new GetAcademyOperationalMetricsQueryHandler(
             enrollmentRepo,
@@ -1490,24 +2219,38 @@ public sealed class AcademyBranchAndFlsHardeningTests
             scopeResolver,
             realGuard,
             new AcademyRepository<TrainingSession>(db),
-            new AcademyRepository<SessionAttendance>(db));
-        var metricsResult = await metricsHandler.Handle(new GetAcademyOperationalMetricsQuery(), CancellationToken.None);
+            new AcademyRepository<SessionAttendance>(db)
+        );
+        var metricsResult = await metricsHandler.Handle(
+            new GetAcademyOperationalMetricsQuery(),
+            CancellationToken.None
+        );
         metricsResult.IsSuccess.Should().BeTrue();
         metricsResult.Value.TotalEnrollmentsCount.Should().Be(1);
-        metricsResult.Value.EnrollmentsByBranch.Should().ContainSingle(b => b.BranchId == BranchA && b.EnrollmentCount == 1);
+        metricsResult
+            .Value.EnrollmentsByBranch.Should()
+            .ContainSingle(b => b.BranchId == BranchA && b.EnrollmentCount == 1);
 
         var restrictedResolver = Substitute.For<IRestrictedFieldsResolver>();
-        restrictedResolver.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        restrictedResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         var idEncryption = Substitute.For<IIdEncryptionService>();
-        idEncryption.Encrypt(Arg.Any<Guid>()).Returns(call => $"enc-{call.Arg<Guid>():N}".Substring(0, 12));
+        idEncryption
+            .Encrypt(Arg.Any<Guid>())
+            .Returns(call => $"enc-{call.Arg<Guid>():N}".Substring(0, 12));
 
         var financePlusAthletesUser = CreateBackofficeUser(
             TenantA,
             Guid.NewGuid(),
             new Dictionary<string, string>(),
-            financePermissions.Concat(new[] { "academy-athletes.view" }).ToArray());
-        var financeAthletesGuard = new AcademyAssignmentScopeGuard(db, financePlusAthletesUser, Substitute.For<IStaffReader>());
+            financePermissions.Concat(new[] { "academy-athletes.view" }).ToArray()
+        );
+        var financeAthletesGuard = new AcademyAssignmentScopeGuard(
+            db,
+            financePlusAthletesUser,
+            Substitute.For<IStaffReader>()
+        );
 
         var exportHandler = new ExportAcademyOperationalDataQueryHandler(
             enrollmentRepo,
@@ -1521,28 +2264,45 @@ public sealed class AcademyBranchAndFlsHardeningTests
             scopeResolver,
             financeAthletesGuard,
             restrictedResolver,
-            idEncryption);
+            idEncryption
+        );
 
-        var enrollmentsExport = await exportHandler.Handle(new ExportAcademyOperationalDataQuery("enrollments"), CancellationToken.None);
+        var enrollmentsExport = await exportHandler.Handle(
+            new ExportAcademyOperationalDataQuery("enrollments"),
+            CancellationToken.None
+        );
         enrollmentsExport.IsSuccess.Should().BeTrue();
         enrollmentsExport.Value.RowCount.Should().Be(1);
-        Encoding.UTF8.GetString(enrollmentsExport.Value.CsvBytes).Should().Contain(idEncryption.Encrypt(enrollmentAId));
+        Encoding
+            .UTF8.GetString(enrollmentsExport.Value.CsvBytes)
+            .Should()
+            .Contain(idEncryption.Encrypt(enrollmentAId));
 
-        var athletesExport = await exportHandler.Handle(new ExportAcademyOperationalDataQuery("athletes"), CancellationToken.None);
+        var athletesExport = await exportHandler.Handle(
+            new ExportAcademyOperationalDataQuery("athletes"),
+            CancellationToken.None
+        );
         athletesExport.IsSuccess.Should().BeTrue();
-        athletesExport.Value.RowCount.Should().Be(0,
-            "Non-enrollments dataset export must continue requiring academy-sessions.view-all to avoid coach assignment restriction");
+        athletesExport
+            .Value.RowCount.Should()
+            .Be(
+                0,
+                "Non-enrollments dataset export must continue requiring academy-sessions.view-all to avoid coach assignment restriction"
+            );
     }
 
     [Fact]
     public async Task TenantAdmin_WithOmittedPermissionScopesAndNoCoachAssignments_RetrievesScopedTrainingGroups()
     {
-        var tenantAdminPermissions = AcademyRoleTemplateCatalog.RolePermissions[AcademyRoleTemplateCatalog.TenantAdmin];
+        var tenantAdminPermissions = AcademyRoleTemplateCatalog.RolePermissions[
+            AcademyRoleTemplateCatalog.TenantAdmin
+        ];
         var tenantAdmin = CreateBackofficeUser(
             TenantA,
             Guid.NewGuid(),
             new Dictionary<string, string>(),
-            tenantAdminPermissions.ToArray());
+            tenantAdminPermissions.ToArray()
+        );
 
         await using var db = CreateInMemoryDb(tenantAdmin);
         var seasonId = Guid.NewGuid();
@@ -1552,28 +2312,32 @@ public sealed class AcademyBranchAndFlsHardeningTests
         var groupAId = Guid.NewGuid();
         var groupBId = Guid.NewGuid();
 
-        db.Seasons.Add(new AcademySeason
-        {
-            Id = seasonId,
-            TenantId = TenantA,
-            NameEn = "Autumn",
-            NameAr = "خريف",
-            StartDate = new DateOnly(2026, 9, 1),
-            EndDate = new DateOnly(2026, 12, 31),
-            Status = SeasonStatus.Active,
-        });
-        db.Programs.Add(new AcademyProgram
-        {
-            Id = programId,
-            TenantId = TenantA,
-            SportId = FootballSportId,
-            Code = "FB-01",
-            NameEn = "Youth Football",
-            NameAr = "كرة قدم",
-            MinAge = 8,
-            MaxAge = 14,
-            Status = ProgramStatus.Published,
-        });
+        db.Seasons.Add(
+            new AcademySeason
+            {
+                Id = seasonId,
+                TenantId = TenantA,
+                NameEn = "Autumn",
+                NameAr = "خريف",
+                StartDate = new DateOnly(2026, 9, 1),
+                EndDate = new DateOnly(2026, 12, 31),
+                Status = SeasonStatus.Active,
+            }
+        );
+        db.Programs.Add(
+            new AcademyProgram
+            {
+                Id = programId,
+                TenantId = TenantA,
+                SportId = FootballSportId,
+                Code = "FB-01",
+                NameEn = "Youth Football",
+                NameAr = "كرة قدم",
+                MinAge = 8,
+                MaxAge = 14,
+                Status = ProgramStatus.Published,
+            }
+        );
         db.Offerings.AddRange(
             new ProgramOffering
             {
@@ -1602,7 +2366,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 EndDate = new DateOnly(2026, 12, 31),
                 MaxCapacity = 25,
                 Status = OfferingStatus.OpenForEnrollment,
-            });
+            }
+        );
         db.TrainingGroups.AddRange(
             new TrainingGroup
             {
@@ -1623,11 +2388,18 @@ public sealed class AcademyBranchAndFlsHardeningTests
                 NameAr = "صقور جدة",
                 MaxCapacity = 20,
                 Status = TrainingGroupStatus.Active,
-            });
+            }
+        );
         await db.SaveChangesAsync();
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.GetAccessibleBranchIdsAsync(TenantA, Arg.Any<IReadOnlyCollection<Guid>>(), "branches.scope-override", Arg.Any<CancellationToken>())
+        scopeResolver
+            .GetAccessibleBranchIdsAsync(
+                TenantA,
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new[] { BranchA });
 
         var handler = new GetTrainingGroupsQueryHandler(
@@ -1639,7 +2411,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
             new AcademyRepository<AcademyProgram>(db),
             new AcademyRepository<AcademySeason>(db),
             scopeResolver,
-            new AcademyAssignmentScopeGuard(db, tenantAdmin, Substitute.For<IStaffReader>()));
+            new AcademyAssignmentScopeGuard(db, tenantAdmin, Substitute.For<IStaffReader>())
+        );
 
         var result = await handler.Handle(new GetTrainingGroupsQuery(), CancellationToken.None);
 
@@ -1651,7 +2424,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
     [InlineData(false)]
     [InlineData(true)]
     public async Task SessionAttendanceService_WithOmittedOrNullPermissionScopes_AllowsAuthorizedBranchAdminAndDeniesForeignBranch(
-        bool useNullScopes)
+        bool useNullScopes
+    )
     {
         var user = CreateBackofficeUser(
             TenantA,
@@ -1660,7 +2434,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
             AttendanceAccessPolicy.View,
             AttendanceAccessPolicy.Record,
             AttendanceAccessPolicy.Override,
-            SessionAccessPolicy.ViewAll);
+            SessionAccessPolicy.ViewAll
+        );
         if (useNullScopes)
         {
             user.PermissionScopes.Returns((IReadOnlyDictionary<string, string>)null!);
@@ -1675,7 +2450,14 @@ public sealed class AcademyBranchAndFlsHardeningTests
         db.TrainingSessions.AddRange(sessionA, sessionB);
         await db.SaveChangesAsync();
 
-        var service = CreateSessionAttendanceHarness(user, db, athleteId, staffReturns: null, allowedBranch: BranchA, deniedBranch: BranchB);
+        var service = CreateSessionAttendanceHarness(
+            user,
+            db,
+            athleteId,
+            staffReturns: null,
+            allowedBranch: BranchA,
+            deniedBranch: BranchB
+        );
 
         var branchAGet = await service.GetAsync(sessionA.Id, CancellationToken.None);
         branchAGet.IsSuccess.Should().BeTrue();
@@ -1686,11 +2468,16 @@ public sealed class AcademyBranchAndFlsHardeningTests
             sessionA.Id,
             new BulkAttendanceRequest(
                 Convert.ToBase64String(sessionA.RowVersion!),
-                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
-            CancellationToken.None);
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }
+            ),
+            CancellationToken.None
+        );
         branchARecord.IsSuccess.Should().BeTrue();
-        branchARecord.Value.Records.Should().ContainSingle(r =>
-            r.AthleteId == athleteId && r.Status == nameof(AttendanceStatus.Present));
+        branchARecord
+            .Value.Records.Should()
+            .ContainSingle(r =>
+                r.AthleteId == athleteId && r.Status == nameof(AttendanceStatus.Present)
+            );
 
         var branchBGet = await service.GetAsync(sessionB.Id, CancellationToken.None);
         branchBGet.IsFailure.Should().BeTrue();
@@ -1700,8 +2487,10 @@ public sealed class AcademyBranchAndFlsHardeningTests
             sessionB.Id,
             new BulkAttendanceRequest(
                 Convert.ToBase64String(sessionB.RowVersion!),
-                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
-            CancellationToken.None);
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }
+            ),
+            CancellationToken.None
+        );
         branchBRecord.IsFailure.Should().BeTrue();
         branchBRecord.Error.Type.Should().Be(ErrorType.NotFound);
     }
@@ -1716,23 +2505,36 @@ public sealed class AcademyBranchAndFlsHardeningTests
             coachUserId,
             new Dictionary<string, string>(),
             AttendanceAccessPolicy.View,
-            AttendanceAccessPolicy.Record);
+            AttendanceAccessPolicy.Record
+        );
 
         await using var db = CreateInMemoryDb(user);
         var athleteId = Guid.NewGuid();
-        var assignedSession = NewSession(Guid.NewGuid(), TenantA, BranchA, DateTime.UtcNow.AddHours(2));
+        var assignedSession = NewSession(
+            Guid.NewGuid(),
+            TenantA,
+            BranchA,
+            DateTime.UtcNow.AddHours(2)
+        );
         assignedSession.AdvanceRowVersion();
-        var unassignedSession = NewSession(Guid.NewGuid(), TenantA, BranchA, DateTime.UtcNow.AddHours(5));
+        var unassignedSession = NewSession(
+            Guid.NewGuid(),
+            TenantA,
+            BranchA,
+            DateTime.UtcNow.AddHours(5)
+        );
         unassignedSession.AdvanceRowVersion();
         db.TrainingSessions.AddRange(assignedSession, unassignedSession);
-        db.SessionCoaches.Add(new TrainingSessionCoach
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantA,
-            SessionId = assignedSession.Id,
-            StaffMemberId = coachStaffId,
-            FullName = "Coach Assigned",
-        });
+        db.SessionCoaches.Add(
+            new TrainingSessionCoach
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantA,
+                SessionId = assignedSession.Id,
+                StaffMemberId = coachStaffId,
+                FullName = "Coach Assigned",
+            }
+        );
         await db.SaveChangesAsync();
 
         var service = CreateSessionAttendanceHarness(
@@ -1741,7 +2543,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
             athleteId,
             staffReturns: coachStaffId,
             allowedBranch: BranchA,
-            deniedBranch: null);
+            deniedBranch: null
+        );
 
         var assignedGet = await service.GetAsync(assignedSession.Id, CancellationToken.None);
         assignedGet.IsSuccess.Should().BeTrue();
@@ -1752,8 +2555,10 @@ public sealed class AcademyBranchAndFlsHardeningTests
             assignedSession.Id,
             new BulkAttendanceRequest(
                 Convert.ToBase64String(assignedSession.RowVersion!),
-                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
-            CancellationToken.None);
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }
+            ),
+            CancellationToken.None
+        );
         assignedRecord.IsSuccess.Should().BeTrue();
 
         var unassignedGet = await service.GetAsync(unassignedSession.Id, CancellationToken.None);
@@ -1764,8 +2569,10 @@ public sealed class AcademyBranchAndFlsHardeningTests
             unassignedSession.Id,
             new BulkAttendanceRequest(
                 Convert.ToBase64String(unassignedSession.RowVersion!),
-                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
-            CancellationToken.None);
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }
+            ),
+            CancellationToken.None
+        );
         unassignedRecord.IsFailure.Should().BeTrue();
         unassignedRecord.Error.Type.Should().Be(ErrorType.NotFound);
     }
@@ -1778,7 +2585,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
             null,
             new Dictionary<string, string>(),
             AttendanceAccessPolicy.View,
-            SessionAccessPolicy.ViewAll);
+            SessionAccessPolicy.ViewAll
+        );
 
         await using var db = CreateInMemoryDb(user);
         var athleteId = Guid.NewGuid();
@@ -1787,7 +2595,14 @@ public sealed class AcademyBranchAndFlsHardeningTests
         db.TrainingSessions.Add(sessionA);
         await db.SaveChangesAsync();
 
-        var service = CreateSessionAttendanceHarness(user, db, athleteId, staffReturns: null, allowedBranch: BranchA, deniedBranch: null);
+        var service = CreateSessionAttendanceHarness(
+            user,
+            db,
+            athleteId,
+            staffReturns: null,
+            allowedBranch: BranchA,
+            deniedBranch: null
+        );
 
         var register = await service.GetAsync(sessionA.Id, CancellationToken.None);
         register.IsSuccess.Should().BeTrue();
@@ -1799,8 +2614,10 @@ public sealed class AcademyBranchAndFlsHardeningTests
             sessionA.Id,
             new BulkAttendanceRequest(
                 Convert.ToBase64String(sessionA.RowVersion!),
-                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }),
-            CancellationToken.None);
+                new[] { new AttendanceEntry(athleteId, nameof(AttendanceStatus.Present), null) }
+            ),
+            CancellationToken.None
+        );
         deniedRecord.IsFailure.Should().BeTrue();
         deniedRecord.Error.Type.Should().Be(ErrorType.Forbidden);
     }
@@ -1811,21 +2628,35 @@ public sealed class AcademyBranchAndFlsHardeningTests
         Guid athleteId,
         Guid? staffReturns,
         Guid allowedBranch,
-        Guid? deniedBranch)
+        Guid? deniedBranch
+    )
     {
         var staff = Substitute.For<IStaffReader>();
         if (user.Id.HasValue)
         {
-            staff.GetActiveStaffIdForUserAsync(TenantA, user.Id.Value, Arg.Any<CancellationToken>())
+            staff
+                .GetActiveStaffIdForUserAsync(TenantA, user.Id.Value, Arg.Any<CancellationToken>())
                 .Returns(staffReturns);
         }
 
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.CanAccessBranchAsync(TenantA, allowedBranch, "branches.scope-override", Arg.Any<CancellationToken>())
+        scopeResolver
+            .CanAccessBranchAsync(
+                TenantA,
+                allowedBranch,
+                "branches.scope-override",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         if (deniedBranch.HasValue)
         {
-            scopeResolver.CanAccessBranchAsync(TenantA, deniedBranch.Value, "branches.scope-override", Arg.Any<CancellationToken>())
+            scopeResolver
+                .CanAccessBranchAsync(
+                    TenantA,
+                    deniedBranch.Value,
+                    "branches.scope-override",
+                    Arg.Any<CancellationToken>()
+                )
                 .Returns(false);
         }
 
@@ -1833,14 +2664,24 @@ public sealed class AcademyBranchAndFlsHardeningTests
         clock.UtcNow.Returns(new DateTime(2026, 11, 30, 10, 0, 0, DateTimeKind.Utc));
 
         var attendanceStore = Substitute.For<ISessionAttendanceStore>();
-        attendanceStore.RegisterAsync(Arg.Any<TrainingSession>(), Arg.Any<CancellationToken>())
-            .Returns(new[] { new AttendanceRow(athleteId, "Youssef Mansour", "يوسف منصور", true, null) });
-        attendanceStore.CanRecordAllAsync(Arg.Any<TrainingSession>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>())
+        attendanceStore
+            .RegisterAsync(Arg.Any<TrainingSession>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new[] { new AttendanceRow(athleteId, "Youssef Mansour", "يوسف منصور", true, null) }
+            );
+        attendanceStore
+            .CanRecordAllAsync(
+                Arg.Any<TrainingSession>(),
+                Arg.Any<Guid[]>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
-        attendanceStore.SaveBulkAsync(
+        attendanceStore
+            .SaveBulkAsync(
                 Arg.Any<TrainingSession>(),
                 Arg.Any<IReadOnlyList<SessionAttendance>>(),
-                Arg.Any<CancellationToken>())
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         return new SessionAttendanceService(
@@ -1850,7 +2691,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
             new TrainingSessionStore(db),
             attendanceStore,
             Substitute.For<IStringLocalizer<SessionAttendanceService>>(),
-            scopeResolver);
+            scopeResolver
+        );
     }
 
     private static ICurrentUser CreatePlatformAdminUser(Guid tenantId)
@@ -1865,7 +2707,12 @@ public sealed class AcademyBranchAndFlsHardeningTests
         return user;
     }
 
-    private static TrainingSession NewSession(Guid id, Guid tenantId, Guid branchId, DateTime startUtc) =>
+    private static TrainingSession NewSession(
+        Guid id,
+        Guid tenantId,
+        Guid branchId,
+        DateTime startUtc
+    ) =>
         new()
         {
             Id = id,
@@ -1887,7 +2734,8 @@ public sealed class AcademyBranchAndFlsHardeningTests
         Guid id,
         Guid tenantId,
         Guid? primaryBranchId,
-        string? qrToken = null) =>
+        string? qrToken = null
+    ) =>
         new()
         {
             Id = id,

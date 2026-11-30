@@ -9,7 +9,8 @@ namespace SportsCore.Application.Queries;
 /// Gated strictly on <c>SportsCore.Enabled</c>, independent of <c>Academy.Enabled</c>.
 /// </summary>
 public sealed record GetSportsQuery(bool ActiveOnly = true)
-    : IQuery<Result<IReadOnlyList<SportDto>>>, IRequireFeature
+    : IQuery<Result<IReadOnlyList<SportDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "SportsCore.Enabled";
 }
@@ -19,7 +20,8 @@ public sealed record GetSportsQuery(bool ActiveOnly = true)
 /// Gated strictly on <c>SportsCore.Enabled</c>, independent of <c>Academy.Enabled</c>.
 /// </summary>
 public sealed record GetDisciplinesBySportQuery(Guid SportId, bool ActiveOnly = true)
-    : IQuery<Result<IReadOnlyList<DisciplineDto>>>, IRequireFeature
+    : IQuery<Result<IReadOnlyList<DisciplineDto>>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "SportsCore.Enabled";
 }
@@ -28,8 +30,7 @@ public sealed record GetDisciplinesBySportQuery(Guid SportId, bool ActiveOnly = 
 /// Query to fetch a single canonical sport by identifier.
 /// Gated strictly on <c>SportsCore.Enabled</c>, independent of <c>Academy.Enabled</c>.
 /// </summary>
-public sealed record GetSportByIdQuery(Guid SportId)
-    : IQuery<Result<SportDto>>, IRequireFeature
+public sealed record GetSportByIdQuery(Guid SportId) : IQuery<Result<SportDto>>, IRequireFeature
 {
     public string RequiredFeatureName => "SportsCore.Enabled";
 }

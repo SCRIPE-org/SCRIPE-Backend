@@ -11,10 +11,7 @@ public sealed class SportsCoreEntityExistenceChecker(ISportsCoreContract sportsC
     : IEntityExistenceChecker
 {
     public IReadOnlyList<string> HandledKeys { get; } =
-    [
-        "sports-core.sport",
-        "sports-core.discipline",
-    ];
+    ["sports-core.sport", "sports-core.discipline"];
 
     public async Task<bool> ExistsAsync(
         string entityTypeKey,
@@ -25,8 +22,10 @@ public sealed class SportsCoreEntityExistenceChecker(ISportsCoreContract sportsC
     {
         return entityTypeKey switch
         {
-            "sports-core.sport" => (await sportsContract.GetSportByIdAsync(entityId, ct)) is { IsSuccess: true, Value: not null },
-            "sports-core.discipline" => (await sportsContract.GetDisciplineByIdAsync(entityId, ct)) is { IsSuccess: true, Value: not null },
+            "sports-core.sport" => (await sportsContract.GetSportByIdAsync(entityId, ct))
+                is { IsSuccess: true, Value: not null },
+            "sports-core.discipline" => (await sportsContract.GetDisciplineByIdAsync(entityId, ct))
+                is { IsSuccess: true, Value: not null },
             _ => false,
         };
     }

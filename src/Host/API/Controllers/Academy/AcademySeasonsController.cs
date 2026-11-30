@@ -1,3 +1,6 @@
+using Academy.Application.Commands;
+using Academy.Application.Queries;
+using Academy.Domain.Enums;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -6,9 +9,6 @@ using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Academy.Application.Commands;
-using Academy.Application.Queries;
-using Academy.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -49,12 +49,23 @@ public sealed class AcademySeasonsController : ControllerBase
     [PermissionRequired("academy-programs.create")]
     [ProducesResponseType(typeof(SeasonWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateSeason([FromBody] CreateSeasonRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> CreateSeason(
+        [FromBody] CreateSeasonRequest request,
+        CancellationToken ct = default
+    )
     {
-        var command = new CreateSeasonCommand(request.NameEn, request.NameAr, request.StartDate, request.EndDate);
+        var command = new CreateSeasonCommand(
+            request.NameEn,
+            request.NameAr,
+            request.StartDate,
+            request.EndDate
+        );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapSeason(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapSeason(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -66,14 +77,25 @@ public sealed class AcademySeasonsController : ControllerBase
     public async Task<IActionResult> UpdateSeason(
         [FromRoute, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid id,
         [FromBody] UpdateSeasonRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!Enum.TryParse<SeasonStatus>(request.Status, true, out var status))
         {
-            return this.ErrorResult(Error.Validation("INVALID_STATUS", $"Invalid season status: {request.Status}"));
+            return this.ErrorResult(
+                Error.Validation("INVALID_STATUS", $"Invalid season status: {request.Status}")
+            );
         }
 
-        var command = new UpdateSeasonCommand(id, request.NameEn, request.NameAr, request.StartDate, request.EndDate, status, request.ExpectedVersion);
+        var command = new UpdateSeasonCommand(
+            id,
+            request.NameEn,
+            request.NameAr,
+            request.StartDate,
+            request.EndDate,
+            status,
+            request.ExpectedVersion
+        );
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
             ? Ok(AcademyWireMapping.MapSeason(_idEncryption, result.Value))

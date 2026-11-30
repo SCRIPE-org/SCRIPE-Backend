@@ -91,9 +91,7 @@ public sealed partial class NotificationService
                     Subject: EmailHeaderSanitizer.Sanitize($"[SCRIPE {category}] {title}"),
                     Body: htmlBody,
                     IsHtml: true,
-                    SenderRole: isCriticalSecurity
-                        ? EmailSenderRole.Security
-                        : EmailSenderRole.Ops
+                    SenderRole: isCriticalSecurity ? EmailSenderRole.Security : EmailSenderRole.Ops
                 ),
                 ct
             );
@@ -150,9 +148,6 @@ public sealed partial class NotificationService
         var dbContext = scope.ServiceProvider.GetRequiredService<INotificationDbContext>();
         return await dbContext
             .UserNotifications.IgnoreQueryFilters()
-            .CountAsync(
-                n => n.UserId == userId && !n.IsRead && n.TenantId == tenantId,
-                ct
-            );
+            .CountAsync(n => n.UserId == userId && !n.IsRead && n.TenantId == tenantId, ct);
     }
 }

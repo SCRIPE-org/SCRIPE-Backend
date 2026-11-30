@@ -17,7 +17,11 @@ public class OperationalBranchSecurityTests
         var options = new DbContextOptionsBuilder<PostgreSqlAcademyDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
             .Options;
-        return new PostgreSqlAcademyDbContext(options, new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" }, currentUser);
+        return new PostgreSqlAcademyDbContext(
+            options,
+            new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" },
+            currentUser
+        );
     }
 
     [Fact]
@@ -37,8 +41,12 @@ public class OperationalBranchSecurityTests
         using var db = CreateInMemoryDb();
         var guard = new AcademyAssignmentScopeGuard(db, user, Substitute.For<IStaffReader>());
 
-        guard.IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
-            .Should().BeTrue("Program/view grants without expanded view-all permission must stay restricted to assigned rosters");
+        guard
+            .IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
+            .Should()
+            .BeTrue(
+                "Program/view grants without expanded view-all permission must stay restricted to assigned rosters"
+            );
     }
 
     [Fact]
@@ -57,24 +65,30 @@ public class OperationalBranchSecurityTests
         user.IsSystemProtectedAdmin.Returns(false);
 
         await using var db = CreateInMemoryDb(user);
-        db.GroupCoaches.Add(new TrainingGroupCoach
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            GroupId = assignedGroupId,
-            StaffMemberId = staffId,
-            IsActive = true
-        });
+        db.GroupCoaches.Add(
+            new TrainingGroupCoach
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                GroupId = assignedGroupId,
+                StaffMemberId = staffId,
+                IsActive = true,
+            }
+        );
         await db.SaveChangesAsync();
 
         var staffReader = Substitute.For<IStaffReader>();
-        staffReader.GetActiveStaffIdForUserAsync(tenantId, userId, Arg.Any<CancellationToken>()).Returns(staffId);
+        staffReader
+            .GetActiveStaffIdForUserAsync(tenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(staffId);
         var guard = new AcademyAssignmentScopeGuard(db, user, staffReader);
 
         (await guard.IsAssignedCoachForGroupAsync(tenantId, assignedGroupId))
-            .Should().BeTrue("Explicit active group coach assignment grants access to that group");
+            .Should()
+            .BeTrue("Explicit active group coach assignment grants access to that group");
         (await guard.IsAssignedCoachForGroupAsync(tenantId, otherGroupId))
-            .Should().BeFalse("Unassigned groups remain denied fail-closed");
+            .Should()
+            .BeFalse("Unassigned groups remain denied fail-closed");
     }
 
     [Fact]
@@ -88,17 +102,23 @@ public class OperationalBranchSecurityTests
         user.IsSystemProtectedAdmin.Returns(false);
         user.HasPermission("academy-sessions.view").Returns(true);
         user.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
-        user.PermissionScopes.Returns(new Dictionary<string, string>
-        {
-            ["academy-sessions.view"] = "all",
-            [SessionAccessPolicy.ViewAll] = "all"
-        });
+        user.PermissionScopes.Returns(
+            new Dictionary<string, string>
+            {
+                ["academy-sessions.view"] = "all",
+                [SessionAccessPolicy.ViewAll] = "all",
+            }
+        );
 
         using var db = CreateInMemoryDb();
         var guard = new AcademyAssignmentScopeGuard(db, user, Substitute.For<IStaffReader>());
 
-        guard.IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
-            .Should().BeFalse("Explicit server-resolved expansion grant with all scope lifts assignment restriction");
+        guard
+            .IsAssignmentRestricted("academy-sessions.view", SessionAccessPolicy.ViewAll)
+            .Should()
+            .BeFalse(
+                "Explicit server-resolved expansion grant with all scope lifts assignment restriction"
+            );
     }
 
     [Fact]
@@ -115,10 +135,15 @@ public class OperationalBranchSecurityTests
 
         await using var db = CreateInMemoryDb();
         var staffReader = Substitute.For<IStaffReader>();
-        staffReader.GetActiveStaffIdForUserAsync(targetTenantId, userId, Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        staffReader
+            .GetActiveStaffIdForUserAsync(targetTenantId, userId, Arg.Any<CancellationToken>())
+            .Returns(Guid.NewGuid());
         var guard = new AcademyAssignmentScopeGuard(db, user, staffReader);
 
         (await guard.IsAssignedCoachForGroupAsync(targetTenantId, targetGroupId))
-            .Should().BeFalse("Cross-tenant access must strictly fail closed even if super admin claim is set");
+            .Should()
+            .BeFalse(
+                "Cross-tenant access must strictly fail closed even if super admin claim is set"
+            );
     }
 }

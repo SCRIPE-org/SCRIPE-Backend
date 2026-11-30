@@ -50,17 +50,33 @@ public sealed class StaffReader : IStaffReader
         }
 
         var fullName = $"{staff.FirstName} {staff.LastName}".Trim();
-        return new StaffSummary(staff.Id, tenantId, fullName, staff.Email, staff.IsActive, staff.IdentityUserId);
+        return new StaffSummary(
+            staff.Id,
+            tenantId,
+            fullName,
+            staff.Email,
+            staff.IsActive,
+            staff.IdentityUserId
+        );
     }
 
-    public async Task<Guid?> GetActiveStaffIdForUserAsync(Guid tenantId, Guid identityUserId, CancellationToken ct = default)
+    public async Task<Guid?> GetActiveStaffIdForUserAsync(
+        Guid tenantId,
+        Guid identityUserId,
+        CancellationToken ct = default
+    )
     {
         if (tenantId == Guid.Empty || identityUserId == Guid.Empty)
             return null;
 
-        var links = await _repository.AsNoTracking()
-            .Where(staff => staff.TenantId == tenantId && staff.IdentityUserId == identityUserId
-                && staff.IsActive && !staff.IsDeleted)
+        var links = await _repository
+            .AsNoTracking()
+            .Where(staff =>
+                staff.TenantId == tenantId
+                && staff.IdentityUserId == identityUserId
+                && staff.IsActive
+                && !staff.IsDeleted
+            )
             .Select(staff => staff.Id)
             .Take(2)
             .ToListAsync(ct);
@@ -73,11 +89,7 @@ public sealed class StaffReader : IStaffReader
         CancellationToken ct = default
     )
     {
-        if (
-            tenantId == Guid.Empty
-            || identityUserId == Guid.Empty
-            || _assignmentRepository is null
-        )
+        if (tenantId == Guid.Empty || identityUserId == Guid.Empty || _assignmentRepository is null)
         {
             return Array.Empty<Guid>();
         }
@@ -109,11 +121,7 @@ public sealed class StaffReader : IStaffReader
                 && assignment.ValidFrom <= utcNow
                 && (!assignment.ValidTo.HasValue || assignment.ValidTo.Value >= utcNow)
             )
-            .Select(assignment => new
-            {
-                assignment.StaffMemberId,
-                assignment.OrganizationUnitId,
-            })
+            .Select(assignment => new { assignment.StaffMemberId, assignment.OrganizationUnitId })
             .ToListAsync(ct);
 
         if (activeAssignments.Count == 0)

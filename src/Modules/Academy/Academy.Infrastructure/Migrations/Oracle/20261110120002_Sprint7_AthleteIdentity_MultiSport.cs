@@ -16,7 +16,8 @@ namespace Academy.Infrastructure.Migrations.Oracle
                 type: "VARCHAR2(50)",
                 maxLength: 50,
                 nullable: false,
-                defaultValue: "");
+                defaultValue: ""
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "PHONE_NUMBER",
@@ -24,7 +25,8 @@ namespace Academy.Infrastructure.Migrations.Oracle
                 table: "Athletes",
                 type: "VARCHAR2(50)",
                 maxLength: 50,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "QR_CODE_TOKEN",
@@ -32,7 +34,8 @@ namespace Academy.Infrastructure.Migrations.Oracle
                 table: "Athletes",
                 type: "VARCHAR2(64)",
                 maxLength: 64,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateTable(
                 name: "AthleteNumberSequences",
@@ -40,12 +43,13 @@ namespace Academy.Infrastructure.Migrations.Oracle
                 columns: table => new
                 {
                     TENANT_ID = table.Column<Guid>(type: "RAW(16)", nullable: false),
-                    LAST_NUMBER = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                    LAST_NUMBER = table.Column<int>(type: "NUMBER(10)", nullable: false),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AthleteNumberSequences", x => x.TENANT_ID);
-                });
+                }
+            );
 
             migrationBuilder.CreateTable(
                 name: "TenantSports",
@@ -58,25 +62,35 @@ namespace Academy.Infrastructure.Migrations.Oracle
                     ENABLED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     DISABLED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     IS_DELETED = table.Column<bool>(type: "NUMBER(1)", nullable: false),
-                    IS_ACTIVE = table.Column<bool>(type: "NUMBER(1)", nullable: false, defaultValue: true),
+                    IS_ACTIVE = table.Column<bool>(
+                        type: "NUMBER(1)",
+                        nullable: false,
+                        defaultValue: true
+                    ),
                     DELETED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
                     DELETED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
-                    NOTES = table.Column<string>(type: "VARCHAR2(500)", maxLength: 500, nullable: true),
+                    NOTES = table.Column<string>(
+                        type: "VARCHAR2(500)",
+                        maxLength: 500,
+                        nullable: true
+                    ),
                     CREATED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: false),
                     CREATED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                     MODIFIED_AT = table.Column<DateTime>(type: "TIMESTAMP", nullable: true),
-                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true)
+                    MODIFIED_BY = table.Column<Guid>(type: "RAW(16)", nullable: true),
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_TenantSports", x => x.ID);
-                });
+                }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_Athletes_QR_CODE_TOKEN",
                 schema: "ACADEMY",
                 table: "Athletes",
-                column: "QR_CODE_TOKEN");
+                column: "QR_CODE_TOKEN"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_Athletes_TENANT_ID_MEMBERSHIP_NUMBER",
@@ -84,13 +98,15 @@ namespace Academy.Infrastructure.Migrations.Oracle
                 table: "Athletes",
                 columns: new[] { "TENANT_ID", "MEMBERSHIP_NUMBER" },
                 unique: true,
-                filter: "\"TENANT_ID\" IS NOT NULL");
+                filter: "\"TENANT_ID\" IS NOT NULL"
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantSports_TENANT_ID_IS_ACTIVE",
                 schema: "ACADEMY",
                 table: "TenantSports",
-                columns: new[] { "TENANT_ID", "IS_ACTIVE" });
+                columns: new[] { "TENANT_ID", "IS_ACTIVE" }
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_TenantSports_TENANT_ID_SPORT_ID",
@@ -98,18 +114,35 @@ namespace Academy.Infrastructure.Migrations.Oracle
                 table: "TenantSports",
                 columns: new[] { "TENANT_ID", "SPORT_ID" },
                 unique: true,
-                filter: "\"TENANT_ID\" IS NOT NULL");
+                filter: "\"TENANT_ID\" IS NOT NULL"
+            );
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(name: "AthleteNumberSequences", schema: "ACADEMY");
             migrationBuilder.DropTable(name: "TenantSports", schema: "ACADEMY");
-            migrationBuilder.DropIndex(name: "IX_Athletes_QR_CODE_TOKEN", schema: "ACADEMY", table: "Athletes");
-            migrationBuilder.DropIndex(name: "IX_Athletes_TENANT_ID_MEMBERSHIP_NUMBER", schema: "ACADEMY", table: "Athletes");
-            migrationBuilder.DropColumn(name: "MEMBERSHIP_NUMBER", schema: "ACADEMY", table: "Athletes");
+            migrationBuilder.DropIndex(
+                name: "IX_Athletes_QR_CODE_TOKEN",
+                schema: "ACADEMY",
+                table: "Athletes"
+            );
+            migrationBuilder.DropIndex(
+                name: "IX_Athletes_TENANT_ID_MEMBERSHIP_NUMBER",
+                schema: "ACADEMY",
+                table: "Athletes"
+            );
+            migrationBuilder.DropColumn(
+                name: "MEMBERSHIP_NUMBER",
+                schema: "ACADEMY",
+                table: "Athletes"
+            );
             migrationBuilder.DropColumn(name: "PHONE_NUMBER", schema: "ACADEMY", table: "Athletes");
-            migrationBuilder.DropColumn(name: "QR_CODE_TOKEN", schema: "ACADEMY", table: "Athletes");
+            migrationBuilder.DropColumn(
+                name: "QR_CODE_TOKEN",
+                schema: "ACADEMY",
+                table: "Athletes"
+            );
         }
     }
 }

@@ -20,7 +20,9 @@ namespace Academy.Application.Tests.Security;
 
 public sealed class AcademyAuditRedactionMetadataTests
 {
-    private static readonly JsonSerializerOptions AuditOutboxJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions AuditOutboxJsonOptions = new(
+        JsonSerializerDefaults.Web
+    );
 
     [Theory]
     [InlineData(typeof(AcademyAthlete), nameof(AcademyAthlete.PhoneNumber))]
@@ -42,34 +44,82 @@ public sealed class AcademyAuditRedactionMetadataTests
     [InlineData(typeof(TrainingSession), nameof(TrainingSession.ObjectivesAr))]
     [InlineData(typeof(TrainingSession), nameof(TrainingSession.PartnerReservationReference))]
     [InlineData(typeof(TrainingSession), nameof(TrainingSession.CancellationReason))]
-    public void SensitiveDomainProperties_CarryAuditRedactedAttribute(Type entityType, string propertyName)
+    public void SensitiveDomainProperties_CarryAuditRedactedAttribute(
+        Type entityType,
+        string propertyName
+    )
     {
-        var prop = entityType.GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance);
+        var prop = entityType.GetProperty(
+            propertyName,
+            BindingFlags.Public | BindingFlags.Instance
+        );
         prop.Should().NotBeNull($"{entityType.Name}.{propertyName} must exist");
-        prop!.IsDefined(typeof(AuditRedactedAttribute), inherit: true).Should().BeTrue(
-            $"{entityType.Name}.{propertyName} must carry [AuditRedacted] so AuditableEntityInterceptor masks outbox audit logs");
+        prop!
+            .IsDefined(typeof(AuditRedactedAttribute), inherit: true)
+            .Should()
+            .BeTrue(
+                $"{entityType.Name}.{propertyName} must carry [AuditRedacted] so AuditableEntityInterceptor masks outbox audit logs"
+            );
     }
 
     [Fact]
     public void AcademyDtos_DeclareRequiredSensitiveAndRedactAttributes_AndOmitQrCodeTokenFromAthleteDto()
     {
-        typeof(AthleteDto).GetProperty("QrCodeToken").Should().BeNull(
-            "AthleteDto must never expose raw QrCodeToken on list or detail endpoints");
+        typeof(AthleteDto)
+            .GetProperty("QrCodeToken")
+            .Should()
+            .BeNull("AthleteDto must never expose raw QrCodeToken on list or detail endpoints");
 
-        AssertHasAttribute<AstraSensitiveAttribute>(typeof(AthleteDto), nameof(AthleteDto.PhoneNumber));
-        AssertHasAttribute<AstraSensitiveAttribute>(typeof(AthleteDto), nameof(AthleteDto.NationalId));
-        AssertHasAttribute<AstraSensitiveAttribute>(typeof(AthleteDto), nameof(AthleteDto.GuardianPhone));
-        AssertHasAttribute<AstraSensitiveAttribute>(typeof(AthleteDto), nameof(AthleteDto.EmergencyContactPhone));
-        AssertHasAttribute<AstraSensitiveAttribute>(typeof(AthleteDto), nameof(AthleteDto.MedicalNotes));
+        AssertHasAttribute<AstraSensitiveAttribute>(
+            typeof(AthleteDto),
+            nameof(AthleteDto.PhoneNumber)
+        );
+        AssertHasAttribute<AstraSensitiveAttribute>(
+            typeof(AthleteDto),
+            nameof(AthleteDto.NationalId)
+        );
+        AssertHasAttribute<AstraSensitiveAttribute>(
+            typeof(AthleteDto),
+            nameof(AthleteDto.GuardianPhone)
+        );
+        AssertHasAttribute<AstraSensitiveAttribute>(
+            typeof(AthleteDto),
+            nameof(AthleteDto.EmergencyContactPhone)
+        );
+        AssertHasAttribute<AstraSensitiveAttribute>(
+            typeof(AthleteDto),
+            nameof(AthleteDto.MedicalNotes)
+        );
 
-        AssertHasAttribute<AstraRedactAttribute>(typeof(AthleteQrDto), nameof(AthleteQrDto.CardToken));
-        AssertHasAttribute<AstraRedactAttribute>(typeof(AthleteQrDto), nameof(AthleteQrDto.QrCodeDataUri));
-        AssertHasAttribute<AstraRedactAttribute>(typeof(AthleteCardDto), nameof(AthleteCardDto.CardToken));
-        AssertHasAttribute<AstraRedactAttribute>(typeof(AthleteCardDto), nameof(AthleteCardDto.QrCodeDataUri));
+        AssertHasAttribute<AstraRedactAttribute>(
+            typeof(AthleteQrDto),
+            nameof(AthleteQrDto.CardToken)
+        );
+        AssertHasAttribute<AstraRedactAttribute>(
+            typeof(AthleteQrDto),
+            nameof(AthleteQrDto.QrCodeDataUri)
+        );
+        AssertHasAttribute<AstraRedactAttribute>(
+            typeof(AthleteCardDto),
+            nameof(AthleteCardDto.CardToken)
+        );
+        AssertHasAttribute<AstraRedactAttribute>(
+            typeof(AthleteCardDto),
+            nameof(AthleteCardDto.QrCodeDataUri)
+        );
 
-        AssertHasAttribute<AstraSensitiveAttribute>(typeof(GuardianSummaryDto), nameof(GuardianSummaryDto.GuardianPhone));
-        AssertHasAttribute<AstraSensitiveAttribute>(typeof(GroupRosterItemDto), nameof(GroupRosterItemDto.EmergencyPhone));
-        AssertHasAttribute<AstraSensitiveAttribute>(typeof(GroupRosterItemDto), nameof(GroupRosterItemDto.EmergencyContactPhone));
+        AssertHasAttribute<AstraSensitiveAttribute>(
+            typeof(GuardianSummaryDto),
+            nameof(GuardianSummaryDto.GuardianPhone)
+        );
+        AssertHasAttribute<AstraSensitiveAttribute>(
+            typeof(GroupRosterItemDto),
+            nameof(GroupRosterItemDto.EmergencyPhone)
+        );
+        AssertHasAttribute<AstraSensitiveAttribute>(
+            typeof(GroupRosterItemDto),
+            nameof(GroupRosterItemDto.EmergencyContactPhone)
+        );
     }
 
     [Fact]
@@ -81,17 +131,23 @@ public sealed class AcademyAuditRedactionMetadataTests
 
         using var db = new PostgreSqlAcademyDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" });
+            new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" }
+        );
 
         var athleteEntity = db.Model.FindEntityType(typeof(AcademyAthlete));
         athleteEntity.Should().NotBeNull();
 
-        var qrIndex = athleteEntity!.GetIndexes()
-            .SingleOrDefault(idx => idx.Properties.Count == 1 && idx.Properties[0].Name == nameof(AcademyAthlete.QrCodeToken));
+        var qrIndex = athleteEntity!
+            .GetIndexes()
+            .SingleOrDefault(idx =>
+                idx.Properties.Count == 1
+                && idx.Properties[0].Name == nameof(AcademyAthlete.QrCodeToken)
+            );
         qrIndex.Should().NotBeNull();
         qrIndex!.IsUnique.Should().BeTrue("QrCodeToken index must be unique across athletes");
 
-        var designTimeModel = db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
+        var designTimeModel =
+            db.GetService<Microsoft.EntityFrameworkCore.Metadata.IDesignTimeModel>().Model;
         var outboxEntity = designTimeModel.FindEntityType(typeof(OutboxMessage));
         outboxEntity.Should().NotBeNull();
         outboxEntity!.IsTableExcludedFromMigrations().Should().BeFalse();
@@ -101,7 +157,9 @@ public sealed class AcademyAuditRedactionMetadataTests
     public async Task AuditableEntityInterceptor_RedactsSensitiveFieldsInOutboxPayloads_OnCreateAndUpdate()
     {
         using var sp = new ServiceCollection().BuildServiceProvider();
-        var interceptor = new AuditableEntityInterceptor(sp.GetRequiredService<IServiceScopeFactory>());
+        var interceptor = new AuditableEntityInterceptor(
+            sp.GetRequiredService<IServiceScopeFactory>()
+        );
 
         var options = new DbContextOptionsBuilder<PostgreSqlAcademyDbContext>()
             .UseInMemoryDatabase($"audit-redaction-{Guid.NewGuid():N}")
@@ -110,7 +168,8 @@ public sealed class AcademyAuditRedactionMetadataTests
 
         await using var db = new PostgreSqlAcademyDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" });
+            new DatabaseOptions { Provider = "PostgreSql", Schema = "academy" }
+        );
 
         var tenantId = Guid.NewGuid();
         var athlete = new AcademyAthlete
@@ -202,7 +261,10 @@ public sealed class AcademyAuditRedactionMetadataTests
 
         foreach (var message in createOutbox)
         {
-            var evt = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(message.Content, AuditOutboxJsonOptions);
+            var evt = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+                message.Content,
+                AuditOutboxJsonOptions
+            );
             evt.Should().NotBeNull();
             evt!.AuditLog.NewValues.Should().NotBeNull();
             evt.AuditLog.NewValues!.Should().Contain("[REDACTED]");
@@ -221,8 +283,13 @@ public sealed class AcademyAuditRedactionMetadataTests
         athlete.GuardianPhone = "SECRET-GUARDIAN-UPDATED-002";
         await db.SaveChangesAsync();
 
-        var updateMessage = Assert.Single(await db.Set<OutboxMessage>().AsNoTracking().ToListAsync());
-        var updateEvt = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(updateMessage.Content, AuditOutboxJsonOptions);
+        var updateMessage = Assert.Single(
+            await db.Set<OutboxMessage>().AsNoTracking().ToListAsync()
+        );
+        var updateEvt = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
+            updateMessage.Content,
+            AuditOutboxJsonOptions
+        );
         updateEvt.Should().NotBeNull();
         updateEvt!.AuditLog.OldValues.Should().Contain("\"NationalId\":\"[REDACTED]\"");
         updateEvt.AuditLog.OldValues.Should().Contain("\"GuardianPhone\":\"[REDACTED]\"");
@@ -239,7 +306,9 @@ public sealed class AcademyAuditRedactionMetadataTests
     {
         var prop = type.GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance);
         prop.Should().NotBeNull($"{type.Name}.{propertyName} must exist");
-        prop!.IsDefined(typeof(TAttribute), inherit: true).Should().BeTrue(
-            $"{type.Name}.{propertyName} must carry [{typeof(TAttribute).Name}]");
+        prop!
+            .IsDefined(typeof(TAttribute), inherit: true)
+            .Should()
+            .BeTrue($"{type.Name}.{propertyName} must carry [{typeof(TAttribute).Name}]");
     }
 }

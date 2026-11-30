@@ -186,8 +186,7 @@ public sealed partial class PartyKernelContract
     {
         if (tenantId == Guid.Empty)
         {
-            IReadOnlyList<CanonicalPartyPersonDto> empty =
-                Array.Empty<CanonicalPartyPersonDto>();
+            IReadOnlyList<CanonicalPartyPersonDto> empty = Array.Empty<CanonicalPartyPersonDto>();
             return Result.Success(empty);
         }
 

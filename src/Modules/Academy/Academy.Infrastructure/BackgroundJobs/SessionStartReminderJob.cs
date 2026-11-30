@@ -1,7 +1,7 @@
+using Academy.Application.Abstractions;
 using Core.Application.Abstractions;
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
-using Academy.Application.Abstractions;
 
 namespace Academy.Infrastructure.BackgroundJobs;
 
@@ -17,7 +17,8 @@ public sealed class SessionStartReminderJob : IAutoRegisteredJob
 
     public SessionStartReminderJob(
         ISessionLifecycleNotificationService notificationService,
-        ILogger<SessionStartReminderJob> logger)
+        ILogger<SessionStartReminderJob> logger
+    )
     {
         _notificationService = notificationService;
         _logger = logger;

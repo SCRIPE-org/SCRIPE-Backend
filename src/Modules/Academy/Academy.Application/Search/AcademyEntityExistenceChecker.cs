@@ -111,7 +111,8 @@ public sealed class AcademyEntityExistenceChecker(
             return false;
 
         if (requestedTenantId is { } explicitTenant)
-            return entityTenantId.Value == explicitTenant && currentUser.CanAccessTenant(explicitTenant);
+            return entityTenantId.Value == explicitTenant
+                && currentUser.CanAccessTenant(explicitTenant);
 
         return currentUser.CanAccessTenant(entityTenantId.Value);
     }
@@ -159,7 +160,8 @@ public sealed class AcademyEntityExistenceChecker(
         Guid? requestedTenantId,
         CancellationToken ct
     )
-        where TEntity : Core.Domain.Primitives.AuditableEntity<Guid>, Core.Domain.Abstractions.ITenantAwareEntity
+        where TEntity : Core.Domain.Primitives.AuditableEntity<Guid>,
+            Core.Domain.Abstractions.ITenantAwareEntity
     {
         if (requestedTenantId is { } tid)
         {
@@ -168,7 +170,9 @@ public sealed class AcademyEntityExistenceChecker(
                 ct
             );
             var row = matches.FirstOrDefault();
-            return row is not null && IsTenantAuthorized(row.TenantId, requestedTenantId) ? row : null;
+            return row is not null && IsTenantAuthorized(row.TenantId, requestedTenantId)
+                ? row
+                : null;
         }
 
         var ambient = await repo.GetByIdAsync(entityId, ct);
@@ -184,7 +188,8 @@ public sealed class AcademyEntityExistenceChecker(
         Guid? requestedTenantId,
         CancellationToken ct
     )
-        where TEntity : Core.Domain.Primitives.AuditableEntity<Guid>, Core.Domain.Abstractions.ITenantAwareEntity
+        where TEntity : Core.Domain.Primitives.AuditableEntity<Guid>,
+            Core.Domain.Abstractions.ITenantAwareEntity
     {
         var rows = requestedTenantId is { } tid
             ? await repo.FindAsync(e => ids.Contains(e.Id) && e.TenantId == tid && !e.IsDeleted, ct)
@@ -199,7 +204,8 @@ public sealed class AcademyEntityExistenceChecker(
         Guid? tenantId,
         CancellationToken ct
     )
-        where TEntity : Core.Domain.Primitives.AuditableEntity<Guid>, Core.Domain.Abstractions.ITenantAwareEntity =>
+        where TEntity : Core.Domain.Primitives.AuditableEntity<Guid>,
+            Core.Domain.Abstractions.ITenantAwareEntity =>
         await FindSingleAsync(repo, entityId, tenantId, ct) is not null;
 
     private async Task<IReadOnlySet<Guid>> ExistsSimpleBatchAsync<TEntity>(
@@ -208,7 +214,8 @@ public sealed class AcademyEntityExistenceChecker(
         Guid? tenantId,
         CancellationToken ct
     )
-        where TEntity : Core.Domain.Primitives.AuditableEntity<Guid>, Core.Domain.Abstractions.ITenantAwareEntity
+        where TEntity : Core.Domain.Primitives.AuditableEntity<Guid>,
+            Core.Domain.Abstractions.ITenantAwareEntity
     {
         var rows = await FindBatchAsync(repo, ids, tenantId, ct);
         return rows.Select(r => r.Id).ToHashSet();
@@ -228,7 +235,13 @@ public sealed class AcademyEntityExistenceChecker(
     )
     {
         var rows = await FindBatchAsync(offerings, ids, tenantId, ct);
-        return await FilterByEntityBranchAsync(rows, r => r.Id, r => r.TenantId!.Value, r => r.BranchId, ct);
+        return await FilterByEntityBranchAsync(
+            rows,
+            r => r.Id,
+            r => r.TenantId!.Value,
+            r => r.BranchId,
+            ct
+        );
     }
 
     private async Task<bool> ExistsAthleteAsync(Guid id, Guid? tenantId, CancellationToken ct)
@@ -245,7 +258,13 @@ public sealed class AcademyEntityExistenceChecker(
     )
     {
         var rows = await FindBatchAsync(athletes, ids, tenantId, ct);
-        return await FilterByEntityBranchAsync(rows, r => r.Id, r => r.TenantId!.Value, r => r.PrimaryBranchId, ct);
+        return await FilterByEntityBranchAsync(
+            rows,
+            r => r.Id,
+            r => r.TenantId!.Value,
+            r => r.PrimaryBranchId,
+            ct
+        );
     }
 
     private async Task<bool> ExistsTrialAsync(Guid id, Guid? tenantId, CancellationToken ct)
@@ -270,8 +289,9 @@ public sealed class AcademyEntityExistenceChecker(
             return new HashSet<Guid>();
 
         var offeringIds = rows.Select(r => r.OfferingId).ToHashSet();
-        var offeringMap = (await FindBatchAsync(offerings, offeringIds, tenantId, ct))
-            .ToDictionary(o => o.Id);
+        var offeringMap = (await FindBatchAsync(offerings, offeringIds, tenantId, ct)).ToDictionary(
+            o => o.Id
+        );
 
         return await FilterByEntityBranchAsync(
             rows.Where(r => offeringMap.ContainsKey(r.OfferingId)),
@@ -304,8 +324,9 @@ public sealed class AcademyEntityExistenceChecker(
             return new HashSet<Guid>();
 
         var offeringIds = rows.Select(r => r.OfferingId).ToHashSet();
-        var offeringMap = (await FindBatchAsync(offerings, offeringIds, tenantId, ct))
-            .ToDictionary(o => o.Id);
+        var offeringMap = (await FindBatchAsync(offerings, offeringIds, tenantId, ct)).ToDictionary(
+            o => o.Id
+        );
 
         return await FilterByEntityBranchAsync(
             rows.Where(r => offeringMap.ContainsKey(r.OfferingId)),
@@ -338,8 +359,9 @@ public sealed class AcademyEntityExistenceChecker(
             return new HashSet<Guid>();
 
         var offeringIds = rows.Select(r => r.OfferingId).ToHashSet();
-        var offeringMap = (await FindBatchAsync(offerings, offeringIds, tenantId, ct))
-            .ToDictionary(o => o.Id);
+        var offeringMap = (await FindBatchAsync(offerings, offeringIds, tenantId, ct)).ToDictionary(
+            o => o.Id
+        );
 
         return await FilterByEntityBranchAsync(
             rows.Where(r => offeringMap.ContainsKey(r.OfferingId)),
@@ -364,7 +386,13 @@ public sealed class AcademyEntityExistenceChecker(
     )
     {
         var rows = await FindBatchAsync(sessions, ids, tenantId, ct);
-        return await FilterByEntityBranchAsync(rows, r => r.Id, r => r.TenantId!.Value, r => r.BranchId, ct);
+        return await FilterByEntityBranchAsync(
+            rows,
+            r => r.Id,
+            r => r.TenantId!.Value,
+            r => r.BranchId,
+            ct
+        );
     }
 
     private async Task<bool> ExistsLocationAsync(Guid id, Guid? tenantId, CancellationToken ct)
@@ -381,7 +409,13 @@ public sealed class AcademyEntityExistenceChecker(
     )
     {
         var rows = await FindBatchAsync(locations, ids, tenantId, ct);
-        return await FilterByEntityBranchAsync(rows, r => r.Id, r => r.TenantId!.Value, r => r.BranchId, ct);
+        return await FilterByEntityBranchAsync(
+            rows,
+            r => r.Id,
+            r => r.TenantId!.Value,
+            r => r.BranchId,
+            ct
+        );
     }
 
     private async Task<IReadOnlySet<Guid>> FilterByEntityBranchAsync<T>(

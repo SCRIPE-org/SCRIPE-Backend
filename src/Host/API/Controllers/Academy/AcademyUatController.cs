@@ -38,7 +38,8 @@ public sealed class AcademyUatController : ControllerBase
         ISender mediator,
         IHostEnvironment environment,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _mediator = mediator;
         _environment = environment;
@@ -47,8 +48,8 @@ public sealed class AcademyUatController : ControllerBase
     }
 
     private bool IsNonProdEnvironment() =>
-        _environment.IsDevelopment() ||
-        _environment.EnvironmentName.Equals("Testing", StringComparison.OrdinalIgnoreCase);
+        _environment.IsDevelopment()
+        || _environment.EnvironmentName.Equals("Testing", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Returns aggregate provisioning and operational readiness state for the current tenant context.
@@ -64,11 +65,9 @@ public sealed class AcademyUatController : ControllerBase
 
         if (_currentUser.TenantId is not { } tenantId || tenantId == Guid.Empty)
         {
-            return Ok(new
-            {
-                Environment = _environment.EnvironmentName,
-                Status = "NO_TENANT_CONTEXT"
-            });
+            return Ok(
+                new { Environment = _environment.EnvironmentName, Status = "NO_TENANT_CONTEXT" }
+            );
         }
 
         var overview = await _mediator.Send(new GetAcademyOverviewQuery(), ct);
@@ -77,19 +76,21 @@ public sealed class AcademyUatController : ControllerBase
             return this.ErrorResult(overview.Error);
         }
 
-        return Ok(new
-        {
-            Environment = _environment.EnvironmentName,
-            Status = overview.Value.IsConfigured ? "PROVISIONED" : "NOT_PROVISIONED",
-            TenantId = AcademyWireMapping.EncryptReq(_idEncryption, tenantId),
-            overview.Value.IsEnabled,
-            overview.Value.SetupStatus,
-            overview.Value.IsConfigured,
-            overview.Value.ActiveProgramsCount,
-            overview.Value.ActiveOfferingsCount,
-            overview.Value.ActiveEnrollmentsCount,
-            overview.Value.PendingTrialsCount
-        });
+        return Ok(
+            new
+            {
+                Environment = _environment.EnvironmentName,
+                Status = overview.Value.IsConfigured ? "PROVISIONED" : "NOT_PROVISIONED",
+                TenantId = AcademyWireMapping.EncryptReq(_idEncryption, tenantId),
+                overview.Value.IsEnabled,
+                overview.Value.SetupStatus,
+                overview.Value.IsConfigured,
+                overview.Value.ActiveProgramsCount,
+                overview.Value.ActiveOfferingsCount,
+                overview.Value.ActiveEnrollmentsCount,
+                overview.Value.PendingTrialsCount,
+            }
+        );
     }
 
     /// <summary>
@@ -105,16 +106,18 @@ public sealed class AcademyUatController : ControllerBase
 
         var overview = await _mediator.Send(new GetAcademyOverviewQuery(), ct);
         return overview.IsSuccess
-            ? Ok(new
-            {
-                Environment = _environment.EnvironmentName,
-                AcademyEnabled = overview.Value.IsEnabled,
-                overview.Value.SetupStatus,
-                ConfiguredFeaturesCount = overview.Value.ConfiguredFeatures.Count,
-                overview.Value.MaxAthletes,
-                overview.Value.MaxPrograms,
-                overview.Value.MaxTrainingGroups
-            })
+            ? Ok(
+                new
+                {
+                    Environment = _environment.EnvironmentName,
+                    AcademyEnabled = overview.Value.IsEnabled,
+                    overview.Value.SetupStatus,
+                    ConfiguredFeaturesCount = overview.Value.ConfiguredFeatures.Count,
+                    overview.Value.MaxAthletes,
+                    overview.Value.MaxPrograms,
+                    overview.Value.MaxTrainingGroups,
+                }
+            )
             : this.ErrorResult(overview.Error);
     }
 }

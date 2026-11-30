@@ -1,3 +1,5 @@
+using Academy.Application.Commands;
+using Academy.Application.Queries;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
@@ -5,8 +7,6 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
-using Academy.Application.Commands;
-using Academy.Application.Queries;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -34,16 +34,28 @@ public sealed class AcademyOfferingsController : ControllerBase
 
     [HttpGet]
     [PermissionRequired("academy-offerings.view")]
-    [ProducesResponseType(typeof(IReadOnlyList<ProgramOfferingWireResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<ProgramOfferingWireResponse>),
+        StatusCodes.Status200OK
+    )]
     public async Task<IActionResult> GetOfferings(
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? branchId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? seasonId = null,
-        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? programId = null,
-        CancellationToken ct = default)
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? branchId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? seasonId = null,
+        [FromQuery, ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))]
+            Guid? programId = null,
+        CancellationToken ct = default
+    )
     {
-        var result = await _mediator.Send(new GetProgramOfferingsQuery(branchId, seasonId, programId), ct);
+        var result = await _mediator.Send(
+            new GetProgramOfferingsQuery(branchId, seasonId, programId),
+            ct
+        );
         return result.IsSuccess
-            ? Ok(result.Value.Select(o => AcademyWireMapping.MapOffering(_idEncryption, o)).ToList())
+            ? Ok(
+                result.Value.Select(o => AcademyWireMapping.MapOffering(_idEncryption, o)).ToList()
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -52,13 +64,48 @@ public sealed class AcademyOfferingsController : ControllerBase
     [ProducesResponseType(typeof(ProgramOfferingWireResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> CreateOffering([FromBody] CreateProgramOfferingRequest request, CancellationToken ct = default)
+    public async Task<IActionResult> CreateOffering(
+        [FromBody] CreateProgramOfferingRequest request,
+        CancellationToken ct = default
+    )
     {
-        if (!AcademyWireMapping.TryDecryptRequired(_idEncryption, request.ProgramId, nameof(request.ProgramId), out var programId, out var err) ||
-            !AcademyWireMapping.TryDecryptRequired(_idEncryption, request.BranchId, nameof(request.BranchId), out var branchId, out err) ||
-            !AcademyWireMapping.TryDecryptRequired(_idEncryption, request.SeasonId, nameof(request.SeasonId), out var seasonId, out err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.ExternalLocationId, nameof(request.ExternalLocationId), out var externalLocationId, out err) ||
-            !AcademyWireMapping.TryDecryptOptional(_idEncryption, request.CatalogPriceDefinitionId, nameof(request.CatalogPriceDefinitionId), out var catalogPriceDefinitionId, out err))
+        if (
+            !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.ProgramId,
+                nameof(request.ProgramId),
+                out var programId,
+                out var err
+            )
+            || !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.BranchId,
+                nameof(request.BranchId),
+                out var branchId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptRequired(
+                _idEncryption,
+                request.SeasonId,
+                nameof(request.SeasonId),
+                out var seasonId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.ExternalLocationId,
+                nameof(request.ExternalLocationId),
+                out var externalLocationId,
+                out err
+            )
+            || !AcademyWireMapping.TryDecryptOptional(
+                _idEncryption,
+                request.CatalogPriceDefinitionId,
+                nameof(request.CatalogPriceDefinitionId),
+                out var catalogPriceDefinitionId,
+                out err
+            )
+        )
         {
             return this.ErrorResult(err!);
         }
@@ -79,7 +126,10 @@ public sealed class AcademyOfferingsController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess
-            ? StatusCode(StatusCodes.Status201Created, AcademyWireMapping.MapOffering(_idEncryption, result.Value))
+            ? StatusCode(
+                StatusCodes.Status201Created,
+                AcademyWireMapping.MapOffering(_idEncryption, result.Value)
+            )
             : this.ErrorResult(result.Error);
     }
 }

@@ -1,24 +1,30 @@
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Sports;
-using Core.Application.Common;
+using System.Linq.Expressions;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Domain.Policies;
-using NSubstitute;
 using AstraFlow.Assertions;
-using System.Linq.Expressions;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
+using Core.Application.Common;
+using NSubstitute;
 using Xunit;
 
 namespace Academy.Application.Tests.Trials;
 
 public class TrialAthleteAgeTests
 {
-    private readonly IAcademyRepository<AcademyTrial> _trialRepository = Substitute.For<IAcademyRepository<AcademyTrial>>();
-    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<IAcademyRepository<ProgramOffering>>();
+    private readonly IAcademyRepository<AcademyTrial> _trialRepository = Substitute.For<
+        IAcademyRepository<AcademyTrial>
+    >();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<
+        IAcademyRepository<AcademyAthlete>
+    >();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<
+        IAcademyRepository<ProgramOffering>
+    >();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     private readonly GetTrialsQueryHandler _getTrialsHandler;
@@ -33,11 +39,27 @@ public class TrialAthleteAgeTests
         var idEncryption = AcademyTestDoubles.PassthroughIdEncryption();
 
         _getTrialsHandler = new GetTrialsQueryHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _currentUser,
-            programRepo, sportsContract, scopeResolver, assignmentGuard, idEncryption);
+            _trialRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _currentUser,
+            programRepo,
+            sportsContract,
+            scopeResolver,
+            assignmentGuard,
+            idEncryption
+        );
         _getTrialByIdHandler = new GetTrialByIdQueryHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _currentUser,
-            programRepo, sportsContract, scopeResolver, assignmentGuard, idEncryption);
+            _trialRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _currentUser,
+            programRepo,
+            sportsContract,
+            scopeResolver,
+            assignmentGuard,
+            idEncryption
+        );
     }
 
     [Fact]
@@ -65,7 +87,7 @@ public class TrialAthleteAgeTests
             LastNameAr = "منصور",
             DateOfBirth = athleteDob,
             Gender = "Male",
-            Status = "Active"
+            Status = "Active",
         };
 
         var offering = new ProgramOffering
@@ -76,7 +98,7 @@ public class TrialAthleteAgeTests
             NameEn = "Football Development U12",
             NameAr = "تطوير كرة القدم تحت 12 سنة",
             MaxCapacity = 20,
-            MinCapacity = 5
+            MinCapacity = 5,
         };
 
         var trial = new AcademyTrial
@@ -87,22 +109,33 @@ public class TrialAthleteAgeTests
             OfferingId = offeringId,
             ScheduledDate = new DateOnly(2026, 11, 10),
             ScheduledTime = "16:00",
-            Status = TrialStatus.Scheduled
+            Status = TrialStatus.Scheduled,
         };
 
-        _trialRepository.FindAsync(Arg.Any<Expression<Func<AcademyTrial, bool>>>(), Arg.Any<CancellationToken>())
+        _trialRepository
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyTrial, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyTrial> { trial });
-        _athleteRepository.FindAsync(Arg.Any<Expression<Func<AcademyAthlete, bool>>>(), Arg.Any<CancellationToken>())
+        _athleteRepository
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyAthlete, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyAthlete> { athlete });
-        _offeringRepository.FindAsync(Arg.Any<Expression<Func<ProgramOffering, bool>>>(), Arg.Any<CancellationToken>())
+        _offeringRepository
+            .FindAsync(
+                Arg.Any<Expression<Func<ProgramOffering, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ProgramOffering> { offering });
 
-        _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>())
-            .Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+        _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
             .Returns(offering);
-        _trialRepository.GetByIdAsync(trialId, Arg.Any<CancellationToken>())
-            .Returns(trial);
+        _trialRepository.GetByIdAsync(trialId, Arg.Any<CancellationToken>()).Returns(trial);
 
         // Act
         var result = await _getTrialsHandler.Handle(new GetTrialsQuery(), CancellationToken.None);
@@ -114,7 +147,10 @@ public class TrialAthleteAgeTests
 
         dto.AthleteDateOfBirth.Should().Be(athleteDob);
         // Calculated age matches exact years elapsed between athlete DOB and current date
-        int expectedAge = AcademyAgePolicy.ExactAge(athleteDob, DateOnly.FromDateTime(DateTime.UtcNow));
+        int expectedAge = AcademyAgePolicy.ExactAge(
+            athleteDob,
+            DateOnly.FromDateTime(DateTime.UtcNow)
+        );
         dto.AthleteCalculatedAge.Should().Be(expectedAge);
         dto.AthleteGender.Should().Be("Male");
     }
@@ -186,7 +222,7 @@ public class TrialAthleteAgeTests
             LastNameAr = "خالد",
             DateOfBirth = athleteDob,
             Gender = "Female",
-            Status = "Active"
+            Status = "Active",
         };
 
         var offering = new ProgramOffering
@@ -197,7 +233,7 @@ public class TrialAthleteAgeTests
             NameEn = "Swimming Academy L1",
             NameAr = "أكاديمية السباحة",
             MaxCapacity = 20,
-            MinCapacity = 5
+            MinCapacity = 5,
         };
 
         var trial = new AcademyTrial
@@ -208,25 +244,30 @@ public class TrialAthleteAgeTests
             OfferingId = offeringId,
             ScheduledDate = new DateOnly(2026, 11, 10),
             ScheduledTime = "17:00",
-            Status = TrialStatus.Evaluated
+            Status = TrialStatus.Evaluated,
         };
 
-        _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>())
-            .Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+        _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
             .Returns(offering);
-        _trialRepository.GetByIdAsync(trialId, Arg.Any<CancellationToken>())
-            .Returns(trial);
+        _trialRepository.GetByIdAsync(trialId, Arg.Any<CancellationToken>()).Returns(trial);
 
         // Act
-        var result = await _getTrialByIdHandler.Handle(new GetTrialByIdQuery(trialId), CancellationToken.None);
+        var result = await _getTrialByIdHandler.Handle(
+            new GetTrialByIdQuery(trialId),
+            CancellationToken.None
+        );
 
         // Assert
         result.IsSuccess.Should().BeTrue();
         var dto = result.Value;
 
         dto.AthleteDateOfBirth.Should().Be(athleteDob);
-        int expectedAge = AcademyAgePolicy.ExactAge(athleteDob, DateOnly.FromDateTime(DateTime.UtcNow));
+        int expectedAge = AcademyAgePolicy.ExactAge(
+            athleteDob,
+            DateOnly.FromDateTime(DateTime.UtcNow)
+        );
         dto.AthleteCalculatedAge.Should().Be(expectedAge);
         dto.AthleteGender.Should().Be("Female");
     }

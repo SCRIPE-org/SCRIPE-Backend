@@ -1,6 +1,6 @@
+using Academy.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Academy.Domain.Entities;
 
 namespace Academy.Infrastructure.Persistence.Configurations;
 
@@ -12,7 +12,16 @@ public sealed class AcademySeasonConfiguration : IEntityTypeConfiguration<Academ
         builder.HasKey(e => e.Id);
         builder.Property(e => e.NameEn).IsRequired().HasMaxLength(150);
         builder.Property(e => e.NameAr).IsRequired().HasMaxLength(150);
-        builder.Property(e => e.RowVersion).HasMaxLength(16).IsConcurrencyToken().ValueGeneratedNever();
-        builder.HasIndex(e => new { e.TenantId, e.StartDate, e.EndDate });
+        builder
+            .Property(e => e.RowVersion)
+            .HasMaxLength(16)
+            .IsConcurrencyToken()
+            .ValueGeneratedNever();
+        builder.HasIndex(e => new
+        {
+            e.TenantId,
+            e.StartDate,
+            e.EndDate,
+        });
     }
 }

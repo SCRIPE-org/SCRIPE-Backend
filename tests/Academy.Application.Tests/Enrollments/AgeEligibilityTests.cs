@@ -17,15 +17,32 @@ namespace Academy.Application.Tests.Enrollments;
 
 public class AgeEligibilityTests
 {
-    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<IAcademyRepository<ProgramOffering>>();
-    private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<IAcademyRepository<AcademyProgram>>();
-    private readonly IAcademyRepository<AcademySeason> _seasonRepository = Substitute.For<IAcademyRepository<AcademySeason>>();
-    private readonly IAcademyRepository<AcademyTrial> _trialRepository = Substitute.For<IAcademyRepository<AcademyTrial>>();
-    private readonly IAcademyRepository<TrainingGroup> _groupRepository = Substitute.For<IAcademyRepository<TrainingGroup>>();
-    private readonly IAcademyRepository<GroupMembership> _membershipRepository = Substitute.For<IAcademyRepository<GroupMembership>>();
-    private readonly ICatalogPricingContract _pricingContract = Substitute.For<ICatalogPricingContract>();
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository = Substitute.For<
+        IAcademyRepository<AcademyEnrollment>
+    >();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<
+        IAcademyRepository<AcademyAthlete>
+    >();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<
+        IAcademyRepository<ProgramOffering>
+    >();
+    private readonly IAcademyRepository<AcademyProgram> _programRepository = Substitute.For<
+        IAcademyRepository<AcademyProgram>
+    >();
+    private readonly IAcademyRepository<AcademySeason> _seasonRepository = Substitute.For<
+        IAcademyRepository<AcademySeason>
+    >();
+    private readonly IAcademyRepository<AcademyTrial> _trialRepository = Substitute.For<
+        IAcademyRepository<AcademyTrial>
+    >();
+    private readonly IAcademyRepository<TrainingGroup> _groupRepository = Substitute.For<
+        IAcademyRepository<TrainingGroup>
+    >();
+    private readonly IAcademyRepository<GroupMembership> _membershipRepository = Substitute.For<
+        IAcademyRepository<GroupMembership>
+    >();
+    private readonly ICatalogPricingContract _pricingContract =
+        Substitute.For<ICatalogPricingContract>();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
@@ -43,10 +60,31 @@ public class AgeEligibilityTests
         _currentUser.CanAccessTenant(_tenantId).Returns(true);
         _currentUser.HasRole("TenantAdmin").Returns(true);
 
-        _pricingContract.ValidateOrResolveQuoteAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new CatalogQuoteValidationDto(
-                Guid.NewGuid(), ci.ArgAt<Guid>(2), ci.ArgAt<Guid>(3), 1000m, "SAR", DateTime.UtcNow.AddDays(7), true))));
+        _pricingContract
+            .ValidateOrResolveQuoteAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<decimal?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new CatalogQuoteValidationDto(
+                            Guid.NewGuid(),
+                            ci.ArgAt<Guid>(2),
+                            ci.ArgAt<Guid>(3),
+                            1000m,
+                            "SAR",
+                            DateTime.UtcNow.AddDays(7),
+                            true
+                        )
+                    )
+                )
+            );
     }
 
     // =========================================================================
@@ -99,11 +137,15 @@ public class AgeEligibilityTests
     // =========================================================================
 
     [Theory]
-    [InlineData(true, true, true)]    // Under-age + Permitted + Justified -> SUCCEEDS (IsAgeOverride = true)
-    [InlineData(true, false, false)]   // Under-age + Permitted + Unjustified -> BLOCKED
-    [InlineData(false, true, false)]   // Under-age + No Perm + Justified -> BLOCKED
-    [InlineData(false, false, false)]  // Under-age + No Perm + Unjustified -> BLOCKED
-    public async Task UnderAge_Override_Matrix_Tests(bool hasPermission, bool hasJustification, bool expectedSuccess)
+    [InlineData(true, true, true)] // Under-age + Permitted + Justified -> SUCCEEDS (IsAgeOverride = true)
+    [InlineData(true, false, false)] // Under-age + Permitted + Unjustified -> BLOCKED
+    [InlineData(false, true, false)] // Under-age + No Perm + Justified -> BLOCKED
+    [InlineData(false, false, false)] // Under-age + No Perm + Unjustified -> BLOCKED
+    public async Task UnderAge_Override_Matrix_Tests(
+        bool hasPermission,
+        bool hasJustification,
+        bool expectedSuccess
+    )
     {
         // Program: MinAge 8, MaxAge 10. Season: 2026 (RefYear 2026).
         // Athlete born in 2019 -> CompAge = 2026 - 2019 = 7 (Under-age, min-1)
@@ -114,7 +156,7 @@ public class AgeEligibilityTests
             FirstNameEn = "Matrix",
             LastNameEn = "Athlete",
             DateOfBirth = new DateOnly(2019, 5, 10),
-            Status = "Active"
+            Status = "Active",
         };
         _athleteRepository.GetByIdAsync(athlete.Id, Arg.Any<CancellationToken>()).Returns(athlete);
 
@@ -128,9 +170,11 @@ public class AgeEligibilityTests
             NameEn = "Matrix Offering",
             MaxCapacity = 20,
             EnrolledCount = 2,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
@@ -138,7 +182,7 @@ public class AgeEligibilityTests
             TenantId = _tenantId,
             NameEn = "Matrix Program",
             MinAge = 8,
-            MaxAge = 10
+            MaxAge = 10,
         };
         _programRepository.GetByIdAsync(_programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -147,7 +191,7 @@ public class AgeEligibilityTests
             Id = _seasonId,
             TenantId = _tenantId,
             StartDate = new DateOnly(2026, 1, 1),
-            EndDate = new DateOnly(2026, 12, 31)
+            EndDate = new DateOnly(2026, 12, 31),
         };
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
@@ -155,13 +199,25 @@ public class AgeEligibilityTests
         _currentUser.HasPermission("academy-enrollments.override").Returns(hasPermission);
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _trialRepository,
+            _pricingContract,
+            _unitOfWork,
+            _currentUser,
+            _programRepository,
+            _seasonRepository,
+            _auditService,
+            AcademyTestDoubles.AllowAllBranches()
+        );
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
             OfferingId: offering.Id,
-            AgeOverrideJustification: hasJustification ? "Coaching staff verified technical readiness" : ""
+            AgeOverrideJustification: hasJustification
+                ? "Coaching staff verified technical readiness"
+                : ""
         );
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -178,11 +234,14 @@ public class AgeEligibilityTests
     }
 
     [Theory]
-    [InlineData(true, true)]    // Over-age + Permitted + Justified -> ALWAYS BLOCKED
-    [InlineData(true, false)]   // Over-age + Permitted + Unjustified -> ALWAYS BLOCKED
-    [InlineData(false, true)]   // Over-age + No Perm + Justified -> ALWAYS BLOCKED
-    [InlineData(false, false)]  // Over-age + No Perm + Unjustified -> ALWAYS BLOCKED
-    public async Task OverAge_Always_Hard_Blocked_Regardless_Of_Override_Matrix(bool hasPermission, bool hasJustification)
+    [InlineData(true, true)] // Over-age + Permitted + Justified -> ALWAYS BLOCKED
+    [InlineData(true, false)] // Over-age + Permitted + Unjustified -> ALWAYS BLOCKED
+    [InlineData(false, true)] // Over-age + No Perm + Justified -> ALWAYS BLOCKED
+    [InlineData(false, false)] // Over-age + No Perm + Unjustified -> ALWAYS BLOCKED
+    public async Task OverAge_Always_Hard_Blocked_Regardless_Of_Override_Matrix(
+        bool hasPermission,
+        bool hasJustification
+    )
     {
         // Program: MinAge 8, MaxAge 10. Season: 2026.
         // Athlete born in 2012 -> CompAge = 2026 - 2012 = 14 (Over-age)
@@ -193,7 +252,7 @@ public class AgeEligibilityTests
             FirstNameEn = "OverAge",
             LastNameEn = "Athlete",
             DateOfBirth = new DateOnly(2012, 5, 10),
-            Status = "Active"
+            Status = "Active",
         };
         _athleteRepository.GetByIdAsync(athlete.Id, Arg.Any<CancellationToken>()).Returns(athlete);
 
@@ -207,9 +266,11 @@ public class AgeEligibilityTests
             NameEn = "OverAge Offering",
             MaxCapacity = 20,
             EnrolledCount = 2,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
@@ -217,7 +278,7 @@ public class AgeEligibilityTests
             TenantId = _tenantId,
             NameEn = "U10 Program",
             MinAge = 8,
-            MaxAge = 10
+            MaxAge = 10,
         };
         _programRepository.GetByIdAsync(_programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -226,15 +287,25 @@ public class AgeEligibilityTests
             Id = _seasonId,
             TenantId = _tenantId,
             StartDate = new DateOnly(2026, 1, 1),
-            EndDate = new DateOnly(2026, 12, 31)
+            EndDate = new DateOnly(2026, 12, 31),
         };
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
         _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE").Returns(hasPermission);
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _trialRepository,
+            _pricingContract,
+            _unitOfWork,
+            _currentUser,
+            _programRepository,
+            _seasonRepository,
+            _auditService,
+            AcademyTestDoubles.AllowAllBranches()
+        );
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
@@ -254,9 +325,9 @@ public class AgeEligibilityTests
 
     [Theory]
     [InlineData(2019, "MinMinus1_UnderAge")] // CompAge 7 -> Under-age (blocked without override)
-    [InlineData(2018, "Min_Eligible")]       // CompAge 8 -> Exactly MinAge (Eligible)
-    [InlineData(2016, "Max_Eligible")]       // CompAge 10 -> Exactly MaxAge (Eligible)
-    [InlineData(2015, "MaxPlus1_OverAge")]   // CompAge 11 -> Over-age (Hard blocked)
+    [InlineData(2018, "Min_Eligible")] // CompAge 8 -> Exactly MinAge (Eligible)
+    [InlineData(2016, "Max_Eligible")] // CompAge 10 -> Exactly MaxAge (Eligible)
+    [InlineData(2015, "MaxPlus1_OverAge")] // CompAge 11 -> Over-age (Hard blocked)
     public async Task Boundary_Age_Tests(int birthYear, string scenario)
     {
         // Program: MinAge 8, MaxAge 10. Season: RefYear 2026.
@@ -267,7 +338,7 @@ public class AgeEligibilityTests
             FirstNameEn = scenario,
             LastNameEn = "Test",
             DateOfBirth = new DateOnly(birthYear, 6, 1),
-            Status = "Active"
+            Status = "Active",
         };
         _athleteRepository.GetByIdAsync(athlete.Id, Arg.Any<CancellationToken>()).Returns(athlete);
 
@@ -281,9 +352,11 @@ public class AgeEligibilityTests
             NameEn = "Boundary Offering",
             MaxCapacity = 20,
             EnrolledCount = 2,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
@@ -291,7 +364,7 @@ public class AgeEligibilityTests
             TenantId = _tenantId,
             NameEn = "Boundary Program",
             MinAge = 8,
-            MaxAge = 10
+            MaxAge = 10,
         };
         _programRepository.GetByIdAsync(_programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -300,15 +373,25 @@ public class AgeEligibilityTests
             Id = _seasonId,
             TenantId = _tenantId,
             StartDate = new DateOnly(2026, 1, 1),
-            EndDate = new DateOnly(2026, 12, 31)
+            EndDate = new DateOnly(2026, 12, 31),
         };
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
         _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE").Returns(false);
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _trialRepository,
+            _pricingContract,
+            _unitOfWork,
+            _currentUser,
+            _programRepository,
+            _seasonRepository,
+            _auditService,
+            AcademyTestDoubles.AllowAllBranches()
+        );
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
@@ -344,7 +427,7 @@ public class AgeEligibilityTests
             FirstNameEn = "NoDOB",
             LastNameEn = "Athlete",
             DateOfBirth = default, // No DOB recorded
-            Status = "Active"
+            Status = "Active",
         };
         _athleteRepository.GetByIdAsync(athlete.Id, Arg.Any<CancellationToken>()).Returns(athlete);
 
@@ -358,9 +441,11 @@ public class AgeEligibilityTests
             NameEn = "Bounded Offering",
             MaxCapacity = 20,
             EnrolledCount = 2,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
@@ -368,7 +453,7 @@ public class AgeEligibilityTests
             TenantId = _tenantId,
             NameEn = "Bounded Program",
             MinAge = 8,
-            MaxAge = 10
+            MaxAge = 10,
         };
         _programRepository.GetByIdAsync(_programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -377,13 +462,23 @@ public class AgeEligibilityTests
             Id = _seasonId,
             TenantId = _tenantId,
             StartDate = new DateOnly(2026, 1, 1),
-            EndDate = new DateOnly(2026, 12, 31)
+            EndDate = new DateOnly(2026, 12, 31),
         };
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _trialRepository,
+            _pricingContract,
+            _unitOfWork,
+            _currentUser,
+            _programRepository,
+            _seasonRepository,
+            _auditService,
+            AcademyTestDoubles.AllowAllBranches()
+        );
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
@@ -407,7 +502,7 @@ public class AgeEligibilityTests
             FirstNameEn = "AnyAge",
             LastNameEn = "Athlete",
             DateOfBirth = default,
-            Status = "Active"
+            Status = "Active",
         };
         _athleteRepository.GetByIdAsync(athlete.Id, Arg.Any<CancellationToken>()).Returns(athlete);
 
@@ -421,9 +516,11 @@ public class AgeEligibilityTests
             NameEn = "Open Offering",
             MaxCapacity = 20,
             EnrolledCount = 2,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
@@ -431,7 +528,7 @@ public class AgeEligibilityTests
             TenantId = _tenantId,
             NameEn = "Open Program",
             MinAge = 0,
-            MaxAge = 0
+            MaxAge = 0,
         };
         _programRepository.GetByIdAsync(_programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -440,13 +537,23 @@ public class AgeEligibilityTests
             Id = _seasonId,
             TenantId = _tenantId,
             StartDate = new DateOnly(2026, 1, 1),
-            EndDate = new DateOnly(2026, 12, 31)
+            EndDate = new DateOnly(2026, 12, 31),
         };
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _trialRepository,
+            _pricingContract,
+            _unitOfWork,
+            _currentUser,
+            _programRepository,
+            _seasonRepository,
+            _auditService,
+            AcademyTestDoubles.AllowAllBranches()
+        );
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,
@@ -475,7 +582,7 @@ public class AgeEligibilityTests
             FirstNameEn = "Yousef",
             LastNameEn = "Transfer",
             DateOfBirth = new DateOnly(2011, 2, 10),
-            Status = "Active"
+            Status = "Active",
         };
         _athleteRepository.GetByIdAsync(athlete.Id, Arg.Any<CancellationToken>()).Returns(athlete);
 
@@ -487,9 +594,11 @@ public class AgeEligibilityTests
             NameEn = "Source Group",
             MaxCapacity = 15,
             ActiveMemberCount = 5,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
-        _groupRepository.GetByIdAsync(sourceGroup.Id, Arg.Any<CancellationToken>()).Returns(sourceGroup);
+        _groupRepository
+            .GetByIdAsync(sourceGroup.Id, Arg.Any<CancellationToken>())
+            .Returns(sourceGroup);
 
         var targetGroup = new TrainingGroup
         {
@@ -499,9 +608,11 @@ public class AgeEligibilityTests
             NameEn = "Target Group U10",
             MaxCapacity = 15,
             ActiveMemberCount = 5,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
-        _groupRepository.GetByIdAsync(targetGroup.Id, Arg.Any<CancellationToken>()).Returns(targetGroup);
+        _groupRepository
+            .GetByIdAsync(targetGroup.Id, Arg.Any<CancellationToken>())
+            .Returns(targetGroup);
 
         var membership = new GroupMembership
         {
@@ -510,9 +621,11 @@ public class AgeEligibilityTests
             GroupId = sourceGroup.Id,
             AthleteId = athlete.Id,
             EnrollmentId = Guid.NewGuid(),
-            Status = GroupMembershipStatus.Active
+            Status = GroupMembershipStatus.Active,
         };
-        _membershipRepository.GetByIdAsync(membership.Id, Arg.Any<CancellationToken>()).Returns(membership);
+        _membershipRepository
+            .GetByIdAsync(membership.Id, Arg.Any<CancellationToken>())
+            .Returns(membership);
 
         var offering = new ProgramOffering
         {
@@ -524,9 +637,11 @@ public class AgeEligibilityTests
             NameEn = "Target Offering",
             MaxCapacity = 20,
             EnrolledCount = 5,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
@@ -534,7 +649,7 @@ public class AgeEligibilityTests
             TenantId = _tenantId,
             NameEn = "Target Program",
             MinAge = 8,
-            MaxAge = 10
+            MaxAge = 10,
         };
         _programRepository.GetByIdAsync(_programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -543,7 +658,7 @@ public class AgeEligibilityTests
             Id = _seasonId,
             TenantId = _tenantId,
             StartDate = new DateOnly(2026, 9, 1),
-            EndDate = new DateOnly(2027, 6, 30) // Spans year-end -> RefYear 2027
+            EndDate = new DateOnly(2027, 6, 30), // Spans year-end -> RefYear 2027
         };
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
@@ -551,8 +666,17 @@ public class AgeEligibilityTests
         _currentUser.HasPermission("academy-enrollments.override").Returns(true);
 
         var handler = new TransferAthleteGroupCommandHandler(
-            _groupRepository, _membershipRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
+            _groupRepository,
+            _membershipRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _unitOfWork,
+            _currentUser,
+            _programRepository,
+            _seasonRepository,
+            _auditService,
+            AcademyTestDoubles.AllowAllBranches()
+        );
 
         var command = new TransferAthleteGroupCommand(
             CurrentMembershipId: membership.Id,
@@ -578,7 +702,7 @@ public class AgeEligibilityTests
             FirstNameEn = "Karim",
             LastNameEn = "UnderAgeTransfer",
             DateOfBirth = new DateOnly(2020, 3, 1),
-            Status = "Active"
+            Status = "Active",
         };
         _athleteRepository.GetByIdAsync(athlete.Id, Arg.Any<CancellationToken>()).Returns(athlete);
 
@@ -590,9 +714,11 @@ public class AgeEligibilityTests
             NameEn = "Source Group",
             MaxCapacity = 15,
             ActiveMemberCount = 5,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
-        _groupRepository.GetByIdAsync(sourceGroup.Id, Arg.Any<CancellationToken>()).Returns(sourceGroup);
+        _groupRepository
+            .GetByIdAsync(sourceGroup.Id, Arg.Any<CancellationToken>())
+            .Returns(sourceGroup);
 
         var targetGroup = new TrainingGroup
         {
@@ -602,9 +728,11 @@ public class AgeEligibilityTests
             NameEn = "Target Group U10",
             MaxCapacity = 15,
             ActiveMemberCount = 5,
-            Status = TrainingGroupStatus.Active
+            Status = TrainingGroupStatus.Active,
         };
-        _groupRepository.GetByIdAsync(targetGroup.Id, Arg.Any<CancellationToken>()).Returns(targetGroup);
+        _groupRepository
+            .GetByIdAsync(targetGroup.Id, Arg.Any<CancellationToken>())
+            .Returns(targetGroup);
 
         var membership = new GroupMembership
         {
@@ -613,9 +741,11 @@ public class AgeEligibilityTests
             GroupId = sourceGroup.Id,
             AthleteId = athlete.Id,
             EnrollmentId = Guid.NewGuid(),
-            Status = GroupMembershipStatus.Active
+            Status = GroupMembershipStatus.Active,
         };
-        _membershipRepository.GetByIdAsync(membership.Id, Arg.Any<CancellationToken>()).Returns(membership);
+        _membershipRepository
+            .GetByIdAsync(membership.Id, Arg.Any<CancellationToken>())
+            .Returns(membership);
 
         var offering = new ProgramOffering
         {
@@ -627,9 +757,11 @@ public class AgeEligibilityTests
             NameEn = "Target Offering",
             MaxCapacity = 20,
             EnrolledCount = 5,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
@@ -637,7 +769,7 @@ public class AgeEligibilityTests
             TenantId = _tenantId,
             NameEn = "Target Program",
             MinAge = 8,
-            MaxAge = 10
+            MaxAge = 10,
         };
         _programRepository.GetByIdAsync(_programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -646,7 +778,7 @@ public class AgeEligibilityTests
             Id = _seasonId,
             TenantId = _tenantId,
             StartDate = new DateOnly(2026, 9, 1),
-            EndDate = new DateOnly(2027, 6, 30) // RefYear 2027
+            EndDate = new DateOnly(2027, 6, 30), // RefYear 2027
         };
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
@@ -654,8 +786,17 @@ public class AgeEligibilityTests
         _currentUser.HasPermission("academy-enrollments.override").Returns(true);
 
         var handler = new TransferAthleteGroupCommandHandler(
-            _groupRepository, _membershipRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
+            _groupRepository,
+            _membershipRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _unitOfWork,
+            _currentUser,
+            _programRepository,
+            _seasonRepository,
+            _auditService,
+            AcademyTestDoubles.AllowAllBranches()
+        );
 
         var command = new TransferAthleteGroupCommand(
             CurrentMembershipId: membership.Id,
@@ -667,15 +808,17 @@ public class AgeEligibilityTests
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _auditService.Received(1).LogEntityChangeAsync(
-            "AgeOverride",
-            "GroupMembership",
-            Arg.Any<string?>(),
-            Arg.Any<string?>(),
-            Arg.Is<string?>(s => s != null && s.Contains("UnderAgeGroupTransferOverride")),
-            "AgeEligibilityOverride",
-            Arg.Any<CancellationToken>()
-        );
+        await _auditService
+            .Received(1)
+            .LogEntityChangeAsync(
+                "AgeOverride",
+                "GroupMembership",
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Is<string?>(s => s != null && s.Contains("UnderAgeGroupTransferOverride")),
+                "AgeEligibilityOverride",
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -689,7 +832,7 @@ public class AgeEligibilityTests
             FirstNameEn = "TrialGraduate",
             LastNameEn = "OverAge",
             DateOfBirth = new DateOnly(2011, 4, 1),
-            Status = "Active"
+            Status = "Active",
         };
         _athleteRepository.GetByIdAsync(athlete.Id, Arg.Any<CancellationToken>()).Returns(athlete);
 
@@ -699,7 +842,7 @@ public class AgeEligibilityTests
             TenantId = _tenantId,
             AthleteId = athlete.Id,
             OfferingId = _offeringId,
-            Status = TrialStatus.Accepted
+            Status = TrialStatus.Accepted,
         };
         _trialRepository.GetByIdAsync(trial.Id, Arg.Any<CancellationToken>()).Returns(trial);
 
@@ -713,9 +856,11 @@ public class AgeEligibilityTests
             NameEn = "Falcons U10",
             MaxCapacity = 20,
             EnrolledCount = 5,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
-        _offeringRepository.GetByIdAsync(_offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(_offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var program = new AcademyProgram
         {
@@ -723,7 +868,7 @@ public class AgeEligibilityTests
             TenantId = _tenantId,
             NameEn = "Football U10",
             MinAge = 8,
-            MaxAge = 10
+            MaxAge = 10,
         };
         _programRepository.GetByIdAsync(_programId, Arg.Any<CancellationToken>()).Returns(program);
 
@@ -732,15 +877,25 @@ public class AgeEligibilityTests
             Id = _seasonId,
             TenantId = _tenantId,
             StartDate = new DateOnly(2026, 1, 1),
-            EndDate = new DateOnly(2026, 12, 31)
+            EndDate = new DateOnly(2026, 12, 31),
         };
         _seasonRepository.GetByIdAsync(_seasonId, Arg.Any<CancellationToken>()).Returns(season);
 
         _currentUser.HasPermission("ACADEMY_ENROLLMENTS_OVERRIDE").Returns(true);
 
         var handler = new CreateGovernedEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            _programRepository, _seasonRepository, _auditService, AcademyTestDoubles.AllowAllBranches());
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _trialRepository,
+            _pricingContract,
+            _unitOfWork,
+            _currentUser,
+            _programRepository,
+            _seasonRepository,
+            _auditService,
+            AcademyTestDoubles.AllowAllBranches()
+        );
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athlete.Id,

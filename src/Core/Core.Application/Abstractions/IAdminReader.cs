@@ -6,7 +6,13 @@ namespace Core.Application.Abstractions;
 /// Minimal, tenant-scoped Admin fact needed by other modules. Never Identity's Admin
 /// entity — no owning-module type, EF navigation, or repository crosses this boundary.
 /// </summary>
-public sealed record AdminSummary(Guid AdminId, Guid TenantId, string Username, string Email, string? Locale = null);
+public sealed record AdminSummary(
+    Guid AdminId,
+    Guid TenantId,
+    string Username,
+    string Email,
+    string? Locale = null
+);
 
 /// <summary>
 /// Cross-module read access to Identity's Admin aggregate.

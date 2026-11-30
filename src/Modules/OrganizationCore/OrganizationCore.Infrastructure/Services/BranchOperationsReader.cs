@@ -7,7 +7,10 @@ namespace OrganizationCore.Infrastructure.Services;
 public sealed class BranchOperationsReader(IBranchRepository branches) : IBranchOperationsReader
 {
     public async Task<Result<BranchOperationsSummary>> GetActiveByIdAsync(
-        Guid tenantId, Guid branchId, CancellationToken ct = default)
+        Guid tenantId,
+        Guid branchId,
+        CancellationToken ct = default
+    )
     {
         var branch = await branches.GetByIdAsync(branchId, ct);
         return branch is { IsActive: true, IsDeleted: false } && branch.TenantId == tenantId

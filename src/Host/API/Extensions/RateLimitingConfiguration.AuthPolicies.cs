@@ -162,12 +162,9 @@ public static partial class RateLimitingConfiguration
                 var endpointKey = (context.Request.Path.Value ?? "unknown")
                     .TrimEnd('/')
                     .ToLowerInvariant();
-                var permitLimit =
-                    settings.AccountSetupLimit > 0 ? settings.AccountSetupLimit : 20;
+                var permitLimit = settings.AccountSetupLimit > 0 ? settings.AccountSetupLimit : 20;
                 var windowMinutes =
-                    settings.AccountSetupWindowMinutes > 0
-                        ? settings.AccountSetupWindowMinutes
-                        : 5;
+                    settings.AccountSetupWindowMinutes > 0 ? settings.AccountSetupWindowMinutes : 5;
 
                 return CreateDistributedPartition(
                     store,

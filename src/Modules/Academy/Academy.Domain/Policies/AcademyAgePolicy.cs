@@ -15,7 +15,11 @@ public static class AcademyAgePolicy
     /// </summary>
     public static int? ExactAge(DateOnly? dateOfBirth, DateOnly asOfDate)
     {
-        if (!dateOfBirth.HasValue || dateOfBirth.Value == default || dateOfBirth.Value == DateOnly.MinValue)
+        if (
+            !dateOfBirth.HasValue
+            || dateOfBirth.Value == default
+            || dateOfBirth.Value == DateOnly.MinValue
+        )
         {
             return null;
         }
@@ -38,7 +42,11 @@ public static class AcademyAgePolicy
     /// </summary>
     public static int? CompetitionAge(DateOnly? dateOfBirth, int seasonReferenceYear)
     {
-        if (!dateOfBirth.HasValue || dateOfBirth.Value == default || dateOfBirth.Value == DateOnly.MinValue)
+        if (
+            !dateOfBirth.HasValue
+            || dateOfBirth.Value == default
+            || dateOfBirth.Value == DateOnly.MinValue
+        )
         {
             return null;
         }

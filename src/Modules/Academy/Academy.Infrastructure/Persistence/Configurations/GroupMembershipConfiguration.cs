@@ -1,6 +1,6 @@
+using Academy.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Academy.Domain.Entities;
 
 namespace Academy.Infrastructure.Persistence.Configurations;
 
@@ -14,17 +14,20 @@ public sealed class GroupMembershipConfiguration : IEntityTypeConfiguration<Grou
         builder.Property(e => e.TransferReason).HasMaxLength(500);
         builder.Property(e => e.RowVersion).IsRowVersion();
 
-        builder.HasOne(e => e.Group)
+        builder
+            .HasOne(e => e.Group)
             .WithMany(g => g.Memberships)
             .HasForeignKey(e => e.GroupId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(e => e.Enrollment)
+        builder
+            .HasOne(e => e.Enrollment)
             .WithMany()
             .HasForeignKey(e => e.EnrollmentId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(e => e.Athlete)
+        builder
+            .HasOne(e => e.Athlete)
             .WithMany()
             .HasForeignKey(e => e.AthleteId)
             .OnDelete(DeleteBehavior.Restrict);

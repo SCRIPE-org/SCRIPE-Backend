@@ -10,13 +10,17 @@ public sealed class AttendanceAccessTests
     [InlineData(AttendanceAccessPolicy.View)]
     [InlineData(AttendanceAccessPolicy.Record)]
     [InlineData(AttendanceAccessPolicy.Override)]
-    public void Seeded_tenant_scope_requires_assignment_without_the_unassigned_session_grant(string permission)
+    public void Seeded_tenant_scope_requires_assignment_without_the_unassigned_session_grant(
+        string permission
+    )
     {
         var branch = Guid.NewGuid();
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(Guid.NewGuid());
         user.HasPermission(permission).Returns(true);
-        user.PermissionScopes.Returns(new Dictionary<string, string> { [permission] = "own_tenant" });
+        user.PermissionScopes.Returns(
+            new Dictionary<string, string> { [permission] = "own_tenant" }
+        );
 
         var scope = AttendanceAccessPolicy.GetScope(user, permission);
         Assert.True(scope.Allows(branch, true));
@@ -31,11 +35,13 @@ public sealed class AttendanceAccessTests
         user.Id.Returns(Guid.NewGuid());
         user.HasPermission(AttendanceAccessPolicy.View).Returns(true);
         user.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
-        user.PermissionScopes.Returns(new Dictionary<string, string>
-        {
-            [AttendanceAccessPolicy.View] = "own_tenant",
-            [SessionAccessPolicy.ViewAll] = "own_tenant"
-        });
+        user.PermissionScopes.Returns(
+            new Dictionary<string, string>
+            {
+                [AttendanceAccessPolicy.View] = "own_tenant",
+                [SessionAccessPolicy.ViewAll] = "own_tenant",
+            }
+        );
 
         var scope = AttendanceAccessPolicy.GetScope(user, AttendanceAccessPolicy.View);
         Assert.True(scope.Allows(branch, false));
@@ -54,11 +60,13 @@ public sealed class AttendanceAccessTests
         user.Id.Returns(Guid.NewGuid());
         user.HasPermission(AttendanceAccessPolicy.Override).Returns(true);
         user.HasPermission(SessionAccessPolicy.ViewAll).Returns(true);
-        user.PermissionScopes.Returns(new Dictionary<string, string>
-        {
-            [AttendanceAccessPolicy.Override] = "own",
-            [SessionAccessPolicy.ViewAll] = "all_branches"
-        });
+        user.PermissionScopes.Returns(
+            new Dictionary<string, string>
+            {
+                [AttendanceAccessPolicy.Override] = "own",
+                [SessionAccessPolicy.ViewAll] = "all_branches",
+            }
+        );
 
         var scope = AttendanceAccessPolicy.GetScope(user, AttendanceAccessPolicy.Override);
         Assert.True(scope.Allows(branch, true));

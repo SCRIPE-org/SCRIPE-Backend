@@ -1,5 +1,5 @@
-using Core.Infrastructure.BackgroundJobs;
 using Academy.Infrastructure.Persistence;
+using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -23,10 +23,9 @@ public class AcademySoftDeleteCleanupJob : SoftDeleteCleanupJob<AcademyDbContext
     public AcademySoftDeleteCleanupJob(
         AcademyDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<AcademySoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<AcademySoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "academy-soft-delete-cleanup";
 

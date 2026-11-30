@@ -475,9 +475,11 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         Guid scripeId
     )
     {
-        var catalog = (
-            await verifyDb.Permissions.AsNoTracking().ToListAsync()
-        ).ToDictionary(p => p.PermissionCode, p => p.Resource, StringComparer.OrdinalIgnoreCase);
+        var catalog = (await verifyDb.Permissions.AsNoTracking().ToListAsync()).ToDictionary(
+            p => p.PermissionCode,
+            p => p.Resource,
+            StringComparer.OrdinalIgnoreCase
+        );
         var knownResources = catalog.Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         async Task<(
@@ -553,7 +555,9 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         // MR-01: CRM Rep (60) + HR Coord (75)
         var (mr01Fls, _, mr01Landing) = await ResolveAsync("scripe_mr_crm_hr");
         mr01Landing.Should().Be("workspace:crm");
-        mr01Fls["crm.opportunities"].Should().Contain(["estimatedAmount", "closeNotes", "approvalEvidenceRef"]);
+        mr01Fls["crm.opportunities"]
+            .Should()
+            .Contain(["estimatedAmount", "closeNotes", "approvalEvidenceRef"]);
         mr01Fls["crm.opportunities"].Should().HaveCount(3);
         mr01Fls["employment-records"].Should().Contain(["startDate", "endDate", "employmentType"]);
         mr01Fls["employment-records"].Should().HaveCount(3);
@@ -578,7 +582,12 @@ public sealed class ScripeInternalTenantRbacMatrixTests
         var (mr05Fls, _, _) = await ResolveAsync("scripe_mr_pii_masked");
         mr05Fls["crm.opportunities"]
             .Should()
-            .Contain(["estimatedAmount", "directCreateRationale", "closeNotes", "approvalEvidenceRef"]);
+            .Contain([
+                "estimatedAmount",
+                "directCreateRationale",
+                "closeNotes",
+                "approvalEvidenceRef",
+            ]);
         mr05Fls["crm.opportunities"].Should().HaveCount(4);
         mr05Fls["admins"].Should().Contain(["phoneNumber", "email", "notes", "lastLoginAt"]);
         mr05Fls["admins"].Should().HaveCount(4);

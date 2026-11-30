@@ -11,10 +11,13 @@ public sealed class AttendanceCorrection : ITenantAwareEntity
     public Guid AthleteId { get; init; }
     public Guid ActorId { get; init; }
     public DateTime ChangedAtUtc { get; init; }
+
     [AuditRedacted]
     public string Reason { get; init; } = string.Empty;
+
     [AuditRedacted]
     public string BeforeJson { get; init; } = string.Empty;
+
     [AuditRedacted]
     public string AfterJson { get; init; } = string.Empty;
 }

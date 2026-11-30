@@ -1,11 +1,11 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using NSubstitute;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
 using PartyKernel.Infrastructure.Services;
-using NSubstitute;
 
 namespace PartyKernel.Application.Tests.Services;
 
@@ -13,16 +13,26 @@ public class PartyKernelContractIntegrityTests
 {
     private readonly IPartyRepository _parties = Substitute.For<IPartyRepository>();
     private readonly IPartyPersonRepository _people = Substitute.For<IPartyPersonRepository>();
-    private readonly IPartyRelationshipRepository _relationships = Substitute.For<IPartyRelationshipRepository>();
-    private readonly IContactPointRepository _contactPoints = Substitute.For<IContactPointRepository>();
-    private readonly IPartyPersonCreateReceiptRepository _receipts = Substitute.For<IPartyPersonCreateReceiptRepository>();
+    private readonly IPartyRelationshipRepository _relationships =
+        Substitute.For<IPartyRelationshipRepository>();
+    private readonly IContactPointRepository _contactPoints =
+        Substitute.For<IContactPointRepository>();
+    private readonly IPartyPersonCreateReceiptRepository _receipts =
+        Substitute.For<IPartyPersonCreateReceiptRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
 
     private readonly PartyKernelContract _sut;
 
     public PartyKernelContractIntegrityTests()
     {
-        _sut = new PartyKernelContract(_parties, _people, _relationships, _contactPoints, _receipts, _unitOfWork);
+        _sut = new PartyKernelContract(
+            _parties,
+            _people,
+            _relationships,
+            _contactPoints,
+            _receipts,
+            _unitOfWork
+        );
     }
 
     [Fact]
@@ -38,21 +48,31 @@ public class PartyKernelContractIntegrityTests
             TenantId = tenantId,
             PartyId = existingPartyId,
             Type = ContactPointType.Phone,
-            Value = phone
+            Value = phone,
         };
 
-        _contactPoints.GetPagedAsync(1, 20, phone, Arg.Any<CancellationToken>())
+        _contactPoints
+            .GetPagedAsync(1, 20, phone, Arg.Any<CancellationToken>())
             .Returns((new List<ContactPoint> { matchingContact }, 1));
 
         var result = await _sut.GetOrCreatePersonPartyAsync(
-            tenantId, "Omar Al-Mansoor", "Omar", "Al-Mansoor", null, false, phone: phone);
+            tenantId,
+            "Omar Al-Mansoor",
+            "Omar",
+            "Al-Mansoor",
+            null,
+            false,
+            phone: phone
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(existingPartyId);
 
         // Verify no duplicate party was created
         await _parties.DidNotReceive().AddAsync(Arg.Any<Party>(), Arg.Any<CancellationToken>());
-        await _people.DidNotReceive().AddAsync(Arg.Any<PartyPerson>(), Arg.Any<CancellationToken>());
+        await _people
+            .DidNotReceive()
+            .AddAsync(Arg.Any<PartyPerson>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -67,17 +87,30 @@ public class PartyKernelContractIntegrityTests
             TenantId = tenantId,
             PartyId = existingPartyId,
             FullName = "Tariq Aziz",
-            DateOfBirth = DateTime.SpecifyKind(dob.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
+            DateOfBirth = DateTime.SpecifyKind(dob.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc),
         };
 
-        _contactPoints.GetPagedAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _contactPoints
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((new List<ContactPoint>(), 0));
 
-        _people.GetPagedAsync(1, 100, "Tariq Aziz", Arg.Any<CancellationToken>())
+        _people
+            .GetPagedAsync(1, 100, "Tariq Aziz", Arg.Any<CancellationToken>())
             .Returns((new List<PartyPerson> { existingPerson }, 1));
 
         var result = await _sut.GetOrCreatePersonPartyAsync(
-            tenantId, "Tariq Aziz", "Tariq", "Aziz", dob, isMinor: true);
+            tenantId,
+            "Tariq Aziz",
+            "Tariq",
+            "Aziz",
+            dob,
+            isMinor: true
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(existingPartyId);
@@ -97,14 +130,22 @@ public class PartyKernelContractIntegrityTests
             TenantId = tenantId,
             KeyHash = "SOME-HASH",
             RequestHash = "SOME-REQ-HASH",
-            PartyId = existingPartyId
+            PartyId = existingPartyId,
         };
 
-        _receipts.FindAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _receipts
+            .FindAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(receipt);
 
         var result = await _sut.GetOrCreatePersonPartyAsync(
-            tenantId, "New Athlete", "New", "Athlete", null, false, idempotencyKey: idempotencyKey);
+            tenantId,
+            "New Athlete",
+            "New",
+            "Athlete",
+            null,
+            false,
+            idempotencyKey: idempotencyKey
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(existingPartyId);
@@ -119,13 +160,16 @@ public class PartyKernelContractIntegrityTests
         var guardianId = Guid.NewGuid();
         var childId = Guid.NewGuid();
 
-        _parties.GetByIdAsync(guardianId, Arg.Any<CancellationToken>())
+        _parties
+            .GetByIdAsync(guardianId, Arg.Any<CancellationToken>())
             .Returns(new Party { Id = guardianId, TenantId = tenantId });
 
-        _parties.GetByIdAsync(childId, Arg.Any<CancellationToken>())
+        _parties
+            .GetByIdAsync(childId, Arg.Any<CancellationToken>())
             .Returns(new Party { Id = childId, TenantId = tenantId });
 
-        _relationships.GetPagedAsync(tenantId, 1, 100, null, guardianId, Arg.Any<CancellationToken>())
+        _relationships
+            .GetPagedAsync(tenantId, 1, 100, null, guardianId, Arg.Any<CancellationToken>())
             .Returns((new List<PartyRelationship>(), 0));
 
         var result = await _sut.EnsureGuardianRelationshipAsync(tenantId, guardianId, childId);
@@ -135,12 +179,17 @@ public class PartyKernelContractIntegrityTests
         result.Value.ChildPartyId.Should().Be(childId);
         result.Value.RelationshipType.Should().Be("Guardian");
 
-        await _relationships.Received(1).AddAsync(Arg.Is<PartyRelationship>(r =>
-            r.TenantId == tenantId &&
-            r.SourcePartyId == guardianId &&
-            r.TargetPartyId == childId &&
-            r.RelationshipType == PartyRelationshipType.Guardian
-        ), Arg.Any<CancellationToken>());
+        await _relationships
+            .Received(1)
+            .AddAsync(
+                Arg.Is<PartyRelationship>(r =>
+                    r.TenantId == tenantId
+                    && r.SourcePartyId == guardianId
+                    && r.TargetPartyId == childId
+                    && r.RelationshipType == PartyRelationshipType.Guardian
+                ),
+                Arg.Any<CancellationToken>()
+            );
 
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -156,7 +205,9 @@ public class PartyKernelContractIntegrityTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("InvalidRelationship");
-        await _relationships.DidNotReceive().AddAsync(Arg.Any<PartyRelationship>(), Arg.Any<CancellationToken>());
+        await _relationships
+            .DidNotReceive()
+            .AddAsync(Arg.Any<PartyRelationship>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -166,10 +217,15 @@ public class PartyKernelContractIntegrityTests
         var missingGuardianId = Guid.NewGuid();
         var childId = Guid.NewGuid();
 
-        _parties.GetByIdAsync(missingGuardianId, Arg.Any<CancellationToken>())
+        _parties
+            .GetByIdAsync(missingGuardianId, Arg.Any<CancellationToken>())
             .Returns((Party?)null);
 
-        var result = await _sut.EnsureGuardianRelationshipAsync(tenantId, missingGuardianId, childId);
+        var result = await _sut.EnsureGuardianRelationshipAsync(
+            tenantId,
+            missingGuardianId,
+            childId
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("GuardianNotFound");

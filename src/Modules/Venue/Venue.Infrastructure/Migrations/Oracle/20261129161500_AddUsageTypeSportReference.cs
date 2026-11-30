@@ -16,7 +16,8 @@ namespace Venue.Infrastructure.Migrations.Oracle
                 schema: "VENUE",
                 table: "FacilityResourceUsageType",
                 type: "RAW(16)",
-                nullable: true);
+                nullable: true
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace Venue.Infrastructure.Migrations.Oracle
             migrationBuilder.DropColumn(
                 name: "S_P_O_R_T__I_D",
                 schema: "VENUE",
-                table: "FacilityResourceUsageType");
+                table: "FacilityResourceUsageType"
+            );
         }
     }
 }

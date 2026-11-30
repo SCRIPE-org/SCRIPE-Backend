@@ -317,7 +317,13 @@ public sealed class AcademySessionAttendanceDataExchangeProvider(
                 continue;
             }
 
-            if (!await attendanceStore.CanRecordAllAsync(session, [athleteId], context.CancellationToken))
+            if (
+                !await attendanceStore.CanRecordAllAsync(
+                    session,
+                    [athleteId],
+                    context.CancellationToken
+                )
+            )
             {
                 outcomes.Add(
                     AcademyDataExchangeHelpers.RejectedOutcome(
@@ -415,7 +421,10 @@ public sealed class AcademySessionAttendanceDataExchangeProvider(
     )
     {
         var selected = AcademyDataExchangeHelpers.BuildSelectedColumnSet(query);
-        var restricted = new HashSet<string>(query.RestrictedFields, StringComparer.OrdinalIgnoreCase);
+        var restricted = new HashSet<string>(
+            query.RestrictedFields,
+            StringComparer.OrdinalIgnoreCase
+        );
         foreach (
             var field in await restrictedFieldsResolver.GetRestrictedFieldsAsync(
                 "academy-attendance",
@@ -427,10 +436,7 @@ public sealed class AcademySessionAttendanceDataExchangeProvider(
         }
 
         var sessionMap = (
-            await sessionRepository.FindAsync(
-                s => s.TenantId == query.TenantId && !s.IsDeleted,
-                ct
-            )
+            await sessionRepository.FindAsync(s => s.TenantId == query.TenantId && !s.IsDeleted, ct)
         ).ToDictionary(s => s.Id);
 
         var allowedBranches = await AcademyDataExchangeHelpers.ResolveAccessibleBranchSetAsync(

@@ -1,14 +1,14 @@
-using AstraFlow.Mediator;
-using Core.Application.Abstractions;
-using Core.Application.Abstractions.Sports;
-using Core.Application.Common;
-using Core.Application.Idempotency;
 using Academy.Application.Abstractions;
 using Academy.Application.DTOs;
 using Academy.Application.Security;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
 using Academy.Domain.Policies;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Abstractions.Sports;
+using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Academy.Application.Commands;
 
@@ -24,7 +24,8 @@ public sealed record RequestTrialCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCommand, Result<TrialDto>>
+public sealed class RequestTrialCommandHandler
+    : IRequestHandler<RequestTrialCommand, Result<TrialDto>>
 {
     private readonly IAcademyRepository<AcademyTrial> _trialRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
@@ -39,7 +40,8 @@ public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCom
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IOperationalScopeAccessResolver scopeResolver)
+        IOperationalScopeAccessResolver scopeResolver
+    )
     {
         _trialRepository = trialRepository;
         _athleteRepository = athleteRepository;
@@ -53,14 +55,18 @@ public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCom
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<TrialDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<TrialDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<TrialDto>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var athlete = await _athleteRepository.GetByIdAsync(request.AthleteId, ct);
@@ -77,9 +83,18 @@ public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCom
 
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    offering.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
-                return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+                return Result.Failure<TrialDto>(
+                    Error.Forbidden("Access to trials in this branch is not authorized.")
+                );
             }
         }
 
@@ -91,7 +106,7 @@ public sealed class RequestTrialCommandHandler : IRequestHandler<RequestTrialCom
             OfferingId = request.OfferingId,
             ScheduledDate = request.ScheduledDate,
             ScheduledTime = request.ScheduledTime,
-            Status = TrialStatus.Scheduled
+            Status = TrialStatus.Scheduled,
         };
 
         await _trialRepository.AddAsync(trial, ct);
@@ -143,7 +158,8 @@ public sealed record SubmitTrialEvaluationCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<SubmitTrialEvaluationCommand, Result<TrialDto>>
+public sealed class SubmitTrialEvaluationCommandHandler
+    : IRequestHandler<SubmitTrialEvaluationCommand, Result<TrialDto>>
 {
     private readonly IAcademyRepository<AcademyTrial> _trialRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
@@ -164,7 +180,8 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
         IAcademyRepository<AcademyProgram> programRepository,
         ISportsCoreContract sportsCoreContract,
         IOperationalScopeAccessResolver scopeResolver,
-        IAcademyAssignmentScopeGuard assignmentScopeGuard)
+        IAcademyAssignmentScopeGuard assignmentScopeGuard
+    )
     {
         _trialRepository = trialRepository;
         _athleteRepository = athleteRepository;
@@ -177,18 +194,25 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
         _assignmentScopeGuard = assignmentScopeGuard;
     }
 
-    public async Task<Result<TrialDto>> Handle(SubmitTrialEvaluationCommand request, CancellationToken ct)
+    public async Task<Result<TrialDto>> Handle(
+        SubmitTrialEvaluationCommand request,
+        CancellationToken ct
+    )
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<TrialDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<TrialDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<TrialDto>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var trial = await _trialRepository.GetByIdAsync(request.TrialId, ct);
@@ -205,16 +229,31 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
 
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    offering.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
-                return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+                return Result.Failure<TrialDto>(
+                    Error.Forbidden("Access to trials in this branch is not authorized.")
+                );
             }
         }
 
-        if (_assignmentScopeGuard?.IsAssignmentRestricted("academy-trials.review") == true
-            && !await _assignmentScopeGuard.IsAssignedCoachForTrialAsync(tenantId, trial.Id, ct))
+        if (
+            _assignmentScopeGuard?.IsAssignmentRestricted("academy-trials.review") == true
+            && !await _assignmentScopeGuard.IsAssignedCoachForTrialAsync(tenantId, trial.Id, ct)
+        )
         {
-            return Result.Failure<TrialDto>(Error.Forbidden("You can only submit evaluations for trials in your assigned groups."));
+            return Result.Failure<TrialDto>(
+                Error.Forbidden(
+                    "You can only submit evaluations for trials in your assigned groups."
+                )
+            );
         }
 
         Guid sportId = TrialRubricPolicy.FootballSportId;
@@ -238,23 +277,28 @@ public sealed class SubmitTrialEvaluationCommandHandler : IRequestHandler<Submit
 
         if (request.RubricScores != null && request.RubricScores.Count > 0)
         {
-            var inputs = request.RubricScores.Select(s => new RubricCriterionInput(
-                s.Key,
-                s.LabelEn,
-                s.LabelAr,
-                s.WeightPercent,
-                s.Score
-            )).ToList();
+            var inputs = request
+                .RubricScores.Select(s => new RubricCriterionInput(
+                    s.Key,
+                    s.LabelEn,
+                    s.LabelAr,
+                    s.WeightPercent,
+                    s.Score
+                ))
+                .ToList();
 
             var evalResult = TrialRubricPolicy.Evaluate(sportId, inputs, sportCode);
             if (!evalResult.IsSuccess)
             {
-                return Result.Failure<TrialDto>(Error.Validation(evalResult.ErrorCode!, evalResult.ErrorMessage!));
+                return Result.Failure<TrialDto>(
+                    Error.Validation(evalResult.ErrorCode!, evalResult.ErrorMessage!)
+                );
             }
 
             trial.OverallScore = evalResult.OverallScore;
             trial.RubricBreakdownJson = evalResult.SnapshotJson;
-            trial.TechnicalScore = (int)Math.Round(evalResult.OverallScore, MidpointRounding.AwayFromZero);
+            trial.TechnicalScore = (int)
+                Math.Round(evalResult.OverallScore, MidpointRounding.AwayFromZero);
         }
         else
         {
@@ -321,7 +365,8 @@ public sealed record DecideTrialCommand(
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 
-public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialCommand, Result<TrialDto>>
+public sealed class DecideTrialCommandHandler
+    : IRequestHandler<DecideTrialCommand, Result<TrialDto>>
 {
     private readonly IAcademyRepository<AcademyTrial> _trialRepository;
     private readonly IAcademyRepository<AcademyAthlete> _athleteRepository;
@@ -336,7 +381,8 @@ public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialComma
         IAcademyRepository<ProgramOffering> offeringRepository,
         IAcademyUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        IOperationalScopeAccessResolver scopeResolver)
+        IOperationalScopeAccessResolver scopeResolver
+    )
     {
         _trialRepository = trialRepository;
         _athleteRepository = athleteRepository;
@@ -350,14 +396,18 @@ public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialComma
     {
         if (_currentUser.TenantId == null || _currentUser.TenantId == Guid.Empty)
         {
-            return Result.Failure<TrialDto>(Error.Unauthorized("A valid tenant context is required."));
+            return Result.Failure<TrialDto>(
+                Error.Unauthorized("A valid tenant context is required.")
+            );
         }
 
         var tenantId = _currentUser.TenantId.Value;
 
         if (!_currentUser.IsSystemProtectedAdmin && _scopeResolver == null)
         {
-            return Result.Failure<TrialDto>(Error.Forbidden("Operational branch scope access resolver is required."));
+            return Result.Failure<TrialDto>(
+                Error.Forbidden("Operational branch scope access resolver is required.")
+            );
         }
 
         var trial = await _trialRepository.GetByIdAsync(request.TrialId, ct);
@@ -374,15 +424,32 @@ public sealed class DecideTrialCommandHandler : IRequestHandler<DecideTrialComma
 
         if (!_currentUser.IsSystemProtectedAdmin)
         {
-            if (!await _scopeResolver!.CanAccessBranchAsync(tenantId, offering.BranchId, "branches.scope-override", ct))
+            if (
+                !await _scopeResolver!.CanAccessBranchAsync(
+                    tenantId,
+                    offering.BranchId,
+                    "branches.scope-override",
+                    ct
+                )
+            )
             {
-                return Result.Failure<TrialDto>(Error.Forbidden("Access to trials in this branch is not authorized."));
+                return Result.Failure<TrialDto>(
+                    Error.Forbidden("Access to trials in this branch is not authorized.")
+                );
             }
         }
 
-        if (request.Approved && (trial.Status != TrialStatus.Evaluated || trial.EvaluatingCoachId == null))
+        if (
+            request.Approved
+            && (trial.Status != TrialStatus.Evaluated || trial.EvaluatingCoachId == null)
+        )
         {
-            return Result.Failure<TrialDto>(Error.Validation("EvaluationRequired", "Administrative approval requires a prior technical assessment by an authorized coach."));
+            return Result.Failure<TrialDto>(
+                Error.Validation(
+                    "EvaluationRequired",
+                    "Administrative approval requires a prior technical assessment by an authorized coach."
+                )
+            );
         }
 
         if (request.Approved)

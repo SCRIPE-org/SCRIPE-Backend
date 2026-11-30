@@ -1,29 +1,39 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
+using System.Linq.Expressions;
 using Academy.Application.Abstractions;
 using Academy.Application.Commands;
 using Academy.Application.DTOs;
 using Academy.Application.Queries;
 using Academy.Domain.Entities;
 using Academy.Domain.Enums;
-using NSubstitute;
 using AstraFlow.Assertions;
-using System.Linq.Expressions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using NSubstitute;
 
 namespace Academy.Application.Tests.Enrollments;
 
 public class DbUpdateConcurrencyException : Exception
 {
-    public DbUpdateConcurrencyException(string message) : base(message) { }
+    public DbUpdateConcurrencyException(string message)
+        : base(message) { }
 }
 
 public class EnrollmentAndTrialTests
 {
-    private readonly IAcademyRepository<AcademyTrial> _trialRepository = Substitute.For<IAcademyRepository<AcademyTrial>>();
-    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository = Substitute.For<IAcademyRepository<AcademyEnrollment>>();
-    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<IAcademyRepository<AcademyAthlete>>();
-    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<IAcademyRepository<ProgramOffering>>();
-    private readonly ICatalogPricingContract _pricingContract = Substitute.For<ICatalogPricingContract>();
+    private readonly IAcademyRepository<AcademyTrial> _trialRepository = Substitute.For<
+        IAcademyRepository<AcademyTrial>
+    >();
+    private readonly IAcademyRepository<AcademyEnrollment> _enrollmentRepository = Substitute.For<
+        IAcademyRepository<AcademyEnrollment>
+    >();
+    private readonly IAcademyRepository<AcademyAthlete> _athleteRepository = Substitute.For<
+        IAcademyRepository<AcademyAthlete>
+    >();
+    private readonly IAcademyRepository<ProgramOffering> _offeringRepository = Substitute.For<
+        IAcademyRepository<ProgramOffering>
+    >();
+    private readonly ICatalogPricingContract _pricingContract =
+        Substitute.For<ICatalogPricingContract>();
     private readonly IFinanceContract _financeContract = Substitute.For<IFinanceContract>();
     private readonly IAcademyUnitOfWork _unitOfWork = Substitute.For<IAcademyUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -46,23 +56,61 @@ public class EnrollmentAndTrialTests
         _currentUser.HasPermission("academy-programs.create").Returns(true);
         _currentUser.HasPermission("academy-enrollments.commercial-override").Returns(true);
 
-        _pricingContract.ValidateOrResolveQuoteAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new CatalogQuoteValidationDto(
-                ci.ArgAt<Guid?>(1) ?? Guid.NewGuid(), ci.ArgAt<Guid>(2), ci.ArgAt<Guid>(3), ci.ArgAt<decimal?>(5) ?? 1000m, ci.ArgAt<string>(4), DateTime.UtcNow.AddDays(7), true))));
+        _pricingContract
+            .ValidateOrResolveQuoteAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<decimal?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new CatalogQuoteValidationDto(
+                            ci.ArgAt<Guid?>(1) ?? Guid.NewGuid(),
+                            ci.ArgAt<Guid>(2),
+                            ci.ArgAt<Guid>(3),
+                            ci.ArgAt<decimal?>(5) ?? 1000m,
+                            ci.ArgAt<string>(4),
+                            DateTime.UtcNow.AddDays(7),
+                            true
+                        )
+                    )
+                )
+            );
 
-        _financeContract.CreateEnrollmentInvoiceAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<decimal>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult(Result.Success(new FinanceInvoiceSummaryDto(
-                Guid.NewGuid(),
-                $"INV-{DateTime.UtcNow:yyyyMMdd}-0001",
-                "Issued",
-                ci.ArgAt<decimal>(4),
-                ci.ArgAt<string>(5),
-                ci.ArgAt<Guid>(2),
-                ci.ArgAt<Guid>(3),
-                ci.ArgAt<string>(7),
-                DateTime.UtcNow))));
+        _financeContract
+            .CreateEnrollmentInvoiceAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<decimal>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                Task.FromResult(
+                    Result.Success(
+                        new FinanceInvoiceSummaryDto(
+                            Guid.NewGuid(),
+                            $"INV-{DateTime.UtcNow:yyyyMMdd}-0001",
+                            "Issued",
+                            ci.ArgAt<decimal>(4),
+                            ci.ArgAt<string>(5),
+                            ci.ArgAt<Guid>(2),
+                            ci.ArgAt<Guid>(3),
+                            ci.ArgAt<string>(7),
+                            DateTime.UtcNow
+                        )
+                    )
+                )
+            );
 
         var scopeResolver = AcademyTestDoubles.AllowAllBranches();
         var scopeGuard = AcademyTestDoubles.UnrestrictedScopeGuard();
@@ -73,32 +121,91 @@ public class EnrollmentAndTrialTests
         var idEncryption = AcademyTestDoubles.PassthroughIdEncryption();
 
         _requestTrialHandler = new RequestTrialCommandHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser, scopeResolver);
+            _trialRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _unitOfWork,
+            _currentUser,
+            scopeResolver
+        );
 
         _evaluationHandler = new SubmitTrialEvaluationCommandHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser,
-            programRepo, sportsContract, scopeResolver, scopeGuard);
+            _trialRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _unitOfWork,
+            _currentUser,
+            programRepo,
+            sportsContract,
+            scopeResolver,
+            scopeGuard
+        );
 
         _decideTrialHandler = new DecideTrialCommandHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser, scopeResolver);
+            _trialRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _unitOfWork,
+            _currentUser,
+            scopeResolver
+        );
 
         _enrollmentHandler = new CreateGovernedEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _trialRepository, _pricingContract, _unitOfWork, _currentUser,
-            programRepo, seasonRepo, auditService, scopeResolver);
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _trialRepository,
+            _pricingContract,
+            _unitOfWork,
+            _currentUser,
+            programRepo,
+            seasonRepo,
+            auditService,
+            scopeResolver
+        );
 
         _financeHandoffHandler = new HandoffEnrollmentToFinanceCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _financeContract, _unitOfWork, _currentUser, scopeResolver);
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _financeContract,
+            _unitOfWork,
+            _currentUser,
+            scopeResolver
+        );
 
         _activateEnrollmentHandler = new ActivateEnrollmentCommandHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _unitOfWork, _currentUser,
-            programRepo, sportsContract, scopeResolver, auditService);
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _unitOfWork,
+            _currentUser,
+            programRepo,
+            sportsContract,
+            scopeResolver,
+            auditService
+        );
 
         _getEnrollmentsHandler = new GetEnrollmentsQueryHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _currentUser, scopeResolver, scopeGuard);
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _currentUser,
+            scopeResolver,
+            scopeGuard
+        );
 
         _getTrialsHandler = new GetTrialsQueryHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _currentUser,
-            programRepo, sportsContract, scopeResolver, scopeGuard, idEncryption);
+            _trialRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _currentUser,
+            programRepo,
+            sportsContract,
+            scopeResolver,
+            scopeGuard,
+            idEncryption
+        );
     }
 
     [Fact]
@@ -119,7 +226,7 @@ public class EnrollmentAndTrialTests
             LastNameEn = "Messi",
             FirstNameAr = "ليو",
             LastNameAr = "ميسي",
-            Status = "Active"
+            Status = "Active",
         };
 
         var offering = new ProgramOffering
@@ -131,11 +238,13 @@ public class EnrollmentAndTrialTests
             NameAr = "أكاديمية كرة القدم للناشئين",
             MaxCapacity = 20,
             EnrolledCount = 5,
-            Status = OfferingStatus.OpenForEnrollment
+            Status = OfferingStatus.OpenForEnrollment,
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var command = new RequestTrialCommand(
             AthleteId: athleteId,
@@ -151,7 +260,9 @@ public class EnrollmentAndTrialTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value.Status.Should().Be("Scheduled");
-        await _trialRepository.Received(1).AddAsync(Arg.Any<AcademyTrial>(), Arg.Any<CancellationToken>());
+        await _trialRepository
+            .Received(1)
+            .AddAsync(Arg.Any<AcademyTrial>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -176,7 +287,7 @@ public class EnrollmentAndTrialTests
             AthleteId = athleteId,
             OfferingId = offeringId,
             ScheduledDate = new DateOnly(2026, 11, 1),
-            Status = TrialStatus.Scheduled
+            Status = TrialStatus.Scheduled,
         };
 
         var offering = new ProgramOffering
@@ -184,7 +295,7 @@ public class EnrollmentAndTrialTests
             Id = offeringId,
             TenantId = tenantId,
             BranchId = branchId,
-            NameEn = "Junior Academy"
+            NameEn = "Junior Academy",
         };
 
         var athlete = new AcademyAthlete
@@ -192,11 +303,13 @@ public class EnrollmentAndTrialTests
             Id = athleteId,
             TenantId = tenantId,
             FirstNameEn = "Leo",
-            LastNameEn = "Messi"
+            LastNameEn = "Messi",
         };
 
         _trialRepository.GetByIdAsync(trialId, Arg.Any<CancellationToken>()).Returns(trial);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
 
         var command = new SubmitTrialEvaluationCommand(
@@ -242,7 +355,7 @@ public class EnrollmentAndTrialTests
             AthleteId = athleteId,
             OfferingId = offeringId,
             Status = TrialStatus.Evaluated,
-            EvaluatingCoachId = coachId // Coach key satisfied (P1-01)
+            EvaluatingCoachId = coachId, // Coach key satisfied (P1-01)
         };
 
         var offering = new ProgramOffering
@@ -250,7 +363,7 @@ public class EnrollmentAndTrialTests
             Id = offeringId,
             TenantId = tenantId,
             BranchId = branchId,
-            NameEn = "Junior Academy"
+            NameEn = "Junior Academy",
         };
 
         var athlete = new AcademyAthlete
@@ -258,11 +371,13 @@ public class EnrollmentAndTrialTests
             Id = athleteId,
             TenantId = tenantId,
             FirstNameEn = "Leo",
-            LastNameEn = "Messi"
+            LastNameEn = "Messi",
         };
 
         _trialRepository.GetByIdAsync(trialId, Arg.Any<CancellationToken>()).Returns(trial);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
 
         var command = new DecideTrialCommand(
@@ -303,7 +418,7 @@ public class EnrollmentAndTrialTests
             AthleteId = Guid.NewGuid(),
             OfferingId = offeringId,
             Status = TrialStatus.Scheduled, // Not evaluated!
-            EvaluatingCoachId = null
+            EvaluatingCoachId = null,
         };
 
         var offering = new ProgramOffering
@@ -311,11 +426,15 @@ public class EnrollmentAndTrialTests
             Id = offeringId,
             TenantId = tenantId,
             BranchId = branchId,
-            NameEn = "Junior Academy"
+            NameEn = "Junior Academy",
         };
 
-        _trialRepository.GetByIdAsync(trialId, Arg.Any<CancellationToken>()).Returns(unevaluatedTrial);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _trialRepository
+            .GetByIdAsync(trialId, Arg.Any<CancellationToken>())
+            .Returns(unevaluatedTrial);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var command = new DecideTrialCommand(
             TrialId: trialId,
@@ -351,7 +470,7 @@ public class EnrollmentAndTrialTests
             LastNameEn = "Messi",
             FirstNameAr = "ليو",
             LastNameAr = "ميسي",
-            Status = "Active"
+            Status = "Active",
         };
 
         var offering = new ProgramOffering
@@ -362,12 +481,18 @@ public class EnrollmentAndTrialTests
             NameEn = "Junior Academy Term 1",
             NameAr = "الفصل الأول للناشئين",
             MaxCapacity = 15,
-            EnrolledCount = 14 // Exactly 1 seat left!
+            EnrolledCount = 14, // Exactly 1 seat left!
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
-        _enrollmentRepository.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
+        _enrollmentRepository
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
 
         var command = new CreateGovernedEnrollmentCommand(
@@ -391,7 +516,9 @@ public class EnrollmentAndTrialTests
         result.Value.Status.Should().Be("PendingFinance"); // P1-01: Pending finance until invoiced/paid
         offering.EnrolledCount.Should().Be(15); // Seat atomically reserved!
         _offeringRepository.Received(1).Update(offering);
-        await _enrollmentRepository.Received(1).AddAsync(Arg.Any<AcademyEnrollment>(), Arg.Any<CancellationToken>());
+        await _enrollmentRepository
+            .Received(1)
+            .AddAsync(Arg.Any<AcademyEnrollment>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -405,18 +532,53 @@ public class EnrollmentAndTrialTests
         var branchId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi", Status = "Active" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, MaxCapacity = 20, EnrolledCount = 5 };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+            Status = "Active",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            MaxCapacity = 20,
+            EnrolledCount = 5,
+        };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
-        _enrollmentRepository.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
+        _enrollmentRepository
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
 
         // Catalog rejects altered price
-        _pricingContract.ValidateOrResolveQuoteAsync(
-            tenantId, Arg.Any<Guid?>(), offeringId, Arg.Any<Guid>(), "SAR", 500m, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<CatalogQuoteValidationDto>(Error.Validation("PriceMismatch", "Client submitted price 500.00 SAR does not match catalog price 1500.00 SAR.")));
+        _pricingContract
+            .ValidateOrResolveQuoteAsync(
+                tenantId,
+                Arg.Any<Guid?>(),
+                offeringId,
+                Arg.Any<Guid>(),
+                "SAR",
+                500m,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Failure<CatalogQuoteValidationDto>(
+                    Error.Validation(
+                        "PriceMismatch",
+                        "Client submitted price 500.00 SAR does not match catalog price 1500.00 SAR."
+                    )
+                )
+            );
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athleteId,
@@ -432,7 +594,9 @@ public class EnrollmentAndTrialTests
         // Assert: Must fail-closed and reject the enrollment
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("PriceMismatch");
-        await _enrollmentRepository.DidNotReceive().AddAsync(Arg.Any<AcademyEnrollment>(), Arg.Any<CancellationToken>());
+        await _enrollmentRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AcademyEnrollment>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -445,18 +609,50 @@ public class EnrollmentAndTrialTests
         var branchId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi", Status = "Active" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, MaxCapacity = 20, EnrolledCount = 5 };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+            Status = "Active",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            MaxCapacity = 20,
+            EnrolledCount = 5,
+        };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
-        _enrollmentRepository.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
+        _enrollmentRepository
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
 
         // Catalog rejects expired quote
-        _pricingContract.ValidateOrResolveQuoteAsync(
-            tenantId, Arg.Any<Guid?>(), offeringId, Arg.Any<Guid>(), "SAR", 1250m, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<CatalogQuoteValidationDto>(Error.Validation("QuoteExpired", "Price quote has expired.")));
+        _pricingContract
+            .ValidateOrResolveQuoteAsync(
+                tenantId,
+                Arg.Any<Guid?>(),
+                offeringId,
+                Arg.Any<Guid>(),
+                "SAR",
+                1250m,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Failure<CatalogQuoteValidationDto>(
+                    Error.Validation("QuoteExpired", "Price quote has expired.")
+                )
+            );
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athleteId,
@@ -472,7 +668,9 @@ public class EnrollmentAndTrialTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("QuoteExpired");
-        await _enrollmentRepository.DidNotReceive().AddAsync(Arg.Any<AcademyEnrollment>(), Arg.Any<CancellationToken>());
+        await _enrollmentRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AcademyEnrollment>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -485,17 +683,43 @@ public class EnrollmentAndTrialTests
         var branchId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi", Status = "Active" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, MaxCapacity = 10, EnrolledCount = 9, RowVersion = new byte[] { 1, 2, 3 } };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+            Status = "Active",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            MaxCapacity = 10,
+            EnrolledCount = 9,
+            RowVersion = new byte[] { 1, 2, 3 },
+        };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
-        _enrollmentRepository.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
+        _enrollmentRepository
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<AcademyEnrollment>());
 
         // Simulate optimistic concurrency collision on SaveChangesAsync
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns<Task<int>>(_ => throw new DbUpdateConcurrencyException("RowVersion mismatch during simultaneous seat claim."));
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns<Task<int>>(_ =>
+                throw new DbUpdateConcurrencyException(
+                    "RowVersion mismatch during simultaneous seat claim."
+                )
+            );
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athleteId,
@@ -528,7 +752,7 @@ public class EnrollmentAndTrialTests
             TenantId = tenantId,
             FirstNameEn = "Leo",
             LastNameEn = "Messi",
-            Status = "Active"
+            Status = "Active",
         };
 
         var fullOffering = new ProgramOffering
@@ -538,11 +762,13 @@ public class EnrollmentAndTrialTests
             BranchId = branchId,
             NameEn = "Junior Academy Term 1",
             MaxCapacity = 15,
-            EnrolledCount = 15 // ZERO seats left!
+            EnrolledCount = 15, // ZERO seats left!
         };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(fullOffering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(fullOffering);
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athleteId,
@@ -558,7 +784,9 @@ public class EnrollmentAndTrialTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("CapacityExceeded");
         fullOffering.EnrolledCount.Should().Be(15); // Remains unchanged
-        await _enrollmentRepository.DidNotReceive().AddAsync(Arg.Any<AcademyEnrollment>(), Arg.Any<CancellationToken>());
+        await _enrollmentRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AcademyEnrollment>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -571,18 +799,45 @@ public class EnrollmentAndTrialTests
         var branchId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi", Status = "Active" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, MaxCapacity = 20, EnrolledCount = 5 };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+            Status = "Active",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            MaxCapacity = 20,
+            EnrolledCount = 5,
+        };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         // Pre-existing active enrollment
         var existing = new List<AcademyEnrollment>
         {
-            new AcademyEnrollment { Id = Guid.NewGuid(), TenantId = tenantId, AthleteId = athleteId, OfferingId = offeringId, Status = EnrollmentStatus.Active }
+            new AcademyEnrollment
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                AthleteId = athleteId,
+                OfferingId = offeringId,
+                Status = EnrollmentStatus.Active,
+            },
         };
-        _enrollmentRepository.FindAsync(Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(), Arg.Any<CancellationToken>())
+        _enrollmentRepository
+            .FindAsync(
+                Arg.Any<Expression<Func<AcademyEnrollment, bool>>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(existing);
 
         var command = new CreateGovernedEnrollmentCommand(
@@ -622,7 +877,7 @@ public class EnrollmentAndTrialTests
             LastNameEn = "Messi",
             PartyId = athletePartyId,
             GuardianPartyId = guardianPartyId,
-            Status = "Active"
+            Status = "Active",
         };
 
         var offering = new ProgramOffering
@@ -630,7 +885,7 @@ public class EnrollmentAndTrialTests
             Id = offeringId,
             TenantId = tenantId,
             BranchId = branchId,
-            NameEn = "Football Junior Academy"
+            NameEn = "Football Junior Academy",
         };
 
         var enrollment = new AcademyEnrollment
@@ -642,33 +897,44 @@ public class EnrollmentAndTrialTests
             Status = EnrollmentStatus.PendingFinance,
             BillingStatus = BillingStatus.Unbilled,
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
-        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _enrollmentRepository
+            .GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>())
+            .Returns(enrollment);
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
-        _financeContract.CreateEnrollmentInvoiceAsync(
-            tenantId,
-            enrollmentId,
-            athletePartyId,
-            guardianPartyId,
-            1500m,
-            "SAR",
-            "Academy Enrollment - Football Junior Academy",
-            $"ACADEMY-ENROLL-{enrollmentId:N}",
-            Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new FinanceInvoiceSummaryDto(
-                Guid.NewGuid(),
-                "INV-20261028-9999",
-                "Issued",
-                1500m,
-                "SAR",
+        _financeContract
+            .CreateEnrollmentInvoiceAsync(
+                tenantId,
+                enrollmentId,
                 athletePartyId,
                 guardianPartyId,
+                1500m,
+                "SAR",
+                "Academy Enrollment - Football Junior Academy",
                 $"ACADEMY-ENROLL-{enrollmentId:N}",
-                DateTime.UtcNow)));
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new FinanceInvoiceSummaryDto(
+                        Guid.NewGuid(),
+                        "INV-20261028-9999",
+                        "Issued",
+                        1500m,
+                        "SAR",
+                        athletePartyId,
+                        guardianPartyId,
+                        $"ACADEMY-ENROLL-{enrollmentId:N}",
+                        DateTime.UtcNow
+                    )
+                )
+            );
 
         var command = new HandoffEnrollmentToFinanceCommand(
             EnrollmentId: enrollmentId,
@@ -683,16 +949,19 @@ public class EnrollmentAndTrialTests
         result.Value.BillingStatus.Should().Be("Invoiced");
         result.Value.FinanceInvoiceReference.Should().StartWith("INV-");
         result.Value.Status.Should().Be("PendingFinance"); // P0-02/P1-01: Does NOT activate immediately!
-        await _financeContract.Received(1).CreateEnrollmentInvoiceAsync(
-            Arg.Is<Guid>(g => g == tenantId),
-            Arg.Is<Guid>(g => g == enrollmentId),
-            Arg.Is<Guid>(g => g == athletePartyId),
-            Arg.Is<Guid>(g => g == guardianPartyId),
-            Arg.Is<decimal>(d => d == 1500m),
-            Arg.Is<string>(s => s == "SAR"),
-            Arg.Any<string>(),
-            Arg.Any<string>(),
-            Arg.Any<CancellationToken>());
+        await _financeContract
+            .Received(1)
+            .CreateEnrollmentInvoiceAsync(
+                Arg.Is<Guid>(g => g == tenantId),
+                Arg.Is<Guid>(g => g == enrollmentId),
+                Arg.Is<Guid>(g => g == athletePartyId),
+                Arg.Is<Guid>(g => g == guardianPartyId),
+                Arg.Is<decimal>(d => d == 1500m),
+                Arg.Is<string>(s => s == "SAR"),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
         _enrollmentRepository.Received(1).Update(enrollment);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -709,8 +978,20 @@ public class EnrollmentAndTrialTests
 
         _currentUser.TenantId.Returns(tenantId);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            NameEn = "Junior Academy",
+        };
 
         var enrollment = new AcademyEnrollment
         {
@@ -721,15 +1002,22 @@ public class EnrollmentAndTrialTests
             Status = EnrollmentStatus.PendingFinance,
             BillingStatus = BillingStatus.Paid, // Paid in full
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
-        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _enrollmentRepository
+            .GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>())
+            .Returns(enrollment);
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         // Act
-        var result = await _activateEnrollmentHandler.Handle(new ActivateEnrollmentCommand(enrollmentId), CancellationToken.None);
+        var result = await _activateEnrollmentHandler.Handle(
+            new ActivateEnrollmentCommand(enrollmentId),
+            CancellationToken.None
+        );
 
         // Assert: Transitions to Active
         result.IsSuccess.Should().BeTrue();
@@ -750,8 +1038,20 @@ public class EnrollmentAndTrialTests
 
         _currentUser.TenantId.Returns(tenantId);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            NameEn = "Junior Academy",
+        };
 
         var enrollment = new AcademyEnrollment
         {
@@ -762,15 +1062,22 @@ public class EnrollmentAndTrialTests
             Status = EnrollmentStatus.PendingFinance,
             BillingStatus = BillingStatus.Waived, // 100% scholarship waiver
             PriceAmount = 0m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
-        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _enrollmentRepository
+            .GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>())
+            .Returns(enrollment);
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         // Act
-        var result = await _activateEnrollmentHandler.Handle(new ActivateEnrollmentCommand(enrollmentId), CancellationToken.None);
+        var result = await _activateEnrollmentHandler.Handle(
+            new ActivateEnrollmentCommand(enrollmentId),
+            CancellationToken.None
+        );
 
         // Assert: Transitions to Active
         result.IsSuccess.Should().BeTrue();
@@ -789,8 +1096,20 @@ public class EnrollmentAndTrialTests
 
         _currentUser.TenantId.Returns(tenantId);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            NameEn = "Junior Academy",
+        };
 
         var enrollment = new AcademyEnrollment
         {
@@ -801,15 +1120,22 @@ public class EnrollmentAndTrialTests
             Status = EnrollmentStatus.PendingFinance,
             BillingStatus = BillingStatus.Invoiced,
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
-        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _enrollmentRepository
+            .GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>())
+            .Returns(enrollment);
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         // Act: Attempt activation without reason or justification
-        var result = await _activateEnrollmentHandler.Handle(new ActivateEnrollmentCommand(enrollmentId), CancellationToken.None);
+        var result = await _activateEnrollmentHandler.Handle(
+            new ActivateEnrollmentCommand(enrollmentId),
+            CancellationToken.None
+        );
 
         // Assert: Equating Invoiced with Paid is strictly rejected fail-closed
         result.IsSuccess.Should().BeFalse();
@@ -830,8 +1156,20 @@ public class EnrollmentAndTrialTests
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.HasPermission("academy-enrollments.commercial-override").Returns(true);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            NameEn = "Junior Academy",
+        };
 
         var enrollment = new AcademyEnrollment
         {
@@ -843,12 +1181,16 @@ public class EnrollmentAndTrialTests
             BillingStatus = BillingStatus.Invoiced,
             PriceAmount = 1500m,
             PriceCurrency = "SAR",
-            Notes = "Initial intake"
+            Notes = "Initial intake",
         };
 
-        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _enrollmentRepository
+            .GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>())
+            .Returns(enrollment);
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var command = new ActivateEnrollmentCommand(
             EnrollmentId: enrollmentId,
@@ -881,8 +1223,20 @@ public class EnrollmentAndTrialTests
         _currentUser.TenantId.Returns(tenantId);
         _currentUser.HasPermission("academy-enrollments.commercial-override").Returns(false);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            NameEn = "Junior Academy",
+        };
 
         var enrollment = new AcademyEnrollment
         {
@@ -892,12 +1246,16 @@ public class EnrollmentAndTrialTests
             OfferingId = offeringId,
             Status = EnrollmentStatus.PendingFinance,
             BillingStatus = BillingStatus.Invoiced,
-            PriceAmount = 1500m
+            PriceAmount = 1500m,
         };
 
-        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(enrollment);
+        _enrollmentRepository
+            .GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>())
+            .Returns(enrollment);
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         var command = new ActivateEnrollmentCommand(
             EnrollmentId: enrollmentId,
@@ -925,8 +1283,20 @@ public class EnrollmentAndTrialTests
 
         _currentUser.TenantId.Returns(tenantId);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = tenantId, FirstNameEn = "Leo", LastNameEn = "Messi" };
-        var offering = new ProgramOffering { Id = offeringId, TenantId = tenantId, BranchId = branchId, NameEn = "Junior Academy" };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = tenantId,
+            FirstNameEn = "Leo",
+            LastNameEn = "Messi",
+        };
+        var offering = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = tenantId,
+            BranchId = branchId,
+            NameEn = "Junior Academy",
+        };
 
         var unbilledEnrollment = new AcademyEnrollment
         {
@@ -937,15 +1307,22 @@ public class EnrollmentAndTrialTests
             Status = EnrollmentStatus.PendingFinance,
             BillingStatus = BillingStatus.Unbilled, // Still Unbilled!
             PriceAmount = 1500m,
-            PriceCurrency = "SAR"
+            PriceCurrency = "SAR",
         };
 
-        _enrollmentRepository.GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>()).Returns(unbilledEnrollment);
+        _enrollmentRepository
+            .GetByIdAsync(enrollmentId, Arg.Any<CancellationToken>())
+            .Returns(unbilledEnrollment);
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offering);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offering);
 
         // Act
-        var result = await _activateEnrollmentHandler.Handle(new ActivateEnrollmentCommand(enrollmentId), CancellationToken.None);
+        var result = await _activateEnrollmentHandler.Handle(
+            new ActivateEnrollmentCommand(enrollmentId),
+            CancellationToken.None
+        );
 
         // Assert: Rejects activation
         result.IsSuccess.Should().BeFalse();
@@ -970,9 +1347,17 @@ public class EnrollmentAndTrialTests
 
         // Act
         var deniedEnrollmentsHandler = new GetEnrollmentsQueryHandler(
-            _enrollmentRepository, _athleteRepository, _offeringRepository, _currentUser,
-            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()), AcademyTestDoubles.UnrestrictedScopeGuard());
-        var result = await deniedEnrollmentsHandler.Handle(new GetEnrollmentsQuery(BranchId: branchId), CancellationToken.None);
+            _enrollmentRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _currentUser,
+            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()),
+            AcademyTestDoubles.UnrestrictedScopeGuard()
+        );
+        var result = await deniedEnrollmentsHandler.Handle(
+            new GetEnrollmentsQuery(BranchId: branchId),
+            CancellationToken.None
+        );
 
         // Assert: Fail closed with Forbidden
         result.IsSuccess.Should().BeFalse();
@@ -997,11 +1382,20 @@ public class EnrollmentAndTrialTests
 
         // Act
         var deniedTrialsHandler = new GetTrialsQueryHandler(
-            _trialRepository, _athleteRepository, _offeringRepository, _currentUser,
-            Substitute.For<IAcademyRepository<AcademyProgram>>(), AcademyTestDoubles.DefaultSportsContract(),
-            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()), AcademyTestDoubles.UnrestrictedScopeGuard(),
-            AcademyTestDoubles.PassthroughIdEncryption());
-        var result = await deniedTrialsHandler.Handle(new GetTrialsQuery(BranchId: branchId), CancellationToken.None);
+            _trialRepository,
+            _athleteRepository,
+            _offeringRepository,
+            _currentUser,
+            Substitute.For<IAcademyRepository<AcademyProgram>>(),
+            AcademyTestDoubles.DefaultSportsContract(),
+            AcademyTestDoubles.SingleBranchScope(Guid.NewGuid()),
+            AcademyTestDoubles.UnrestrictedScopeGuard(),
+            AcademyTestDoubles.PassthroughIdEncryption()
+        );
+        var result = await deniedTrialsHandler.Handle(
+            new GetTrialsQuery(BranchId: branchId),
+            CancellationToken.None
+        );
 
         // Assert: Fail closed with Forbidden
         result.IsSuccess.Should().BeFalse();
@@ -1021,11 +1415,23 @@ public class EnrollmentAndTrialTests
         _currentUser.CanAccessTenant(callerTenantId).Returns(true);
         _currentUser.CanAccessTenant(otherTenantId).Returns(false);
 
-        var athlete = new AcademyAthlete { Id = athleteId, TenantId = callerTenantId, Status = "Active" };
-        var offeringFromOtherTenant = new ProgramOffering { Id = offeringId, TenantId = otherTenantId, MaxCapacity = 20 };
+        var athlete = new AcademyAthlete
+        {
+            Id = athleteId,
+            TenantId = callerTenantId,
+            Status = "Active",
+        };
+        var offeringFromOtherTenant = new ProgramOffering
+        {
+            Id = offeringId,
+            TenantId = otherTenantId,
+            MaxCapacity = 20,
+        };
 
         _athleteRepository.GetByIdAsync(athleteId, Arg.Any<CancellationToken>()).Returns(athlete);
-        _offeringRepository.GetByIdAsync(offeringId, Arg.Any<CancellationToken>()).Returns(offeringFromOtherTenant);
+        _offeringRepository
+            .GetByIdAsync(offeringId, Arg.Any<CancellationToken>())
+            .Returns(offeringFromOtherTenant);
 
         var command = new CreateGovernedEnrollmentCommand(
             AthleteId: athleteId,

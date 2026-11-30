@@ -1,6 +1,6 @@
+using Academy.Domain.Enums;
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using Academy.Domain.Enums;
 
 namespace Academy.Domain.Entities;
 
@@ -27,8 +27,10 @@ public sealed class AcademyTrial : AuditableEntity<Guid>, ITenantAwareEntity
     public ProgramLevel? RecommendedLevel { get; set; }
     public int? TechnicalScore { get; set; }
     public decimal? OverallScore { get; set; }
+
     [AuditRedacted]
     public string? RubricBreakdownJson { get; set; }
+
     [AuditRedacted]
     public string? TechnicalNotes { get; set; }
     public DateTimeOffset? EvaluatedAt { get; set; }

@@ -27,7 +27,9 @@ public sealed class OutboxTableInitializerMigrationGuardTests
                     "Host=127.0.0.1;Port=1;Database=outbox-migration-guard;Timeout=1;Command Timeout=1",
                     npgsql =>
                         npgsql.MigrationsAssembly(
-                            typeof(OutboxTableInitializerMigrationGuardTests).Assembly.GetName().Name
+                            typeof(OutboxTableInitializerMigrationGuardTests)
+                                .Assembly.GetName()
+                                .Name
                         )
                 )
                 .Options,
@@ -67,7 +69,13 @@ public sealed class OutboxTableInitializerMigrationGuardTests
             TState state,
             Exception? exception,
             Func<TState, Exception?, string> formatter
-        ) => Entries.Add((logLevel, $"{formatter(state, exception)} ({exception?.GetType().Name}: {exception?.Message})"));
+        ) =>
+            Entries.Add(
+                (
+                    logLevel,
+                    $"{formatter(state, exception)} ({exception?.GetType().Name}: {exception?.Message})"
+                )
+            );
     }
 }
 

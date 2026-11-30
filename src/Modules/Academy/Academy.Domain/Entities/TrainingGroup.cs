@@ -1,6 +1,6 @@
+using Academy.Domain.Enums;
 using Core.Domain.Abstractions;
 using Core.Domain.Primitives;
-using Academy.Domain.Enums;
 
 namespace Academy.Domain.Entities;
 

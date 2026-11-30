@@ -16,7 +16,8 @@ namespace Finance.Infrastructure.Migrations.SqlServer
                 table: "CustomerInvoices",
                 columns: new[] { "TenantId", "SourceReference" },
                 unique: true,
-                filter: "[TenantId] IS NOT NULL AND [SourceReference] IS NOT NULL");
+                filter: "[TenantId] IS NOT NULL AND [SourceReference] IS NOT NULL"
+            );
         }
 
         /// <inheritdoc />
@@ -25,7 +26,8 @@ namespace Finance.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_CustomerInvoices_TenantId_SourceReference",
                 schema: "finance",
-                table: "CustomerInvoices");
+                table: "CustomerInvoices"
+            );
         }
     }
 }

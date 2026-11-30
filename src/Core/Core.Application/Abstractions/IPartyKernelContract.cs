@@ -14,7 +14,8 @@ public sealed record CanonicalPartyPersonDto(
     DateOnly? DateOfBirth,
     bool IsMinor,
     string? PrimaryPhone,
-    string? DisplayName);
+    string? DisplayName
+);
 
 /// <summary>
 /// Canonical guardian relationship summary recorded in PartyKernel.
@@ -23,7 +24,8 @@ public sealed record CanonicalGuardianLinkDto(
     Guid RelationshipId,
     Guid GuardianPartyId,
     Guid ChildPartyId,
-    string RelationshipType);
+    string RelationshipType
+);
 
 /// <summary>
 /// Cross-module contract for canonical PartyKernel identity, person creation,
@@ -45,7 +47,8 @@ public interface IPartyKernelContract
         bool isMinor,
         string? phone = null,
         string? idempotencyKey = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Records or reuses a canonical Guardian relationship in PartyKernel between a guardian party and child party.
@@ -54,7 +57,8 @@ public interface IPartyKernelContract
         Guid tenantId,
         Guid guardianPartyId,
         Guid childPartyId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Retrieves a canonical person profile by PartyId.
@@ -62,7 +66,8 @@ public interface IPartyKernelContract
     Task<Result<CanonicalPartyPersonDto?>> GetPersonByPartyIdAsync(
         Guid tenantId,
         Guid partyId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Searches canonical people in PartyKernel by name, phone, or normalized identifier within the tenant.
@@ -72,5 +77,6 @@ public interface IPartyKernelContract
         string search,
         int page = 1,
         int pageSize = 20,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
