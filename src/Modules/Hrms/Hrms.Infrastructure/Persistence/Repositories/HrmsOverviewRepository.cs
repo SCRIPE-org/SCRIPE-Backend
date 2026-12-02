@@ -348,14 +348,46 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         );
     }
 
-    public async Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusAsync(
+    public Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusAsync(
         int page,
         int pageSize,
         string? search,
         Guid? branchId,
         Guid? departmentId,
         string? status,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GetWorkforceCensusCoreAsync(
+            page, pageSize, search, branchId, departmentId, status,
+            includeFullName: true, includeFirstName: true, includeLastName: true, includeEmployeeCode: true, ct);
+
+    public Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        Guid? departmentId,
+        string? status,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        CancellationToken ct = default) =>
+        GetWorkforceCensusCoreAsync(
+            page, pageSize, search, branchId, departmentId, status,
+            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct);
+
+    private async Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusCoreAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        Guid? departmentId,
+        string? status,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        CancellationToken ct)
     {
         var query = _context.StaffMembers.AsNoTracking().Where(s => !s.IsDeleted);
 
@@ -372,10 +404,11 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         if (!string.IsNullOrWhiteSpace(search))
         {
             var trimmed = search.Trim();
-            query = query.Where(s => s.FullName.Contains(trimmed) ||
-                                     s.FirstName.Contains(trimmed) ||
-                                     s.LastName.Contains(trimmed) ||
-                                     s.EmployeeCode.Contains(trimmed));
+            query = query.Where(s =>
+                (includeFullName && s.FullName != null && s.FullName.Contains(trimmed)) ||
+                (includeFirstName && s.FirstName.Contains(trimmed)) ||
+                (includeLastName && s.LastName.Contains(trimmed)) ||
+                (includeEmployeeCode && s.EmployeeCode.Contains(trimmed)));
         }
 
         var today = DateTime.UtcNow.Date;

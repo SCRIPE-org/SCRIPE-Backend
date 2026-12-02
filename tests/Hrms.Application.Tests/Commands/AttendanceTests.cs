@@ -28,6 +28,7 @@ public class AttendanceTests
     private readonly IShiftTemplateRepository _shiftTemplateRepo = Substitute.For<IShiftTemplateRepository>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffMemberId = Guid.NewGuid();
@@ -37,6 +38,14 @@ public class AttendanceTests
     public AttendanceTests()
     {
         _currentUser.TenantId.Returns(_tenantId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(ci =>
+        {
+            var token = ci.Arg<string>();
+            if (!string.IsNullOrWhiteSpace(token) && token.StartsWith("enc-", StringComparison.Ordinal) && Guid.TryParse(token[4..], out var parsed))
+                return parsed;
+            return (Guid?)null;
+        });
 
         _staffRepo.GetByIdAsync(_staffMemberId, Arg.Any<CancellationToken>())
             .Returns(new StaffMember
@@ -93,11 +102,11 @@ public class AttendanceTests
             .Returns(new List<StaffScheduleAssignment> { existingPrimary });
 
         var handler = new CreateScheduleAssignmentCommandHandler(
-            _scheduleAssignmentRepo, _staffRepo, _workScheduleRepo, _unitOfWork, _currentUser);
+            _scheduleAssignmentRepo, _staffRepo, _workScheduleRepo, _unitOfWork, _currentUser, _idEncryption);
 
         var command = new CreateScheduleAssignmentCommand(new CreateScheduleAssignmentRequest(
-            _staffMemberId,
-            _scheduleId,
+            $"enc-{_staffMemberId}",
+            $"enc-{_scheduleId}",
             new DateOnly(2026, 6, 1),
             null,
             IsPrimary: true
@@ -133,11 +142,11 @@ public class AttendanceTests
             .Returns(existingShift);
 
         var handler = new CreateShiftAssignmentCommandHandler(
-            _shiftAssignmentRepo, _staffRepo, _shiftTemplateRepo, _unitOfWork, _currentUser);
+            _shiftAssignmentRepo, _staffRepo, _shiftTemplateRepo, _unitOfWork, _currentUser, _idEncryption);
 
         var command = new CreateShiftAssignmentCommand(new CreateShiftAssignmentRequest(
-            _staffMemberId,
-            _shiftId,
+            $"enc-{_staffMemberId}",
+            $"enc-{_shiftId}",
             date
         ));
 
@@ -158,10 +167,10 @@ public class AttendanceTests
             .Returns((AttendanceRecord?)null);
 
         var handler = new CreateManualAttendancePunchCommandHandler(
-            _attendanceRepo, _staffRepo, _scheduleAssignmentRepo, _shiftTemplateRepo, _workScheduleRepo, _unitOfWork, _currentUser);
+            _attendanceRepo, _staffRepo, _scheduleAssignmentRepo, _shiftTemplateRepo, _workScheduleRepo, _unitOfWork, _currentUser, _idEncryption);
 
         var command = new CreateManualAttendancePunchCommand(new CreateManualAttendancePunchRequest(
-            _staffMemberId,
+            $"enc-{_staffMemberId}",
             date,
             inTime,
             outTime,
@@ -191,10 +200,10 @@ public class AttendanceTests
             .Returns((AttendanceRecord?)null);
 
         var handler = new CreateManualAttendancePunchCommandHandler(
-            _attendanceRepo, _staffRepo, _scheduleAssignmentRepo, _shiftTemplateRepo, _workScheduleRepo, _unitOfWork, _currentUser);
+            _attendanceRepo, _staffRepo, _scheduleAssignmentRepo, _shiftTemplateRepo, _workScheduleRepo, _unitOfWork, _currentUser, _idEncryption);
 
         var command = new CreateManualAttendancePunchCommand(new CreateManualAttendancePunchRequest(
-            _staffMemberId,
+            $"enc-{_staffMemberId}",
             date,
             inTime,
             null
@@ -229,7 +238,7 @@ EMP-000001,2026-06-01,08:00,16:30
 EMP-000001,2026-06-01,08:30,17:00
 EMP-000001,2026-06-02,22:00,06:00";
 
-        var handler = new PreviewAttendanceCsvImportCommandHandler(_staffRepo, _attendanceRepo, _currentUser);
+        var handler = new PreviewAttendanceCsvImportCommandHandler(_staffRepo, _attendanceRepo, _currentUser, _idEncryption);
         var command = new PreviewAttendanceCsvImportCommand(csv, "UTC");
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -280,7 +289,7 @@ EMP-000001,2026-06-02,22:00,06:00";
 EMP-000001,2026-06-01,08:00,16:00";
 
         var handler = new ImportAttendanceCsvCommandHandler(
-            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftTemplateRepo, _workScheduleRepo, _unitOfWork, _currentUser);
+            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftTemplateRepo, _workScheduleRepo, _unitOfWork, _currentUser, _idEncryption);
 
         var request = new ImportAttendanceCsvRequest(csv, "UTC", OverwriteExistingNonCorrected: false);
         var command = new ImportAttendanceCsvCommand(request);
@@ -295,5 +304,30 @@ EMP-000001,2026-06-01,08:00,16:00";
         // Record kept original values
         existingManuallyCorrected.TotalWorkedHours.Should().Be(9m);
         existingManuallyCorrected.IsManuallyCorrected.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PreviewAttendanceCsvImport_Rfc4180QuotedAndBidiPayload_ShouldParseSafely()
+    {
+        _staffRepo.GetByCodeAsync("EMP-000001", _tenantId, Arg.Any<CancellationToken>())
+            .Returns(new StaffMember
+            {
+                Id = _staffMemberId,
+                TenantId = _tenantId,
+                FirstName = "Ahmed",
+                LastName = "Hassan",
+                EmployeeCode = "EMP-000001"
+            });
+
+        // RFC-4180 quoted field with embedded comma + BiDi U+202E override characters
+        string csv = "EmployeeCode,Date,CheckInTime,CheckOutTime,Notes\n" +
+                     $"\"EMP-000001\",2026-06-03,08:00,16:00,\"\u202EEvening, overtime\"\"approved\"\"\"\n";
+
+        var handler = new PreviewAttendanceCsvImportCommandHandler(_staffRepo, _attendanceRepo, _currentUser, _idEncryption);
+        var result = await handler.Handle(new PreviewAttendanceCsvImportCommand(csv, "UTC"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.TotalRows.Should().Be(1);
+        result.Value.ValidRows.Should().Be(1);
     }
 }

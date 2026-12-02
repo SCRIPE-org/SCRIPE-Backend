@@ -336,7 +336,8 @@ public class ScheduleAwareLeaveTests
             _movementRepo,
             _staffRepo,
             _uow,
-            _currentUser
+            _currentUser,
+            _idEncryption
         );
 
         var request = new ExecuteCarryoverRequest(
@@ -388,11 +389,12 @@ public class ScheduleAwareLeaveTests
             _movementRepo,
             _staffRepo,
             _uow,
-            _currentUser
+            _currentUser,
+            _idEncryption
         );
 
         var request = new RecordSettlementRequest(
-            StaffMemberId: _staffId,
+            StaffMemberId: $"enc-{_staffId}",
             LeaveYear: 2026,
             SettledDays: 10m,
             Reason: "Employee Resignation Exit Settlement"
@@ -433,7 +435,8 @@ public class ScheduleAwareLeaveTests
         var handler = new GetLeaveBalancesSummaryReportQueryHandler(
             _balanceRepo,
             _staffRepo,
-            _currentUser
+            _currentUser,
+            _idEncryption
         );
 
         // Act
@@ -483,7 +486,8 @@ public class ScheduleAwareLeaveTests
             _movementRepo,
             _staffRepo,
             _uow,
-            _currentUser
+            _currentUser,
+            _idEncryption
         );
 
         var request = new ExecuteCarryoverRequest(
@@ -549,7 +553,8 @@ public class ScheduleAwareLeaveTests
             _movementRepo,
             _staffRepo,
             _uow,
-            _currentUser
+            _currentUser,
+            _idEncryption
         );
 
         // Act
@@ -585,19 +590,19 @@ public class ScheduleAwareLeaveTests
             _movementRepo,
             _staffRepo,
             _uow,
-            _currentUser
+            _currentUser,
+            _idEncryption
         );
 
         var request = new RecordSettlementRequest(
-            StaffMemberId: _staffId,
+            StaffMemberId: $"enc-{_staffId}",
             LeaveYear: 2026,
             SettledDays: 8m,
-            Reason: "Partial Exit Clearance Settlement",
-            IdempotencyKey: "test-settle-001"
+            Reason: "Partial Exit Clearance Settlement"
         );
 
         // Act
-        var result = await handler.Handle(new RecordLeaveSettlementCommand(request), CancellationToken.None);
+        var result = await handler.Handle(new RecordLeaveSettlementCommand(request) { IdempotencyKey = "test-settle-001" }, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -634,15 +639,21 @@ public class ScheduleAwareLeaveTests
             _movementRepo,
             _staffRepo,
             _uow,
-            _currentUser
+            _currentUser,
+            _idEncryption
         );
 
         // Act
-        var result = await handler.Handle(new RecordLeaveSettlementCommand(new RecordSettlementRequest(_staffId, 2026, 5m, "Prior Settle", "idempotent-settle-key")), CancellationToken.None);
+        var result = await handler.Handle(
+            new RecordLeaveSettlementCommand(new RecordSettlementRequest($"enc-{_staffId}", 2026, 5m, "Prior Settle"))
+            {
+                IdempotencyKey = "idempotent-settle-key"
+            },
+            CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.SettlementMovementId.Should().Be(existingMovement.Id);
+        result.Value.SettlementMovementId.Should().Be($"enc-{existingMovement.Id}");
         balance.UsedDays.Should().Be(1); // Balance was NOT debited again!
     }
 

@@ -1,6 +1,8 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Entities;
@@ -23,19 +25,22 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IHrmsUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public ExecuteAnnualLeaveCarryoverCommandHandler(
         ILeaveBalanceRepository balanceRepository,
         ILeaveBalanceMovementRepository movementRepository,
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
         _staffRepository = staffRepository;
         _uow = uow;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<ExecuteCarryoverResponse>> Handle(
@@ -48,8 +53,18 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
             return Error.Validation("InvalidYearSequence", "FromYear must be strictly earlier than ToYear.");
         }
 
+        Guid? branchId = null;
+        if (!string.IsNullOrWhiteSpace(req.BranchId))
+        {
+            branchId = _idEncryption.TryDecrypt(req.BranchId);
+            if (!branchId.HasValue || branchId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
+        }
+
         var tenantId = _currentUser.TenantId ?? Guid.Empty;
-        var priorYearBalances = await _balanceRepository.GetAllForYearAsync(req.FromYear, req.BranchId, null, ct);
+        var priorYearBalances = await _balanceRepository.GetAllForYearAsync(req.FromYear, branchId, null, ct);
         var staffIds = priorYearBalances.Select(b => b.StaffMemberId).Distinct().ToList();
         var staffDict = (await _staffRepository.GetByIdsAsync(staffIds, ct)).ToDictionary(s => s.Id);
 
@@ -158,10 +173,10 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
             _balanceRepository.Update(priorBalance);
 
             staffDict.TryGetValue(priorBalance.StaffMemberId, out var staff);
-            var fullName = staff != null ? $"{staff.FirstName} {staff.LastName}".Trim() : priorBalance.StaffMemberId.ToString();
+            var fullName = staff != null ? $"{staff.FirstName} {staff.LastName}".Trim() : _idEncryption.Encrypt(priorBalance.StaffMemberId);
 
             resultItems.Add(new CarryoverResultItemDto(
-                StaffMemberId: priorBalance.StaffMemberId,
+                StaffMemberId: _idEncryption.Encrypt(priorBalance.StaffMemberId),
                 StaffFullName: fullName,
                 RemainingFromPriorYear: remainingFromPrior,
                 CarriedOverDays: eligibleCarry,
@@ -193,7 +208,10 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
 
 public sealed record RecordLeaveSettlementCommand(
     RecordSettlementRequest Request
-) : ICommand<RecordSettlementResponse>;
+) : ICommand<RecordSettlementResponse>, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class RecordLeaveSettlementCommandHandler
     : IRequestHandler<RecordLeaveSettlementCommand, Result<RecordSettlementResponse>>
@@ -203,19 +221,22 @@ public sealed class RecordLeaveSettlementCommandHandler
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IHrmsUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public RecordLeaveSettlementCommandHandler(
         ILeaveBalanceRepository balanceRepository,
         ILeaveBalanceMovementRepository movementRepository,
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
         _staffRepository = staffRepository;
         _uow = uow;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<RecordSettlementResponse>> Handle(
@@ -233,13 +254,19 @@ public sealed class RecordLeaveSettlementCommandHandler
             return Error.Validation("ReasonRequired", "Documented settlement reason or HR exit reference is required.");
         }
 
-        var staff = await _staffRepository.GetByIdAsync(req.StaffMemberId, ct);
+        var staffMemberId = _idEncryption.TryDecrypt(req.StaffMemberId);
+        if (!staffMemberId.HasValue || staffMemberId.Value == Guid.Empty)
+        {
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid staff member identifier.");
+        }
+
+        var staff = await _staffRepository.GetByIdAsync(staffMemberId.Value, ct);
         if (staff is null)
         {
             return Error.NotFound("StaffNotFound", "Staff member was not found.");
         }
 
-        var balance = await _balanceRepository.GetByStaffAndYearAsync(req.StaffMemberId, req.LeaveYear, ct);
+        var balance = await _balanceRepository.GetByStaffAndYearAsync(staffMemberId.Value, req.LeaveYear, ct);
         if (balance is null)
         {
             return Error.NotFound("BalanceNotFound", $"Leave balance for staff member in year {req.LeaveYear} was not found.");
@@ -256,20 +283,20 @@ public sealed class RecordLeaveSettlementCommandHandler
         decimal prevRemaining = balance.RemainingDays;
 
         // Idempotency check: prevent duplicate debits on repeated settlement submissions
-        var idempotencyKey = !string.IsNullOrWhiteSpace(req.IdempotencyKey)
-            ? req.IdempotencyKey.Trim()
+        var idempotencyKey = !string.IsNullOrWhiteSpace(command.IdempotencyKey)
+            ? command.IdempotencyKey.Trim()
             : $"settlement-{staff.Id}-{req.LeaveYear}-{req.SettledDays:0.##}-{req.Reason.Trim()}";
 
         var existingMovement = await _movementRepository.GetByIdempotencyKeyAsync(idempotencyKey, ct);
         if (existingMovement is not null)
         {
             return Result.Success(new RecordSettlementResponse(
-                StaffMemberId: staff.Id,
+                StaffMemberId: _idEncryption.Encrypt(staff.Id),
                 LeaveYear: req.LeaveYear,
                 SettledDays: req.SettledDays,
                 PreviousRemainingDays: existingMovement.BalanceAfter - existingMovement.AmountDays,
                 NewRemainingDays: existingMovement.BalanceAfter,
-                SettlementMovementId: existingMovement.Id,
+                SettlementMovementId: _idEncryption.Encrypt(existingMovement.Id),
                 Reason: req.Reason.Trim(),
                 OutstandingDaysBefore: existingMovement.BalanceAfter - existingMovement.AmountDays,
                 OutstandingDaysAfter: existingMovement.BalanceAfter,
@@ -299,12 +326,12 @@ public sealed class RecordLeaveSettlementCommandHandler
         await _uow.SaveChangesAsync(ct);
 
         return Result.Success(new RecordSettlementResponse(
-            StaffMemberId: staff.Id,
+            StaffMemberId: _idEncryption.Encrypt(staff.Id),
             LeaveYear: req.LeaveYear,
             SettledDays: req.SettledDays,
             PreviousRemainingDays: prevRemaining,
             NewRemainingDays: balance.RemainingDays,
-            SettlementMovementId: movement.Id,
+            SettlementMovementId: _idEncryption.Encrypt(movement.Id),
             Reason: req.Reason.Trim(),
             OutstandingDaysBefore: prevRemaining,
             OutstandingDaysAfter: balance.RemainingDays,

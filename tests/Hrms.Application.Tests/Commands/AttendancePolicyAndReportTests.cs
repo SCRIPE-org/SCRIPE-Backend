@@ -30,6 +30,7 @@ public class AttendancePolicyAndReportTests
     private readonly IAttendanceRecordCorrectionRepository _correctionRepo = Substitute.For<IAttendanceRecordCorrectionRepository>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
 
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _staffMemberId = Guid.NewGuid();
@@ -45,6 +46,12 @@ public class AttendancePolicyAndReportTests
         _currentUser.TenantId.Returns(_tenantId);
         _currentUser.Id.Returns(_userId);
         _currentUser.Username.Returns("supervisor.admin");
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
+        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(ci =>
+        {
+            var s = ci.Arg<string>();
+            return s.StartsWith("enc-") && Guid.TryParse(s[4..], out var g) ? g : (Guid?)null;
+        });
 
         _morningShift = new ShiftTemplate
         {
@@ -210,8 +217,8 @@ public class AttendancePolicyAndReportTests
         _attendanceRepo.GetByIdAsync(recordId, Arg.Any<CancellationToken>())
             .Returns(record);
 
-        var handler = new ApproveOvertimeCommandHandler(_attendanceRepo, _unitOfWork, _currentUser);
-        var command = new ApproveOvertimeCommand(recordId, new ApproveOvertimeRequest(120, "Authorized by supervisor for inventory audit"));
+        var handler = new ApproveOvertimeCommandHandler(_attendanceRepo, _unitOfWork, _currentUser, _idEncryption);
+        var command = new ApproveOvertimeCommand($"enc-{recordId}", new ApproveOvertimeRequest(120, "Authorized by supervisor for inventory audit"));
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -239,8 +246,8 @@ public class AttendancePolicyAndReportTests
         _attendanceRepo.GetByIdAsync(recordId, Arg.Any<CancellationToken>())
             .Returns(record);
 
-        var handler = new ApproveOvertimeCommandHandler(_attendanceRepo, _unitOfWork, _currentUser);
-        var command = new ApproveOvertimeCommand(recordId, new ApproveOvertimeRequest(90, "Exceeding request"));
+        var handler = new ApproveOvertimeCommandHandler(_attendanceRepo, _unitOfWork, _currentUser, _idEncryption);
+        var command = new ApproveOvertimeCommand($"enc-{recordId}", new ApproveOvertimeRequest(90, "Exceeding request"));
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -271,11 +278,11 @@ public class AttendancePolicyAndReportTests
             .Returns(record);
 
         var handler = new SubmitAttendanceCorrectionCommandHandler(
-            _attendanceRepo, _shiftTemplateRepo, _workScheduleRepo, _unitOfWork, _currentUser);
+            _attendanceRepo, _shiftTemplateRepo, _workScheduleRepo, _unitOfWork, _currentUser, _idEncryption);
 
         var newCheckOut = new DateTimeOffset(2026, 11, 2, 16, 0, 0, TimeSpan.Zero);
         var command = new SubmitAttendanceCorrectionCommand(
-            recordId,
+            $"enc-{recordId}",
             new SubmitAttendanceCorrectionRequest(record.CheckInTime, newCheckOut, "Forgot to badge out at 16:00"));
 
         var result = await handler.Handle(command, CancellationToken.None);
@@ -317,9 +324,9 @@ public class AttendancePolicyAndReportTests
             .Returns((AttendanceRecord?)null);
 
         var handler = new ConfirmAbsenceCommandHandler(
-            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftAssignmentRepo, _unitOfWork, _currentUser);
+            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftAssignmentRepo, _unitOfWork, _currentUser, _idEncryption);
 
-        var command = new ConfirmAbsenceCommand(new ConfirmAbsenceRequest(_staffMemberId, testDate, "Unscheduled sick day"));
+        var command = new ConfirmAbsenceCommand(new ConfirmAbsenceRequest($"enc-{_staffMemberId}", testDate, "Unscheduled sick day"));
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -356,9 +363,9 @@ public class AttendancePolicyAndReportTests
             });
 
         var handler = new ConfirmAbsenceCommandHandler(
-            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftAssignmentRepo, _unitOfWork, _currentUser);
+            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftAssignmentRepo, _unitOfWork, _currentUser, _idEncryption);
 
-        var command = new ConfirmAbsenceCommand(new ConfirmAbsenceRequest(_staffMemberId, testDate, "Absence on rest day"));
+        var command = new ConfirmAbsenceCommand(new ConfirmAbsenceRequest($"enc-{_staffMemberId}", testDate, "Absence on rest day"));
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -417,7 +424,7 @@ public class AttendancePolicyAndReportTests
             .Returns(records);
 
         var handler = new GetPeriodAttendanceSummaryQueryHandler(
-            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftAssignmentRepo, _currentUser);
+            _staffRepo, _attendanceRepo, _scheduleAssignmentRepo, _shiftAssignmentRepo, _currentUser, _idEncryption);
 
         var query = new GetPeriodAttendanceSummaryQuery(startDate, endDate);
         var result = await handler.Handle(query, CancellationToken.None);

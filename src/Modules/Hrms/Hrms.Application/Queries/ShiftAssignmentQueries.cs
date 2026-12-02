@@ -6,7 +6,7 @@ using Hrms.Application.DTOs;
 namespace Hrms.Application.Queries;
 
 public record GetStaffShiftAssignmentsQuery(
-    Guid StaffMemberId,
+    string StaffMemberId,
     DateOnly StartDate,
     DateOnly EndDate
 ) : IQuery<Result<List<StaffShiftAssignmentResponse>>>;

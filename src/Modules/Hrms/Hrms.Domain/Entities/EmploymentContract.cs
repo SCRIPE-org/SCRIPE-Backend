@@ -58,6 +58,7 @@ public class EmploymentContract : AuditableEntity<Guid>, ITenantAwareEntity
     public int? NoticePeriodDays { get; set; }
 
     /// <summary>Confidential agreement compensation term.</summary>
+    [AuditRedacted]
     public decimal? BaseSalary { get; set; }
     public string? Currency { get; set; } = "EGP";
 

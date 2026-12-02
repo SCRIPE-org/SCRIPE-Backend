@@ -19,6 +19,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("employment-contracts")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class EmploymentContractsController : ControllerBase

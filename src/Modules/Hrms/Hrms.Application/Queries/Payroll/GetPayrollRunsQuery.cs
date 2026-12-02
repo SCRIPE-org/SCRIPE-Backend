@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Interfaces;
@@ -33,10 +34,12 @@ public sealed class GetPayrollRunsQueryHandler : IRequestHandler<GetPayrollRunsQ
         if (!string.IsNullOrWhiteSpace(query.PeriodId))
         {
             var decrypted = _idEncryption.TryDecrypt(query.PeriodId);
-            if (decrypted.HasValue)
+            if (!decrypted.HasValue || decrypted.Value == Guid.Empty)
             {
-                filterPeriodId = decrypted.Value;
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid payroll period filter identifier.");
             }
+
+            filterPeriodId = decrypted.Value;
         }
 
         var runs = await _runRepository.ListRunsAsync(filterPeriodId, ct);

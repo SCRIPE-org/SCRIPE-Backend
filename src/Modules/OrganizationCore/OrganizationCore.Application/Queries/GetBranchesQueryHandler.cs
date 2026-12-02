@@ -16,11 +16,16 @@ public sealed class GetBranchesQueryHandler
 {
     private readonly IBranchRepository _repository;
     private readonly SecureIdMapper _ids;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetBranchesQueryHandler(IBranchRepository repository, SecureIdMapper ids)
+    public GetBranchesQueryHandler(
+        IBranchRepository repository,
+        SecureIdMapper ids,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _repository = repository;
         _ids = ids;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<BranchListResponse>>> Handle(
@@ -28,6 +33,21 @@ public sealed class GetBranchesQueryHandler
         CancellationToken ct
     )
     {
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("branches", ct)
+            : null;
+
+        if (!string.IsNullOrWhiteSpace(request.Search) &&
+            restricted is not null &&
+            restricted.Contains("Name", StringComparer.OrdinalIgnoreCase))
+        {
+            return new PagedResult<BranchListResponse>(
+                Array.Empty<BranchListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,

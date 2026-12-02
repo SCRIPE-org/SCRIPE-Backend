@@ -1,7 +1,7 @@
 namespace Hrms.Application.DTOs;
 
 public record LeaveBalanceReportItemDto(
-    Guid StaffMemberId,
+    string StaffMemberId,
     string EmployeeCode,
     string StaffFullName,
     string? BranchName,
@@ -31,8 +31,8 @@ public record LeaveBalancesSummaryReportResponse(
 );
 
 public record UpcomingApprovedLeaveDto(
-    Guid LeaveRequestId,
-    Guid StaffMemberId,
+    string LeaveRequestId,
+    string StaffMemberId,
     string EmployeeCode,
     string StaffFullName,
     string? BranchName,
@@ -46,7 +46,7 @@ public record UpcomingApprovedLeaveDto(
 );
 
 public record CarryoverResultItemDto(
-    Guid StaffMemberId,
+    string StaffMemberId,
     string StaffFullName,
     decimal RemainingFromPriorYear,
     decimal CarriedOverDays,
@@ -67,12 +67,12 @@ public record ExecuteCarryoverResponse(
 );
 
 public record RecordSettlementResponse(
-    Guid StaffMemberId,
+    string StaffMemberId,
     int LeaveYear,
     decimal SettledDays,
     decimal PreviousRemainingDays,
     decimal NewRemainingDays,
-    Guid SettlementMovementId,
+    string SettlementMovementId,
     string Reason,
     decimal OutstandingDaysBefore = 0m,
     decimal OutstandingDaysAfter = 0m,
@@ -84,14 +84,13 @@ public record RecordSettlementResponse(
 public record ExecuteCarryoverRequest(
     int FromYear,
     int ToYear,
-    Guid? BranchId = null,
+    string? BranchId = null,
     decimal? MaxCarryoverCap = null
 );
 
 public record RecordSettlementRequest(
-    Guid StaffMemberId,
+    string StaffMemberId,
     int LeaveYear,
     decimal SettledDays,
-    string Reason,
-    string? IdempotencyKey = null
+    string Reason
 );

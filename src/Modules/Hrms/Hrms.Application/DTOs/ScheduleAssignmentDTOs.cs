@@ -1,11 +1,11 @@
 namespace Hrms.Application.DTOs;
 
 public record StaffScheduleAssignmentResponse(
-    Guid Id,
-    Guid StaffMemberId,
+    string Id,
+    string StaffMemberId,
     string StaffMemberName,
     string EmployeeCode,
-    Guid WorkScheduleId,
+    string WorkScheduleId,
     string WorkScheduleName,
     string WorkScheduleCode,
     decimal WeeklyHours,
@@ -19,8 +19,8 @@ public record StaffScheduleAssignmentResponse(
 );
 
 public record CreateScheduleAssignmentRequest(
-    Guid StaffMemberId,
-    Guid WorkScheduleId,
+    string StaffMemberId,
+    string WorkScheduleId,
     DateOnly EffectiveStartDate,
     DateOnly? EffectiveEndDate,
     bool IsPrimary = true,
@@ -28,7 +28,7 @@ public record CreateScheduleAssignmentRequest(
 );
 
 public record UpdateScheduleAssignmentRequest(
-    Guid WorkScheduleId,
+    string WorkScheduleId,
     DateOnly EffectiveStartDate,
     DateOnly? EffectiveEndDate,
     bool IsPrimary = true,
@@ -37,8 +37,8 @@ public record UpdateScheduleAssignmentRequest(
 );
 
 public record BulkAssignScheduleRequest(
-    List<Guid> StaffMemberIds,
-    Guid WorkScheduleId,
+    List<string> StaffMemberIds,
+    string WorkScheduleId,
     DateOnly EffectiveStartDate,
     DateOnly? EffectiveEndDate,
     bool IsPrimary = true,

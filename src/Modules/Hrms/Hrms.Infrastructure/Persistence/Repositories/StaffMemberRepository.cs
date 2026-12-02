@@ -146,7 +146,7 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         return (items, totalCount);
     }
 
-    public async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedAsync(
+    public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedAsync(
         int page,
         int pageSize,
         string? search = null,
@@ -155,7 +155,45 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         string? status = null,
         string? sortBy = null,
         string? sortDirection = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GetScopedPagedCoreAsync(
+            page, pageSize, search, homeBranchId, primaryDepartmentId, status, sortBy, sortDirection,
+            includeFullName: true, includeFirstName: true, includeLastName: true, includeEmployeeCode: true, includeEmail: true, ct);
+
+    public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? homeBranchId,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct = default) =>
+        GetScopedPagedCoreAsync(
+            page, pageSize, search, homeBranchId, primaryDepartmentId, status, sortBy, sortDirection,
+            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, includeEmail, ct);
+
+    private async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedCoreAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? homeBranchId,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
@@ -188,7 +226,14 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
 
         if (!string.IsNullOrEmpty(search))
         {
-            query = query.Where(new StaffMemberSearchSpec(search));
+            query = query.Where(new StaffMemberSearchSpec(
+                search,
+                emailSearchAliases: null,
+                includeFullName,
+                includeFirstName,
+                includeLastName,
+                includeEmployeeCode,
+                includeEmail));
         }
 
         var totalCount = await query.CountAsync(ct);

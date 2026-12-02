@@ -16,6 +16,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("shift-assignments")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class ShiftAssignmentsController : ControllerBase
@@ -27,10 +28,10 @@ public class ShiftAssignmentsController : ControllerBase
         _mediator = mediator;
     }
 
-    [HttpGet("staff/{staffMemberId:guid}")]
+    [HttpGet("staff/{staffMemberId}")]
     [PermissionRequired("shift-assignments.view")]
     public async Task<IActionResult> GetByStaffMember(
-        Guid staffMemberId,
+        string staffMemberId,
         [FromQuery] DateOnly startDate,
         [FromQuery] DateOnly endDate,
         CancellationToken ct = default)
@@ -49,10 +50,10 @@ public class ShiftAssignmentsController : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : this.ErrorResult(result.Error);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id}")]
     [PermissionRequired("shift-assignments.update")]
     public async Task<IActionResult> Update(
-        Guid id,
+        string id,
         [FromBody] UpdateShiftAssignmentRequest request,
         CancellationToken ct = default)
     {
@@ -60,9 +61,9 @@ public class ShiftAssignmentsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id}")]
     [PermissionRequired("shift-assignments.delete")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct = default)
+    public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new DeleteShiftAssignmentCommand(id), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

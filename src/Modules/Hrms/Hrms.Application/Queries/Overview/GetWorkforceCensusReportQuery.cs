@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Interfaces;
@@ -29,19 +30,22 @@ public sealed class GetWorkforceCensusReportQueryHandler
     private readonly IBranchReader? _branchReader;
     private readonly IDepartmentReader? _departmentReader;
     private readonly ICurrentUser? _currentUser;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetWorkforceCensusReportQueryHandler(
         IHrmsOverviewRepository overviewRepo,
         IIdEncryptionService idEncryption,
         IBranchReader? branchReader = null,
         IDepartmentReader? departmentReader = null,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _overviewRepo = overviewRepo;
         _idEncryption = idEncryption;
         _branchReader = branchReader;
         _departmentReader = departmentReader;
         _currentUser = currentUser;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<WorkforceCensusReportItemDto>>> Handle(
@@ -52,25 +56,63 @@ public sealed class GetWorkforceCensusReportQueryHandler
         if (!string.IsNullOrEmpty(query.BranchId))
         {
             branchGuid = _idEncryption.TryDecrypt(query.BranchId);
+            if (!branchGuid.HasValue || branchGuid.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
         }
 
         Guid? deptGuid = null;
         if (!string.IsNullOrEmpty(query.DepartmentId))
         {
             deptGuid = _idEncryption.TryDecrypt(query.DepartmentId);
+            if (!deptGuid.HasValue || deptGuid.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid department filter identifier.");
+            }
         }
 
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
         var page = Math.Max(query.Page, 1);
 
-        var (items, totalCount) = await _overviewRepo.GetWorkforceCensusAsync(
-            page,
-            pageSize,
-            query.Search,
-            branchGuid,
-            deptGuid,
-            query.Status,
-            ct);
+        var restrictedFields = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("staff-members", ct)
+            : null;
+
+        var includeFullName = restrictedFields is null || !restrictedFields.Contains("FullName", StringComparer.OrdinalIgnoreCase);
+        var includeFirstName = restrictedFields is null || !restrictedFields.Contains("FirstName", StringComparer.OrdinalIgnoreCase);
+        var includeLastName = restrictedFields is null || !restrictedFields.Contains("LastName", StringComparer.OrdinalIgnoreCase);
+        var includeEmployeeCode = restrictedFields is null || !restrictedFields.Contains("EmployeeCode", StringComparer.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(query.Search) &&
+            !includeFullName && !includeFirstName && !includeLastName && !includeEmployeeCode)
+        {
+            return Result<PagedResult<WorkforceCensusReportItemDto>>.Success(
+                new PagedResult<WorkforceCensusReportItemDto>(Array.Empty<WorkforceCensusReportItemDto>(), 0, page, pageSize));
+        }
+
+        var hasRestrictedSearch = !includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode;
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(query.Search) && hasRestrictedSearch)
+            ? await _overviewRepo.GetWorkforceCensusFilteredAsync(
+                page,
+                pageSize,
+                query.Search,
+                branchGuid,
+                deptGuid,
+                query.Status,
+                includeFullName,
+                includeFirstName,
+                includeLastName,
+                includeEmployeeCode,
+                ct)
+            : await _overviewRepo.GetWorkforceCensusAsync(
+                page,
+                pageSize,
+                query.Search,
+                branchGuid,
+                deptGuid,
+                query.Status,
+                ct);
 
         var tenantId = _currentUser?.TenantId;
 

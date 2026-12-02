@@ -1,11 +1,11 @@
 namespace Hrms.Application.DTOs;
 
 public record StaffShiftAssignmentResponse(
-    Guid Id,
-    Guid StaffMemberId,
+    string Id,
+    string StaffMemberId,
     string StaffMemberName,
     string EmployeeCode,
-    Guid ShiftTemplateId,
+    string ShiftTemplateId,
     string ShiftTemplateName,
     string ShiftTemplateCode,
     DateOnly Date,
@@ -20,8 +20,8 @@ public record StaffShiftAssignmentResponse(
 );
 
 public record CreateShiftAssignmentRequest(
-    Guid StaffMemberId,
-    Guid ShiftTemplateId,
+    string StaffMemberId,
+    string ShiftTemplateId,
     DateOnly Date,
     TimeOnly? CustomStartTime = null,
     TimeOnly? CustomEndTime = null,
@@ -29,15 +29,15 @@ public record CreateShiftAssignmentRequest(
 );
 
 public record UpdateShiftAssignmentRequest(
-    Guid ShiftTemplateId,
+    string ShiftTemplateId,
     TimeOnly? CustomStartTime = null,
     TimeOnly? CustomEndTime = null,
     string? Notes = null
 );
 
 public record BulkAssignShiftRequest(
-    List<Guid> StaffMemberIds,
-    Guid ShiftTemplateId,
+    List<string> StaffMemberIds,
+    string ShiftTemplateId,
     DateOnly StartDate,
     DateOnly EndDate,
     List<int>? DaysOfWeek = null, // e.g. [0, 1, 2, 3, 4] for Sun-Thu

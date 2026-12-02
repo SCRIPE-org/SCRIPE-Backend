@@ -20,6 +20,21 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
         CancellationToken ct = default);
 
     /// <summary>
+    /// FLS-filtered overload of <see cref="GetPagedAsync"/> excluding restricted search columns.
+    /// </summary>
+    Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        bool? isActive,
+        bool includeName,
+        bool includeNameEn,
+        bool includeNameAr,
+        bool includeCode,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Get a non-deleted department by ID with Branch and ParentDepartment navigation properties loaded (read-only).
     /// </summary>
     Task<Department?> GetDetailedByIdAsync(Guid id, CancellationToken ct = default);

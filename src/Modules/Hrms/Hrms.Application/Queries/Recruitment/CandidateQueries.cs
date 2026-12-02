@@ -34,6 +34,7 @@ public sealed class GetCandidatesQueryHandler
     private readonly IJobDefinitionRepository? _jobDefinitionRepository;
     private readonly IJobGradeRepository? _jobGradeRepository;
     private readonly IStaffMemberRepository? _staffMemberRepository;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetCandidatesQueryHandler(
         ICandidateRepository candidateRepository,
@@ -42,7 +43,8 @@ public sealed class GetCandidatesQueryHandler
         IDepartmentReader? departmentReader = null,
         IJobDefinitionRepository? jobDefinitionRepository = null,
         IJobGradeRepository? jobGradeRepository = null,
-        IStaffMemberRepository? staffMemberRepository = null)
+        IStaffMemberRepository? staffMemberRepository = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -51,6 +53,7 @@ public sealed class GetCandidatesQueryHandler
         _jobDefinitionRepository = jobDefinitionRepository;
         _jobGradeRepository = jobGradeRepository;
         _staffMemberRepository = staffMemberRepository;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<CandidateListResponse>>> Handle(
@@ -90,16 +93,64 @@ public sealed class GetCandidatesQueryHandler
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
         var page = Math.Max(request.Page, 1);
 
-        var (items, totalCount) = await _candidateRepository.GetPagedAsync(
-            page,
-            pageSize,
-            request.Search,
-            request.Status,
-            branchGuid,
-            departmentGuid,
-            jobDefGuid,
-            request.Source,
-            ct);
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("candidates", ct)
+            : null;
+
+        if (!string.IsNullOrWhiteSpace(request.Source) &&
+            restricted is not null &&
+            restricted.Contains("Source", StringComparer.OrdinalIgnoreCase))
+        {
+            return new PagedResult<CandidateListResponse>(
+                Array.Empty<CandidateListResponse>(),
+                0,
+                page,
+                pageSize);
+        }
+
+        var includeFullName = restricted is null || !restricted.Contains("FullName", StringComparer.OrdinalIgnoreCase);
+        var includeCandidateCode = restricted is null || !restricted.Contains("CandidateCode", StringComparer.OrdinalIgnoreCase);
+        var includeEmail = restricted is null || !restricted.Contains("Email", StringComparer.OrdinalIgnoreCase);
+        var includePhone = restricted is null || !restricted.Contains("Phone", StringComparer.OrdinalIgnoreCase);
+        var includeAppliedJobTitle = restricted is null || !restricted.Contains("AppliedJobTitle", StringComparer.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(request.Search) &&
+            !includeFullName && !includeCandidateCode && !includeEmail && !includePhone && !includeAppliedJobTitle)
+        {
+            return new PagedResult<CandidateListResponse>(
+                Array.Empty<CandidateListResponse>(),
+                0,
+                page,
+                pageSize);
+        }
+
+        var hasRestrictedSearch = !includeFullName || !includeCandidateCode || !includeEmail || !includePhone || !includeAppliedJobTitle;
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearch)
+            ? await _candidateRepository.GetPagedFilteredAsync(
+                page,
+                pageSize,
+                request.Search,
+                request.Status,
+                branchGuid,
+                departmentGuid,
+                jobDefGuid,
+                request.Source,
+                includeFullName,
+                includeCandidateCode,
+                includeEmail,
+                includePhone,
+                includeAppliedJobTitle,
+                ct)
+            : await _candidateRepository.GetPagedAsync(
+                page,
+                pageSize,
+                request.Search,
+                request.Status,
+                branchGuid,
+                departmentGuid,
+                jobDefGuid,
+                request.Source,
+                ct);
 
         var projected = await CandidateProjectionHelper.BuildListResponsesAsync(
             items,

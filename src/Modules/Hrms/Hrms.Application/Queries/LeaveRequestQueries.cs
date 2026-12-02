@@ -3,6 +3,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
@@ -51,18 +52,30 @@ public sealed class GetLeaveRequestsQueryHandler
         if (!string.IsNullOrWhiteSpace(request.StaffMemberId))
         {
             staffId = _idEncryption.TryDecrypt(request.StaffMemberId);
+            if (!staffId.HasValue || staffId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid staff member filter identifier.");
+            }
         }
 
         Guid? branchId = null;
         if (!string.IsNullOrWhiteSpace(request.BranchId))
         {
             branchId = _idEncryption.TryDecrypt(request.BranchId);
+            if (!branchId.HasValue || branchId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
         }
 
         Guid? leaveTypeId = null;
         if (!string.IsNullOrWhiteSpace(request.LeaveTypeId))
         {
             leaveTypeId = _idEncryption.TryDecrypt(request.LeaveTypeId);
+            if (!leaveTypeId.HasValue || leaveTypeId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid leave type filter identifier.");
+            }
         }
 
         var tenantId = _currentUser.TenantId;

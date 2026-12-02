@@ -16,11 +16,16 @@ public sealed class GetBusinessUnitsQueryHandler
 {
     private readonly IBusinessUnitRepository _repository;
     private readonly SecureIdMapper _ids;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetBusinessUnitsQueryHandler(IBusinessUnitRepository repository, SecureIdMapper ids)
+    public GetBusinessUnitsQueryHandler(
+        IBusinessUnitRepository repository,
+        SecureIdMapper ids,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _repository = repository;
         _ids = ids;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<BusinessUnitListResponse>>> Handle(
@@ -28,6 +33,21 @@ public sealed class GetBusinessUnitsQueryHandler
         CancellationToken ct
     )
     {
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("business-units", ct)
+            : null;
+
+        if (!string.IsNullOrWhiteSpace(request.Search) &&
+            restricted is not null &&
+            restricted.Contains("Name", StringComparer.OrdinalIgnoreCase))
+        {
+            return new PagedResult<BusinessUnitListResponse>(
+                Array.Empty<BusinessUnitListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,

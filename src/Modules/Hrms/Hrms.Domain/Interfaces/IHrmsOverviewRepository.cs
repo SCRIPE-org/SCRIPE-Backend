@@ -110,6 +110,19 @@ public interface IHrmsOverviewRepository
         string? status,
         CancellationToken ct = default);
 
+    Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        Guid? departmentId,
+        string? status,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        CancellationToken ct = default);
+
     Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsAsync(
         int page,
         int pageSize,

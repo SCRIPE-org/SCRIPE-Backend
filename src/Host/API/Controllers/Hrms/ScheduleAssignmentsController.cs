@@ -16,6 +16,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("schedule-assignments")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class ScheduleAssignmentsController : ControllerBase
@@ -27,9 +28,9 @@ public class ScheduleAssignmentsController : ControllerBase
         _mediator = mediator;
     }
 
-    [HttpGet("staff/{staffMemberId:guid}")]
+    [HttpGet("staff/{staffMemberId}")]
     [PermissionRequired("schedule-assignments.view")]
-    public async Task<IActionResult> GetByStaffMember(Guid staffMemberId, CancellationToken ct = default)
+    public async Task<IActionResult> GetByStaffMember(string staffMemberId, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetStaffScheduleAssignmentsQuery(staffMemberId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -45,10 +46,10 @@ public class ScheduleAssignmentsController : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : this.ErrorResult(result.Error);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id}")]
     [PermissionRequired("schedule-assignments.update")]
     public async Task<IActionResult> Update(
-        Guid id,
+        string id,
         [FromBody] UpdateScheduleAssignmentRequest request,
         CancellationToken ct = default)
     {
@@ -56,9 +57,9 @@ public class ScheduleAssignmentsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    [HttpDelete("{id:guid}")]
+    [HttpDelete("{id}")]
     [PermissionRequired("schedule-assignments.delete")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct = default)
+    public async Task<IActionResult> Delete(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new DeleteScheduleAssignmentCommand(id), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);

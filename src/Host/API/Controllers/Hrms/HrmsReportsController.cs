@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/hrms-reports")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("hrms-reports")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class HrmsReportsController : ControllerBase

@@ -111,7 +111,7 @@ public sealed class UpdateLegalEntityFieldRestrictionTests
     [Fact]
     public async Task Handle_RegistrationNumberNotRestricted_RealValueSent_UpdatesIt()
     {
-        SetRestrictedFields("legalentities"); // nothing restricted for "legalentities"
+        SetRestrictedFields("legal-entities"); // nothing restricted for "legal-entities"
 
         var command = new UpdateLegalEntityCommand(
             EncryptedId,
@@ -132,7 +132,7 @@ public sealed class UpdateLegalEntityFieldRestrictionTests
     [Fact]
     public async Task Handle_RegistrationNumberRestricted_RealValueSent_ReturnsForbidden_AndLeavesItUnchanged()
     {
-        SetRestrictedFields("legalentities", "RegistrationNumber");
+        SetRestrictedFields("legal-entities", "RegistrationNumber");
 
         var command = new UpdateLegalEntityCommand(
             EncryptedId,
@@ -154,14 +154,14 @@ public sealed class UpdateLegalEntityFieldRestrictionTests
     }
 
     // (c) RegistrationNumber restricted, but the resolver's restriction is keyed on a DIFFERENT
-    // resource ("businessunits", not this handler's "legalentities") -> passes through
+    // resource ("business-units", not this handler's "legal-entities") -> passes through
     // unaffected, proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_RegistrationNumberRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("businessunits", "RegistrationNumber");
+        SetRestrictedFields("business-units", "RegistrationNumber");
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("legalentities", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("legal-entities", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = new UpdateLegalEntityCommand(
@@ -190,7 +190,7 @@ public sealed class UpdateLegalEntityFieldRestrictionTests
     [Fact]
     public async Task Handle_RegistrationNumberRestricted_RequestOmitsIt_PassesThrough_ButSilentlyClearsIt()
     {
-        SetRestrictedFields("legalentities", "RegistrationNumber");
+        SetRestrictedFields("legal-entities", "RegistrationNumber");
 
         var command = new UpdateLegalEntityCommand(EncryptedId, OriginalName, null, "US", null); // omitted
 

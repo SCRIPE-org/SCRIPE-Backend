@@ -16,6 +16,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("attendance-records")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class AttendanceRecordsController : ControllerBase
@@ -32,17 +33,17 @@ public class AttendanceRecordsController : ControllerBase
     public async Task<IActionResult> GetAll(
         [FromQuery] DateOnly startDate,
         [FromQuery] DateOnly endDate,
-        [FromQuery] Guid? branchId = null,
-        [FromQuery] Guid? staffMemberId = null,
+        [FromQuery] string? branchId = null,
+        [FromQuery] string? staffMemberId = null,
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetAttendanceRecordsQuery(startDate, endDate, branchId, staffMemberId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id}")]
     [PermissionRequired("attendance-records.view")]
-    public async Task<IActionResult> GetById(Guid id, CancellationToken ct = default)
+    public async Task<IActionResult> GetById(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetAttendanceRecordByIdQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -58,10 +59,10 @@ public class AttendanceRecordsController : ControllerBase
         return result.IsSuccess ? Ok(new { id = result.Value }) : this.ErrorResult(result.Error);
     }
 
-    [HttpPut("{id:guid}")]
+    [HttpPut("{id}")]
     [PermissionRequired("attendance-records.update")]
     public async Task<IActionResult> Update(
-        Guid id,
+        string id,
         [FromBody] UpdateAttendancePunchRequest request,
         CancellationToken ct = default)
     {
@@ -91,10 +92,10 @@ public class AttendanceRecordsController : ControllerBase
 
     // ── Sprint 3: Audited Corrections, Overtime Authorization & Reports ──
 
-    [HttpPost("{id:guid}/corrections")]
+    [HttpPost("{id}/corrections")]
     [PermissionRequired("attendance-records.correct")]
     public async Task<IActionResult> SubmitCorrection(
-        Guid id,
+        string id,
         [FromBody] SubmitAttendanceCorrectionRequest request,
         CancellationToken ct = default)
     {
@@ -102,18 +103,18 @@ public class AttendanceRecordsController : ControllerBase
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
 
-    [HttpGet("{id:guid}/corrections")]
+    [HttpGet("{id}/corrections")]
     [PermissionRequired("attendance-records.view")]
-    public async Task<IActionResult> GetCorrections(Guid id, CancellationToken ct = default)
+    public async Task<IActionResult> GetCorrections(string id, CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetAttendanceCorrectionsQuery(id), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
-    [HttpPost("{id:guid}/overtime/approve")]
+    [HttpPost("{id}/overtime/approve")]
     [PermissionRequired("attendance-records.approve-overtime")]
     public async Task<IActionResult> ApproveOvertime(
-        Guid id,
+        string id,
         [FromBody] ApproveOvertimeRequest request,
         CancellationToken ct = default)
     {
@@ -132,12 +133,13 @@ public class AttendanceRecordsController : ControllerBase
     }
 
     [HttpGet("reports/summary")]
+    [API.Filters.Resource("attendance-reports")]
     [PermissionRequired("attendance-reports.view")]
     public async Task<IActionResult> GetPeriodSummary(
         [FromQuery] DateOnly startDate,
         [FromQuery] DateOnly endDate,
-        [FromQuery] Guid? branchId = null,
-        [FromQuery] Guid? staffMemberId = null,
+        [FromQuery] string? branchId = null,
+        [FromQuery] string? staffMemberId = null,
         CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetPeriodAttendanceSummaryQuery(startDate, endDate, branchId, staffMemberId), ct);

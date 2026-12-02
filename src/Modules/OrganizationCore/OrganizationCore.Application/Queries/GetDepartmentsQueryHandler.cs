@@ -19,17 +19,20 @@ public sealed class GetDepartmentsQueryHandler
     private readonly SecureIdMapper _ids;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetDepartmentsQueryHandler(
         IDepartmentRepository repository,
         SecureIdMapper ids,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _repository = repository;
         _ids = ids;
         _idEncryption = idEncryption;
         _l = localizer;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<DepartmentListResponse>>> Handle(
@@ -49,13 +52,45 @@ public sealed class GetDepartmentsQueryHandler
             }
         }
 
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            branchId,
-            request.IsActive,
-            ct);
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("departments", ct)
+            : null;
+
+        var includeName = restricted is null || !restricted.Contains("Name", StringComparer.OrdinalIgnoreCase);
+        var includeNameEn = restricted is null || !restricted.Contains("NameEn", StringComparer.OrdinalIgnoreCase);
+        var includeNameAr = restricted is null || !restricted.Contains("NameAr", StringComparer.OrdinalIgnoreCase);
+        var includeCode = restricted is null || !restricted.Contains("Code", StringComparer.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(request.Search) &&
+            !includeName && !includeNameEn && !includeNameAr && !includeCode)
+        {
+            return new PagedResult<DepartmentListResponse>(
+                Array.Empty<DepartmentListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
+        var hasRestrictedSearch = !includeName || !includeNameEn || !includeNameAr || !includeCode;
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearch)
+            ? await _repository.GetPagedFilteredAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                branchId,
+                request.IsActive,
+                includeName,
+                includeNameEn,
+                includeNameAr,
+                includeCode,
+                ct)
+            : await _repository.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                branchId,
+                request.IsActive,
+                ct);
 
         var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<DepartmentListResponse>(

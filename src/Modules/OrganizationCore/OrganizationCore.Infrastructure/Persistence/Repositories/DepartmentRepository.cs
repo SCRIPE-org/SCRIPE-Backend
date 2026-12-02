@@ -16,13 +16,43 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
     public DepartmentRepository(OrganizationCoreDbContext context)
         : base(context) { }
 
-    public async Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         Guid? branchId = null,
         bool? isActive = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(
+            page, pageSize, search, branchId, isActive,
+            includeName: true, includeNameEn: true, includeNameAr: true, includeCode: true, ct);
+
+    public Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        bool? isActive,
+        bool includeName,
+        bool includeNameEn,
+        bool includeNameAr,
+        bool includeCode,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(
+            page, pageSize, search, branchId, isActive,
+            includeName, includeNameEn, includeNameAr, includeCode, ct);
+
+    private async Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedCoreAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? branchId,
+        bool? isActive,
+        bool includeName,
+        bool includeNameEn,
+        bool includeNameAr,
+        bool includeCode,
+        CancellationToken ct)
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
@@ -49,7 +79,7 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            query = query.Where(new DepartmentSearchSpec(search));
+            query = query.Where(new DepartmentSearchSpec(search, includeName, includeNameEn, includeNameAr, includeCode));
         }
 
         var totalCount = await query.CountAsync(ct);

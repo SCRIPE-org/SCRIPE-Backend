@@ -21,6 +21,7 @@ public sealed class GetStaffMembersQueryHandler
     private readonly IDepartmentReader? _departmentReader;
     private readonly IJobDefinitionRepository? _jobDefinitionRepository;
     private readonly IJobGradeRepository? _jobGradeRepository;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetStaffMembersQueryHandler(
         IStaffMemberRepository repository,
@@ -29,7 +30,8 @@ public sealed class GetStaffMembersQueryHandler
         IBranchReader? branchReader = null,
         IDepartmentReader? departmentReader = null,
         IJobDefinitionRepository? jobDefinitionRepository = null,
-        IJobGradeRepository? jobGradeRepository = null)
+        IJobGradeRepository? jobGradeRepository = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -38,6 +40,7 @@ public sealed class GetStaffMembersQueryHandler
         _departmentReader = departmentReader;
         _jobDefinitionRepository = jobDefinitionRepository;
         _jobGradeRepository = jobGradeRepository;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<StaffMemberListResponse>>> Handle(
@@ -64,16 +67,85 @@ public sealed class GetStaffMembersQueryHandler
             }
         }
 
-        var (items, totalCount) = await _repository.GetScopedPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            homeBranchGuid,
-            primaryDeptGuid,
-            request.Status,
-            request.SortBy,
-            request.SortDirection,
-            ct);
+        var restrictedFields = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("staff-members", ct)
+            : null;
+
+        var effectiveSortBy = request.SortBy;
+        var effectiveSortDirection = request.SortDirection;
+        var includeFullName = true;
+        var includeFirstName = true;
+        var includeLastName = true;
+        var includeEmployeeCode = true;
+        var includeEmail = true;
+
+        if (restrictedFields is { Count: > 0 })
+        {
+            includeFullName = !restrictedFields.Contains("FullName", StringComparer.OrdinalIgnoreCase);
+            includeFirstName = !restrictedFields.Contains("FirstName", StringComparer.OrdinalIgnoreCase);
+            includeLastName = !restrictedFields.Contains("LastName", StringComparer.OrdinalIgnoreCase);
+            includeEmployeeCode = !restrictedFields.Contains("EmployeeCode", StringComparer.OrdinalIgnoreCase);
+            includeEmail = !restrictedFields.Contains("Email", StringComparer.OrdinalIgnoreCase);
+
+            var normalizedSort = request.SortBy?.Trim().ToLowerInvariant();
+            var isSortRestricted = normalizedSort switch
+            {
+                "employeecode" => !includeEmployeeCode,
+                "fullname" or "name" => !includeFullName || !includeFirstName || !includeLastName,
+                "firstname" => !includeFirstName,
+                "lastname" => !includeLastName,
+                "email" => !includeEmail,
+                "jobtitle" => restrictedFields.Contains("JobTitle", StringComparer.OrdinalIgnoreCase),
+                "hiredate" => restrictedFields.Contains("HireDate", StringComparer.OrdinalIgnoreCase),
+                _ => false
+            };
+
+            if (isSortRestricted)
+            {
+                effectiveSortBy = null;
+                effectiveSortDirection = null;
+            }
+        }
+
+        var hasRestrictedSearchCol =
+            !includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode || !includeEmail;
+
+        if (!string.IsNullOrWhiteSpace(request.Search) &&
+            !includeFullName && !includeFirstName && !includeLastName && !includeEmployeeCode && !includeEmail)
+        {
+            return new PagedResult<StaffMemberListResponse>(
+                Array.Empty<StaffMemberListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
+        var (items, totalCount) = (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearchCol)
+            ? await _repository.GetScopedPagedFilteredAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                homeBranchGuid,
+                primaryDeptGuid,
+                request.Status,
+                effectiveSortBy,
+                effectiveSortDirection,
+                includeFullName,
+                includeFirstName,
+                includeLastName,
+                includeEmployeeCode,
+                includeEmail,
+                ct)
+            : await _repository.GetScopedPagedAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                homeBranchGuid,
+                primaryDeptGuid,
+                request.Status,
+                effectiveSortBy,
+                effectiveSortDirection,
+                ct);
 
         var branchNames = new Dictionary<Guid, string>();
         if (_branchReader != null)

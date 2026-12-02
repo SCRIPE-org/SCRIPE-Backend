@@ -21,6 +21,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("candidates")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class CandidatesController : ControllerBase
@@ -145,6 +146,7 @@ public class CandidatesController : ControllerBase
     }
 
     [HttpPost("{id}/interviews")]
+    [API.Filters.Resource("interviews")]
     [PermissionRequired("interviews.manage")]
     public async Task<IActionResult> ScheduleInterview(
         string id,
@@ -165,6 +167,7 @@ public class CandidatesController : ControllerBase
     }
 
     [HttpPatch("{id}/interviews/{interviewId}/reschedule")]
+    [API.Filters.Resource("interviews")]
     [PermissionRequired("interviews.manage")]
     public async Task<IActionResult> RescheduleInterview(
         string id,
@@ -185,6 +188,7 @@ public class CandidatesController : ControllerBase
     }
 
     [HttpPatch("{id}/interviews/{interviewId}/cancel")]
+    [API.Filters.Resource("interviews")]
     [PermissionRequired("interviews.manage")]
     public async Task<IActionResult> CancelInterview(
         string id,
@@ -201,6 +205,7 @@ public class CandidatesController : ControllerBase
     }
 
     [HttpPatch("{id}/interviews/{interviewId}/evaluate")]
+    [API.Filters.Resource("interviews")]
     [PermissionRequired("interviews.manage")]
     public async Task<IActionResult> EvaluateInterview(
         string id,

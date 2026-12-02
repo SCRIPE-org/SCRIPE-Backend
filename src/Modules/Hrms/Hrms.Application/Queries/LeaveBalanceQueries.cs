@@ -3,6 +3,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Hrms.Application.DTOs;
 using Hrms.Application.Services;
 using Hrms.Domain.Entities;
@@ -42,12 +43,20 @@ public sealed class GetLeaveBalancesQueryHandler
         if (!string.IsNullOrWhiteSpace(request.BranchId))
         {
             branchId = _idEncryption.TryDecrypt(request.BranchId);
+            if (!branchId.HasValue || branchId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
         }
 
         Guid? deptId = null;
         if (!string.IsNullOrWhiteSpace(request.DepartmentId))
         {
             deptId = _idEncryption.TryDecrypt(request.DepartmentId);
+            if (!deptId.HasValue || deptId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid department filter identifier.");
+            }
         }
 
         var (items, totalCount) = await _balanceRepository.GetPagedAsync(

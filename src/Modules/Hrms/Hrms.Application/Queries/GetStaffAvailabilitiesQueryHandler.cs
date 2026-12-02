@@ -19,14 +19,17 @@ public sealed class GetStaffAvailabilitiesQueryHandler
 {
     private readonly IStaffAvailabilityRepository _repository;
     private readonly SecureIdMapper _ids;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetStaffAvailabilitiesQueryHandler(
         IStaffAvailabilityRepository repository,
-        SecureIdMapper ids
+        SecureIdMapper ids,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null
     )
     {
         _repository = repository;
         _ids = ids;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<StaffAvailabilityListResponse>>> Handle(
@@ -34,12 +37,37 @@ public sealed class GetStaffAvailabilitiesQueryHandler
         CancellationToken ct
     )
     {
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("staff-availabilities", ct)
+            : null;
+
+        if (!string.IsNullOrWhiteSpace(request.Search) &&
+            restricted is not null &&
+            restricted.Contains("StaffMemberId", StringComparer.OrdinalIgnoreCase))
+        {
+            return new PagedResult<StaffAvailabilityListResponse>(
+                Array.Empty<StaffAvailabilityListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
+        var effectiveSortBy = request.SortBy;
+        var effectiveSortDirection = request.SortDirection;
+        if (!string.IsNullOrWhiteSpace(request.SortBy) &&
+            restricted is not null &&
+            restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            effectiveSortBy = null;
+            effectiveSortDirection = null;
+        }
+
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            request.SortBy,
-            request.SortDirection,
+            effectiveSortBy,
+            effectiveSortDirection,
             ct
         );
 

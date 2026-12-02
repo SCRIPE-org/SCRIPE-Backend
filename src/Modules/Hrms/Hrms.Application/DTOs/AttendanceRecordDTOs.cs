@@ -3,11 +3,11 @@ using Hrms.Domain.Enums;
 namespace Hrms.Application.DTOs;
 
 public record AttendanceRecordResponse(
-    Guid Id,
-    Guid StaffMemberId,
+    string Id,
+    string StaffMemberId,
     string StaffMemberName,
     string EmployeeCode,
-    Guid? HomeBranchId,
+    string? HomeBranchId,
     string? HomeBranchName,
     DateOnly Date,
     DateTimeOffset? CheckInTime,
@@ -15,9 +15,9 @@ public record AttendanceRecordResponse(
     decimal TotalWorkedHours,
     AttendanceSource Source,
     AttendanceStatus Status,
-    Guid? WorkScheduleId,
+    string? WorkScheduleId,
     string? WorkScheduleName,
-    Guid? ShiftTemplateId,
+    string? ShiftTemplateId,
     string? ShiftTemplateName,
     string Timezone,
     string? ExternalRowKey,
@@ -34,13 +34,13 @@ public record AttendanceRecordResponse(
     int RecordedOvertimeMinutes,
     int ApprovedOvertimeMinutes,
     bool IsOvertimeApproved,
-    Guid? OvertimeApprovedByUserId,
+    string? OvertimeApprovedByUserId,
     DateTimeOffset? OvertimeApprovedAt,
     string? OvertimeApprovalNotes,
     // Sprint 3 - Confirmed Absence
     bool IsConfirmedAbsence,
     string? ConfirmedAbsenceReason,
-    Guid? ConfirmedAbsenceByUserId,
+    string? ConfirmedAbsenceByUserId,
     DateTimeOffset? ConfirmedAbsenceAt,
     List<AttendanceCorrectionHistoryDto>? Corrections,
     DateTime CreatedAt,
@@ -48,11 +48,11 @@ public record AttendanceRecordResponse(
 );
 
 public record AttendanceRecordListResponse(
-    Guid Id,
-    Guid StaffMemberId,
+    string Id,
+    string StaffMemberId,
     string StaffMemberName,
     string EmployeeCode,
-    Guid? HomeBranchId,
+    string? HomeBranchId,
     string? HomeBranchName,
     DateOnly Date,
     DateTimeOffset? CheckInTime,
@@ -75,11 +75,11 @@ public record AttendanceRecordListResponse(
 );
 
 public record CreateManualAttendancePunchRequest(
-    Guid StaffMemberId,
+    string StaffMemberId,
     DateOnly Date,
     DateTimeOffset? CheckInTime,
     DateTimeOffset? CheckOutTime,
-    Guid? ShiftTemplateId = null,
+    string? ShiftTemplateId = null,
     string Timezone = "UTC",
     string? Notes = null
 );
@@ -103,14 +103,14 @@ public record ApproveOvertimeRequest(
 );
 
 public record ConfirmAbsenceRequest(
-    Guid StaffMemberId,
+    string StaffMemberId,
     DateOnly Date,
     string Reason
 );
 
 public record AttendanceCorrectionHistoryDto(
-    Guid Id,
-    Guid AttendanceRecordId,
+    string Id,
+    string AttendanceRecordId,
     DateTimeOffset? PreviousCheckInTime,
     DateTimeOffset? PreviousCheckOutTime,
     DateTimeOffset? NewCheckInTime,
@@ -118,16 +118,16 @@ public record AttendanceCorrectionHistoryDto(
     decimal PreviousWorkedHours,
     decimal NewWorkedHours,
     string Reason,
-    Guid? CorrectedByUserId,
+    string? CorrectedByUserId,
     string? CorrectedByUserName,
     DateTime CreatedAt
 );
 
 public record PeriodAttendanceStaffSummaryDto(
-    Guid StaffMemberId,
+    string StaffMemberId,
     string StaffMemberName,
     string EmployeeCode,
-    Guid? HomeBranchId,
+    string? HomeBranchId,
     string? HomeBranchName,
     int ScheduledDaysCount,
     int PresentDaysCount,
@@ -169,7 +169,7 @@ public record CsvAttendanceRowEvaluation(
     int RowIndex,
     string EmployeeCode,
     string? StaffMemberName,
-    Guid? StaffMemberId,
+    string? StaffMemberId,
     DateOnly? Date,
     DateTimeOffset? CheckInTime,
     DateTimeOffset? CheckOutTime,

@@ -34,6 +34,25 @@ public interface ICandidateRepository : IRepository<Candidate, Guid>
         CancellationToken ct = default);
 
     /// <summary>
+    /// FLS-filtered overload excluding restricted search columns.
+    /// </summary>
+    Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        CandidateStatus? status,
+        Guid? intendedBranchId,
+        Guid? intendedDepartmentId,
+        Guid? jobDefinitionId,
+        string? source,
+        bool includeFullName,
+        bool includeCandidateCode,
+        bool includeEmail,
+        bool includePhone,
+        bool includeAppliedJobTitle,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Atomically marks an Accepted, unconverted candidate as converted to the given staff member.
     /// Returns false if the candidate was already converted or is not eligible.
     /// </summary>

@@ -16,11 +16,16 @@ public sealed class GetSitesQueryHandler
 {
     private readonly ISiteRepository _repository;
     private readonly SecureIdMapper _ids;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetSitesQueryHandler(ISiteRepository repository, SecureIdMapper ids)
+    public GetSitesQueryHandler(
+        ISiteRepository repository,
+        SecureIdMapper ids,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _repository = repository;
         _ids = ids;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<SiteListResponse>>> Handle(
@@ -28,6 +33,21 @@ public sealed class GetSitesQueryHandler
         CancellationToken ct
     )
     {
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("sites", ct)
+            : null;
+
+        if (!string.IsNullOrWhiteSpace(request.Search) &&
+            restricted is not null &&
+            restricted.Contains("Name", StringComparer.OrdinalIgnoreCase))
+        {
+            return new PagedResult<SiteListResponse>(
+                Array.Empty<SiteListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,

@@ -18,6 +18,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("leave-reports")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class LeaveReportsController : ControllerBase
@@ -36,8 +37,8 @@ public class LeaveReportsController : ControllerBase
     [PermissionRequired("leave-reports.view")]
     public async Task<IActionResult> GetSummaryReport(
         [FromQuery] int? year = null,
-        [FromQuery] Guid? branchId = null,
-        [FromQuery] Guid? departmentId = null,
+        [FromQuery] string? branchId = null,
+        [FromQuery] string? departmentId = null,
         CancellationToken ct = default)
     {
         var targetYear = year ?? DateTime.UtcNow.Year;
@@ -54,8 +55,8 @@ public class LeaveReportsController : ControllerBase
     public async Task<IActionResult> GetUpcomingApprovedLeaves(
         [FromQuery] DateOnly? fromDate = null,
         [FromQuery] DateOnly? toDate = null,
-        [FromQuery] Guid? branchId = null,
-        [FromQuery] Guid? departmentId = null,
+        [FromQuery] string? branchId = null,
+        [FromQuery] string? departmentId = null,
         CancellationToken ct = default)
     {
         var query = new GetUpcomingApprovedLeavesQuery(fromDate, toDate, branchId, departmentId);

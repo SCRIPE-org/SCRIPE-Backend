@@ -59,7 +59,7 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
@@ -68,7 +68,45 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         Guid? intendedDepartmentId = null,
         Guid? jobDefinitionId = null,
         string? source = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(
+            page, pageSize, search, status, intendedBranchId, intendedDepartmentId, jobDefinitionId, source,
+            includeFullName: true, includeCandidateCode: true, includeEmail: true, includePhone: true, includeAppliedJobTitle: true, ct);
+
+    public Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        CandidateStatus? status,
+        Guid? intendedBranchId,
+        Guid? intendedDepartmentId,
+        Guid? jobDefinitionId,
+        string? source,
+        bool includeFullName,
+        bool includeCandidateCode,
+        bool includeEmail,
+        bool includePhone,
+        bool includeAppliedJobTitle,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(
+            page, pageSize, search, status, intendedBranchId, intendedDepartmentId, jobDefinitionId, source,
+            includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct);
+
+    private async Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedCoreAsync(
+        int page,
+        int pageSize,
+        string? search,
+        CandidateStatus? status,
+        Guid? intendedBranchId,
+        Guid? intendedDepartmentId,
+        Guid? jobDefinitionId,
+        string? source,
+        bool includeFullName,
+        bool includeCandidateCode,
+        bool includeEmail,
+        bool includePhone,
+        bool includeAppliedJobTitle,
+        CancellationToken ct)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
@@ -80,11 +118,11 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         {
             var term = search.Trim().ToLower();
             query = query.Where(c =>
-                c.FullName.ToLower().Contains(term) ||
-                c.CandidateCode.ToLower().Contains(term) ||
-                (c.Email != null && c.Email.ToLower().Contains(term)) ||
-                (c.Phone != null && c.Phone.ToLower().Contains(term)) ||
-                (c.AppliedJobTitle != null && c.AppliedJobTitle.ToLower().Contains(term)));
+                (includeFullName && c.FullName.ToLower().Contains(term)) ||
+                (includeCandidateCode && c.CandidateCode.ToLower().Contains(term)) ||
+                (includeEmail && c.Email != null && c.Email.ToLower().Contains(term)) ||
+                (includePhone && c.Phone != null && c.Phone.ToLower().Contains(term)) ||
+                (includeAppliedJobTitle && c.AppliedJobTitle != null && c.AppliedJobTitle.ToLower().Contains(term)));
         }
 
         if (status.HasValue)

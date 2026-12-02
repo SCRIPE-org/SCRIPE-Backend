@@ -16,11 +16,16 @@ public sealed class GetLegalEntitiesQueryHandler
 {
     private readonly ILegalEntityRepository _repository;
     private readonly SecureIdMapper _ids;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
-    public GetLegalEntitiesQueryHandler(ILegalEntityRepository repository, SecureIdMapper ids)
+    public GetLegalEntitiesQueryHandler(
+        ILegalEntityRepository repository,
+        SecureIdMapper ids,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _repository = repository;
         _ids = ids;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<LegalEntityListResponse>>> Handle(
@@ -28,6 +33,21 @@ public sealed class GetLegalEntitiesQueryHandler
         CancellationToken ct
     )
     {
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("legal-entities", ct)
+            : null;
+
+        if (!string.IsNullOrWhiteSpace(request.Search) &&
+            restricted is not null &&
+            restricted.Contains("Name", StringComparer.OrdinalIgnoreCase))
+        {
+            return new PagedResult<LegalEntityListResponse>(
+                Array.Empty<LegalEntityListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,

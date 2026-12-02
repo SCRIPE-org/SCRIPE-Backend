@@ -18,29 +18,57 @@ public sealed class GetEmploymentRecordsQueryHandler
     private readonly SecureIdMapper _ids;
     private readonly IStaffMemberRepository? _staffMemberRepository;
     private readonly IIdEncryptionService? _idEncryption;
+    private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
 
     public GetEmploymentRecordsQueryHandler(
         IEmploymentRecordRepository repository,
         SecureIdMapper ids,
         IStaffMemberRepository? staffMemberRepository = null,
-        IIdEncryptionService? idEncryption = null)
+        IIdEncryptionService? idEncryption = null,
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
     {
         _repository = repository;
         _ids = ids;
         _staffMemberRepository = staffMemberRepository;
         _idEncryption = idEncryption;
+        _restrictedFieldsResolver = restrictedFieldsResolver;
     }
 
     public async Task<Result<PagedResult<EmploymentRecordListResponse>>> Handle(
         GetEmploymentRecordsQuery request,
         CancellationToken ct)
     {
+        var restricted = _restrictedFieldsResolver is not null
+            ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("employment-records", ct)
+            : null;
+
+        if (!string.IsNullOrWhiteSpace(request.Search) &&
+            restricted is not null &&
+            restricted.Contains("EmploymentType", StringComparer.OrdinalIgnoreCase))
+        {
+            return new PagedResult<EmploymentRecordListResponse>(
+                Array.Empty<EmploymentRecordListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
+        var effectiveSortBy = request.SortBy;
+        var effectiveSortDirection = request.SortDirection;
+        if (!string.IsNullOrWhiteSpace(request.SortBy) &&
+            restricted is not null &&
+            restricted.Contains(request.SortBy.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            effectiveSortBy = null;
+            effectiveSortDirection = null;
+        }
+
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
             request.PageSize,
             request.Search,
-            request.SortBy,
-            request.SortDirection,
+            effectiveSortBy,
+            effectiveSortDirection,
             ct);
 
         var dtos = items.Select(x => x.ToListResponse(_ids)).ToList();

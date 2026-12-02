@@ -19,6 +19,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/payroll-runs")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("payroll")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class PayrollRunsController : ControllerBase

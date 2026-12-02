@@ -53,6 +53,25 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         CancellationToken ct = default);
 
     /// <summary>
+    /// FLS-filtered overload of <see cref="GetScopedPagedAsync"/> excluding restricted search columns.
+    /// </summary>
+    Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedFilteredAsync(
+        int page,
+        int pageSize,
+        string? search,
+        Guid? homeBranchId,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Generates or calculates the next sequential employee code for the specified tenant (e.g., EMP-000001).
     /// </summary>
     Task<string> GetNextEmployeeCodeAsync(Guid? tenantId, CancellationToken ct = default);

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Interfaces;
@@ -41,6 +42,10 @@ public sealed class GetExpiringContractsReportQueryHandler
         if (!string.IsNullOrEmpty(query.BranchId))
         {
             branchGuid = _idEncryption.TryDecrypt(query.BranchId);
+            if (!branchGuid.HasValue || branchGuid.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
         }
 
         var pageSize = Math.Clamp(query.PageSize, 1, 100);

@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Hrms.Application.DTOs;
 using Hrms.Domain.Interfaces;
 
@@ -10,26 +11,35 @@ public class GetStaffScheduleAssignmentsQueryHandler : IRequestHandler<GetStaffS
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetStaffScheduleAssignmentsQueryHandler(
         IStaffScheduleAssignmentRepository assignmentRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _assignmentRepo = assignmentRepo;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<List<StaffScheduleAssignmentResponse>>> Handle(GetStaffScheduleAssignmentsQuery query, CancellationToken ct)
     {
-        var assignments = await _assignmentRepo.GetByStaffMemberIdAsync(query.StaffMemberId, ct);
+        var staffMemberId = _idEncryption.TryDecrypt(query.StaffMemberId);
+        if (!staffMemberId.HasValue || staffMemberId.Value == Guid.Empty)
+        {
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid staff member identifier.");
+        }
+
+        var assignments = await _assignmentRepo.GetByStaffMemberIdAsync(staffMemberId.Value, ct);
         var responses = assignments
             .Where(a => a.TenantId == _currentUser.TenantId)
             .Select(a => new StaffScheduleAssignmentResponse(
-                a.Id,
-                a.StaffMemberId,
+                _idEncryption.Encrypt(a.Id),
+                _idEncryption.Encrypt(a.StaffMemberId),
                 a.StaffMember != null ? $"{a.StaffMember.FirstName} {a.StaffMember.LastName}".Trim() : "—",
                 a.StaffMember?.EmployeeCode ?? "—",
-                a.WorkScheduleId,
+                _idEncryption.Encrypt(a.WorkScheduleId),
                 a.WorkSchedule?.Name ?? "—",
                 a.WorkSchedule?.Code ?? "—",
                 a.WorkSchedule?.WeeklyHours ?? 0,
@@ -51,19 +61,28 @@ public class GetStaffShiftAssignmentsQueryHandler : IRequestHandler<GetStaffShif
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetStaffShiftAssignmentsQueryHandler(
         IStaffShiftAssignmentRepository assignmentRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _assignmentRepo = assignmentRepo;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<List<StaffShiftAssignmentResponse>>> Handle(GetStaffShiftAssignmentsQuery query, CancellationToken ct)
     {
+        var staffMemberId = _idEncryption.TryDecrypt(query.StaffMemberId);
+        if (!staffMemberId.HasValue || staffMemberId.Value == Guid.Empty)
+        {
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid staff member identifier.");
+        }
+
         var assignments = await _assignmentRepo.GetByStaffMemberAndDateRangeAsync(
-            query.StaffMemberId,
+            staffMemberId.Value,
             query.StartDate,
             query.EndDate,
             ct);
@@ -71,11 +90,11 @@ public class GetStaffShiftAssignmentsQueryHandler : IRequestHandler<GetStaffShif
         var responses = assignments
             .Where(a => a.TenantId == _currentUser.TenantId)
             .Select(a => new StaffShiftAssignmentResponse(
-                a.Id,
-                a.StaffMemberId,
+                _idEncryption.Encrypt(a.Id),
+                _idEncryption.Encrypt(a.StaffMemberId),
                 a.StaffMember != null ? $"{a.StaffMember.FirstName} {a.StaffMember.LastName}".Trim() : "—",
                 a.StaffMember?.EmployeeCode ?? "—",
-                a.ShiftTemplateId,
+                _idEncryption.Encrypt(a.ShiftTemplateId),
                 a.ShiftTemplate?.Name ?? "—",
                 a.ShiftTemplate?.Code ?? "—",
                 a.Date,

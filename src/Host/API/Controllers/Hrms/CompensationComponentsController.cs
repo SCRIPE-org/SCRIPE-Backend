@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compensation-components")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("compensation-components")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class CompensationComponentsController : ControllerBase

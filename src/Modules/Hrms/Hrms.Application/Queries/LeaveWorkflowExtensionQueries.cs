@@ -41,12 +41,7 @@ public class CalculateLeaveWorkingDaysQueryHandler : IRequestHandler<CalculateLe
     public async Task<Result<ScheduleAwareLeaveCalculationResult>> Handle(CalculateLeaveWorkingDaysQuery query, CancellationToken ct)
     {
         Guid? staffId = _idEncryption.TryDecrypt(query.StaffMemberId);
-        if (!staffId.HasValue && Guid.TryParse(query.StaffMemberId, out var parsedStaffId))
-        {
-            staffId = parsedStaffId;
-        }
-
-        if (!staffId.HasValue)
+        if (!staffId.HasValue || staffId.Value == Guid.Empty)
         {
             return Error.Validation("InvalidStaffId", "Invalid staff member identifier.");
         }
@@ -67,9 +62,9 @@ public class CalculateLeaveWorkingDaysQueryHandler : IRequestHandler<CalculateLe
         if (!string.IsNullOrWhiteSpace(query.BranchId))
         {
             branchId = _idEncryption.TryDecrypt(query.BranchId);
-            if (!branchId.HasValue && Guid.TryParse(query.BranchId, out var parsedBranchId))
+            if (!branchId.HasValue || branchId.Value == Guid.Empty)
             {
-                branchId = parsedBranchId;
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
             }
         }
 
@@ -88,8 +83,8 @@ public class CalculateLeaveWorkingDaysQueryHandler : IRequestHandler<CalculateLe
 
 public record GetLeaveBalancesSummaryReportQuery(
     int LeaveYear,
-    Guid? BranchId = null,
-    Guid? DepartmentId = null
+    string? BranchId = null,
+    string? DepartmentId = null
 ) : IQuery<Result<LeaveBalancesSummaryReportResponse>>;
 
 public class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<GetLeaveBalancesSummaryReportQuery, Result<LeaveBalancesSummaryReportResponse>>
@@ -97,20 +92,43 @@ public class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<GetLeav
     private readonly ILeaveBalanceRepository _balanceRepo;
     private readonly IStaffMemberRepository _staffRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetLeaveBalancesSummaryReportQueryHandler(
         ILeaveBalanceRepository balanceRepo,
         IStaffMemberRepository staffRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _balanceRepo = balanceRepo;
         _staffRepo = staffRepo;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<LeaveBalancesSummaryReportResponse>> Handle(GetLeaveBalancesSummaryReportQuery query, CancellationToken ct)
     {
-        var balances = await _balanceRepo.GetAllForYearAsync(query.LeaveYear, query.BranchId, query.DepartmentId, ct);
+        Guid? branchId = null;
+        if (!string.IsNullOrWhiteSpace(query.BranchId))
+        {
+            branchId = _idEncryption.TryDecrypt(query.BranchId);
+            if (!branchId.HasValue || branchId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
+        }
+
+        Guid? departmentId = null;
+        if (!string.IsNullOrWhiteSpace(query.DepartmentId))
+        {
+            departmentId = _idEncryption.TryDecrypt(query.DepartmentId);
+            if (!departmentId.HasValue || departmentId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid department filter identifier.");
+            }
+        }
+
+        var balances = await _balanceRepo.GetAllForYearAsync(query.LeaveYear, branchId, departmentId, ct);
         var staffIds = balances.Select(b => b.StaffMemberId).Distinct().ToList();
         var staffDict = (await _staffRepo.GetByIdsAsync(staffIds, ct))
             .ToDictionary(s => s.Id);
@@ -120,7 +138,7 @@ public class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<GetLeav
         foreach (var b in balances)
         {
             staffDict.TryGetValue(b.StaffMemberId, out var staff);
-            var fullName = staff != null ? $"{staff.FirstName} {staff.LastName}".Trim() : b.StaffMemberId.ToString();
+            var fullName = staff != null ? $"{staff.FirstName} {staff.LastName}".Trim() : _idEncryption.Encrypt(b.StaffMemberId);
             var employeeCode = staff?.EmployeeCode ?? "—";
             string? branchName = null;
             string? departmentName = null;
@@ -129,7 +147,7 @@ public class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<GetLeav
             decimal utilPercent = totalPool > 0 ? Math.Round((b.UsedDays / totalPool) * 100m, 1) : 0m;
 
             items.Add(new LeaveBalanceReportItemDto(
-                StaffMemberId: b.StaffMemberId,
+                StaffMemberId: _idEncryption.Encrypt(b.StaffMemberId),
                 EmployeeCode: employeeCode,
                 StaffFullName: fullName,
                 BranchName: branchName,
@@ -181,8 +199,8 @@ public class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<GetLeav
 public record GetUpcomingApprovedLeavesQuery(
     DateOnly? FromDate = null,
     DateOnly? ToDate = null,
-    Guid? BranchId = null,
-    Guid? DepartmentId = null
+    string? BranchId = null,
+    string? DepartmentId = null
 ) : IQuery<Result<List<UpcomingApprovedLeaveDto>>>;
 
 public class GetUpcomingApprovedLeavesQueryHandler : IRequestHandler<GetUpcomingApprovedLeavesQuery, Result<List<UpcomingApprovedLeaveDto>>>
@@ -191,17 +209,20 @@ public class GetUpcomingApprovedLeavesQueryHandler : IRequestHandler<GetUpcoming
     private readonly ILeaveTypeRepository _leaveTypeRepo;
     private readonly IStaffMemberRepository _staffRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetUpcomingApprovedLeavesQueryHandler(
         ILeaveRequestRepository requestRepo,
         ILeaveTypeRepository leaveTypeRepo,
         IStaffMemberRepository staffRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _requestRepo = requestRepo;
         _leaveTypeRepo = leaveTypeRepo;
         _staffRepo = staffRepo;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<List<UpcomingApprovedLeaveDto>>> Handle(GetUpcomingApprovedLeavesQuery query, CancellationToken ct)
@@ -210,12 +231,32 @@ public class GetUpcomingApprovedLeavesQueryHandler : IRequestHandler<GetUpcoming
         var fromDate = query.FromDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var toDate = query.ToDate ?? fromDate.AddDays(60);
 
+        Guid? branchId = null;
+        if (!string.IsNullOrWhiteSpace(query.BranchId))
+        {
+            branchId = _idEncryption.TryDecrypt(query.BranchId);
+            if (!branchId.HasValue || branchId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
+        }
+
+        Guid? departmentId = null;
+        if (!string.IsNullOrWhiteSpace(query.DepartmentId))
+        {
+            departmentId = _idEncryption.TryDecrypt(query.DepartmentId);
+            if (!departmentId.HasValue || departmentId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid department filter identifier.");
+            }
+        }
+
         var requests = await _requestRepo.GetUpcomingApprovedLeavesAsync(
             tenantId,
             fromDate,
             toDate,
-            query.BranchId,
-            query.DepartmentId,
+            branchId,
+            departmentId,
             ct);
 
         var staffIds = requests.Select(r => r.StaffMemberId).Distinct().ToList();
@@ -231,8 +272,8 @@ public class GetUpcomingApprovedLeavesQueryHandler : IRequestHandler<GetUpcoming
             typeDict.TryGetValue(r.LeaveTypeId, out var lt);
 
             return new UpcomingApprovedLeaveDto(
-                LeaveRequestId: r.Id,
-                StaffMemberId: r.StaffMemberId,
+                LeaveRequestId: _idEncryption.Encrypt(r.Id),
+                StaffMemberId: _idEncryption.Encrypt(r.StaffMemberId),
                 EmployeeCode: staff?.EmployeeCode ?? "—",
                 StaffFullName: staff != null ? $"{staff.FirstName} {staff.LastName}".Trim() : "—",
                 BranchName: null,

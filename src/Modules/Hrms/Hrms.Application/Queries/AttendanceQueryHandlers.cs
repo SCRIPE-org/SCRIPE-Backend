@@ -13,32 +13,55 @@ public class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttendanceRec
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetAttendanceRecordsQueryHandler(
         IAttendanceRecordRepository attendanceRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _attendanceRepo = attendanceRepo;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<List<AttendanceRecordListResponse>>> Handle(GetAttendanceRecordsQuery query, CancellationToken ct)
     {
+        Guid? branchId = null;
+        if (!string.IsNullOrWhiteSpace(query.BranchId))
+        {
+            branchId = _idEncryption.TryDecrypt(query.BranchId);
+            if (!branchId.HasValue || branchId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
+        }
+
+        Guid? staffMemberId = null;
+        if (!string.IsNullOrWhiteSpace(query.StaffMemberId))
+        {
+            staffMemberId = _idEncryption.TryDecrypt(query.StaffMemberId);
+            if (!staffMemberId.HasValue || staffMemberId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid staff member filter identifier.");
+            }
+        }
+
         var records = await _attendanceRepo.GetByDateRangeAsync(
             query.StartDate,
             query.EndDate,
-            query.BranchId,
-            query.StaffMemberId,
+            branchId,
+            staffMemberId,
             ct);
 
         var list = records
             .Where(r => r.TenantId == _currentUser.TenantId)
             .Select(r => new AttendanceRecordListResponse(
-                r.Id,
-                r.StaffMemberId,
+                _idEncryption.Encrypt(r.Id),
+                _idEncryption.Encrypt(r.StaffMemberId),
                 r.StaffMember != null ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim() : "—",
                 r.StaffMember?.EmployeeCode ?? "—",
-                r.StaffMember?.HomeBranchId,
+                r.StaffMember?.HomeBranchId is { } hb ? _idEncryption.Encrypt(hb) : null,
                 null,
                 r.Date,
                 r.CheckInTime,
@@ -68,18 +91,27 @@ public class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendance
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetAttendanceRecordByIdQueryHandler(
         IAttendanceRecordRepository attendanceRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _attendanceRepo = attendanceRepo;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<AttendanceRecordResponse>> Handle(GetAttendanceRecordByIdQuery query, CancellationToken ct)
     {
-        var r = await _attendanceRepo.GetByIdWithDetailsAsync(query.Id, ct);
+        var id = _idEncryption.TryDecrypt(query.Id);
+        if (!id.HasValue || id.Value == Guid.Empty)
+        {
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid attendance record identifier.");
+        }
+
+        var r = await _attendanceRepo.GetByIdWithDetailsAsync(id.Value, ct);
         if (r == null || r.TenantId != _currentUser.TenantId || r.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, "Attendance record not found.");
@@ -87,8 +119,8 @@ public class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendance
 
         var corrections = r.Corrections?
             .Select(c => new AttendanceCorrectionHistoryDto(
-                c.Id,
-                c.AttendanceRecordId,
+                _idEncryption.Encrypt(c.Id),
+                _idEncryption.Encrypt(c.AttendanceRecordId),
                 c.PreviousCheckInTime,
                 c.PreviousCheckOutTime,
                 c.NewCheckInTime,
@@ -96,18 +128,18 @@ public class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendance
                 c.PreviousWorkedHours,
                 c.NewWorkedHours,
                 c.Reason,
-                c.CorrectedByUserId,
+                c.CorrectedByUserId is { } cbu ? _idEncryption.Encrypt(cbu) : null,
                 c.CorrectedByUserName,
                 c.CreatedAt
             ))
             .ToList();
 
         var res = new AttendanceRecordResponse(
-            r.Id,
-            r.StaffMemberId,
+            _idEncryption.Encrypt(r.Id),
+            _idEncryption.Encrypt(r.StaffMemberId),
             r.StaffMember != null ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim() : "—",
             r.StaffMember?.EmployeeCode ?? "—",
-            r.StaffMember?.HomeBranchId,
+            r.StaffMember?.HomeBranchId is { } hb ? _idEncryption.Encrypt(hb) : null,
             null,
             r.Date,
             r.CheckInTime,
@@ -115,9 +147,9 @@ public class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendance
             r.TotalWorkedHours,
             r.Source,
             r.Status,
-            r.WorkScheduleId,
+            r.WorkScheduleId is { } ws ? _idEncryption.Encrypt(ws) : null,
             r.WorkSchedule?.Name,
-            r.ShiftTemplateId,
+            r.ShiftTemplateId is { } st ? _idEncryption.Encrypt(st) : null,
             r.ShiftTemplate?.Name,
             r.Timezone,
             r.ExternalRowKey,
@@ -132,12 +164,12 @@ public class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendance
             r.RecordedOvertimeMinutes,
             r.ApprovedOvertimeMinutes,
             r.IsOvertimeApproved,
-            r.OvertimeApprovedByUserId,
+            r.OvertimeApprovedByUserId is { } oab ? _idEncryption.Encrypt(oab) : null,
             r.OvertimeApprovedAt,
             r.OvertimeApprovalNotes,
             r.IsConfirmedAbsence,
             r.ConfirmedAbsenceReason,
-            r.ConfirmedAbsenceByUserId,
+            r.ConfirmedAbsenceByUserId is { } cab ? _idEncryption.Encrypt(cab) : null,
             r.ConfirmedAbsenceAt,
             corrections,
             r.CreatedAt,
@@ -153,32 +185,41 @@ public class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAttendanc
     private readonly IAttendanceRecordCorrectionRepository _correctionRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetAttendanceCorrectionsQueryHandler(
         IAttendanceRecordCorrectionRepository correctionRepo,
         IAttendanceRecordRepository attendanceRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _correctionRepo = correctionRepo;
         _attendanceRepo = attendanceRepo;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<List<AttendanceCorrectionHistoryDto>>> Handle(GetAttendanceCorrectionsQuery query, CancellationToken ct)
     {
-        var record = await _attendanceRepo.GetByIdAsync(query.AttendanceRecordId, ct);
+        var recordId = _idEncryption.TryDecrypt(query.AttendanceRecordId);
+        if (!recordId.HasValue || recordId.Value == Guid.Empty)
+        {
+            return Error.Validation(ErrorCodes.InvalidId, "Invalid attendance record identifier.");
+        }
+
+        var record = await _attendanceRepo.GetByIdAsync(recordId.Value, ct);
         if (record == null || record.TenantId != _currentUser.TenantId || record.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, "Attendance record not found.");
         }
 
-        var corrections = await _correctionRepo.GetByAttendanceRecordIdAsync(query.AttendanceRecordId, ct);
+        var corrections = await _correctionRepo.GetByAttendanceRecordIdAsync(recordId.Value, ct);
 
         var list = corrections
             .Where(c => c.TenantId == _currentUser.TenantId)
             .Select(c => new AttendanceCorrectionHistoryDto(
-                c.Id,
-                c.AttendanceRecordId,
+                _idEncryption.Encrypt(c.Id),
+                _idEncryption.Encrypt(c.AttendanceRecordId),
                 c.PreviousCheckInTime,
                 c.PreviousCheckOutTime,
                 c.NewCheckInTime,
@@ -186,7 +227,7 @@ public class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAttendanc
                 c.PreviousWorkedHours,
                 c.NewWorkedHours,
                 c.Reason,
-                c.CorrectedByUserId,
+                c.CorrectedByUserId is { } cbu ? _idEncryption.Encrypt(cbu) : null,
                 c.CorrectedByUserName,
                 c.CreatedAt
             ))
@@ -203,19 +244,22 @@ public class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodA
     private readonly IStaffScheduleAssignmentRepository _scheduleAssignmentRepo;
     private readonly IStaffShiftAssignmentRepository _shiftAssignmentRepo;
     private readonly ICurrentUser _currentUser;
+    private readonly IIdEncryptionService _idEncryption;
 
     public GetPeriodAttendanceSummaryQueryHandler(
         IStaffMemberRepository staffRepo,
         IAttendanceRecordRepository attendanceRepo,
         IStaffScheduleAssignmentRepository scheduleAssignmentRepo,
         IStaffShiftAssignmentRepository shiftAssignmentRepo,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption)
     {
         _staffRepo = staffRepo;
         _attendanceRepo = attendanceRepo;
         _scheduleAssignmentRepo = scheduleAssignmentRepo;
         _shiftAssignmentRepo = shiftAssignmentRepo;
         _currentUser = currentUser;
+        _idEncryption = idEncryption;
     }
 
     public async Task<Result<PeriodAttendanceReportResponse>> Handle(GetPeriodAttendanceSummaryQuery query, CancellationToken ct)
@@ -226,18 +270,38 @@ public class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodA
             return Error.Validation("InvalidDateRange", "StartDate cannot be after EndDate.");
         }
 
-        // Fetch staff members in tenant
-        var allStaff = await _staffRepo.FindAsync(s => !s.IsDeleted && s.TenantId == tenantId && s.IsActive, ct);
-        if (query.BranchId.HasValue)
+        Guid? branchId = null;
+        if (!string.IsNullOrWhiteSpace(query.BranchId))
         {
-            allStaff = allStaff.Where(s => s.HomeBranchId == query.BranchId.Value).ToList();
-        }
-        if (query.StaffMemberId.HasValue)
-        {
-            allStaff = allStaff.Where(s => s.Id == query.StaffMemberId.Value).ToList();
+            branchId = _idEncryption.TryDecrypt(query.BranchId);
+            if (!branchId.HasValue || branchId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
         }
 
-        var allRecords = await _attendanceRepo.GetByDateRangeAsync(query.StartDate, query.EndDate, query.BranchId, query.StaffMemberId, ct);
+        Guid? staffMemberId = null;
+        if (!string.IsNullOrWhiteSpace(query.StaffMemberId))
+        {
+            staffMemberId = _idEncryption.TryDecrypt(query.StaffMemberId);
+            if (!staffMemberId.HasValue || staffMemberId.Value == Guid.Empty)
+            {
+                return Error.Validation(ErrorCodes.InvalidFormat, "Invalid staff member filter identifier.");
+            }
+        }
+
+        // Fetch staff members in tenant
+        var allStaff = await _staffRepo.FindAsync(s => !s.IsDeleted && s.TenantId == tenantId && s.IsActive, ct);
+        if (branchId.HasValue)
+        {
+            allStaff = allStaff.Where(s => s.HomeBranchId == branchId.Value).ToList();
+        }
+        if (staffMemberId.HasValue)
+        {
+            allStaff = allStaff.Where(s => s.Id == staffMemberId.Value).ToList();
+        }
+
+        var allRecords = await _attendanceRepo.GetByDateRangeAsync(query.StartDate, query.EndDate, branchId, staffMemberId, ct);
         var tenantRecords = allRecords.Where(r => r.TenantId == tenantId).ToList();
 
         var summaries = new List<PeriodAttendanceStaffSummaryDto>();
@@ -306,10 +370,10 @@ public class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodA
             var variance = totalWorked - expectedWorkHours;
 
             summaries.Add(new PeriodAttendanceStaffSummaryDto(
-                staff.Id,
+                _idEncryption.Encrypt(staff.Id),
                 $"{staff.FirstName} {staff.LastName}".Trim(),
                 staff.EmployeeCode,
-                staff.HomeBranchId,
+                staff.HomeBranchId is { } hb ? _idEncryption.Encrypt(hb) : null,
                 null,
                 scheduledDaysCount,
                 presentDays,

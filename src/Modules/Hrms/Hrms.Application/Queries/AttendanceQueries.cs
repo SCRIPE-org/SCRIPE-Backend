@@ -8,19 +8,19 @@ namespace Hrms.Application.Queries;
 public record GetAttendanceRecordsQuery(
     DateOnly StartDate,
     DateOnly EndDate,
-    Guid? BranchId = null,
-    Guid? StaffMemberId = null
+    string? BranchId = null,
+    string? StaffMemberId = null
 ) : IQuery<Result<List<AttendanceRecordListResponse>>>;
 
-public record GetAttendanceRecordByIdQuery(Guid Id) : IQuery<Result<AttendanceRecordResponse>>;
+public record GetAttendanceRecordByIdQuery(string Id) : IQuery<Result<AttendanceRecordResponse>>;
 
 // ── Sprint 3: Queries ──
 
-public record GetAttendanceCorrectionsQuery(Guid AttendanceRecordId) : IQuery<Result<List<AttendanceCorrectionHistoryDto>>>;
+public record GetAttendanceCorrectionsQuery(string AttendanceRecordId) : IQuery<Result<List<AttendanceCorrectionHistoryDto>>>;
 
 public record GetPeriodAttendanceSummaryQuery(
     DateOnly StartDate,
     DateOnly EndDate,
-    Guid? BranchId = null,
-    Guid? StaffMemberId = null
+    string? BranchId = null,
+    string? StaffMemberId = null
 ) : IQuery<Result<PeriodAttendanceReportResponse>>;

@@ -5,4 +5,4 @@ using Hrms.Application.DTOs;
 
 namespace Hrms.Application.Queries;
 
-public record GetStaffScheduleAssignmentsQuery(Guid StaffMemberId) : IQuery<Result<List<StaffScheduleAssignmentResponse>>>;
+public record GetStaffScheduleAssignmentsQuery(string StaffMemberId) : IQuery<Result<List<StaffScheduleAssignmentResponse>>>;

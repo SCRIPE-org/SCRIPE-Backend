@@ -6,19 +6,19 @@ using Hrms.Application.DTOs;
 
 namespace Hrms.Application.Commands;
 
-public record CreateScheduleAssignmentCommand(CreateScheduleAssignmentRequest Request) : ICommand<Guid>, IInvalidatesCache, IRequireFeature
+public record CreateScheduleAssignmentCommand(CreateScheduleAssignmentRequest Request) : ICommand<string>, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["ScheduleAssignments:", "Attendance:"];
 }
 
-public record UpdateScheduleAssignmentCommand(Guid Id, UpdateScheduleAssignmentRequest Request) : ICommand, IInvalidatesCache, IRequireFeature
+public record UpdateScheduleAssignmentCommand(string Id, UpdateScheduleAssignmentRequest Request) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["ScheduleAssignments:", "Attendance:"];
 }
 
-public record DeleteScheduleAssignmentCommand(Guid Id) : ICommand, IInvalidatesCache, IRequireFeature
+public record DeleteScheduleAssignmentCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
 {
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["ScheduleAssignments:", "Attendance:"];
