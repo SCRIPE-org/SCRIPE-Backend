@@ -1,3 +1,5 @@
+using Hrms.Application.Mapping;
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -15,16 +17,16 @@ public sealed class CreateLeaveTypeCommandHandler : IRequestHandler<CreateLeaveT
 {
     private readonly ILeaveTypeRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public CreateLeaveTypeCommandHandler(
         ILeaveTypeRepository repository,
         IHrmsUnitOfWork uow,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
         _uow = uow;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<LeaveTypeResponse>> Handle(CreateLeaveTypeCommand command, CancellationToken ct)
@@ -56,7 +58,7 @@ public sealed class CreateLeaveTypeCommandHandler : IRequestHandler<CreateLeaveT
         await _repository.AddAsync(entity, ct);
         await _uow.SaveChangesAsync(ct);
 
-        return Result.Success(_mapper.Map<LeaveTypeResponse>(entity)!);
+        return Result.Success(entity.ToResponse(_ids));
     }
 }
 
@@ -67,18 +69,18 @@ public sealed class UpdateLeaveTypeCommandHandler : IRequestHandler<UpdateLeaveT
     private readonly ILeaveTypeRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public UpdateLeaveTypeCommandHandler(
         ILeaveTypeRepository repository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
         _uow = uow;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<LeaveTypeResponse>> Handle(UpdateLeaveTypeCommand command, CancellationToken ct)
@@ -118,7 +120,7 @@ public sealed class UpdateLeaveTypeCommandHandler : IRequestHandler<UpdateLeaveT
         _repository.Update(entity);
         await _uow.SaveChangesAsync(ct);
 
-        return Result.Success(_mapper.Map<LeaveTypeResponse>(entity)!);
+        return Result.Success(entity.ToResponse(_ids));
     }
 }
 

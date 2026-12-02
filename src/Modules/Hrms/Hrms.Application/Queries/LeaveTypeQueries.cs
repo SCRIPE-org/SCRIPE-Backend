@@ -1,3 +1,5 @@
+using Hrms.Application.Mapping;
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -11,18 +13,18 @@ public sealed record GetLeaveTypesQuery(bool? IsActiveOnly = null) : IQuery<Resu
 public sealed class GetLeaveTypesQueryHandler : IRequestHandler<GetLeaveTypesQuery, Result<IReadOnlyList<LeaveTypeListResponse>>>
 {
     private readonly ILeaveTypeRepository _repository;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
-    public GetLeaveTypesQueryHandler(ILeaveTypeRepository repository, AstraFlow.Mapper.IMapper mapper)
+    public GetLeaveTypesQueryHandler(ILeaveTypeRepository repository, SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<IReadOnlyList<LeaveTypeListResponse>>> Handle(GetLeaveTypesQuery request, CancellationToken ct)
     {
         var items = await _repository.GetAllAsync(request.IsActiveOnly, ct);
-        var dtos = items.Select(x => _mapper.Map<LeaveTypeListResponse>(x)!).ToList();
+        var dtos = items.Select(x => x.ToListResponse(_ids)).ToList();
         return Result.Success<IReadOnlyList<LeaveTypeListResponse>>(dtos);
     }
 }
@@ -33,16 +35,16 @@ public sealed class GetLeaveTypeByIdQueryHandler : IRequestHandler<GetLeaveTypeB
 {
     private readonly ILeaveTypeRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetLeaveTypeByIdQueryHandler(
         ILeaveTypeRepository repository,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<LeaveTypeResponse>> Handle(GetLeaveTypeByIdQuery request, CancellationToken ct)
@@ -59,6 +61,6 @@ public sealed class GetLeaveTypeByIdQueryHandler : IRequestHandler<GetLeaveTypeB
             return Error.NotFound("LeaveTypeNotFound", "Leave type not found.");
         }
 
-        return Result.Success(_mapper.Map<LeaveTypeResponse>(entity)!);
+        return Result.Success(entity.ToResponse(_ids));
     }
 }

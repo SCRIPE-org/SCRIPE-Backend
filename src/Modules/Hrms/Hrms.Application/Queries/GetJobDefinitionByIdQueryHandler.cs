@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -13,16 +14,16 @@ public sealed class GetJobDefinitionByIdQueryHandler
 {
     private readonly IJobDefinitionRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetJobDefinitionByIdQueryHandler(
         IJobDefinitionRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<JobDefinitionResponse>> Handle(
@@ -41,6 +42,6 @@ public sealed class GetJobDefinitionByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, "Job Position not found.");
         }
 
-        return _mapper.Map<JobDefinitionResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

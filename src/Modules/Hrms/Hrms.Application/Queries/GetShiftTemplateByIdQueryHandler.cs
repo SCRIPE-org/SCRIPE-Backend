@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -13,16 +14,16 @@ public sealed class GetShiftTemplateByIdQueryHandler
 {
     private readonly IShiftTemplateRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetShiftTemplateByIdQueryHandler(
         IShiftTemplateRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<ShiftTemplateResponse>> Handle(
@@ -41,6 +42,6 @@ public sealed class GetShiftTemplateByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, "Shift Template not found.");
         }
 
-        return _mapper.Map<ShiftTemplateResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

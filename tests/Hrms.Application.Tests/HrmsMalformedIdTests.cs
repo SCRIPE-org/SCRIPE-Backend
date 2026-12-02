@@ -59,7 +59,7 @@ public sealed class HrmsMalformedIdTests
     public async Task GetStaffMemberById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetStaffMemberByIdQueryHandler(
-            Substitute.For<IStaffMemberRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IStaffMemberRepository>(), _realIdEncryption, new SecureIdMapper(new TestSecureIdCodec()), Localizer());
 
         var act = async () => await handler.Handle(new GetStaffMemberByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();

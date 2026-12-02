@@ -1,3 +1,5 @@
+using Hrms.Application.Mapping;
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -22,7 +24,7 @@ public sealed class SubmitLeaveRequestCommandHandler
     private readonly ILeaveTypeRepository _leaveTypeRepository;
     private readonly IHrmsUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly IScheduleAwareLeaveCalculator? _scheduleCalculator;
 
     public SubmitLeaveRequestCommandHandler(
@@ -31,7 +33,7 @@ public sealed class SubmitLeaveRequestCommandHandler
         ILeaveTypeRepository leaveTypeRepository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper,
+        SecureIdMapper ids,
         IScheduleAwareLeaveCalculator? scheduleCalculator = null)
     {
         _requestRepository = requestRepository;
@@ -39,7 +41,7 @@ public sealed class SubmitLeaveRequestCommandHandler
         _leaveTypeRepository = leaveTypeRepository;
         _uow = uow;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _scheduleCalculator = scheduleCalculator;
     }
 
@@ -156,7 +158,7 @@ public sealed class SubmitLeaveRequestCommandHandler
         await _requestRepository.AddAsync(leaveRequest, ct);
         await _uow.SaveChangesAsync(ct);
 
-        var dto = _mapper.Map<LeaveRequestResponse>(leaveRequest)!;
+        var dto = leaveRequest.ToResponse(_ids);
         return Result.Success(dto with
         {
             EmployeeCode = staff.EmployeeCode,
@@ -187,7 +189,7 @@ public sealed class ApproveLeaveRequestCommandHandler
     private readonly IHrmsUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly IAttendanceRecordRepository? _attendanceRepository;
     private readonly IScheduleAwareLeaveCalculator? _scheduleCalculator;
 
@@ -200,7 +202,7 @@ public sealed class ApproveLeaveRequestCommandHandler
         IHrmsUnitOfWork uow,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper,
+        SecureIdMapper ids,
         IAttendanceRecordRepository? attendanceRepository = null,
         IScheduleAwareLeaveCalculator? scheduleCalculator = null)
     {
@@ -212,7 +214,7 @@ public sealed class ApproveLeaveRequestCommandHandler
         _uow = uow;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _attendanceRepository = attendanceRepository;
         _scheduleCalculator = scheduleCalculator;
     }
@@ -412,7 +414,7 @@ public sealed class ApproveLeaveRequestCommandHandler
         _requestRepository.Update(leaveRequest);
         await _uow.SaveChangesAsync(ct);
 
-        var dto = _mapper.Map<LeaveRequestResponse>(leaveRequest)!;
+        var dto = leaveRequest.ToResponse(_ids);
         return Result.Success(dto with
         {
             EmployeeCode = staff.EmployeeCode,
@@ -441,7 +443,7 @@ public sealed class RejectLeaveRequestCommandHandler
     private readonly IHrmsUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public RejectLeaveRequestCommandHandler(
         ILeaveRequestRepository requestRepository,
@@ -450,7 +452,7 @@ public sealed class RejectLeaveRequestCommandHandler
         IHrmsUnitOfWork uow,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _requestRepository = requestRepository;
         _staffRepository = staffRepository;
@@ -458,7 +460,7 @@ public sealed class RejectLeaveRequestCommandHandler
         _uow = uow;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<LeaveRequestResponse>> Handle(RejectLeaveRequestCommand command, CancellationToken ct)
@@ -494,7 +496,7 @@ public sealed class RejectLeaveRequestCommandHandler
         _requestRepository.Update(leaveRequest);
         await _uow.SaveChangesAsync(ct);
 
-        var dto = _mapper.Map<LeaveRequestResponse>(leaveRequest)!;
+        var dto = leaveRequest.ToResponse(_ids);
         return Result.Success(dto with
         {
             EmployeeCode = staff?.EmployeeCode ?? string.Empty,
@@ -525,7 +527,7 @@ public sealed class CancelLeaveRequestCommandHandler
     private readonly IHrmsUnitOfWork _uow;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly IAttendanceRecordRepository? _attendanceRepository;
 
     public CancelLeaveRequestCommandHandler(
@@ -537,7 +539,7 @@ public sealed class CancelLeaveRequestCommandHandler
         IHrmsUnitOfWork uow,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper,
+        SecureIdMapper ids,
         IAttendanceRecordRepository? attendanceRepository = null)
     {
         _requestRepository = requestRepository;
@@ -548,7 +550,7 @@ public sealed class CancelLeaveRequestCommandHandler
         _uow = uow;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _attendanceRepository = attendanceRepository;
     }
 
@@ -665,7 +667,7 @@ public sealed class CancelLeaveRequestCommandHandler
         _requestRepository.Update(leaveRequest);
         await _uow.SaveChangesAsync(ct);
 
-        var dto = _mapper.Map<LeaveRequestResponse>(leaveRequest)!;
+        var dto = leaveRequest.ToResponse(_ids);
         return Result.Success(dto with
         {
             EmployeeCode = staff?.EmployeeCode ?? string.Empty,

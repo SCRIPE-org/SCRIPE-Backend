@@ -3,6 +3,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -11,14 +12,14 @@ public sealed class GetJobGradesQueryHandler
     : IRequestHandler<GetJobGradesQuery, Result<PagedResult<JobGradeListResponse>>>
 {
     private readonly IJobGradeRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetJobGradesQueryHandler(
         IJobGradeRepository repository,
-        IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<JobGradeListResponse>>> Handle(
@@ -32,7 +33,7 @@ public sealed class GetJobGradesQueryHandler
             request.IsActive,
             ct);
 
-        var dtos = _mapper.Map<List<JobGradeListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_ids)).ToList();
         return new PagedResult<JobGradeListResponse>(
             dtos,
             totalCount,

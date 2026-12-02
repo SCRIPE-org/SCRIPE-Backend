@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
@@ -64,20 +65,20 @@ public sealed class UpdateCompensationRateCommandHandler : IRequestHandler<Updat
     private readonly ICompensationRecordRepository _compensationRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public UpdateCompensationRateCommandHandler(
         ICompensationRecordRepository compensationRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _compensationRepository = compensationRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -138,7 +139,7 @@ public sealed class UpdateCompensationRateCommandHandler : IRequestHandler<Updat
         await _unitOfWork.SaveChangesAsync(ct);
 
         var updatedRecord = await _compensationRepository.GetByIdAsync(record.Id, ct) ?? record;
-        var response = _mapper.Map<CompensationRecordResponse>(updatedRecord);
+        var response = updatedRecord.ToResponse(_ids);
 
         var canViewSalary = _currentUser.IsSuperAdmin ||
                             _currentUser.HasPermission("compensation.view") ||

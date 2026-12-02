@@ -3,6 +3,7 @@ using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Application.Security;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.Commands.Compensation;
@@ -219,7 +220,7 @@ public sealed class UatRemediationTests
 
         var staffRepo = Substitute.For<IStaffMemberRepository>();
         var lifecycleRepo = Substitute.For<IEmploymentLifecycleChangeRepository>();
-        var mapper = Substitute.For<IMapper>();
+        var ids = new SecureIdMapper(new ScripeSecureIdCodec(_enc));
         var branchReader = Substitute.For<IBranchReader>();
         var deptReader = Substitute.For<IDepartmentReader>();
 
@@ -252,14 +253,8 @@ public sealed class UatRemediationTests
         deptReader.GetByIdAsync(_tenantId, deptId, Arg.Any<CancellationToken>())
             .Returns(new DepartmentSummary(deptId, _tenantId, "Recruitment", branchId, true, "DEPT-HR-REC", "Recruitment", "التوظيف والاستقطاب"));
 
-        mapper.Map<EmploymentLifecycleChangeResponse>(change).Returns(new EmploymentLifecycleChangeResponse(
-            change.Id.ToString(), staffId.ToString(), change.ChangeType, change.EffectiveDate,
-            change.Reason, null, null, change.NewSummary,
-            null, branchId.ToString(), null, deptId.ToString(), null, null, null, null, null, null,
-            null, null, DateTime.UtcNow, null));
-
         var handler = new GetStaffMemberHistoryQueryHandler(
-            staffRepo, lifecycleRepo, _enc, mapper, _l, _currentUser, branchReader, deptReader);
+            staffRepo, lifecycleRepo, _enc, ids, _l, _currentUser, branchReader, deptReader);
 
         var result = await handler.Handle(new GetStaffMemberHistoryQuery(staffId.ToString()), CancellationToken.None);
 
@@ -276,7 +271,7 @@ public sealed class UatRemediationTests
     {
         var recRepo = Substitute.For<IEmploymentRecordRepository>();
         var staffRepo = Substitute.For<IStaffMemberRepository>();
-        var mapper = Substitute.For<IMapper>();
+        var ids = new SecureIdMapper(new ScripeSecureIdCodec(_enc));
 
         var staffId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
@@ -291,18 +286,13 @@ public sealed class UatRemediationTests
 
         recRepo.GetPagedAsync(1, 20, null, null, null, Arg.Any<CancellationToken>())
             .Returns((new List<EmploymentRecord> { rec }, 1));
-        mapper.Map<List<EmploymentRecordListResponse>>(Arg.Any<IReadOnlyList<EmploymentRecord>>())
-            .Returns(new List<EmploymentRecordListResponse>
-            {
-                new(recordId.ToString(), staffId.ToString(), "FullTime", rec.StartDate, null)
-            });
         staffRepo.GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<StaffMember>
             {
                 new() { Id = staffId, TenantId = _tenantId, EmployeeCode = "EMP-000004", FullName = "يوسف أحمد عبد الله", FirstName = "يوسف" }
             });
 
-        var handler = new GetEmploymentRecordsQueryHandler(recRepo, mapper, staffRepo, _enc);
+        var handler = new GetEmploymentRecordsQueryHandler(recRepo, ids, staffRepo, _enc);
         var res = await handler.Handle(new GetEmploymentRecordsQuery(), CancellationToken.None);
 
         res.IsSuccess.Should().BeTrue();
@@ -398,7 +388,7 @@ public sealed class UatRemediationTests
 
         var compRepo = Substitute.For<ICompensationComponentRepository>();
         var payrollRepo = Substitute.For<IPayrollRunRepository>();
-        var mapper = Substitute.For<IMapper>();
+        var ids = new SecureIdMapper(new ScripeSecureIdCodec(_enc));
 
         compRepo.GetByIdAsync(compId, Arg.Any<CancellationToken>()).Returns(existing);
 
@@ -423,7 +413,7 @@ public sealed class UatRemediationTests
         });
 
         var updateHandler = new UpdateCompensationComponentCommandHandler(
-            compRepo, _enc, _unitOfWork, mapper, _currentUser, payrollRepo);
+            compRepo, _enc, _unitOfWork, ids, _currentUser, payrollRepo);
 
         var blockedUpdate = await updateHandler.Handle(new UpdateCompensationComponentCommand(
             compId.ToString(),
@@ -440,18 +430,8 @@ public sealed class UatRemediationTests
                 Arg.Any<CancellationToken>())
             .Returns(ci => ci.ArgAt<Func<CancellationToken, Task<CompensationComponent>>>(0)(ci.ArgAt<CancellationToken>(1)));
 
-        mapper.Map<CompensationComponentResponse>(Arg.Any<CompensationComponent>())
-            .Returns(ci =>
-            {
-                var c = ci.Arg<CompensationComponent>();
-                return new CompensationComponentResponse(
-                    c.Id.ToString(), staffId.ToString(), c.Category, c.Frequency,
-                    c.Title, c.Code, c.Amount, c.Currency, c.EffectiveFrom, c.EffectiveTo,
-                    c.IsTaxable, c.IsSubjectToSocialInsurance, c.Status, null, null, null, DateTime.UtcNow);
-            });
-
         var reviseHandler = new ReviseCompensationComponentCommandHandler(
-            compRepo, _enc, _unitOfWork, mapper, _currentUser, payrollRepo);
+            compRepo, _enc, _unitOfWork, ids, _currentUser, payrollRepo);
 
         var reviseRes = await reviseHandler.Handle(new ReviseCompensationComponentCommand(
             compId.ToString(),

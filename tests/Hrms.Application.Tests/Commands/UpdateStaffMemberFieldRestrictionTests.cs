@@ -69,6 +69,10 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
             _branchReader, _departmentReader, _jobDefinitionRepository, _jobGradeRepository,
             _localizer, _currentUser);
 
+        _restrictedFieldsResolver
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateStaffMemberCommand, Result>(
             _restrictedFieldsResolver,
             _localizer
@@ -94,7 +98,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     [Fact]
     public async Task Handle_EmailNotRestricted_RealValueSent_UpdatesEmail()
     {
-        SetRestrictedFields("staffmembers"); // nothing restricted for "staffmembers"
+        SetRestrictedFields("staff-members"); // nothing restricted for "staff-members"
 
         var command = new UpdateStaffMemberCommand(
             EncryptedId, null, "Layla", "Haddad", "new@academy.eg", JobTitle: "Head Coach", IsActive: true);
@@ -110,7 +114,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     [Fact]
     public async Task Handle_EmailRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("staffmembers", "Email");
+        SetRestrictedFields("staff-members", "Email");
 
         var command = new UpdateStaffMemberCommand(
             EncryptedId, null, "Layla", "Haddad", "attacker@academy.eg", JobTitle: "Head Coach", IsActive: true);
@@ -149,7 +153,7 @@ public sealed class UpdateStaffMemberFieldRestrictionTests
     [Fact]
     public async Task Handle_EmailRestricted_RequestOmitsEmail_PassesThrough_ButSilentlyClearsEmail()
     {
-        SetRestrictedFields("staffmembers", "Email");
+        SetRestrictedFields("staff-members", "Email");
 
         var command = new UpdateStaffMemberCommand(
             EncryptedId, null, "Layla", "Haddad", null, JobTitle: "Head Coach", IsActive: true); // Email omitted

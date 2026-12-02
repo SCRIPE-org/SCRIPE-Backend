@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -67,7 +68,7 @@ public sealed class ReviseCompensationComponentCommandHandler
     private readonly ICompensationComponentRepository _componentRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
     private readonly IPayrollRunRepository? _payrollRunRepository;
 
@@ -75,14 +76,14 @@ public sealed class ReviseCompensationComponentCommandHandler
         ICompensationComponentRepository componentRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser,
         IPayrollRunRepository? payrollRunRepository = null)
     {
         _componentRepository = componentRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
         _payrollRunRepository = payrollRunRepository;
     }
@@ -188,7 +189,7 @@ public sealed class ReviseCompensationComponentCommandHandler
             return created;
         }, ct);
 
-        var response = _mapper.Map<CompensationComponentResponse>(revisedComponent);
+        var response = revisedComponent.ToResponse(_ids);
 
         var canViewAmount = _currentUser.IsSuperAdmin ||
                             _currentUser.HasPermission("compensation-components.view") ||

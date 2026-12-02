@@ -1,3 +1,5 @@
+using Hrms.Application.Mapping;
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -95,18 +97,18 @@ public sealed class GetStaffLeaveBalanceQueryHandler
     private readonly ILeaveBalanceRepository _balanceRepository;
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetStaffLeaveBalanceQueryHandler(
         ILeaveBalanceRepository balanceRepository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _balanceRepository = balanceRepository;
         _staffRepository = staffRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<LeaveBalanceResponse>> Handle(GetStaffLeaveBalanceQuery request, CancellationToken ct)
@@ -150,7 +152,7 @@ public sealed class GetStaffLeaveBalanceQueryHandler
             ));
         }
 
-        var res = _mapper.Map<LeaveBalanceResponse>(balance)!;
+        var res = balance.ToResponse(_ids);
         return Result.Success(res with
         {
             EmployeeCode = staff.EmployeeCode,
@@ -167,16 +169,16 @@ public sealed class GetLeaveBalanceMovementsQueryHandler
 {
     private readonly ILeaveBalanceMovementRepository _movementRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetLeaveBalanceMovementsQueryHandler(
         ILeaveBalanceMovementRepository movementRepository,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _movementRepository = movementRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<IReadOnlyList<LeaveBalanceMovementResponse>>> Handle(
@@ -189,7 +191,7 @@ public sealed class GetLeaveBalanceMovementsQueryHandler
         }
 
         var movements = await _movementRepository.GetByStaffAndYearAsync(staffId.Value, request.Year, ct);
-        var dtos = movements.Select(m => _mapper.Map<LeaveBalanceMovementResponse>(m)!).ToList();
+        var dtos = movements.Select(m => m.ToResponse(_ids)).ToList();
         return Result.Success<IReadOnlyList<LeaveBalanceMovementResponse>>(dtos);
     }
 }

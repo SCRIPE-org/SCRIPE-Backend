@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Testing;
 using NSubstitute;
 using Hrms.Application.Queries;
 using Hrms.Application.DTOs;
@@ -17,7 +18,7 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
 {
     private readonly IStaffMemberRepository _repository = Substitute.For<IStaffMemberRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
@@ -25,7 +26,7 @@ public sealed class GetStaffMemberByIdQueryHandlerTests
 
     public GetStaffMemberByIdQueryHandlerTests()
     {
-        _handler = new GetStaffMemberByIdQueryHandler(_repository, _idEncryption, _mapper, _l, _branchReader, _departmentReader);
+        _handler = new GetStaffMemberByIdQueryHandler(_repository, _idEncryption, _ids, _l, _branchReader, _departmentReader);
     }
 
     [Fact]

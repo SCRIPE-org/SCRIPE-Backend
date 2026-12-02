@@ -16,7 +16,7 @@ public sealed class GetStaffMemberByIdQueryHandler
 {
     private readonly IStaffMemberRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
     private readonly IBranchReader? _branchReader;
     private readonly IDepartmentReader? _departmentReader;
@@ -27,7 +27,7 @@ public sealed class GetStaffMemberByIdQueryHandler
     public GetStaffMemberByIdQueryHandler(
         IStaffMemberRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer,
         IBranchReader? branchReader = null,
         IDepartmentReader? departmentReader = null,
@@ -37,7 +37,7 @@ public sealed class GetStaffMemberByIdQueryHandler
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
         _branchReader = branchReader;
         _departmentReader = departmentReader;

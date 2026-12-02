@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
@@ -21,7 +22,7 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IEmploymentContractRepository _contractRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public GetStaffCompensationQueryHandler(
@@ -29,14 +30,14 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
         IStaffMemberRepository staffRepository,
         IEmploymentContractRepository contractRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _compensationRepository = compensationRepository;
         _staffRepository = staffRepository;
         _contractRepository = contractRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -72,7 +73,7 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
 
         if (activeRecord is not null)
         {
-            activeRate = _mapper.Map<CompensationRecordResponse>(activeRecord);
+            activeRate = activeRecord.ToResponse(_ids);
             source = "CompensationRecord";
         }
         else
@@ -106,7 +107,7 @@ public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffC
 
         // Fetch history records
         var historyEntities = await _compensationRepository.GetByStaffMemberIdAsync(staff.Id, ct);
-        var history = historyEntities.Select(h => _mapper.Map<CompensationRecordResponse>(h)!).ToList();
+        var history = historyEntities.Select(h => h.ToResponse(_ids)).ToList();
 
         // Enforce strict confidentiality rules (strip rates server-side if caller lacks view rights)
         var canViewSalary = _currentUser.IsSuperAdmin ||

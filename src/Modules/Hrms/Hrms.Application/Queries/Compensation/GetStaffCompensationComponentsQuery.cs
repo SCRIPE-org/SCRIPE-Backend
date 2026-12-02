@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
@@ -21,20 +22,20 @@ public sealed class GetStaffCompensationComponentsQueryHandler : IRequestHandler
     private readonly ICompensationComponentRepository _componentRepository;
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public GetStaffCompensationComponentsQueryHandler(
         ICompensationComponentRepository componentRepository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _componentRepository = componentRepository;
         _staffRepository = staffRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -74,7 +75,7 @@ public sealed class GetStaffCompensationComponentsQueryHandler : IRequestHandler
 
         var dtos = components.Select(c =>
         {
-            var res = _mapper.Map<CompensationComponentResponse>(c)!;
+            var res = c.ToResponse(_ids);
             return canViewAmount ? res : res with { Amount = null };
         }).ToList();
 

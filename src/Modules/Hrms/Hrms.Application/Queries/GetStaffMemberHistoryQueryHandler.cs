@@ -5,6 +5,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -14,7 +15,7 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IEmploymentLifecycleChangeRepository _lifecycleRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly IBranchReader? _branchReader;
@@ -26,7 +27,7 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
         IStaffMemberRepository staffRepository,
         IEmploymentLifecycleChangeRepository lifecycleRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer,
         ICurrentUser currentUser,
         IBranchReader? branchReader = null,
@@ -37,7 +38,7 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
         _staffRepository = staffRepository;
         _lifecycleRepository = lifecycleRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
         _currentUser = currentUser;
         _branchReader = branchReader;
@@ -128,7 +129,7 @@ public sealed class GetStaffMemberHistoryQueryHandler : IRequestHandler<GetStaff
         var dtos = new List<EmploymentLifecycleChangeResponse>(historyEntities.Count);
         foreach (var e in historyEntities)
         {
-            var mapped = _mapper.Map<EmploymentLifecycleChangeResponse>(e);
+            var mapped = e.ToResponse(_ids);
             var meta = new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["employeeCode"] = staff.EmployeeCode,

@@ -2,6 +2,7 @@ using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -10,14 +11,14 @@ public sealed class GetWorkSchedulesQueryHandler
     : IRequestHandler<GetWorkSchedulesQuery, Result<PagedResult<WorkScheduleListResponse>>>
 {
     private readonly IWorkScheduleRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetWorkSchedulesQueryHandler(
         IWorkScheduleRepository repository,
-        IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<WorkScheduleListResponse>>> Handle(
@@ -31,7 +32,7 @@ public sealed class GetWorkSchedulesQueryHandler
             request.IsActive,
             ct);
 
-        var dtos = _mapper.Map<List<WorkScheduleListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_ids)).ToList();
         return new PagedResult<WorkScheduleListResponse>(
             dtos,
             totalCount,

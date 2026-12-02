@@ -134,7 +134,7 @@ public sealed class EgyptPhoneAndNationalIdValidatorTests
         user.TenantId.Returns(tenantId);
 
         var handler = new UpsertStaffPersonalRecordCommandHandler(
-            staffRepo, personalRepo, enc, Substitute.For<IHrmsUnitOfWork>(), Substitute.For<IMapper>(), user);
+            staffRepo, personalRepo, enc, Substitute.For<IHrmsUnitOfWork>(), new AstraFlow.Mapper.SecureIdMapper(new AstraFlow.Testing.TestSecureIdCodec()), user);
 
         var req = new UpsertStaffPersonalRecordRequest(
             null, null, "Egyptian", null, null,

@@ -1,0 +1,295 @@
+using Core.Application.Abstractions;
+using Hrms.Application.Abstractions;
+using Hrms.Application.Commands.Payroll;
+using Hrms.Application.DTOs;
+using Hrms.Application.Queries.Payroll;
+using Hrms.Domain.Entities;
+using Hrms.Domain.Enums;
+using Hrms.Domain.Interfaces;
+using NSubstitute;
+using Xunit;
+
+namespace Hrms.Application.Tests.Payroll;
+
+public class PayrollFinalizationTests
+{
+    private readonly IPayrollRunRepository _runRepository = Substitute.For<IPayrollRunRepository>();
+    private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
+    private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
+    private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+
+    private readonly Guid _tenantId = Guid.NewGuid();
+    private readonly FinalizePayrollRunCommandHandler _finalizeHandler;
+    private readonly RecordPayrollPaymentReferenceCommandHandler _paymentHandler;
+    private readonly GetEmployeePayslipQueryHandler _payslipHandler;
+
+    public PayrollFinalizationTests()
+    {
+        _finalizeHandler = new FinalizePayrollRunCommandHandler(
+            _runRepository,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption);
+
+        _paymentHandler = new RecordPayrollPaymentReferenceCommandHandler(
+            _runRepository,
+            _unitOfWork,
+            _currentUser,
+            _idEncryption);
+
+        _payslipHandler = new GetEmployeePayslipQueryHandler(
+            _runRepository,
+            _currentUser,
+            _idEncryption);
+
+        _currentUser.TenantId.Returns(_tenantId);
+        _currentUser.Username.Returns("payroll.admin@scripe.internal");
+        _currentUser.Id.Returns(Guid.NewGuid());
+        _currentUser.HasPermission("payroll.approve").Returns(true);
+        _currentUser.HasPermission("payroll.view").Returns(true);
+        _currentUser.HasPermission("payroll.view-sensitive").Returns(true);
+    }
+
+    [Fact]
+    public async Task Finalize_RunAlreadyFinalized_ReturnsConflict()
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-1";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+
+        var existingRun = new PayrollRun
+        {
+            Id = runId,
+            TenantId = _tenantId,
+            Status = PayrollRunStatus.Finalized,
+            RunNumber = "PR-2026-10-01"
+        };
+        _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(existingRun);
+
+        var command = new FinalizePayrollRunCommand(encRunId, new FinalizePayrollRunRequest());
+        var result = await _finalizeHandler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("RunAlreadyFinalized", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Finalize_UnresolvedReviewAlerts_WithoutOverride_FailsValidation()
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-2";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+
+        var existingRun = new PayrollRun
+        {
+            Id = runId,
+            TenantId = _tenantId,
+            Status = PayrollRunStatus.Draft,
+            RunNumber = "PR-2026-10-02",
+            NeedsReviewCount = 3
+        };
+        _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(existingRun);
+
+        var command = new FinalizePayrollRunCommand(encRunId, new FinalizePayrollRunRequest(ForceOverrideReviewAlerts: false));
+        var result = await _finalizeHandler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("UnresolvedReviewAlerts", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Finalize_CleanRun_SuccessfullyFinalizesAndSeals()
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-3";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-guid");
+
+        var existingRun = new PayrollRun
+        {
+            Id = runId,
+            TenantId = _tenantId,
+            Status = PayrollRunStatus.Draft,
+            RunNumber = "PR-2026-10-03",
+            NeedsReviewCount = 0,
+            TotalGrossEarnings = 50_000m,
+            TotalNetPayable = 41_500m,
+            TotalEmployeesCount = 5
+        };
+        _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(existingRun);
+        _runRepository.GetEmployeeResultsByRunIdAsync(runId, Arg.Any<CancellationToken>())
+            .Returns(new List<PayrollEmployeeResult>());
+
+        var command = new FinalizePayrollRunCommand(encRunId, new FinalizePayrollRunRequest("Approved by CFO"));
+        var result = await _finalizeHandler.Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(PayrollRunStatus.Finalized, existingRun.Status);
+        Assert.NotNull(existingRun.FinalizedAtUtc);
+        Assert.Equal("payroll.admin@scripe.internal", existingRun.FinalizedBy);
+        Assert.Contains("Approved by CFO", existingRun.Notes);
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordPaymentReference_UnfinalizedRun_FailsValidation()
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-4";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+
+        var draftRun = new PayrollRun
+        {
+            Id = runId,
+            TenantId = _tenantId,
+            Status = PayrollRunStatus.Draft,
+            RunNumber = "PR-2026-10-04"
+        };
+        _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(draftRun);
+
+        var command = new RecordPayrollPaymentReferenceCommand(
+            encRunId,
+            new RecordPayrollPaymentReferenceRequest("TX-BANK-9988", "BankTransfer"));
+
+        var result = await _paymentHandler.Handle(command, CancellationToken.None);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("RunNotFinalized", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task RecordPaymentReference_FinalizedRun_RecordsReferenceWithUnverifiedStatus()
+    {
+        var runId = Guid.NewGuid();
+        var encRunId = "enc-run-5";
+        _idEncryption.TryDecrypt(encRunId).Returns(runId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-guid");
+
+        var finalizedRun = new PayrollRun
+        {
+            Id = runId,
+            TenantId = _tenantId,
+            Status = PayrollRunStatus.Finalized,
+            RunNumber = "PR-2026-10-05"
+        };
+        _runRepository.GetByIdAsync(runId, Arg.Any<CancellationToken>()).Returns(finalizedRun);
+        _runRepository.GetEmployeeResultsByRunIdAsync(runId, Arg.Any<CancellationToken>())
+            .Returns(new List<PayrollEmployeeResult>());
+
+        var command = new RecordPayrollPaymentReferenceCommand(
+            encRunId,
+            new RecordPayrollPaymentReferenceRequest("MISR-ACH-102938", "BankTransfer", "Batch executed via corporate portal"));
+
+        var result = await _paymentHandler.Handle(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(PayrollPaymentStatus.PaymentReported, finalizedRun.PaymentStatus);
+        Assert.Equal("MISR-ACH-102938", finalizedRun.PaymentReference);
+        Assert.Equal("BankTransfer", finalizedRun.PaymentMethod);
+        Assert.NotNull(finalizedRun.PaymentReportedAtUtc);
+        Assert.Equal("payroll.admin@scripe.internal", finalizedRun.PaymentReportedBy);
+
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Payslip_AuthorizedOperator_ReturnsFullConfidentiallyScopedPayslip()
+    {
+        var resultId = Guid.NewGuid();
+        var encResultId = "enc-res-1";
+        var encRunId = "enc-run-1";
+        _idEncryption.TryDecrypt(encResultId).Returns(resultId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-str");
+
+        var staff = new StaffMember
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            FirstName = "Kareem",
+            LastName = "Hassan",
+            EmployeeCode = "EMP-00777",
+            JobTitle = "Principal Engineer"
+        };
+
+        var empResult = new PayrollEmployeeResult
+        {
+            Id = resultId,
+            StaffMemberId = staff.Id,
+            StaffMember = staff,
+            GrossEarnings = 30_000m,
+            EmployeeStatutoryWithholdings = 6_542.84m,
+            EmployerStatutoryContributions = 3_131.25m,
+            NetPayable = 23_457.16m,
+            WageBasis = WageBasis.Monthly,
+            LineItems = new List<PayrollLineItem>
+            {
+                new() { Id = Guid.NewGuid(), LineType = PayrollLineType.EmployeeSocialInsurance, Amount = 1_837m, Description = "Employee SI (11%)" },
+                new() { Id = Guid.NewGuid(), LineType = PayrollLineType.IncomeTaxWithholding, Amount = 4_690.84m, Description = "Income Tax" },
+                new() { Id = Guid.NewGuid(), LineType = PayrollLineType.MartyrsFund, Amount = 15m, Description = "Martyrs Fund" },
+                new() { Id = Guid.NewGuid(), LineType = PayrollLineType.EmployerSocialInsurance, Amount = 3_131.25m, Description = "Employer SI (18.75%)" },
+            }
+        };
+
+        _runRepository.GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>()).Returns(empResult);
+
+        var query = new GetEmployeePayslipQuery(encRunId, encResultId);
+        var result = await _payslipHandler.Handle(query, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var payslip = result.Value;
+        Assert.Equal(30_000m, payslip.GrossEarnings);
+        Assert.Equal(1_837m, payslip.EmployeeSocialInsurance);
+        Assert.Equal(4_690.84m, payslip.IncomeTaxWithholding);
+        Assert.Equal(15m, payslip.MartyrsFund);
+        Assert.Equal(3_131.25m, payslip.EmployerSocialInsurance);
+        Assert.Equal(23_457.16m, payslip.NetPayable);
+        Assert.Equal("Kareem Hassan", payslip.EmployeeName);
+    }
+
+    [Fact]
+    public async Task Payslip_SelfServiceStaffMember_AccessesOwnPayslipWithoutAdminPermissions()
+    {
+        var resultId = Guid.NewGuid();
+        var encResultId = "enc-res-self";
+        var encRunId = "enc-run-self";
+        _idEncryption.TryDecrypt(encResultId).Returns(resultId);
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-str");
+
+        var selfUserId = Guid.NewGuid();
+        _currentUser.Id.Returns(selfUserId);
+        _currentUser.HasPermission("payroll.view").Returns(false);
+        _currentUser.HasPermission("payroll.view-sensitive").Returns(false);
+
+        var staff = new StaffMember
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            IdentityUserId = selfUserId, // Own user identity
+            FirstName = "Nour",
+            LastName = "Adel",
+            EmployeeCode = "EMP-00888",
+            JobTitle = "UX Designer"
+        };
+
+        var empResult = new PayrollEmployeeResult
+        {
+            Id = resultId,
+            StaffMemberId = staff.Id,
+            StaffMember = staff,
+            GrossEarnings = 15_000m,
+            NetPayable = 12_800m,
+            WageBasis = WageBasis.Monthly,
+            LineItems = new List<PayrollLineItem>()
+        };
+
+        _runRepository.GetEmployeeResultByIdAsync(resultId, Arg.Any<CancellationToken>()).Returns(empResult);
+
+        var query = new GetEmployeePayslipQuery(encRunId, encResultId);
+        var result = await _payslipHandler.Handle(query, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Nour Adel", result.Value.EmployeeName);
+        Assert.Equal(15_000m, result.Value.GrossEarnings);
+    }
+}

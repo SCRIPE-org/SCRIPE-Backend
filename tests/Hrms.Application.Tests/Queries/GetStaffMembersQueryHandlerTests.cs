@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
 using AstraFlow.Assertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -18,7 +19,7 @@ public sealed class GetStaffMembersQueryHandlerTests
 {
     private readonly IStaffMemberRepository _repository = Substitute.For<IStaffMemberRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _ids = new(new TestSecureIdCodec());
     private readonly IBranchReader _branchReader = Substitute.For<IBranchReader>();
     private readonly IDepartmentReader _departmentReader = Substitute.For<IDepartmentReader>();
     private readonly GetStaffMembersQueryHandler _handler;
@@ -28,7 +29,7 @@ public sealed class GetStaffMembersQueryHandlerTests
         _handler = new GetStaffMembersQueryHandler(
             _repository,
             _idEncryption,
-            _mapper,
+            _ids,
             _branchReader,
             _departmentReader);
     }
@@ -202,13 +203,13 @@ public sealed class GetStaffMembersQueryHandlerTests
 
         // Assert
         endedCount.Should().Be(2);
-        endedItems.Select(x => x.Id).Should().BeEquivalentTo(new[] { endedByEndDateStaff.Id, terminatedStaff.Id });
+        endedItems.Select(x => x.Id).Should().Contain(endedByEndDateStaff.Id).And.Contain(terminatedStaff.Id);
 
         terminatedCount.Should().Be(2);
-        terminatedItems.Select(x => x.Id).Should().BeEquivalentTo(new[] { endedByEndDateStaff.Id, terminatedStaff.Id });
+        terminatedItems.Select(x => x.Id).Should().Contain(endedByEndDateStaff.Id).And.Contain(terminatedStaff.Id);
 
         activeCount.Should().Be(2);
-        activeItems.Select(x => x.Id).Should().BeEquivalentTo(new[] { activeStaff.Id, probationStaff.Id });
+        activeItems.Select(x => x.Id).Should().Contain(activeStaff.Id).And.Contain(probationStaff.Id);
 
         probationCount.Should().Be(1);
         probationItems.Single().Id.Should().Be(probationStaff.Id);

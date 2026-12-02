@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
@@ -34,20 +35,20 @@ public sealed class CancelCompensationComponentCommandHandler : IRequestHandler<
     private readonly ICompensationComponentRepository _componentRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public CancelCompensationComponentCommandHandler(
         ICompensationComponentRepository componentRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _componentRepository = componentRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -88,7 +89,7 @@ public sealed class CancelCompensationComponentCommandHandler : IRequestHandler<
         _componentRepository.Update(component);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var response = _mapper.Map<CompensationComponentResponse>(component);
+        var response = component.ToResponse(_ids);
 
         var canViewAmount = _currentUser.IsSuperAdmin ||
                             _currentUser.HasPermission("compensation-components.view") ||

@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -18,20 +19,20 @@ public sealed class GetStaffPersonalRecordQueryHandler : IRequestHandler<GetStaf
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IStaffPersonalRecordRepository _personalRecordRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public GetStaffPersonalRecordQueryHandler(
         IStaffMemberRepository staffRepository,
         IStaffPersonalRecordRepository personalRecordRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _staffRepository = staffRepository;
         _personalRecordRepository = personalRecordRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -65,7 +66,7 @@ public sealed class GetStaffPersonalRecordQueryHandler : IRequestHandler<GetStaf
             return Result.Success<StaffPersonalRecordResponse?>(null);
         }
 
-        var dto = _mapper.Map<StaffPersonalRecordResponse>(record);
+        var dto = record.ToResponse(_ids);
         var canViewSensitive = _currentUser.IsSuperAdmin || _currentUser.HasPermission("personal-records.view-sensitive");
         return Result.Success<StaffPersonalRecordResponse?>(PersonalRecordMaskingHelper.ApplyMasking(dto, canViewSensitive));
     }

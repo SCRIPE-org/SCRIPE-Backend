@@ -1,3 +1,5 @@
+using Hrms.Application.Mapping;
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -133,20 +135,20 @@ public sealed class GetLeaveRequestByIdQueryHandler
     private readonly IStaffMemberRepository _staffRepository;
     private readonly ILeaveTypeRepository _leaveTypeRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetLeaveRequestByIdQueryHandler(
         ILeaveRequestRepository requestRepository,
         IStaffMemberRepository staffRepository,
         ILeaveTypeRepository leaveTypeRepository,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _requestRepository = requestRepository;
         _staffRepository = staffRepository;
         _leaveTypeRepository = leaveTypeRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<LeaveRequestResponse>> Handle(GetLeaveRequestByIdQuery request, CancellationToken ct)
@@ -166,7 +168,7 @@ public sealed class GetLeaveRequestByIdQueryHandler
         var staff = await _staffRepository.GetByIdAsync(entity.StaffMemberId, ct);
         var leaveType = await _leaveTypeRepository.GetByIdAsync(entity.LeaveTypeId, ct);
 
-        var dto = _mapper.Map<LeaveRequestResponse>(entity)!;
+        var dto = entity.ToResponse(_ids);
         return Result.Success(dto with
         {
             EmployeeCode = staff?.EmployeeCode ?? string.Empty,

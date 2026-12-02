@@ -2,6 +2,7 @@ using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -10,14 +11,14 @@ public sealed class GetShiftTemplatesQueryHandler
     : IRequestHandler<GetShiftTemplatesQuery, Result<PagedResult<ShiftTemplateListResponse>>>
 {
     private readonly IShiftTemplateRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetShiftTemplatesQueryHandler(
         IShiftTemplateRepository repository,
-        IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<ShiftTemplateListResponse>>> Handle(
@@ -31,7 +32,7 @@ public sealed class GetShiftTemplatesQueryHandler
             request.IsActive,
             ct);
 
-        var dtos = _mapper.Map<List<ShiftTemplateListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_ids)).ToList();
         return new PagedResult<ShiftTemplateListResponse>(
             dtos,
             totalCount,

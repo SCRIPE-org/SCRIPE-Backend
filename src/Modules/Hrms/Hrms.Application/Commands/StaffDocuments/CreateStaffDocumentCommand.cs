@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -53,20 +54,20 @@ public sealed class CreateStaffDocumentCommandHandler : IRequestHandler<CreateSt
     private readonly IStaffDocumentRepository _documentRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public CreateStaffDocumentCommandHandler(
         IStaffMemberRepository staffRepository,
         IStaffDocumentRepository documentRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IMapper mapper)
+        SecureIdMapper ids)
     {
         _staffRepository = staffRepository;
         _documentRepository = documentRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<StaffDocumentResponse>> Handle(CreateStaffDocumentCommand command, CancellationToken ct)
@@ -108,7 +109,7 @@ public sealed class CreateStaffDocumentCommandHandler : IRequestHandler<CreateSt
         await _documentRepository.AddAsync(doc, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var dto = _mapper.Map<StaffDocumentResponse>(doc);
+        var dto = doc.ToResponse(_ids);
         return Result.Success(dto);
     }
 }

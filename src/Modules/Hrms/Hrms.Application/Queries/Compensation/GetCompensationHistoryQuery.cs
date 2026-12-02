@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
@@ -18,20 +19,20 @@ public sealed class GetCompensationHistoryQueryHandler : IRequestHandler<GetComp
     private readonly ICompensationRecordRepository _compensationRepository;
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public GetCompensationHistoryQueryHandler(
         ICompensationRecordRepository compensationRepository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _compensationRepository = compensationRepository;
         _staffRepository = staffRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -60,7 +61,7 @@ public sealed class GetCompensationHistoryQueryHandler : IRequestHandler<GetComp
         }
 
         var records = await _compensationRepository.GetByStaffMemberIdAsync(staff.Id, ct);
-        var responses = records.Select(r => _mapper.Map<CompensationRecordResponse>(r)!).ToList();
+        var responses = records.Select(r => r.ToResponse(_ids)).ToList();
 
         var canViewSalary = _currentUser.IsSuperAdmin ||
                             _currentUser.HasPermission("compensation.view") ||

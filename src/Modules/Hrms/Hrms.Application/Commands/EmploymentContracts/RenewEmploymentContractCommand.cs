@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
@@ -70,7 +71,7 @@ public sealed class RenewEmploymentContractCommandHandler : IRequestHandler<Rene
     private readonly IEmploymentLifecycleChangeRepository _lifecycleRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
     private readonly IMediaFileOwnershipReader? _mediaOwnershipReader;
 
@@ -80,7 +81,7 @@ public sealed class RenewEmploymentContractCommandHandler : IRequestHandler<Rene
         IEmploymentLifecycleChangeRepository lifecycleRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser,
         IServiceProvider serviceProvider)
     {
@@ -89,7 +90,7 @@ public sealed class RenewEmploymentContractCommandHandler : IRequestHandler<Rene
         _lifecycleRepository = lifecycleRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
         _mediaOwnershipReader = serviceProvider.GetService(typeof(IMediaFileOwnershipReader)) as IMediaFileOwnershipReader;
     }
@@ -228,7 +229,7 @@ public sealed class RenewEmploymentContractCommandHandler : IRequestHandler<Rene
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var response = _mapper.Map<EmploymentContractResponse>(newContract);
+        var response = newContract.ToResponse(_ids);
         return Result.Success(response);
     }
 }

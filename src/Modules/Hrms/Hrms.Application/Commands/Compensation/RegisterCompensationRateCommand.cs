@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
@@ -65,7 +66,7 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
     private readonly IEmploymentContractRepository _contractRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public RegisterCompensationRateCommandHandler(
@@ -74,7 +75,7 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
         IEmploymentContractRepository contractRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _compensationRepository = compensationRepository;
@@ -82,7 +83,7 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
         _contractRepository = contractRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -165,7 +166,7 @@ public sealed class RegisterCompensationRateCommandHandler : IRequestHandler<Reg
 
         // Fetch back to load navigation if source contract is attached
         var savedRecord = await _compensationRepository.GetByIdAsync(record.Id, ct) ?? record;
-        var response = _mapper.Map<CompensationRecordResponse>(savedRecord);
+        var response = savedRecord.ToResponse(_ids);
 
         var canViewSalary = _currentUser.IsSuperAdmin ||
                             _currentUser.HasPermission("compensation.view") ||

@@ -1,3 +1,5 @@
+using Hrms.Application.Mapping;
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -12,16 +14,16 @@ public sealed class GetPublicHolidaysQueryHandler : IRequestHandler<GetPublicHol
 {
     private readonly IPublicHolidayRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetPublicHolidaysQueryHandler(
         IPublicHolidayRepository repository,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<IReadOnlyList<PublicHolidayResponse>>> Handle(GetPublicHolidaysQuery request, CancellationToken ct)
@@ -37,7 +39,7 @@ public sealed class GetPublicHolidaysQueryHandler : IRequestHandler<GetPublicHol
         }
 
         var items = await _repository.GetByYearAsync(request.Year, branchId, ct);
-        var dtos = items.Select(x => _mapper.Map<PublicHolidayResponse>(x)!).ToList();
+        var dtos = items.Select(x => x.ToResponse(_ids)).ToList();
         return Result.Success<IReadOnlyList<PublicHolidayResponse>>(dtos);
     }
 }

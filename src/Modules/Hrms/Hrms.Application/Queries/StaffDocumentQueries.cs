@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -17,20 +18,20 @@ public sealed class GetStaffDocumentsByStaffMemberQueryHandler : IRequestHandler
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IStaffDocumentRepository _documentRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public GetStaffDocumentsByStaffMemberQueryHandler(
         IStaffMemberRepository staffRepository,
         IStaffDocumentRepository documentRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _staffRepository = staffRepository;
         _documentRepository = documentRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -65,7 +66,7 @@ public sealed class GetStaffDocumentsByStaffMemberQueryHandler : IRequestHandler
 
         var dtos = docs.Select(d =>
         {
-            var dto = _mapper.Map<StaffDocumentResponse>(d);
+            var dto = d.ToResponse(_ids);
             return d.IsConfidential && !canViewConfidential
                 ? dto with { DocumentMediaId = "[Protected]" }
                 : dto;

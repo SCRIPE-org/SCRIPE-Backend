@@ -1,3 +1,5 @@
+using Hrms.Application.Mapping;
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -15,18 +17,18 @@ public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePu
     private readonly IPublicHolidayRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public CreatePublicHolidayCommandHandler(
         IPublicHolidayRepository repository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
         _uow = uow;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PublicHolidayResponse>> Handle(CreatePublicHolidayCommand command, CancellationToken ct)
@@ -61,7 +63,7 @@ public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePu
         await _repository.AddAsync(entity, ct);
         await _uow.SaveChangesAsync(ct);
 
-        return Result.Success(_mapper.Map<PublicHolidayResponse>(entity)!);
+        return Result.Success(entity.ToResponse(_ids));
     }
 }
 
@@ -72,18 +74,18 @@ public sealed class UpdatePublicHolidayCommandHandler : IRequestHandler<UpdatePu
     private readonly IPublicHolidayRepository _repository;
     private readonly IHrmsUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public UpdatePublicHolidayCommandHandler(
         IPublicHolidayRepository repository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _repository = repository;
         _uow = uow;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PublicHolidayResponse>> Handle(UpdatePublicHolidayCommand command, CancellationToken ct)
@@ -126,7 +128,7 @@ public sealed class UpdatePublicHolidayCommandHandler : IRequestHandler<UpdatePu
         _repository.Update(entity);
         await _uow.SaveChangesAsync(ct);
 
-        return Result.Success(_mapper.Map<PublicHolidayResponse>(entity)!);
+        return Result.Success(entity.ToResponse(_ids));
     }
 }
 

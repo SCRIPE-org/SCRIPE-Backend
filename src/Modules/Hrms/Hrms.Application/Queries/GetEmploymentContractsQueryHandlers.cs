@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -15,20 +16,20 @@ public sealed class GetEmploymentContractsByStaffMemberQueryHandler : IRequestHa
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IEmploymentContractRepository _contractRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public GetEmploymentContractsByStaffMemberQueryHandler(
         IStaffMemberRepository staffRepository,
         IEmploymentContractRepository contractRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _staffRepository = staffRepository;
         _contractRepository = contractRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -61,7 +62,7 @@ public sealed class GetEmploymentContractsByStaffMemberQueryHandler : IRequestHa
 
         var dtos = contracts.Select(c =>
         {
-            var res = _mapper.Map<EmploymentContractResponse>(c);
+            var res = c.ToResponse(_ids);
             return canViewSalary ? res : res with { BaseSalary = null };
         }).ToList();
 
@@ -74,18 +75,18 @@ public sealed class GetEmploymentContractByIdQueryHandler : IRequestHandler<GetE
 {
     private readonly IEmploymentContractRepository _contractRepository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public GetEmploymentContractByIdQueryHandler(
         IEmploymentContractRepository contractRepository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _contractRepository = contractRepository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -114,7 +115,7 @@ public sealed class GetEmploymentContractByIdQueryHandler : IRequestHandler<GetE
         }
 
         var canViewSalary = _currentUser.IsSuperAdmin || _currentUser.HasPermission("employment-contracts.view-salary");
-        var res = _mapper.Map<EmploymentContractResponse>(contract);
+        var res = contract.ToResponse(_ids);
 
         return Result.Success(canViewSalary ? res : res with { BaseSalary = null });
     }
@@ -123,16 +124,16 @@ public sealed class GetEmploymentContractByIdQueryHandler : IRequestHandler<GetE
 public sealed class GetExpiringContractsQueryHandler : IRequestHandler<GetExpiringContractsQuery, Result<IReadOnlyList<EmploymentContractResponse>>>
 {
     private readonly IEmploymentContractRepository _contractRepository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public GetExpiringContractsQueryHandler(
         IEmploymentContractRepository contractRepository,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _contractRepository = contractRepository;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -144,7 +145,7 @@ public sealed class GetExpiringContractsQueryHandler : IRequestHandler<GetExpiri
 
         var dtos = contracts.Select(c =>
         {
-            var res = _mapper.Map<EmploymentContractResponse>(c);
+            var res = c.ToResponse(_ids);
             return canViewSalary ? res : res with { BaseSalary = null };
         }).ToList();
 

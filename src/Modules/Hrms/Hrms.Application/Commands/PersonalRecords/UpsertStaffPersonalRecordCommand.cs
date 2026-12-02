@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using System.Text.RegularExpressions;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
@@ -123,7 +124,7 @@ public sealed class UpsertStaffPersonalRecordCommandHandler : IRequestHandler<Up
     private readonly IStaffPersonalRecordRepository _personalRecordRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
 
     public UpsertStaffPersonalRecordCommandHandler(
@@ -131,14 +132,14 @@ public sealed class UpsertStaffPersonalRecordCommandHandler : IRequestHandler<Up
         IStaffPersonalRecordRepository personalRecordRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IMapper mapper,
+        SecureIdMapper ids,
         ICurrentUser currentUser)
     {
         _staffRepository = staffRepository;
         _personalRecordRepository = personalRecordRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
-        _mapper = mapper;
+        _ids = ids;
         _currentUser = currentUser;
     }
 
@@ -297,7 +298,7 @@ public sealed class UpsertStaffPersonalRecordCommandHandler : IRequestHandler<Up
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var dto = _mapper.Map<StaffPersonalRecordResponse>(record);
+        var dto = record.ToResponse(_ids);
         return Result.Success(PersonalRecordMaskingHelper.ApplyMasking(dto, canViewSensitive));
     }
 }

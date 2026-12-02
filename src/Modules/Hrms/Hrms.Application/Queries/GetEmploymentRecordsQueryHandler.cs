@@ -3,6 +3,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -14,18 +15,18 @@ public sealed class GetEmploymentRecordsQueryHandler
     : IRequestHandler<GetEmploymentRecordsQuery, Result<PagedResult<EmploymentRecordListResponse>>>
 {
     private readonly IEmploymentRecordRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly IStaffMemberRepository? _staffMemberRepository;
     private readonly IIdEncryptionService? _idEncryption;
 
     public GetEmploymentRecordsQueryHandler(
         IEmploymentRecordRepository repository,
-        IMapper mapper,
+        SecureIdMapper ids,
         IStaffMemberRepository? staffMemberRepository = null,
         IIdEncryptionService? idEncryption = null)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _staffMemberRepository = staffMemberRepository;
         _idEncryption = idEncryption;
     }
@@ -42,7 +43,7 @@ public sealed class GetEmploymentRecordsQueryHandler
             request.SortDirection,
             ct);
 
-        var dtos = _mapper.Map<List<EmploymentRecordListResponse>>(items);
+        var dtos = items.Select(x => x.ToListResponse(_ids)).ToList();
 
         if (_staffMemberRepository != null && dtos.Count > 0)
         {

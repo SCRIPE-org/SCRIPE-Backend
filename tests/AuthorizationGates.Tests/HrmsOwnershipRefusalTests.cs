@@ -141,7 +141,7 @@ public sealed class HrmsOwnershipRefusalTests
         new(
             StaffRepoReturning(entity),
             _enc,
-            Substitute.For<IMapper>(),
+            new SecureIdMapper(new Core.Application.Security.ScripeSecureIdCodec(_enc)),
             _l,
             currentUser: caller);
 

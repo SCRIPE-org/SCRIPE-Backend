@@ -1,3 +1,4 @@
+using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
@@ -57,20 +58,20 @@ public sealed class UpdateEmploymentContractDraftCommandHandler : IRequestHandle
     private readonly IEmploymentContractRepository _contractRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IHrmsUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly IMediaFileOwnershipReader? _mediaOwnershipReader;
 
     public UpdateEmploymentContractDraftCommandHandler(
         IEmploymentContractRepository contractRepository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        IMapper mapper,
+        SecureIdMapper ids,
         IServiceProvider serviceProvider)
     {
         _contractRepository = contractRepository;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
-        _mapper = mapper;
+        _ids = ids;
         _mediaOwnershipReader = serviceProvider.GetService(typeof(IMediaFileOwnershipReader)) as IMediaFileOwnershipReader;
     }
 
@@ -194,7 +195,7 @@ public sealed class UpdateEmploymentContractDraftCommandHandler : IRequestHandle
         _contractRepository.Update(contract);
         await _unitOfWork.SaveChangesAsync(ct);
 
-        var response = _mapper.Map<EmploymentContractResponse>(contract);
+        var response = contract.ToResponse(_ids);
         return Result.Success(response);
     }
 }

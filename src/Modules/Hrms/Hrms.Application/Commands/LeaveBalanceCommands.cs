@@ -1,3 +1,5 @@
+using Hrms.Application.Mapping;
+using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -24,7 +26,7 @@ public sealed class AdjustLeaveBalanceCommandHandler
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IHrmsUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public AdjustLeaveBalanceCommandHandler(
         ILeaveBalanceRepository balanceRepository,
@@ -32,14 +34,14 @@ public sealed class AdjustLeaveBalanceCommandHandler
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
         _staffRepository = staffRepository;
         _uow = uow;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<LeaveBalanceMovementResponse>> Handle(AdjustLeaveBalanceCommand command, CancellationToken ct)
@@ -64,7 +66,7 @@ public sealed class AdjustLeaveBalanceCommandHandler
             var existingMovement = await _movementRepository.GetByIdempotencyKeyAsync(req.IdempotencyKey.Trim(), ct);
             if (existingMovement is not null)
             {
-                return Result.Success(_mapper.Map<LeaveBalanceMovementResponse>(existingMovement)!);
+                return Result.Success(existingMovement.ToResponse(_ids));
             }
         }
 
@@ -99,7 +101,7 @@ public sealed class AdjustLeaveBalanceCommandHandler
         await _movementRepository.AddAsync(movement, ct);
         await _uow.SaveChangesAsync(ct);
 
-        return Result.Success(_mapper.Map<LeaveBalanceMovementResponse>(movement)!);
+        return Result.Success(movement.ToResponse(_ids));
     }
 }
 
@@ -117,7 +119,7 @@ public sealed class SetOpeningBalanceCommandHandler
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IHrmsUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public SetOpeningBalanceCommandHandler(
         ILeaveBalanceRepository balanceRepository,
@@ -125,14 +127,14 @@ public sealed class SetOpeningBalanceCommandHandler
         IStaffMemberRepository staffRepository,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
         _staffRepository = staffRepository;
         _uow = uow;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<LeaveBalanceResponse>> Handle(SetOpeningBalanceCommand command, CancellationToken ct)
@@ -180,7 +182,7 @@ public sealed class SetOpeningBalanceCommandHandler
         await _movementRepository.AddAsync(movement, ct);
         await _uow.SaveChangesAsync(ct);
 
-        var res = _mapper.Map<LeaveBalanceResponse>(balance)!;
+        var res = balance.ToResponse(_ids);
         return Result.Success(res with
         {
             EmployeeCode = staff.EmployeeCode,
@@ -205,7 +207,7 @@ public sealed class CalculateAnnualEntitlementCommandHandler
     private readonly IEgyptAnnualLeaveCalculator _calculator;
     private readonly IHrmsUnitOfWork _uow;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly AstraFlow.Mapper.IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public CalculateAnnualEntitlementCommandHandler(
         ILeaveBalanceRepository balanceRepository,
@@ -215,7 +217,7 @@ public sealed class CalculateAnnualEntitlementCommandHandler
         IEgyptAnnualLeaveCalculator calculator,
         IHrmsUnitOfWork uow,
         IIdEncryptionService idEncryption,
-        AstraFlow.Mapper.IMapper mapper)
+        SecureIdMapper ids)
     {
         _balanceRepository = balanceRepository;
         _movementRepository = movementRepository;
@@ -224,7 +226,7 @@ public sealed class CalculateAnnualEntitlementCommandHandler
         _calculator = calculator;
         _uow = uow;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<LeaveBalanceResponse>> Handle(CalculateAnnualEntitlementCommand command, CancellationToken ct)
@@ -301,7 +303,7 @@ public sealed class CalculateAnnualEntitlementCommandHandler
         await _movementRepository.AddAsync(movement, ct);
         await _uow.SaveChangesAsync(ct);
 
-        var res = _mapper.Map<LeaveBalanceResponse>(balance)!;
+        var res = balance.ToResponse(_ids);
         return Result.Success(res with
         {
             EmployeeCode = staff.EmployeeCode,
