@@ -187,9 +187,7 @@ public sealed class GetInvoicePdfQueryHandler : IRequestHandler<GetInvoicePdfQue
                             .Text(text =>
                             {
                                 text.Span("Due: ").FontColor(TextMuted).FontSize(9);
-                                text.Span(model.DueDateDisplay)
-                                    .FontColor(Colors.White)
-                                    .FontSize(9);
+                                text.Span(model.DueDateDisplay).FontColor(Colors.White).FontSize(9);
                             });
                         if (!string.IsNullOrEmpty(model.PaidAtDisplay))
                         {

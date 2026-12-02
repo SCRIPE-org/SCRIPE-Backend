@@ -108,9 +108,7 @@ public sealed class ConfirmUser2FACommandHandler
             )
         )
         {
-            return Result.Failure<bool>(
-                Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"))
-            );
+            return Result.Failure<bool>(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
         }
 
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)

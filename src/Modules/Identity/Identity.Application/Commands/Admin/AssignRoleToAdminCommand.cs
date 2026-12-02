@@ -22,6 +22,7 @@ public sealed record AssignRoleToAdminCommand(
 
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
+
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 

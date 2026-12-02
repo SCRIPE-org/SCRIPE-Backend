@@ -31,14 +31,10 @@ public sealed class SafeSecurityDefaultsAndVerificationPolicyTests
         defaultOptions.AllowLegacyPlaintextStringFallback.Should().BeFalse();
 
         var svc = new IdEncryptionService(
-            MsOptions.Create(
-                new IdEncryptionOptions { Key = "unit-test-aes-gcm-secret-key-32c!" }
-            )
+            MsOptions.Create(new IdEncryptionOptions { Key = "unit-test-aes-gcm-secret-key-32c!" })
         );
         var otherKeySvc = new IdEncryptionService(
-            MsOptions.Create(
-                new IdEncryptionOptions { Key = "different-aes-gcm-secret-key-32c!" }
-            )
+            MsOptions.Create(new IdEncryptionOptions { Key = "different-aes-gcm-secret-key-32c!" })
         );
 
         var cipher = svc.EncryptString("sensitive-oauth-client-secret");
@@ -208,7 +204,13 @@ public sealed class SafeSecurityDefaultsAndVerificationPolicyTests
     [Fact]
     public void TrackedEnvExample_ContainsFailClosedEncryptionTenancyVerificationAndDataProtectionDefaults()
     {
-        var envExamplePath = Path.Combine(ResolveBackendRoot(), "src", "Host", "API", ".env.example");
+        var envExamplePath = Path.Combine(
+            ResolveBackendRoot(),
+            "src",
+            "Host",
+            "API",
+            ".env.example"
+        );
         var text = File.ReadAllText(envExamplePath);
 
         text.Should().Contain("IdEncryption__AllowLegacyPlaintextStringFallback=false");

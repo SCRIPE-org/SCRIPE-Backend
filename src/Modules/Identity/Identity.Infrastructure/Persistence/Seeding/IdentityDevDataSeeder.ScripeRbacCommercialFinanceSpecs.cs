@@ -5,7 +5,10 @@ namespace Identity.Infrastructure.Persistence.Seeding;
 /// </summary>
 public partial class IdentityDevDataSeeder
 {
-    private static Dictionary<string, (string Scope, string FlsJson)> BuildCrmManagerPermissions() =>
+    private static Dictionary<
+        string,
+        (string Scope, string FlsJson)
+    > BuildCrmManagerPermissions() =>
         BuildRolePermissionMap(
             "hierarchy",
             """
@@ -96,7 +99,10 @@ public partial class IdentityDevDataSeeder
             )
         );
 
-    private static Dictionary<string, (string Scope, string FlsJson)> BuildCrmSalesRepPermissions() =>
+    private static Dictionary<
+        string,
+        (string Scope, string FlsJson)
+    > BuildCrmSalesRepPermissions() =>
         BuildRolePermissionMap(
             "own",
             """
@@ -145,7 +151,11 @@ public partial class IdentityDevDataSeeder
                 profile.view tenants.view_self
                 """
             ),
-            ("own_tenant", "[\"externalReference\", \"reason\"]", "finance.payments.create finance.payments.view")
+            (
+                "own_tenant",
+                "[\"externalReference\", \"reason\"]",
+                "finance.payments.create finance.payments.view"
+            )
         );
 
     private static Dictionary<string, (string Scope, string FlsJson)> BuildCrmSdrPermissions() =>
@@ -163,6 +173,10 @@ public partial class IdentityDevDataSeeder
             party-people.create party-people.view profile.update profile.view
             tenants.view_self work-items.create work-items.view
             """,
-            ("own", "[\"estimatedAmount\", \"discountPercent\", \"closeNotes\", \"approvalEvidenceRef\"]", "crm.opportunities.read crm.opportunities.view")
+            (
+                "own",
+                "[\"estimatedAmount\", \"discountPercent\", \"closeNotes\", \"approvalEvidenceRef\"]",
+                "crm.opportunities.read crm.opportunities.view"
+            )
         );
 }

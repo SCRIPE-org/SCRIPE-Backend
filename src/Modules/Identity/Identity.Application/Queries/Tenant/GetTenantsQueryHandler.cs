@@ -158,14 +158,27 @@ public sealed class GetTenantsQueryHandler
             parentId = _idEncryption.TryDecrypt(request.ParentTenantId);
         }
 
-        var (items, totalCount) = await _tenantRepository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            parentId,
-            request.Search,
-            accessibleTenantIds,
-            ct
-        );
+        var (items, totalCount) =
+            string.IsNullOrWhiteSpace(request.SortBy)
+            && string.IsNullOrWhiteSpace(request.SortDirection)
+                ? await _tenantRepository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    parentId,
+                    request.Search,
+                    accessibleTenantIds,
+                    ct
+                )
+                : await _tenantRepository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    parentId,
+                    request.Search,
+                    accessibleTenantIds,
+                    request.SortBy,
+                    request.SortDirection,
+                    ct
+                );
 
         var dtos = _mapper.Map<List<TenantListResponse>>(items);
 

@@ -51,7 +51,10 @@ public sealed class GetTenantSubscriptionsQueryHandler
 
         if (
             _currentUser.IsMembershipContext
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("subscriptions.view"))
+            || (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("subscriptions.view")
+            )
         )
         {
             return Error.Forbidden(
@@ -66,7 +69,10 @@ public sealed class GetTenantSubscriptionsQueryHandler
         var tenantId = decryptedTenantId.Value;
 
         if (
-            (_currentUser.EffectiveTenantId.HasValue && _currentUser.EffectiveTenantId.Value != tenantId)
+            (
+                _currentUser.EffectiveTenantId.HasValue
+                && _currentUser.EffectiveTenantId.Value != tenantId
+            )
             || (_currentUser.ClaimTenantId.HasValue && _currentUser.ClaimTenantId.Value != tenantId)
         )
         {
@@ -100,7 +106,66 @@ public sealed class GetTenantSubscriptionsQueryHandler
         }
 
         var subscriptions = await _subscriptionRepo.GetAllForTenantAsync(tenantId, ct);
+        var sorted = ApplySort(subscriptions, request.SortBy, request.SortDirection).ToList();
 
-        return _mapper.Map<List<SubscriptionListResponse>>(subscriptions);
+        return _mapper.Map<List<SubscriptionListResponse>>(sorted);
+    }
+
+    private static IEnumerable<Domain.Entities.TenantSubscription> ApplySort(
+        IReadOnlyList<Domain.Entities.TenantSubscription> items,
+        string? sortBy,
+        string? sortDirection
+    )
+    {
+        var descending = !string.Equals(
+            sortDirection?.Trim(),
+            "asc",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        return (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "editionname" => descending
+                ? items
+                    .OrderByDescending(
+                        s => s.Edition?.Name ?? string.Empty,
+                        StringComparer.OrdinalIgnoreCase
+                    )
+                    .ThenBy(s => s.Id)
+                : items
+                    .OrderBy(s => s.Edition?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(s => s.Id),
+            "status" => descending
+                ? items.OrderByDescending(s => s.Status).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.Status).ThenBy(s => s.Id),
+            "type" => descending
+                ? items.OrderByDescending(s => s.Type).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.Type).ThenBy(s => s.Id),
+            "currency" => descending
+                ? items.OrderByDescending(s => s.Currency).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.Currency).ThenBy(s => s.Id),
+            "totalamount" => descending
+                ? items.OrderByDescending(s => s.TotalAmount).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.TotalAmount).ThenBy(s => s.Id),
+            "totalamountusd" => descending
+                ? items.OrderByDescending(s => s.TotalAmountUsd).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.TotalAmountUsd).ThenBy(s => s.Id),
+            "baseamount" => descending
+                ? items.OrderByDescending(s => s.BaseAmount).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.BaseAmount).ThenBy(s => s.Id),
+            "adjustmentamount" => descending
+                ? items.OrderByDescending(s => s.AdjustmentAmount).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.AdjustmentAmount).ThenBy(s => s.Id),
+            "startdate" => descending
+                ? items.OrderByDescending(s => s.StartDate).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.StartDate).ThenBy(s => s.Id),
+            "enddate" => descending
+                ? items.OrderByDescending(s => s.EndDate).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.EndDate).ThenBy(s => s.Id),
+            "createdat" => descending
+                ? items.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id)
+                : items.OrderBy(s => s.CreatedAt).ThenBy(s => s.Id),
+            _ => items.OrderByDescending(s => s.CreatedAt).ThenBy(s => s.Id),
+        };
     }
 }

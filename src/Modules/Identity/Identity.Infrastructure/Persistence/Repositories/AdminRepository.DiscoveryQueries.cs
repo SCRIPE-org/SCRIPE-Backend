@@ -74,7 +74,8 @@ public partial class AdminRepository
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Include(a => a.Tenant).ThenInclude(t => t!.Settings)
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
             .Where(a => !a.IsDeleted && a.Email.ToLower() == normalized)
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
@@ -100,7 +101,10 @@ public partial class AdminRepository
                 && a.IsActive
                 && a.IsAccountActivated
                 && a.Email.ToLower() == normalized
-                && (a.Tenant == null || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted))
+                && (
+                    a.Tenant == null
+                    || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted)
+                )
             );
 
         if (tenantId.HasValue)
@@ -122,13 +126,17 @@ public partial class AdminRepository
         var normalized = email.Trim().ToLowerInvariant();
         return await AsQueryable()
             .IgnoreQueryFilters()
-            .Include(a => a.Tenant).ThenInclude(t => t!.Settings)
+            .Include(a => a.Tenant)
+                .ThenInclude(t => t!.Settings)
             .Where(a =>
                 !a.IsDeleted
                 && a.IsActive
                 && a.IsAccountActivated
                 && a.Email.ToLower() == normalized
-                && (a.Tenant == null || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted))
+                && (
+                    a.Tenant == null
+                    || (a.Tenant.IsActive && !a.Tenant.IsSuspended && !a.Tenant.IsDeleted)
+                )
             )
             .OrderBy(a => a.TenantId == null ? 0 : 1)
             .ThenBy(a => a.Tenant != null ? a.Tenant.Name : "")
@@ -223,7 +231,8 @@ public partial class AdminRepository
     )
     {
         var normalized = email.Trim().ToLowerInvariant();
-        return await AsQueryable().IgnoreQueryFilters()
+        return await AsQueryable()
+            .IgnoreQueryFilters()
             .Include(a => a.Tenant)
                 .ThenInclude(t => t!.Settings)
             .Where(a => !a.IsDeleted && a.Email.ToLower() == normalized)

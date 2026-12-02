@@ -94,7 +94,10 @@ public sealed class TwoFactorPendingTicketService : ITwoFactorPendingTicketServi
     {
         if (
             string.IsNullOrWhiteSpace(token)
-            || (string.IsNullOrWhiteSpace(returnOrigin) && string.IsNullOrWhiteSpace(browserBindingHash))
+            || (
+                string.IsNullOrWhiteSpace(returnOrigin)
+                && string.IsNullOrWhiteSpace(browserBindingHash)
+            )
         )
         {
             return;
@@ -109,8 +112,12 @@ public sealed class TwoFactorPendingTicketService : ITwoFactorPendingTicketServi
             key,
             ticket with
             {
-                ReturnOrigin = string.IsNullOrWhiteSpace(returnOrigin) ? ticket.ReturnOrigin : returnOrigin.Trim(),
-                ReturnPath = string.IsNullOrWhiteSpace(returnPath) ? ticket.ReturnPath : returnPath.Trim(),
+                ReturnOrigin = string.IsNullOrWhiteSpace(returnOrigin)
+                    ? ticket.ReturnOrigin
+                    : returnOrigin.Trim(),
+                ReturnPath = string.IsNullOrWhiteSpace(returnPath)
+                    ? ticket.ReturnPath
+                    : returnPath.Trim(),
                 BrowserBindingHash = string.IsNullOrWhiteSpace(browserBindingHash)
                     ? ticket.BrowserBindingHash
                     : browserBindingHash.Trim(),

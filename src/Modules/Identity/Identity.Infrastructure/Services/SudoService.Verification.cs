@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Core.Application.Common;
 using Core.Application.Localization;
-using Identity.Application.Commands.Passkey;
 using Identity.Application.Commands.Auth;
+using Identity.Application.Commands.Passkey;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Entities;
 using Microsoft.Extensions.Caching.Distributed;
@@ -177,12 +177,7 @@ public sealed partial class SudoService
                 );
                 var targetAdmin = trackedAdmin ?? admin;
 
-                if (
-                    targetAdmin.VerifyAndConsumeBackupCode(
-                        trimmedCode,
-                        _tfaService.HashBackupCode
-                    )
-                )
+                if (targetAdmin.VerifyAndConsumeBackupCode(trimmedCode, _tfaService.HashBackupCode))
                 {
                     verified = true;
                 }

@@ -82,13 +82,22 @@ public sealed class DisableUser2FACommandHandler
             );
         }
 
-        if (!_currentUser.Id.HasValue || _currentUser.Id.Value == Guid.Empty || request.UserId != _currentUser.Id.Value)
-            return Result.Failure<bool>(Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]));
+        if (
+            !_currentUser.Id.HasValue
+            || _currentUser.Id.Value == Guid.Empty
+            || request.UserId != _currentUser.Id.Value
+        )
+            return Result.Failure<bool>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
 
         if (_tfaService is null)
         {
             return Result.Failure<bool>(
-                Error.Problem("Identity.TfaServiceUnavailable", "Two-factor verification service is unavailable.")
+                Error.Problem(
+                    "Identity.TfaServiceUnavailable",
+                    "Two-factor verification service is unavailable."
+                )
             );
         }
 
@@ -106,7 +115,9 @@ public sealed class DisableUser2FACommandHandler
             return Result.Failure<bool>(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
 
         if (user.Tenant is { IsActive: false } or { IsDeleted: true } or { IsSuspended: true })
-            return Result.Failure<bool>(Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"]));
+            return Result.Failure<bool>(
+                Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.tenantDeactivated"])
+            );
 
         if (_currentUser.TenantId.HasValue && user.TenantId != _currentUser.TenantId.Value)
             return Result.Failure<bool>(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
@@ -145,7 +156,9 @@ public sealed class DisableUser2FACommandHandler
         }
 
         if (!user.IsTwoFactorEnabled)
-            return Result.Failure<bool>(Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]));
+            return Result.Failure<bool>(
+                Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"])
+            );
 
         if (_securityPolicyService is not null)
         {

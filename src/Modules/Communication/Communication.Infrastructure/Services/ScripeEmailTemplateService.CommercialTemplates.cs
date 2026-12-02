@@ -44,7 +44,12 @@ public sealed partial class ScripeEmailTemplateService
                         Rows(
                             Row("Plan", H(editionName)),
                             Row("Billing Cycle", H(billingCycle)),
-                            Row("Amount", $"{H(amount)} {H(currency)}", highlight: true, isLast: true)
+                            Row(
+                                "Amount",
+                                $"{H(amount)} {H(currency)}",
+                                highlight: true,
+                                isLast: true
+                            )
                         ),
                         "Order Summary"
                     )
@@ -164,7 +169,12 @@ public sealed partial class ScripeEmailTemplateService
                             Row("Workspace", H(tenantName)),
                             Row("Plan", H(editionName)),
                             Row("Billing", H(billingCycle)),
-                            Row("Amount", $"{H(amount)} {H(currency)}", highlight: true, isLast: true)
+                            Row(
+                                "Amount",
+                                $"{H(amount)} {H(currency)}",
+                                highlight: true,
+                                isLast: true
+                            )
                         ),
                         "Order Summary"
                     )
@@ -210,9 +220,7 @@ public sealed partial class ScripeEmailTemplateService
         }
 
         var primaryUrl = hasFinalizeUrl ? safeFinalizeUrl : safeLoginUrl;
-        var primaryLabel = hasFinalizeUrl
-            ? "Complete Workspace Setup →"
-            : "Go to My Workspace →";
+        var primaryLabel = hasFinalizeUrl ? "Complete Workspace Setup →" : "Go to My Workspace →";
 
         return (
             $"Payment confirmed — your {tenantName} workspace is live! 🎉",

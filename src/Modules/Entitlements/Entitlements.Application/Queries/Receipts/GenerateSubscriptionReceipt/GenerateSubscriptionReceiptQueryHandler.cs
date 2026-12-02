@@ -63,7 +63,10 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
 
         if (
             _currentUser.IsMembershipContext
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("subscriptions.view"))
+            || (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("subscriptions.view")
+            )
         )
         {
             return Error.Forbidden(
@@ -78,7 +81,10 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
         var tenantId = decryptedTenantId.Value;
 
         if (
-            (_currentUser.EffectiveTenantId.HasValue && _currentUser.EffectiveTenantId.Value != tenantId)
+            (
+                _currentUser.EffectiveTenantId.HasValue
+                && _currentUser.EffectiveTenantId.Value != tenantId
+            )
             || (_currentUser.ClaimTenantId.HasValue && _currentUser.ClaimTenantId.Value != tenantId)
         )
         {
@@ -201,12 +207,11 @@ public sealed class GenerateSubscriptionReceiptQueryHandler
             GeneratedBy = _currentUser.Username,
         };
 
-        var restrictedFields =
-            await SubscriptionExportRedactionHelper.ResolveRestrictedFieldsAsync(
-                _restrictedFieldsResolver,
-                _currentUser,
-                ct
-            );
+        var restrictedFields = await SubscriptionExportRedactionHelper.ResolveRestrictedFieldsAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            ct
+        );
         receiptData = SubscriptionExportRedactionHelper.ScrubReceipt(receiptData, restrictedFields);
 
         // ── 7. Generate PDF ──

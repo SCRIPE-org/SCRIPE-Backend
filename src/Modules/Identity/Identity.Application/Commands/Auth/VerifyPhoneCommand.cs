@@ -13,10 +13,7 @@ public sealed record VerifyPhoneCommand(
     string Code,
     string? TenantId = null,
     string? TenantCode = null
-)
-    : ICommand,
-        IInvalidatesCache,
-        IIdempotentCommand
+) : ICommand, IInvalidatesCache, IIdempotentCommand
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

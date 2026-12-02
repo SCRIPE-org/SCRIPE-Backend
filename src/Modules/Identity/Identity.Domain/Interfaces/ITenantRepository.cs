@@ -43,6 +43,20 @@ public interface ITenantRepository : IRepository<Tenant, Guid>
     );
 
     /// <summary>
+    /// Get paginated, server-sorted list of tenants using allowlisted column keys.
+    /// </summary>
+    Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Guid? parentTenantId,
+        string? search,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, parentTenantId, search, accessibleTenantIds, ct);
+
+    /// <summary>
     /// Gets all descendant tenants whose HierarchyPath starts with the given path.
     /// </summary>
     Task<IReadOnlyList<Tenant>> GetDescendantsAsync(

@@ -384,7 +384,11 @@ public sealed class GetCurrentPrincipalQueryHandlerTests : IDisposable
         var targetTenantId = Guid.NewGuid();
         var admin = CreateActiveAdmin(adminId, homeTenantId, isSuperAdmin: false);
 
-        var mappedWithHomeRoles = CreateMappedResponse(adminId, homeTenantId, isSuperAdmin: false) with
+        var mappedWithHomeRoles = CreateMappedResponse(
+            adminId,
+            homeTenantId,
+            isSuperAdmin: false
+        ) with
         {
             Roles =
             [

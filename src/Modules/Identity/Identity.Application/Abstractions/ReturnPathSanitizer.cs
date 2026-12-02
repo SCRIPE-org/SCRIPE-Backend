@@ -24,7 +24,9 @@ public static class ReturnPathSanitizer
             || trimmed.Contains('\\')
             // On Unix/Linux, .NET parses leading-'/' paths as implicit file:// URIs;
             // explicit file:// inputs already fail the leading-'/' guard above.
-            || (Uri.TryCreate(trimmed, UriKind.Absolute, out var absoluteUri) && !absoluteUri.IsFile)
+            || (
+                Uri.TryCreate(trimmed, UriKind.Absolute, out var absoluteUri) && !absoluteUri.IsFile
+            )
         )
         {
             return defaultPath;

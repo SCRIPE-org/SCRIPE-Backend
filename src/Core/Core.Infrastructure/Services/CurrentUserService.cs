@@ -459,8 +459,7 @@ public class CurrentUserService : ICurrentUser
 
             if (IsMembershipContext)
             {
-                return
-                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                return _httpContextAccessor.HttpContext?.Items.TryGetValue(
                         TenantContextRequestItemKeys.EffectivePermissions,
                         out var membershipPermsObj
                     ) == true
@@ -500,8 +499,7 @@ public class CurrentUserService : ICurrentUser
 
             if (IsMembershipContext)
             {
-                return
-                    _httpContextAccessor.HttpContext?.Items.TryGetValue(
+                return _httpContextAccessor.HttpContext?.Items.TryGetValue(
                         TenantContextRequestItemKeys.EffectivePermissions,
                         out var membershipPermsObj
                     ) == true

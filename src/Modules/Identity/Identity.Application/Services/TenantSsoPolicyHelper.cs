@@ -47,7 +47,10 @@ public static class TenantSsoPolicyHelper
 
         if (tenantRepository is not null)
         {
-            var tenant = await tenantRepository.GetByIdWithSettingsReadOnlyAsync(tenantId.Value, ct);
+            var tenant = await tenantRepository.GetByIdWithSettingsReadOnlyAsync(
+                tenantId.Value,
+                ct
+            );
             return tenant?.Settings;
         }
 

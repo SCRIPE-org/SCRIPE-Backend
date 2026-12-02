@@ -44,13 +44,22 @@ public sealed class FacilityResourceProfilesController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? facilityId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = new GetFacilityResourceProfilesQuery(page, pageSize, search, facilityId);
+        var query = new GetFacilityResourceProfilesQuery(
+            page,
+            pageSize,
+            search,
+            facilityId,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

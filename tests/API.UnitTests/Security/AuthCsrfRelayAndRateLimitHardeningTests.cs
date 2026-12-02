@@ -192,7 +192,9 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
     [Fact]
     public async Task OidcLoginController_Logout_BlocksSubresourceAndUntrustedCrossSiteGet_AllowsSafeNavigate()
     {
-        var logoutMethod = typeof(OidcLoginController).GetMethod(nameof(OidcLoginController.Logout));
+        var logoutMethod = typeof(OidcLoginController).GetMethod(
+            nameof(OidcLoginController.Logout)
+        );
         logoutMethod!.GetCustomAttribute<HttpPostAttribute>().Should().NotBeNull();
 
         var authService = Substitute.For<IAuthenticationService>();
@@ -240,7 +242,11 @@ public sealed class AuthCsrfRelayAndRateLimitHardeningTests
                 }
             )
             .Logout("/signed-out");
-        crossUntrusted.Should().BeOfTypeAndWhich<ObjectResult>().Subject.StatusCode.Should().Be(403);
+        crossUntrusted
+            .Should()
+            .BeOfTypeAndWhich<ObjectResult>()
+            .Subject.StatusCode.Should()
+            .Be(403);
 
         var safeNav = await CreateController(
                 HttpMethods.Get,

@@ -46,7 +46,10 @@ public sealed class PluginTokenIsolationSecurityTests
     [InlineData("/api/v1/plugin-gateway/abc/ping", false)]
     [InlineData("/api/v1/parties", false)]
     [InlineData("/hubs/audit", false)]
-    public void IsRequestAllowed_ConfinesPluginTokensToPluginApiRoutes(string path, bool expectedAllowed)
+    public void IsRequestAllowed_ConfinesPluginTokensToPluginApiRoutes(
+        string path,
+        bool expectedAllowed
+    )
     {
         var principal = BuildPluginPrincipal();
         var allowed = PluginTokenValidationGuard.IsRequestAllowed(principal, path, out var reason);
@@ -61,7 +64,11 @@ public sealed class PluginTokenIsolationSecurityTests
     {
         var adminPlugin = BuildPluginPrincipal(adminValue: "true");
         Assert.False(
-            PluginTokenValidationGuard.IsRequestAllowed(adminPlugin, "/plugin-api/v1/data/a/ns", out _)
+            PluginTokenValidationGuard.IsRequestAllowed(
+                adminPlugin,
+                "/plugin-api/v1/data/a/ns",
+                out _
+            )
         );
 
         var mismatched = new ClaimsPrincipal(
@@ -79,7 +86,11 @@ public sealed class PluginTokenIsolationSecurityTests
             )
         );
         Assert.False(
-            PluginTokenValidationGuard.IsRequestAllowed(mismatched, "/plugin-api/v1/data/a/ns", out _)
+            PluginTokenValidationGuard.IsRequestAllowed(
+                mismatched,
+                "/plugin-api/v1/data/a/ns",
+                out _
+            )
         );
     }
 

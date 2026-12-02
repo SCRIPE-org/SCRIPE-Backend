@@ -57,7 +57,9 @@ public sealed class DynamicVerifiedOriginCorsAndCsrfTests
         services.AddSingleton<IConfiguration>(config);
         services.AddSingleton<ICacheService>(cache);
         services.AddSingleton(MsOptions.Create(federationOptions));
-        services.AddSingleton(MsOptions.Create(new TenancySettings { PlatformDomain = "admin.scripe.org" }));
+        services.AddSingleton(
+            MsOptions.Create(new TenancySettings { PlatformDomain = "admin.scripe.org" })
+        );
         services.AddSingleton(domainRepository);
         services.AddScoped<IVerifiedOriginEvaluator, VerifiedOriginEvaluator>();
         return services.BuildServiceProvider();
@@ -71,7 +73,10 @@ public sealed class DynamicVerifiedOriginCorsAndCsrfTests
             builder =>
                 builder
                     .SetIsOriginAllowed(origin =>
-                        CorsOriginValidator.IsAllowed(origin, ["https://admin.scripe.org", "https://auth.scripe.org"])
+                        CorsOriginValidator.IsAllowed(
+                            origin,
+                            ["https://admin.scripe.org", "https://auth.scripe.org"]
+                        )
                     )
                     .AllowAnyMethod()
                     .AllowAnyHeader()
@@ -132,8 +137,12 @@ public sealed class DynamicVerifiedOriginCorsAndCsrfTests
             policy!.SupportsCredentials.Should().BeTrue();
             policy.IsOriginAllowed!("https://portal.ahly.com").Should().BeTrue();
             policy.ExposedHeaders.Should().Contain("X-CSRF-Token");
-            policy.ExposedHeaders.Should().NotContain(SessionRelayAuthenticator.ResponseRefreshTokenHeader);
-            policy.ExposedHeaders.Should().NotContain(SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader);
+            policy
+                .ExposedHeaders.Should()
+                .NotContain(SessionRelayAuthenticator.ResponseRefreshTokenHeader);
+            policy
+                .ExposedHeaders.Should()
+                .NotContain(SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader);
         }
 
         foreach (

@@ -24,4 +24,15 @@ public interface IPartyReader
         Guid partyId,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Batch-resolves display names for <paramref name="partyIds"/> strictly scoped to
+    /// <paramref name="tenantId"/>. Foreign, soft-deleted, or non-existent party identifiers
+    /// are omitted from the returned dictionary (enumeration-safe).
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesByIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> partyIds,
+        CancellationToken ct = default
+    );
 }

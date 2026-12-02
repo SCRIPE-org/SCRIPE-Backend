@@ -13,7 +13,9 @@ public sealed record GetAccountsQuery(
     int PageSize = 20,
     string? Search = null,
     string? TierCode = null,
-    IReadOnlyCollection<Guid>? CallerTeamIds = null
+    IReadOnlyCollection<Guid>? CallerTeamIds = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<CrmAccountDto>>>, IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";

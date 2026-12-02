@@ -22,7 +22,9 @@ public sealed class QrLoginMfaEnrollmentTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task CheckQrSessionStatus_ShouldPropagateRequireMfaEnrollmentFlag(bool requireEnrollment)
+    public async Task CheckQrSessionStatus_ShouldPropagateRequireMfaEnrollmentFlag(
+        bool requireEnrollment
+    )
     {
         var sessionId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
@@ -50,7 +52,9 @@ public sealed class QrLoginMfaEnrollmentTests
         };
 
         var sessionRepo = Substitute.For<IQrLoginSessionRepository>();
-        sessionRepo.GetByIdWithStatusAsync(sessionId, Arg.Any<CancellationToken>()).Returns(session);
+        sessionRepo
+            .GetByIdWithStatusAsync(sessionId, Arg.Any<CancellationToken>())
+            .Returns(session);
         sessionRepo
             .TryUpdateStatusAsync(
                 sessionId,
@@ -68,7 +72,10 @@ public sealed class QrLoginMfaEnrollmentTests
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         sessionIssuer
-            .IssueAdminSessionAsync(Arg.Any<AdminSessionIssueRequest>(), Arg.Any<CancellationToken>())
+            .IssueAdminSessionAsync(
+                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new SessionIssueResult(
                     Tokens: new TokenResponse(

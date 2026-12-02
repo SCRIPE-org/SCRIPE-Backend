@@ -89,16 +89,12 @@ public sealed partial class PasswordMutationService : IPasswordMutationService
             ? new PasswordValidationContext(TenantId: tenantId)
             : context with
             {
-                TenantId = context.TenantId ?? tenantId
+                TenantId = context.TenantId ?? tenantId,
             };
 
         var complexityResult =
-            await _passwordValidator.ValidateAsync(
-                newPassword,
-                tenantId,
-                effectiveContext,
-                ct
-            ) ?? await _passwordValidator.ValidateAsync(newPassword, tenantId, ct);
+            await _passwordValidator.ValidateAsync(newPassword, tenantId, effectiveContext, ct)
+            ?? await _passwordValidator.ValidateAsync(newPassword, tenantId, ct);
         if (complexityResult is null)
         {
             throw new InvalidOperationException(

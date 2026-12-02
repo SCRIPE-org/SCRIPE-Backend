@@ -84,7 +84,10 @@ public sealed partial class ActivateAccountCommandHandler
             || admin.AccountSetupTokenFailedAttempts >= PasswordResetToken.MaxVerificationAttempts
         )
         {
-            return Error.Validation(ErrorCodes.OtpInvalidOrExpired, "Invalid or expired setup link");
+            return Error.Validation(
+                ErrorCodes.OtpInvalidOrExpired,
+                "Invalid or expired setup link"
+            );
         }
 
         if (
@@ -128,7 +131,12 @@ public sealed partial class ActivateAccountCommandHandler
         var username = admin.Username;
         var tenantName = admin.Tenant?.Name ?? "";
         var auditDetail = JsonSerializer.Serialize(
-            new { AdminId = admin.Id, Username = username, Action = "AccountActivated" }
+            new
+            {
+                AdminId = admin.Id,
+                Username = username,
+                Action = "AccountActivated",
+            }
         );
 
         // Validate policy & history BEFORE saving custom fields/images or consuming setup token (HTTP 422 preserves token).
@@ -175,7 +183,14 @@ public sealed partial class ActivateAccountCommandHandler
         var txResult = await _unitOfWork.ExecuteInTransactionAsync<Result>(
             async txCt =>
             {
-                if (!await _adminRepository.TryConsumeSetupTokenAsync(admin.Id, tokenHash, now, txCt))
+                if (
+                    !await _adminRepository.TryConsumeSetupTokenAsync(
+                        admin.Id,
+                        tokenHash,
+                        now,
+                        txCt
+                    )
+                )
                 {
                     return Error.Validation(
                         ErrorCodes.OtpInvalidOrExpired,
@@ -194,10 +209,7 @@ public sealed partial class ActivateAccountCommandHandler
                     return mutationResult.Error;
                 }
 
-                if (
-                    request.CustomFieldValues is { Count: > 0 }
-                    && _customFieldService != null
-                )
+                if (request.CustomFieldValues is { Count: > 0 } && _customFieldService != null)
                 {
                     var customFieldResult = await _customFieldService.SaveFieldsFromSetupAsync(
                         "identity.admin",

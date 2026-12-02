@@ -45,13 +45,24 @@ public sealed class AcademyAthletesController : ControllerBase
         [FromQuery] bool? minorsOnly = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
         var clampedPage = Math.Max(1, page);
         var clampedSize = Math.Clamp(pageSize, 1, 100);
         var result = await _mediator.Send(
-            new GetAthletesQuery(branchId, sportId, search, minorsOnly, clampedPage, clampedSize),
+            new GetAthletesQuery(
+                branchId,
+                sportId,
+                search,
+                minorsOnly,
+                clampedPage,
+                clampedSize,
+                sortBy,
+                sortDirection
+            ),
             ct
         );
         return result.IsSuccess

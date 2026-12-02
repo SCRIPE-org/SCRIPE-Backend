@@ -17,7 +17,8 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "TenantSettings",
                 type: "bit",
                 nullable: false,
-                defaultValue: true);
+                defaultValue: true
+            );
 
             migrationBuilder.AddColumn<int>(
                 name: "AuthenticationMode",
@@ -25,21 +26,24 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "TenantSettings",
                 type: "int",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 0
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "LastRevalidatedAt",
                 schema: "identity",
                 table: "TenantDomains",
                 type: "datetime2",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<DateTime>(
                 name: "RevalidationFailedSinceUtc",
                 schema: "identity",
                 table: "TenantDomains",
                 type: "datetime2",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<int>(
                 name: "RevalidationFailureCount",
@@ -47,21 +51,24 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "TenantDomains",
                 type: "int",
                 nullable: false,
-                defaultValue: 0);
+                defaultValue: 0
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "InitiatedByAdminId",
                 schema: "identity",
                 table: "PasswordResetTokens",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<Guid>(
                 name: "TargetAdminId",
                 schema: "identity",
                 table: "PasswordResetTokens",
                 type: "uniqueidentifier",
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<bool>(
                 name: "RequireMfaReEnrollment",
@@ -69,13 +76,15 @@ namespace Identity.Infrastructure.Migrations.SqlServer
                 table: "Admins",
                 type: "bit",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: false
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_PwdResetTok_TargetAdmin",
                 schema: "identity",
                 table: "PasswordResetTokens",
-                columns: new[] { "TargetAdminId", "Purpose", "IsConsumed", "ExpiresAt" });
+                columns: new[] { "TargetAdminId", "Purpose", "IsConsumed", "ExpiresAt" }
+            );
         }
 
         /// <inheritdoc />
@@ -84,47 +93,56 @@ namespace Identity.Infrastructure.Migrations.SqlServer
             migrationBuilder.DropIndex(
                 name: "IX_PwdResetTok_TargetAdmin",
                 schema: "identity",
-                table: "PasswordResetTokens");
+                table: "PasswordResetTokens"
+            );
 
             migrationBuilder.DropColumn(
                 name: "AllowOwnerBreakGlassLocalLogin",
                 schema: "identity",
-                table: "TenantSettings");
+                table: "TenantSettings"
+            );
 
             migrationBuilder.DropColumn(
                 name: "AuthenticationMode",
                 schema: "identity",
-                table: "TenantSettings");
+                table: "TenantSettings"
+            );
 
             migrationBuilder.DropColumn(
                 name: "LastRevalidatedAt",
                 schema: "identity",
-                table: "TenantDomains");
+                table: "TenantDomains"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RevalidationFailedSinceUtc",
                 schema: "identity",
-                table: "TenantDomains");
+                table: "TenantDomains"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RevalidationFailureCount",
                 schema: "identity",
-                table: "TenantDomains");
+                table: "TenantDomains"
+            );
 
             migrationBuilder.DropColumn(
                 name: "InitiatedByAdminId",
                 schema: "identity",
-                table: "PasswordResetTokens");
+                table: "PasswordResetTokens"
+            );
 
             migrationBuilder.DropColumn(
                 name: "TargetAdminId",
                 schema: "identity",
-                table: "PasswordResetTokens");
+                table: "PasswordResetTokens"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RequireMfaReEnrollment",
                 schema: "identity",
-                table: "Admins");
+                table: "Admins"
+            );
         }
     }
 }

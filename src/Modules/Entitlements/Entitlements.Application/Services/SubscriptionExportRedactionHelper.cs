@@ -78,8 +78,7 @@ public static class SubscriptionExportRedactionHelper
         var hideMrr = hideAnyAmount || IsAny(restricted, "totalMrr", "mrr");
         var hideRevenue = hideAnyAmount || IsAny(restricted, "totalRevenue", "revenue");
         var hideTotalRefunded = hideRefundAmount || IsAny(restricted, "totalRefunded");
-        var hideNetRevenue =
-            hideRevenue || hideTotalRefunded || IsAny(restricted, "netRevenue");
+        var hideNetRevenue = hideRevenue || hideTotalRefunded || IsAny(restricted, "netRevenue");
 
         var scrubbedRows = data
             .Rows.Select(r =>
@@ -110,17 +109,17 @@ public static class SubscriptionExportRedactionHelper
             )
             .ToList();
 
-        IReadOnlyList<CurrencyDistribution> currencyDist = hideCurrency
-            ? Array.Empty<CurrencyDistribution>()
+        IReadOnlyList<CurrencyDistribution> currencyDist =
+            hideCurrency ? Array.Empty<CurrencyDistribution>()
             : hideTotalAmount
                 ? data.CurrencyDistribution.Select(c => c with { TotalAmount = 0m }).ToList()
-                : data.CurrencyDistribution;
+            : data.CurrencyDistribution;
 
-        IReadOnlyList<EditionDistribution> editionDist = hideEdition
-            ? Array.Empty<EditionDistribution>()
+        IReadOnlyList<EditionDistribution> editionDist =
+            hideEdition ? Array.Empty<EditionDistribution>()
             : hideRevenue
                 ? data.EditionDistribution.Select(e => e with { TotalRevenue = 0m }).ToList()
-                : data.EditionDistribution;
+            : data.EditionDistribution;
 
         return new SubscriptionExportData
         {
@@ -185,8 +184,16 @@ public static class SubscriptionExportRedactionHelper
         var hideGeneratedBy = IsAny(restricted, "generatedBy", "username", "userName");
 
         var hideFeatureName = IsAny(restricted, "featureName", "overrideLineItems.featureName");
-        var hideOriginalValue = IsAny(restricted, "originalValue", "overrideLineItems.originalValue");
-        var hideOverrideValue = IsAny(restricted, "overrideValue", "overrideLineItems.overrideValue");
+        var hideOriginalValue = IsAny(
+            restricted,
+            "originalValue",
+            "overrideLineItems.originalValue"
+        );
+        var hideOverrideValue = IsAny(
+            restricted,
+            "overrideValue",
+            "overrideLineItems.overrideValue"
+        );
         var hideCostUsd = IsAny(restricted, "costAmountUsd", "overrideLineItems.costAmountUsd");
         var hideCostBilling = IsAny(
             restricted,
@@ -209,9 +216,7 @@ public static class SubscriptionExportRedactionHelper
                             ? RedactedPlaceholder
                             : item.OverrideValue,
                         CostAmountUsd = hideCostUsd ? 0m : item.CostAmountUsd,
-                        CostInBillingCurrency = hideCostBilling
-                            ? 0m
-                            : item.CostInBillingCurrency,
+                        CostInBillingCurrency = hideCostBilling ? 0m : item.CostInBillingCurrency,
                         Reason = hideReason ? null : item.Reason,
                     }
                 )

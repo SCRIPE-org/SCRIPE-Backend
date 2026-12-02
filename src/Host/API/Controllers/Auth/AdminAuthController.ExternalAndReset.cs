@@ -204,7 +204,10 @@ public sealed partial class AdminAuthController
         var code = !string.IsNullOrEmpty(request.Code) ? request.Code : request.Otp;
         if (string.IsNullOrEmpty(code) && string.IsNullOrWhiteSpace(request.ResetGrantToken))
         {
-            ModelState.AddModelError("Code", "A verification code, token, or resetGrantToken is required.");
+            ModelState.AddModelError(
+                "Code",
+                "A verification code, token, or resetGrantToken is required."
+            );
             return ValidationProblem(ModelState);
         }
 

@@ -160,5 +160,6 @@ public sealed partial class OidcClientService
 
     private static bool IsCanonicalApiOidcCallbackPath(string uriString) =>
         Uri.TryCreate(uriString, UriKind.Absolute, out var uri)
-        && uri.AbsolutePath.TrimEnd('/').Equals("/api/v1/auth/oidc/callback", StringComparison.OrdinalIgnoreCase);
+        && uri.AbsolutePath.TrimEnd('/')
+            .Equals("/api/v1/auth/oidc/callback", StringComparison.OrdinalIgnoreCase);
 }

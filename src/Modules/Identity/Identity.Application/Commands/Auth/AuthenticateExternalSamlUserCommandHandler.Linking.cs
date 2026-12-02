@@ -76,8 +76,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 admin.Tenant,
                 _tenantRepository,
                 ct
-            )
-            ?? (admin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null);
+            ) ?? (admin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null);
 
         var linked = new SamlAuthResult(
             AccessToken: string.Empty,

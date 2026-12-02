@@ -88,18 +88,21 @@ public sealed class MessageTemplateCommandValidatorTests
 
         var createResult = createValidator.Validate(overLimitCreate);
         createResult.IsValid.Should().BeFalse();
-        createResult.Errors.Select(e => e.PropertyName).Should().Contain([
-            nameof(CreateMessageTemplateCommand.Key),
-            nameof(CreateMessageTemplateCommand.Channel),
-            nameof(CreateMessageTemplateCommand.Subject),
-            nameof(CreateMessageTemplateCommand.Body),
-            nameof(CreateMessageTemplateCommand.Language),
-            nameof(CreateMessageTemplateCommand.Description),
-            nameof(CreateMessageTemplateCommand.PlaceholderSchema),
-            nameof(CreateMessageTemplateCommand.DesignVariables),
-            nameof(CreateMessageTemplateCommand.Category),
-            nameof(CreateMessageTemplateCommand.Tags),
-        ]);
+        createResult
+            .Errors.Select(e => e.PropertyName)
+            .Should()
+            .Contain([
+                nameof(CreateMessageTemplateCommand.Key),
+                nameof(CreateMessageTemplateCommand.Channel),
+                nameof(CreateMessageTemplateCommand.Subject),
+                nameof(CreateMessageTemplateCommand.Body),
+                nameof(CreateMessageTemplateCommand.Language),
+                nameof(CreateMessageTemplateCommand.Description),
+                nameof(CreateMessageTemplateCommand.PlaceholderSchema),
+                nameof(CreateMessageTemplateCommand.DesignVariables),
+                nameof(CreateMessageTemplateCommand.Category),
+                nameof(CreateMessageTemplateCommand.Tags),
+            ]);
 
         var updateValidator = new UpdateMessageTemplateCommandValidator();
         var overLimitUpdate = new UpdateMessageTemplateCommand(
@@ -116,14 +119,17 @@ public sealed class MessageTemplateCommandValidatorTests
 
         var updateResult = updateValidator.Validate(overLimitUpdate);
         updateResult.IsValid.Should().BeFalse();
-        updateResult.Errors.Select(e => e.PropertyName).Should().Contain([
-            nameof(UpdateMessageTemplateCommand.Subject),
-            nameof(UpdateMessageTemplateCommand.Body),
-            nameof(UpdateMessageTemplateCommand.Description),
-            nameof(UpdateMessageTemplateCommand.PlaceholderSchema),
-            nameof(UpdateMessageTemplateCommand.DesignVariables),
-            nameof(UpdateMessageTemplateCommand.Category),
-            nameof(UpdateMessageTemplateCommand.Tags),
-        ]);
+        updateResult
+            .Errors.Select(e => e.PropertyName)
+            .Should()
+            .Contain([
+                nameof(UpdateMessageTemplateCommand.Subject),
+                nameof(UpdateMessageTemplateCommand.Body),
+                nameof(UpdateMessageTemplateCommand.Description),
+                nameof(UpdateMessageTemplateCommand.PlaceholderSchema),
+                nameof(UpdateMessageTemplateCommand.DesignVariables),
+                nameof(UpdateMessageTemplateCommand.Category),
+                nameof(UpdateMessageTemplateCommand.Tags),
+            ]);
     }
 }

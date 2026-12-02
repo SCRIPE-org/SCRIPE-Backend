@@ -39,8 +39,21 @@ public sealed class PasswordRotationAndCookieParityTests
     {
         var sender = Substitute.For<ISender>();
         ChangeAdminPasswordCommand? captured = null;
-        sender.Send(Arg.Do<ChangeAdminPasswordCommand>(c => captured = c), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new TokenResponse("new-jwt", "new-rt", DateTime.UtcNow.AddMinutes(30), StaySignedIn: true)));
+        sender
+            .Send(
+                Arg.Do<ChangeAdminPasswordCommand>(c => captured = c),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new TokenResponse(
+                        "new-jwt",
+                        "new-rt",
+                        DateTime.UtcNow.AddMinutes(30),
+                        StaySignedIn: true
+                    )
+                )
+            );
 
         var controller = new AdminsController(
             sender,
@@ -89,7 +102,14 @@ public sealed class PasswordRotationAndCookieParityTests
                 ctx.Response.StatusCode = 200;
                 ctx.Response.ContentType = "application/json";
                 await ctx.Response.WriteAsync(
-                    JsonSerializer.Serialize(new { accessToken = "rot-jwt", refreshToken = "rot-rt", staySignedIn = true }),
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            accessToken = "rot-jwt",
+                            refreshToken = "rot-rt",
+                            staySignedIn = true,
+                        }
+                    ),
                     Encoding.UTF8
                 );
             },
@@ -104,7 +124,9 @@ public sealed class PasswordRotationAndCookieParityTests
         http.Request.Path = routePath;
         http.Request.ContentType = "application/json";
         http.Request.Headers.Cookie = "scripe_refresh_token=existing-cookie-rt";
-        http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("{\"newPassword\":\"Strong!9\"}"));
+        http.Request.Body = new MemoryStream(
+            Encoding.UTF8.GetBytes("{\"newPassword\":\"Strong!9\"}")
+        );
         http.Response.Body = new MemoryStream();
 
         await mw.InvokeAsync(http);
@@ -125,32 +147,65 @@ public sealed class PasswordRotationAndCookieParityTests
     {
         var logoutMethod = typeof(UserAuthController).GetMethod(nameof(UserAuthController.Logout))!;
         logoutMethod.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
-        logoutMethod.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName.Should().Be("token-refresh");
+        logoutMethod
+            .GetCustomAttribute<EnableRateLimitingAttribute>()
+            ?.PolicyName.Should()
+            .Be("token-refresh");
 
         var userId = Guid.NewGuid();
         var mediator = Substitute.For<ISender>();
-        mediator.Send(Arg.Any<ConfirmUser2FACommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(true));
-        mediator.Send(Arg.Any<Confirm2FACommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(true));
-        mediator.Send(Arg.Any<ForceUserChangePasswordCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new TokenResponse("u-jwt", "u-rt", DateTime.UtcNow.AddMinutes(30), RequireMfaEnrollment: true)));
+        mediator
+            .Send(Arg.Any<ConfirmUser2FACommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(true));
+        mediator
+            .Send(Arg.Any<Confirm2FACommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(true));
+        mediator
+            .Send(Arg.Any<ForceUserChangePasswordCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new TokenResponse(
+                        "u-jwt",
+                        "u-rt",
+                        DateTime.UtcNow.AddMinutes(30),
+                        RequireMfaEnrollment: true
+                    )
+                )
+            );
 
-        var claims = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "Test"));
+        var claims = new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId.ToString())], "Test")
+        );
         var userCtrl = new UserAuthController(mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = claims } },
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = claims },
+            },
         };
 
-        var userConfirm = Assert.IsType<OkObjectResult>(await userCtrl.Confirm2FA(new Confirm2FARequest("123456")));
+        var userConfirm = Assert.IsType<OkObjectResult>(
+            await userCtrl.Confirm2FA(new Confirm2FARequest("123456"))
+        );
         JsonSerializer.Serialize(userConfirm.Value).Should().Contain("\"refreshRequired\":true");
 
-        var userForce = Assert.IsType<OkObjectResult>(await userCtrl.ForceChangePassword(new ForceChangePasswordRequest("NewPass!9", "NewPass!9")));
+        var userForce = Assert.IsType<OkObjectResult>(
+            await userCtrl.ForceChangePassword(
+                new ForceChangePasswordRequest("NewPass!9", "NewPass!9")
+            )
+        );
         Assert.IsType<TokenResponse>(userForce.Value).RequireMfaEnrollment.Should().BeTrue();
 
         var adminCtrl = new AdminAuthController(mediator)
         {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = claims } },
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = claims },
+            },
         };
-        var adminConfirm = Assert.IsType<OkObjectResult>(await adminCtrl.Confirm2FA(new Confirm2FARequest("123456")));
+        var adminConfirm = Assert.IsType<OkObjectResult>(
+            await adminCtrl.Confirm2FA(new Confirm2FARequest("123456"))
+        );
         JsonSerializer.Serialize(adminConfirm.Value).Should().Contain("\"refreshRequired\":true");
     }
 
@@ -158,7 +213,9 @@ public sealed class PasswordRotationAndCookieParityTests
     [InlineData("/api/v1/auth/user/change-password")]
     [InlineData("/api/v1/auth/user/force-change-password")]
     [InlineData("/api/v1/admins/enc-1/change-password")]
-    public async Task MustChangePasswordMiddleware_ShouldPermitUserAndAdminPasswordRotationPaths(string path)
+    public async Task MustChangePasswordMiddleware_ShouldPermitUserAndAdminPasswordRotationPaths(
+        string path
+    )
     {
         var nextCalled = false;
         var mw = new MustChangePasswordMiddleware(_ =>
@@ -184,12 +241,25 @@ public sealed class PasswordRotationAndCookieParityTests
         RevokeRefreshTokenCommand? revoked = null;
         ChangeUserPasswordCommand? userChange = null;
         ChangeAdminPasswordCommand? adminChange = null;
-        sender.Send(Arg.Do<RevokeRefreshTokenCommand>(c => revoked = c), Arg.Any<CancellationToken>())
+        sender
+            .Send(Arg.Do<RevokeRefreshTokenCommand>(c => revoked = c), Arg.Any<CancellationToken>())
             .Returns(Result.Success(true));
-        sender.Send(Arg.Do<ChangeUserPasswordCommand>(c => userChange = c), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new TokenResponse("u-jwt", "u-rt", DateTime.UtcNow.AddMinutes(30))));
-        sender.Send(Arg.Do<ChangeAdminPasswordCommand>(c => adminChange = c), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new TokenResponse("a-jwt", "a-rt", DateTime.UtcNow.AddMinutes(30))));
+        sender
+            .Send(
+                Arg.Do<ChangeUserPasswordCommand>(c => userChange = c),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(new TokenResponse("u-jwt", "u-rt", DateTime.UtcNow.AddMinutes(30)))
+            );
+        sender
+            .Send(
+                Arg.Do<ChangeAdminPasswordCommand>(c => adminChange = c),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(new TokenResponse("a-jwt", "a-rt", DateTime.UtcNow.AddMinutes(30)))
+            );
 
         var branding = Microsoft.Extensions.Options.Options.Create(
             new BrandingSettings { CookiePrefix = "scripe" }
@@ -240,12 +310,20 @@ public sealed class PasswordRotationAndCookieParityTests
     public async Task UserLogoutScope_And_MembershipModeMfaWall_ShouldRespectCentralFederationAndTargetPolicy()
     {
         var sender = Substitute.For<ISender>();
-        sender.Send(Arg.Any<RevokeRefreshTokenCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success());
-        var branding = Microsoft.Extensions.Options.Options.Create(new BrandingSettings { CookiePrefix = "scripe" });
+        sender
+            .Send(Arg.Any<RevokeRefreshTokenCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        var branding = Microsoft.Extensions.Options.Options.Create(
+            new BrandingSettings { CookiePrefix = "scripe" }
+        );
         var fedOpts = Microsoft.Extensions.Options.Options.Create(
-            new global::Identity.Application.Options.CentralFederationOptions { Enabled = true });
+            new global::Identity.Application.Options.CentralFederationOptions { Enabled = true }
+        );
 
-        var appLogoutCtx = new DefaultHttpContext { Request = { Headers = { Cookie = "scripe_refresh_token=rt-app" } } };
+        var appLogoutCtx = new DefaultHttpContext
+        {
+            Request = { Headers = { Cookie = "scripe_refresh_token=rt-app" } },
+        };
         var userCtrl = new UserAuthController(sender, branding, fedOpts)
         {
             ControllerContext = new ControllerContext { HttpContext = appLogoutCtx },
@@ -255,25 +333,45 @@ public sealed class PasswordRotationAndCookieParityTests
         appCookies.Should().Contain("scripe_refresh_token=;");
         appCookies.Should().NotContain("scripe.oidc.session=;");
 
-        var centralLogoutCtx = new DefaultHttpContext { Request = { QueryString = new QueryString("?logoutScope=central") } };
+        var centralLogoutCtx = new DefaultHttpContext
+        {
+            Request = { QueryString = new QueryString("?logoutScope=central") },
+        };
         userCtrl.ControllerContext = new ControllerContext { HttpContext = centralLogoutCtx };
         await userCtrl.Logout(null);
-        centralLogoutCtx.Response.Headers.SetCookie.ToString().Should().Contain("scripe.oidc.session=;");
+        centralLogoutCtx
+            .Response.Headers.SetCookie.ToString()
+            .Should()
+            .Contain("scripe.oidc.session=;");
 
         var adminId = Guid.NewGuid();
         var targetTenantId = Guid.NewGuid();
-        var policySvc = Substitute.For<global::Identity.Application.Abstractions.ISecurityPolicyService>();
-        policySvc.GetEffectivePolicyAsync(targetTenantId, Arg.Any<CancellationToken>()).Returns(
-            new global::Identity.Application.Abstractions.EffectiveSecurityPolicyDto(
-                targetTenantId,
-                new(8, 128, false, false, false, false, null, 0, false),
-                new(5, 15),
-                new(Require2FA: true),
-                new(30, 7, 60, null),
-                new(10, 10, 3, 15, 5, 60)));
+        var policySvc =
+            Substitute.For<global::Identity.Application.Abstractions.ISecurityPolicyService>();
+        policySvc
+            .GetEffectivePolicyAsync(targetTenantId, Arg.Any<CancellationToken>())
+            .Returns(
+                new global::Identity.Application.Abstractions.EffectiveSecurityPolicyDto(
+                    targetTenantId,
+                    new(8, 128, false, false, false, false, null, 0, false),
+                    new(5, 15),
+                    new(Require2FA: true),
+                    new(30, 7, 60, null),
+                    new(10, 10, 3, 15, 5, 60)
+                )
+            );
         var adminRepo = Substitute.For<global::Identity.Domain.Interfaces.IAdminRepository>();
-        adminRepo.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new global::Identity.Domain.Entities.Admin { Id = adminId, IsActive = true, IsAccountActivated = true, IsTwoFactorEnabled = false });
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(
+                new global::Identity.Domain.Entities.Admin
+                {
+                    Id = adminId,
+                    IsActive = true,
+                    IsAccountActivated = true,
+                    IsTwoFactorEnabled = false,
+                }
+            );
 
         var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
         services.AddSingleton(policySvc);
@@ -285,11 +383,19 @@ public sealed class PasswordRotationAndCookieParityTests
         {
             RequestServices = sp,
             Request = { Method = HttpMethods.Get, Path = "/api/v1/crm/leads" },
-            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, adminId.ToString())], "Test")),
+            User = new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, adminId.ToString())],
+                    "Test"
+                )
+            ),
         };
-        switchedHttp.Items[Core.Application.Constants.TenantContextRequestItemKeys.ValidatedContextMode] =
-            Core.Application.Constants.TenantContextRequestItemKeys.MembershipMode;
-        switchedHttp.Items[Core.Application.Constants.TenantContextRequestItemKeys.ValidatedTenantId] = targetTenantId;
+        switchedHttp.Items[
+            Core.Application.Constants.TenantContextRequestItemKeys.ValidatedContextMode
+        ] = Core.Application.Constants.TenantContextRequestItemKeys.MembershipMode;
+        switchedHttp.Items[
+            Core.Application.Constants.TenantContextRequestItemKeys.ValidatedTenantId
+        ] = targetTenantId;
         switchedHttp.Response.Body = new MemoryStream();
 
         await mfaMw.InvokeAsync(switchedHttp);

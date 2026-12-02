@@ -1,6 +1,8 @@
+using System.Collections.ObjectModel;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Microsoft.EntityFrameworkCore;
 using PartyKernel.Domain.Interfaces;
 
 namespace PartyKernel.Infrastructure.Services;
@@ -38,5 +40,47 @@ public sealed class PartyReader : IPartyReader
         }
 
         return new PartySummary(party.Id, tenantId, party.DisplayName);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesByIdsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<Guid> partyIds,
+        CancellationToken ct = default
+    )
+    {
+        if (tenantId == Guid.Empty || partyIds is null || partyIds.Count == 0)
+        {
+            return ReadOnlyDictionary<Guid, string>.Empty;
+        }
+
+        var distinctIds = partyIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (distinctIds.Length == 0)
+        {
+            return ReadOnlyDictionary<Guid, string>.Empty;
+        }
+
+        var rows = await _repository
+            .AsNoTracking()
+            .Where(party =>
+                party.TenantId == tenantId && !party.IsDeleted && distinctIds.Contains(party.Id)
+            )
+            .Select(party => new { party.Id, party.DisplayName })
+            .ToListAsync(ct);
+
+        if (rows.Count == 0)
+        {
+            return ReadOnlyDictionary<Guid, string>.Empty;
+        }
+
+        var result = new Dictionary<Guid, string>(rows.Count);
+        foreach (var row in rows)
+        {
+            if (!string.IsNullOrWhiteSpace(row.DisplayName))
+            {
+                result[row.Id] = row.DisplayName;
+            }
+        }
+
+        return result;
     }
 }

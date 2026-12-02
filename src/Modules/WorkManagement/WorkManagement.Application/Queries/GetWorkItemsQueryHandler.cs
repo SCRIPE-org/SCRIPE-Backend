@@ -45,14 +45,27 @@ public sealed class GetWorkItemsQueryHandler
             "work-items.view"
         );
 
-        var (items, totalCount) = await _repository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            request.Search,
-            request.OwnerEntityTypeKey,
-            ct,
-            scopedActorId
-        );
+        var (items, totalCount) =
+            string.IsNullOrWhiteSpace(request.SortBy)
+            && string.IsNullOrWhiteSpace(request.SortDirection)
+                ? await _repository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    request.OwnerEntityTypeKey,
+                    ct,
+                    scopedActorId
+                )
+                : await _repository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    request.Search,
+                    request.OwnerEntityTypeKey,
+                    ct,
+                    scopedActorId,
+                    request.SortBy,
+                    request.SortDirection
+                );
 
         var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<WorkItemListResponse>(

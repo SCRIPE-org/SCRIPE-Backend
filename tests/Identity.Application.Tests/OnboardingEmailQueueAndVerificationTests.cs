@@ -41,13 +41,20 @@ public sealed class OnboardingEmailQueueAndVerificationTests
     )
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Jwt:Secret"] = SignupJwtSecret })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["Jwt:Secret"] = SignupJwtSecret }
+            )
             .Build();
 
         const string email = "founder@zamalek.example.com";
         var otpService = Substitute.For<IOtpService>();
         otpService
-            .VerifyOtpAsync(email, "123456", OtpPurpose.SignupEmailVerification, Arg.Any<CancellationToken>())
+            .VerifyOtpAsync(
+                email,
+                "123456",
+                OtpPurpose.SignupEmailVerification,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new OtpVerificationResult(true));
 
         var verificationToken = (
@@ -56,15 +63,22 @@ public sealed class OnboardingEmailQueueAndVerificationTests
                 configuration,
                 NullLogger<VerifySignupOtpCommandHandler>.Instance
             ).Handle(new VerifySignupOtpCommand(email, "123456"), CancellationToken.None)
-        ).Value.VerificationToken!;
+        )
+            .Value
+            .VerificationToken!;
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo.CodeExistsAsync("ZAMALEK", null, Arg.Any<CancellationToken>()).Returns(false);
 
         var unitOfWork = Substitute.For<IIdentityUnitOfWork>();
         unitOfWork
-            .ExecuteInTransactionAsync(Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
-            .Returns(ci => ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1)));
+            .ExecuteInTransactionAsync(
+                Arg.Any<Func<CancellationToken, Task>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+                ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1))
+            );
 
         var idEncryption = Substitute.For<IIdEncryptionService>();
         idEncryption.TryDecrypt(Arg.Any<string>()).Returns(Guid.NewGuid());
@@ -72,16 +86,32 @@ public sealed class OnboardingEmailQueueAndVerificationTests
 
         var passwordValidator = Substitute.For<ITenantPasswordValidator>();
         passwordValidator
-            .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<PasswordValidationContext?>(), Arg.Any<CancellationToken>())
+            .ValidateAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success());
 
         var cache = Substitute.For<ICacheService>();
-        cache.TryAddAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>()).Returns(true);
+        cache
+            .TryAddAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         var auditCompleted = false;
         var auditService = Substitute.For<IAuditService>();
         auditService
-            .LogSecurityEventAsync(expectedAuditEvent, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .LogSecurityEventAsync(
+                expectedAuditEvent,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(async _ =>
             {
                 await Task.Yield();
@@ -91,7 +121,10 @@ public sealed class OnboardingEmailQueueAndVerificationTests
         EmailMessage? queuedEmail = null;
         var emailQueue = Substitute.For<IEmailQueue>();
         emailQueue
-            .QueueEmailAsync(Arg.Do<EmailMessage>(m => queuedEmail = m), Arg.Any<CancellationToken>())
+            .QueueEmailAsync(
+                Arg.Do<EmailMessage>(m => queuedEmail = m),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ValueTask.CompletedTask);
 
         var urlResolver = Substitute.For<ITenantUrlResolver>();
@@ -118,7 +151,13 @@ public sealed class OnboardingEmailQueueAndVerificationTests
 
         var jwtService = Substitute.For<IJwtService>();
         jwtService
-            .GenerateAdminToken(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>(), Arg.Any<bool>())
+            .GenerateAdminToken(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool>()
+            )
             .Returns("access-token");
         jwtService.GenerateRefreshToken().Returns("refresh-token");
 
@@ -142,7 +181,9 @@ public sealed class OnboardingEmailQueueAndVerificationTests
             localizer,
             Substitute.For<IMapper>(),
             NullLogger<RegisterTenantSelfServiceCommandHandler>.Instance,
-            Microsoft.Extensions.Options.Options.Create(new TenancySettings { PlatformDomain = "scripe.org" }),
+            Microsoft.Extensions.Options.Options.Create(
+                new TenancySettings { PlatformDomain = "scripe.org" }
+            ),
             cache,
             Substitute.For<ITenantDomainRepository>(),
             emailQueue: emailQueue,
@@ -151,9 +192,24 @@ public sealed class OnboardingEmailQueueAndVerificationTests
 
         var result = await handler.Handle(
             new RegisterTenantSelfServiceCommand(
-                "enc-ed-1", "monthly", "USD", "Hassan Shehata", email, "Password@1234",
-                true, false, verificationToken, "Zamalek SC", "zamalek", "owner",
-                "EG", "en", "Africa/Cairo", null, null, CheckoutMode: checkoutMode
+                "enc-ed-1",
+                "monthly",
+                "USD",
+                "Hassan Shehata",
+                email,
+                "Password@1234",
+                true,
+                false,
+                verificationToken,
+                "Zamalek SC",
+                "zamalek",
+                "owner",
+                "EG",
+                "en",
+                "Africa/Cairo",
+                null,
+                null,
+                CheckoutMode: checkoutMode
             ),
             CancellationToken.None
         );
@@ -186,20 +242,34 @@ public sealed class OnboardingEmailQueueAndVerificationTests
         );
 
         var sessions = Substitute.For<ISignupSessionRepository>();
-        sessions.GetByCheckoutSessionIdAsync("cs_test_123", Arg.Any<CancellationToken>()).Returns(session);
+        sessions
+            .GetByCheckoutSessionIdAsync("cs_test_123", Arg.Any<CancellationToken>())
+            .Returns(session);
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = tenantId, Name = "Al-Ahly SC", Code = "AHLY" });
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Al-Ahly SC",
+                    Code = "AHLY",
+                }
+            );
 
         var urlResolver = Substitute.For<ITenantUrlResolver>();
-        urlResolver.GetLoginUrlAsync(tenantId, "AHLY", Arg.Any<CancellationToken>()).Returns("https://ahly.scripe.org/login");
+        urlResolver
+            .GetLoginUrlAsync(tenantId, "AHLY", Arg.Any<CancellationToken>())
+            .Returns("https://ahly.scripe.org/login");
 
         EmailMessage? queuedEmail = null;
         var emailQueue = Substitute.For<IEmailQueue>();
         emailQueue
-            .QueueEmailAsync(Arg.Do<EmailMessage>(m => queuedEmail = m), Arg.Any<CancellationToken>())
+            .QueueEmailAsync(
+                Arg.Do<EmailMessage>(m => queuedEmail = m),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ValueTask.CompletedTask);
 
         var handler = new SignupCheckoutCompletedEventHandler(
@@ -207,8 +277,12 @@ public sealed class OnboardingEmailQueueAndVerificationTests
             tenantRepo,
             Substitute.For<IIdentityUnitOfWork>(),
             Substitute.For<IEmailSender>(),
-            Microsoft.Extensions.Options.Options.Create(new TenancySettings { PlatformDomain = "scripe.org" }),
-            Microsoft.Extensions.Options.Options.Create(new SignupSettings { FrontendBaseUrl = "https://app.scripe.org" }),
+            Microsoft.Extensions.Options.Options.Create(
+                new TenancySettings { PlatformDomain = "scripe.org" }
+            ),
+            Microsoft.Extensions.Options.Options.Create(
+                new SignupSettings { FrontendBaseUrl = "https://app.scripe.org" }
+            ),
             NullLogger<SignupCheckoutCompletedEventHandler>.Instance,
             emailQueue,
             urlResolver
@@ -216,7 +290,14 @@ public sealed class OnboardingEmailQueueAndVerificationTests
 
         var trialEnd = new DateTime(2027, 1, 15, 0, 0, 0, DateTimeKind.Utc);
         await handler.Handle(
-            new SignupCheckoutCompletedEvent(tenantId, "cs_test_123", "sub_123", "cus_123", true, trialEnd),
+            new SignupCheckoutCompletedEvent(
+                tenantId,
+                "cs_test_123",
+                "sub_123",
+                "cus_123",
+                true,
+                trialEnd
+            ),
             CancellationToken.None
         );
 
@@ -225,7 +306,10 @@ public sealed class OnboardingEmailQueueAndVerificationTests
         queuedEmail!.TemplateName.Should().Be("SignupCheckoutCompleted");
         queuedEmail.SenderRole.Should().Be(EmailSenderRole.Billing);
         queuedEmail.TemplateData!["LoginUrl"].Should().Be("https://ahly.scripe.org/login");
-        queuedEmail.TemplateData["FinalizeUrl"].Should().Be("https://app.scripe.org/signup/finalize?ref=ref.sig");
+        queuedEmail
+            .TemplateData["FinalizeUrl"]
+            .Should()
+            .Be("https://app.scripe.org/signup/finalize?ref=ref.sig");
         queuedEmail.TemplateData["TrialEndsOn"].Should().NotBeNullOrWhiteSpace();
     }
 
@@ -237,7 +321,14 @@ public sealed class OnboardingEmailQueueAndVerificationTests
             .CanSendOtpAsync(Arg.Any<string>(), Arg.Any<OtpPurpose>(), Arg.Any<CancellationToken>())
             .Returns(new OtpSendCheckResult(true));
         otpService
-            .GenerateOtpAsync(Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<OtpPurpose>(), Arg.Any<CancellationToken>())
+            .GenerateOtpAsync(
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<OtpPurpose>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns("654321");
 
         IDictionary<string, string>? signupData = null;
@@ -245,30 +336,68 @@ public sealed class OnboardingEmailQueueAndVerificationTests
         var sender = Substitute.For<IEmailSender>();
         sender.ForRole(EmailSenderRole.Auth).Returns(sender);
         sender
-            .When(s => s.SendTemplatedEmailAsync(Arg.Any<string>(), "SignupVerification", Arg.Any<IDictionary<string, string>>(), Arg.Any<CancellationToken>()))
+            .When(s =>
+                s.SendTemplatedEmailAsync(
+                    Arg.Any<string>(),
+                    "SignupVerification",
+                    Arg.Any<IDictionary<string, string>>(),
+                    Arg.Any<CancellationToken>()
+                )
+            )
             .Do(ci => signupData = ci.ArgAt<IDictionary<string, string>>(2));
         sender
-            .When(s => s.SendTemplatedEmailAsync(Arg.Any<string>(), "EmailVerification", Arg.Any<IDictionary<string, string>>(), Arg.Any<CancellationToken>()))
+            .When(s =>
+                s.SendTemplatedEmailAsync(
+                    Arg.Any<string>(),
+                    "EmailVerification",
+                    Arg.Any<IDictionary<string, string>>(),
+                    Arg.Any<CancellationToken>()
+                )
+            )
             .Do(ci => dossierData = ci.ArgAt<IDictionary<string, string>>(2));
 
         var tenantId = Guid.NewGuid();
         var policyService = Substitute.For<ISecurityPolicyService>();
-        policyService.GetEffectivePolicyAsync(null, Arg.Any<CancellationToken>()).Returns(BuildPolicy(null, 14));
-        policyService.GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>()).Returns(BuildPolicy(tenantId, 19));
+        policyService
+            .GetEffectivePolicyAsync(null, Arg.Any<CancellationToken>())
+            .Returns(BuildPolicy(null, 14));
+        policyService
+            .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(BuildPolicy(tenantId, 19));
 
-        await new SendSignupOtpCommandHandler(otpService, sender, NullLogger<SendSignupOtpCommandHandler>.Instance, policyService)
-            .Handle(new SendSignupOtpCommand("new@scripe.test"), CancellationToken.None);
+        await new SendSignupOtpCommandHandler(
+            otpService,
+            sender,
+            NullLogger<SendSignupOtpCommandHandler>.Instance,
+            policyService
+        ).Handle(new SendSignupOtpCommand("new@scripe.test"), CancellationToken.None);
 
         var adminId = Guid.NewGuid();
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo
             .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns(new Admin { Id = adminId, TenantId = tenantId, Username = "ahly_admin", Email = "admin@ahly.test", IsActive = true });
+            .Returns(
+                new Admin
+                {
+                    Id = adminId,
+                    TenantId = tenantId,
+                    Username = "ahly_admin",
+                    Email = "admin@ahly.test",
+                    IsActive = true,
+                }
+            );
 
         await new SendAccountDossierVerificationCommandHandler(
-            adminRepo, otpService, sender, Substitute.For<ILocalizer>(),
-            NullLogger<SendAccountDossierVerificationCommandHandler>.Instance, securityPolicyService: policyService
-        ).Handle(new SendAccountDossierVerificationCommand(adminId, null, "username"), CancellationToken.None);
+            adminRepo,
+            otpService,
+            sender,
+            Substitute.For<ILocalizer>(),
+            NullLogger<SendAccountDossierVerificationCommandHandler>.Instance,
+            securityPolicyService: policyService
+        ).Handle(
+            new SendAccountDossierVerificationCommand(adminId, null, "username"),
+            CancellationToken.None
+        );
 
         signupData!["ExpiresInMinutes"].Should().Be("14");
         dossierData!["ExpiresInMinutes"].Should().Be("19");

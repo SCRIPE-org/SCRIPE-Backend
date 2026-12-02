@@ -40,7 +40,14 @@ public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
         Guid? principalTenantId,
         string? principalTenantCode,
         CancellationToken ct = default
-    ) => ValidateOriginAsync("AdminLogin", requestOrigin, principalTenantId, principalTenantCode, ct);
+    ) =>
+        ValidateOriginAsync(
+            "AdminLogin",
+            requestOrigin,
+            principalTenantId,
+            principalTenantCode,
+            ct
+        );
 
     /// <inheritdoc />
     public Task<Error?> ValidateRefreshOriginAsync(
@@ -82,10 +89,7 @@ public sealed class AuthOriginPolicyEvaluator : IAuthOriginPolicyEvaluator
         }
 
         var scheme = originUri.Scheme.ToLowerInvariant();
-        if (
-            scheme != "https"
-            && !(scheme == "http" && IsLoopbackHost(originUri.Host))
-        )
+        if (scheme != "https" && !(scheme == "http" && IsLoopbackHost(originUri.Host)))
         {
             return await RejectAndAuditAsync(
                 operation,

@@ -189,8 +189,13 @@ public sealed partial class CloseOpportunityCommandHandler
         }
 
         if (
-            await CrmWriteFlsGuard.EnsureAllowedAsync(_restrictedFieldsResolver, _currentUser, request, ct)
-            is { } flsErr
+            await CrmWriteFlsGuard.EnsureAllowedAsync(
+                _restrictedFieldsResolver,
+                _currentUser,
+                request,
+                ct
+            ) is
+            { } flsErr
         )
         {
             return flsErr;

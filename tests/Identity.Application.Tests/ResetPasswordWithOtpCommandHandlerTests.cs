@@ -74,7 +74,9 @@ public sealed class ResetPasswordWithOtpCommandHandlerTests
                 Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>()));
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
 
         _handler = new ResetPasswordWithOtpCommandHandler(
             _otpService,

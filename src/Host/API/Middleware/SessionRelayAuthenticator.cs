@@ -131,7 +131,12 @@ public sealed partial class SessionRelayAuthenticator
         }
 
         if (
-            !long.TryParse(tsValue, NumberStyles.None, CultureInfo.InvariantCulture, out var tsSeconds)
+            !long.TryParse(
+                tsValue,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var tsSeconds
+            )
             || Math.Abs(_timeProvider.GetUtcNow().ToUnixTimeSeconds() - tsSeconds) > MaxSkewSeconds
         )
         {
@@ -164,7 +169,8 @@ public sealed partial class SessionRelayAuthenticator
         var bodySha256 = Convert.ToHexString(SHA256.HashData(bodyBytes)).ToLowerInvariant();
         var method = context.Request.Method.ToUpperInvariant();
         var path = context.Request.Path.Value ?? "/";
-        var canonicalPayload = $"{method}\n{path}\n{bodySha256}\n{nonceValue}\n{tsValue}\n{clientIpValue}";
+        var canonicalPayload =
+            $"{method}\n{path}\n{bodySha256}\n{nonceValue}\n{tsValue}\n{clientIpValue}";
 
         var keyBytes = Encoding.UTF8.GetBytes(secret);
         var expectedHex = Convert
@@ -177,7 +183,11 @@ public sealed partial class SessionRelayAuthenticator
         );
         if (!sigMatches)
         {
-            _logger.LogWarning("SessionRelay: HMAC verification failed for {Method} {Path}.", method, path);
+            _logger.LogWarning(
+                "SessionRelay: HMAC verification failed for {Method} {Path}.",
+                method,
+                path
+            );
             return SessionRelayValidationOutcome.Fail(
                 StatusCodes.Status401Unauthorized,
                 "SESSION_RELAY_INVALID_SIGNATURE",

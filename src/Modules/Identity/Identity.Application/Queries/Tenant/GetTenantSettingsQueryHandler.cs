@@ -142,8 +142,7 @@ public sealed class GetTenantSettingsQueryHandler
             AuthenticationMode =
                 settings?.AuthenticationMode
                 ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
-            AllowOwnerBreakGlassLocalLogin =
-                settings?.AllowOwnerBreakGlassLocalLogin ?? true,
+            AllowOwnerBreakGlassLocalLogin = settings?.AllowOwnerBreakGlassLocalLogin ?? true,
         };
     }
 }

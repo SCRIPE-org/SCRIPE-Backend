@@ -90,7 +90,9 @@ public sealed class VerifiedOriginEvaluatorAndEvictionTests
         var evaluator = CreateEvaluator(domainRepo);
 
         // First call queries repository and caches true
-        (await evaluator.IsVerifiedOriginAsync("https://portal.club.com")).Should().BeTrue();
+        (await evaluator.IsVerifiedOriginAsync("https://portal.club.com"))
+            .Should()
+            .BeTrue();
         (await evaluator.IsVerifiedOriginAsync("https://portal.club.com")).Should().BeTrue();
         await domainRepo
             .Received(1)
@@ -137,7 +139,13 @@ public sealed class VerifiedOriginEvaluatorAndEvictionTests
         idEnc.TryDecrypt("enc-d").Returns(domainId);
         idEnc.Encrypt(domainId).Returns("enc-d");
         var dns = Substitute.For<IDnsVerificationService>();
-        dns.VerifyDomainAsync("fans.club.org", "tok-123", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        dns.VerifyDomainAsync(
+                "fans.club.org",
+                "tok-123",
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new DnsVerificationResult(true, true, true, "ok", null));
         var localizer = Substitute.For<ILocalizer>();
         var evaluator = Substitute.For<IVerifiedOriginEvaluator>();
@@ -177,10 +185,24 @@ public sealed class VerifiedOriginEvaluatorAndEvictionTests
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = tenantId, Name = "Club", Code = "club" });
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Club",
+                    Code = "club",
+                }
+            );
         tenantRepo
             .GetByIdAsync(childId, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = childId, Name = "Child", Code = "child" });
+            .Returns(
+                new Tenant
+                {
+                    Id = childId,
+                    Name = "Child",
+                    Code = "child",
+                }
+            );
         tenantRepo.GetDescendantIdsAsync(tenantId, Arg.Any<CancellationToken>()).Returns([childId]);
 
         var adminRepo = Substitute.For<IAdminRepository>();

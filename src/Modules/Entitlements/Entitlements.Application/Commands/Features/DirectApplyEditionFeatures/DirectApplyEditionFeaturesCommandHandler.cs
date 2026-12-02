@@ -92,10 +92,7 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         var nameToFeature = edition
             .Features.Where(f => f.Feature != null)
             .GroupBy(f => f.Feature.Name)
-            .ToDictionary(
-                g => g.Key,
-                g => g.FirstOrDefault(f => !f.IsDeleted) ?? g.First()
-            );
+            .ToDictionary(g => g.Key, g => g.FirstOrDefault(f => !f.IsDeleted) ?? g.First());
 
         // GAP-E1 FIX: If any requested features are not yet assigned to this edition,
         // load active catalog features and instantiate new EditionFeature records.

@@ -38,9 +38,12 @@ public sealed class CrmWriteFieldSecurityTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICRMUnitOfWork _unitOfWork = Substitute.For<ICRMUnitOfWork>();
-    private readonly ICrmPartyReadService _partyReadService = Substitute.For<ICrmPartyReadService>();
-    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
-    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly ICrmPartyReadService _partyReadService =
+        Substitute.For<ICrmPartyReadService>();
+    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy =
+        Substitute.For<ICrmRecordVisibilityPolicy>();
+    private readonly IRestrictedFieldsResolver _restrictedFields =
+        Substitute.For<IRestrictedFieldsResolver>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     public CrmWriteFieldSecurityTests()
@@ -55,16 +58,13 @@ public sealed class CrmWriteFieldSecurityTests
         _idEncryption
             .TryDecrypt(Arg.Any<string>())
             .Returns(ci => Guid.TryParse(ci.Arg<string>(), out var id) ? id : (Guid?)null);
-        _idEncryption
-            .Encrypt(Arg.Any<Guid>())
-            .Returns(ci => ci.Arg<Guid>().ToString("D"));
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("D"));
 
         _restrictedFields
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
-        _localizer[Arg.Any<string>(), Arg.Any<object>()]
-            .Returns("Field access restricted");
+        _localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("Field access restricted");
 
         _visibilityPolicy
             .ResolveActiveGrantsAsync(
@@ -157,7 +157,9 @@ public sealed class CrmWriteFieldSecurityTests
 
         var handlerResult = await handler.Handle(command, CancellationToken.None);
         handlerResult.IsSuccess.Should().BeTrue();
-        await accountRepo.Received(1).AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
+        await accountRepo
+            .Received(1)
+            .AddAsync(Arg.Any<CrmAccountPartyRef>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -293,10 +295,7 @@ public sealed class CrmWriteFieldSecurityTests
             restrictedFieldsResolver: _restrictedFields
         );
         var updateResult = await updateHandler.Handle(
-            new UpdateContactCommand(
-                Id: contactId.ToString("D"),
-                DepartmentName: "Executive"
-            ),
+            new UpdateContactCommand(Id: contactId.ToString("D"), DepartmentName: "Executive"),
             CancellationToken.None
         );
 
@@ -331,7 +330,10 @@ public sealed class CrmWriteFieldSecurityTests
         );
 
         var activityNext = Substitute.For<RequestHandlerDelegate<Result<SalesActivityDto>>>();
-        var behaviorActivityResult = await BehaviorFor<CreateSalesActivityCommand, SalesActivityDto>()
+        var behaviorActivityResult = await BehaviorFor<
+            CreateSalesActivityCommand,
+            SalesActivityDto
+        >()
             .Handle(createActivityCmd, activityNext, CancellationToken.None);
         behaviorActivityResult.ShouldBeFailure(ErrorCodes.FieldRestricted);
         await activityNext.DidNotReceive()();
@@ -348,7 +350,10 @@ public sealed class CrmWriteFieldSecurityTests
             idempotencyStore: null,
             restrictedFieldsResolver: _restrictedFields
         );
-        var directActivityResult = await activityHandler.Handle(createActivityCmd, CancellationToken.None);
+        var directActivityResult = await activityHandler.Handle(
+            createActivityCmd,
+            CancellationToken.None
+        );
         directActivityResult.ShouldBeFailure(ErrorCodes.FieldRestricted);
         await activityRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
 
@@ -386,18 +391,37 @@ public sealed class CrmWriteFieldSecurityTests
             idempotencyStore: null,
             restrictedFieldsResolver: _restrictedFields
         );
-        var directFollowUpResult = await followUpHandler.Handle(followUpCmd, CancellationToken.None);
+        var directFollowUpResult = await followUpHandler.Handle(
+            followUpCmd,
+            CancellationToken.None
+        );
         directFollowUpResult.ShouldBeFailure(ErrorCodes.FieldRestricted);
         await followUpTaskService
             .DidNotReceiveWithAnyArgs()
-            .CreateFollowUpWorkItemAsync(default!, default, default!, default, default, default, default!, default!, default);
+            .CreateFollowUpWorkItemAsync(
+                default!,
+                default,
+                default!,
+                default,
+                default,
+                default,
+                default!,
+                default!,
+                default
+            );
     }
 
     [Fact]
     public async Task MoveLeadStage_And_OpportunityCommands_EnforceAliasesCustomFieldsAndDealConversionFls()
     {
         RestrictFields("crm.leads", "Notes", "QualificationNotes", "secretLeadScore");
-        RestrictFields("crm.opportunities", "ExpectedCloseDate", "Rationale", "estimatedAmount", "vipMargin");
+        RestrictFields(
+            "crm.opportunities",
+            "ExpectedCloseDate",
+            "Rationale",
+            "estimatedAmount",
+            "vipMargin"
+        );
 
         var nextOpp = Substitute.For<RequestHandlerDelegate<Result<CrmOpportunityDto>>>();
         var createOppAliasResult = await BehaviorFor<CreateOpportunityCommand, CrmOpportunityDto>()
@@ -412,7 +436,10 @@ public sealed class CrmWriteFieldSecurityTests
             );
         createOppAliasResult.ShouldBeFailure(ErrorCodes.FieldRestricted);
 
-        var createOppRationaleResult = await BehaviorFor<CreateOpportunityCommand, CrmOpportunityDto>()
+        var createOppRationaleResult = await BehaviorFor<
+            CreateOpportunityCommand,
+            CrmOpportunityDto
+        >()
             .Handle(
                 new CreateOpportunityCommand(
                     Title: "Deal",
@@ -532,7 +559,11 @@ public sealed class CrmWriteFieldSecurityTests
         );
 
         var moveLeadAliasResult = await moveLeadHandler.Handle(
-            new MoveLeadStageCommand(leadId.ToString("D"), "lead.converted", Reason: "Restricted note"),
+            new MoveLeadStageCommand(
+                leadId.ToString("D"),
+                "lead.converted",
+                Reason: "Restricted note"
+            ),
             CancellationToken.None
         );
         moveLeadAliasResult.ShouldBeFailure(ErrorCodes.FieldRestricted);
@@ -690,7 +721,10 @@ public sealed class CrmWriteFieldSecurityTests
             IdempotencyKey: key
         );
         createValidator.Validate(omittedCreateCmd).IsValid.Should().BeTrue();
-        createValidator.Validate(omittedCreateCmd with { CurrencyCode = "" }).IsValid.Should().BeFalse();
+        createValidator
+            .Validate(omittedCreateCmd with { CurrencyCode = "" })
+            .IsValid.Should()
+            .BeFalse();
 
         var omittedConvertCmd = new ConvertLeadToOpportunityCommand(
             LeadId: Guid.NewGuid().ToString("D"),
@@ -700,7 +734,10 @@ public sealed class CrmWriteFieldSecurityTests
             IdempotencyKey: key
         );
         convertValidator.Validate(omittedConvertCmd).IsValid.Should().BeTrue();
-        convertValidator.Validate(omittedConvertCmd with { CurrencyCode = "" }).IsValid.Should().BeFalse();
+        convertValidator
+            .Validate(omittedConvertCmd with { CurrencyCode = "" })
+            .IsValid.Should()
+            .BeFalse();
 
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
         var pipelineId = Guid.NewGuid();
@@ -742,14 +779,23 @@ public sealed class CrmWriteFieldSecurityTests
             _restrictedFields
         );
 
-        var allowedCreateResult = await createHandler.Handle(omittedCreateCmd, CancellationToken.None);
+        var allowedCreateResult = await createHandler.Handle(
+            omittedCreateCmd,
+            CancellationToken.None
+        );
         allowedCreateResult.IsSuccess.Should().BeTrue();
         await oppRepo
             .Received(1)
-            .AddAsync(Arg.Is<CrmOpportunity>(o => o.CurrencyCode == "SAR"), Arg.Any<CancellationToken>());
+            .AddAsync(
+                Arg.Is<CrmOpportunity>(o => o.CurrencyCode == "SAR"),
+                Arg.Any<CancellationToken>()
+            );
 
         var deniedCreateResult = await createHandler.Handle(
-            omittedCreateCmd with { CurrencyCode = "USD" },
+            omittedCreateCmd with
+            {
+                CurrencyCode = "USD",
+            },
             CancellationToken.None
         );
         deniedCreateResult.ShouldBeFailure(ErrorCodes.FieldRestricted);

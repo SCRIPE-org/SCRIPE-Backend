@@ -153,7 +153,8 @@ public sealed partial class ExternalAuthService : IExternalAuthService
         {
             // Step 1: Verify the token was minted for THIS Facebook application via debug_token.
             var appAccessToken = $"{appId}|{appSecret}";
-            var debugUrl = $"{FacebookDebugTokenEndpoint}?input_token={Uri.EscapeDataString(token)}";
+            var debugUrl =
+                $"{FacebookDebugTokenEndpoint}?input_token={Uri.EscapeDataString(token)}";
             using var debugRequest = new HttpRequestMessage(HttpMethod.Get, debugUrl);
             debugRequest.Headers.Authorization = new AuthenticationHeaderValue(
                 "Bearer",

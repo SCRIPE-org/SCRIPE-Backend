@@ -974,7 +974,9 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>()));
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
         var activateMutationSvc = new PasswordMutationService(
             Substitute.For<IPasswordHasher>(),
             pwVal,
@@ -1068,7 +1070,9 @@ public sealed class AuthSsoPasskeySignupSecurityTests
                 Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>()));
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
         var resetMutationSvc = new PasswordMutationService(
             Substitute.For<IPasswordHasher>(),
             pwVal,

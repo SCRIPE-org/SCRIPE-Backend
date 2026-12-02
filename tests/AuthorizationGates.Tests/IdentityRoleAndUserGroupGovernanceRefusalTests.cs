@@ -34,7 +34,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
     private readonly PassthroughLocalizer _l = new();
     private readonly FakeIdEncryptionService _enc = new();
 
-    private static AdminEntity AdminWithPriority(Guid adminId, int priority, bool isActiveRole = true)
+    private static AdminEntity AdminWithPriority(
+        Guid adminId,
+        int priority,
+        bool isActiveRole = true
+    )
     {
         var role = new RoleEntity
         {
@@ -151,7 +155,9 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         result.Error.Code.Should().Be(ErrorCodes.RoleInsufficientPriority);
-        await roleRepo.DidNotReceive().AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
+        await roleRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -265,7 +271,9 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         result.Error.Code.Should().Be(ErrorCodes.RoleInsufficientPriority);
-        await roleRepo.DidNotReceive().AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
+        await roleRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
     }
 
     // ── UserGroup restriction self-evasion ────────────────────────────────────
@@ -302,8 +310,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await repo
-            .DidNotReceive()
+        await repo.DidNotReceive()
             .AddMembersAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<IEnumerable<Guid>>(),
@@ -373,13 +380,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             .ForTenant(TenantA)
             .WithPermissions("user_groups.update");
 
-        var handler = new RemoveMemberFromGroupCommandHandler(
-            repo,
-            adminRepo,
-            caller,
-            _enc,
-            _l
-        );
+        var handler = new RemoveMemberFromGroupCommandHandler(repo, adminRepo, caller, _enc, _l);
 
         var result = await handler.Handle(
             new RemoveMemberFromGroupCommand(GroupId.ToString(), CallerId.ToString()),
@@ -388,7 +389,8 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await repo.DidNotReceive().RemoveMemberAsync(GroupId, CallerId, Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .RemoveMemberAsync(GroupId, CallerId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -421,7 +423,15 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         );
 
         var result = await handler.Handle(
-            new UpdateUserGroupCommand(GroupId.ToString(), "G", "G", null, null, [], IsActive: false),
+            new UpdateUserGroupCommand(
+                GroupId.ToString(),
+                "G",
+                "G",
+                null,
+                null,
+                [],
+                IsActive: false
+            ),
             CancellationToken.None
         );
 
@@ -465,9 +475,12 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await repo
-            .DidNotReceive()
-            .BulkDeleteAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .BulkDeleteAsync(
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -480,7 +493,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         var repo = Substitute.For<IUserGroupRepository>();
         var features = Substitute.For<IFeatureChecker>();
         features
-            .IsEnabledAsync(TenantA, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantA,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         repo.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>())
             .Returns(RestrictingGroupFor(GroupId, CallerId));
@@ -500,9 +517,12 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await repo
-            .DidNotReceive()
-            .BulkDeleteAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .BulkDeleteAsync(
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -515,7 +535,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         var repo = Substitute.For<IUserGroupRepository>();
         var features = Substitute.For<IFeatureChecker>();
         features
-            .IsEnabledAsync(TenantA, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantA,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         repo.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>())
             .Returns(RestrictingGroupFor(GroupId, CallerId));
@@ -526,7 +550,13 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             .ForTenant(TenantA)
             .WithPermissions("user_groups.update");
 
-        var handler = new BulkUpdateUserGroupsStatusCommandHandler(repo, _enc, features, caller, _l);
+        var handler = new BulkUpdateUserGroupsStatusCommandHandler(
+            repo,
+            _enc,
+            features,
+            caller,
+            _l
+        );
 
         var result = await handler.Handle(
             new BulkUpdateUserGroupsStatusCommand([GroupId.ToString()], IsActive: false),
@@ -535,8 +565,7 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await repo
-            .DidNotReceive()
+        await repo.DidNotReceive()
             .BulkUpdateStatusAsync(
                 Arg.Any<IEnumerable<Guid>>(),
                 Arg.Any<bool>(),
@@ -555,7 +584,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         var repo = Substitute.For<IUserGroupRepository>();
         var features = Substitute.For<IFeatureChecker>();
         features
-            .IsEnabledAsync(TenantA, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantA,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         var group = RestrictingGroupFor(GroupId, CallerId);
         repo.GetPagedAsync(
@@ -597,9 +630,12 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await repo
-            .DidNotReceive()
-            .BulkDeleteAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .BulkDeleteAsync(
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -612,7 +648,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         var repo = Substitute.For<IUserGroupRepository>();
         var features = Substitute.For<IFeatureChecker>();
         features
-            .IsEnabledAsync(TenantA, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantA,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         var group = RestrictingGroupFor(GroupId, CallerId);
         repo.GetPagedAsync(
@@ -648,14 +688,16 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         );
 
         var result = await handler.Handle(
-            new BulkUpdateAllUserGroupsStatusCommand(new BulkUserGroupsFilterRequest(), IsActive: false),
+            new BulkUpdateAllUserGroupsStatusCommand(
+                new BulkUserGroupsFilterRequest(),
+                IsActive: false
+            ),
             CancellationToken.None
         );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await repo
-            .DidNotReceive()
+        await repo.DidNotReceive()
             .BulkUpdateStatusAsync(
                 Arg.Any<IEnumerable<Guid>>(),
                 Arg.Any<bool>(),
@@ -686,14 +728,23 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
 
         var result = await handler.Handle(
             new CreateAccountGovernanceActionCommand(
-                new CreateAccountGovernanceActionRequest("BreakGlass", null, ["roles.view"], null, null, "test")
+                new CreateAccountGovernanceActionRequest(
+                    "BreakGlass",
+                    null,
+                    ["roles.view"],
+                    null,
+                    null,
+                    "test"
+                )
             ),
             CancellationToken.None
         );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await adminRepo.DidNotReceive().GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await adminRepo
+            .DidNotReceive()
+            .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     // ── DeleteRole priority governance & MembershipMode isolation ──────────────
@@ -732,7 +783,9 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             .Returns([TenantA]);
 
         var guardian = Substitute.For<ITenantGuardianService>();
-        guardian.ValidateRoleDeletion(RoleId, Arg.Any<CancellationToken>()).Returns(Result.Success());
+        guardian
+            .ValidateRoleDeletion(RoleId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
 
         var caller = FakeCurrentUser
             .Authenticated()
@@ -753,7 +806,10 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             caller
         );
 
-        var result = await handler.Handle(new DeleteRoleCommand(RoleId.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteRoleCommand(RoleId.ToString()),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
@@ -804,7 +860,9 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
             .Returns([TenantA]);
 
         var guardian = Substitute.For<ITenantGuardianService>();
-        guardian.ValidateRoleDeletion(RoleId, Arg.Any<CancellationToken>()).Returns(Result.Success());
+        guardian
+            .ValidateRoleDeletion(RoleId, Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
 
         var caller = FakeCurrentUser
             .Authenticated()
@@ -835,7 +893,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         result.Error.Code.Should().Be(ErrorCodes.RoleInsufficientPriority);
         await adminRepo
             .DidNotReceive()
-            .TransferAdminsFromRoleToRoleAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            .TransferAdminsFromRoleToRoleAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
         roleRepo.DidNotReceive().Delete(Arg.Any<RoleEntity>());
     }
 
@@ -849,7 +911,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         var targetTenant = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
         var roleRepo = Substitute.For<IRoleRepository>();
         roleRepo
-            .GetByCodeForTenantOrSystemAsync("TENANT_OPERATOR", targetTenant, Arg.Any<CancellationToken>())
+            .GetByCodeForTenantOrSystemAsync(
+                "TENANT_OPERATOR",
+                targetTenant,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new RoleEntity
                 {
@@ -896,18 +962,34 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         );
 
         var result = await handler.Handle(
-            new CreateRoleCommand("Escalated", "مصعد", "ESC_ROLE", null, null, targetTenant.ToString(), 10),
+            new CreateRoleCommand(
+                "Escalated",
+                "مصعد",
+                "ESC_ROLE",
+                null,
+                null,
+                targetTenant.ToString(),
+                10
+            ),
             CancellationToken.None
         );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         result.Error.Code.Should().Be(ErrorCodes.RoleInsufficientPriority);
-        await adminRepo.DidNotReceive().GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await adminRepo
+            .DidNotReceive()
+            .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await roleRepo
             .DidNotReceive()
-            .GetByCodeForTenantOrSystemAsync("SUPER_ADMIN", targetTenant, Arg.Any<CancellationToken>());
-        await roleRepo.DidNotReceive().AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
+            .GetByCodeForTenantOrSystemAsync(
+                "SUPER_ADMIN",
+                targetTenant,
+                Arg.Any<CancellationToken>()
+            );
+        await roleRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<RoleEntity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -920,7 +1002,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         var roleRepo = Substitute.For<IRoleRepository>();
         var features = Substitute.For<IFeatureChecker>();
         features
-            .IsEnabledAsync(TenantA, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantA,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
@@ -948,7 +1034,11 @@ public sealed class IdentityRoleAndUserGroupGovernanceRefusalTests
         var roleRepo = Substitute.For<IRoleRepository>();
         var features = Substitute.For<IFeatureChecker>();
         features
-            .IsEnabledAsync(TenantA, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantA,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
 

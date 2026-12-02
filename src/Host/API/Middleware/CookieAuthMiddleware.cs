@@ -74,18 +74,19 @@ public partial class CookieAuthMiddleware
         }
 
         var relayAuthenticated = relayOutcome.IsAuthenticated;
-        var remainder = isAdminChangePasswordRoute
-            ? "/change-password"
-            : path[prefix.Length..];
-        var suffix = isAdminChangePasswordRoute
-            ? "/change-password"
-            : GetRouteSuffix(path, prefix);
+        var remainder = isAdminChangePasswordRoute ? "/change-password" : path[prefix.Length..];
+        var suffix = isAdminChangePasswordRoute ? "/change-password" : GetRouteSuffix(path, prefix);
 
         var shouldInjectCookie = MatchesRoute(remainder, suffix, _options.CookieReadSuffixes);
-        var shouldInterceptResponse = MatchesRoute(remainder, suffix, _options.TokenResponseSuffixes);
+        var shouldInterceptResponse = MatchesRoute(
+            remainder,
+            suffix,
+            _options.TokenResponseSuffixes
+        );
         var shouldClearCookie = MatchesRoute(remainder, suffix, _options.CookieClearSuffixes);
 
-        var preResolvedClearOidc = shouldClearCookie && await ResolveClearOidcOnLogoutAsync(context);
+        var preResolvedClearOidc =
+            shouldClearCookie && await ResolveClearOidcOnLogoutAsync(context);
 
         if (!relayAuthenticated && shouldInjectCookie)
         {
@@ -102,12 +103,13 @@ public partial class CookieAuthMiddleware
             await _next(context);
             if (context.Response.StatusCode is >= 200 and < 400)
             {
-                var clearOidc = context.Items.TryGetValue(
-                    API.Security.AuthLogoutScopeHelper.ClearOidcSessionItemKey,
-                    out var decided
-                ) && decided is bool decidedBool
-                    ? decidedBool
-                    : preResolvedClearOidc;
+                var clearOidc =
+                    context.Items.TryGetValue(
+                        API.Security.AuthLogoutScopeHelper.ClearOidcSessionItemKey,
+                        out var decided
+                    ) && decided is bool decidedBool
+                        ? decidedBool
+                        : preResolvedClearOidc;
                 ClearRefreshTokenCookie(context, clearOidc);
             }
             return;
@@ -270,7 +272,10 @@ public partial class CookieAuthMiddleware
 
         context.Items[CookieConsumedContextKey] = true;
         context.Request.EnableBuffering();
-        var bodyText = await new StreamReader(context.Request.Body, leaveOpen: true).ReadToEndAsync();
+        var bodyText = await new StreamReader(
+            context.Request.Body,
+            leaveOpen: true
+        ).ReadToEndAsync();
         context.Request.Body.Position = 0;
 
         try

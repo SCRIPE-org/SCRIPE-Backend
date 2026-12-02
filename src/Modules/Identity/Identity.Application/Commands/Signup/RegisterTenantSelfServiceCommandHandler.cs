@@ -143,8 +143,7 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
         // ═══════════════════════════════════════════════════════════════════
         // Step 1: Validate email verification token
         // ═══════════════════════════════════════════════════════════════════
-        var hmacSecret =
-            _configuration["SignupSecurity:HmacKey"] ?? _configuration["Jwt:Secret"];
+        var hmacSecret = _configuration["SignupSecurity:HmacKey"] ?? _configuration["Jwt:Secret"];
         if (string.IsNullOrEmpty(hmacSecret))
         {
             return Error.Problem(

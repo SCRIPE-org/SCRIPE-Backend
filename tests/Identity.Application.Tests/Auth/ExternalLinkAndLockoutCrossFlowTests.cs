@@ -36,12 +36,25 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
     {
         var adminId = Guid.NewGuid();
         var linkId = Guid.NewGuid();
-        var admin = new Admin { Id = adminId, Username = "sso.only", PasswordHash = "" };
+        var admin = new Admin
+        {
+            Id = adminId,
+            Username = "sso.only",
+            PasswordHash = "",
+        };
 
         var extRepo = Substitute.For<IExternalLoginRepository>();
         extRepo
             .GetByIdAsync(linkId, Arg.Any<CancellationToken>())
-            .Returns(new ExternalLogin { Id = linkId, AdminId = adminId, ProviderName = "google", ProviderKey = "g-1" });
+            .Returns(
+                new ExternalLogin
+                {
+                    Id = linkId,
+                    AdminId = adminId,
+                    ProviderName = "google",
+                    ProviderKey = "g-1",
+                }
+            );
         extRepo.CountByAdminIdAsync(adminId, Arg.Any<CancellationToken>()).Returns(1);
 
         var adminRepo = Substitute.For<IAdminRepository>();
@@ -75,10 +88,24 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         // User unlink: no password, no verified phone, single external link -> blocked!
         var userId = Guid.NewGuid();
         var userLinkId = Guid.NewGuid();
-        var user = new User { Id = userId, Username = "u.sso", PasswordHash = "", IsPhoneVerified = false };
+        var user = new User
+        {
+            Id = userId,
+            Username = "u.sso",
+            PasswordHash = "",
+            IsPhoneVerified = false,
+        };
         extRepo
             .GetByIdAsync(userLinkId, Arg.Any<CancellationToken>())
-            .Returns(new ExternalLogin { Id = userLinkId, UserId = userId, ProviderName = "google", ProviderKey = "u-1" });
+            .Returns(
+                new ExternalLogin
+                {
+                    Id = userLinkId,
+                    UserId = userId,
+                    ProviderName = "google",
+                    ProviderKey = "u-1",
+                }
+            );
         extRepo.CountByUserIdAsync(userId, Arg.Any<CancellationToken>()).Returns(1);
         var userRepo = Substitute.For<IUserRepository>();
         userRepo.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
@@ -88,13 +115,23 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             Substitute.For<IIdentityUnitOfWork>(),
             userRepo
         );
-        (await userUnlink.Handle(new UnlinkUserExternalAccountCommand(userId, userLinkId), CancellationToken.None))
+        (
+            await userUnlink.Handle(
+                new UnlinkUserExternalAccountCommand(userId, userLinkId),
+                CancellationToken.None
+            )
+        )
             .IsFailure.Should()
             .BeTrue();
 
         user.IsPhoneVerified = true;
         user.PhoneNumber = "+201000000001";
-        (await userUnlink.Handle(new UnlinkUserExternalAccountCommand(userId, userLinkId), CancellationToken.None))
+        (
+            await userUnlink.Handle(
+                new UnlinkUserExternalAccountCommand(userId, userLinkId),
+                CancellationToken.None
+            )
+        )
             .IsSuccess.Should()
             .BeTrue();
     }
@@ -120,12 +157,30 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         var extAuth = Substitute.For<IExternalAuthService>();
         extAuth
             .ValidateTokenAsync("google", "id-tok", Arg.Any<CancellationToken>())
-            .Returns(new ExternalUserInfo("g-sub-1", AuthProvider.Google, "mfa.user@club.test", true, "Mfa", "User", null));
+            .Returns(
+                new ExternalUserInfo(
+                    "g-sub-1",
+                    AuthProvider.Google,
+                    "mfa.user@club.test",
+                    true,
+                    "Mfa",
+                    "User",
+                    null
+                )
+            );
 
         var extRepo = Substitute.For<IExternalLoginRepository>();
         extRepo
             .GetByProviderAsync("google", "g-sub-1", Arg.Any<CancellationToken>())
-            .Returns(new ExternalLogin { Id = Guid.NewGuid(), UserId = userId, ProviderName = "google", ProviderKey = "g-sub-1" });
+            .Returns(
+                new ExternalLogin
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = userId,
+                    ProviderName = "google",
+                    ProviderKey = "g-sub-1",
+                }
+            );
 
         var userRepo = Substitute.For<IUserRepository>();
         userRepo.GetByIdTrackedWithTenantAsync(userId, Arg.Any<CancellationToken>()).Returns(user);
@@ -189,18 +244,30 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         currentUser.GetClaim("jti").Returns("sid-locked-1");
 
         var sudo = new SudoService(
-            new MemoryDistributedCache(Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())),
-            adminRepo, passkeyRepo, Substitute.For<IWebAuthnChallengeRepository>(),
-            Substitute.For<ITenantRepository>(), hasher, Substitute.For<ITfaService>(),
-            Substitute.For<IWebAuthnService>(), Substitute.For<IIdentityUnitOfWork>(),
-            currentUser, Substitute.For<IAuditService>(),
-            Microsoft.Extensions.Options.Options.Create(new JwtOptions { Secret = "sudo-locked-admin-test-key-32-chars!" }),
+            new MemoryDistributedCache(
+                Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
+            ),
+            adminRepo,
+            passkeyRepo,
+            Substitute.For<IWebAuthnChallengeRepository>(),
+            Substitute.For<ITenantRepository>(),
+            hasher,
+            Substitute.For<ITfaService>(),
+            Substitute.For<IWebAuthnService>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            currentUser,
+            Substitute.For<IAuditService>(),
+            Microsoft.Extensions.Options.Options.Create(
+                new JwtOptions { Secret = "sudo-locked-admin-test-key-32-chars!" }
+            ),
             NullLogger<SudoService>.Instance,
             new HttpContextAccessor
             {
                 HttpContext = new DefaultHttpContext
                 {
-                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("jti", "sid-locked-1")], "Test")),
+                    User = new ClaimsPrincipal(
+                        new ClaimsIdentity([new Claim("jti", "sid-locked-1")], "Test")
+                    ),
                 },
             }
         );
@@ -216,12 +283,21 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         admin.LockoutEnd = DateTime.UtcNow.AddMinutes(20);
 
         // 1. Sudo validation, status, verification, and passkey challenge MUST all block.
-        var valAfterLock = await sudo.ValidateCurrentSessionElevationAsync(adminId, elevated.Value.SudoToken);
+        var valAfterLock = await sudo.ValidateCurrentSessionElevationAsync(
+            adminId,
+            elevated.Value.SudoToken
+        );
         valAfterLock.IsValid.Should().BeFalse();
         valAfterLock.FailureCode.Should().Be("Identity.SudoRevokedOrExpired");
         (await sudo.GetStatusAsync(adminId)).IsActive.Should().BeFalse();
-        (await sudo.VerifyAndIssueAsync(adminId, new VerifySudoRequest("password", Password: "Pass!1234")))
-            .IsFailure.Should().BeTrue();
+        (
+            await sudo.VerifyAndIssueAsync(
+                adminId,
+                new VerifySudoRequest("password", Password: "Pass!1234")
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
         (await sudo.BeginPasskeyChallengeAsync(adminId)).IsFailure.Should().BeTrue();
 
         // 2. RefreshTokenCommandHandler MUST block locked-out admin.
@@ -231,13 +307,29 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         refreshRepo
             .GetByTokenAsync("rt-live", Arg.Any<CancellationToken>())
-            .Returns(new RefreshToken { Id = Guid.NewGuid(), AdminId = adminId, Token = "h", CreatedAt = DateTime.UtcNow.AddMinutes(-5), ExpiresAt = DateTime.UtcNow.AddHours(1) });
+            .Returns(
+                new RefreshToken
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId,
+                    Token = "h",
+                    CreatedAt = DateTime.UtcNow.AddMinutes(-5),
+                    ExpiresAt = DateTime.UtcNow.AddHours(1),
+                }
+            );
 
         var refreshHandler = new RefreshTokenCommandHandler(
-            refreshRepo, adminRepo, Substitute.For<IUserRepository>(), Substitute.For<IJwtService>(),
-            Substitute.For<IIdentityUnitOfWork>(), Substitute.For<IAdminSecurityService>(),
-            Substitute.For<IAdminPermissionCache>(), Substitute.For<IAccountRevocationCache>(),
-            Substitute.For<ISubscriptionStatusProvider>(), l, Substitute.For<IMapper>()
+            refreshRepo,
+            adminRepo,
+            Substitute.For<IUserRepository>(),
+            Substitute.For<IJwtService>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IAccountRevocationCache>(),
+            Substitute.For<ISubscriptionStatusProvider>(),
+            l,
+            Substitute.For<IMapper>()
         );
         var refreshBlocked = await refreshHandler.Handle(
             new RefreshTokenCommand("rt-live", "Chrome", "127.0.0.1"),
@@ -283,7 +375,11 @@ public sealed class ExternalLinkAndLockoutCrossFlowTests
             adminRepository: adminRepo
         );
         var handoffBlocked = await handoffHandler.Handle(
-            new RedeemExternalAuthHandoffCommand("code-1", "state-1", BrowserBindingNonce: bindingNonce),
+            new RedeemExternalAuthHandoffCommand(
+                "code-1",
+                "state-1",
+                BrowserBindingNonce: bindingNonce
+            ),
             CancellationToken.None
         );
         handoffBlocked.IsFailure.Should().BeTrue();

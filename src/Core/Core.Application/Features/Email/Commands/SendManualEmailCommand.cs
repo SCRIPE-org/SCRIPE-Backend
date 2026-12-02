@@ -223,10 +223,9 @@ public sealed class SendManualEmailCommandHandler
             RecipientId = recipientId,
             Cc = request.Cc is { Count: > 0 } ? string.Join(",", request.Cc) : null,
             Bcc = request.Bcc is { Count: > 0 } ? string.Join(",", request.Bcc) : null,
-            Attachments =
-                normalizedAttachments is { Count: > 0 }
-                    ? string.Join(",", normalizedAttachments)
-                    : null,
+            Attachments = normalizedAttachments is { Count: > 0 }
+                ? string.Join(",", normalizedAttachments)
+                : null,
         };
 
         await _logRepo.AddAsync(logEntry, cancellationToken);

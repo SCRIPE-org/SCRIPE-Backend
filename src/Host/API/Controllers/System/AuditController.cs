@@ -51,6 +51,8 @@ public sealed class AuditController : ControllerBase
     /// <param name="dateFrom">Optional UTC start date boundary.</param>
     /// <param name="dateTo">Optional UTC end date boundary.</param>
     /// <param name="isSuccess">Optional success outcome filter.</param>
+    /// <param name="sortBy">Optional allowlisted column sort key.</param>
+    /// <param name="sortDirection">Optional sort direction (<c>asc</c> or <c>desc</c>).</param>
     /// <param name="ct">Request cancellation token.</param>
     /// <returns>A paginated list of audit log summaries.</returns>
     [HttpGet("logs")]
@@ -67,6 +69,8 @@ public sealed class AuditController : ControllerBase
         [FromQuery] DateTime? dateFrom = null,
         [FromQuery] DateTime? dateTo = null,
         [FromQuery] bool? isSuccess = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
@@ -88,7 +92,9 @@ public sealed class AuditController : ControllerBase
             correlationId,
             dateFrom,
             dateTo,
-            isSuccess
+            isSuccess,
+            sortBy,
+            sortDirection
         );
 
         var result = await _mediator.Send(query, ct);

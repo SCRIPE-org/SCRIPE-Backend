@@ -99,17 +99,29 @@ internal static partial class AccountScopePolicyHelper
 
             if (admin.GroupRestrictions is { Count: > 0 })
             {
-                var codeToResource = catalogMap.Count > 0
-                    ? catalogMap.ToDictionary(static kvp => kvp.Key, static kvp => kvp.Value.Resource, StringComparer.OrdinalIgnoreCase)
-                    : null;
-                var knownResources = catalogMap.Count > 0
-                    ? catalogMap.Values.Select(static p => p.Resource).ToHashSet(StringComparer.OrdinalIgnoreCase)
-                    : null;
+                var codeToResource =
+                    catalogMap.Count > 0
+                        ? catalogMap.ToDictionary(
+                            static kvp => kvp.Key,
+                            static kvp => kvp.Value.Resource,
+                            StringComparer.OrdinalIgnoreCase
+                        )
+                        : null;
+                var knownResources =
+                    catalogMap.Count > 0
+                        ? catalogMap
+                            .Values.Select(static p => p.Resource)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase)
+                        : null;
                 foreach (var (codeKey, fieldsJson) in admin.GroupRestrictions)
                 {
                     if (ParseStringListJson(fieldsJson).Count == 0)
                         continue;
-                    var res = PermissionResourceNormalizer.ExtractResource(codeKey, codeToResource, knownResources);
+                    var res = PermissionResourceNormalizer.ExtractResource(
+                        codeKey,
+                        codeToResource,
+                        knownResources
+                    );
                     if (!string.IsNullOrWhiteSpace(res))
                         restrictedResources.Add(res);
                 }

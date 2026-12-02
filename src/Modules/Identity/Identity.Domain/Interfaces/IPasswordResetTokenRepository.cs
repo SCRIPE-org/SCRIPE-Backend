@@ -16,7 +16,8 @@ public interface IPasswordResetTokenRepository
     Task<PasswordResetToken?> FindByTokenHashAsync(
         string tokenHash,
         string purpose,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Finds the most recent valid token matching <paramref name="normalizedEmail"/>,
@@ -26,7 +27,8 @@ public interface IPasswordResetTokenRepository
         string normalizedEmail,
         string tokenHash,
         string purpose,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Counts tokens created since <paramref name="sinceUtc"/> for the specified email and purpose,
@@ -37,7 +39,8 @@ public interface IPasswordResetTokenRepository
         string purpose,
         DateTime sinceUtc,
         Guid? scopedTenantId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Atomically increments <see cref="PasswordResetToken.FailedAttempts"/> when the token has not
@@ -47,16 +50,14 @@ public interface IPasswordResetTokenRepository
     Task<bool> TryIncrementFailedAttemptsAsync(
         Guid tokenId,
         int maxAttempts = PasswordResetToken.MaxVerificationAttempts,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Atomically marks a valid unconsumed token as consumed via SQL <c>ExecuteUpdateAsync</c>.
     /// Returns true strictly when exactly 1 row was transitioned from unconsumed to consumed.
     /// </summary>
-    Task<bool> TryConsumeAsync(
-        Guid tokenId,
-        DateTime utcNow,
-        CancellationToken ct = default);
+    Task<bool> TryConsumeAsync(Guid tokenId, DateTime utcNow, CancellationToken ct = default);
 
     /// <summary>
     /// Invalidates any active unconsumed tokens for <paramref name="normalizedEmail"/> and
@@ -67,5 +68,6 @@ public interface IPasswordResetTokenRepository
         string purpose,
         DateTime utcNow,
         Guid? scopedTenantId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

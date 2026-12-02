@@ -21,11 +21,16 @@ public sealed class RedisDataProtectionXmlRepository : IXmlRepository
     public RedisDataProtectionXmlRepository(
         IConnectionMultiplexer connectionMultiplexer,
         string redisKey,
-        ILogger<RedisDataProtectionXmlRepository>? logger = null)
+        ILogger<RedisDataProtectionXmlRepository>? logger = null
+    )
     {
-        _connectionMultiplexer = connectionMultiplexer ?? throw new ArgumentNullException(nameof(connectionMultiplexer));
+        _connectionMultiplexer =
+            connectionMultiplexer ?? throw new ArgumentNullException(nameof(connectionMultiplexer));
         if (string.IsNullOrWhiteSpace(redisKey))
-            throw new ArgumentException("Redis Data Protection key must not be empty.", nameof(redisKey));
+            throw new ArgumentException(
+                "Redis Data Protection key must not be empty.",
+                nameof(redisKey)
+            );
 
         _redisKey = redisKey;
         _logger = logger;
@@ -77,7 +82,10 @@ public sealed class RedisDataProtectionXmlRepository : IXmlRepository
 
         var serialized = element.ToString(SaveOptions.DisableFormatting);
         _connectionMultiplexer.GetDatabase().ListRightPush(_redisKey, serialized);
-        _logger?.LogInformation("Stored Data Protection XML key-ring entry {FriendlyName} in Redis.", friendlyName);
+        _logger?.LogInformation(
+            "Stored Data Protection XML key-ring entry {FriendlyName} in Redis.",
+            friendlyName
+        );
     }
 
     private static XElement ParseXmlSafely(string xml)

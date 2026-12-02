@@ -50,11 +50,21 @@ public class CorsOriginValidatorTests
         var singleLabel = new Uri("https://acme.admin.scripe.org");
         var multiLabel = new Uri("https://a.b.admin.scripe.org");
         CorsOriginValidator
-            .MatchesAnyEntry("https://acme.admin.scripe.org", singleLabel, ["https://*.admin.scripe.org"], allowHttp: false)
+            .MatchesAnyEntry(
+                "https://acme.admin.scripe.org",
+                singleLabel,
+                ["https://*.admin.scripe.org"],
+                allowHttp: false
+            )
             .Should()
             .BeTrue();
         CorsOriginValidator
-            .MatchesAnyEntry("https://a.b.admin.scripe.org", multiLabel, ["https://*.admin.scripe.org"], allowHttp: false)
+            .MatchesAnyEntry(
+                "https://a.b.admin.scripe.org",
+                multiLabel,
+                ["https://*.admin.scripe.org"],
+                allowHttp: false
+            )
             .Should()
             .BeFalse();
     }

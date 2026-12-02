@@ -23,7 +23,9 @@ public sealed partial class Fido2PasskeyService
             )
         )
         {
-            throw new InvalidOperationException($"Invalid WebAuthn ceremony origin '{resolvedOrigin}'.");
+            throw new InvalidOperationException(
+                $"Invalid WebAuthn ceremony origin '{resolvedOrigin}'."
+            );
         }
 
         if (_tenantDomainRepository is not null)
@@ -35,7 +37,8 @@ public sealed partial class Fido2PasskeyService
                     domainRecord.IsVerified
                     && domainRecord.IsActive
                     && !domainRecord.IsDeleted
-                    && domainRecord.Tenant is { IsActive: true, IsDeleted: false, IsSuspended: false };
+                    && domainRecord.Tenant
+                        is { IsActive: true, IsDeleted: false, IsSuspended: false };
                 if (
                     !isDomainHealthy
                     || !expectedTenantId.HasValue
@@ -57,7 +60,10 @@ public sealed partial class Fido2PasskeyService
             if (adminMarkerIndex > 0)
             {
                 var hostTenantCode = host[..adminMarkerIndex];
-                if (hostTenantCode.Contains('.', StringComparison.Ordinal) || !expectedTenantId.HasValue)
+                if (
+                    hostTenantCode.Contains('.', StringComparison.Ordinal)
+                    || !expectedTenantId.HasValue
+                )
                 {
                     throw new InvalidOperationException(
                         $"WebAuthn ceremony origin '{resolvedOrigin}' is not permitted for this principal."
@@ -116,7 +122,9 @@ public sealed partial class Fido2PasskeyService
             )
         )
         {
-            throw new InvalidOperationException($"Invalid WebAuthn origin supplied: '{candidate}'.");
+            throw new InvalidOperationException(
+                $"Invalid WebAuthn origin supplied: '{candidate}'."
+            );
         }
 
         if (IsOriginAllowed(normalizedCandidate, allowedPatterns, _allowHttpLocalhost))
@@ -129,7 +137,10 @@ public sealed partial class Fido2PasskeyService
             && (scheme == "https" || (_allowHttpLocalhost && IsLoopbackHost(host)))
         )
         {
-            var customDomain = await _tenantDomainRepository.GetActiveVerifiedByDomainAsync(host, ct);
+            var customDomain = await _tenantDomainRepository.GetActiveVerifiedByDomainAsync(
+                host,
+                ct
+            );
             if (
                 customDomain is not null
                 && customDomain.IsVerified

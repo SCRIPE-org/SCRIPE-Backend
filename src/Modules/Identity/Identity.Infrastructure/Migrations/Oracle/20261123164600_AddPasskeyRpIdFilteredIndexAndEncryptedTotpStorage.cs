@@ -13,7 +13,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_ADMIN_PASSKEYS_CREDENTIAL_ID",
                 schema: "IDENTITY",
-                table: "ADMIN_PASSKEYS");
+                table: "ADMIN_PASSKEYS"
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "RP_ID",
@@ -21,7 +22,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 table: "WEB_AUTHN_CHALLENGES",
                 type: "VARCHAR2(253)",
                 maxLength: 253,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "TWO_FACTOR_SECRET",
@@ -33,7 +35,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 oldClrType: typeof(string),
                 oldType: "VARCHAR2(100)",
                 oldMaxLength: 100,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "TWO_FACTOR_SECRET",
@@ -45,7 +48,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 oldClrType: typeof(string),
                 oldType: "VARCHAR2(100)",
                 oldMaxLength: 100,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "REGISTRATION_ORIGIN",
@@ -53,7 +57,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 table: "ADMIN_PASSKEYS",
                 type: "VARCHAR2(255)",
                 maxLength: 255,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.AddColumn<string>(
                 name: "RP_ID",
@@ -61,13 +66,15 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 table: "ADMIN_PASSKEYS",
                 type: "VARCHAR2(253)",
                 maxLength: 253,
-                nullable: true);
+                nullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMIN_PASSKEYS_CREDENTIAL_ID",
                 schema: "IDENTITY",
                 table: "ADMIN_PASSKEYS",
-                column: "CREDENTIAL_ID");
+                column: "CREDENTIAL_ID"
+            );
 
             migrationBuilder.Sql(
                 "CREATE UNIQUE INDEX \"IDENTITY\".\"IX_ADMIN_PASSKEYS_ACTIVE_CREDENTIAL_ID\" ON \"IDENTITY\".\"ADMIN_PASSKEYS\" (CASE WHEN \"IS_DELETED\" = 0 THEN \"CREDENTIAL_ID\" END)"
@@ -88,22 +95,22 @@ namespace Identity.Infrastructure.Migrations.Oracle
             migrationBuilder.DropIndex(
                 name: "IX_ADMIN_PASSKEYS_CREDENTIAL_ID",
                 schema: "IDENTITY",
-                table: "ADMIN_PASSKEYS");
+                table: "ADMIN_PASSKEYS"
+            );
 
             migrationBuilder.DropColumn(
                 name: "RP_ID",
                 schema: "IDENTITY",
-                table: "WEB_AUTHN_CHALLENGES");
+                table: "WEB_AUTHN_CHALLENGES"
+            );
 
             migrationBuilder.DropColumn(
                 name: "REGISTRATION_ORIGIN",
                 schema: "IDENTITY",
-                table: "ADMIN_PASSKEYS");
+                table: "ADMIN_PASSKEYS"
+            );
 
-            migrationBuilder.DropColumn(
-                name: "RP_ID",
-                schema: "IDENTITY",
-                table: "ADMIN_PASSKEYS");
+            migrationBuilder.DropColumn(name: "RP_ID", schema: "IDENTITY", table: "ADMIN_PASSKEYS");
 
             migrationBuilder.AlterColumn<string>(
                 name: "TWO_FACTOR_SECRET",
@@ -115,7 +122,8 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 oldClrType: typeof(string),
                 oldType: "VARCHAR2(512)",
                 oldMaxLength: 512,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.AlterColumn<string>(
                 name: "TWO_FACTOR_SECRET",
@@ -127,14 +135,16 @@ namespace Identity.Infrastructure.Migrations.Oracle
                 oldClrType: typeof(string),
                 oldType: "VARCHAR2(512)",
                 oldMaxLength: 512,
-                oldNullable: true);
+                oldNullable: true
+            );
 
             migrationBuilder.CreateIndex(
                 name: "IX_ADMIN_PASSKEYS_CREDENTIAL_ID",
                 schema: "IDENTITY",
                 table: "ADMIN_PASSKEYS",
                 column: "CREDENTIAL_ID",
-                unique: true);
+                unique: true
+            );
         }
     }
 }

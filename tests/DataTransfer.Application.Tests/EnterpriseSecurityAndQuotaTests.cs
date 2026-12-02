@@ -1668,7 +1668,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
                 StringComparer.OrdinalIgnoreCase
             ),
             IsMembershipContext: false,
-            RestrictedFields: new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase),
+            RestrictedFields: new Dictionary<string, List<string>>(
+                StringComparer.OrdinalIgnoreCase
+            ),
             PermissionScopes: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
             CanViewSensitiveCustomFields: false
         );
@@ -1689,11 +1691,15 @@ public sealed class EnterpriseSecurityAndQuotaTests
                     "xlsx",
                     SelectedColumns: ["ExpectedCloseDate"]
                 ),
-                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+                new System.Text.Json.JsonSerializerOptions(
+                    System.Text.Json.JsonSerializerDefaults.Web
+                )
             ),
             ActorSnapshotJson = System.Text.Json.JsonSerializer.Serialize(
                 unrestrictedCreator,
-                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+                new System.Text.Json.JsonSerializerOptions(
+                    System.Text.Json.JsonSerializerDefaults.Web
+                )
             ),
         };
 
@@ -1709,7 +1715,9 @@ public sealed class EnterpriseSecurityAndQuotaTests
             ExpiresAtUtc = DateTime.UtcNow.AddHours(24),
             ActorSnapshotJson = System.Text.Json.JsonSerializer.Serialize(
                 unrestrictedCreator,
-                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+                new System.Text.Json.JsonSerializerOptions(
+                    System.Text.Json.JsonSerializerDefaults.Web
+                )
             ),
         };
 
@@ -1735,16 +1743,20 @@ public sealed class EnterpriseSecurityAndQuotaTests
             MappingJson = selectedExportJob.MappingJson,
             ActorSnapshotJson = System.Text.Json.JsonSerializer.Serialize(
                 creatorRestrictedByOtherAlias,
-                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+                new System.Text.Json.JsonSerializerOptions(
+                    System.Text.Json.JsonSerializerDefaults.Web
+                )
             ),
         };
 
         dtDb.Jobs.AddRange(selectedExportJob, fullExportJob, creatorRedactedJob);
         await dtDb.SaveChangesAsync();
 
-        user.SetPermissions(
-            ["datatransfer.jobs.view", "crm.opportunities.view", "crm.opportunities.export"]
-        );
+        user.SetPermissions([
+            "datatransfer.jobs.view",
+            "crm.opportunities.view",
+            "crm.opportunities.export",
+        ]);
 
         // 1. Caller restricted on FLS alias "targetCloseDate" MUST be blocked from downloading
         //    an artifact whose SelectedColumns explicitly contains canonical key "ExpectedCloseDate".
@@ -1972,9 +1984,7 @@ public sealed class EnterpriseSecurityAndQuotaTests
             flsResolver
                 .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(_ =>
-                    Task.FromResult(
-                        new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                    )
+                    Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase))
                 );
         }
 

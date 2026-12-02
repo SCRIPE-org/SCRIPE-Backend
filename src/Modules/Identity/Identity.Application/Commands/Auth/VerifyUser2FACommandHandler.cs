@@ -262,7 +262,8 @@ public sealed partial class VerifyUser2FACommandHandler
         }
 
         var staySignedIn = isPendingPath ? ticket!.StaySignedIn : request.StaySignedIn;
-        var isExternalSsoFlow = isPendingPath && Services.PostMfaHandoffHelper.IsFederatedSsoSource(ticket?.Source);
+        var isExternalSsoFlow =
+            isPendingPath && Services.PostMfaHandoffHelper.IsFederatedSsoSource(ticket?.Source);
         if (_sessionIssuerService is not null)
         {
             var session = await _sessionIssuerService.IssueUserSessionAsync(
@@ -290,6 +291,15 @@ public sealed partial class VerifyUser2FACommandHandler
         }
 
         var fallback = await IssueUser2FAFallbackTokensAsync(user, staySignedIn, ct);
-        return await FinalizeUser2FAResultAsync(fallback with { IsExternalSsoFlow = isExternalSsoFlow }, user, ticket, handoffOrigin, ct);
+        return await FinalizeUser2FAResultAsync(
+            fallback with
+            {
+                IsExternalSsoFlow = isExternalSsoFlow,
+            },
+            user,
+            ticket,
+            handoffOrigin,
+            ct
+        );
     }
 }

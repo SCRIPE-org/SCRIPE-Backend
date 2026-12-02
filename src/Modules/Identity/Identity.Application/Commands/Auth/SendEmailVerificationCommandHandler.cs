@@ -85,8 +85,7 @@ public sealed class SendEmailVerificationCommandHandler
                 user,
                 _tenantRepository,
                 ct
-            )
-            || user.IsEmailVerified
+            ) || user.IsEmailVerified
         )
         {
             return new OtpSendResponse(true, null, null);

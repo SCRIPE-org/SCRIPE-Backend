@@ -178,9 +178,12 @@ public partial class UserGroupRepository
         var toRemove = existing
             .Where(e =>
                 !incomingRestrictions.Any(ir =>
-                    string.Equals(ir.PermissionCode, e.PermissionCode, StringComparison.OrdinalIgnoreCase)
-                )
-                && !e.IsDeleted
+                    string.Equals(
+                        ir.PermissionCode,
+                        e.PermissionCode,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                ) && !e.IsDeleted
             )
             .ToList();
 

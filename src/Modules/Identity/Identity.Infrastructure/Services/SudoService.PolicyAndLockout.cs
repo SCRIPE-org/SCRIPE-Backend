@@ -103,7 +103,10 @@ public sealed partial class SudoService
             await _distributedCache.SetStringAsync(
                 failKey,
                 count.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lockoutWindow },
+                new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = lockoutWindow,
+                },
                 ct
             );
 
@@ -119,7 +122,10 @@ public sealed partial class SudoService
                 await _distributedCache.SetStringAsync(
                     BuildLockoutKey(adminId),
                     lockUntil.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                    new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lockoutWindow },
+                    new DistributedCacheEntryOptions
+                    {
+                        AbsoluteExpirationRelativeToNow = lockoutWindow,
+                    },
                     ct
                 );
 
@@ -271,7 +277,10 @@ public sealed partial class SudoService
             await _distributedCache.RemoveAsync(BuildTicketKey(ticketJti), ct);
             return InvalidSudoOutcome(
                 "Identity.SudoRevokedOrExpired",
-                L("sudo.ticketAccountUnavailable", "Sudo ticket is no longer active because the administrator account is unavailable.")
+                L(
+                    "sudo.ticketAccountUnavailable",
+                    "Sudo ticket is no longer active because the administrator account is unavailable."
+                )
             );
         }
 
@@ -287,7 +296,10 @@ public sealed partial class SudoService
             );
             return InvalidSudoOutcome(
                 "Identity.SudoPolicyDowngradeRefused",
-                L("sudo.policyDowngradeRefused", "Your elevation factor no longer satisfies your account's mandatory authentication policy. Re-authenticate with your strongest enrolled factor.")
+                L(
+                    "sudo.policyDowngradeRefused",
+                    "Your elevation factor no longer satisfies your account's mandatory authentication policy. Re-authenticate with your strongest enrolled factor."
+                )
             );
         }
 

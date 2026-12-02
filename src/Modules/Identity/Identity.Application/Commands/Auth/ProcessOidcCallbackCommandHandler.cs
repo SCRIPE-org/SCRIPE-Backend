@@ -98,8 +98,17 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             if (request.CentralStateOnly)
             {
                 userInfo = request.PresentedApiTxNonce is null
-                    ? await _oidcClientService.HandleCentralCallbackAsync(request.Code, request.State, ct)
-                    : await _oidcClientService.HandleCentralCallbackAsync(request.Code, request.State, request.PresentedApiTxNonce, ct);
+                    ? await _oidcClientService.HandleCentralCallbackAsync(
+                        request.Code,
+                        request.State,
+                        ct
+                    )
+                    : await _oidcClientService.HandleCentralCallbackAsync(
+                        request.Code,
+                        request.State,
+                        request.PresentedApiTxNonce,
+                        ct
+                    );
                 effectiveProviderId = _idEncryption.Encrypt(userInfo.IdentityProviderId);
             }
             else
@@ -150,7 +159,12 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             var linkedLogins = await FindLinkedLoginsAsync(userInfo, ct);
             if (linkedLogins.Count > 0)
             {
-                result = await SignInExistingLoginsAsync(linkedLogins, userInfo, effectiveRequest, ct);
+                result = await SignInExistingLoginsAsync(
+                    linkedLogins,
+                    userInfo,
+                    effectiveRequest,
+                    ct
+                );
                 return await FinalizeCallbackResultAsync(result, userInfo, effectiveProviderId, ct);
             }
 
@@ -284,8 +298,12 @@ public sealed partial class ProcessOidcCallbackCommandHandler
             IdentityProviderId = val.IdentityProviderId ?? encryptedProviderId,
             ReturnOrigin = val.ReturnOrigin ?? userInfo.ReturnOrigin,
             ReturnPath = val.ReturnPath ?? userInfo.ReturnPath,
-            TargetTenantId = keepPrincipalTenant ? val.TargetTenantId : val.TargetTenantId ?? userInfo.TargetTenantId,
-            TargetTenantCode = keepPrincipalTenant ? val.TargetTenantCode : val.TargetTenantCode ?? userInfo.TargetTenantCode,
+            TargetTenantId = keepPrincipalTenant
+                ? val.TargetTenantId
+                : val.TargetTenantId ?? userInfo.TargetTenantId,
+            TargetTenantCode = keepPrincipalTenant
+                ? val.TargetTenantCode
+                : val.TargetTenantCode ?? userInfo.TargetTenantCode,
             ExpectedLinkAdminId = val.ExpectedLinkAdminId ?? userInfo.LinkAdminId,
             BrowserBindingHash = val.BrowserBindingHash ?? userInfo.BrowserBindingHash,
         };

@@ -22,9 +22,10 @@ internal static class UserPasswordRotationHelper
     {
         if (user.Tenant is { IsSuspended: true })
         {
-            var locKey = user.Tenant.SuspensionType == "Canceled"
-                ? "auth.tenantCanceled"
-                : "auth.tenantSuspended";
+            var locKey =
+                user.Tenant.SuspensionType == "Canceled"
+                    ? "auth.tenantCanceled"
+                    : "auth.tenantSuspended";
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, l[locKey]);
         }
 
@@ -35,7 +36,10 @@ internal static class UserPasswordRotationHelper
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, l["auth.accountDeactivated"]);
 
         if (!user.IsAccountActivated)
-            return Error.Unauthorized(ErrorCodes.AccountNotActivated, l["auth.accountNotActivated"]);
+            return Error.Unauthorized(
+                ErrorCodes.AccountNotActivated,
+                l["auth.accountNotActivated"]
+            );
 
         if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
         {
@@ -155,7 +159,12 @@ internal static class UserPasswordRotationHelper
         }
 
         var auditDetail = JsonSerializer.Serialize(
-            new { UserId = user.Id, Username = user.Username, Method = kind.ToString() }
+            new
+            {
+                UserId = user.Id,
+                Username = user.Username,
+                Method = kind.ToString(),
+            }
         );
         var displayName = $"{user.FirstName} {user.LastName}".Trim();
         var revokedAt = await passwordMutationService.PublishPasswordChangedSideEffectsAsync(

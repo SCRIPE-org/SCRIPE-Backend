@@ -76,10 +76,7 @@ public sealed partial class CsrfMiddleware
             StringComparison.OrdinalIgnoreCase
         );
 
-        if (
-            isCrossSite
-            && !string.Equals(secFetchMode, "cors", StringComparison.OrdinalIgnoreCase)
-        )
+        if (isCrossSite && !string.Equals(secFetchMode, "cors", StringComparison.OrdinalIgnoreCase))
         {
             _logger.LogWarning(
                 "CSRF blocked by Sec-Fetch-Metadata: cross-site + {Mode} for {Method} {Path}",
@@ -152,8 +149,7 @@ public sealed partial class CsrfMiddleware
             context.Items.TryGetValue(
                 SessionRelayAuthenticator.AuthenticatedContextKey,
                 out var relayObj
-            )
-            && relayObj is true
+            ) && relayObj is true
         )
         {
             await _next(context);
@@ -165,7 +161,9 @@ public sealed partial class CsrfMiddleware
         {
             if (IsCookieConsumingRequest(context, path))
             {
-                var cookieHeaderToken = context.Request.Headers[_options.HeaderName].FirstOrDefault();
+                var cookieHeaderToken = context
+                    .Request.Headers[_options.HeaderName]
+                    .FirstOrDefault();
                 var hasValidCsrfToken =
                     !string.IsNullOrEmpty(cookieHeaderToken)
                     && ValidateHmacToken(cookieHeaderToken, string.Empty);

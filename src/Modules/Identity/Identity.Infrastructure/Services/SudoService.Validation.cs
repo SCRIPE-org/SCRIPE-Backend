@@ -29,26 +29,53 @@ public sealed partial class SudoService
             ? null
             : ComputeSha256Hex(rawSessionId);
         if (string.IsNullOrEmpty(sessionHash))
-            return InvalidSudoOutcome("Identity.SessionContextMissing", L("sudo.sessionClaimRequired", "Active authenticated session claim ('sid' or 'jti') is required to verify Sudo elevation."));
+            return InvalidSudoOutcome(
+                "Identity.SessionContextMissing",
+                L(
+                    "sudo.sessionClaimRequired",
+                    "Active authenticated session claim ('sid' or 'jti') is required to verify Sudo elevation."
+                )
+            );
 
         var rawToken = ResolvePresentedSudoToken(explicitToken);
 
         if (string.IsNullOrWhiteSpace(rawToken))
-            return InvalidSudoOutcome("Identity.SudoRequired", L("sudo.required", "Cryptographic X-Sudo-Token or step-up verification ticket is required for this protected operation."));
+            return InvalidSudoOutcome(
+                "Identity.SudoRequired",
+                L(
+                    "sudo.required",
+                    "Cryptographic X-Sudo-Token or step-up verification ticket is required for this protected operation."
+                )
+            );
 
         if (!TryVerifyTokenSignature(rawToken, out var tokenPayload) || tokenPayload is null)
-            return InvalidSudoOutcome("Identity.SudoTokenInvalid", L("sudo.tokenInvalid", "Provided Sudo ticket failed cryptographic signature verification."));
+            return InvalidSudoOutcome(
+                "Identity.SudoTokenInvalid",
+                L(
+                    "sudo.tokenInvalid",
+                    "Provided Sudo ticket failed cryptographic signature verification."
+                )
+            );
 
         var now = DateTime.UtcNow;
         if (tokenPayload.ExpiresAtUtc <= now)
-            return InvalidSudoOutcome("Identity.SudoExpired", L("sudo.expired", "Sudo elevation ticket has expired. Re-verify to continue."));
+            return InvalidSudoOutcome(
+                "Identity.SudoExpired",
+                L("sudo.expired", "Sudo elevation ticket has expired. Re-verify to continue.")
+            );
 
         if (
             tokenPayload.AdminId != adminId
             || !string.Equals(tokenPayload.SessionHash, sessionHash, StringComparison.Ordinal)
         )
         {
-            return InvalidSudoOutcome("Identity.SudoSessionMismatch", L("sudo.sessionMismatch", "Sudo ticket is bound to a different administrator or authentication session."));
+            return InvalidSudoOutcome(
+                "Identity.SudoSessionMismatch",
+                L(
+                    "sudo.sessionMismatch",
+                    "Sudo ticket is bound to a different administrator or authentication session."
+                )
+            );
         }
 
         var cachedRecord = await GetTicketRecordByJtiAsync(tokenPayload.TicketJti, ct);
@@ -70,7 +97,13 @@ public sealed partial class SudoService
             || cachedRecord.ExpiresAtUtc <= now
         )
         {
-            return InvalidSudoOutcome("Identity.SudoRevokedOrExpired", L("sudo.revokedOrExpired", "Sudo ticket is no longer active in distributed session state."));
+            return InvalidSudoOutcome(
+                "Identity.SudoRevokedOrExpired",
+                L(
+                    "sudo.revokedOrExpired",
+                    "Sudo ticket is no longer active in distributed session state."
+                )
+            );
         }
 
         if (
@@ -84,7 +117,13 @@ public sealed partial class SudoService
         {
             await _distributedCache.RemoveAsync(BuildSessionKey(adminId, sessionHash), ct);
             await _distributedCache.RemoveAsync(BuildTicketKey(tokenPayload.TicketJti), ct);
-            return InvalidSudoOutcome("Identity.SudoRevokedOrExpired", L("sudo.revokedOrExpired", "Sudo ticket is no longer active in distributed session state."));
+            return InvalidSudoOutcome(
+                "Identity.SudoRevokedOrExpired",
+                L(
+                    "sudo.revokedOrExpired",
+                    "Sudo ticket is no longer active in distributed session state."
+                )
+            );
         }
 
         var downgradeOutcome = await ValidateCachedMethodAgainstCurrentPolicyAsync(

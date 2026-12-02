@@ -92,7 +92,10 @@ public sealed partial class AdminLoginCommandHandler
                 if (originErr is not null)
                 {
                     originMismatchError ??= originErr;
-                    ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                    ConstantTimePasswordVerificationHelper.VerifyDummy(
+                        _passwordHasher,
+                        request.Password
+                    );
                     continue;
                 }
             }
@@ -108,14 +111,20 @@ public sealed partial class AdminLoginCommandHandler
             if (ssoErr is not null)
             {
                 ssoOnlyRejectionError ??= ssoErr;
-                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                ConstantTimePasswordVerificationHelper.VerifyDummy(
+                    _passwordHasher,
+                    request.Password
+                );
                 continue;
             }
 
             // ── Lockout check ────────────────────────────────────────────────────
             if (candidate.LockoutEnd.HasValue && candidate.LockoutEnd > DateTime.UtcNow)
             {
-                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                ConstantTimePasswordVerificationHelper.VerifyDummy(
+                    _passwordHasher,
+                    request.Password
+                );
                 workspaceResults.Add(
                     (candidate, PwdVerified: false, IsLocked: true, candidate.LockoutEnd)
                 );
@@ -124,7 +133,10 @@ public sealed partial class AdminLoginCommandHandler
 
             if (!candidate.IsAccountActivated || string.IsNullOrEmpty(candidate.PasswordHash))
             {
-                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                ConstantTimePasswordVerificationHelper.VerifyDummy(
+                    _passwordHasher,
+                    request.Password
+                );
                 workspaceResults.Add((candidate, PwdVerified: false, IsLocked: false, null));
                 continue;
             }

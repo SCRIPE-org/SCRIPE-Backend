@@ -34,9 +34,7 @@ public sealed class ControllerPermissionCatalogParityTests
         return candidateAssemblies
             .SelectMany(a => a.GetTypes())
             .Where(t =>
-                typeof(IModulePermissionProvider).IsAssignableFrom(t)
-                && t.IsClass
-                && !t.IsAbstract
+                typeof(IModulePermissionProvider).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract
             )
             .Distinct()
             .Select(t => (IModulePermissionProvider)Activator.CreateInstance(t)!)
@@ -64,7 +62,11 @@ public sealed class ControllerPermissionCatalogParityTests
 
         foreach (var controller in controllerTypes)
         {
-            foreach (var attr in controller.GetCustomAttributes<PermissionRequiredAttribute>(inherit: true))
+            foreach (
+                var attr in controller.GetCustomAttributes<PermissionRequiredAttribute>(
+                    inherit: true
+                )
+            )
             {
                 checkedAttributeCount++;
                 if (catalog.GetByCode(attr.Permission) is null)
@@ -77,7 +79,11 @@ public sealed class ControllerPermissionCatalogParityTests
                 )
             )
             {
-                foreach (var attr in method.GetCustomAttributes<PermissionRequiredAttribute>(inherit: true))
+                foreach (
+                    var attr in method.GetCustomAttributes<PermissionRequiredAttribute>(
+                        inherit: true
+                    )
+                )
                 {
                     checkedAttributeCount++;
                     if (catalog.GetByCode(attr.Permission) is null)

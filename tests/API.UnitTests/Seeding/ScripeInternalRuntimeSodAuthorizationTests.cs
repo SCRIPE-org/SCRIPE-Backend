@@ -36,54 +36,102 @@ public sealed class ScripeInternalRuntimeSodAuthorizationTests
         var permProviders = DiscoverProviders<IModulePermissionProvider>();
         var menuProviders = DiscoverProviders<IModuleMenuProvider>();
         var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["ASPNETCORE_ENVIRONMENT"] = "Development" })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["ASPNETCORE_ENVIRONMENT"] = "Development" }
+            )
             .Build();
         var hasher = sp.GetRequiredService<IPasswordHasher>();
 
         await using (var scope = sp.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-            var catalogPerms = await PermissionSeeder.SyncFromProvidersAsync(db, permProviders, NullLogger.Instance, CancellationToken.None);
-            await ScripeInternalTenantSeeder.SyncAsync(db, hasher, config, null, NullLogger.Instance, CancellationToken.None);
-            await RoleAndAdminSeeder.SyncAsync(db, hasher, catalogPerms, NullLogger.Instance, CancellationToken.None, permProviders, config);
-            await WorkspaceSeeder.SyncAsync(db, menuProviders, NullLogger.Instance, CancellationToken.None);
-            await MenuItemSeeder.SyncFromProvidersAsync(db, menuProviders, NullLogger.Instance, CancellationToken.None);
+            var catalogPerms = await PermissionSeeder.SyncFromProvidersAsync(
+                db,
+                permProviders,
+                NullLogger.Instance,
+                CancellationToken.None
+            );
+            await ScripeInternalTenantSeeder.SyncAsync(
+                db,
+                hasher,
+                config,
+                null,
+                NullLogger.Instance,
+                CancellationToken.None
+            );
+            await RoleAndAdminSeeder.SyncAsync(
+                db,
+                hasher,
+                catalogPerms,
+                NullLogger.Instance,
+                CancellationToken.None,
+                permProviders,
+                config
+            );
+            await WorkspaceSeeder.SyncAsync(
+                db,
+                menuProviders,
+                NullLogger.Instance,
+                CancellationToken.None
+            );
+            await MenuItemSeeder.SyncFromProvidersAsync(
+                db,
+                menuProviders,
+                NullLogger.Instance,
+                CancellationToken.None
+            );
         }
 
         await new IdentityDevDataSeeder().SeedDevAsync(sp);
 
         await using var verifyScope = sp.CreateAsyncScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        var scripeTenant = await verifyDb.Tenants.IgnoreQueryFilters().AsNoTracking()
+        var scripeTenant = await verifyDb
+            .Tenants.IgnoreQueryFilters()
+            .AsNoTracking()
             .SingleAsync(t => t.Code == InternalTenantConstants.ScripeTenantCode);
 
-        var roles = await verifyDb.Roles.IgnoreQueryFilters().AsNoTracking()
+        var roles = await verifyDb
+            .Roles.IgnoreQueryFilters()
+            .AsNoTracking()
             .Include(r => r.RolePermissions)
-            .ThenInclude(rp => rp.Permission)
+                .ThenInclude(rp => rp.Permission)
             .Where(r => r.TenantId == scripeTenant.Id && !r.IsDeleted && r.IsActive)
             .ToListAsync();
 
         roles.Should().HaveCount(16);
 
-        var groups = await verifyDb.UserGroups.IgnoreQueryFilters().AsNoTracking()
+        var groups = await verifyDb
+            .UserGroups.IgnoreQueryFilters()
+            .AsNoTracking()
             .Include(g => g.UserGroupRoles)
             .Include(g => g.UserGroupRestrictions)
             .Where(g => g.TenantId == scripeTenant.Id && !g.IsDeleted && g.IsActive)
             .ToListAsync();
 
         groups.Should().HaveCount(10);
-        var piiGroup = groups.Single(g => g.NameEn.Contains("PII", StringComparison.OrdinalIgnoreCase));
+        var piiGroup = groups.Single(g =>
+            g.NameEn.Contains("PII", StringComparison.OrdinalIgnoreCase)
+        );
         piiGroup.UserGroupRoles.Where(r => !r.IsDeleted).Should().BeEmpty();
         piiGroup.UserGroupRestrictions.Where(r => !r.IsDeleted).Should().HaveCount(5);
 
         // Zero PlatformOnly permissions and zero all_tenants scope overrides across all 16 roles
         foreach (var role in roles)
         {
-            var activeGrants = role.RolePermissions.Where(rp => !rp.IsDeleted && rp.IsActive).ToList();
+            var activeGrants = role
+                .RolePermissions.Where(rp => !rp.IsDeleted && rp.IsActive)
+                .ToList();
             activeGrants.Should().OnlyContain(rp => !rp.Permission.PlatformOnly);
-            activeGrants.Should().NotContain(rp =>
-                string.Equals(rp.ScopeOverride, "all_tenants", StringComparison.OrdinalIgnoreCase)
-            );
+            activeGrants
+                .Should()
+                .NotContain(rp =>
+                    string.Equals(
+                        rp.ScopeOverride,
+                        "all_tenants",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                );
         }
 
         var catalog = new PermissionCatalogCache(permProviders);
@@ -96,13 +144,15 @@ public sealed class ScripeInternalRuntimeSodAuthorizationTests
         {
             var role = roles.Single(r => r.Code == roleCode);
             var adminId = Guid.NewGuid();
-            var grantSet = role.RolePermissions
-                .Where(rp => !rp.IsDeleted && rp.IsActive)
+            var grantSet = role
+                .RolePermissions.Where(rp => !rp.IsDeleted && rp.IsActive)
                 .Select(rp => rp.Permission.PermissionCode)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var permCache = Substitute.For<IAdminPermissionCache>();
-            permCache.GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>()).Returns(false);
+            permCache
+                .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+                .Returns(false);
             permCache.GetPermissionsAsync(adminId, Arg.Any<CancellationToken>()).Returns(grantSet);
             permCache.GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
 
@@ -117,45 +167,101 @@ public sealed class ScripeInternalRuntimeSodAuthorizationTests
                 )
             );
             var httpContext = new DefaultHttpContext { User = principal };
-            var ctx = new AuthorizationHandlerContext([new PermissionRequiredAttribute(permissionCode)], principal, httpContext);
+            var ctx = new AuthorizationHandlerContext(
+                [new PermissionRequiredAttribute(permissionCode)],
+                principal,
+                httpContext
+            );
             var handler = new PermissionAuthorizationHandler(permCache, featureChecker, catalog);
             await ((IAuthorizationHandler)handler).HandleAsync(ctx);
             return ctx.HasSucceeded;
         }
 
         // SOD-01: FIN_ACCT cannot approve refunds or override catalog prices; FIN_CTRL holds both
-        (await EvaluateRolePermissionAsync("T_SCRIPE_FIN_ACCT", "finance.payments.view")).Should().BeTrue();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_FIN_ACCT", "finance.refunds.approve")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_FIN_ACCT", "catalog-pricing.override-price.manage")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_FIN_CTRL", "finance.refunds.approve")).Should().BeTrue();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_FIN_CTRL", "catalog-pricing.override-price.manage")).Should().BeTrue();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_FIN_ACCT", "finance.payments.view"))
+            .Should()
+            .BeTrue();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_FIN_ACCT", "finance.refunds.approve"))
+            .Should()
+            .BeFalse();
+        (
+            await EvaluateRolePermissionAsync(
+                "T_SCRIPE_FIN_ACCT",
+                "catalog-pricing.override-price.manage"
+            )
+        )
+            .Should()
+            .BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_FIN_CTRL", "finance.refunds.approve"))
+            .Should()
+            .BeTrue();
+        (
+            await EvaluateRolePermissionAsync(
+                "T_SCRIPE_FIN_CTRL",
+                "catalog-pricing.override-price.manage"
+            )
+        )
+            .Should()
+            .BeTrue();
 
         // SOD-04: VENUE_COORD cannot override venue scope or mutate/delete facilities
-        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "reservations.view")).Should().BeTrue();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "venue.scope.override")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "facilities.create")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "facilities.update")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "facilities.delete")).Should().BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "reservations.view"))
+            .Should()
+            .BeTrue();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "venue.scope.override"))
+            .Should()
+            .BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "facilities.create"))
+            .Should()
+            .BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "facilities.update"))
+            .Should()
+            .BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_VENUE_COORD", "facilities.delete"))
+            .Should()
+            .BeFalse();
 
         // SOD-07: IT_SEC cannot impersonate, create/delete tenants, export audit, or write CRM/Finance
-        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "security.view")).Should().BeTrue();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "admins.impersonate")).Should().BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "security.view"))
+            .Should()
+            .BeTrue();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "admins.impersonate"))
+            .Should()
+            .BeFalse();
         (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "tenants.delete")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "tenants.cascade_delete")).Should().BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "tenants.cascade_delete"))
+            .Should()
+            .BeFalse();
         (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "audit.export")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "crm.leads.create")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "finance.refunds.approve")).Should().BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "crm.leads.create"))
+            .Should()
+            .BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_IT_SEC", "finance.refunds.approve"))
+            .Should()
+            .BeFalse();
 
         // AUDITOR: read-only assurance (+ profile.update self-service), zero operational mutations/exports/impersonation
-        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "audit.view")).Should().BeTrue();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "audit.view"))
+            .Should()
+            .BeTrue();
         (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "profile.update")).Should().BeTrue();
         (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "audit.export")).Should().BeFalse();
         (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "admins.create")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "admins.impersonate")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "crm.leads.create")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "crm.opportunities.close")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "finance.payments.create")).Should().BeFalse();
-        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "employment-records.delete")).Should().BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "admins.impersonate"))
+            .Should()
+            .BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "crm.leads.create"))
+            .Should()
+            .BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "crm.opportunities.close"))
+            .Should()
+            .BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "finance.payments.create"))
+            .Should()
+            .BeFalse();
+        (await EvaluateRolePermissionAsync("T_SCRIPE_AUDITOR", "employment-records.delete"))
+            .Should()
+            .BeFalse();
     }
 
     private static ServiceProvider BuildSeedServiceProvider(string dbName)
@@ -165,7 +271,10 @@ public sealed class ScripeInternalRuntimeSodAuthorizationTests
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseInMemoryDatabase(dbName)
             .Options;
-        services.AddScoped<IdentityDbContext>(_ => new SqlServerIdentityDbContext(options, new DatabaseOptions()));
+        services.AddScoped<IdentityDbContext>(_ => new SqlServerIdentityDbContext(
+            options,
+            new DatabaseOptions()
+        ));
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash(Arg.Any<string>()).Returns(ci => $"HASHED::{ci.Arg<string>()}");
         services.AddSingleton(hasher);

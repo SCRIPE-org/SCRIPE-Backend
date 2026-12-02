@@ -75,7 +75,14 @@ public sealed class PasskeyTotpBackupCrossFlowTests
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("Pass!1234", "pw-hash").Returns(true);
 
-        var sudo = CreateSudo(adminId, adminRepo, passkeyRepo, policySvc, hasher, Substitute.For<ITfaService>());
+        var sudo = CreateSudo(
+            adminId,
+            adminRepo,
+            passkeyRepo,
+            policySvc,
+            hasher,
+            Substitute.For<ITfaService>()
+        );
 
         // 1. Sole passkey with Require2FA and no TOTP -> cannot remove passkey, and password downgrade refused.
         var soleRemoval = await sudo.CanRemovePasskeyAsync(adminId, passkeyId);

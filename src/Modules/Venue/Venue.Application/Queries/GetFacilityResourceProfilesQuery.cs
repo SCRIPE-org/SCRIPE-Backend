@@ -10,7 +10,9 @@ public sealed record GetFacilityResourceProfilesQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
-    string? FacilityId = null
+    string? FacilityId = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<FacilityResourceProfileListResponse>>>, IRequireFeature
 {
     /// <inheritdoc />

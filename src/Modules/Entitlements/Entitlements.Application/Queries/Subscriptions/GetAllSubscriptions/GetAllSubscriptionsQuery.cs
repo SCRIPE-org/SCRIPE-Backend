@@ -9,4 +9,5 @@ namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 /// <summary>
 /// Represents the GetAllSubscriptionsQuery type.
 /// </summary>
-public sealed record GetAllSubscriptionsQuery() : IQuery<Result<List<GlobalSubscriptionItem>>>;
+public sealed record GetAllSubscriptionsQuery(string? SortBy = null, string? SortDirection = null)
+    : IQuery<Result<List<GlobalSubscriptionItem>>>;

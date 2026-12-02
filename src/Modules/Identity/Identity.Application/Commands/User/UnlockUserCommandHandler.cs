@@ -139,7 +139,11 @@ public sealed class UnlockUserCommandHandler : IRequestHandler<UnlockUserCommand
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger?.LogWarning(ex, "Failed to dispatch unlock notification for user {UserId}.", user.Id);
+                _logger?.LogWarning(
+                    ex,
+                    "Failed to dispatch unlock notification for user {UserId}.",
+                    user.Id
+                );
             }
         }
 
@@ -158,7 +162,11 @@ public sealed class UnlockUserCommandHandler : IRequestHandler<UnlockUserCommand
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger?.LogWarning(ex, "Failed to dispatch unlock email for user {UserId}.", user.Id);
+                _logger?.LogWarning(
+                    ex,
+                    "Failed to dispatch unlock email for user {UserId}.",
+                    user.Id
+                );
             }
         }
 

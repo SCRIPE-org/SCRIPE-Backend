@@ -23,16 +23,39 @@ public class CrmSalesActivityRepository
         _crmContext = context;
     }
 
-    public async Task<(
-        IReadOnlyList<CrmSalesActivity> Items,
-        int TotalCount
-    )> GetPagedActivitiesAsync(
+    public Task<(IReadOnlyList<CrmSalesActivity> Items, int TotalCount)> GetPagedActivitiesAsync(
         int page,
         int pageSize,
         Guid? leadId = null,
         Guid? accountId = null,
         Guid? opportunityId = null,
         SalesActivityKind? activityKind = null,
+        CancellationToken ct = default
+    ) =>
+        GetPagedActivitiesAsync(
+            page,
+            pageSize,
+            leadId,
+            accountId,
+            opportunityId,
+            activityKind,
+            null,
+            null,
+            ct
+        );
+
+    public async Task<(
+        IReadOnlyList<CrmSalesActivity> Items,
+        int TotalCount
+    )> GetPagedActivitiesAsync(
+        int page,
+        int pageSize,
+        Guid? leadId,
+        Guid? accountId,
+        Guid? opportunityId,
+        SalesActivityKind? activityKind,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default
     )
     {
@@ -67,11 +90,8 @@ public class CrmSalesActivityRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(a => a.OccurredAtUtc)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        query = ApplySorting(query, sortBy, sortDirection);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }
@@ -103,7 +123,7 @@ public class CrmSalesActivityRepository
         return await query.OrderByDescending(a => a.OccurredAtUtc).Take(100).ToListAsync(ct);
     }
 
-    public async Task<(
+    public Task<(
         IReadOnlyList<CrmSalesActivity> Items,
         int TotalCount
     )> GetPagedVisibleActivitiesAsync(
@@ -115,6 +135,36 @@ public class CrmSalesActivityRepository
         Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
         Expression<Func<CrmOpportunity, bool>> oppVisibility,
         SalesActivityKind? activityKind = null,
+        CancellationToken ct = default
+    ) =>
+        GetPagedVisibleActivitiesAsync(
+            page,
+            pageSize,
+            tenantId,
+            callerUserId,
+            leadVisibility,
+            accountVisibility,
+            oppVisibility,
+            activityKind,
+            null,
+            null,
+            ct
+        );
+
+    public async Task<(
+        IReadOnlyList<CrmSalesActivity> Items,
+        int TotalCount
+    )> GetPagedVisibleActivitiesAsync(
+        int page,
+        int pageSize,
+        Guid tenantId,
+        Guid callerUserId,
+        Expression<Func<CrmLead, bool>> leadVisibility,
+        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmOpportunity, bool>> oppVisibility,
+        SalesActivityKind? activityKind,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default
     )
     {
@@ -150,12 +200,34 @@ public class CrmSalesActivityRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(a => a.OccurredAtUtc)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        query = ApplySorting(query, sortBy, sortDirection);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
+    }
+
+    private static IQueryable<CrmSalesActivity> ApplySorting(
+        IQueryable<CrmSalesActivity> query,
+        string? sortBy,
+        string? sortDirection
+    )
+    {
+        var descending = CrmSortDirectionHelper.IsDescending(sortDirection);
+        return CrmSortDirectionHelper.NormalizeKey(sortBy) switch
+        {
+            "summary" => descending
+                ? query.OrderByDescending(a => a.Summary).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.Summary).ThenBy(a => a.Id),
+            "activitykind" => descending
+                ? query.OrderByDescending(a => a.ActivityKind).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.ActivityKind).ThenBy(a => a.Id),
+            "actordisplaysnapshot" => descending
+                ? query.OrderByDescending(a => a.ActorDisplaySnapshot).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.ActorDisplaySnapshot).ThenBy(a => a.Id),
+            "occurredatutc" or "createdat" => descending
+                ? query.OrderByDescending(a => a.OccurredAtUtc).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.OccurredAtUtc).ThenBy(a => a.Id),
+            _ => query.OrderByDescending(a => a.OccurredAtUtc).ThenBy(a => a.Id),
+        };
     }
 }

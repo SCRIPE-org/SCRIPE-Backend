@@ -162,11 +162,7 @@ public sealed partial class OidcClientController : ControllerBase
         {
             return this.ToIdempotentOkResult(
                 result,
-                new
-                {
-                    authorizationUrl = result.Value.AuthorizationUrl,
-                    state = result.Value.State,
-                }
+                new { authorizationUrl = result.Value.AuthorizationUrl, state = result.Value.State }
             );
         }
 

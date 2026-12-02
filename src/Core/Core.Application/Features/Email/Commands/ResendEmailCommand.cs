@@ -126,9 +126,7 @@ public sealed class ResendEmailCommandHandler : IRequestHandler<ResendEmailComma
         var effectiveRetryCount = Math.Max(original.RetryCount, priorChainResends);
         if (effectiveRetryCount >= MaxRetries)
         {
-            return Error.Validation(
-                $"Maximum retry limit ({MaxRetries}) reached for this email."
-            );
+            return Error.Validation($"Maximum retry limit ({MaxRetries}) reached for this email.");
         }
 
         var newEntry = new SentEmailLog

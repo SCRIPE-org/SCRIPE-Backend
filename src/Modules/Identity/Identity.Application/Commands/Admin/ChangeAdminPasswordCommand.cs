@@ -19,13 +19,20 @@ public sealed record ChangeAdminPasswordCommand(
     string? RefreshToken = null,
     string? DeviceInfo = null,
     string? IpAddress = null
-) : ICommand<TokenResponse>, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse, ISovereignSudoProtectedCommand
+)
+    : ICommand<TokenResponse>,
+        IWebhookEmitter,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        IContainsSecretsInResponse,
+        ISovereignSudoProtectedCommand
 {
     /// <inheritdoc />
     public string? StepUpToken { get; init; }
 
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
+
     /// <summary>Gets or sets the optimistic concurrency token for the administrator record.</summary>
     public byte[]? RowVersion { get; set; }
 

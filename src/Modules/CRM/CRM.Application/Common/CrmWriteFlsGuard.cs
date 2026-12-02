@@ -73,7 +73,10 @@ internal static class CrmWriteFlsGuard
         if (!anySupplied)
             return null;
 
-        var restrictedFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync(resource, ct);
+        var restrictedFields = await restrictedFieldsResolver.GetRestrictedFieldsAsync(
+            resource,
+            ct
+        );
         if (restrictedFields is null || restrictedFields.Count == 0)
             return null;
 

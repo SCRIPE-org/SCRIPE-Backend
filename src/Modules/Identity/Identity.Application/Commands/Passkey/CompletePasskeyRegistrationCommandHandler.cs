@@ -84,13 +84,19 @@ public sealed partial class CompletePasskeyRegistrationHandler
     {
         var adminId = _currentUser.Id;
         if (!adminId.HasValue)
-            return Error.Unauthorized(ErrorCodes.Unauthorized, L("auth.notAuthenticated", "Authentication required"));
+            return Error.Unauthorized(
+                ErrorCodes.Unauthorized,
+                L("auth.notAuthenticated", "Authentication required")
+            );
 
         if (_currentUser.IsImpersonating)
         {
             return Error.Forbidden(
                 ErrorCodes.ImpersonationWriteForbidden,
-                L("passkey.impersonationForbidden", "Passkey registration is forbidden while impersonating another administrator.")
+                L(
+                    "passkey.impersonationForbidden",
+                    "Passkey registration is forbidden while impersonating another administrator."
+                )
             );
         }
 
@@ -111,7 +117,10 @@ public sealed partial class CompletePasskeyRegistrationHandler
             return Result.Failure<PasskeyRegistrationResult>(
                 Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    L("passkey.registrationChallengeInvalid", "No valid registration challenge found. Please restart registration.")
+                    L(
+                        "passkey.registrationChallengeInvalid",
+                        "No valid registration challenge found. Please restart registration."
+                    )
                 )
             );
         }
@@ -143,7 +152,10 @@ public sealed partial class CompletePasskeyRegistrationHandler
             if (await CredentialExistsAnyEncodingAsync(verified.CredentialId, ct))
             {
                 return Result.Failure<PasskeyRegistrationResult>(
-                    Error.Conflict(ErrorCodes.AlreadyExists, L("passkey.alreadyRegistered", "This passkey is already registered."))
+                    Error.Conflict(
+                        ErrorCodes.AlreadyExists,
+                        L("passkey.alreadyRegistered", "This passkey is already registered.")
+                    )
                 );
             }
 
@@ -175,7 +187,10 @@ public sealed partial class CompletePasskeyRegistrationHandler
             await _passkeyRepository.AddAsync(passkey, ct);
             if (_adminRepository is not null)
             {
-                var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId.Value, ct);
+                var admin = await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(
+                    adminId.Value,
+                    ct
+                );
                 if (admin is { RequireMfaReEnrollment: true })
                 {
                     admin.RequireMfaReEnrollment = false;
@@ -253,7 +268,10 @@ public sealed partial class CompletePasskeyRegistrationHandler
             return Result.Failure<PasskeyRegistrationResult>(
                 Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    L("passkey.registrationFailed", "Passkey registration failed. The attestation response was invalid.")
+                    L(
+                        "passkey.registrationFailed",
+                        "Passkey registration failed. The attestation response was invalid."
+                    )
                 )
             );
         }

@@ -89,7 +89,9 @@ public sealed partial class ResendEmailSender : IEmailSender
         if (!string.IsNullOrWhiteSpace(settings.Resend.ApiKey))
             return settings.Resend.ApiKey.Trim();
 
-        if (settings.Pass?.TrimStart().StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true)
+        if (
+            settings.Pass?.TrimStart().StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true
+        )
             return settings.Pass.Trim();
 
         return null;

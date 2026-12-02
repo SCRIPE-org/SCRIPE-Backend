@@ -114,7 +114,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             Email = "alice@example.test",
             IsActive = true,
             IsAccountActivated = true,
-            Tenant = new TenantEntity { Id = tenantA, Code = "A", Name = "Club A", IsActive = true },
+            Tenant = new TenantEntity
+            {
+                Id = tenantA,
+                Code = "A",
+                Name = "Club A",
+                IsActive = true,
+            },
         };
         var siblingAdmin = new AdminEntity
         {
@@ -124,7 +130,13 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             Email = "alice@example.test",
             IsActive = true,
             IsAccountActivated = true,
-            Tenant = new TenantEntity { Id = tenantB, Code = "B", Name = "Club B", IsActive = true },
+            Tenant = new TenantEntity
+            {
+                Id = tenantB,
+                Code = "B",
+                Name = "Club B",
+                IsActive = true,
+            },
         };
         adminRepo
             .FindByEmailAcrossTenantsAsync("alice@example.test", Arg.Any<CancellationToken>())
@@ -234,7 +246,9 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         tenantRepo.GetByIdWithSettingsAsync(tenantId, Arg.Any<CancellationToken>()).Returns(tenant);
 
         var scope = Substitute.For<IDataScopeService>();
-        scope.GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>()).Returns([tenantId]);
+        scope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(Guid.NewGuid());
@@ -242,8 +256,12 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         currentUser.CanAccessTenant(tenantId).Returns(true);
 
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
-        idpRepo.GetEnabledForAdminsAsync(tenantId, "inherit", Arg.Any<CancellationToken>()).Returns([]);
-        idpRepo.GetEnabledForUsersAsync(tenantId, "inherit", Arg.Any<CancellationToken>()).Returns([]);
+        idpRepo
+            .GetEnabledForAdminsAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
+            .Returns([]);
+        idpRepo
+            .GetEnabledForUsersAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
+            .Returns([]);
 
         var handler = new UpdateTenantSettingsCommandHandler(
             tenantRepo,
@@ -268,7 +286,14 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
 
         idpRepo
             .GetEnabledForAdminsAsync(tenantId, "inherit", Arg.Any<CancellationToken>())
-            .Returns([new IdentityProvider { Name = "Okta", Slug = "okta", EnabledForAdmins = true }]);
+            .Returns([
+                new IdentityProvider
+                {
+                    Name = "Okta",
+                    Slug = "okta",
+                    EnabledForAdmins = true,
+                },
+            ]);
 
         var allowed = await handler.Handle(
             new UpdateTenantSettingsCommand(
@@ -350,14 +375,22 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         );
 
         var unactivatedRes = await handler.Handle(
-            new AdminLoginCommand("pending_admin", "Wrong#Pass123", "enc-tenant", null, "127.0.0.1"),
+            new AdminLoginCommand(
+                "pending_admin",
+                "Wrong#Pass123",
+                "enc-tenant",
+                null,
+                "127.0.0.1"
+            ),
             CancellationToken.None
         );
 
         unactivatedRes.IsFailure.Should().BeTrue();
         unactivatedRes.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
         await setupService.DidNotReceiveWithAnyArgs().ResendSetupEmailAsync(default!, default);
-        hasher.Received().Verify("Wrong#Pass123", ConstantTimePasswordVerificationHelper.DummyPasswordHash);
+        hasher
+            .Received()
+            .Verify("Wrong#Pass123", ConstantTimePasswordVerificationHelper.DummyPasswordHash);
 
         // SsoOnly checks (non-owner vs owner break-glass)
         var ssoTenant = new TenantEntity
@@ -392,7 +425,14 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             .Returns(staffAdmin);
 
         var staffBreakGlassRes = await handler.Handle(
-            new AdminLoginCommand("staff", "Right#Pass123", "enc-tenant", null, "127.0.0.1", BreakGlass: true),
+            new AdminLoginCommand(
+                "staff",
+                "Right#Pass123",
+                "enc-tenant",
+                null,
+                "127.0.0.1",
+                BreakGlass: true
+            ),
             CancellationToken.None
         );
         staffBreakGlassRes.IsFailure.Should().BeTrue();
@@ -423,18 +463,35 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         hasher.Verify("Owner#Pass123", "owner-hash").Returns(true);
         var expectedTokens = new TokenResponse("jwt", "rt", DateTime.UtcNow.AddMinutes(30));
         sessionIssuer
-            .IssueAdminSessionAsync(Arg.Any<AdminSessionIssueRequest>(), Arg.Any<CancellationToken>())
+            .IssueAdminSessionAsync(
+                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success(new SessionIssueResult(expectedTokens, null, null, false)));
 
         var ownerNormalRes = await handler.Handle(
-            new AdminLoginCommand("owner", "Owner#Pass123", "enc-tenant", null, "127.0.0.1", BreakGlass: false),
+            new AdminLoginCommand(
+                "owner",
+                "Owner#Pass123",
+                "enc-tenant",
+                null,
+                "127.0.0.1",
+                BreakGlass: false
+            ),
             CancellationToken.None
         );
         ownerNormalRes.IsFailure.Should().BeTrue();
         ownerNormalRes.Error.Code.Should().Be(TenantSsoPolicyHelper.SsoRequiredErrorCode);
 
         var ownerBreakGlassRes = await handler.Handle(
-            new AdminLoginCommand("owner", "Owner#Pass123", "enc-tenant", null, "127.0.0.1", BreakGlass: true),
+            new AdminLoginCommand(
+                "owner",
+                "Owner#Pass123",
+                "enc-tenant",
+                null,
+                "127.0.0.1",
+                BreakGlass: true
+            ),
             CancellationToken.None
         );
         ownerBreakGlassRes.IsSuccess.Should().BeTrue();
@@ -456,7 +513,9 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         hasher.Verify(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
 
         var userRepo = Substitute.For<IUserRepository>();
-        userRepo.GetByUsernameOrEmailAsync("ghost", Arg.Any<CancellationToken>()).Returns((UserEntity?)null);
+        userRepo
+            .GetByUsernameOrEmailAsync("ghost", Arg.Any<CancellationToken>())
+            .Returns((UserEntity?)null);
 
         var userLoginHandler = new UserLoginCommandHandler(
             userRepo,
@@ -466,7 +525,10 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             Substitute.For<IIdentityUnitOfWork>(),
             Microsoft.Extensions.Options.Options.Create(new SecurityOptions()),
             l,
-            securityPolicyService: CreateHybridPolicyService(TenantAuthenticationMode.SsoOnly, allowBreakGlass: false)
+            securityPolicyService: CreateHybridPolicyService(
+                TenantAuthenticationMode.SsoOnly,
+                allowBreakGlass: false
+            )
         );
 
         var ghostRes = await userLoginHandler.Handle(
@@ -475,7 +537,9 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         );
         ghostRes.IsFailure.Should().BeTrue();
         ghostRes.Error.Code.Should().Be(ErrorCodes.InvalidCredentials);
-        hasher.Received(1).Verify("AnyPass#1", ConstantTimePasswordVerificationHelper.DummyPasswordHash);
+        hasher
+            .Received(1)
+            .Verify("AnyPass#1", ConstantTimePasswordVerificationHelper.DummyPasswordHash);
 
         var ssoUser = new UserEntity
         {
@@ -500,7 +564,9 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
                 },
             },
         };
-        userRepo.GetByUsernameOrEmailAsync("member1", Arg.Any<CancellationToken>()).Returns(ssoUser);
+        userRepo
+            .GetByUsernameOrEmailAsync("member1", Arg.Any<CancellationToken>())
+            .Returns(ssoUser);
         var ssoLoginRes = await userLoginHandler.Handle(
             new UserLoginCommand("member1", "AnyPass#1", null, "127.0.0.1"),
             CancellationToken.None
@@ -512,7 +578,9 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(ssoUser.Id);
         currentUser.IsImpersonating.Returns(false);
-        userRepo.GetByIdTrackedWithTenantAsync(ssoUser.Id, Arg.Any<CancellationToken>()).Returns(ssoUser);
+        userRepo
+            .GetByIdTrackedWithTenantAsync(ssoUser.Id, Arg.Any<CancellationToken>())
+            .Returns(ssoUser);
 
         var forceUserChange = new ForceUserChangePasswordCommandHandler(
             currentUser,
@@ -536,7 +604,11 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
     public async Task SendSignupOtp_ShouldReturnUniformResponseEvenDuringActiveCooldown()
     {
         var otp = Substitute.For<IOtpService>();
-        otp.CanSendOtpAsync("user@example.test", OtpPurpose.SignupEmailVerification, Arg.Any<CancellationToken>())
+        otp.CanSendOtpAsync(
+                "user@example.test",
+                OtpPurpose.SignupEmailVerification,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new OtpSendCheckResult(false, "Cooldown", 45, 0));
 
         var handler = new SendSignupOtpCommandHandler(
@@ -545,7 +617,10 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
             NullLogger<SendSignupOtpCommandHandler>.Instance
         );
 
-        var result = await handler.Handle(new SendSignupOtpCommand("user@example.test"), CancellationToken.None);
+        var result = await handler.Handle(
+            new SendSignupOtpCommand("user@example.test"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Sent.Should().BeTrue();
@@ -557,7 +632,10 @@ public sealed class PasswordLifecycleAndSsoPolicyTests
     public void BootstrapCredentialPolicy_ShouldRejectBreachedPasswordInNonDevelopment()
     {
         Action act = () =>
-            BootstrapCredentialPolicy.ValidateBootstrapPasswordComplexity("Password1234!", "system super admin");
+            BootstrapCredentialPolicy.ValidateBootstrapPasswordComplexity(
+                "Password1234!",
+                "system super admin"
+            );
         act.Should().Throw<InvalidOperationException>().WithMessage("*breached*");
     }
 }

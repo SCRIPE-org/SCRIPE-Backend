@@ -101,7 +101,11 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
             Rules =
             [
                 new CacheHeadersOptions.CacheRule("/api/files", 86400, AllowPublicCache: true),
-                new CacheHeadersOptions.CacheRule("/api/v1/downloads", 3600, AllowPublicCache: true),
+                new CacheHeadersOptions.CacheRule(
+                    "/api/v1/downloads",
+                    3600,
+                    AllowPublicCache: true
+                ),
             ],
         };
         var (context, responseFeature) = CreateContext("GET", path);
@@ -117,7 +121,14 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
         // Authenticated or cookie-bearing requests ALWAYS clamp to `no-store, no-cache` even if a CacheRule exists
         var logoOpts = new CacheHeadersOptions
         {
-            Rules = [new CacheHeadersOptions.CacheRule("/api/files/tenant-logos", 3600, AllowPublicCache: true)],
+            Rules =
+            [
+                new CacheHeadersOptions.CacheRule(
+                    "/api/files/tenant-logos",
+                    3600,
+                    AllowPublicCache: true
+                ),
+            ],
         };
         var (authCtx, authFeature) = CreateContext("GET", "/api/files/tenant-logos/ahly.svg");
         authCtx.Request.Headers.Authorization = "Bearer test-jwt";
@@ -169,9 +180,20 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
         var mediator = Substitute.For<ISender>();
         var expiresAt = DateTime.UtcNow.AddMinutes(30);
         var preview = new GuestReservationResponse(
-            "RES-001", "Ahly Arena", "Main Hall", "Court 1",
-            DateTime.UtcNow, DateTime.UtcNow.AddHours(1), "UTC", "Confirmed", 1,
-            "Guest", null, [], true, null
+            "RES-001",
+            "Ahly Arena",
+            "Main Hall",
+            "Court 1",
+            DateTime.UtcNow,
+            DateTime.UtcNow.AddHours(1),
+            "UTC",
+            "Confirmed",
+            1,
+            "Guest",
+            null,
+            [],
+            true,
+            null
         );
         mediator
             .Send(Arg.Any<ExchangeGuestSessionCommand>(), Arg.Any<CancellationToken>())
@@ -195,10 +217,15 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
             ControllerContext = new ControllerContext { HttpContext = prodCtx },
         };
 
-        var exchangeRes = await prodCtrl.ExchangeSession(new ExchangeGuestSessionApiRequest("raw-fragment-tok"));
+        var exchangeRes = await prodCtrl.ExchangeSession(
+            new ExchangeGuestSessionApiRequest("raw-fragment-tok")
+        );
         var okRes = exchangeRes.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
-        okRes.Value.Should().BeOfTypeAndWhich<ExchangeGuestSessionResponse>().Subject
-            .GuestSessionToken.Should().BeEmpty();
+        okRes
+            .Value.Should()
+            .BeOfTypeAndWhich<ExchangeGuestSessionResponse>()
+            .Subject.GuestSessionToken.Should()
+            .BeEmpty();
 
         var prodSetCookie = prodCtx.Response.Headers.SetCookie.ToString().ToLowerInvariant();
         prodSetCookie.Should().Contain("scr_guest_session=secret-guest-jwt");
@@ -226,6 +253,10 @@ public sealed class CacheHeadersAndGuestCookieSecurityTests
             ControllerContext = new ControllerContext { HttpContext = subCtx },
         };
         await devCtrl.ExchangeSession(new ExchangeGuestSessionApiRequest("raw-fragment-tok"));
-        subCtx.Response.Headers.SetCookie.ToString().ToLowerInvariant().Should().Contain("samesite=none");
+        subCtx
+            .Response.Headers.SetCookie.ToString()
+            .ToLowerInvariant()
+            .Should()
+            .Contain("samesite=none");
     }
 }

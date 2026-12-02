@@ -107,8 +107,20 @@ public sealed class AdminRoleGraphTenantIsolationTests
 
         await using var db = IdentityTestDbContextFactory.Create(null);
         db.Tenants.AddRange(
-            new Tenant { Id = homeTenantId, Name = "Home Club", Code = "HOME", IsActive = true },
-            new Tenant { Id = foreignTenantId, Name = "Foreign Club", Code = "FOREIGN", IsActive = true }
+            new Tenant
+            {
+                Id = homeTenantId,
+                Name = "Home Club",
+                Code = "HOME",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = foreignTenantId,
+                Name = "Foreign Club",
+                Code = "FOREIGN",
+                IsActive = true,
+            }
         );
         db.Admins.Add(
             new Admin
@@ -192,9 +204,24 @@ public sealed class AdminRoleGraphTenantIsolationTests
             }
         );
         db.AdminUserGroups.AddRange(
-            new AdminUserGroup { Id = Guid.NewGuid(), AdminId = adminId, UserGroupId = homeGroup.Id },
-            new AdminUserGroup { Id = Guid.NewGuid(), AdminId = adminId, UserGroupId = globalGroup.Id },
-            new AdminUserGroup { Id = Guid.NewGuid(), AdminId = adminId, UserGroupId = foreignGroup.Id }
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = homeGroup.Id,
+            },
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = globalGroup.Id,
+            },
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = foreignGroup.Id,
+            }
         );
         await db.SaveChangesAsync();
 
@@ -202,10 +229,10 @@ public sealed class AdminRoleGraphTenantIsolationTests
         var loaded = await repository.GetWithRolesAsync(adminId);
 
         loaded.Should().NotBeNull();
-        loaded!.AdminRoles.Select(ar => ar.Role.Code).Should().BeEquivalentTo([
-            "HOME_REP",
-            "GLOBAL_SUPPORT",
-        ]);
+        loaded!
+            .AdminRoles.Select(ar => ar.Role.Code)
+            .Should()
+            .BeEquivalentTo(["HOME_REP", "GLOBAL_SUPPORT"]);
         loaded.AdminRoles.Select(ar => ar.Role.Code).Should().NotContain("FOREIGN_MANAGER");
 
         loaded

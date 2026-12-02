@@ -59,13 +59,7 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
         if (request.Ids.Count == 0)
             return 0;
 
-        if (
-            !EncryptedIdListResolver.TryResolveAll(
-                request.Ids,
-                idEncryption,
-                out var decryptedIds
-            )
-        )
+        if (!EncryptedIdListResolver.TryResolveAll(request.Ids, idEncryption, out var decryptedIds))
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,
@@ -111,13 +105,19 @@ public sealed class BulkUpdateUserGroupsStatusCommandHandler(
             )
                 return Error.NotFound(ErrorCodes.NotFound, localizer.NotFound("userGroup"));
 
-            if (!request.IsActive && UserGroupSelfEvasionGuard.IsSelfRestrictingGroup(grp, currentUser))
+            if (
+                !request.IsActive
+                && UserGroupSelfEvasionGuard.IsSelfRestrictingGroup(grp, currentUser)
+            )
                 return AccountScopePolicyHelper.Forbidden(localizer);
 
             foreach (var member in grp.AdminUserGroups)
                 affectedAdminIds.Add(member.AdminId);
 
-            if (request.CascadeAdmins && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser))
+            if (
+                request.CascadeAdmins
+                && !AccountScopePolicyHelper.IsSystemProtectedAdmin(currentUser)
+            )
             {
                 var cascadeCheck = await RolePriorityPolicyHelper.ValidateCascadeAdminsAsync(
                     grp.AdminUserGroups,

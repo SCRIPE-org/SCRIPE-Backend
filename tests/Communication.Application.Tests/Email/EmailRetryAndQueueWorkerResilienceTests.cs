@@ -116,7 +116,11 @@ public sealed class EmailRetryAndQueueWorkerResilienceTests
             {
                 transientAttempts++;
                 if (transientAttempts < 3)
-                    throw new EmailDeliveryException("Resend", "503", HttpStatusCode.ServiceUnavailable);
+                    throw new EmailDeliveryException(
+                        "Resend",
+                        "503",
+                        HttpStatusCode.ServiceUnavailable
+                    );
                 return Task.CompletedTask;
             });
 
@@ -131,7 +135,11 @@ public sealed class EmailRetryAndQueueWorkerResilienceTests
             .Returns<Task>(_ =>
             {
                 permanentAttempts++;
-                throw new PermanentEmailDeliveryException("Resend", "401", HttpStatusCode.Unauthorized);
+                throw new PermanentEmailDeliveryException(
+                    "Resend",
+                    "401",
+                    HttpStatusCode.Unauthorized
+                );
             });
 
         var services = new ServiceCollection();

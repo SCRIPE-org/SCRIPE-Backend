@@ -279,7 +279,11 @@ public sealed class UserGroupBulkAuthorizationTests
         idEncryption.TryDecrypt("group").Returns(GroupId);
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .IsEnabledAsync(TenantId, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantId,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -310,8 +314,11 @@ public sealed class UserGroupBulkAuthorizationTests
                 },
             ],
         };
-        repository.GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>()).Returns(restrictingGroup);
-        repository.GetPagedAsync(
+        repository
+            .GetByIdWithDetailsAsync(GroupId, Arg.Any<CancellationToken>())
+            .Returns(restrictingGroup);
+        repository
+            .GetPagedAsync(
                 1,
                 100,
                 Arg.Any<Guid?>(),
@@ -322,7 +329,9 @@ public sealed class UserGroupBulkAuthorizationTests
                 Arg.Any<CancellationToken>()
             )
             .Returns(([restrictingGroup], 1));
-        repository.GetGroupsForAdminAsync(memberId, Arg.Any<CancellationToken>()).Returns([restrictingGroup]);
+        repository
+            .GetGroupsForAdminAsync(memberId, Arg.Any<CancellationToken>())
+            .Returns([restrictingGroup]);
 
         var user = Substitute.For<ICurrentUser>();
         user.Id.Returns(memberId);
@@ -362,10 +371,22 @@ public sealed class UserGroupBulkAuthorizationTests
             dataScope
         );
 
-        var del = await deleteHandler.Handle(new BulkDeleteUserGroupsCommand(["group"]), CancellationToken.None);
-        var deact = await deactivateHandler.Handle(new BulkUpdateUserGroupsStatusCommand(["group"], false), CancellationToken.None);
-        var delAll = await deleteAllHandler.Handle(new BulkDeleteAllUserGroupsCommand(new BulkUserGroupsFilterRequest()), CancellationToken.None);
-        var deactAll = await deactivateAllHandler.Handle(new BulkUpdateAllUserGroupsStatusCommand(new BulkUserGroupsFilterRequest(), false), CancellationToken.None);
+        var del = await deleteHandler.Handle(
+            new BulkDeleteUserGroupsCommand(["group"]),
+            CancellationToken.None
+        );
+        var deact = await deactivateHandler.Handle(
+            new BulkUpdateUserGroupsStatusCommand(["group"], false),
+            CancellationToken.None
+        );
+        var delAll = await deleteAllHandler.Handle(
+            new BulkDeleteAllUserGroupsCommand(new BulkUserGroupsFilterRequest()),
+            CancellationToken.None
+        );
+        var deactAll = await deactivateAllHandler.Handle(
+            new BulkUpdateAllUserGroupsStatusCommand(new BulkUserGroupsFilterRequest(), false),
+            CancellationToken.None
+        );
 
         del.IsFailure.Should().BeTrue();
         deact.IsFailure.Should().BeTrue();
@@ -374,7 +395,11 @@ public sealed class UserGroupBulkAuthorizationTests
 
         await repository
             .DidNotReceive()
-            .BulkDeleteAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+            .BulkDeleteAsync(
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
         await repository
             .DidNotReceive()
             .BulkUpdateStatusAsync(
@@ -395,7 +420,11 @@ public sealed class UserGroupBulkAuthorizationTests
         idEncryption.TryDecrypt("group").Returns(GroupId);
         var featureChecker = Substitute.For<IFeatureChecker>();
         featureChecker
-            .IsEnabledAsync(TenantId, "Identity.BulkOperations.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                TenantId,
+                "Identity.BulkOperations.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
         var dataScope = Substitute.For<IDataScopeService>();
         dataScope
@@ -492,7 +521,11 @@ public sealed class UserGroupBulkAuthorizationTests
         result.IsFailure.Should().BeTrue();
         await repository
             .DidNotReceive()
-            .BulkDeleteAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+            .BulkDeleteAsync(
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     private static ILocalizer CreateLocalizer()

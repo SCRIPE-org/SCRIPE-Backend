@@ -128,7 +128,10 @@ public sealed partial class SamlClientService
             if (targetTenantId is null || targetTenantId == Guid.Empty)
             {
                 return Result.Failure<string>(
-                    Error.Validation(ErrorCodes.InvalidId, "Target workspace identifier is invalid.")
+                    Error.Validation(
+                        ErrorCodes.InvalidId,
+                        "Target workspace identifier is invalid."
+                    )
                 );
             }
         }
@@ -150,8 +153,7 @@ public sealed partial class SamlClientService
             targetTenantId = resolvedTargetTenantId;
         }
 
-        var defaultPath =
-            purpose == ExternalAuthPurposes.Link ? "/account/security" : "/";
+        var defaultPath = purpose == ExternalAuthPurposes.Link ? "/account/security" : "/";
         var returnPath = ReturnPathSanitizer.Sanitize(context?.ReturnPath, defaultPath);
 
         var spUrls = spUrlsResult.Value;

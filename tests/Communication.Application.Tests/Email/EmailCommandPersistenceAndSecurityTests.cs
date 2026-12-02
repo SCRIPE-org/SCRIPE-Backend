@@ -67,10 +67,7 @@ public sealed class EmailCommandPersistenceAndSecurityTests
         );
 
         SentEmailLog? saved = null;
-        await logRepo.AddAsync(
-            Arg.Do<SentEmailLog>(l => saved = l),
-            Arg.Any<CancellationToken>()
-        );
+        await logRepo.AddAsync(Arg.Do<SentEmailLog>(l => saved = l), Arg.Any<CancellationToken>());
 
         var result = await handler.Handle(
             new SendBulkEmailCommand(

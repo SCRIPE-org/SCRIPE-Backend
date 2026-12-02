@@ -88,7 +88,7 @@ public sealed partial class PasswordMutationService
                         PrincipalType = principalType,
                         PrincipalId = principalId,
                         PasswordHash = previousHash,
-                        RecordedAtUtc = now.AddMilliseconds(-1)
+                        RecordedAtUtc = now.AddMilliseconds(-1),
                     },
                     ct
                 );
@@ -103,7 +103,7 @@ public sealed partial class PasswordMutationService
                 PrincipalType = principalType,
                 PrincipalId = principalId,
                 PasswordHash = newHash,
-                RecordedAtUtc = now
+                RecordedAtUtc = now,
             },
             ct
         );
@@ -132,7 +132,7 @@ public sealed partial class PasswordMutationService
             PasswordMutationKind.PasswordResetMagicLink => AuditEventTypes.PasswordReset,
             PasswordMutationKind.AdminReset => AuditEventTypes.PasswordReset,
             PasswordMutationKind.AccountActivation => AuditEventTypes.AccountActivated,
-            _ => AuditEventTypes.PasswordChanged
+            _ => AuditEventTypes.PasswordChanged,
         };
 
         var detail =
@@ -143,7 +143,7 @@ public sealed partial class PasswordMutationService
                     PrincipalType = principalType.ToString(),
                     PrincipalId = principalId,
                     Username = username,
-                    Kind = kind.ToString()
+                    Kind = kind.ToString(),
                 }
             );
 
@@ -183,6 +183,6 @@ public sealed partial class PasswordMutationService
                 "Password reset via recovery link — all sessions revoked (OWASP V3.3.3)",
             PasswordMutationKind.AdminReset => "Admin password reset — all sessions revoked",
             PasswordMutationKind.ForceChange => "Mandatory password change completed",
-            _ => "Password changed — prior sessions revoked"
+            _ => "Password changed — prior sessions revoked",
         };
 }

@@ -67,7 +67,10 @@ public static class PostMfaHandoffHelper
         if (string.IsNullOrWhiteSpace(requestedReturnOrigin))
             return Result.Success<ValidatedHandoffOrigin?>(null);
 
-        if (!isPendingPath || (pendingTicket is not null && !IsFederatedSsoSource(pendingTicket.Source)))
+        if (
+            !isPendingPath
+            || (pendingTicket is not null && !IsFederatedSsoSource(pendingTicket.Source))
+        )
         {
             return Result.Failure<ValidatedHandoffOrigin?>(
                 Error.Forbidden(

@@ -41,8 +41,8 @@ public sealed class IdentityHttpClientSsrfHardeningTests
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
 
         var client = sp.GetRequiredService<IHttpClientFactory>().CreateClient("WebhookDelivery");
-        var ex = await Assert.ThrowsAsync<HttpRequestException>(
-            () => client.GetAsync($"http://127.0.0.1:{port}/webhook")
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            client.GetAsync($"http://127.0.0.1:{port}/webhook")
         );
 
         ex.Message.Should().Contain("SSRF policy");
@@ -90,8 +90,8 @@ public sealed class IdentityHttpClientSsrfHardeningTests
 
         var probeClient = sp.GetRequiredService<IHttpClientFactory>()
             .CreateClient(IdpConnectionProbe.ClientName);
-        var ex = await Assert.ThrowsAsync<HttpRequestException>(
-            () => probeClient.GetAsync("https://127.0.0.1:9/.well-known/openid-configuration")
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            probeClient.GetAsync("https://127.0.0.1:9/.well-known/openid-configuration")
         );
 
         ex.Message.Should().Contain("SSRF policy");

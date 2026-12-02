@@ -86,7 +86,12 @@ public sealed class AccountScopePolicyHelperTests
             PasswordHash = "x",
             AdminRoles =
             [
-                new AdminRole { IsActive = true, RoleId = role.Id, Role = role },
+                new AdminRole
+                {
+                    IsActive = true,
+                    RoleId = role.Id,
+                    Role = role,
+                },
             ],
             GroupRestrictions =
             [
@@ -115,7 +120,9 @@ public sealed class AccountScopePolicyHelperTests
                     permPayView,
                 }
             );
-        permRepo.GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>()).Returns(new List<string>());
+        permRepo
+            .GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(new List<string>());
 
         var context = await AccountScopePolicyHelper.ResolveCallerCapabilitiesAsync(
             admin,

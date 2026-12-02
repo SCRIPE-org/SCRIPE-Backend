@@ -146,7 +146,8 @@ internal static class CrmExportVisibilityHelper
             ct
         );
 
-        var visibleLeads = db.Leads.AsNoTracking()
+        var visibleLeads = db
+            .Leads.AsNoTracking()
             .Where(
                 visibilityPolicy.BuildVisibilityPredicate<CrmLead>(
                     tenantId,
@@ -155,7 +156,8 @@ internal static class CrmExportVisibilityHelper
                     leadGrants
                 )
             );
-        var visibleAccounts = db.AccountPartyRefs.AsNoTracking()
+        var visibleAccounts = db
+            .AccountPartyRefs.AsNoTracking()
             .Where(
                 visibilityPolicy.BuildVisibilityPredicate<CrmAccountPartyRef>(
                     tenantId,
@@ -164,7 +166,8 @@ internal static class CrmExportVisibilityHelper
                     accountGrants
                 )
             );
-        var visibleOpps = db.Opportunities.AsNoTracking()
+        var visibleOpps = db
+            .Opportunities.AsNoTracking()
             .Where(
                 visibilityPolicy.BuildVisibilityPredicate<CrmOpportunity>(
                     tenantId,
@@ -207,7 +210,10 @@ internal static class CrmExportVisibilityHelper
             return false;
         }
 
-        if (currentUser.EffectiveTenantId.HasValue && currentUser.EffectiveTenantId.Value != tenantId)
+        if (
+            currentUser.EffectiveTenantId.HasValue
+            && currentUser.EffectiveTenantId.Value != tenantId
+        )
             return false;
 
         if (!currentUser.EffectiveTenantId.HasValue && currentUser.ClaimTenantId.HasValue)

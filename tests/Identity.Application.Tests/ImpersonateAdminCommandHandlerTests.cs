@@ -352,7 +352,9 @@ public sealed class ImpersonateAdminCommandHandlerTests
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
         await _adminRepository.DidNotReceiveWithAnyArgs().GetWithRolesAsync(default, default);
-        _jwtService.DidNotReceiveWithAnyArgs().GenerateAdminToken(default, default!, default, default, default, default);
+        _jwtService
+            .DidNotReceiveWithAnyArgs()
+            .GenerateAdminToken(default, default!, default, default, default, default);
         await _refreshTokens.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 }

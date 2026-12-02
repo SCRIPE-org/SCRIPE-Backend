@@ -16,11 +16,22 @@ public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepositor
         : base(context) { }
 
     /// <inheritdoc />
-    public async Task<(IReadOnlyList<Facility> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<Facility> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         string? search = null,
         IReadOnlyCollection<Guid>? allowedIds = null,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, allowedIds, sortBy: null, sortDirection: null, ct);
+
+    /// <inheritdoc />
+    public async Task<(IReadOnlyList<Facility> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid>? allowedIds,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default
     )
     {
@@ -44,8 +55,7 @@ public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepositor
 
         var totalCount = await query.CountAsync(ct);
 
-        var rows = await query
-            .OrderByDescending(e => e.CreatedAt)
+        var rows = await ApplySort(query, sortBy, sortDirection)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(e => new
@@ -89,6 +99,45 @@ public class FacilityRepository : Repository<Facility, Guid>, IFacilityRepositor
             .ToList();
 
         return (items, totalCount);
+    }
+
+    private static IOrderedQueryable<Facility> ApplySort(
+        IQueryable<Facility> query,
+        string? sortBy,
+        string? sortDirection
+    )
+    {
+        var descending = !string.Equals(
+            sortDirection?.Trim(),
+            "asc",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        return (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "code" => descending
+                ? query.OrderByDescending(e => e.Code).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Code).ThenBy(e => e.Id),
+            "name" => descending
+                ? query.OrderByDescending(e => e.Name).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.Name).ThenBy(e => e.Id),
+            "venueprofilename" or "venueprofileid" => descending
+                ? query
+                    .OrderByDescending(e =>
+                        e.VenueProfile != null ? e.VenueProfile.Name : string.Empty
+                    )
+                    .ThenBy(e => e.Id)
+                : query
+                    .OrderBy(e => e.VenueProfile != null ? e.VenueProfile.Name : string.Empty)
+                    .ThenBy(e => e.Id),
+            "isactive" or "status" => descending
+                ? query.OrderByDescending(e => e.IsActive).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.IsActive).ThenBy(e => e.Id),
+            "createdat" => descending
+                ? query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id)
+                : query.OrderBy(e => e.CreatedAt).ThenBy(e => e.Id),
+            _ => query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id),
+        };
     }
 
     /// <inheritdoc />

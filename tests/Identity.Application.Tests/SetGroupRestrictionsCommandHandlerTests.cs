@@ -249,18 +249,16 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
         var permRepo = Substitute.For<IPermissionRepository>();
         permRepo
             .GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
-            .Returns(
-                [
-                    new Permission
-                    {
-                        Id = Guid.NewGuid(),
-                        Resource = "custom-fields.values",
-                        Action = "view",
-                        NameEn = "View",
-                        Category = "CustomFields",
-                    },
-                ]
-            );
+            .Returns([
+                new Permission
+                {
+                    Id = Guid.NewGuid(),
+                    Resource = "custom-fields.values",
+                    Action = "view",
+                    NameEn = "View",
+                    Category = "CustomFields",
+                },
+            ]);
         _requiredFields
             .GetRequiredFieldKeysAsync("custom-fields.values", Arg.Any<CancellationToken>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "value" });
@@ -334,21 +332,15 @@ public sealed class SetGroupRestrictionsCommandHandlerTests
 
         var group = SomeGroup(groupId);
         group.TenantId = foreignTenantId;
-        typeof(UserGroup).GetProperty(nameof(UserGroup.RowVersion))?.SetValue(
-            group,
-            new byte[] { 1, 2, 3, 4 }
-        );
+        typeof(UserGroup)
+            .GetProperty(nameof(UserGroup.RowVersion))
+            ?.SetValue(group, new byte[] { 1, 2, 3, 4 });
         _repo.GetByIdAsync(groupId, Arg.Any<CancellationToken>()).Returns(group);
 
         _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser
-            .HasPermissionForTenant("user_groups.update", foreignTenantId)
-            .Returns(false);
+        _currentUser.HasPermissionForTenant("user_groups.update", foreignTenantId).Returns(false);
 
-        var cmd = new SetGroupRestrictionsCommand("group-token", [])
-        {
-            RowVersion = [9, 9, 9, 9],
-        };
+        var cmd = new SetGroupRestrictionsCommand("group-token", []) { RowVersion = [9, 9, 9, 9] };
 
         var result = await CreateHandler().Handle(cmd, CancellationToken.None);
 

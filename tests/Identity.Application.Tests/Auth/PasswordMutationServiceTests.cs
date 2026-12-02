@@ -24,15 +24,21 @@ namespace Identity.Application.Tests.Auth;
 public sealed class PasswordMutationServiceTests
 {
     private readonly PasswordHasher _hasher = new();
-    private readonly ITenantPasswordValidator _validator = Substitute.For<ITenantPasswordValidator>();
-    private readonly ISecurityPolicyService _policyService = Substitute.For<ISecurityPolicyService>();
-    private readonly IPasswordHistoryRepository _historyRepo = Substitute.For<IPasswordHistoryRepository>();
+    private readonly ITenantPasswordValidator _validator =
+        Substitute.For<ITenantPasswordValidator>();
+    private readonly ISecurityPolicyService _policyService =
+        Substitute.For<ISecurityPolicyService>();
+    private readonly IPasswordHistoryRepository _historyRepo =
+        Substitute.For<IPasswordHistoryRepository>();
     private readonly IAdminRepository _adminRepo = Substitute.For<IAdminRepository>();
     private readonly IUserRepository _userRepo = Substitute.For<IUserRepository>();
-    private readonly IRefreshTokenRepository _refreshRepo = Substitute.For<IRefreshTokenRepository>();
+    private readonly IRefreshTokenRepository _refreshRepo =
+        Substitute.For<IRefreshTokenRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
-    private readonly IAccountRevocationCache _revocationCache = Substitute.For<IAccountRevocationCache>();
-    private readonly IAuditHubSubscriptionRegistry _auditHub = Substitute.For<IAuditHubSubscriptionRegistry>();
+    private readonly IAccountRevocationCache _revocationCache =
+        Substitute.For<IAccountRevocationCache>();
+    private readonly IAuditHubSubscriptionRegistry _auditHub =
+        Substitute.For<IAuditHubSubscriptionRegistry>();
     private readonly IAuditService _auditService = Substitute.For<IAuditService>();
     private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly IEmailSender _scopedEmailSender = Substitute.For<IEmailSender>();
@@ -135,9 +141,26 @@ public sealed class PasswordMutationServiceTests
 
         _policyService
             .GetPasswordPolicyAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new PasswordPolicyDto(10, 128, true, true, true, true, null, HistoryCount: 3, CheckBreachedPasswords: true));
+            .Returns(
+                new PasswordPolicyDto(
+                    10,
+                    128,
+                    true,
+                    true,
+                    true,
+                    true,
+                    null,
+                    HistoryCount: 3,
+                    CheckBreachedPasswords: true
+                )
+            );
         _historyRepo
-            .GetRecentHashesAsync(PasswordPrincipalType.Admin, admin.Id, 3, Arg.Any<CancellationToken>())
+            .GetRecentHashesAsync(
+                PasswordPrincipalType.Admin,
+                admin.Id,
+                3,
+                Arg.Any<CancellationToken>()
+            )
             .Returns([historyHash]);
 
         var sameAsCurrent = await _sut.MutateAdminPasswordAsync(
@@ -158,10 +181,20 @@ public sealed class PasswordMutationServiceTests
 
         // When no history rows exist yet for count > 1, both previousHash and newHash are recorded and excess pruned
         _historyRepo
-            .GetRecentHashesAsync(PasswordPrincipalType.Admin, admin.Id, 3, Arg.Any<CancellationToken>())
+            .GetRecentHashesAsync(
+                PasswordPrincipalType.Admin,
+                admin.Id,
+                3,
+                Arg.Any<CancellationToken>()
+            )
             .Returns([]);
         _historyRepo
-            .GetRecentHashesAsync(PasswordPrincipalType.Admin, admin.Id, 1, Arg.Any<CancellationToken>())
+            .GetRecentHashesAsync(
+                PasswordPrincipalType.Admin,
+                admin.Id,
+                1,
+                Arg.Any<CancellationToken>()
+            )
             .Returns([]);
 
         // Wrong current password must fail before hashing/mutating anything
@@ -195,14 +228,38 @@ public sealed class PasswordMutationServiceTests
         admin.LockoutEnd.Should().BeNull();
         _hasher.Verify("FreshVault!Pass10", admin.PasswordHash).Should().BeTrue();
 
-        await _historyRepo.Received(2).AddAsync(Arg.Any<PasswordHistory>(), Arg.Any<CancellationToken>());
-        await _historyRepo.Received(1).PruneExcessAsync(PasswordPrincipalType.Admin, admin.Id, 1, Arg.Any<CancellationToken>());
-        await _refreshRepo.Received(1).RevokeAllForAdminAsync(admin.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _historyRepo
+            .Received(2)
+            .AddAsync(Arg.Any<PasswordHistory>(), Arg.Any<CancellationToken>());
+        await _historyRepo
+            .Received(1)
+            .PruneExcessAsync(
+                PasswordPrincipalType.Admin,
+                admin.Id,
+                1,
+                Arg.Any<CancellationToken>()
+            );
+        await _refreshRepo
+            .Received(1)
+            .RevokeAllForAdminAsync(admin.Id, Arg.Any<string?>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _auditHub.Received(1).RequestAdminRevocation(admin.Id);
         await _revocationCache.Received(1).MarkRevokedAsync(admin.Id, Arg.Any<CancellationToken>());
-        await _auditService.Received(1).LogSecurityEventAsync(AuditEventTypes.PasswordChanged, Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _scopedEmailSender.Received(1).SendTemplatedEmailAsync("ali@club.test", "PasswordChanged", Arg.Any<Dictionary<string, string>>(), Arg.Any<CancellationToken>());
+        await _auditService
+            .Received(1)
+            .LogSecurityEventAsync(
+                AuditEventTypes.PasswordChanged,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _scopedEmailSender
+            .Received(1)
+            .SendTemplatedEmailAsync(
+                "ali@club.test",
+                "PasswordChanged",
+                Arg.Any<Dictionary<string, string>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -224,7 +281,19 @@ public sealed class PasswordMutationServiceTests
 
         _policyService
             .GetPasswordPolicyAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new PasswordPolicyDto(8, 128, true, true, true, true, null, HistoryCount: 0, CheckBreachedPasswords: true));
+            .Returns(
+                new PasswordPolicyDto(
+                    8,
+                    128,
+                    true,
+                    true,
+                    true,
+                    true,
+                    null,
+                    HistoryCount: 0,
+                    CheckBreachedPasswords: true
+                )
+            );
 
         var staged = await _sut.MutateUserPasswordAsync(
             user,
@@ -246,7 +315,9 @@ public sealed class PasswordMutationServiceTests
         await _historyRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default, default);
-        await _auditService.DidNotReceiveWithAnyArgs().LogSecurityEventAsync(default!, default!, default);
+        await _auditService
+            .DidNotReceiveWithAnyArgs()
+            .LogSecurityEventAsync(default!, default!, default);
 
         // Post-commit publication triggers revocation, audit, and notification without admin SignalR hub call
         var cutoff = await _sut.PublishPasswordChangedSideEffectsAsync(
@@ -261,25 +332,62 @@ public sealed class PasswordMutationServiceTests
         cutoff.Should().NotBeNull();
         _auditHub.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
         await _revocationCache.Received(1).MarkRevokedAsync(user.Id, Arg.Any<CancellationToken>());
-        await _auditService.Received(1).LogSecurityEventAsync(AuditEventTypes.PasswordReset, Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _scopedEmailSender.Received(1).SendTemplatedEmailAsync("nour@club.test", "PasswordChanged", Arg.Any<Dictionary<string, string>>(), Arg.Any<CancellationToken>());
+        await _auditService
+            .Received(1)
+            .LogSecurityEventAsync(
+                AuditEventTypes.PasswordReset,
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _scopedEmailSender
+            .Received(1)
+            .SendTemplatedEmailAsync(
+                "nour@club.test",
+                "PasswordChanged",
+                Arg.Any<Dictionary<string, string>>(),
+                Arg.Any<CancellationToken>()
+            );
 
         // RecordInitialPasswordHistoryAsync skips when HistoryCount is 0 and records when positive
-        await _sut.RecordInitialPasswordHistoryAsync(PasswordPrincipalType.User, user.Id, user.PasswordHash, tenantId);
+        await _sut.RecordInitialPasswordHistoryAsync(
+            PasswordPrincipalType.User,
+            user.Id,
+            user.PasswordHash,
+            tenantId
+        );
         await _historyRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
 
         var retainedTenantId = Guid.NewGuid();
         _policyService
             .GetPasswordPolicyAsync(retainedTenantId, Arg.Any<CancellationToken>())
-            .Returns(new PasswordPolicyDto(8, 128, true, true, true, true, null, HistoryCount: 3, CheckBreachedPasswords: true));
-        await _sut.RecordInitialPasswordHistoryAsync(PasswordPrincipalType.User, user.Id, user.PasswordHash, retainedTenantId);
-        await _historyRepo.Received(1).AddAsync(
-            Arg.Is<PasswordHistory>(h =>
-                h.PrincipalType == PasswordPrincipalType.User
-                && h.PrincipalId == user.Id
-                && h.PasswordHash == user.PasswordHash
-            ),
-            Arg.Any<CancellationToken>()
+            .Returns(
+                new PasswordPolicyDto(
+                    8,
+                    128,
+                    true,
+                    true,
+                    true,
+                    true,
+                    null,
+                    HistoryCount: 3,
+                    CheckBreachedPasswords: true
+                )
+            );
+        await _sut.RecordInitialPasswordHistoryAsync(
+            PasswordPrincipalType.User,
+            user.Id,
+            user.PasswordHash,
+            retainedTenantId
         );
+        await _historyRepo
+            .Received(1)
+            .AddAsync(
+                Arg.Is<PasswordHistory>(h =>
+                    h.PrincipalType == PasswordPrincipalType.User
+                    && h.PrincipalId == user.Id
+                    && h.PasswordHash == user.PasswordHash
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

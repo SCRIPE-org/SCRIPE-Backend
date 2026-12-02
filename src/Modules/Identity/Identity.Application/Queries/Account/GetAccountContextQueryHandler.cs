@@ -112,10 +112,7 @@ public sealed class GetAccountContextQueryHandler
             mapped = mapped with
             {
                 IsPasswordExpired = elapsedDays > effectiveExpiryDays.Value,
-                DaysUntilPasswordExpiry = Math.Max(
-                    0,
-                    effectiveExpiryDays.Value - (int)elapsedDays
-                ),
+                DaysUntilPasswordExpiry = Math.Max(0, effectiveExpiryDays.Value - (int)elapsedDays),
             };
         }
         else if (passwordPolicy is not null && effectiveExpiryDays is null or <= 0)

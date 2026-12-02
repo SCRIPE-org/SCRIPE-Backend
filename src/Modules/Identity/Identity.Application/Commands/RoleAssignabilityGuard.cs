@@ -174,7 +174,8 @@ public static class RoleAssignabilityGuard
                 {
                     if (
                         !rp.IsDeleted
-                        && rp.Permission is { IsDeleted: false, IsActive: true, PlatformOnly: false }
+                        && rp.Permission
+                            is { IsDeleted: false, IsActive: true, PlatformOnly: false }
                     )
                     {
                         membershipPermissions.Add(rp.Permission.PermissionCode);
@@ -199,17 +200,16 @@ public static class RoleAssignabilityGuard
             // caller's own best (lowest-number) active role priority within the active tenant scope.
             // Lower Priority number = higher privilege (0 is highest)
             var activeTenantId = currentUser.EffectiveTenantId ?? currentUser.TenantId;
-            var activeAssignments =
-                currentAdminWithRoles is not null
-                    ? RolePriorityPolicyHelper
-                        .FilterScopedActiveAdminRoles(
-                            currentAdminWithRoles,
-                            now,
-                            activeTenantId,
-                            isSystemProtectedAdmin: false
-                        )
-                        .ToList()
-                    : [];
+            var activeAssignments = currentAdminWithRoles is not null
+                ? RolePriorityPolicyHelper
+                    .FilterScopedActiveAdminRoles(
+                        currentAdminWithRoles,
+                        now,
+                        activeTenantId,
+                        isSystemProtectedAdmin: false
+                    )
+                    .ToList()
+                : [];
 
             assignerBestPriority = activeAssignments
                 .Select(static ar => ar.Role!.Priority)

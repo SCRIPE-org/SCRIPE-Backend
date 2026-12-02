@@ -42,7 +42,10 @@ public sealed class EmailAttachmentAndStorageSecurityTests
     [Theory]
     [InlineData("/api/files/email-attachments/abcd1234_invoice.pdf", "abcd1234_invoice.pdf")]
     [InlineData("api/files/email-attachments/report_2026.xlsx", "report_2026.xlsx")]
-    [InlineData("https://cdn.scripe.org/email-attachments/abcd1234_photo.png", "abcd1234_photo.png")]
+    [InlineData(
+        "https://cdn.scripe.org/email-attachments/abcd1234_photo.png",
+        "abcd1234_photo.png"
+    )]
     public void TryNormalizeAttachmentUrl_AcceptsValidEmailAttachmentPaths(
         string validUrl,
         string expectedFileName

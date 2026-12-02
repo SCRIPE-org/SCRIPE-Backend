@@ -107,8 +107,14 @@ public sealed partial class CacheHeadersMiddleware
                 && (
                     existingCacheControl.Contains("public", StringComparison.OrdinalIgnoreCase)
                     || (
-                        !existingCacheControl.Contains("no-store", StringComparison.OrdinalIgnoreCase)
-                        && !existingCacheControl.Contains("private", StringComparison.OrdinalIgnoreCase)
+                        !existingCacheControl.Contains(
+                            "no-store",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && !existingCacheControl.Contains(
+                            "private",
+                            StringComparison.OrdinalIgnoreCase
+                        )
                     )
                 )
             )
@@ -132,8 +138,7 @@ public sealed partial class CacheHeadersMiddleware
         Array.Exists(
             PrivateMediaPrefixes,
             prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-        )
-        || DownloadsApiRegex().IsMatch(path);
+        ) || DownloadsApiRegex().IsMatch(path);
 
     private static bool IsApiOrPrivateMediaPath(string path) =>
         path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)

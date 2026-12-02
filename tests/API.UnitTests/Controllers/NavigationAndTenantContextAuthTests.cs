@@ -266,7 +266,10 @@ public sealed class NavigationAndTenantContextAuthTests
             .Returns(
                 new TenantMembershipSecurityContext(
                     ["CRM_REP"],
-                    new HashSet<string>(["crm.opportunities.view"], StringComparer.OrdinalIgnoreCase),
+                    new HashSet<string>(
+                        ["crm.opportunities.view"],
+                        StringComparer.OrdinalIgnoreCase
+                    ),
                     RestrictedFields: new Dictionary<string, List<string>>(
                         StringComparer.OrdinalIgnoreCase
                     )

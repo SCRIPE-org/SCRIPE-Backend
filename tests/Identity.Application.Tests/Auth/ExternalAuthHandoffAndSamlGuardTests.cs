@@ -37,11 +37,15 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
     {
         var enc = Substitute.For<IIdEncryptionService>();
         enc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.ArgAt<Guid>(0).ToString("D"));
-        enc.TryDecrypt(Arg.Any<string>()).Returns(ci => Guid.TryParse(ci.ArgAt<string>(0), out var g) ? g : null);
+        enc.TryDecrypt(Arg.Any<string>())
+            .Returns(ci => Guid.TryParse(ci.ArgAt<string>(0), out var g) ? g : null);
         return enc;
     }
 
-    private static (ICacheService Cache, ConcurrentDictionary<string, object> Backing) CreateSpyCache()
+    private static (
+        ICacheService Cache,
+        ConcurrentDictionary<string, object> Backing
+    ) CreateSpyCache()
     {
         var inner = new MemoryCacheService(
             new MemoryCache(new MemoryCacheOptions()),
@@ -49,20 +53,53 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
         );
         var keys = new ConcurrentDictionary<string, object>(StringComparer.Ordinal);
         var spy = Substitute.For<ICacheService>();
-        spy.SetAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
-            .Returns(ci => { var k = ci.ArgAt<string>(0); var v = ci.ArgAt<object>(1); keys[k] = v; return inner.SetAsync(k, v, ci.ArgAt<TimeSpan?>(2), ci.ArgAt<CancellationToken>(3)); });
-        spy.GetAsync<ExternalAuthHandoffTicket>(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => inner.GetAsync<ExternalAuthHandoffTicket>(ci.ArgAt<string>(0), ci.ArgAt<CancellationToken>(1)));
-        spy.TryAddAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+        spy.SetAsync(
+                Arg.Any<string>(),
+                Arg.Any<object>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci =>
             {
-                var k = ci.ArgAt<string>(0); var v = ci.ArgAt<object>(1);
+                var k = ci.ArgAt<string>(0);
+                var v = ci.ArgAt<object>(1);
+                keys[k] = v;
+                return inner.SetAsync(k, v, ci.ArgAt<TimeSpan?>(2), ci.ArgAt<CancellationToken>(3));
+            });
+        spy.GetAsync<ExternalAuthHandoffTicket>(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                inner.GetAsync<ExternalAuthHandoffTicket>(
+                    ci.ArgAt<string>(0),
+                    ci.ArgAt<CancellationToken>(1)
+                )
+            );
+        spy.TryAddAsync(
+                Arg.Any<string>(),
+                Arg.Any<object>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(ci =>
+            {
+                var k = ci.ArgAt<string>(0);
+                var v = ci.ArgAt<object>(1);
                 var added = keys.TryAdd(k, v);
-                if (added) _ = inner.SetAsync(k, v, ci.ArgAt<TimeSpan?>(2), ci.ArgAt<CancellationToken>(3));
+                if (added)
+                    _ = inner.SetAsync(
+                        k,
+                        v,
+                        ci.ArgAt<TimeSpan?>(2),
+                        ci.ArgAt<CancellationToken>(3)
+                    );
                 return Task.FromResult(added);
             });
         spy.RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => { var k = ci.ArgAt<string>(0); keys.TryRemove(k, out _); return inner.RemoveAsync(k, ci.ArgAt<CancellationToken>(1)); });
+            .Returns(ci =>
+            {
+                var k = ci.ArgAt<string>(0);
+                keys.TryRemove(k, out _);
+                return inner.RemoveAsync(k, ci.ArgAt<CancellationToken>(1));
+            });
         return (spy, keys);
     }
 
@@ -92,7 +129,8 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             }
         );
 
-        keys.Keys.Should().Contain(k => k == $"auth:ext-handoff:{ExternalAuthTokenHash.Hash(handle.Code)}");
+        keys.Keys.Should()
+            .Contain(k => k == $"auth:ext-handoff:{ExternalAuthTokenHash.Hash(handle.Code)}");
         keys.Keys.Should().NotContain(k => k.Contains(handle.Code, StringComparison.Ordinal));
 
         var currentUser = Substitute.For<ICurrentUser>();
@@ -100,7 +138,9 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             store,
             currentUser,
             CreateIdEncryption(),
-            MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }),
+            MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            ),
             CreateLocalizer()
         );
 
@@ -156,15 +196,23 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
             store,
             Substitute.For<ICurrentUser>(),
             CreateIdEncryption(),
-            MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }),
+            MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            ),
             CreateLocalizer()
         );
 
-        var bad = await handler.Handle(new RedeemExternalAuthHandoffCommand(handle.Code, "tampered-state"), CancellationToken.None);
+        var bad = await handler.Handle(
+            new RedeemExternalAuthHandoffCommand(handle.Code, "tampered-state"),
+            CancellationToken.None
+        );
         bad.IsFailure.Should().BeTrue();
         bad.Error.Code.Should().Be("SSO_HANDOFF_STATE_MISMATCH");
 
-        var replay = await handler.Handle(new RedeemExternalAuthHandoffCommand(handle.Code, handle.State), CancellationToken.None);
+        var replay = await handler.Handle(
+            new RedeemExternalAuthHandoffCommand(handle.Code, handle.State),
+            CancellationToken.None
+        );
         replay.IsFailure.Should().BeTrue();
         replay.Error.Code.Should().Be("SSO_HANDOFF_INVALID");
     }
@@ -184,50 +232,74 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
 
         var expectedAdminId = Guid.NewGuid();
         var otherAdminId = Guid.NewGuid();
-        var opts = MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true });
+        var opts = MsOptions.Create(
+            new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+        );
 
-        var handle1 = await store.CreateAsync(new ExternalAuthHandoffTicket
-        {
-            State = ExternalAuthTokenHash.NewToken(),
-            Protocol = "oidc",
-            Purpose = ExternalAuthPurposes.Link,
-            ExpectedLinkAdminId = expectedAdminId,
-            Linked = true,
-            ProviderName = "okta",
-            Email = "alice@club.com",
-            ReturnOrigin = "https://portal.club.com",
-            ReturnPath = "//evil.com",
-            AccessToken = "should-never-leak",
-            RefreshToken = "should-never-leak",
-        });
+        var handle1 = await store.CreateAsync(
+            new ExternalAuthHandoffTicket
+            {
+                State = ExternalAuthTokenHash.NewToken(),
+                Protocol = "oidc",
+                Purpose = ExternalAuthPurposes.Link,
+                ExpectedLinkAdminId = expectedAdminId,
+                Linked = true,
+                ProviderName = "okta",
+                Email = "alice@club.com",
+                ReturnOrigin = "https://portal.club.com",
+                ReturnPath = "//evil.com",
+                AccessToken = "should-never-leak",
+                RefreshToken = "should-never-leak",
+            }
+        );
 
         var attacker = Substitute.For<ICurrentUser>();
         attacker.IsAuthenticated.Returns(true);
         attacker.Id.Returns(otherAdminId);
-        var attackerHandler = new RedeemExternalAuthHandoffCommandHandler(store, attacker, CreateIdEncryption(), opts, CreateLocalizer());
-        var denied = await attackerHandler.Handle(new RedeemExternalAuthHandoffCommand(handle1.Code, handle1.State), CancellationToken.None);
+        var attackerHandler = new RedeemExternalAuthHandoffCommandHandler(
+            store,
+            attacker,
+            CreateIdEncryption(),
+            opts,
+            CreateLocalizer()
+        );
+        var denied = await attackerHandler.Handle(
+            new RedeemExternalAuthHandoffCommand(handle1.Code, handle1.State),
+            CancellationToken.None
+        );
         denied.IsFailure.Should().BeTrue();
         denied.Error.Type.Should().Be(ErrorType.Forbidden);
 
-        var handle2 = await store.CreateAsync(new ExternalAuthHandoffTicket
-        {
-            State = ExternalAuthTokenHash.NewToken(),
-            Protocol = "oidc",
-            Purpose = ExternalAuthPurposes.Link,
-            ExpectedLinkAdminId = expectedAdminId,
-            Linked = true,
-            ProviderName = "okta",
-            Email = "alice@club.com",
-            ReturnPath = "//evil.com",
-            AccessToken = "should-never-leak",
-            RefreshToken = "should-never-leak",
-        });
+        var handle2 = await store.CreateAsync(
+            new ExternalAuthHandoffTicket
+            {
+                State = ExternalAuthTokenHash.NewToken(),
+                Protocol = "oidc",
+                Purpose = ExternalAuthPurposes.Link,
+                ExpectedLinkAdminId = expectedAdminId,
+                Linked = true,
+                ProviderName = "okta",
+                Email = "alice@club.com",
+                ReturnPath = "//evil.com",
+                AccessToken = "should-never-leak",
+                RefreshToken = "should-never-leak",
+            }
+        );
 
         var owner = Substitute.For<ICurrentUser>();
         owner.IsAuthenticated.Returns(true);
         owner.Id.Returns(expectedAdminId);
-        var ownerHandler = new RedeemExternalAuthHandoffCommandHandler(store, owner, CreateIdEncryption(), opts, CreateLocalizer());
-        var ok = await ownerHandler.Handle(new RedeemExternalAuthHandoffCommand(handle2.Code, handle2.State), CancellationToken.None);
+        var ownerHandler = new RedeemExternalAuthHandoffCommandHandler(
+            store,
+            owner,
+            CreateIdEncryption(),
+            opts,
+            CreateLocalizer()
+        );
+        var ok = await ownerHandler.Handle(
+            new RedeemExternalAuthHandoffCommand(handle2.Code, handle2.State),
+            CancellationToken.None
+        );
         ok.IsSuccess.Should().BeTrue();
         ok.Value.Linked.Should().BeTrue();
         ok.Value.Purpose.Should().Be(ExternalAuthPurposes.Link);
@@ -252,41 +324,123 @@ public sealed class ExternalAuthHandoffAndSamlGuardTests
     [Fact]
     public async Task AuthenticateExternalSamlUser_GlobalSaml_BlocksUntrustedCrossTenantAutoLink_AndAllowsVerifiedDomainWithStaySignedIn()
     {
-        var provider = new IdentityProvider { Id = Guid.NewGuid(), Name = "Okta", Slug = "okta", Protocol = "saml", IsActive = true, TenantId = null, EnabledForAdmins = true };
+        var provider = new IdentityProvider
+        {
+            Id = Guid.NewGuid(),
+            Name = "Okta",
+            Slug = "okta",
+            Protocol = "saml",
+            IsActive = true,
+            TenantId = null,
+            EnabledForAdmins = true,
+        };
         var tenantId = Guid.NewGuid();
-        var tenantAdmin = new Admin { Id = Guid.NewGuid(), Username = "alice", Email = "alice@club.com", TenantId = tenantId, IsActive = true, IsAccountActivated = true };
+        var tenantAdmin = new Admin
+        {
+            Id = Guid.NewGuid(),
+            Username = "alice",
+            Email = "alice@club.com",
+            TenantId = tenantId,
+            IsActive = true,
+            IsAccountActivated = true,
+        };
 
         var idpRepo = Substitute.For<IIdentityProviderRepository>();
         idpRepo.GetByIdAsync(provider.Id, Arg.Any<CancellationToken>()).Returns(provider);
         var admins = Substitute.For<IAdminRepository>();
-        admins.FindByEmailAcrossTenantsAsync("alice@club.com", Arg.Any<CancellationToken>()).Returns([tenantAdmin]);
-        admins.GetByIdIgnoreFiltersAsync(tenantAdmin.Id, Arg.Any<CancellationToken>()).Returns(tenantAdmin);
+        admins
+            .FindByEmailAcrossTenantsAsync("alice@club.com", Arg.Any<CancellationToken>())
+            .Returns([tenantAdmin]);
+        admins
+            .GetByIdIgnoreFiltersAsync(tenantAdmin.Id, Arg.Any<CancellationToken>())
+            .Returns(tenantAdmin);
         var logins = Substitute.For<IExternalLoginRepository>();
-        logins.ListByIdentityProviderAndKeyAsync(provider.Id, "sub-1", Arg.Any<CancellationToken>()).Returns([]);
+        logins
+            .ListByIdentityProviderAndKeyAsync(provider.Id, "sub-1", Arg.Any<CancellationToken>())
+            .Returns([]);
 
         var domainRepo = Substitute.For<ITenantDomainRepository>();
-        domainRepo.GetActiveVerifiedByDomainAsync("club.com", Arg.Any<CancellationToken>()).Returns((TenantDomain?)null);
+        domainRepo
+            .GetActiveVerifiedByDomainAsync("club.com", Arg.Any<CancellationToken>())
+            .Returns((TenantDomain?)null);
 
         var sessions = Substitute.For<IExternalAdminSessionService>();
         var handler = new AuthenticateExternalSamlUserCommandHandler(
-            logins, admins, Substitute.For<IUserRepository>(), Substitute.For<IRefreshTokenRepository>(),
-            Substitute.For<IJwtService>(), sessions, Substitute.For<ITwoFactorPendingTicketService>(),
-            Substitute.For<IIdentityUnitOfWork>(), idpRepo, CreateLocalizer(), tenantDomainRepository: domainRepo);
+            logins,
+            admins,
+            Substitute.For<IUserRepository>(),
+            Substitute.For<IRefreshTokenRepository>(),
+            Substitute.For<IJwtService>(),
+            sessions,
+            Substitute.For<ITwoFactorPendingTicketService>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            idpRepo,
+            CreateLocalizer(),
+            tenantDomainRepository: domainRepo
+        );
 
         var blocked = await handler.Handle(
-            new AuthenticateExternalSamlUserCommand(provider.Id, "sub-1", "alice@club.com", "Alice", "10.0.0.1", StaySignedIn: true),
-            CancellationToken.None);
+            new AuthenticateExternalSamlUserCommand(
+                provider.Id,
+                "sub-1",
+                "alice@club.com",
+                "Alice",
+                "10.0.0.1",
+                StaySignedIn: true
+            ),
+            CancellationToken.None
+        );
         blocked.IsFailure.Should().BeTrue();
         blocked.Error.Code.Should().Be("NO_LINKED_ACCOUNT");
 
-        domainRepo.GetActiveVerifiedByDomainAsync("club.com", Arg.Any<CancellationToken>())
-            .Returns(new TenantDomain { TenantId = tenantId, Domain = "club.com", IsVerified = true });
-        sessions.CompleteLoginAsync(tenantAdmin.Id, "saml", false, false, true, "10.0.0.1", Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new ExternalAdminLoginOutcome(false, null, "acc", "ref", DateTime.UtcNow.AddHours(1), false, true, "Active", null, "Pro")));
+        domainRepo
+            .GetActiveVerifiedByDomainAsync("club.com", Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantDomain
+                {
+                    TenantId = tenantId,
+                    Domain = "club.com",
+                    IsVerified = true,
+                }
+            );
+        sessions
+            .CompleteLoginAsync(
+                tenantAdmin.Id,
+                "saml",
+                false,
+                false,
+                true,
+                "10.0.0.1",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new ExternalAdminLoginOutcome(
+                        false,
+                        null,
+                        "acc",
+                        "ref",
+                        DateTime.UtcNow.AddHours(1),
+                        false,
+                        true,
+                        "Active",
+                        null,
+                        "Pro"
+                    )
+                )
+            );
 
         var allowed = await handler.Handle(
-            new AuthenticateExternalSamlUserCommand(provider.Id, "sub-1", "alice@club.com", "Alice", "10.0.0.1", StaySignedIn: true),
-            CancellationToken.None);
+            new AuthenticateExternalSamlUserCommand(
+                provider.Id,
+                "sub-1",
+                "alice@club.com",
+                "Alice",
+                "10.0.0.1",
+                StaySignedIn: true
+            ),
+            CancellationToken.None
+        );
         allowed.IsSuccess.Should().BeTrue();
         allowed.Value.StaySignedIn.Should().BeTrue();
     }

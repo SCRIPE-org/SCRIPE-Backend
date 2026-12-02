@@ -20,7 +20,12 @@ public sealed record UpdateContactCommand(
     string? OwnerTeamId = null,
     string? ExpectedRowVersion = null,
     string? IdempotencyKey = null
-) : ICommand<CrmContactDto>, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
+)
+    : ICommand<CrmContactDto>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IHasRestrictableFields,
+        IIdempotentCommand
 {
     public string? IdempotencyKey { get; init; } =
         IdempotencyContext.ResolveAmbientKey(IdempotencyKey);

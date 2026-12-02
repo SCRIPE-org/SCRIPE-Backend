@@ -136,20 +136,76 @@ public partial class IdentityDevDataSeeder
     private static bool ApplyScripeRoleMetadata(Role role, ScripeRoleMatrixSpec spec)
     {
         var changed = false;
-        if (role.NameEn != spec.NameEn) { role.NameEn = spec.NameEn; changed = true; }
-        if (role.NameAr != spec.NameAr) { role.NameAr = spec.NameAr; changed = true; }
-        if (role.DescriptionEn != spec.DescriptionEn) { role.DescriptionEn = spec.DescriptionEn; changed = true; }
-        if (role.DescriptionAr != spec.DescriptionAr) { role.DescriptionAr = spec.DescriptionAr; changed = true; }
-        if (role.Priority != spec.Priority) { role.Priority = spec.Priority; changed = true; }
-        if (role.IsSystem != spec.IsSystem) { role.IsSystem = spec.IsSystem; changed = true; }
-        if (role.IsDeletable != !spec.IsSystem) { role.IsDeletable = !spec.IsSystem; changed = true; }
-        if (role.IsTenantSuperAdmin) { role.IsTenantSuperAdmin = false; changed = true; }
-        if (role.IsDefaultRole != spec.IsDefaultRole) { role.IsDefaultRole = spec.IsDefaultRole; changed = true; }
-        if (role.DefaultLandingTarget != spec.DefaultLandingTarget) { role.DefaultLandingTarget = spec.DefaultLandingTarget; changed = true; }
-        if (role.IsLandingEnforced != spec.IsLandingEnforced) { role.IsLandingEnforced = spec.IsLandingEnforced; changed = true; }
-        if (!role.IsActive) { role.IsActive = true; changed = true; }
-        if (role.IsDeleted) { role.IsDeleted = false; role.DeletedAt = null; changed = true; }
-        if (changed) { role.AdvanceRowVersion(); }
+        if (role.NameEn != spec.NameEn)
+        {
+            role.NameEn = spec.NameEn;
+            changed = true;
+        }
+        if (role.NameAr != spec.NameAr)
+        {
+            role.NameAr = spec.NameAr;
+            changed = true;
+        }
+        if (role.DescriptionEn != spec.DescriptionEn)
+        {
+            role.DescriptionEn = spec.DescriptionEn;
+            changed = true;
+        }
+        if (role.DescriptionAr != spec.DescriptionAr)
+        {
+            role.DescriptionAr = spec.DescriptionAr;
+            changed = true;
+        }
+        if (role.Priority != spec.Priority)
+        {
+            role.Priority = spec.Priority;
+            changed = true;
+        }
+        if (role.IsSystem != spec.IsSystem)
+        {
+            role.IsSystem = spec.IsSystem;
+            changed = true;
+        }
+        if (role.IsDeletable != !spec.IsSystem)
+        {
+            role.IsDeletable = !spec.IsSystem;
+            changed = true;
+        }
+        if (role.IsTenantSuperAdmin)
+        {
+            role.IsTenantSuperAdmin = false;
+            changed = true;
+        }
+        if (role.IsDefaultRole != spec.IsDefaultRole)
+        {
+            role.IsDefaultRole = spec.IsDefaultRole;
+            changed = true;
+        }
+        if (role.DefaultLandingTarget != spec.DefaultLandingTarget)
+        {
+            role.DefaultLandingTarget = spec.DefaultLandingTarget;
+            changed = true;
+        }
+        if (role.IsLandingEnforced != spec.IsLandingEnforced)
+        {
+            role.IsLandingEnforced = spec.IsLandingEnforced;
+            changed = true;
+        }
+        if (!role.IsActive)
+        {
+            role.IsActive = true;
+            changed = true;
+        }
+        if (role.IsDeleted)
+        {
+            role.IsDeleted = false;
+            role.DeletedAt = null;
+            changed = true;
+        }
+        if (changed)
+        {
+            role.AdvanceRowVersion();
+        }
         return changed;
     }
 

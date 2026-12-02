@@ -33,6 +33,22 @@ public interface ICrmSalesActivityRepository : IRepository<CrmSalesActivity, Gui
     );
 
     /// <summary>
+    /// Gets a paged list of activities with allowlisted server-side sorting.
+    /// </summary>
+    Task<(IReadOnlyList<CrmSalesActivity> Items, int TotalCount)> GetPagedActivitiesAsync(
+        int page,
+        int pageSize,
+        Guid? leadId,
+        Guid? accountId,
+        Guid? opportunityId,
+        SalesActivityKind? activityKind,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedActivitiesAsync(page, pageSize, leadId, accountId, opportunityId, activityKind, ct);
+
+    /// <summary>
     /// Retrieves all chronological activities attached to a specific parent entity.
     /// </summary>
     /// <param name="leadId">Optional parent Lead identifier.</param>
@@ -61,4 +77,32 @@ public interface ICrmSalesActivityRepository : IRepository<CrmSalesActivity, Gui
         SalesActivityKind? activityKind = null,
         CancellationToken ct = default
     ) => GetPagedActivitiesAsync(page, pageSize, null, null, null, activityKind, ct);
+
+    /// <summary>
+    /// Gets a paged list of D4-visible activities with allowlisted server-side sorting.
+    /// </summary>
+    Task<(IReadOnlyList<CrmSalesActivity> Items, int TotalCount)> GetPagedVisibleActivitiesAsync(
+        int page,
+        int pageSize,
+        Guid tenantId,
+        Guid callerUserId,
+        Expression<Func<CrmLead, bool>> leadVisibility,
+        Expression<Func<CrmAccountPartyRef, bool>> accountVisibility,
+        Expression<Func<CrmOpportunity, bool>> oppVisibility,
+        SalesActivityKind? activityKind,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedVisibleActivitiesAsync(
+            page,
+            pageSize,
+            tenantId,
+            callerUserId,
+            leadVisibility,
+            accountVisibility,
+            oppVisibility,
+            activityKind,
+            ct
+        );
 }

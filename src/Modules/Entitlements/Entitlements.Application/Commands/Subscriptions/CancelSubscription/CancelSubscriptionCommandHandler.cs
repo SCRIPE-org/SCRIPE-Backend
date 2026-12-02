@@ -199,15 +199,14 @@ public sealed class CancelSubscriptionCommandHandler
 
         if (tracked.Type == SubscriptionType.AddOn && _editionRepo is not null)
         {
-            var snapshot =
-                await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
-                    tenantId,
-                    _subscriptionRepo,
-                    _editionRepo,
-                    _overrideRepo,
-                    _featureRepo,
-                    ct: ct
-                );
+            var snapshot = await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                tenantId,
+                _subscriptionRepo,
+                _editionRepo,
+                _overrideRepo,
+                _featureRepo,
+                ct: ct
+            );
             if (snapshot.BaseEditionId.HasValue)
             {
                 await _publisher.Publish(

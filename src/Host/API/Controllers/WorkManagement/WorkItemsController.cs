@@ -44,13 +44,22 @@ public class WorkItemsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? ownerEntityTypeKey = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
 
-        var query = new GetWorkItemsQuery(page, pageSize, search, ownerEntityTypeKey);
+        var query = new GetWorkItemsQuery(
+            page,
+            pageSize,
+            search,
+            ownerEntityTypeKey,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

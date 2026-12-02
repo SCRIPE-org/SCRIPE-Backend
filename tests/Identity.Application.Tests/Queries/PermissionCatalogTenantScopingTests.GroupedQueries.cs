@@ -78,9 +78,30 @@ public sealed partial class PermissionCatalogTenantScopingTests
             new StubPermissionProvider(
                 "Catalog",
                 [
-                    new("tenants", "create", "", "", "", "", "Tenancy", "Identity", "Tenancy.Enabled", PlatformOnly: true),
+                    new(
+                        "tenants",
+                        "create",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "Tenancy",
+                        "Identity",
+                        "Tenancy.Enabled",
+                        PlatformOnly: true
+                    ),
                     new("crm.leads", "view", "", "", "", "", "CRM", "CRM", "CRM.Enabled"),
-                    new("plugins_catalog", "view", "", "", "", "", "Plugins", "Plugins", "Plugins.MarketplaceBrowse"),
+                    new(
+                        "plugins_catalog",
+                        "view",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "Plugins",
+                        "Plugins",
+                        "Plugins.MarketplaceBrowse"
+                    ),
                 ]
             ),
         ]);

@@ -48,6 +48,8 @@ public sealed class SchedulableResourcesController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string[]? facilityResourceProfileIds = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
@@ -62,7 +64,14 @@ public sealed class SchedulableResourcesController : ControllerBase
                 )
             )
             .ToArray();
-        var query = new GetSchedulableResourcesQuery(page, pageSize, search, profileIds);
+        var query = new GetSchedulableResourcesQuery(
+            page,
+            pageSize,
+            search,
+            profileIds,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

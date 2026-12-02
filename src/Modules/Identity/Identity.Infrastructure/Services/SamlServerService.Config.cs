@@ -37,8 +37,11 @@ public partial class SamlServerService
             return Result.Success(spBase);
 
         var entityId = _configuration[IdpEntityIdConfigKey]?.Trim();
-        if (!string.IsNullOrEmpty(entityId) && Uri.TryCreate(entityId, UriKind.Absolute, out var uri)
-            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+        if (
+            !string.IsNullOrEmpty(entityId)
+            && Uri.TryCreate(entityId, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+        )
         {
             return Result.Success(uri.GetLeftPart(UriPartial.Authority));
         }

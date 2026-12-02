@@ -143,7 +143,10 @@ public sealed class StopImpersonationCommandHandler
         {
             return Error.Unauthorized(
                 ErrorCodes.AccountLocked,
-                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, originalAdmin.LockoutEnd)
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+                    _l,
+                    originalAdmin.LockoutEnd
+                )
             );
         }
 
@@ -185,7 +188,11 @@ public sealed class StopImpersonationCommandHandler
                         return Result.Failure<TokenResponse>(issued.Error);
                     }
 
-                    await WriteStopAuditLogAsync(impersonatorId, originalAdmin.Username, transactionCt);
+                    await WriteStopAuditLogAsync(
+                        impersonatorId,
+                        originalAdmin.Username,
+                        transactionCt
+                    );
                     await _unitOfWork.SaveChangesAsync(transactionCt);
                     return Result.Success(issued.Value.Tokens);
                 },
@@ -249,7 +256,11 @@ public sealed class StopImpersonationCommandHandler
         );
     }
 
-    private Task WriteStopAuditLogAsync(Guid impersonatorId, string username, CancellationToken ct) =>
+    private Task WriteStopAuditLogAsync(
+        Guid impersonatorId,
+        string username,
+        CancellationToken ct
+    ) =>
         _auditService.WriteLogAsync(
             new AuditLog
             {

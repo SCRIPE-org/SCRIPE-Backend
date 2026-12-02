@@ -51,7 +51,10 @@ public sealed class GetSubscriptionByIdQueryHandler
 
         if (
             _currentUser.IsMembershipContext
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("subscriptions.view"))
+            || (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("subscriptions.view")
+            )
         )
         {
             return Error.Forbidden(
@@ -70,8 +73,14 @@ public sealed class GetSubscriptionByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, "Subscription not found.");
 
         if (
-            (_currentUser.EffectiveTenantId.HasValue && _currentUser.EffectiveTenantId.Value != subscription.TenantId)
-            || (_currentUser.ClaimTenantId.HasValue && _currentUser.ClaimTenantId.Value != subscription.TenantId)
+            (
+                _currentUser.EffectiveTenantId.HasValue
+                && _currentUser.EffectiveTenantId.Value != subscription.TenantId
+            )
+            || (
+                _currentUser.ClaimTenantId.HasValue
+                && _currentUser.ClaimTenantId.Value != subscription.TenantId
+            )
         )
         {
             return Error.Forbidden(

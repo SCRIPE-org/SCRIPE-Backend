@@ -119,7 +119,10 @@ public static class TotpVerificationGuard
             await distributedCache.SetStringAsync(
                 stepCacheKey,
                 matchedStep.ToString(CultureInfo.InvariantCulture),
-                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = StepRetention },
+                new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = StepRetention,
+                },
                 ct
             );
         }

@@ -237,6 +237,12 @@ public sealed class AuditLogFilter
     public DateTime? DateFrom { get; init; }
     public DateTime? DateTo { get; init; }
     public bool? IsSuccess { get; init; }
+
+    /// <summary>Optional allowlisted column sort key.</summary>
+    public string? SortBy { get; init; }
+
+    /// <summary>Optional sort direction (<c>asc</c> or <c>desc</c>).</summary>
+    public string? SortDirection { get; init; }
 }
 
 /// <summary>

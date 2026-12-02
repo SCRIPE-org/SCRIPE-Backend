@@ -186,6 +186,7 @@ public static class AuditEventTypes
     public const string ProfileUpdated = "ProfileUpdated";
     public const string BackupCodesRegenerated = "BackupCodesRegenerated";
     public const string AllSessionsRevoked = "AllSessionsRevoked";
+
     /// <summary>Audit event emitted when reuse of a rotated refresh token triggers full session revocation.</summary>
     public const string RefreshTokenReuseDetected = "RefreshTokenReuseDetected";
 

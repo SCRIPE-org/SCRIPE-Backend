@@ -84,7 +84,11 @@ public class IdentityUserDataAnonymizer(
                         t.AdminId == subjectId
                         && (
                             !tenantId.HasValue
-                            || (t.Admin != null && t.Admin.TenantId == tenantId.Value && !t.Admin.IsProtected)
+                            || (
+                                t.Admin != null
+                                && t.Admin.TenantId == tenantId.Value
+                                && !t.Admin.IsProtected
+                            )
                         )
                         && (
                             (t.IpAddress != null && !t.IpAddress.StartsWith("ANONYMIZED"))
@@ -107,7 +111,11 @@ public class IdentityUserDataAnonymizer(
                         e.AdminId == subjectId
                         && (
                             !tenantId.HasValue
-                            || (e.Admin != null && e.Admin.TenantId == tenantId.Value && !e.Admin.IsProtected)
+                            || (
+                                e.Admin != null
+                                && e.Admin.TenantId == tenantId.Value
+                                && !e.Admin.IsProtected
+                            )
                         )
                     )
                     .ExecuteDeleteAsync(ct);

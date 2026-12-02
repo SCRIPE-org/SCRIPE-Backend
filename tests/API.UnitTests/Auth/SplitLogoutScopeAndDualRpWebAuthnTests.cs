@@ -42,7 +42,13 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
             {
                 HttpContext = new DefaultHttpContext
                 {
-                    Request = { Headers = { Cookie = "scr_refresh_token=rt-admin; scr.oidc.session=oidc-1" } },
+                    Request =
+                    {
+                        Headers =
+                        {
+                            Cookie = "scr_refresh_token=rt-admin; scr.oidc.session=oidc-1",
+                        },
+                    },
                 },
             },
         };
@@ -51,7 +57,9 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
     public async Task AdminAndUserLogout_AppScopePreservesOidcCookie_CentralScopeClearsAll()
     {
         var sender = Substitute.For<ISender>();
-        sender.Send(Arg.Any<RevokeRefreshTokenCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Success(true));
+        sender
+            .Send(Arg.Any<RevokeRefreshTokenCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(true));
 
         // 1. Central federation enabled + default/app logoutScope => preserves scr.oidc.session
         var adminAppCtrl = CreateAdminController(sender, centralFederationEnabled: true);
@@ -145,17 +153,25 @@ public sealed class SplitLogoutScopeAndDualRpWebAuthnTests
             "appsettings.Production.json",
             "appsettings.Development.json",
         }
-            .Where(file => file == "appsettings.example.json" || File.Exists(Path.Combine(apiDir!, file)))
+            .Where(file =>
+                file == "appsettings.example.json" || File.Exists(Path.Combine(apiDir!, file))
+            )
             .ToArray();
 
         filesToVerify.Should().Contain("appsettings.example.json");
 
         foreach (var file in filesToVerify)
         {
-            var cfg = new ConfigurationBuilder().AddJsonFile(Path.Combine(apiDir!, file), optional: false).Build();
-            cfg.GetValue<bool>("Authentication:CentralFederation:EnableCentralNativeAndPasskeyMigration")
+            var cfg = new ConfigurationBuilder()
+                .AddJsonFile(Path.Combine(apiDir!, file), optional: false)
+                .Build();
+            cfg.GetValue<bool>(
+                    "Authentication:CentralFederation:EnableCentralNativeAndPasskeyMigration"
+                )
                 .Should()
-                .BeFalse($"{file} must keep EnableCentralNativeAndPasskeyMigration=false in Slice 3B-2");
+                .BeFalse(
+                    $"{file} must keep EnableCentralNativeAndPasskeyMigration=false in Slice 3B-2"
+                );
 
             var webAuthn = cfg.GetSection(WebAuthnOptions.SectionName).Get<WebAuthnOptions>();
             webAuthn.Should().NotBeNull();

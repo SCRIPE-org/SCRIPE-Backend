@@ -66,7 +66,11 @@ public sealed class SendAccountDossierVerificationCommandHandler
             );
         }
 
-        if (_currentUser?.Id is { } callerId && callerId != Guid.Empty && callerId != request.AdminId)
+        if (
+            _currentUser?.Id is { } callerId
+            && callerId != Guid.Empty
+            && callerId != request.AdminId
+        )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }
@@ -165,10 +169,9 @@ public sealed class SendAccountDossierVerificationCommandHandler
             cancellationToken: ct
         );
 
-        var policy =
-            _securityPolicyService is not null
-                ? await _securityPolicyService.GetEffectivePolicyAsync(admin.TenantId, ct)
-                : null;
+        var policy = _securityPolicyService is not null
+            ? await _securityPolicyService.GetEffectivePolicyAsync(admin.TenantId, ct)
+            : null;
         var expiryMinutes = Math.Max(1, policy?.Verification.OtpExpirationMinutes ?? 10);
         var expiryText = expiryMinutes.ToString(CultureInfo.InvariantCulture);
 

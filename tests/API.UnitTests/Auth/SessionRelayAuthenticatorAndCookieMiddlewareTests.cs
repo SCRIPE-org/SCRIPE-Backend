@@ -27,18 +27,23 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
     private sealed class MutableTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public DateTimeOffset Current { get; set; } = now;
+
         public override DateTimeOffset GetUtcNow() => Current;
     }
 
-    private static (SessionRelayAuthenticator Auth, ICacheService Cache, MutableTimeProvider Clock) CreateAuthenticator(
-        CentralFederationOptions? federation = null
-    )
+    private static (
+        SessionRelayAuthenticator Auth,
+        ICacheService Cache,
+        MutableTimeProvider Clock
+    ) CreateAuthenticator(CentralFederationOptions? federation = null)
     {
         var cache = new MemoryCacheService(
             new MemoryCache(new MemoryCacheOptions()),
             NullLogger<MemoryCacheService>.Instance
         );
-        var clock = new MutableTimeProvider(new DateTimeOffset(2026, 11, 23, 18, 0, 0, TimeSpan.Zero));
+        var clock = new MutableTimeProvider(
+            new DateTimeOffset(2026, 11, 23, 18, 0, 0, TimeSpan.Zero)
+        );
         var opts = MsOptions.Create(
             federation
                 ?? new CentralFederationOptions
@@ -75,10 +80,18 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         context.Response.Body = new MemoryStream();
 
         var ts = now.ToUnixTimeSeconds().ToString();
-        var bodySha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(bodyJson))).ToLowerInvariant();
-        var canonical = $"{method.ToUpperInvariant()}\n{path}\n{bodySha256}\n{nonce}\n{ts}\n{clientIp}";
+        var bodySha256 = Convert
+            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(bodyJson)))
+            .ToLowerInvariant();
+        var canonical =
+            $"{method.ToUpperInvariant()}\n{path}\n{bodySha256}\n{nonce}\n{ts}\n{clientIp}";
         var sig = Convert
-            .ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(canonical)))
+            .ToHexString(
+                HMACSHA256.HashData(
+                    Encoding.UTF8.GetBytes(secret),
+                    Encoding.UTF8.GetBytes(canonical)
+                )
+            )
             .ToLowerInvariant();
 
         context.Request.Headers[SessionRelayAuthenticator.TimestampHeader] = ts;
@@ -122,9 +135,20 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         await middleware.InvokeAsync(relayCtx);
 
         relayCtx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
-        relayCtx.Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader].ToString().Should().Be("rt-secret");
-        relayCtx.Response.Headers[SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader].ToString().Should().Be("604800");
-        relayCtx.Response.Headers.AccessControlExposeHeaders.ToString().Should().NotContain("X-Scripe-Relay-Refresh");
+        relayCtx
+            .Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader]
+            .ToString()
+            .Should()
+            .Be("rt-secret");
+        relayCtx
+            .Response.Headers[SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader]
+            .ToString()
+            .Should()
+            .Be("604800");
+        relayCtx
+            .Response.Headers.AccessControlExposeHeaders.ToString()
+            .Should()
+            .NotContain("X-Scripe-Relay-Refresh");
 
         relayCtx.Response.Body.Position = 0;
         var jsonOut = await new StreamReader(relayCtx.Response.Body).ReadToEndAsync();
@@ -137,12 +161,20 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         var directCtx = new DefaultHttpContext();
         directCtx.Request.Method = "POST";
         directCtx.Request.Path = "/api/v1/auth/sso/handoff";
-        directCtx.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("""{"code":"c2","state":"s2"}"""));
+        directCtx.Request.Body = new MemoryStream(
+            Encoding.UTF8.GetBytes("""{"code":"c2","state":"s2"}""")
+        );
         directCtx.Response.Body = new MemoryStream();
         await middleware.InvokeAsync(directCtx);
 
-        directCtx.Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshTokenHeader).Should().BeFalse();
-        directCtx.Response.Headers.SetCookie.ToString().Should().Contain($"{branding.RefreshTokenCookie}=rt-secret");
+        directCtx
+            .Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshTokenHeader)
+            .Should()
+            .BeFalse();
+        directCtx
+            .Response.Headers.SetCookie.ToString()
+            .Should()
+            .Contain($"{branding.RefreshTokenCookie}=rt-secret");
         directCtx.Response.Body.Position = 0;
         var directJson = await new StreamReader(directCtx.Response.Body).ReadToEndAsync();
         directJson.Should().NotContain("rt-secret");
@@ -154,30 +186,60 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         var (auth, _, clock) = CreateAuthenticator();
 
         // 1. Valid first use passes; replay fails with 401
-        var first = CreateSignedRequest("POST", "/api/v1/auth/admin/refresh", """{"refreshToken":"rt-1"}""", clock.Current, nonce: "nonce-unique-1111111111");
+        var first = CreateSignedRequest(
+            "POST",
+            "/api/v1/auth/admin/refresh",
+            """{"refreshToken":"rt-1"}""",
+            clock.Current,
+            nonce: "nonce-unique-1111111111"
+        );
         (await auth.AuthenticateAsync(first)).IsAuthenticated.Should().BeTrue();
 
-        var replay = CreateSignedRequest("POST", "/api/v1/auth/admin/refresh", """{"refreshToken":"rt-1"}""", clock.Current, nonce: "nonce-unique-1111111111");
+        var replay = CreateSignedRequest(
+            "POST",
+            "/api/v1/auth/admin/refresh",
+            """{"refreshToken":"rt-1"}""",
+            clock.Current,
+            nonce: "nonce-unique-1111111111"
+        );
         var replayOutcome = await auth.AuthenticateAsync(replay);
         replayOutcome.IsAuthenticated.Should().BeFalse();
         replayOutcome.FailureStatusCode.Should().Be(StatusCodes.Status401Unauthorized);
         replayOutcome.ErrorCode.Should().Be("SESSION_RELAY_REPLAYED");
 
         // 2. Expired ts (> 30s skew) rejected
-        var expired = CreateSignedRequest("POST", "/api/v1/auth/admin/refresh", "{}", clock.Current.AddSeconds(-35), nonce: "nonce-unique-2222222222");
+        var expired = CreateSignedRequest(
+            "POST",
+            "/api/v1/auth/admin/refresh",
+            "{}",
+            clock.Current.AddSeconds(-35),
+            nonce: "nonce-unique-2222222222"
+        );
         var expiredOutcome = await auth.AuthenticateAsync(expired);
         expiredOutcome.FailureStatusCode.Should().Be(StatusCodes.Status401Unauthorized);
         expiredOutcome.ErrorCode.Should().Be("SESSION_RELAY_EXPIRED");
 
         // 3. Tampered body after signing rejected
-        var tampered = CreateSignedRequest("POST", "/api/v1/auth/sso/handoff", """{"code":"a"}""", clock.Current, nonce: "nonce-unique-3333333333");
+        var tampered = CreateSignedRequest(
+            "POST",
+            "/api/v1/auth/sso/handoff",
+            """{"code":"a"}""",
+            clock.Current,
+            nonce: "nonce-unique-3333333333"
+        );
         tampered.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("""{"code":"tampered"}"""));
         var tamperedOutcome = await auth.AuthenticateAsync(tampered);
         tamperedOutcome.FailureStatusCode.Should().Be(StatusCodes.Status401Unauthorized);
         tamperedOutcome.ErrorCode.Should().Be("SESSION_RELAY_INVALID_SIGNATURE");
 
         // 4. Partial header set rejected
-        var partial = CreateSignedRequest("POST", "/api/v1/auth/sso/handoff", "{}", clock.Current, nonce: "nonce-unique-4444444444");
+        var partial = CreateSignedRequest(
+            "POST",
+            "/api/v1/auth/sso/handoff",
+            "{}",
+            clock.Current,
+            nonce: "nonce-unique-4444444444"
+        );
         partial.Request.Headers.Remove(SessionRelayAuthenticator.SignatureHeader);
         var partialOutcome = await auth.AuthenticateAsync(partial);
         partialOutcome.FailureStatusCode.Should().Be(StatusCodes.Status401Unauthorized);
@@ -210,7 +272,10 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
             {
                 ctx.Response.StatusCode = StatusCodes.Status200OK;
                 ctx.Response.ContentType = "application/json";
-                await ctx.Response.WriteAsync("""{"purpose":"login","requires2FA":true}""", Encoding.UTF8);
+                await ctx.Response.WriteAsync(
+                    """{"purpose":"login","requires2FA":true}""",
+                    Encoding.UTF8
+                );
             },
             env,
             NullLogger<CookieAuthMiddleware>.Instance,
@@ -219,11 +284,21 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
             auth
         );
 
-        var req = CreateSignedRequest("POST", "/api/v1/auth/sso/handoff", """{"code":"c","state":"s"}""", clock.Current, nonce: "nonce-tokenless-123456");
+        var req = CreateSignedRequest(
+            "POST",
+            "/api/v1/auth/sso/handoff",
+            """{"code":"c","state":"s"}""",
+            clock.Current,
+            nonce: "nonce-tokenless-123456"
+        );
         await middleware.InvokeAsync(req);
 
-        req.Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshTokenHeader).Should().BeFalse();
-        req.Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader).Should().BeFalse();
+        req.Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshTokenHeader)
+            .Should()
+            .BeFalse();
+        req.Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -238,7 +313,10 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
             async ctx =>
             {
                 ctx.Request.Body.Position = 0;
-                observedRequestBody = await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync();
+                observedRequestBody = await new StreamReader(
+                    ctx.Request.Body,
+                    Encoding.UTF8
+                ).ReadToEndAsync();
                 ctx.Response.StatusCode = StatusCodes.Status200OK;
                 ctx.Response.ContentType = "application/json";
                 await ctx.Response.WriteAsync(
@@ -265,7 +343,11 @@ public sealed class SessionRelayAuthenticatorAndCookieMiddlewareTests
         await middleware.InvokeAsync(relayRefresh);
 
         observedRequestBody.Should().Be("""{"refreshToken":"rt-from-relay-json"}""");
-        relayRefresh.Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader].ToString().Should().Be("rt-rotated");
+        relayRefresh
+            .Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader]
+            .ToString()
+            .Should()
+            .Be("rt-rotated");
         relayRefresh.Response.Body.Position = 0;
         var outJson = await new StreamReader(relayRefresh.Response.Body).ReadToEndAsync();
         outJson.Should().NotContain("rt-rotated");

@@ -279,8 +279,10 @@ public sealed class RedisRateLimitCounterStore : IRateLimitCounterStore
 
             if (slidingWindow)
             {
-                var currKey = (RedisKey)$"{KeyPrefix}{key}:{bucketId.ToString(CultureInfo.InvariantCulture)}";
-                var prevKey = (RedisKey)$"{KeyPrefix}{key}:{(bucketId - 1).ToString(CultureInfo.InvariantCulture)}";
+                var currKey = (RedisKey)
+                    $"{KeyPrefix}{key}:{bucketId.ToString(CultureInfo.InvariantCulture)}";
+                var prevKey = (RedisKey)
+                    $"{KeyPrefix}{key}:{(bucketId - 1).ToString(CultureInfo.InvariantCulture)}";
                 rawResult = await db.ScriptEvaluateAsync(
                     SlidingWindowLua,
                     [currKey, prevKey],
@@ -289,7 +291,8 @@ public sealed class RedisRateLimitCounterStore : IRateLimitCounterStore
             }
             else
             {
-                var fixedKey = (RedisKey)$"{KeyPrefix}{key}:{bucketId.ToString(CultureInfo.InvariantCulture)}";
+                var fixedKey = (RedisKey)
+                    $"{KeyPrefix}{key}:{bucketId.ToString(CultureInfo.InvariantCulture)}";
                 rawResult = await db.ScriptEvaluateAsync(
                     FixedWindowLua,
                     [fixedKey],
@@ -308,7 +311,10 @@ public sealed class RedisRateLimitCounterStore : IRateLimitCounterStore
                 return new RateLimitCounterResult(false, TimeSpan.FromMilliseconds(retryMs));
             }
 
-            return HandleStoreFailure(key, new InvalidOperationException("Unexpected Redis Lua rate-limit result."));
+            return HandleStoreFailure(
+                key,
+                new InvalidOperationException("Unexpected Redis Lua rate-limit result.")
+            );
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -409,7 +415,11 @@ internal sealed class DistributedStoreRateLimiter : RateLimiter
         {
             if (
                 _retryAfter.HasValue
-                && string.Equals(metadataName, MetadataName.RetryAfter.Name, StringComparison.Ordinal)
+                && string.Equals(
+                    metadataName,
+                    MetadataName.RetryAfter.Name,
+                    StringComparison.Ordinal
+                )
             )
             {
                 metadata = _retryAfter.Value;

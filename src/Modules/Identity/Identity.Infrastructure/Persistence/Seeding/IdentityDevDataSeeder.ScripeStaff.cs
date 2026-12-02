@@ -23,7 +23,9 @@ public partial class IdentityDevDataSeeder
     {
         var specs = GetScripeInternalStaffSpecs(scripeTenantId);
         var specIds = specs.Select(s => s.AdminId).ToHashSet();
-        var specUsernames = specs.Select(s => s.Username).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var specUsernames = specs
+            .Select(s => s.Username)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var specEmails = specs.Select(s => s.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var existingAdmins = await context
@@ -138,18 +140,67 @@ public partial class IdentityDevDataSeeder
     )
     {
         var changed = false;
-        if (!string.Equals(admin.FirstName, spec.FirstName, StringComparison.Ordinal)) { admin.FirstName = spec.FirstName; changed = true; }
-        if (!string.Equals(admin.LastName, spec.LastName, StringComparison.Ordinal)) { admin.LastName = spec.LastName; changed = true; }
-        if (!string.Equals(admin.PhoneNumber, spec.PhoneNumber, StringComparison.Ordinal)) { admin.PhoneNumber = spec.PhoneNumber; changed = true; }
-        if (!string.Equals(admin.StaffCode, spec.StaffCode, StringComparison.Ordinal)) { admin.StaffCode = spec.StaffCode; changed = true; }
-        if (!string.Equals(admin.PasswordHash, hashedPassword, StringComparison.Ordinal)) { admin.PasswordHash = hashedPassword; changed = true; }
-        if (admin.MustChangePassword) { admin.MustChangePassword = false; changed = true; }
-        if (!admin.IsActive) { admin.IsActive = true; changed = true; }
-        if (admin.IsDeleted) { admin.IsDeleted = false; admin.DeletedAt = null; changed = true; }
-        if (!admin.IsAccountActivated) { admin.IsAccountActivated = true; changed = true; }
-        if (admin.IsProtected) { admin.IsProtected = false; changed = true; }
-        if (admin.FailedLoginAttempts != 0) { admin.FailedLoginAttempts = 0; changed = true; }
-        if (admin.LockoutEnd is not null) { admin.LockoutEnd = null; changed = true; }
+        if (!string.Equals(admin.FirstName, spec.FirstName, StringComparison.Ordinal))
+        {
+            admin.FirstName = spec.FirstName;
+            changed = true;
+        }
+        if (!string.Equals(admin.LastName, spec.LastName, StringComparison.Ordinal))
+        {
+            admin.LastName = spec.LastName;
+            changed = true;
+        }
+        if (!string.Equals(admin.PhoneNumber, spec.PhoneNumber, StringComparison.Ordinal))
+        {
+            admin.PhoneNumber = spec.PhoneNumber;
+            changed = true;
+        }
+        if (!string.Equals(admin.StaffCode, spec.StaffCode, StringComparison.Ordinal))
+        {
+            admin.StaffCode = spec.StaffCode;
+            changed = true;
+        }
+        if (!string.Equals(admin.PasswordHash, hashedPassword, StringComparison.Ordinal))
+        {
+            admin.PasswordHash = hashedPassword;
+            changed = true;
+        }
+        if (admin.MustChangePassword)
+        {
+            admin.MustChangePassword = false;
+            changed = true;
+        }
+        if (!admin.IsActive)
+        {
+            admin.IsActive = true;
+            changed = true;
+        }
+        if (admin.IsDeleted)
+        {
+            admin.IsDeleted = false;
+            admin.DeletedAt = null;
+            changed = true;
+        }
+        if (!admin.IsAccountActivated)
+        {
+            admin.IsAccountActivated = true;
+            changed = true;
+        }
+        if (admin.IsProtected)
+        {
+            admin.IsProtected = false;
+            changed = true;
+        }
+        if (admin.FailedLoginAttempts != 0)
+        {
+            admin.FailedLoginAttempts = 0;
+            changed = true;
+        }
+        if (admin.LockoutEnd is not null)
+        {
+            admin.LockoutEnd = null;
+            changed = true;
+        }
         return changed;
     }
 
@@ -180,7 +231,11 @@ public partial class IdentityDevDataSeeder
                 .ToHashSet();
 
             var adminLinks = existingLinks.Where(l => l.AdminId == adminId).ToList();
-            foreach (var stale in adminLinks.Where(l => managedRoleIds.Contains(l.RoleId) && !desiredRoleIds.Contains(l.RoleId)))
+            foreach (
+                var stale in adminLinks.Where(l =>
+                    managedRoleIds.Contains(l.RoleId) && !desiredRoleIds.Contains(l.RoleId)
+                )
+            )
             {
                 context.AdminRoles.Remove(stale);
                 changes++;
@@ -248,7 +303,12 @@ public partial class IdentityDevDataSeeder
                 .ToHashSet();
 
             var adminLinks = existingMemberships.Where(m => m.AdminId == adminId).ToList();
-            foreach (var stale in adminLinks.Where(m => managedGroupIds.Contains(m.UserGroupId) && !desiredGroupIds.Contains(m.UserGroupId)))
+            foreach (
+                var stale in adminLinks.Where(m =>
+                    managedGroupIds.Contains(m.UserGroupId)
+                    && !desiredGroupIds.Contains(m.UserGroupId)
+                )
+            )
             {
                 context.AdminUserGroups.Remove(stale);
                 changes++;

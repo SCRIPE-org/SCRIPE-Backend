@@ -20,7 +20,14 @@ public sealed record DeleteAdminCommand(string Id)
 
     /// <summary>Gets the cache key prefixes invalidated when an administrator is deleted.</summary>
     public string[] CachePrefixesToInvalidate =>
-        ["Admin:", "AccountDossier:", "UserGroup:", "AuthorizedNavigation:", "Roles:", "Permissions:"];
+        [
+            "Admin:",
+            "AccountDossier:",
+            "UserGroup:",
+            "AuthorizedNavigation:",
+            "Roles:",
+            "Permissions:",
+        ];
 
     /// <summary>Gets the webhook event type emitted by this command.</summary>
     public string WebhookEventType => "admin.deleted";

@@ -456,8 +456,7 @@ public class DownloadsController : ControllerBase
 
         foreach (var raw in new[] { candidate, unescaped })
         {
-            var segments = raw.Replace('\\', '/')
-                .Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var segments = raw.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
             if (segments.Any(s => s == "." || s == ".."))
             {
                 return true;

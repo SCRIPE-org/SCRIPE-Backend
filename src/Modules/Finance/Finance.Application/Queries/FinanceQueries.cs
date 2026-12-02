@@ -12,7 +12,9 @@ public sealed record GetCustomerInvoicesQuery(
     int Page,
     int PageSize,
     string? ReservationId = null,
-    string? PayerPartyId = null
+    string? PayerPartyId = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<CustomerInvoiceListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
@@ -35,7 +37,9 @@ public sealed record GetRecordedPaymentsQuery(
     int Page,
     int PageSize,
     string? ReservationId = null,
-    string? PayerPartyId = null
+    string? PayerPartyId = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<RecordedPaymentResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";

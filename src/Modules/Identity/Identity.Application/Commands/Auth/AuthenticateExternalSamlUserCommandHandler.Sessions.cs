@@ -23,7 +23,8 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         Identity.Domain.Entities.Admin? preloadedAdmin = null
     )
     {
-        var resolvedAdmin = preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
+        var resolvedAdmin =
+            preloadedAdmin ?? await _adminRepository.GetByIdIgnoreFiltersAsync(adminId, ct);
 
         // A tenant-registered IdP must never sign in an account belonging to another tenant.
         if (provider.TenantId.HasValue && !needsLink)
@@ -81,7 +82,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                     _tenantRepository,
                     ct
                 )
-                ?? (resolvedAdmin.TenantId == request.TargetTenantId ? request.TargetTenantCode : null)
+                ?? (
+                    resolvedAdmin.TenantId == request.TargetTenantId
+                        ? request.TargetTenantCode
+                        : null
+                )
             )
             : (
                 !provider.TenantId.HasValue || provider.TenantId == request.TargetTenantId
@@ -225,7 +230,12 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 if (needsLink)
                     await _unitOfWork.SaveChangesAsync(ct);
                 else if (matchedLogin is not null)
-                    await _externalLoginRepository.MarkUsedAsync(matchedLogin.Id, provider.Id, now, ct);
+                    await _externalLoginRepository.MarkUsedAsync(
+                        matchedLogin.Id,
+                        provider.Id,
+                        now,
+                        ct
+                    );
 
                 return new SamlAuthResult(
                     AccessToken: string.Empty,

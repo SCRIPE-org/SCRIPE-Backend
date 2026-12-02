@@ -55,17 +55,62 @@ public partial class IdentityDevDataSeeder
         }
 
         var changed = false;
-        if (role.NameEn != "Super Admin - SCRIPE") { role.NameEn = "Super Admin - SCRIPE"; changed = true; }
-        if (role.NameAr != "المدير الأعلى - SCRIPE") { role.NameAr = "المدير الأعلى - SCRIPE"; changed = true; }
-        if (!role.IsTenantSuperAdmin) { role.IsTenantSuperAdmin = true; changed = true; }
-        if (!role.IsSystem) { role.IsSystem = true; changed = true; }
-        if (role.IsDeletable) { role.IsDeletable = false; changed = true; }
-        if (!role.IsPermissionLocked) { role.IsPermissionLocked = true; changed = true; }
-        if (!role.IsActive) { role.IsActive = true; changed = true; }
-        if (role.IsDeleted) { role.IsDeleted = false; role.DeletedAt = null; changed = true; }
-        if (role.Priority != 0) { role.Priority = 0; changed = true; }
-        if (role.DefaultLandingTarget != "overview") { role.DefaultLandingTarget = "overview"; changed = true; }
-        if (role.IsLandingEnforced) { role.IsLandingEnforced = false; changed = true; }
+        if (role.NameEn != "Super Admin - SCRIPE")
+        {
+            role.NameEn = "Super Admin - SCRIPE";
+            changed = true;
+        }
+        if (role.NameAr != "المدير الأعلى - SCRIPE")
+        {
+            role.NameAr = "المدير الأعلى - SCRIPE";
+            changed = true;
+        }
+        if (!role.IsTenantSuperAdmin)
+        {
+            role.IsTenantSuperAdmin = true;
+            changed = true;
+        }
+        if (!role.IsSystem)
+        {
+            role.IsSystem = true;
+            changed = true;
+        }
+        if (role.IsDeletable)
+        {
+            role.IsDeletable = false;
+            changed = true;
+        }
+        if (!role.IsPermissionLocked)
+        {
+            role.IsPermissionLocked = true;
+            changed = true;
+        }
+        if (!role.IsActive)
+        {
+            role.IsActive = true;
+            changed = true;
+        }
+        if (role.IsDeleted)
+        {
+            role.IsDeleted = false;
+            role.DeletedAt = null;
+            changed = true;
+        }
+        if (role.Priority != 0)
+        {
+            role.Priority = 0;
+            changed = true;
+        }
+        if (role.DefaultLandingTarget != "overview")
+        {
+            role.DefaultLandingTarget = "overview";
+            changed = true;
+        }
+        if (role.IsLandingEnforced)
+        {
+            role.IsLandingEnforced = false;
+            changed = true;
+        }
         if (changed)
         {
             role.AdvanceRowVersion();

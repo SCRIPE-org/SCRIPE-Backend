@@ -46,6 +46,20 @@ public interface ICrmAccountPartyRefRepository : IRepository<CrmAccountPartyRef,
     );
 
     /// <summary>
+    /// Gets a paged list of commercial accounts with allowlisted server-side sorting.
+    /// </summary>
+    Task<(IReadOnlyList<CrmAccountPartyRef> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        string? search,
+        string? tierCode,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, visibilityFilter, search, tierCode, ct);
+
+    /// <summary>
     /// Gets a paged list of commercial accounts matching resolved canonical PartyKernel Organization IDs or CRM attributes.
     /// </summary>
     Task<(IReadOnlyList<CrmAccountPartyRef> Items, int TotalCount)> GetPagedMatchingPartyIdsAsync(
@@ -57,6 +71,30 @@ public interface ICrmAccountPartyRefRepository : IRepository<CrmAccountPartyRef,
         IReadOnlyCollection<Guid>? matchedPartyIds,
         CancellationToken ct = default
     ) => GetPagedAsync(page, pageSize, visibilityFilter, search, tierCode, ct);
+
+    /// <summary>
+    /// Gets a paged list of commercial accounts matching PartyKernel IDs with allowlisted server-side sorting.
+    /// </summary>
+    Task<(IReadOnlyList<CrmAccountPartyRef> Items, int TotalCount)> GetPagedMatchingPartyIdsAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        string? search,
+        string? tierCode,
+        IReadOnlyCollection<Guid>? matchedPartyIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            tierCode,
+            matchedPartyIds,
+            ct
+        );
 
     Task<IReadOnlyDictionary<Guid, CrmAccountPartyRef>> GetByIdsAsync(
         IReadOnlyCollection<Guid> ids,

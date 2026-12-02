@@ -36,7 +36,10 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         if (adminTenantIds.Count == 0 && accessibleTenantIds.Any())
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
-        if (adminTenantIds.Count > 0 && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid)))
+        if (
+            adminTenantIds.Count > 0
+            && !adminTenantIds.Any(tid => accessibleTenantIds.Contains(tid))
+        )
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
 
         if (admin.AdminRoles.All(ar => !ar.TenantId.HasValue) && accessibleTenantIds.Any())
@@ -146,7 +149,12 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         if (_sudoService is not null)
             await _sudoService.LockAsync(trackedAdmin.Id, ct);
         var auditDetail = JsonSerializer.Serialize(
-            new { AdminId = trackedAdmin.Id, Username = adminWithRoles.Username, Method = "SelfChange" }
+            new
+            {
+                AdminId = trackedAdmin.Id,
+                Username = adminWithRoles.Username,
+                Method = "SelfChange",
+            }
         );
         var displayName = $"{adminWithRoles.FirstName} {adminWithRoles.LastName}".Trim();
         var revokedAt = await _passwordMutationService.PublishPasswordChangedSideEffectsAsync(
@@ -204,7 +212,10 @@ public sealed partial class ChangeAdminPasswordCommandHandler
             "Password changed — all sessions revoked (OWASP V3.3.3)",
             ct
         );
-        _logger.LogInformation("All sessions revoked for admin {AdminId} after password change", id);
+        _logger.LogInformation(
+            "All sessions revoked for admin {AdminId} after password change",
+            id
+        );
 
         admin.Tenant = null;
         admin.AdminRoles = [];
@@ -228,7 +239,10 @@ public sealed partial class ChangeAdminPasswordCommandHandler
                 .SendTemplatedEmailAsync(
                     admin.Email,
                     "PasswordChanged",
-                    new Dictionary<string, string> { { "UserName", admin.FirstName ?? admin.Username } },
+                    new Dictionary<string, string>
+                    {
+                        { "UserName", admin.FirstName ?? admin.Username },
+                    },
                     ct
                 );
         }
@@ -261,7 +275,11 @@ public sealed partial class ChangeAdminPasswordCommandHandler
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Post-commit password rotation notification failed for admin {AdminId}.", adminId);
+            _logger.LogWarning(
+                ex,
+                "Post-commit password rotation notification failed for admin {AdminId}.",
+                adminId
+            );
         }
     }
 }

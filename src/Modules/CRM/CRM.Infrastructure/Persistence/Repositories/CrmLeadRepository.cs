@@ -22,7 +22,7 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
         _context = context;
     }
 
-    public async Task<(IReadOnlyList<CrmLead> Items, int TotalCount)> GetPagedAsync(
+    public Task<(IReadOnlyList<CrmLead> Items, int TotalCount)> GetPagedAsync(
         int page,
         int pageSize,
         Expression<Func<CrmLead, bool>>? visibilityFilter = null,
@@ -30,6 +30,31 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
         LeadStatus? status = null,
         bool includeEmailInSearch = true,
         bool includePhoneInSearch = true,
+        CancellationToken ct = default
+    ) =>
+        GetPagedAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            status,
+            includeEmailInSearch,
+            includePhoneInSearch,
+            null,
+            null,
+            ct
+        );
+
+    public async Task<(IReadOnlyList<CrmLead> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmLead, bool>>? visibilityFilter,
+        string? search,
+        LeadStatus? status,
+        bool includeEmailInSearch,
+        bool includePhoneInSearch,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default
     )
     {
@@ -68,11 +93,37 @@ public class CrmLeadRepository : Repository<CrmLead, Guid>, ICrmLeadRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(x => x.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        var descending = CrmSortDirectionHelper.IsDescending(sortDirection);
+        query = CrmSortDirectionHelper.NormalizeKey(sortBy) switch
+        {
+            "title" => descending
+                ? query.OrderByDescending(x => x.Title).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Title).ThenBy(x => x.Id),
+            "fullname" => descending
+                ? query
+                    .OrderByDescending(x => x.FirstName)
+                    .ThenByDescending(x => x.LastName)
+                    .ThenBy(x => x.Id)
+                : query.OrderBy(x => x.FirstName).ThenBy(x => x.LastName).ThenBy(x => x.Id),
+            "companyname" => descending
+                ? query.OrderByDescending(x => x.CompanyName).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.CompanyName).ThenBy(x => x.Id),
+            "status" => descending
+                ? query.OrderByDescending(x => x.Status).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Status).ThenBy(x => x.Id),
+            "estimatedvalue" => descending
+                ? query.OrderByDescending(x => x.EstimatedValue).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.EstimatedValue).ThenBy(x => x.Id),
+            "source" => descending
+                ? query.OrderByDescending(x => x.Source).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.Source).ThenBy(x => x.Id),
+            "createdat" => descending
+                ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            _ => query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id),
+        };
+
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }

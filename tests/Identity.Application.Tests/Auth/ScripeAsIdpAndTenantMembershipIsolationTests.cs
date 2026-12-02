@@ -58,7 +58,10 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         switchedAdmin.ClaimTenantId.Returns(homeTenantA);
         switchedAdmin.TenantId.Returns(memberTenantB);
 
-        var (scopeAllowed, scopeTenantId) = IdentityProviderScope.Resolve(switchedAdmin, targetTenantId: null);
+        var (scopeAllowed, scopeTenantId) = IdentityProviderScope.Resolve(
+            switchedAdmin,
+            targetTenantId: null
+        );
         scopeAllowed.Should().BeTrue();
         scopeTenantId.Should().Be(homeTenantA);
 
@@ -68,22 +71,51 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
 
         var repo = Substitute.For<IIdentityProviderRepository>();
         repo.GetByIdAsync(tenantBIdpId, Arg.Any<CancellationToken>())
-            .Returns(new IdentityProvider { Id = tenantBIdpId, TenantId = memberTenantB, Name = "B Okta", Slug = "okta" });
+            .Returns(
+                new IdentityProvider
+                {
+                    Id = tenantBIdpId,
+                    TenantId = memberTenantB,
+                    Name = "B Okta",
+                    Slug = "okta",
+                }
+            );
         repo.GetByIdAsync(globalIdpId, Arg.Any<CancellationToken>())
-            .Returns(new IdentityProvider { Id = globalIdpId, TenantId = null, Name = "Google", Slug = "google" });
+            .Returns(
+                new IdentityProvider
+                {
+                    Id = globalIdpId,
+                    TenantId = null,
+                    Name = "Google",
+                    Slug = "google",
+                }
+            );
 
-        var getById = new GetIdentityProviderByIdQueryHandler(repo, idEnc, CreateLocalizer(), switchedAdmin);
+        var getById = new GetIdentityProviderByIdQueryHandler(
+            repo,
+            idEnc,
+            CreateLocalizer(),
+            switchedAdmin
+        );
         (await getById.Handle(new GetIdentityProviderByIdQuery("enc-b"), CancellationToken.None))
-            .IsFailure.Should().BeTrue();
-        (await getById.Handle(new GetIdentityProviderByIdQuery("enc-global"), CancellationToken.None))
-            .IsFailure.Should().BeTrue();
+            .IsFailure.Should()
+            .BeTrue();
+        (
+            await getById.Handle(
+                new GetIdentityProviderByIdQuery("enc-global"),
+                CancellationToken.None
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
 
         var getAll = new GetIdentityProvidersQueryHandler(repo, idEnc, switchedAdmin);
-        repo.GetPagedAsync(1, 20, homeTenantA, null, Arg.Any<CancellationToken>())
-            .Returns(([], 0));
+        repo.GetPagedAsync(1, 20, homeTenantA, null, Arg.Any<CancellationToken>()).Returns(([], 0));
         await getAll.Handle(new GetIdentityProvidersQuery(1, 20), CancellationToken.None);
-        await repo.Received(1).GetPagedAsync(1, 20, homeTenantA, null, Arg.Any<CancellationToken>());
-        await repo.DidNotReceive().GetPagedAsync(1, 20, memberTenantB, Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await repo.Received(1)
+            .GetPagedAsync(1, 20, homeTenantA, null, Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .GetPagedAsync(1, 20, memberTenantB, Arg.Any<string?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -96,7 +128,11 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             Code = "FALCON",
             Name = "Falcons",
             IsActive = true,
-            Settings = new TenantSettings { TenantId = Guid.Empty, IdentityProviderMode = "custom" },
+            Settings = new TenantSettings
+            {
+                TenantId = Guid.Empty,
+                IdentityProviderMode = "custom",
+            },
         };
         tenantA.Settings.TenantId = tenantA.Id;
 
@@ -106,7 +142,11 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             Code = "AHLY",
             Name = "Ahly",
             IsActive = true,
-            Settings = new TenantSettings { TenantId = Guid.Empty, IdentityProviderMode = "inherit" },
+            Settings = new TenantSettings
+            {
+                TenantId = Guid.Empty,
+                IdentityProviderMode = "inherit",
+            },
         };
         tenantB.Settings.TenantId = tenantB.Id;
 
@@ -160,8 +200,24 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
             setupCtx.Admins.Add(adminA);
             setupCtx.Users.Add(userB);
             setupCtx.IdentityProviders.AddRange(
-                new IdentityProvider { Id = Guid.NewGuid(), Name = "Google", Slug = "google", Protocol = "oidc", TenantId = null, IsActive = true },
-                new IdentityProvider { Id = Guid.NewGuid(), Name = "Falcon Entra", Slug = "falcon-entra", Protocol = "oidc", TenantId = tenantA.Id, IsActive = true }
+                new IdentityProvider
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "Google",
+                    Slug = "google",
+                    Protocol = "oidc",
+                    TenantId = null,
+                    IsActive = true,
+                },
+                new IdentityProvider
+                {
+                    Id = Guid.NewGuid(),
+                    Name = "Falcon Entra",
+                    Slug = "falcon-entra",
+                    Protocol = "oidc",
+                    TenantId = tenantA.Id,
+                    IsActive = true,
+                }
             );
             setupCtx.OAuthApplications.AddRange(appGlobal, appTenantA);
             await setupCtx.SaveChangesAsync();
@@ -176,19 +232,81 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
 
         // 1. OIDC & SAML app scoping: Tenant A principal accesses both Global & Tenant A SPs; Tenant B user only accesses Global SP
         var clientById = new GetOAuthApplicationByClientIdQueryHandler(oauthRepo, loc);
-        (await clientById.Handle(new GetOAuthApplicationByClientIdQuery(appGlobal.ClientId, tenantB.Id), CancellationToken.None)).IsSuccess.Should().BeTrue();
-        (await clientById.Handle(new GetOAuthApplicationByClientIdQuery(appTenantA.ClientId, tenantA.Id), CancellationToken.None)).IsSuccess.Should().BeTrue();
-        (await clientById.Handle(new GetOAuthApplicationByClientIdQuery(appTenantA.ClientId, tenantB.Id), CancellationToken.None)).IsFailure.Should().BeTrue();
+        (
+            await clientById.Handle(
+                new GetOAuthApplicationByClientIdQuery(appGlobal.ClientId, tenantB.Id),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await clientById.Handle(
+                new GetOAuthApplicationByClientIdQuery(appTenantA.ClientId, tenantA.Id),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await clientById.Handle(
+                new GetOAuthApplicationByClientIdQuery(appTenantA.ClientId, tenantB.Id),
+                CancellationToken.None
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
 
         var samlByIssuer = new GetOAuthApplicationBySamlIssuerQueryHandler(oauthRepo, loc);
-        (await samlByIssuer.Handle(new GetOAuthApplicationBySamlIssuerQuery(appTenantA.SamlSpEntityId!, tenantA.Id), CancellationToken.None)).IsSuccess.Should().BeTrue();
-        (await samlByIssuer.Handle(new GetOAuthApplicationBySamlIssuerQuery(appTenantA.SamlSpEntityId!, tenantB.Id), CancellationToken.None)).IsFailure.Should().BeTrue();
+        (
+            await samlByIssuer.Handle(
+                new GetOAuthApplicationBySamlIssuerQuery(appTenantA.SamlSpEntityId!, tenantA.Id),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await samlByIssuer.Handle(
+                new GetOAuthApplicationBySamlIssuerQuery(appTenantA.SamlSpEntityId!, tenantB.Id),
+                CancellationToken.None
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
 
         // 2. ValidateOidcTokenPrincipal blocks Tenant B user redeeming Tenant A OAuth app, permits Tenant A admin & Global app
-        var validatePrincipal = new ValidateOidcTokenPrincipalQueryHandler(adminRepo, userRepo, tenantRepo, oauthRepo, loc);
-        (await validatePrincipal.Handle(new ValidateOidcTokenPrincipalQuery(adminA.Id, IsAdmin: true, appTenantA.ClientId), CancellationToken.None)).IsSuccess.Should().BeTrue();
-        (await validatePrincipal.Handle(new ValidateOidcTokenPrincipalQuery(userB.Id, IsAdmin: false, appTenantA.ClientId), CancellationToken.None)).IsFailure.Should().BeTrue();
-        (await validatePrincipal.Handle(new ValidateOidcTokenPrincipalQuery(userB.Id, IsAdmin: false, appGlobal.ClientId), CancellationToken.None)).IsSuccess.Should().BeTrue();
+        var validatePrincipal = new ValidateOidcTokenPrincipalQueryHandler(
+            adminRepo,
+            userRepo,
+            tenantRepo,
+            oauthRepo,
+            loc
+        );
+        (
+            await validatePrincipal.Handle(
+                new ValidateOidcTokenPrincipalQuery(adminA.Id, IsAdmin: true, appTenantA.ClientId),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
+        (
+            await validatePrincipal.Handle(
+                new ValidateOidcTokenPrincipalQuery(userB.Id, IsAdmin: false, appTenantA.ClientId),
+                CancellationToken.None
+            )
+        )
+            .IsFailure.Should()
+            .BeTrue();
+        (
+            await validatePrincipal.Handle(
+                new ValidateOidcTokenPrincipalQuery(userB.Id, IsAdmin: false, appGlobal.ClientId),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
 
         // 3. SCRIPE-as-IdP SAML AuthnRequest + Assertion signing continues working cleanly in Development
         var httpContext = new DefaultHttpContext();
@@ -199,10 +317,23 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
         var devEnv = Substitute.For<IHostEnvironment>();
         devEnv.EnvironmentName.Returns(Environments.Development);
 
-        var samlServer = new SamlServerService(accessor, new ConfigurationBuilder().Build(), devEnv, NullLogger<SamlServerService>.Instance);
+        var samlServer = new SamlServerService(
+            accessor,
+            new ConfigurationBuilder().Build(),
+            devEnv,
+            NullLogger<SamlServerService>.Instance
+        );
         var binding = new Saml2RedirectBinding { RelayState = "sp-ok" };
         binding.Bind(
-            new Saml2AuthnRequest(new Saml2Configuration { Issuer = appGlobal.SamlSpEntityId, SingleSignOnDestination = new Uri("https://api.scripe.org/api/v1/auth/saml/sso") })
+            new Saml2AuthnRequest(
+                new Saml2Configuration
+                {
+                    Issuer = appGlobal.SamlSpEntityId,
+                    SingleSignOnDestination = new Uri(
+                        "https://api.scripe.org/api/v1/auth/saml/sso"
+                    ),
+                }
+            )
             {
                 AssertionConsumerServiceUrl = new Uri(appGlobal.SamlAcsUrl!),
             }
@@ -213,11 +344,29 @@ public sealed class ScripeAsIdpAndTenantMembershipIsolationTests
 
         var processed = await samlServer.ProcessAuthnRequestAsync(appGlobal, httpContext.Request);
         processed.IsSuccess.Should().BeTrue();
-        var assertionResult = await samlServer.GenerateAssertionAsync(appGlobal, processed.Value, adminA.Email, new Dictionary<string, string> { ["email"] = adminA.Email });
+        var assertionResult = await samlServer.GenerateAssertionAsync(
+            appGlobal,
+            processed.Value,
+            adminA.Email,
+            new Dictionary<string, string> { ["email"] = adminA.Email }
+        );
         var content = assertionResult.Should().BeOfTypeAndWhich<ContentResult>().Subject;
         content.Content.Should().Contain(appGlobal.SamlAcsUrl);
-        Encoding.UTF8.GetString(Convert.FromBase64String(System.Net.WebUtility.HtmlDecode(
-            System.Text.RegularExpressions.Regex.Match(content.Content!, @"name=""SAMLResponse""\s+value=""([^""]+)""").Groups[1].Value
-        ))).Should().Contain(appGlobal.SamlSpEntityId!);
+        Encoding
+            .UTF8.GetString(
+                Convert.FromBase64String(
+                    System.Net.WebUtility.HtmlDecode(
+                        System
+                            .Text.RegularExpressions.Regex.Match(
+                                content.Content!,
+                                @"name=""SAMLResponse""\s+value=""([^""]+)"""
+                            )
+                            .Groups[1]
+                            .Value
+                    )
+                )
+            )
+            .Should()
+            .Contain(appGlobal.SamlSpEntityId!);
     }
 }

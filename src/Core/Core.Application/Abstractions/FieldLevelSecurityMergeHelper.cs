@@ -170,9 +170,7 @@ public static class FieldLevelSecurityMergeHelper
 
                 if (result.TryGetValue(key, out var existing))
                 {
-                    result[key] = existing
-                        .Union(fields, StringComparer.OrdinalIgnoreCase)
-                        .ToList();
+                    result[key] = existing.Union(fields, StringComparer.OrdinalIgnoreCase).ToList();
                 }
                 else
                 {

@@ -14,8 +14,6 @@ public sealed class RedeemExternalAuthHandoffCommandValidator
     {
         RuleFor(x => x.Code).NotEmpty().MaximumLength(512);
         RuleFor(x => x.State).NotEmpty().MaximumLength(512);
-        RuleFor(x => x.RequestOrigin)
-            .MaximumLength(2000)
-            .When(x => x.RequestOrigin is not null);
+        RuleFor(x => x.RequestOrigin).MaximumLength(2000).When(x => x.RequestOrigin is not null);
     }
 }

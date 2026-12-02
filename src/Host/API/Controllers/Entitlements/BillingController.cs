@@ -139,11 +139,16 @@ public class BillingController : ControllerBase
         CancellationToken ct = default
     )
     {
-        if (_idEncryption is not null && (_permissionChecker is not null || _currentUser is not null))
+        if (
+            _idEncryption is not null
+            && (_permissionChecker is not null || _currentUser is not null)
+        )
         {
             var decryptedTenantId = _idEncryption.TryDecrypt(tenantId);
             if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
-                return this.ErrorResult(Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID."));
+                return this.ErrorResult(
+                    Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.")
+                );
 
             var accessError = await EntitlementsTenantAccessGuard.EnsureCanAccessTenantAsync(
                 decryptedTenantId.Value,

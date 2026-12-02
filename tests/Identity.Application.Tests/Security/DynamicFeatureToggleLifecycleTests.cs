@@ -65,10 +65,35 @@ public sealed class DynamicFeatureToggleLifecycleTests
 
         await using var db = IdentityTestDbContextFactory.Create(tenantId: null);
         db.Permissions.AddRange(
-            new Permission { Id = profilePermId, Resource = "profile", Action = "view", RequiredModule = "Identity", IsActive = true },
-            new Permission { Id = crmPermId, Resource = "crm.opportunities", Action = "read", RequiredModule = "CRM", RequiredFeature = "CRM.Enabled", IsActive = true }
+            new Permission
+            {
+                Id = profilePermId,
+                Resource = "profile",
+                Action = "view",
+                RequiredModule = "Identity",
+                IsActive = true,
+            },
+            new Permission
+            {
+                Id = crmPermId,
+                Resource = "crm.opportunities",
+                Action = "read",
+                RequiredModule = "CRM",
+                RequiredFeature = "CRM.Enabled",
+                IsActive = true,
+            }
         );
-        db.Roles.Add(new Role { Id = roleId, TenantId = tenantId, Code = "CUSTOM_CRM", NameEn = "Custom CRM", NameAr = "مخصص", IsActive = true });
+        db.Roles.Add(
+            new Role
+            {
+                Id = roleId,
+                TenantId = tenantId,
+                Code = "CUSTOM_CRM",
+                NameEn = "Custom CRM",
+                NameAr = "مخصص",
+                IsActive = true,
+            }
+        );
         var customRp = new RolePermission
         {
             Id = Guid.NewGuid(),
@@ -90,14 +115,25 @@ public sealed class DynamicFeatureToggleLifecycleTests
             .GetAllIncludingDeletedAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns([]);
         tenantPermRepo
-            .When(r => r.HardDeletePermissionsFromTenantsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()))
+            .When(r =>
+                r.HardDeletePermissionsFromTenantsAsync(
+                    Arg.Any<IEnumerable<Guid>>(),
+                    Arg.Any<IEnumerable<Guid>>(),
+                    Arg.Any<CancellationToken>()
+                )
+            )
             .Do(ci =>
             {
                 foreach (var id in ci.ArgAt<IEnumerable<Guid>>(1))
                     tenantPool.Remove(id);
             });
         tenantPermRepo
-            .When(r => r.AddRangeAsync(Arg.Any<IEnumerable<TenantPermission>>(), Arg.Any<CancellationToken>()))
+            .When(r =>
+                r.AddRangeAsync(
+                    Arg.Any<IEnumerable<TenantPermission>>(),
+                    Arg.Any<CancellationToken>()
+                )
+            )
             .Do(ci =>
             {
                 foreach (var tp in ci.ArgAt<IEnumerable<TenantPermission>>(0))
@@ -105,7 +141,9 @@ public sealed class DynamicFeatureToggleLifecycleTests
             });
 
         var unitOfWork = Substitute.For<IUnitOfWork>();
-        unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(_ => db.SaveChangesAsync());
+        unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => db.SaveChangesAsync());
 
         var catalog = new PermissionCatalogCache([
             new StubProvider(
@@ -121,8 +159,12 @@ public sealed class DynamicFeatureToggleLifecycleTests
             .Returns(_ => crmEnabled);
 
         var permCache = Substitute.For<IAdminPermissionCache>();
-        permCache.GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>()).Returns(false);
-        permCache.GetPermissionsAsync(adminId, Arg.Any<CancellationToken>()).Returns(["profile.view", "crm.opportunities.read"]);
+        permCache
+            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(false);
+        permCache
+            .GetPermissionsAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(["profile.view", "crm.opportunities.read"]);
         permCache.GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
 
         var authHandler = new PermissionAuthorizationHandler(permCache, featureChecker, catalog);
@@ -150,21 +192,31 @@ public sealed class DynamicFeatureToggleLifecycleTests
         await manager.SyncPermissionsForModulesAsync(
             tenantId,
             ["Identity"],
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["CRM.Enabled"] = "false" },
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["CRM.Enabled"] = "false",
+            },
             adminId
         );
         tenantPool.Should().NotContain(crmPermId);
-        var persistedWhileDisabled = await db.RolePermissions.AsNoTracking().SingleAsync(rp => rp.Id == customRp.Id);
+        var persistedWhileDisabled = await db
+            .RolePermissions.AsNoTracking()
+            .SingleAsync(rp => rp.Id == customRp.Id);
         persistedWhileDisabled.IsDeleted.Should().BeFalse();
         persistedWhileDisabled.ScopeOverride.Should().Be("hierarchy");
-        persistedWhileDisabled.RestrictedFieldsJson.Should().Be("[\"estimatedAmount\",\"closeNotes\"]");
+        persistedWhileDisabled
+            .RestrictedFieldsJson.Should()
+            .Be("[\"estimatedAmount\",\"closeNotes\"]");
 
         // 3. Toggle CRM.Enabled = true -> instant re-grant and authorization with metadata untouched
         crmEnabled = true;
         await manager.SyncPermissionsForModulesAsync(
             tenantId,
             ["Identity", "CRM"],
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["CRM.Enabled"] = "true" },
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["CRM.Enabled"] = "true",
+            },
             adminId
         );
         tenantPool.Should().Contain(crmPermId);
@@ -187,6 +239,10 @@ public sealed class DynamicFeatureToggleLifecycleTests
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         var httpContext = new DefaultHttpContext { User = principal };
-        return new AuthorizationHandlerContext([new PermissionRequiredAttribute(permission)], principal, httpContext);
+        return new AuthorizationHandlerContext(
+            [new PermissionRequiredAttribute(permission)],
+            principal,
+            httpContext
+        );
     }
 }

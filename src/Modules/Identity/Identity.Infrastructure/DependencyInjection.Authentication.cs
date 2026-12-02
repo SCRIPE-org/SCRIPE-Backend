@@ -185,9 +185,9 @@ public static partial class DependencyInjection
         options.Cookie.SecurePolicy = environment.IsDevelopment()
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
-        var oidcSessionTimeoutMinutes = configuration.GetValue<int?>(
-            "OpenIddict:SessionTimeoutMinutes"
-        ) ?? configuration.GetValue<int?>("Jwt:ExpiryMinutes");
+        var oidcSessionTimeoutMinutes =
+            configuration.GetValue<int?>("OpenIddict:SessionTimeoutMinutes")
+            ?? configuration.GetValue<int?>("Jwt:ExpiryMinutes");
         options.ExpireTimeSpan = TimeSpan.FromMinutes(
             oidcSessionTimeoutMinutes is > 0 ? oidcSessionTimeoutMinutes.Value : 30
         );

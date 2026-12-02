@@ -19,7 +19,10 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class TenantGuardianCrossTenantScopeTests
 {
-    private static (SqlServerIdentityDbContext Db, TenantGuardianService Guardian) CreatePlatformRootGuardian()
+    private static (
+        SqlServerIdentityDbContext Db,
+        TenantGuardianService Guardian
+    ) CreatePlatformRootGuardian()
     {
         var options = new DbContextOptionsBuilder<SqlServerIdentityDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -207,8 +210,22 @@ public sealed class TenantGuardianCrossTenantScopeTests
             PasswordHash = "hash",
             IsLastSuperAdminInTenant = true,
         };
-        lastSuperAdmin.AdminRoles.Add(new AdminRole { AdminId = lastSuperAdminId, RoleId = activeSuperRoleId, Role = activeSuperRole });
-        lastSuperAdmin.AdminRoles.Add(new AdminRole { AdminId = lastSuperAdminId, RoleId = deletedSuperRoleId, Role = deletedSuperRole });
+        lastSuperAdmin.AdminRoles.Add(
+            new AdminRole
+            {
+                AdminId = lastSuperAdminId,
+                RoleId = activeSuperRoleId,
+                Role = activeSuperRole,
+            }
+        );
+        lastSuperAdmin.AdminRoles.Add(
+            new AdminRole
+            {
+                AdminId = lastSuperAdminId,
+                RoleId = deletedSuperRoleId,
+                Role = deletedSuperRole,
+            }
+        );
 
         db.Roles.AddRange(activeSuperRole, deletedSuperRole);
         db.Admins.AddRange(
@@ -234,18 +251,33 @@ public sealed class TenantGuardianCrossTenantScopeTests
         await db.SaveChangesAsync();
 
         (await guardian.ValidateAdminDeletion(regularAdminId)).IsSuccess.Should().BeTrue();
-        (await guardian.ValidateAdminTransfer(regularAdminId, otherTenantId)).IsSuccess.Should().BeTrue();
+        (await guardian.ValidateAdminTransfer(regularAdminId, otherTenantId))
+            .IsSuccess.Should()
+            .BeTrue();
         (await guardian.ValidateAdminDeactivation(regularAdminId)).IsSuccess.Should().BeTrue();
 
-        (await guardian.ValidateAdminDeletion(protectedAdminId)).Error.Code.Should().Be("GUARDIAN_PROTECTED_ADMIN");
-        (await guardian.ValidateAdminTransfer(protectedAdminId, otherTenantId)).Error.Code.Should().Be("GUARDIAN_PROTECTED_ADMIN");
+        (await guardian.ValidateAdminDeletion(protectedAdminId))
+            .Error.Code.Should()
+            .Be("GUARDIAN_PROTECTED_ADMIN");
+        (await guardian.ValidateAdminTransfer(protectedAdminId, otherTenantId))
+            .Error.Code.Should()
+            .Be("GUARDIAN_PROTECTED_ADMIN");
 
-        (await guardian.ValidateAdminDeletion(lastSuperAdminId)).Error.Code.Should().Be("GUARDIAN_LAST_SUPERADMIN");
-        (await guardian.ValidateAdminTransfer(lastSuperAdminId, otherTenantId)).Error.Code.Should().Be("GUARDIAN_LAST_SUPERADMIN");
-        (await guardian.ValidateAdminDeactivation(lastSuperAdminId)).Error.Code.Should().Be("GUARDIAN_LAST_SUPERADMIN");
+        (await guardian.ValidateAdminDeletion(lastSuperAdminId))
+            .Error.Code.Should()
+            .Be("GUARDIAN_LAST_SUPERADMIN");
+        (await guardian.ValidateAdminTransfer(lastSuperAdminId, otherTenantId))
+            .Error.Code.Should()
+            .Be("GUARDIAN_LAST_SUPERADMIN");
+        (await guardian.ValidateAdminDeactivation(lastSuperAdminId))
+            .Error.Code.Should()
+            .Be("GUARDIAN_LAST_SUPERADMIN");
 
         // Soft-deleted second super-admin role must NOT satisfy HasOtherSuperAdminRole
-        var roleRemoval = await guardian.ValidateAdminRoleRemoval(lastSuperAdminId, activeSuperRoleId);
+        var roleRemoval = await guardian.ValidateAdminRoleRemoval(
+            lastSuperAdminId,
+            activeSuperRoleId
+        );
         roleRemoval.IsFailure.Should().BeTrue();
         roleRemoval.Error.Code.Should().Be("GUARDIAN_LAST_SUPERADMIN");
     }

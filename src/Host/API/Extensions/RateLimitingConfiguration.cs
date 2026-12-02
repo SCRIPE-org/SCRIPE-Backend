@@ -52,7 +52,9 @@ public static partial class RateLimitingConfiguration
             var env = sp.GetService<IHostEnvironment>();
             if (env?.IsProduction() == true)
             {
-                var logger = loggerFactory.CreateLogger(typeof(RateLimitingConfiguration).FullName!);
+                var logger = loggerFactory.CreateLogger(
+                    typeof(RateLimitingConfiguration).FullName!
+                );
                 logger.LogWarning(
                     "RateLimiting: IConnectionMultiplexer is not registered in Production; falling back to process-local InMemoryRateLimitCounterStore."
                 );
@@ -308,7 +310,10 @@ public static partial class RateLimitingConfiguration
         )
         {
             var trimmedCf = cfConnectingIp.FirstOrDefault()?.Trim();
-            if (!string.IsNullOrWhiteSpace(trimmedCf) && IPAddress.TryParse(trimmedCf, out var parsedIp))
+            if (
+                !string.IsNullOrWhiteSpace(trimmedCf)
+                && IPAddress.TryParse(trimmedCf, out var parsedIp)
+            )
             {
                 return parsedIp.ToString();
             }

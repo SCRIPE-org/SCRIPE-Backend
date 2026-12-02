@@ -693,10 +693,10 @@ public sealed class MembershipPermissionScopesTests
 
         context.Should().NotBeNull();
         context!.RestrictedFields.Should().NotBeNull();
-        context.RestrictedFields!["crm.opportunities"].Should().BeEquivalentTo([
-            "cost",
-            "secretMargin",
-        ]);
+        context
+            .RestrictedFields!["crm.opportunities"]
+            .Should()
+            .BeEquivalentTo(["cost", "secretMargin"]);
         context.RestrictedFields["crm.leads"].Should().BeEquivalentTo(["email"]);
         context.RestrictedFields.Should().NotContainKey("finance.payments");
     }
@@ -713,8 +713,20 @@ public sealed class MembershipPermissionScopesTests
         var homeGroupId = Guid.NewGuid();
 
         db.Tenants.AddRange(
-            new Tenant { Id = homeTenantId, Name = "Home", Code = "home", IsActive = true },
-            new Tenant { Id = targetTenantId, Name = "Target", Code = "target", IsActive = true }
+            new Tenant
+            {
+                Id = homeTenantId,
+                Name = "Home",
+                Code = "home",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = targetTenantId,
+                Name = "Target",
+                Code = "target",
+                IsActive = true,
+            }
         );
         db.Admins.Add(
             new Admin

@@ -1046,9 +1046,10 @@ public sealed class CreateAdminCommandHandlerTests
         queuedMessage!.To.Should().Be("invite@ahly.test");
         queuedMessage.TemplateName.Should().Be("AccountSetup");
         queuedMessage.SenderRole.Should().Be(EmailSenderRole.Support);
-        queuedMessage.TemplateData!["SetupUrl"].Should().Be(
-            "https://ahly.scripe.org/setup-account#token=resolved"
-        );
+        queuedMessage
+            .TemplateData!["SetupUrl"]
+            .Should()
+            .Be("https://ahly.scripe.org/setup-account#token=resolved");
         queuedMessage.TemplateData["TenantName"].Should().Be("Al-Ahly SC");
     }
 

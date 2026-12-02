@@ -218,14 +218,18 @@ public sealed partial class RegisterTenantSelfServiceCommandHandler
             superAdminUser.LastLoginAt = now;
             await _unitOfWork.SaveChangesAsync(ct);
 
-            accessExpiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+            accessExpiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
+                new DateTimeOffset(now, TimeSpan.Zero)
+            );
             if (accessExpiresAt == default)
             {
                 var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
                 accessExpiresAt = now.AddMinutes(minutes);
             }
 
-            userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
+            userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(
+                adminWithRoles
+            );
         }
 
         // ── Audit + Welcome Email (in-scope audit + durable email queue) ──

@@ -39,7 +39,8 @@ public sealed partial class DownloadService : IPublicDownloadSessionService
     private static string BuildPublicSessionLookupKey(string filePath)
     {
         var normalized = filePath.Trim().Replace('\\', '/');
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))
+        var hash = Convert
+            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))
             .ToLowerInvariant();
         return $"download:public-session:{hash}";
     }

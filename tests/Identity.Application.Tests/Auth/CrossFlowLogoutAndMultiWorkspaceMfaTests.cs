@@ -44,9 +44,21 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         refreshRepo
             .GetByTokenAsync("relay-rt-1", Arg.Any<CancellationToken>())
-            .Returns(new RefreshToken { Id = tokenId, AdminId = adminId, Token = "hashed-relay-rt-1" });
+            .Returns(
+                new RefreshToken
+                {
+                    Id = tokenId,
+                    AdminId = adminId,
+                    Token = "hashed-relay-rt-1",
+                }
+            );
         refreshRepo
-            .TryRevokeAsync(tokenId, Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .TryRevokeAsync(
+                tokenId,
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         var uow = Substitute.For<IIdentityUnitOfWork>();
@@ -90,7 +102,9 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         // Ambient query filter hides GetByIdAsync (returns null), while IgnoreFilters finds admin.
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo.GetByIdAsync(adminId, Arg.Any<CancellationToken>()).Returns((Admin?)null);
-        adminRepo.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(admin);
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.Id.Returns(adminId);
@@ -107,29 +121,63 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         tfa.ProtectSecret("SECRET-NEW").Returns("ENC-SECRET-NEW");
         tfa.VerifyCode(Arg.Any<string>(), "123456").Returns(true);
         tfa.VerifyCodeWithStep(Arg.Any<string>(), "123456", out Arg.Any<long>())
-            .Returns(ci => { ci[2] = 100L; return true; });
+            .Returns(ci =>
+            {
+                ci[2] = 100L;
+                return true;
+            });
         tfa.VerifyCodeWithStep(Arg.Any<string>(), "654321", out Arg.Any<long>())
-            .Returns(ci => { ci[2] = 101L; return true; });
+            .Returns(ci =>
+            {
+                ci[2] = 101L;
+                return true;
+            });
 
         var enableHandler = new Enable2FACommandHandler(
-            adminRepo, tfa, Substitute.For<IIdentityUnitOfWork>(), Substitute.For<IAuditService>(), l, currentUser: currentUser
+            adminRepo,
+            tfa,
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IAuditService>(),
+            l,
+            currentUser: currentUser
         );
         (await enableHandler.Handle(new Enable2FACommand(adminId), CancellationToken.None))
-            .IsSuccess.Should().BeTrue();
+            .IsSuccess.Should()
+            .BeTrue();
 
         var confirmHandler = new Confirm2FACommandHandler(
-            adminRepo, tfa, Substitute.For<IIdentityUnitOfWork>(), Substitute.For<IAuditService>(),
-            l, currentUser: currentUser
+            adminRepo,
+            tfa,
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IAuditService>(),
+            l,
+            currentUser: currentUser
         );
-        (await confirmHandler.Handle(new Confirm2FACommand(adminId, "123456"), CancellationToken.None))
-            .IsSuccess.Should().BeTrue();
+        (
+            await confirmHandler.Handle(
+                new Confirm2FACommand(adminId, "123456"),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
 
         var regenHandler = new RegenerateBackupCodesCommandHandler(
-            adminRepo, tfa, Substitute.For<IIdentityUnitOfWork>(), Substitute.For<IAuditService>(),
-            l, currentUser: currentUser
+            adminRepo,
+            tfa,
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IAuditService>(),
+            l,
+            currentUser: currentUser
         );
-        (await regenHandler.Handle(new RegenerateBackupCodesCommand(adminId, "654321"), CancellationToken.None))
-            .IsSuccess.Should().BeTrue();
+        (
+            await regenHandler.Handle(
+                new RegenerateBackupCodesCommand(adminId, "654321"),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
 
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<EmailSenderRole>()).Returns(emailSender);
@@ -137,15 +185,35 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         otp.CanSendOtpAsync(Arg.Any<string>(), Arg.Any<OtpPurpose>(), Arg.Any<CancellationToken>())
             .Returns(new OtpSendCheckResult(true, null, null));
         otp.GenerateOtpAsync(
-                Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<OtpPurpose>(), Arg.Any<CancellationToken>()
+                Arg.Any<Guid?>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<OtpPurpose>(),
+                Arg.Any<CancellationToken>()
             )
             .Returns("654321");
 
         var dossierHandler = new SendAccountDossierVerificationCommandHandler(
-            adminRepo, otp, emailSender, l, NullLogger<SendAccountDossierVerificationCommandHandler>.Instance, currentUser
+            adminRepo,
+            otp,
+            emailSender,
+            l,
+            NullLogger<SendAccountDossierVerificationCommandHandler>.Instance,
+            currentUser
         );
-        (await dossierHandler.Handle(new SendAccountDossierVerificationCommand(adminId, TargetEmail: "new@scripe.test", Mode: "email"), CancellationToken.None))
-            .IsSuccess.Should().BeTrue();
+        (
+            await dossierHandler.Handle(
+                new SendAccountDossierVerificationCommand(
+                    adminId,
+                    TargetEmail: "new@scripe.test",
+                    Mode: "email"
+                ),
+                CancellationToken.None
+            )
+        )
+            .IsSuccess.Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -171,7 +239,9 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
 
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo.GetWithRolesAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
-        adminRepo.GetByIdTrackedIgnoreFiltersAsync(targetId, Arg.Any<CancellationToken>()).Returns(target);
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(targetId, Arg.Any<CancellationToken>())
+            .Returns(target);
 
         var sudo = Substitute.For<ISudoService>();
         var l = Substitute.For<ILocalizer>();
@@ -199,10 +269,23 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         var enc = Substitute.For<IIdEncryptionService>();
         enc.TryDecrypt("enc-target").Returns(targetId);
         var dataScope = Substitute.For<IDataScopeService>();
-        dataScope.GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>()).Returns([tenantId]);
+        dataScope
+            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .Returns([tenantId]);
         var secSvc = Substitute.For<IAdminSecurityService>();
-        secSvc.ExtractTokenData(target).Returns(new Identity.Application.DTOs.Auth.TokenGenerationModel(
-            ["VIEWER"], ["dashboard.view"], tenantId, null, new Dictionary<string, List<string>>(), new Dictionary<string, string>(), false));
+        secSvc
+            .ExtractTokenData(target)
+            .Returns(
+                new Identity.Application.DTOs.Auth.TokenGenerationModel(
+                    ["VIEWER"],
+                    ["dashboard.view"],
+                    tenantId,
+                    null,
+                    new Dictionary<string, List<string>>(),
+                    new Dictionary<string, string>(),
+                    false
+                )
+            );
         caller.IsSystemProtectedAdmin.Returns(true);
         var emailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(Arg.Any<Core.Domain.Enums.EmailSenderRole>()).Returns(emailSender);
@@ -220,13 +303,19 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
             emailSender,
             caller,
             l,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<
-                Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler
-            >.Instance,
+            Microsoft
+                .Extensions
+                .Logging
+                .Abstractions
+                .NullLogger<Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler>
+                .Instance,
             sudoService: sudo
         );
         var resetResult = await resetMfaHandler.Handle(
-            new Identity.Application.Commands.Admin.ResetAdminMfaCommand("enc-target", "Lost authenticator"),
+            new Identity.Application.Commands.Admin.ResetAdminMfaCommand(
+                "enc-target",
+                "Lost authenticator"
+            ),
             CancellationToken.None
         );
 
@@ -248,35 +337,49 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         currentUser.IsImpersonating.Returns(false);
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(admin);
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         refreshRepo
             .GetByTokenAsync("revoked-rt", Arg.Any<CancellationToken>())
-            .Returns(new RefreshToken
-            {
-                Id = Guid.NewGuid(),
-                AdminId = adminId,
-                Token = "revoked-hash",
-                ExpiresAt = DateTime.UtcNow.AddHours(1),
-                RevokedAt = DateTime.UtcNow.AddMinutes(-2),
-            });
+            .Returns(
+                new RefreshToken
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId,
+                    Token = "revoked-hash",
+                    ExpiresAt = DateTime.UtcNow.AddHours(1),
+                    RevokedAt = DateTime.UtcNow.AddMinutes(-2),
+                }
+            );
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("New!Strong2026", admin.PasswordHash!).Returns(false);
         var pwValidator = Substitute.For<ITenantPasswordValidator>();
-        pwValidator.ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        pwValidator
+            .ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
         var l = Substitute.For<ILocalizer>();
         l[Arg.Any<string>()].Returns(c => (string)c[0]);
 
         var handler = new ForceChangePasswordCommandHandler(
-            currentUser, adminRepo, refreshRepo, hasher, pwValidator,
-            Substitute.For<IAdminSecurityService>(), Substitute.For<IAdminPermissionCache>(),
-            Substitute.For<IJwtService>(), Substitute.For<ISubscriptionStatusProvider>(),
-            Substitute.For<IIdentityUnitOfWork>(), Substitute.For<IAuditService>(),
-            Substitute.For<IMapper>(), l, NullLogger<ForceChangePasswordCommandHandler>.Instance
+            currentUser,
+            adminRepo,
+            refreshRepo,
+            hasher,
+            pwValidator,
+            Substitute.For<IAdminSecurityService>(),
+            Substitute.For<IAdminPermissionCache>(),
+            Substitute.For<IJwtService>(),
+            Substitute.For<ISubscriptionStatusProvider>(),
+            Substitute.For<IIdentityUnitOfWork>(),
+            Substitute.For<IAuditService>(),
+            Substitute.For<IMapper>(),
+            l,
+            NullLogger<ForceChangePasswordCommandHandler>.Instance
         );
 
         var result = await handler.Handle(
@@ -296,7 +399,14 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
         var refreshRepo = Substitute.For<IRefreshTokenRepository>();
         refreshRepo
             .GetActiveByAdminIdAsync(adminId, Arg.Any<CancellationToken>())
-            .Returns([new RefreshToken { Id = Guid.NewGuid(), AdminId = adminId, Token = "h-1" }]);
+            .Returns([
+                new RefreshToken
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminId,
+                    Token = "h-1",
+                },
+            ]);
 
         var handler = new RevokeAllSessionsCommandHandler(
             refreshRepo,
@@ -307,7 +417,10 @@ public sealed class CrossFlowLogoutAndMultiWorkspaceMfaTests
             sudoService: sudo
         );
 
-        var result = await handler.Handle(new RevokeAllSessionsCommand(adminId, null), CancellationToken.None);
+        var result = await handler.Handle(
+            new RevokeAllSessionsCommand(adminId, null),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeTrue();
         await sudo.Received(1).LockAsync(adminId, Arg.Any<CancellationToken>());
     }

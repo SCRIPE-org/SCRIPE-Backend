@@ -1,4 +1,5 @@
-﻿using AstraFlow.Mediator;
+﻿using System.Collections.ObjectModel;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -22,6 +23,7 @@ public sealed class GetCustomerInvoicesQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
+    private readonly IPartyReader _parties;
     private readonly ILocalizer _l;
 
     public GetCustomerInvoicesQueryHandler(
@@ -29,6 +31,7 @@ public sealed class GetCustomerInvoicesQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
+        IPartyReader parties,
         ILocalizer localizer
     )
     {
@@ -36,6 +39,7 @@ public sealed class GetCustomerInvoicesQueryHandler
         _scope = scope;
         _currentUser = currentUser;
         _ids = ids;
+        _parties = parties;
         _l = localizer;
     }
 
@@ -63,17 +67,99 @@ public sealed class GetCustomerInvoicesQueryHandler
             profileIds,
             ct
         );
-        var (items, totalCount) = await _invoices.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            filters.Value.ReservationId,
-            filters.Value.PayerPartyId,
-            accessibleProfileIds,
-            ct
-        );
+
+        IReadOnlyList<CustomerInvoice> items;
+        int totalCount;
+        IReadOnlyDictionary<Guid, string> payerDisplayNames;
+
+        if (FinanceQuerySupport.IsPayerDisplayNameSort(request.SortBy))
+        {
+            (items, totalCount) = await _invoices.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                filters.Value.ReservationId,
+                filters.Value.PayerPartyId,
+                accessibleProfileIds,
+                ct
+            );
+
+            if (totalCount == 0 || items.Count == 0)
+            {
+                return new PagedResult<CustomerInvoiceListResponse>(
+                    [],
+                    totalCount,
+                    request.Page,
+                    request.PageSize
+                );
+            }
+
+            (items, payerDisplayNames) =
+                await FinanceQuerySupport.SortWithOptionalBoundedLookupAsync(
+                    items,
+                    totalCount,
+                    request.Page,
+                    request.PageSize,
+                    request.SortDirection,
+                    () =>
+                        _invoices.GetBoundedMatchingAsync(
+                            filters.Value.ReservationId,
+                            filters.Value.PayerPartyId,
+                            accessibleProfileIds,
+                            FinanceQuerySupport.MaxPayerSortRows,
+                            ct
+                        ),
+                    invoice => invoice.PayerPartyId,
+                    invoice => invoice.Id,
+                    _parties,
+                    tenant.Value,
+                    ct
+                );
+        }
+        else
+        {
+            (items, totalCount) =
+                string.IsNullOrWhiteSpace(request.SortBy)
+                && string.IsNullOrWhiteSpace(request.SortDirection)
+                    ? await _invoices.GetPagedAsync(
+                        request.Page,
+                        request.PageSize,
+                        filters.Value.ReservationId,
+                        filters.Value.PayerPartyId,
+                        accessibleProfileIds,
+                        ct
+                    )
+                    : await _invoices.GetPagedAsync(
+                        request.Page,
+                        request.PageSize,
+                        filters.Value.ReservationId,
+                        filters.Value.PayerPartyId,
+                        accessibleProfileIds,
+                        request.SortBy,
+                        request.SortDirection,
+                        ct
+                    );
+
+            payerDisplayNames = await FinanceQuerySupport.ResolvePartyDisplayNamesAsync(
+                _parties,
+                tenant.Value,
+                items.Select(invoice => invoice.PayerPartyId),
+                ct
+            );
+        }
 
         return new PagedResult<CustomerInvoiceListResponse>(
-            items.Select(invoice => FinanceQueryMapper.ToInvoiceList(invoice, _ids)).ToList(),
+            items
+                .Select(invoice =>
+                    FinanceQueryMapper.ToInvoiceList(
+                        invoice,
+                        _ids,
+                        FinanceQuerySupport.GetDisplayNameOrDefault(
+                            payerDisplayNames,
+                            invoice.PayerPartyId
+                        )
+                    )
+                )
+                .ToList(),
             totalCount,
             request.Page,
             request.PageSize
@@ -94,6 +180,7 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
+    private readonly IPartyReader _parties;
     private readonly ILocalizer _l;
 
     public GetCustomerInvoiceByIdQueryHandler(
@@ -102,6 +189,7 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
+        IPartyReader parties,
         ILocalizer localizer
     )
     {
@@ -110,6 +198,7 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
         _scope = scope;
         _currentUser = currentUser;
         _ids = ids;
+        _parties = parties;
         _l = localizer;
     }
 
@@ -139,7 +228,13 @@ public sealed class GetCustomerInvoiceByIdQueryHandler
             return scopeResult.Error;
 
         var lines = await _lines.GetByInvoiceIdAsync(invoice.Id, ct);
-        return FinanceQueryMapper.ToInvoice(invoice, lines, _ids);
+        var payerDisplayName = await FinanceQuerySupport.ResolvePartyDisplayNameAsync(
+            _parties,
+            tenant.Value,
+            invoice.PayerPartyId,
+            ct
+        );
+        return FinanceQueryMapper.ToInvoice(invoice, lines, _ids, payerDisplayName);
     }
 }
 
@@ -155,6 +250,7 @@ public sealed class GetRecordedPaymentsQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
+    private readonly IPartyReader _parties;
     private readonly ILocalizer _l;
 
     public GetRecordedPaymentsQueryHandler(
@@ -162,6 +258,7 @@ public sealed class GetRecordedPaymentsQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
+        IPartyReader parties,
         ILocalizer localizer
     )
     {
@@ -169,6 +266,7 @@ public sealed class GetRecordedPaymentsQueryHandler
         _scope = scope;
         _currentUser = currentUser;
         _ids = ids;
+        _parties = parties;
         _l = localizer;
     }
 
@@ -196,17 +294,98 @@ public sealed class GetRecordedPaymentsQueryHandler
             profileIds,
             ct
         );
-        var (items, totalCount) = await _payments.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            filters.Value.ReservationId,
-            filters.Value.PayerPartyId,
-            accessibleProfileIds,
-            ct
-        );
+
+        IReadOnlyList<RecordedPayment> items;
+        int totalCount;
+        IReadOnlyDictionary<Guid, string> payerDisplayNames;
+
+        if (FinanceQuerySupport.IsPayerDisplayNameSort(request.SortBy))
+        {
+            (items, totalCount) = await _payments.GetPagedAsync(
+                request.Page,
+                request.PageSize,
+                filters.Value.ReservationId,
+                filters.Value.PayerPartyId,
+                accessibleProfileIds,
+                ct
+            );
+
+            if (totalCount == 0 || items.Count == 0)
+            {
+                return new PagedResult<RecordedPaymentResponse>(
+                    [],
+                    totalCount,
+                    request.Page,
+                    request.PageSize
+                );
+            }
+
+            (items, payerDisplayNames) =
+                await FinanceQuerySupport.SortWithOptionalBoundedLookupAsync(
+                    items,
+                    totalCount,
+                    request.Page,
+                    request.PageSize,
+                    request.SortDirection,
+                    () =>
+                        _payments.GetBoundedMatchingAsync(
+                            filters.Value.ReservationId,
+                            filters.Value.PayerPartyId,
+                            accessibleProfileIds,
+                            FinanceQuerySupport.MaxPayerSortRows,
+                            ct
+                        ),
+                    payment => payment.PayerPartyId,
+                    payment => payment.Id,
+                    _parties,
+                    tenant.Value,
+                    ct
+                );
+        }
+        else
+        {
+            (items, totalCount) =
+                string.IsNullOrWhiteSpace(request.SortBy)
+                && string.IsNullOrWhiteSpace(request.SortDirection)
+                    ? await _payments.GetPagedAsync(
+                        request.Page,
+                        request.PageSize,
+                        filters.Value.ReservationId,
+                        filters.Value.PayerPartyId,
+                        accessibleProfileIds,
+                        ct
+                    )
+                    : await _payments.GetPagedAsync(
+                        request.Page,
+                        request.PageSize,
+                        filters.Value.ReservationId,
+                        filters.Value.PayerPartyId,
+                        accessibleProfileIds,
+                        request.SortBy,
+                        request.SortDirection,
+                        ct
+                    );
+
+            payerDisplayNames = await FinanceQuerySupport.ResolvePartyDisplayNamesAsync(
+                _parties,
+                tenant.Value,
+                items.Select(payment => payment.PayerPartyId),
+                ct
+            );
+        }
 
         return new PagedResult<RecordedPaymentResponse>(
-            items.Select(payment => FinanceResponseMapper.ToPayment(payment, _ids)).ToList(),
+            items
+                .Select(payment =>
+                    FinanceResponseMapper.ToPayment(payment, _ids) with
+                    {
+                        PayerDisplayName = FinanceQuerySupport.GetDisplayNameOrDefault(
+                            payerDisplayNames,
+                            payment.PayerPartyId
+                        ),
+                    }
+                )
+                .ToList(),
             totalCount,
             request.Page,
             request.PageSize
@@ -226,6 +405,7 @@ public sealed class GetRecordedPaymentByIdQueryHandler
     private readonly FinanceOperationalScopeGuard _scope;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _ids;
+    private readonly IPartyReader _parties;
     private readonly ILocalizer _l;
 
     public GetRecordedPaymentByIdQueryHandler(
@@ -233,6 +413,7 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         FinanceOperationalScopeGuard scope,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
+        IPartyReader parties,
         ILocalizer localizer
     )
     {
@@ -240,6 +421,7 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         _scope = scope;
         _currentUser = currentUser;
         _ids = ids;
+        _parties = parties;
         _l = localizer;
     }
 
@@ -268,7 +450,16 @@ public sealed class GetRecordedPaymentByIdQueryHandler
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        return FinanceResponseMapper.ToPayment(payment, _ids);
+        var payerDisplayName = await FinanceQuerySupport.ResolvePartyDisplayNameAsync(
+            _parties,
+            tenant.Value,
+            payment.PayerPartyId,
+            ct
+        );
+        return FinanceResponseMapper.ToPayment(payment, _ids) with
+        {
+            PayerDisplayName = payerDisplayName,
+        };
     }
 }
 
@@ -284,6 +475,7 @@ public sealed class GetRecordedPaymentTimelineQueryHandler(
     FinanceOperationalScopeGuard scope,
     ICurrentUser currentUser,
     IIdEncryptionService ids,
+    IPartyReader parties,
     ILocalizer localizer
 ) : IRequestHandler<GetRecordedPaymentTimelineQuery, Result<RecordedPaymentTimelineResponse>>
 {
@@ -319,8 +511,17 @@ public sealed class GetRecordedPaymentTimelineQueryHandler(
         var allocationRows = await allocations.GetByPaymentIdAsync(payment.Id, ct);
         var receiptRows = await receipts.GetByRecordedPaymentIdAsync(payment.Id, ct);
         var refundRows = await refunds.GetByRecordedPaymentIdAsync(payment.Id, ct);
+        var payerDisplayName = await FinanceQuerySupport.ResolvePartyDisplayNameAsync(
+            parties,
+            tenant.Value,
+            payment.PayerPartyId,
+            ct
+        );
         return new RecordedPaymentTimelineResponse(
-            FinanceResponseMapper.ToPayment(payment, ids),
+            FinanceResponseMapper.ToPayment(payment, ids) with
+            {
+                PayerDisplayName = payerDisplayName,
+            },
             allocationRows.Select(item => FinanceResponseMapper.ToAllocation(item, ids)).ToArray(),
             receiptRows.Select(item => FinanceResponseMapper.ToReceipt(item, ids)).ToArray(),
             refundRows.Select(item => FinanceResponseMapper.ToRefund(item, ids)).ToArray()
@@ -330,6 +531,159 @@ public sealed class GetRecordedPaymentTimelineQueryHandler(
 
 internal static class FinanceQuerySupport
 {
+    public const int MaxPayerSortRows = 1000;
+
+    public static bool IsPayerDisplayNameSort(string? sortBy) =>
+        string.Equals(sortBy?.Trim(), "payerdisplayname", StringComparison.OrdinalIgnoreCase);
+
+    public static async Task<(
+        IReadOnlyList<T> Items,
+        IReadOnlyDictionary<Guid, string> DisplayNames
+    )> SortWithOptionalBoundedLookupAsync<T>(
+        IReadOnlyList<T> pageItems,
+        int totalCount,
+        int page,
+        int pageSize,
+        string? sortDirection,
+        Func<Task<IReadOnlyList<T>>> fetchBoundedAsync,
+        Func<T, Guid> getPayerId,
+        Func<T, Guid> getId,
+        IPartyReader parties,
+        Guid tenantId,
+        CancellationToken ct
+    )
+    {
+        if (totalCount > pageItems.Count && totalCount <= MaxPayerSortRows)
+        {
+            var bounded = await fetchBoundedAsync();
+            if (bounded.Count > 0)
+            {
+                return await SortAndSliceByPayerDisplayNameAsync(
+                    bounded,
+                    page,
+                    pageSize,
+                    sortDirection,
+                    getPayerId,
+                    getId,
+                    parties,
+                    tenantId,
+                    sliceToPage: true,
+                    ct
+                );
+            }
+        }
+
+        return await SortAndSliceByPayerDisplayNameAsync(
+            pageItems,
+            page,
+            pageSize,
+            sortDirection,
+            getPayerId,
+            getId,
+            parties,
+            tenantId,
+            sliceToPage: false,
+            ct
+        );
+    }
+
+    public static async Task<(
+        IReadOnlyList<T> Items,
+        IReadOnlyDictionary<Guid, string> DisplayNames
+    )> SortAndSliceByPayerDisplayNameAsync<T>(
+        IReadOnlyList<T> source,
+        int page,
+        int pageSize,
+        string? sortDirection,
+        Func<T, Guid> getPayerId,
+        Func<T, Guid> getId,
+        IPartyReader parties,
+        Guid tenantId,
+        bool sliceToPage,
+        CancellationToken ct
+    )
+    {
+        var displayNames = await ResolvePartyDisplayNamesAsync(
+            parties,
+            tenantId,
+            source.Select(getPayerId),
+            ct
+        );
+        var descending = !string.Equals(
+            sortDirection?.Trim(),
+            "asc",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        var ordered = descending
+            ? source
+                .OrderByDescending(
+                    item => GetDisplayNameOrDefault(displayNames, getPayerId(item)) ?? string.Empty,
+                    StringComparer.OrdinalIgnoreCase
+                )
+                .ThenBy(getId)
+            : source
+                .OrderBy(
+                    item => GetDisplayNameOrDefault(displayNames, getPayerId(item)) ?? string.Empty,
+                    StringComparer.OrdinalIgnoreCase
+                )
+                .ThenBy(getId);
+
+        if (!sliceToPage)
+            return (ordered.ToList(), displayNames);
+
+        var normalizedPage = Math.Max(page, 1);
+        var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
+        var paged = ordered
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
+            .ToList();
+        return (paged, displayNames);
+    }
+
+    public static async Task<IReadOnlyDictionary<Guid, string>> ResolvePartyDisplayNamesAsync(
+        IPartyReader parties,
+        Guid tenantId,
+        IEnumerable<Guid> partyIds,
+        CancellationToken ct
+    )
+    {
+        if (tenantId == Guid.Empty)
+            return ReadOnlyDictionary<Guid, string>.Empty;
+
+        var distinctIds = partyIds.Where(id => id != Guid.Empty).Distinct().ToArray();
+        if (distinctIds.Length == 0)
+            return ReadOnlyDictionary<Guid, string>.Empty;
+
+        return await parties.GetDisplayNamesByIdsAsync(tenantId, distinctIds, ct)
+            ?? ReadOnlyDictionary<Guid, string>.Empty;
+    }
+
+    public static async Task<string?> ResolvePartyDisplayNameAsync(
+        IPartyReader parties,
+        Guid tenantId,
+        Guid partyId,
+        CancellationToken ct
+    )
+    {
+        if (tenantId == Guid.Empty || partyId == Guid.Empty)
+            return null;
+
+        var names = await parties.GetDisplayNamesByIdsAsync(tenantId, [partyId], ct);
+        return GetDisplayNameOrDefault(names, partyId);
+    }
+
+    public static string? GetDisplayNameOrDefault(
+        IReadOnlyDictionary<Guid, string>? names,
+        Guid partyId
+    ) =>
+        partyId != Guid.Empty
+        && names is not null
+        && names.TryGetValue(partyId, out var displayName)
+        && !string.IsNullOrWhiteSpace(displayName)
+            ? displayName
+            : null;
+
     public static Result<FinanceListFilters> ResolveFilters(
         string? encryptedReservationId,
         string? encryptedPayerPartyId,
@@ -369,7 +723,8 @@ internal static class FinanceQueryMapper
 {
     public static CustomerInvoiceListResponse ToInvoiceList(
         CustomerInvoice invoice,
-        IIdEncryptionService ids
+        IIdEncryptionService ids,
+        string? payerDisplayName = null
     ) =>
         new(
             ids.Encrypt(invoice.Id),
@@ -386,13 +741,15 @@ internal static class FinanceQueryMapper
             invoice.OutstandingAmount,
             invoice.CreditAmount,
             invoice.IssuedAtUtc,
-            invoice.DueAtUtc
+            invoice.DueAtUtc,
+            payerDisplayName
         );
 
     public static CustomerInvoiceResponse ToInvoice(
         CustomerInvoice invoice,
         IReadOnlyList<CustomerInvoiceLine> lines,
-        IIdEncryptionService ids
+        IIdEncryptionService ids,
+        string? payerDisplayName = null
     ) =>
         new(
             ids.Encrypt(invoice.Id),
@@ -432,6 +789,7 @@ internal static class FinanceQueryMapper
                     line.SortOrder,
                     FinanceResponseMapper.EncryptOptional(line.PriceSnapshotLineId, ids)
                 ))
-                .ToList()
+                .ToList(),
+            payerDisplayName
         );
 }

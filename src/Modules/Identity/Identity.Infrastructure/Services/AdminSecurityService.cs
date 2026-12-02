@@ -153,7 +153,11 @@ public sealed class AdminSecurityService : IAdminSecurityService
 
         if (admin.Tenant?.TenantPermissions is not null)
         {
-            foreach (var tp in admin.Tenant.TenantPermissions.Where(tp => !tp.IsDeleted && tp.IsActive && tp.Permission is not null))
+            foreach (
+                var tp in admin.Tenant.TenantPermissions.Where(tp =>
+                    !tp.IsDeleted && tp.IsActive && tp.Permission is not null
+                )
+            )
             {
                 var p = tp.Permission!;
                 if (!string.IsNullOrWhiteSpace(p.Resource))

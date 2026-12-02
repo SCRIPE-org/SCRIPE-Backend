@@ -147,7 +147,10 @@ public sealed partial class AddTenantDomainCommandHandler
 
     private bool IsReservedPlatformOrAuthHost(string normalizedDomain)
     {
-        var platformDomain = _tenancySettings.PlatformDomain?.Trim().TrimEnd('.').ToLowerInvariant();
+        var platformDomain = _tenancySettings
+            .PlatformDomain?.Trim()
+            .TrimEnd('.')
+            .ToLowerInvariant();
         if (MatchesHostOrSubdomain(normalizedDomain, platformDomain))
             return true;
 
@@ -181,7 +184,10 @@ public sealed partial class AddTenantDomainCommandHandler
             return null;
 
         var trimmed = rawUrlOrHost.Trim();
-        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
+        if (
+            Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            && !string.IsNullOrWhiteSpace(uri.Host)
+        )
             return uri.Host.TrimEnd('.').ToLowerInvariant();
 
         return trimmed.TrimEnd('.').ToLowerInvariant();

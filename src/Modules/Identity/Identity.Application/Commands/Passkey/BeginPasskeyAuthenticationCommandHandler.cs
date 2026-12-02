@@ -92,7 +92,11 @@ public sealed class BeginPasskeyAuthenticationHandler
                 {
                     return Error.Validation(
                         ErrorCodes.InvalidId,
-                        IdentityLocalizationFallback.Get(_l, "auth.invalidTenantId", "Invalid tenant ID.")
+                        IdentityLocalizationFallback.Get(
+                            _l,
+                            "auth.invalidTenantId",
+                            "Invalid tenant ID."
+                        )
                     );
                 }
 
@@ -101,7 +105,11 @@ public sealed class BeginPasskeyAuthenticationHandler
                 {
                     return Error.Validation(
                         ErrorCodes.InvalidId,
-                        IdentityLocalizationFallback.Get(_l, "auth.invalidTenantId", "Invalid tenant ID.")
+                        IdentityLocalizationFallback.Get(
+                            _l,
+                            "auth.invalidTenantId",
+                            "Invalid tenant ID."
+                        )
                     );
                 }
 

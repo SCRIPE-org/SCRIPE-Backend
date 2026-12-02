@@ -112,12 +112,7 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             );
         _securityPolicyService
             .GetEffectiveTenantSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(
-                new TenantSettings
-                {
-                    AuthenticationMode = TenantAuthenticationMode.Hybrid,
-                }
-            );
+            .Returns(new TenantSettings { AuthenticationMode = TenantAuthenticationMode.Hybrid });
 
         _tenantUrlResolver
             .GetTenantUrlAsync(
@@ -192,7 +187,10 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             .GetByIdTrackedIgnoreFiltersAsync(_adminId, Arg.Any<CancellationToken>())
             .Returns(admin);
         _resetTokenRepository
-            .AddAsync(Arg.Do<PasswordResetToken>(t => persistedToken = t), Arg.Any<CancellationToken>())
+            .AddAsync(
+                Arg.Do<PasswordResetToken>(t => persistedToken = t),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Task.CompletedTask);
         _emailSender
             .SendTemplatedEmailAsync(
@@ -266,7 +264,11 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             .AddAsync(Arg.Any<PasswordResetToken>(), Arg.Any<CancellationToken>());
         await _refreshTokenRepository
             .DidNotReceive()
-            .RevokeAllForAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            .RevokeAllForAdminAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -281,7 +283,9 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             IsAccountActivated = true,
             IsProtected = true,
         };
-        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(protectedAdmin);
+        _adminRepository
+            .GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>())
+            .Returns(protectedAdmin);
 
         var protectedRes = await _handler.Handle(
             new ResetAdminPasswordCommand(EncryptedId),
@@ -298,7 +302,9 @@ public sealed class ResetAdminPasswordCommandHandlerTests
             IsActive = true,
             IsAccountActivated = false,
         };
-        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(pendingAdmin);
+        _adminRepository
+            .GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>())
+            .Returns(pendingAdmin);
 
         var pendingRes = await _handler.Handle(
             new ResetAdminPasswordCommand(EncryptedId),
@@ -333,7 +339,9 @@ public sealed class ResetAdminPasswordCommandHandlerTests
                 },
             },
         };
-        _adminRepository.GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>()).Returns(ssoAdmin);
+        _adminRepository
+            .GetWithRolesAsync(_adminId, Arg.Any<CancellationToken>())
+            .Returns(ssoAdmin);
         _adminRepository
             .GetByIdTrackedIgnoreFiltersAsync(_adminId, Arg.Any<CancellationToken>())
             .Returns(ssoAdmin);

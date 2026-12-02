@@ -64,8 +64,9 @@ public sealed class MembershipAndFeatureAuthorizationTests
         public string RequiredFeatureName => requiredFeatureName;
     }
 
-    private sealed class ThrowingHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responder)
-        : HttpMessageHandler
+    private sealed class ThrowingHttpMessageHandler(
+        Func<HttpRequestMessage, HttpResponseMessage> responder
+    ) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -122,7 +123,9 @@ public sealed class MembershipAndFeatureAuthorizationTests
         permCache.GetPlatformOnlyPermissionCodesAsync().Returns([]);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker
+            .IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var catalog = new PermissionCatalogCache([
             new StubCatalogProvider(
@@ -136,7 +139,9 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsMembershipContext.Returns(true);
-        currentUser.Permissions.Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "crm.leads.view" });
+        currentUser.Permissions.Returns(
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "crm.leads.view" }
+        );
 
         var httpContext = new DefaultHttpContext();
         httpContext.Items[TenantContextRequestItemKeys.ValidatedTenantId] = targetTenantId;
@@ -160,11 +165,21 @@ public sealed class MembershipAndFeatureAuthorizationTests
             accessor
         );
 
-        var allowCtx = CreatePermissionContext("crm.leads.view", adminId, homeTenantId, httpContext);
+        var allowCtx = CreatePermissionContext(
+            "crm.leads.view",
+            adminId,
+            homeTenantId,
+            httpContext
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(allowCtx);
         allowCtx.HasSucceeded.Should().BeTrue();
 
-        var denyCtx = CreatePermissionContext("crm.leads.delete", adminId, homeTenantId, httpContext);
+        var denyCtx = CreatePermissionContext(
+            "crm.leads.delete",
+            adminId,
+            homeTenantId,
+            httpContext
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(denyCtx);
         denyCtx.HasSucceeded.Should().BeFalse();
     }
@@ -181,7 +196,9 @@ public sealed class MembershipAndFeatureAuthorizationTests
         permCache.GetPlatformOnlyPermissionCodesAsync().Returns([]);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker
+            .IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var catalog = new PermissionCatalogCache([
             new StubCatalogProvider(
@@ -193,11 +210,13 @@ public sealed class MembershipAndFeatureAuthorizationTests
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsMembershipContext.Returns(true);
         // Membership grants both; PAT token scope narrows to only crm.leads.view
-        currentUser.Permissions.Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "crm.leads.view",
-            "crm.deals.delete",
-        });
+        currentUser.Permissions.Returns(
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "crm.leads.view",
+                "crm.deals.delete",
+            }
+        );
 
         var httpContext = new DefaultHttpContext();
         httpContext.Items[TenantContextRequestItemKeys.ValidatedTenantId] = targetTenantId;
@@ -257,7 +276,13 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var catalog = new PermissionCatalogCache([
             new StubCatalogProvider(
-                Def("billing", "manage", "Entitlements", requiredFeature: "Entitlements.Billing.Enabled", platformOnly: true)
+                Def(
+                    "billing",
+                    "manage",
+                    "Entitlements",
+                    requiredFeature: "Entitlements.Billing.Enabled",
+                    platformOnly: true
+                )
             ),
         ]);
 
@@ -274,7 +299,9 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.IsMembershipContext.Returns(true);
-        currentUser.Permissions.Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "billing.manage" });
+        currentUser.Permissions.Returns(
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "billing.manage" }
+        );
 
         var accessor = Substitute.For<IHttpContextAccessor>();
         accessor.HttpContext.Returns(httpContext);
@@ -287,7 +314,12 @@ public sealed class MembershipAndFeatureAuthorizationTests
             accessor
         );
 
-        var ctx = CreatePermissionContext("billing.manage", adminId, claimTenantId: null, httpContext);
+        var ctx = CreatePermissionContext(
+            "billing.manage",
+            adminId,
+            claimTenantId: null,
+            httpContext
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(ctx);
 
         ctx.HasSucceeded.Should().BeFalse();
@@ -302,25 +334,36 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var permCache = Substitute.For<IAdminPermissionCache>();
         permCache.GetIsSystemProtectedAdminAsync(adminId).Returns(false);
-        permCache.GetPermissionsAsync(adminId).Returns([
-            "crm.leads.view",
-            "profile.view",
-            "identity_providers.manage",
-        ]);
+        permCache
+            .GetPermissionsAsync(adminId)
+            .Returns(["crm.leads.view", "profile.view", "identity_providers.manage"]);
         permCache.GetPlatformOnlyPermissionCodesAsync().Returns([]);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(homeTenantId, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(false);
-        featureChecker.IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(false);
         featureChecker
-            .IsEnabledAsync(targetTenantId, "Identity.IdentityProviders.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(homeTenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+        featureChecker
+            .IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+        featureChecker
+            .IsEnabledAsync(
+                targetTenantId,
+                "Identity.IdentityProviders.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         var catalog = new PermissionCatalogCache([
             new StubCatalogProvider(
                 Def("crm.leads", "view", "CRM", requiredFeature: "CRM.Enabled"),
                 Def("profile", "view", "Identity", isGloballyAvailable: true),
-                Def("identity_providers", "manage", "Identity", requiredFeature: "Identity.IdentityProviders.Enabled")
+                Def(
+                    "identity_providers",
+                    "manage",
+                    "Identity",
+                    requiredFeature: "Identity.IdentityProviders.Enabled"
+                )
             ),
         ]);
 
@@ -337,7 +380,12 @@ public sealed class MembershipAndFeatureAuthorizationTests
         );
 
         // Disabled feature refuses tenant admin even if permission is cached
-        var disabledTenantCtx = CreatePermissionContext("crm.leads.view", adminId, homeTenantId, httpContext);
+        var disabledTenantCtx = CreatePermissionContext(
+            "crm.leads.view",
+            adminId,
+            homeTenantId,
+            httpContext
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(disabledTenantCtx);
         disabledTenantCtx.HasSucceeded.Should().BeFalse();
 
@@ -345,7 +393,12 @@ public sealed class MembershipAndFeatureAuthorizationTests
         httpContext.Items[TenantContextRequestItemKeys.ValidatedTenantId] = targetTenantId;
         httpContext.Items[TenantContextRequestItemKeys.ValidatedContextMode] =
             TenantContextRequestItemKeys.DrillDownMode;
-        var disabledDrillDownCtx = CreatePermissionContext("crm.leads.view", adminId, null, httpContext);
+        var disabledDrillDownCtx = CreatePermissionContext(
+            "crm.leads.view",
+            adminId,
+            null,
+            httpContext
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(disabledDrillDownCtx);
         disabledDrillDownCtx.HasSucceeded.Should().BeFalse();
 
@@ -355,7 +408,12 @@ public sealed class MembershipAndFeatureAuthorizationTests
         globalCtx.HasSucceeded.Should().BeTrue();
 
         // Host admin (ClaimTenantId == null, !Membership, !PAT) managing Identity.IdentityProviders succeeds even during target context
-        var hostIdpCtx = CreatePermissionContext("identity_providers.manage", adminId, null, httpContext);
+        var hostIdpCtx = CreatePermissionContext(
+            "identity_providers.manage",
+            adminId,
+            null,
+            httpContext
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(hostIdpCtx);
         hostIdpCtx.HasSucceeded.Should().BeTrue();
 
@@ -367,7 +425,12 @@ public sealed class MembershipAndFeatureAuthorizationTests
                 "platform-endpoint"
             )
         );
-        var platformEndpointCtx = CreatePermissionContext("crm.leads.view", adminId, null, httpContext);
+        var platformEndpointCtx = CreatePermissionContext(
+            "crm.leads.view",
+            adminId,
+            null,
+            httpContext
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(platformEndpointCtx);
         platformEndpointCtx.HasSucceeded.Should().BeTrue();
     }
@@ -391,7 +454,10 @@ public sealed class MembershipAndFeatureAuthorizationTests
         policy.Should().NotBeNull();
 
         var hostPrincipal = new ClaimsPrincipal(
-            new ClaimsIdentity([new("admin", "true"), new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())], "Bearer")
+            new ClaimsIdentity(
+                [new("admin", "true"), new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString())],
+                "Bearer"
+            )
         );
 
         // Standing membership mode via HttpContext.Items must fail
@@ -399,7 +465,11 @@ public sealed class MembershipAndFeatureAuthorizationTests
         membershipHttp.Items[TenantContextRequestItemKeys.ValidatedContextMode] =
             TenantContextRequestItemKeys.MembershipMode;
         accessor.HttpContext.Returns(membershipHttp);
-        var membershipAuthCtx = new AuthorizationHandlerContext(policy!.Requirements, hostPrincipal, membershipHttp);
+        var membershipAuthCtx = new AuthorizationHandlerContext(
+            policy!.Requirements,
+            hostPrincipal,
+            membershipHttp
+        );
         foreach (var req in policy.Requirements.OfType<IAuthorizationHandler>())
             await req.HandleAsync(membershipAuthCtx);
         membershipAuthCtx.HasSucceeded.Should().BeFalse();
@@ -407,10 +477,16 @@ public sealed class MembershipAndFeatureAuthorizationTests
         // Ambient ICurrentUser.IsMembershipContext == true (without HttpContext.Items) must fail
         var ambientHttp = new DefaultHttpContext
         {
-            RequestServices = new ServiceCollection().AddSingleton(membershipCurrentUser).BuildServiceProvider(),
+            RequestServices = new ServiceCollection()
+                .AddSingleton(membershipCurrentUser)
+                .BuildServiceProvider(),
         };
         accessor.HttpContext.Returns(ambientHttp);
-        var ambientAuthCtx = new AuthorizationHandlerContext(policy.Requirements, hostPrincipal, ambientHttp);
+        var ambientAuthCtx = new AuthorizationHandlerContext(
+            policy.Requirements,
+            hostPrincipal,
+            ambientHttp
+        );
         foreach (var req in policy.Requirements.OfType<IAuthorizationHandler>())
             await req.HandleAsync(ambientAuthCtx);
         ambientAuthCtx.HasSucceeded.Should().BeFalse();
@@ -420,12 +496,18 @@ public sealed class MembershipAndFeatureAuthorizationTests
         nonMembershipUser.IsMembershipContext.Returns(false);
         var drillDownHttp = new DefaultHttpContext
         {
-            RequestServices = new ServiceCollection().AddSingleton(nonMembershipUser).BuildServiceProvider(),
+            RequestServices = new ServiceCollection()
+                .AddSingleton(nonMembershipUser)
+                .BuildServiceProvider(),
         };
         drillDownHttp.Items[TenantContextRequestItemKeys.ValidatedContextMode] =
             TenantContextRequestItemKeys.DrillDownMode;
         accessor.HttpContext.Returns(drillDownHttp);
-        var drillDownAuthCtx = new AuthorizationHandlerContext(policy.Requirements, hostPrincipal, drillDownHttp);
+        var drillDownAuthCtx = new AuthorizationHandlerContext(
+            policy.Requirements,
+            hostPrincipal,
+            drillDownHttp
+        );
         foreach (var req in policy.Requirements.OfType<IAuthorizationHandler>())
             await req.HandleAsync(drillDownAuthCtx);
         drillDownAuthCtx.HasSucceeded.Should().BeTrue();
@@ -443,7 +525,11 @@ public sealed class MembershipAndFeatureAuthorizationTests
             .IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
             .Returns(false);
         featureChecker
-            .IsEnabledAsync(targetTenantId, "Identity.IdentityProviders.Enabled", Arg.Any<CancellationToken>())
+            .IsEnabledAsync(
+                targetTenantId,
+                "Identity.IdentityProviders.Enabled",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         // Tenant admin (non-null TenantId) with IsSystemProtectedAdmin cannot bypass feature gate
@@ -487,14 +573,18 @@ public sealed class MembershipAndFeatureAuthorizationTests
                 () => Task.FromResult(Result.Success()),
                 CancellationToken.None
             )
-        ).IsSuccess.Should().BeTrue();
+        )
+            .IsSuccess.Should()
+            .BeTrue();
         (
             await drillBehavior.Handle(
                 new MockFeatureRequest("CRM.Enabled"),
                 () => Task.FromResult(Result.Success()),
                 CancellationToken.None
             )
-        ).IsFailure.Should().BeTrue();
+        )
+            .IsFailure.Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -504,7 +594,9 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var errorChecker = new HttpFeatureChecker(
             new HttpClient(
-                new ThrowingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError))
+                new ThrowingHttpMessageHandler(_ => new HttpResponseMessage(
+                    HttpStatusCode.InternalServerError
+                ))
             )
             {
                 BaseAddress = new Uri("https://entitlements.local/"),
@@ -515,7 +607,9 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var throwChecker = new HttpFeatureChecker(
             new HttpClient(
-                new ThrowingHttpMessageHandler(_ => throw new HttpRequestException("connection refused"))
+                new ThrowingHttpMessageHandler(_ =>
+                    throw new HttpRequestException("connection refused")
+                )
             )
             {
                 BaseAddress = new Uri("https://entitlements.local/"),
@@ -526,14 +620,12 @@ public sealed class MembershipAndFeatureAuthorizationTests
 
         var okChecker = new HttpFeatureChecker(
             new HttpClient(
-                new ThrowingHttpMessageHandler(req =>
-                    new HttpResponseMessage(HttpStatusCode.OK)
-                    {
-                        Content = req.RequestUri!.AbsolutePath.EndsWith("limit")
-                            ? JsonContent.Create(25)
-                            : JsonContent.Create(true),
-                    }
-                )
+                new ThrowingHttpMessageHandler(req => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = req.RequestUri!.AbsolutePath.EndsWith("limit")
+                        ? JsonContent.Create(25)
+                        : JsonContent.Create(true),
+                })
             )
             {
                 BaseAddress = new Uri("https://entitlements.local/"),
@@ -554,7 +646,9 @@ public sealed class MembershipAndFeatureAuthorizationTests
         disabledMap.Should().NotContainKey("Finance.Enabled");
         disabledMap.Should().NotContainKey("CatalogPricing.Enabled");
 
-        var venueWithFinanceOverride = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        var venueWithFinanceOverride = new Dictionary<string, string>(
+            StringComparer.OrdinalIgnoreCase
+        )
         {
             ["Venue.Enabled"] = "true",
             ["Finance.Enabled"] = "false",

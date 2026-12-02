@@ -94,13 +94,7 @@ public sealed class SetGroupRolesCommandHandler : IRequestHandler<SetGroupRolesC
             );
         }
 
-        if (
-            !EncryptedIdListResolver.TryResolveAll(
-                request.RoleIds,
-                _idEncryption,
-                out var roleIds
-            )
-        )
+        if (!EncryptedIdListResolver.TryResolveAll(request.RoleIds, _idEncryption, out var roleIds))
         {
             return Error.Validation(
                 ErrorCodes.InvalidId,

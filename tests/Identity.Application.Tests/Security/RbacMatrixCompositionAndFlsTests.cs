@@ -119,8 +119,20 @@ public sealed class RbacMatrixCompositionAndFlsTests
 
         // MR-05 PAT capability exclusion: dotted UserGroupRestrictions block PAT export even if RestrictedFields cache is empty
         var tenantId = Guid.NewGuid();
-        var oppPerm = new Permission { Id = Guid.NewGuid(), Resource = "crm.opportunities", Action = "read", IsActive = true };
-        var leadPerm = new Permission { Id = Guid.NewGuid(), Resource = "crm.leads", Action = "read", IsActive = true };
+        var oppPerm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm.opportunities",
+            Action = "read",
+            IsActive = true,
+        };
+        var leadPerm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm.leads",
+            Action = "read",
+            IsActive = true,
+        };
         var admin = new Admin
         {
             Id = Guid.NewGuid(),
@@ -145,10 +157,13 @@ public sealed class RbacMatrixCompositionAndFlsTests
             GroupRestrictions = [("crm.opportunities", "[\"estimatedAmount\"]")],
         };
         var permRepo = Substitute.For<IPermissionRepository>();
-        permRepo.GetFilteredAsync(null, null, Arg.Any<CancellationToken>()).Returns([oppPerm, leadPerm]);
+        permRepo
+            .GetFilteredAsync(null, null, Arg.Any<CancellationToken>())
+            .Returns([oppPerm, leadPerm]);
         permRepo.GetPlatformOnlyCodesAsync(Arg.Any<CancellationToken>()).Returns([]);
         var tenantPermRepo = Substitute.For<ITenantPermissionRepository>();
-        tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+        tenantPermRepo
+            .GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
             .Returns([oppPerm.Id, leadPerm.Id]);
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns(tenantId);
@@ -187,7 +202,9 @@ public sealed class RbacMatrixCompositionAndFlsTests
             KnownCodeToResource,
             KnownResources
         );
-        forward["crm.opportunities"].Should().BeEquivalentTo(["estimatedAmount", "discountPercent"]);
+        forward["crm.opportunities"]
+            .Should()
+            .BeEquivalentTo(["estimatedAmount", "discountPercent"]);
 
         // MR-06 reverse ordering: Write-only role appears first -> still cannot clear read FLS
         var reversed = FieldLevelSecurityMergeHelper.ComputeEffectiveRestrictedFields(

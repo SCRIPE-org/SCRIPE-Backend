@@ -55,7 +55,9 @@ public sealed class RevokeSessionCommandHandlerTests
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };
         _tokenRepository.GetByIdAsync(_tokenId, Arg.Any<CancellationToken>()).Returns(token);
-        _revocationCache.GetSessionJtiAsync(_tokenId, Arg.Any<CancellationToken>()).Returns("jti-session-1");
+        _revocationCache
+            .GetSessionJtiAsync(_tokenId, Arg.Any<CancellationToken>())
+            .Returns("jti-session-1");
 
         var result = await _handler.Handle(
             new RevokeSessionCommand(_adminId, "encrypted-token-id"),
@@ -66,7 +68,11 @@ public sealed class RevokeSessionCommandHandlerTests
         token.RevokedAt.Should().NotBeNull();
         await _revocationCache
             .Received(1)
-            .MarkJtiRevokedAsync("jti-session-1", TimeSpan.FromMinutes(30), Arg.Any<CancellationToken>());
+            .MarkJtiRevokedAsync(
+                "jti-session-1",
+                TimeSpan.FromMinutes(30),
+                Arg.Any<CancellationToken>()
+            );
         await _revocationCache
             .DidNotReceiveWithAnyArgs()
             .MarkRevokedAtAsync(default, default, default);
@@ -86,8 +92,12 @@ public sealed class RevokeSessionCommandHandlerTests
         };
         _tokenRepository.GetByIdAsync(_tokenId, Arg.Any<CancellationToken>()).Returns(token);
         _l["session.alreadyRevoked"].Returns("Already revoked");
-        _revocationCache.GetSessionJtiAsync(_tokenId, Arg.Any<CancellationToken>()).Returns("jti-retry-1");
-        _revocationCache.IsJtiRevokedAsync("jti-retry-1", Arg.Any<CancellationToken>()).Returns(false);
+        _revocationCache
+            .GetSessionJtiAsync(_tokenId, Arg.Any<CancellationToken>())
+            .Returns("jti-retry-1");
+        _revocationCache
+            .IsJtiRevokedAsync("jti-retry-1", Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var result = await _handler.Handle(
             new RevokeSessionCommand(_adminId, "encrypted-token-id"),
@@ -97,7 +107,11 @@ public sealed class RevokeSessionCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         await _revocationCache
             .Received(1)
-            .MarkJtiRevokedAsync("jti-retry-1", TimeSpan.FromMinutes(30), Arg.Any<CancellationToken>());
+            .MarkJtiRevokedAsync(
+                "jti-retry-1",
+                TimeSpan.FromMinutes(30),
+                Arg.Any<CancellationToken>()
+            );
         await _revocationCache
             .DidNotReceiveWithAnyArgs()
             .MarkRevokedAtAsync(default, default, default);
@@ -118,8 +132,12 @@ public sealed class RevokeSessionCommandHandlerTests
         };
         _tokenRepository.GetByIdAsync(_tokenId, Arg.Any<CancellationToken>()).Returns(token);
         _l["session.alreadyRevoked"].Returns("Already revoked");
-        _revocationCache.GetSessionJtiAsync(_tokenId, Arg.Any<CancellationToken>()).Returns("jti-retry-2");
-        _revocationCache.IsJtiRevokedAsync("jti-retry-2", Arg.Any<CancellationToken>()).Returns(true);
+        _revocationCache
+            .GetSessionJtiAsync(_tokenId, Arg.Any<CancellationToken>())
+            .Returns("jti-retry-2");
+        _revocationCache
+            .IsJtiRevokedAsync("jti-retry-2", Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var result = await _handler.Handle(
             new RevokeSessionCommand(_adminId, "encrypted-token-id"),
@@ -155,7 +173,9 @@ public sealed class RevokeSessionCommandHandlerTests
         );
 
         result.IsSuccess.Should().BeFalse();
-        await _revocationCache.DidNotReceiveWithAnyArgs().MarkJtiRevokedAsync(default!, default, default);
+        await _revocationCache
+            .DidNotReceiveWithAnyArgs()
+            .MarkJtiRevokedAsync(default!, default, default);
         await _revocationCache.DidNotReceiveWithAnyArgs().MarkRevokedAsync(default);
         _auditHubSubscriptions.DidNotReceiveWithAnyArgs().RequestAdminRevocation(default);
     }
@@ -171,7 +191,9 @@ public sealed class RevokeSessionCommandHandlerTests
             ExpiresAt = DateTime.UtcNow.AddDays(1),
         };
         _tokenRepository.GetByIdAsync(_tokenId, Arg.Any<CancellationToken>()).Returns(token);
-        _revocationCache.GetSessionJtiAsync(_tokenId, Arg.Any<CancellationToken>()).Returns("jti-fail-1");
+        _revocationCache
+            .GetSessionJtiAsync(_tokenId, Arg.Any<CancellationToken>())
+            .Returns("jti-fail-1");
         _revocationCache
             .MarkJtiRevokedAsync("jti-fail-1", Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new InvalidOperationException("Cache unavailable")));

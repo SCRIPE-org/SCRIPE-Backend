@@ -49,6 +49,8 @@ public class AccountsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? tierCode = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
@@ -57,7 +59,9 @@ public class AccountsController : ControllerBase
             Page: page,
             PageSize: pageSize,
             Search: search,
-            TierCode: tierCode
+            TierCode: tierCode,
+            SortBy: sortBy,
+            SortDirection: sortDirection
         );
         var result = await _mediator.Send(query, ct);
 

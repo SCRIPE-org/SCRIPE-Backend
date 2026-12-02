@@ -23,7 +23,12 @@ public sealed class ExternalRedirectAndOriginHealthTests
     public async Task ActiveDomainLookupAndValidator_EnforceVerifiedDomainAndHealthyTenant()
     {
         var dbName = Guid.NewGuid().ToString("N");
-        var activeTenant = new Tenant { Id = Guid.NewGuid(), Name = "Active Club", Code = "active-club" };
+        var activeTenant = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Name = "Active Club",
+            Code = "active-club",
+        };
         var suspendedTenant = new Tenant
         {
             Id = Guid.NewGuid(),
@@ -52,8 +57,18 @@ public sealed class ExternalRedirectAndOriginHealthTests
             setup.TenantDomains.AddRange(
                 CreateDomain(activeTenant.Id, "portal.club.com", isVerified: true),
                 CreateDomain(activeTenant.Id, "pending.club.com", isVerified: false),
-                CreateDomain(activeTenant.Id, "deleted-domain.club.com", isVerified: true, isDeleted: true),
-                CreateDomain(activeTenant.Id, "disabled-domain.club.com", isVerified: true, isActive: false),
+                CreateDomain(
+                    activeTenant.Id,
+                    "deleted-domain.club.com",
+                    isVerified: true,
+                    isDeleted: true
+                ),
+                CreateDomain(
+                    activeTenant.Id,
+                    "disabled-domain.club.com",
+                    isVerified: true,
+                    isActive: false
+                ),
                 CreateDomain(suspendedTenant.Id, "suspended.club.com", isVerified: true),
                 CreateDomain(inactiveTenant.Id, "inactive.club.com", isVerified: true),
                 CreateDomain(deletedTenant.Id, "deleted-tenant.club.com", isVerified: true)
@@ -91,7 +106,12 @@ public sealed class ExternalRedirectAndOriginHealthTests
     public async Task AdminManagementAndStatusReads_PreserveUnverifiedAndSuspendedDomains()
     {
         var dbName = Guid.NewGuid().ToString("N");
-        var activeTenant = new Tenant { Id = Guid.NewGuid(), Name = "Admin Managed", Code = "managed" };
+        var activeTenant = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Name = "Admin Managed",
+            Code = "managed",
+        };
         var suspendedTenant = new Tenant
         {
             Id = Guid.NewGuid(),
@@ -130,12 +150,59 @@ public sealed class ExternalRedirectAndOriginHealthTests
     {
         var unhealthyCases = new[]
         {
-            CreateDomain(Guid.NewGuid(), "unverified.example.com", isVerified: false, tenant: new Tenant { Name = "A", Code = "a" }),
-            CreateDomain(Guid.NewGuid(), "deleted.example.com", isVerified: true, isDeleted: true, tenant: new Tenant { Name = "B", Code = "b" }),
-            CreateDomain(Guid.NewGuid(), "disabled.example.com", isVerified: true, isActive: false, tenant: new Tenant { Name = "C", Code = "c" }),
-            CreateDomain(Guid.NewGuid(), "suspended.example.com", isVerified: true, tenant: new Tenant { Name = "D", Code = "d", IsSuspended = true }),
-            CreateDomain(Guid.NewGuid(), "inactive.example.com", isVerified: true, tenant: new Tenant { Name = "E", Code = "e", IsActive = false }),
-            CreateDomain(Guid.NewGuid(), "deleted-tenant.example.com", isVerified: true, tenant: new Tenant { Name = "F", Code = "f", IsDeleted = true }),
+            CreateDomain(
+                Guid.NewGuid(),
+                "unverified.example.com",
+                isVerified: false,
+                tenant: new Tenant { Name = "A", Code = "a" }
+            ),
+            CreateDomain(
+                Guid.NewGuid(),
+                "deleted.example.com",
+                isVerified: true,
+                isDeleted: true,
+                tenant: new Tenant { Name = "B", Code = "b" }
+            ),
+            CreateDomain(
+                Guid.NewGuid(),
+                "disabled.example.com",
+                isVerified: true,
+                isActive: false,
+                tenant: new Tenant { Name = "C", Code = "c" }
+            ),
+            CreateDomain(
+                Guid.NewGuid(),
+                "suspended.example.com",
+                isVerified: true,
+                tenant: new Tenant
+                {
+                    Name = "D",
+                    Code = "d",
+                    IsSuspended = true,
+                }
+            ),
+            CreateDomain(
+                Guid.NewGuid(),
+                "inactive.example.com",
+                isVerified: true,
+                tenant: new Tenant
+                {
+                    Name = "E",
+                    Code = "e",
+                    IsActive = false,
+                }
+            ),
+            CreateDomain(
+                Guid.NewGuid(),
+                "deleted-tenant.example.com",
+                isVerified: true,
+                tenant: new Tenant
+                {
+                    Name = "F",
+                    Code = "f",
+                    IsDeleted = true,
+                }
+            ),
             CreateDomain(Guid.NewGuid(), "orphan.example.com", isVerified: true, tenant: null),
         };
 

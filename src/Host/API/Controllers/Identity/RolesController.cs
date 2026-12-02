@@ -53,12 +53,22 @@ public sealed partial class RolesController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] string? tenantId = null,
-        [FromQuery] bool strict = false
+        [FromQuery] bool strict = false,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null
     )
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var query = new GetRolesQuery(page, pageSize, search, tenantId, strict);
+        var query = new GetRolesQuery(
+            page,
+            pageSize,
+            search,
+            tenantId,
+            strict,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -78,12 +88,14 @@ public sealed partial class RolesController : ControllerBase
     public async Task<IActionResult> GetCurrentTenantRoles(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        [FromQuery] string? search = null
+        [FromQuery] string? search = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null
     )
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var query = new GetCurrentTenantRolesQuery(page, pageSize, search);
+        var query = new GetCurrentTenantRolesQuery(page, pageSize, search, sortBy, sortDirection);
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

@@ -52,7 +52,63 @@ public class CrmAccountPartyRefRepository
         string? tierCode = null,
         CancellationToken ct = default
     ) =>
-        GetPagedMatchingPartyIdsAsync(page, pageSize, visibilityFilter, search, tierCode, null, ct);
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            tierCode,
+            null,
+            null,
+            null,
+            ct
+        );
+
+    public Task<(IReadOnlyList<CrmAccountPartyRef> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        string? search,
+        string? tierCode,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            tierCode,
+            null,
+            sortBy,
+            sortDirection,
+            ct
+        );
+
+    public Task<(
+        IReadOnlyList<CrmAccountPartyRef> Items,
+        int TotalCount
+    )> GetPagedMatchingPartyIdsAsync(
+        int page,
+        int pageSize,
+        Expression<Func<CrmAccountPartyRef, bool>>? visibilityFilter,
+        string? search,
+        string? tierCode,
+        IReadOnlyCollection<Guid>? matchedPartyIds,
+        CancellationToken ct = default
+    ) =>
+        GetPagedMatchingPartyIdsAsync(
+            page,
+            pageSize,
+            visibilityFilter,
+            search,
+            tierCode,
+            matchedPartyIds,
+            null,
+            null,
+            ct
+        );
 
     public async Task<(
         IReadOnlyList<CrmAccountPartyRef> Items,
@@ -64,15 +120,13 @@ public class CrmAccountPartyRefRepository
         string? search,
         string? tierCode,
         IReadOnlyCollection<Guid>? matchedPartyIds,
+        string? sortBy,
+        string? sortDirection,
         CancellationToken ct = default
     )
     {
-        if (page < 1)
-            page = 1;
-        if (pageSize < 1)
-            pageSize = 1;
-        if (pageSize > 100)
-            pageSize = 100;
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = AsNoTracking().Where(new NotDeletedSpec<CrmAccountPartyRef>());
 
@@ -102,11 +156,25 @@ public class CrmAccountPartyRefRepository
 
         var totalCount = await query.CountAsync(ct);
 
-        var items = await query
-            .OrderByDescending(x => x.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        var descending = CrmSortDirectionHelper.IsDescending(sortDirection);
+        query = CrmSortDirectionHelper.NormalizeKey(sortBy) switch
+        {
+            "commercialtiercode" => descending
+                ? query.OrderByDescending(x => x.CommercialTierCode).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.CommercialTierCode).ThenBy(x => x.Id),
+            "preferredcurrencycode" => descending
+                ? query.OrderByDescending(x => x.PreferredCurrencyCode).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.PreferredCurrencyCode).ThenBy(x => x.Id),
+            "createdat" => descending
+                ? query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            "modifiedat" => descending
+                ? query.OrderByDescending(x => x.ModifiedAt).ThenBy(x => x.Id)
+                : query.OrderBy(x => x.ModifiedAt).ThenBy(x => x.Id),
+            _ => query.OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id),
+        };
+
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }

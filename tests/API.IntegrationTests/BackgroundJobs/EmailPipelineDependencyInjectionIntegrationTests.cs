@@ -103,23 +103,24 @@ public sealed class EmailPipelineDependencyInjectionIntegrationTests
         var emailQueue = sp.GetRequiredService<IEmailQueue>();
         emailQueue.GetType().Should().Be(expectedQueueType);
 
-        var createAdminHandler =
-            sp.GetRequiredService<IRequestHandler<CreateAdminCommand, Core.Application.Common.Result<string>>>();
+        var createAdminHandler = sp.GetRequiredService<
+            IRequestHandler<CreateAdminCommand, Core.Application.Common.Result<string>>
+        >();
         createAdminHandler.Should().BeOfType<CreateAdminCommandHandler>();
         AssertNonNullEmailQueueField(createAdminHandler);
 
-        var registerSelfServiceHandler =
-            sp.GetRequiredService<
-                IRequestHandler<
-                    RegisterTenantSelfServiceCommand,
-                    Core.Application.Common.Result<SelfServiceSignupResult>
-                >
-            >();
+        var registerSelfServiceHandler = sp.GetRequiredService<
+            IRequestHandler<
+                RegisterTenantSelfServiceCommand,
+                Core.Application.Common.Result<SelfServiceSignupResult>
+            >
+        >();
         registerSelfServiceHandler.Should().BeOfType<RegisterTenantSelfServiceCommandHandler>();
         AssertNonNullEmailQueueField(registerSelfServiceHandler);
 
-        var checkoutCompletedHandlers = sp
-            .GetServices<INotificationHandler<SignupCheckoutCompletedEvent>>()
+        var checkoutCompletedHandlers = sp.GetServices<
+            INotificationHandler<SignupCheckoutCompletedEvent>
+        >()
             .OfType<SignupCheckoutCompletedEventHandler>()
             .ToList();
         checkoutCompletedHandlers.Should().ContainSingle();
@@ -133,8 +134,14 @@ public sealed class EmailPipelineDependencyInjectionIntegrationTests
             .GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
             .FirstOrDefault(f => f.FieldType == typeof(IEmailQueue));
 
-        field.Should().NotBeNull($"Expected {handler.GetType().Name} to declare an IEmailQueue field.");
+        field
+            .Should()
+            .NotBeNull($"Expected {handler.GetType().Name} to declare an IEmailQueue field.");
         var value = field!.GetValue(handler);
-        value.Should().NotBeNull($"Expected DI to inject non-null IEmailQueue into {handler.GetType().Name}.");
+        value
+            .Should()
+            .NotBeNull(
+                $"Expected DI to inject non-null IEmailQueue into {handler.GetType().Name}."
+            );
     }
 }

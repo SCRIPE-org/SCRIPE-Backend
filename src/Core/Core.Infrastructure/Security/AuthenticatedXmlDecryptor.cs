@@ -17,9 +17,11 @@ public sealed class AuthenticatedXmlDecryptor : IXmlDecryptor
     /// Initializes an XML decryptor from DI services for ASP.NET Core Data Protection SimpleActivator.
     /// </summary>
     public AuthenticatedXmlDecryptor(IServiceProvider services)
-        : this((services ?? throw new ArgumentNullException(nameof(services))).GetRequiredService<DataProtectionKeyMaterial>())
-    {
-    }
+        : this(
+            (
+                services ?? throw new ArgumentNullException(nameof(services))
+            ).GetRequiredService<DataProtectionKeyMaterial>()
+        ) { }
 
     /// <summary>
     /// Initializes an XML decryptor backed by active and previous Data Protection key material.
@@ -36,22 +38,38 @@ public sealed class AuthenticatedXmlDecryptor : IXmlDecryptor
     {
         ArgumentNullException.ThrowIfNull(encryptedElement);
 
-        if (!string.Equals(encryptedElement.Name.LocalName, "value", StringComparison.Ordinal)
-            || !string.Equals(encryptedElement.Attribute("version")?.Value, AuthenticatedXmlEncryptor.FormatVersion, StringComparison.Ordinal)
-            || !string.Equals(encryptedElement.Attribute("alg")?.Value, AuthenticatedXmlEncryptor.AlgorithmId, StringComparison.Ordinal))
+        if (
+            !string.Equals(encryptedElement.Name.LocalName, "value", StringComparison.Ordinal)
+            || !string.Equals(
+                encryptedElement.Attribute("version")?.Value,
+                AuthenticatedXmlEncryptor.FormatVersion,
+                StringComparison.Ordinal
+            )
+            || !string.Equals(
+                encryptedElement.Attribute("alg")?.Value,
+                AuthenticatedXmlEncryptor.AlgorithmId,
+                StringComparison.Ordinal
+            )
+        )
         {
-            throw new CryptographicException("Unsupported or malformed encrypted Data Protection XML envelope.");
+            throw new CryptographicException(
+                "Unsupported or malformed encrypted Data Protection XML envelope."
+            );
         }
 
         var nonceText = encryptedElement.Element("nonce")?.Value;
         var tagText = encryptedElement.Element("tag")?.Value;
         var ciphertextText = encryptedElement.Element("ciphertext")?.Value;
 
-        if (string.IsNullOrWhiteSpace(nonceText)
+        if (
+            string.IsNullOrWhiteSpace(nonceText)
             || string.IsNullOrWhiteSpace(tagText)
-            || ciphertextText is null)
+            || ciphertextText is null
+        )
         {
-            throw new CryptographicException("Encrypted Data Protection XML envelope is missing required fields.");
+            throw new CryptographicException(
+                "Encrypted Data Protection XML envelope is missing required fields."
+            );
         }
 
         byte[] nonce;
@@ -65,13 +83,20 @@ public sealed class AuthenticatedXmlDecryptor : IXmlDecryptor
         }
         catch (FormatException ex)
         {
-            throw new CryptographicException("Encrypted Data Protection XML envelope contains invalid Base64 data.", ex);
+            throw new CryptographicException(
+                "Encrypted Data Protection XML envelope contains invalid Base64 data.",
+                ex
+            );
         }
 
-        if (nonce.Length != AuthenticatedXmlEncryptor.NonceSizeBytes
-            || tag.Length != AuthenticatedXmlEncryptor.TagSizeBytes)
+        if (
+            nonce.Length != AuthenticatedXmlEncryptor.NonceSizeBytes
+            || tag.Length != AuthenticatedXmlEncryptor.TagSizeBytes
+        )
         {
-            throw new CryptographicException("Encrypted Data Protection XML envelope has invalid nonce or tag length.");
+            throw new CryptographicException(
+                "Encrypted Data Protection XML envelope has invalid nonce or tag length."
+            );
         }
 
         var keys = _keyMaterial.CopyDecryptionKeys();
@@ -84,7 +109,13 @@ public sealed class AuthenticatedXmlDecryptor : IXmlDecryptor
                 try
                 {
                     using var aes = new AesGcm(key, AuthenticatedXmlEncryptor.TagSizeBytes);
-                    aes.Decrypt(nonce, ciphertext, tag, plaintext, AuthenticatedXmlEncryptor.AssociatedData);
+                    aes.Decrypt(
+                        nonce,
+                        ciphertext,
+                        tag,
+                        plaintext,
+                        AuthenticatedXmlEncryptor.AssociatedData
+                    );
                     return ParseXmlSafely(plaintext);
                 }
                 catch (CryptographicException)
@@ -101,7 +132,8 @@ public sealed class AuthenticatedXmlDecryptor : IXmlDecryptor
         }
 
         throw new CryptographicException(
-            "Unable to decrypt Data Protection XML key element with any configured key.");
+            "Unable to decrypt Data Protection XML key element with any configured key."
+        );
     }
 
     private static XElement ParseXmlSafely(byte[] utf8XmlBytes)

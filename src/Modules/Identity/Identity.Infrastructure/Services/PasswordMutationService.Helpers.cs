@@ -144,7 +144,7 @@ public sealed partial class PasswordMutationService
                 PrincipalType = principalType,
                 PrincipalId = principalId,
                 PasswordHash = passwordHash,
-                RecordedAtUtc = DateTime.UtcNow
+                RecordedAtUtc = DateTime.UtcNow,
             },
             ct
         );

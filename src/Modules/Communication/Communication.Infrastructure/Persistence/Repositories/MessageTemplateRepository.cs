@@ -17,10 +17,7 @@ public sealed class MessageTemplateRepository : IMessageTemplateRepository
     private readonly CommunicationDbContext _db;
     private readonly ICurrentUser? _currentUser;
 
-    public MessageTemplateRepository(
-        CommunicationDbContext db,
-        ICurrentUser? currentUser = null
-    )
+    public MessageTemplateRepository(CommunicationDbContext db, ICurrentUser? currentUser = null)
     {
         _db = db;
         _currentUser = currentUser;

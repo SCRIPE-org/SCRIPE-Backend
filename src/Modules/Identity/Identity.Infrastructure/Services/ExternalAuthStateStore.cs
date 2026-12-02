@@ -36,12 +36,7 @@ public sealed class ExternalAuthStateStore : IExternalAuthStateStore
         await _cache.SetAsync(KeyPrefix + hash, ticket, Ttl, ct);
         if (!string.IsNullOrWhiteSpace(ticket.ReturnOrigin))
         {
-            await _cache.SetAsync(
-                FallbackOriginPrefix + hash,
-                ticket.ReturnOrigin.Trim(),
-                Ttl,
-                ct
-            );
+            await _cache.SetAsync(FallbackOriginPrefix + hash, ticket.ReturnOrigin.Trim(), Ttl, ct);
         }
 
         return state;

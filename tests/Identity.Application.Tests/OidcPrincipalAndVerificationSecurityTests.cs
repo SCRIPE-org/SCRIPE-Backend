@@ -414,14 +414,16 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
         var securityPolicy = Substitute.For<ISecurityPolicyService>();
         securityPolicy
             .GetEffectivePolicyAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new EffectiveSecurityPolicyDto(
-                tenantId,
-                new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, true),
-                new LockoutPolicyDto(5, 15),
-                new MfaPolicyDto(false),
-                new SessionPolicyDto(30, 7, 60, null),
-                new VerificationPolicyDto(17, 10, 3, 30, 5, 60)
-            ));
+            .Returns(
+                new EffectiveSecurityPolicyDto(
+                    tenantId,
+                    new PasswordPolicyDto(8, 128, true, false, true, false, null, 5, true),
+                    new LockoutPolicyDto(5, 15),
+                    new MfaPolicyDto(false),
+                    new SessionPolicyDto(30, 7, 60, null),
+                    new VerificationPolicyDto(17, 10, 3, 30, 5, 60)
+                )
+            );
 
         var pendingUser = new User
         {
@@ -436,11 +438,17 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
             IsPhoneVerified = false,
         };
 
-        _userRepo.GetByEmailAsync("omar@club.com", null, Arg.Any<CancellationToken>()).Returns(pendingUser);
-        _userRepo.GetByPhoneNumberAsync("+201012345678", Arg.Any<CancellationToken>()).Returns(pendingUser);
-        otpService.CanSendOtpAsync(Arg.Any<string>(), Arg.Any<OtpPurpose>(), Arg.Any<CancellationToken>())
+        _userRepo
+            .GetByEmailAsync("omar@club.com", null, Arg.Any<CancellationToken>())
+            .Returns(pendingUser);
+        _userRepo
+            .GetByPhoneNumberAsync("+201012345678", Arg.Any<CancellationToken>())
+            .Returns(pendingUser);
+        otpService
+            .CanSendOtpAsync(Arg.Any<string>(), Arg.Any<OtpPurpose>(), Arg.Any<CancellationToken>())
             .Returns(new OtpSendCheckResult(true));
-        otpService.GenerateOtpAsync(
+        otpService
+            .GenerateOtpAsync(
                 pendingUser.Id,
                 null,
                 Arg.Any<string>(),
@@ -468,20 +476,24 @@ public sealed class OidcPrincipalAndVerificationSecurityTests
 
         emailRes.IsSuccess.Should().BeTrue();
         phoneRes.IsSuccess.Should().BeTrue();
-        await scopedEmailSender.Received(1).SendTemplatedEmailAsync(
-            "omar@club.com",
-            "EmailVerification",
-            Arg.Is<Dictionary<string, string>>(d =>
-                d["Code"] == "847291"
-                && d["ExpiresInMinutes"] == "17"
-                && d["ExpiryMinutes"] == "17"
-            ),
-            Arg.Any<CancellationToken>()
-        );
-        await smsSender.Received(1).SendSmsAsync(
-            "+201012345678",
-            Arg.Is<string>(m => m.Contains("847291") && m.Contains("17 minutes")),
-            Arg.Any<CancellationToken>()
-        );
+        await scopedEmailSender
+            .Received(1)
+            .SendTemplatedEmailAsync(
+                "omar@club.com",
+                "EmailVerification",
+                Arg.Is<Dictionary<string, string>>(d =>
+                    d["Code"] == "847291"
+                    && d["ExpiresInMinutes"] == "17"
+                    && d["ExpiryMinutes"] == "17"
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        await smsSender
+            .Received(1)
+            .SendSmsAsync(
+                "+201012345678",
+                Arg.Is<string>(m => m.Contains("847291") && m.Contains("17 minutes")),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

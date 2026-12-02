@@ -150,7 +150,18 @@ public sealed class PermissionCatalogFailClosedTests
 
         var catalog = new PermissionCatalogCache([
             new StubPermissionProvider([
-                new("editions", "view", "", "", "", "", "Platform Billing", "Entitlements", "Entitlements.Editions.Enabled", PlatformOnly: true),
+                new(
+                    "editions",
+                    "view",
+                    "",
+                    "",
+                    "",
+                    "",
+                    "Platform Billing",
+                    "Entitlements",
+                    "Entitlements.Editions.Enabled",
+                    PlatformOnly: true
+                ),
             ]),
         ]);
 

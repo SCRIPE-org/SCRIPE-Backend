@@ -50,14 +50,15 @@ public sealed partial class ResetAdminPasswordCommandHandler
             ct
         );
 
-        var baseResetUrl = admin.TenantId.HasValue && admin.Tenant is not null
-            ? await _tenantUrlResolver.GetTenantUrlAsync(
-                admin.TenantId.Value,
-                admin.Tenant.Code,
-                "reset-password",
-                ct
-            )
-            : _tenantUrlResolver.GetPlatformUrl("reset-password");
+        var baseResetUrl =
+            admin.TenantId.HasValue && admin.Tenant is not null
+                ? await _tenantUrlResolver.GetTenantUrlAsync(
+                    admin.TenantId.Value,
+                    admin.Tenant.Code,
+                    "reset-password",
+                    ct
+                )
+                : _tenantUrlResolver.GetPlatformUrl("reset-password");
         var resetLink =
             $"{baseResetUrl}#token={rawToken}&email={Uri.EscapeDataString(normalizedEmail)}";
 
@@ -160,10 +161,7 @@ public sealed partial class ResetAdminPasswordCommandHandler
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(
-                ex,
-                "Failed to deliver admin-initiated password reset link."
-            );
+            _logger.LogWarning(ex, "Failed to deliver admin-initiated password reset link.");
             return false;
         }
     }

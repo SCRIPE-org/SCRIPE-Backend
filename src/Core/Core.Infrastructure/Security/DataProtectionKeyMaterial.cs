@@ -12,7 +12,9 @@ public sealed class DataProtectionKeyMaterial
     private const int KeyLengthBytes = 32;
     private const int MinimumRawKeyCharacters = 32;
 
-    private static readonly byte[] HkdfSalt = Encoding.UTF8.GetBytes("scripe:dataprotection:salt:v1");
+    private static readonly byte[] HkdfSalt = Encoding.UTF8.GetBytes(
+        "scripe:dataprotection:salt:v1"
+    );
 
     private static readonly string[] PlaceholderFragments =
     [
@@ -29,7 +31,11 @@ public sealed class DataProtectionKeyMaterial
     private readonly byte[] _primaryKey;
     private readonly IReadOnlyList<byte[]> _decryptionKeys;
 
-    private DataProtectionKeyMaterial(string applicationName, byte[] primaryKey, IReadOnlyList<byte[]> decryptionKeys)
+    private DataProtectionKeyMaterial(
+        string applicationName,
+        byte[] primaryKey,
+        IReadOnlyList<byte[]> decryptionKeys
+    )
     {
         ApplicationName = applicationName;
         _primaryKey = primaryKey;
@@ -52,7 +58,8 @@ public sealed class DataProtectionKeyMaterial
     public static DataProtectionKeyMaterial Create(
         DataProtectionSettings settings,
         string? fallbackIdEncryptionKey,
-        bool allowNonProductionDefaults)
+        bool allowNonProductionDefaults
+    )
     {
         ArgumentNullException.ThrowIfNull(settings);
 
@@ -63,7 +70,11 @@ public sealed class DataProtectionKeyMaterial
         var hasExplicitPrimary = !string.IsNullOrWhiteSpace(settings.EncryptionKey);
         var rawPrimary = hasExplicitPrimary
             ? settings.EncryptionKey!.Trim()
-            : (!string.IsNullOrWhiteSpace(fallbackIdEncryptionKey) ? fallbackIdEncryptionKey.Trim() : null);
+            : (
+                !string.IsNullOrWhiteSpace(fallbackIdEncryptionKey)
+                    ? fallbackIdEncryptionKey.Trim()
+                    : null
+            );
 
         var sourceName = hasExplicitPrimary ? "DataProtection:EncryptionKey" : "IdEncryption:Key";
 
@@ -73,14 +84,20 @@ public sealed class DataProtectionKeyMaterial
             if (!allowNonProductionDefaults)
             {
                 throw new InvalidOperationException(
-                    "DataProtection:EncryptionKey (or fallback IdEncryption:Key) is required outside Development and Testing environments.");
+                    "DataProtection:EncryptionKey (or fallback IdEncryption:Key) is required outside Development and Testing environments."
+                );
             }
 
             primaryKey = RandomNumberGenerator.GetBytes(KeyLengthBytes);
         }
         else
         {
-            ValidateKey(rawPrimary, sourceName, allowNonProductionDefaults, enforceLength: !allowNonProductionDefaults || hasExplicitPrimary);
+            ValidateKey(
+                rawPrimary,
+                sourceName,
+                allowNonProductionDefaults,
+                enforceLength: !allowNonProductionDefaults || hasExplicitPrimary
+            );
             primaryKey = DeriveKey(rawPrimary, applicationName);
         }
 
@@ -93,7 +110,12 @@ public sealed class DataProtectionKeyMaterial
                     continue;
 
                 var trimmed = candidate.Trim();
-                ValidateKey(trimmed, "DataProtection:PreviousEncryptionKeys", allowNonProductionDefaults, enforceLength: true);
+                ValidateKey(
+                    trimmed,
+                    "DataProtection:PreviousEncryptionKeys",
+                    allowNonProductionDefaults,
+                    enforceLength: true
+                );
                 var derived = DeriveKey(trimmed, applicationName);
 
                 if (!ContainsKey(decryptionKeys, derived))
@@ -117,20 +139,28 @@ public sealed class DataProtectionKeyMaterial
         return copies;
     }
 
-    public override string ToString() => $"DataProtectionKeyMaterial(Application={ApplicationName}, KeyCount={_decryptionKeys.Count})";
+    public override string ToString() =>
+        $"DataProtectionKeyMaterial(Application={ApplicationName}, KeyCount={_decryptionKeys.Count})";
 
-    private static void ValidateKey(string rawKey, string sourceName, bool allowNonProductionDefaults, bool enforceLength)
+    private static void ValidateKey(
+        string rawKey,
+        string sourceName,
+        bool allowNonProductionDefaults,
+        bool enforceLength
+    )
     {
         if (enforceLength && rawKey.Length < MinimumRawKeyCharacters)
         {
             throw new InvalidOperationException(
-                $"{sourceName} must be at least {MinimumRawKeyCharacters} characters long.");
+                $"{sourceName} must be at least {MinimumRawKeyCharacters} characters long."
+            );
         }
 
         if (!allowNonProductionDefaults && IsKnownPlaceholderOrDevKey(rawKey))
         {
             throw new InvalidOperationException(
-                $"{sourceName} uses a development or placeholder value and cannot be used outside Development and Testing environments.");
+                $"{sourceName} uses a development or placeholder value and cannot be used outside Development and Testing environments."
+            );
         }
     }
 
