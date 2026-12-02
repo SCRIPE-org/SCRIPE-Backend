@@ -472,7 +472,10 @@ public sealed class AdminSecurityServiceTests
         // Within repRole: {margin, cost, discount, secretNotes}; in managerRole: {cost, secretNotes, extraRestricted}
         // Cross-role intersection on crm.opportunities = {cost, secretNotes}.
         result.RestrictedFields.Should().ContainKey("crm.opportunities");
-        result.RestrictedFields["crm.opportunities"].Should().BeEquivalentTo(["cost", "secretNotes"]);
+        result
+            .RestrictedFields["crm.opportunities"]
+            .Should()
+            .BeEquivalentTo(["cost", "secretNotes"]);
 
         // hr.employees held only by managerRole keeps its full restriction set.
         result.RestrictedFields.Should().ContainKey("hr.employees");
@@ -607,11 +610,10 @@ public sealed class AdminSecurityServiceTests
 
         var result = _sut.ExtractTokenData(admin);
 
-        result.RestrictedFields["crm.opportunities"].Should().BeEquivalentTo([
-            "margin",
-            "cost",
-            "discountPercent",
-        ]);
+        result
+            .RestrictedFields["crm.opportunities"]
+            .Should()
+            .BeEquivalentTo(["margin", "cost", "discountPercent"]);
         result.RestrictedFields["admins"].Should().BeEquivalentTo(["salary", "ssn"]);
         result.RestrictedFields.Should().NotContainKey("finance.payments");
         result.PermissionScopes.Should().NotContainKey("finance.payments.view");
@@ -737,8 +739,14 @@ public sealed class AdminSecurityServiceTests
         sdrRole.RolePermissions.First(rp => rp.PermissionId == leadsView.Id).ScopeOverride = "own";
         sdrRole.RolePermissions.First(rp => rp.PermissionId == dealsView.Id).ScopeOverride = "own";
 
-        var managerRole = CreateRoleWithPermissions(Guid.NewGuid(), _tenantId, leadsView, dealsView);
-        managerRole.RolePermissions.First(rp => rp.PermissionId == leadsView.Id).ScopeOverride = null;
+        var managerRole = CreateRoleWithPermissions(
+            Guid.NewGuid(),
+            _tenantId,
+            leadsView,
+            dealsView
+        );
+        managerRole.RolePermissions.First(rp => rp.PermissionId == leadsView.Id).ScopeOverride =
+            null;
         managerRole.RolePermissions.First(rp => rp.PermissionId == dealsView.Id).ScopeOverride =
             "hierarchy";
 

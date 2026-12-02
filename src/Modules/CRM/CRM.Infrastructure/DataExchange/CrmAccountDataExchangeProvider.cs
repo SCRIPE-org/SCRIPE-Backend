@@ -276,5 +276,13 @@ public sealed class CrmAccountDataExchangeProvider(
     public IAsyncEnumerable<IReadOnlyDictionary<string, string?>> ExportRowsAsync(
         DataExchangeExportQuery query,
         CancellationToken ct = default
-    ) => CrmAccountExportHelper.ExportRowsAsync(db, partyReadService, query, currentUser, visibilityPolicy, ct);
+    ) =>
+        CrmAccountExportHelper.ExportRowsAsync(
+            db,
+            partyReadService,
+            query,
+            currentUser,
+            visibilityPolicy,
+            ct
+        );
 }

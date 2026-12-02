@@ -164,6 +164,10 @@ public sealed class SubscriptionSuspendedEventHandler
             ct
         );
         if (_verifiedOriginEvaluator is not null)
-            await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(@event.TenantId, descendantIds, ct);
+            await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(
+                @event.TenantId,
+                descendantIds,
+                ct
+            );
     }
 }

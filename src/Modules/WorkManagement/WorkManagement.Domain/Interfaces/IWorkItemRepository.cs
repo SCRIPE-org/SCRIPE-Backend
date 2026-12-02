@@ -22,4 +22,18 @@ public interface IWorkItemRepository : IRepository<Entity, Guid>
         CancellationToken ct = default,
         Guid? scopedActorId = null
     );
+
+    /// <summary>
+    /// Get a paginated, server-sorted list of work items using allowlisted column keys.
+    /// </summary>
+    Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        string? ownerEntityTypeKey,
+        CancellationToken ct,
+        Guid? scopedActorId,
+        string? sortBy,
+        string? sortDirection
+    ) => GetPagedAsync(page, pageSize, search, ownerEntityTypeKey, ct, scopedActorId);
 }

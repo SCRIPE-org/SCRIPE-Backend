@@ -33,7 +33,9 @@ public sealed class PasswordHistoryRepository : IPasswordHistoryRepository
 
         return await _context
             .PasswordHistories.AsNoTracking()
-            .Where(h => !h.IsDeleted && h.PrincipalType == principalType && h.PrincipalId == principalId)
+            .Where(h =>
+                !h.IsDeleted && h.PrincipalType == principalType && h.PrincipalId == principalId
+            )
             .OrderByDescending(h => h.RecordedAtUtc)
             .ThenByDescending(h => h.Id)
             .Take(count)

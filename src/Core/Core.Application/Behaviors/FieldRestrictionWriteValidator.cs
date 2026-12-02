@@ -38,7 +38,9 @@ public static class FieldRestrictionWriteValidator
             ?.GetParameters()
             .ToDictionary(static p => p.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var property in requestType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        foreach (
+            var property in requestType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+        )
         {
             if (!property.CanRead)
             {
@@ -132,7 +134,9 @@ public static class FieldRestrictionWriteValidator
             }
 
             var trimmed = key.Trim();
-            if (restrictedFields.Contains(trimmed) || restrictedFields.Contains($"custom:{trimmed}"))
+            if (
+                restrictedFields.Contains(trimmed) || restrictedFields.Contains($"custom:{trimmed}")
+            )
             {
                 return true;
             }

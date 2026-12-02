@@ -41,7 +41,10 @@ public sealed partial class UserAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request)
     {
-        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(
+            request.TenantId,
+            request.TenantCode
+        );
         var command = new VerifyEmailCommand(request.Email, request.Code, tenantId, tenantCode);
         var result = await _mediator.Send(command);
 
@@ -62,8 +65,16 @@ public sealed partial class UserAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> VerifyPhone([FromBody] VerifyPhoneRequest request)
     {
-        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
-        var command = new VerifyPhoneCommand(request.PhoneNumber, request.Code, tenantId, tenantCode);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(
+            request.TenantId,
+            request.TenantCode
+        );
+        var command = new VerifyPhoneCommand(
+            request.PhoneNumber,
+            request.Code,
+            tenantId,
+            tenantCode
+        );
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
@@ -87,7 +98,10 @@ public sealed partial class UserAuthController
         [FromBody] SendEmailVerificationRequest request
     )
     {
-        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(
+            request.TenantId,
+            request.TenantCode
+        );
         var command = new SendEmailVerificationCommand(request.Email, tenantId, tenantCode);
         var result = await _mediator.Send(command);
 
@@ -114,7 +128,10 @@ public sealed partial class UserAuthController
         [FromBody] SendPhoneVerificationRequest request
     )
     {
-        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(
+            request.TenantId,
+            request.TenantCode
+        );
         var command = new SendPhoneVerificationCommand(request.PhoneNumber, tenantId, tenantCode);
         var result = await _mediator.Send(command);
 
@@ -160,7 +177,10 @@ public sealed partial class UserAuthController
         [FromBody] RequestPasswordResetRequest request
     )
     {
-        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(
+            request.TenantId,
+            request.TenantCode
+        );
         var command = new RequestPasswordResetCommand(request.Email, tenantId, tenantCode);
         var result = await _mediator.Send(command);
 
@@ -183,7 +203,10 @@ public sealed partial class UserAuthController
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordWithOtpRequest request)
     {
-        var (tenantId, tenantCode) = ResolveExplicitTenantHints(request.TenantId, request.TenantCode);
+        var (tenantId, tenantCode) = ResolveExplicitTenantHints(
+            request.TenantId,
+            request.TenantCode
+        );
         var command = new ResetPasswordWithOtpCommand(
             request.Email,
             request.Code,

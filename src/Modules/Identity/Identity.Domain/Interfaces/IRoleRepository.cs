@@ -73,6 +73,30 @@ public interface IRoleRepository : IRepository<Role, Guid>
     );
 
     /// <summary>
+    /// Get paginated, server-sorted list of roles using allowlisted column keys.
+    /// </summary>
+    Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Guid? tenantId,
+        string? search,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        bool strictTenantFilter,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedAsync(
+            page,
+            pageSize,
+            tenantId,
+            search,
+            accessibleTenantIds,
+            strictTenantFilter,
+            ct
+        );
+
+    /// <summary>
     /// Count how many admins have this role assigned
     /// </summary>
     Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default);

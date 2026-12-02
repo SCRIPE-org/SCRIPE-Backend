@@ -94,7 +94,9 @@ public sealed class TwoFactorAuthorizationRefusalTests
                 }
             );
         var scope = Substitute.For<IDataScopeService>();
-        scope.GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>()).Returns([TenantA]);
+        scope
+            .GetAccessibleTenantIdsAsync("admins.update", Arg.Any<CancellationToken>())
+            .Returns([TenantA]);
         var caller = FakeCurrentUser
             .Authenticated()
             .WithId(CallerId)
@@ -116,13 +118,19 @@ public sealed class TwoFactorAuthorizationRefusalTests
             emailSender,
             caller,
             _l,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<
-                Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler
-            >.Instance
+            Microsoft
+                .Extensions
+                .Logging
+                .Abstractions
+                .NullLogger<Identity.Application.Commands.Admin.ResetAdminMfaCommandHandler>
+                .Instance
         );
 
         var result = await handler.Handle(
-            new Identity.Application.Commands.Admin.ResetAdminMfaCommand("enc-target", "Audit reason"),
+            new Identity.Application.Commands.Admin.ResetAdminMfaCommand(
+                "enc-target",
+                "Audit reason"
+            ),
             CancellationToken.None
         );
 

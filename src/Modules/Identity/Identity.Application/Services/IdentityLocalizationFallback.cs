@@ -17,7 +17,8 @@ public static class IdentityLocalizationFallback
             return fallback;
 
         var value = localizer[key];
-        return string.IsNullOrWhiteSpace(value) || string.Equals(value, key, StringComparison.Ordinal)
+        return
+            string.IsNullOrWhiteSpace(value) || string.Equals(value, key, StringComparison.Ordinal)
             ? fallback
             : value;
     }
@@ -31,7 +32,8 @@ public static class IdentityLocalizationFallback
             return fallback;
 
         var value = localizer[key, args];
-        return string.IsNullOrWhiteSpace(value) || string.Equals(value, key, StringComparison.Ordinal)
+        return
+            string.IsNullOrWhiteSpace(value) || string.Equals(value, key, StringComparison.Ordinal)
             ? fallback
             : value;
     }
@@ -45,7 +47,8 @@ public static class IdentityLocalizationFallback
             return fallback;
 
         var value = localizer.NotFound(entityName);
-        return string.IsNullOrWhiteSpace(value)
+        return
+            string.IsNullOrWhiteSpace(value)
             || string.Equals(value, "entity.notFound", StringComparison.Ordinal)
             || string.Equals(value, "notFound", StringComparison.Ordinal)
             ? fallback

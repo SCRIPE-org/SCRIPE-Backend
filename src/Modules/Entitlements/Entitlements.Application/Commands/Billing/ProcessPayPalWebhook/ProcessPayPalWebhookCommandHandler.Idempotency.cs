@@ -27,7 +27,8 @@ public sealed partial class ProcessPayPalWebhookCommandHandler
                 IdempotencyOperationName,
                 eventKeyHash,
                 ct
-            ) is not null
+            )
+                is not null
         )
         {
             _logger.LogInformation(

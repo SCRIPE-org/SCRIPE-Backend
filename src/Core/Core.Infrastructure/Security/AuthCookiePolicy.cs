@@ -124,7 +124,9 @@ public static class AuthCookiePolicy
             return;
         }
 
-        var effectiveName = string.IsNullOrWhiteSpace(cookieName) ? "scr_refresh_token" : cookieName;
+        var effectiveName = string.IsNullOrWhiteSpace(cookieName)
+            ? "scr_refresh_token"
+            : cookieName;
         var maxAge = staySignedIn ? (persistentMaxAge ?? TimeSpan.FromDays(7)) : (TimeSpan?)null;
 
         response.Cookies.Append(
@@ -183,11 +185,7 @@ public static class AuthCookiePolicy
             return;
         }
 
-        var rootCookieOptions = CreateHttpOnlyCookieOptions(
-            httpContext,
-            isDevelopment,
-            path: "/"
-        );
+        var rootCookieOptions = CreateHttpOnlyCookieOptions(httpContext, isDevelopment, path: "/");
 
         foreach (
             var cookieName in new[]

@@ -56,6 +56,8 @@ public sealed class GetAuditLogsQueryHandler
             DateFrom = request.DateFrom,
             DateTo = request.DateTo,
             IsSuccess = request.IsSuccess,
+            SortBy = request.SortBy,
+            SortDirection = request.SortDirection,
         };
 
         var result = await _auditLogRepository.GetPagedAsync(

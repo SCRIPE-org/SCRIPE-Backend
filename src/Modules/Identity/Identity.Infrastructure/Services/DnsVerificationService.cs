@@ -130,9 +130,7 @@ public sealed class DnsVerificationService : IDnsVerificationService
             }
         }
 
-        var firstTxt = response
-            .Answer.FirstOrDefault(a => a.Type == 16)
-            ?.Data is { } raw
+        var firstTxt = response.Answer.FirstOrDefault(a => a.Type == 16)?.Data is { } raw
             ? NormalizeTxtRecordData(raw)
             : null;
         return (false, firstTxt);

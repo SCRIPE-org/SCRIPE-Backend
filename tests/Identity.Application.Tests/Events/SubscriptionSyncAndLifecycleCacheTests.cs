@@ -32,7 +32,8 @@ namespace Identity.Application.Tests.Events;
 /// </summary>
 public sealed class SubscriptionSyncAndLifecycleCacheTests
 {
-    private sealed class StubProvider(params PermissionDefinition[] definitions) : IModulePermissionProvider
+    private sealed class StubProvider(params PermissionDefinition[] definitions)
+        : IModulePermissionProvider
     {
         public string ModuleName => definitions.FirstOrDefault()?.RequiredModule ?? "Test";
 
@@ -90,7 +91,8 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             {
                 var modules = ci.Arg<IEnumerable<string>>()
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var rows = new List<(Guid Id, string Code, string? RequiredFeature, bool PlatformOnly)>();
+                var rows =
+                    new List<(Guid Id, string Code, string? RequiredFeature, bool PlatformOnly)>();
                 if (modules.Contains("Identity"))
                     rows.Add((profilePermId, "profile.view", null, false));
                 if (modules.Contains("CRM"))
@@ -136,7 +138,9 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             .Received(1)
             .HardDeletePermissionsFromTenantsAsync(
                 Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(tenantId)),
-                Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(crmPermId) && !ids.Contains(profilePermId)),
+                Arg.Is<IEnumerable<Guid>>(ids =>
+                    ids.Contains(crmPermId) && !ids.Contains(profilePermId)
+                ),
                 Arg.Any<CancellationToken>()
             );
 
@@ -176,12 +180,22 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
 
         var tenantPermManager = Substitute.For<ITenantPermissionManager>();
         var tenantPermRepo = Substitute.For<ITenantPermissionRepository>();
-        tenantPermRepo.GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>()).Returns([permId]);
+        tenantPermRepo
+            .GetPermissionIdsForTenantAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns([permId]);
 
         var tenantRepo = Substitute.For<ITenantRepository>();
         tenantRepo
             .GetByIdAsync(tenantId, Arg.Any<CancellationToken>())
-            .Returns(new Tenant { Id = tenantId, Name = "Academy", Code = "academy", IsActive = true });
+            .Returns(
+                new Tenant
+                {
+                    Id = tenantId,
+                    Name = "Academy",
+                    Code = "academy",
+                    IsActive = true,
+                }
+            );
 
         var superAdminRole = new Role
         {
@@ -193,8 +207,12 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             IsPermissionLocked = true,
         };
         var roleRepo = Substitute.For<IRoleRepository>();
-        roleRepo.GetTenantSuperAdminRoleAsync(tenantId, Arg.Any<CancellationToken>()).Returns(superAdminRole);
-        roleRepo.GetByIdIgnoringFiltersAsync(superAdminRoleId, Arg.Any<CancellationToken>()).Returns(superAdminRole);
+        roleRepo
+            .GetTenantSuperAdminRoleAsync(tenantId, Arg.Any<CancellationToken>())
+            .Returns(superAdminRole);
+        roleRepo
+            .GetByIdIgnoringFiltersAsync(superAdminRoleId, Arg.Any<CancellationToken>())
+            .Returns(superAdminRole);
 
         var catalog = new PermissionCatalogCache([
             new StubProvider(
@@ -254,11 +272,15 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         capturedFeatures!["Finance.Enabled"].Should().Be("false");
         capturedFeatures["CatalogPricing.Enabled"].Should().Be("true");
 
-        await roleRepo.Received(1).RemoveAllPermissionsDirectAsync(superAdminRoleId, Arg.Any<CancellationToken>());
+        await roleRepo
+            .Received(1)
+            .RemoveAllPermissionsDirectAsync(superAdminRoleId, Arg.Any<CancellationToken>());
         await roleRepo
             .Received(1)
             .AddPermissionsDirectAsync(
-                Arg.Is<IEnumerable<RolePermission>>(rps => rps.Any(rp => rp.PermissionId == permId)),
+                Arg.Is<IEnumerable<RolePermission>>(rps =>
+                    rps.Any(rp => rp.PermissionId == permId)
+                ),
                 Arg.Any<CancellationToken>()
             );
         permCache.Received(1).InvalidateAll();
@@ -270,8 +292,20 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         var tenantId = Guid.NewGuid();
         var childId = Guid.NewGuid();
 
-        var tenant = new Tenant { Id = tenantId, Name = "Root", Code = "root", IsActive = true };
-        var child = new Tenant { Id = childId, Name = "Child", Code = "child", IsActive = true };
+        var tenant = new Tenant
+        {
+            Id = tenantId,
+            Name = "Root",
+            Code = "root",
+            IsActive = true,
+        };
+        var child = new Tenant
+        {
+            Id = childId,
+            Name = "Child",
+            Code = "child",
+            IsActive = true,
+        };
         child.Suspend("Parent tenant suspended.", "ParentSuspended");
 
         var adminRepo = Substitute.For<IAdminRepository>();
@@ -298,7 +332,9 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             permissionCache: permCache,
             featureCacheInvalidator: featureInvalidator
         ).Handle(
-            new DomainEventNotification<SubscriptionSuspendedEvent>(new SubscriptionSuspendedEvent(tenantId, "late payment")),
+            new DomainEventNotification<SubscriptionSuspendedEvent>(
+                new SubscriptionSuspendedEvent(tenantId, "late payment")
+            ),
             CancellationToken.None
         );
 
@@ -312,7 +348,9 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             permissionCache: permCache,
             featureCacheInvalidator: featureInvalidator
         ).Handle(
-            new DomainEventNotification<SubscriptionCanceledEvent>(new SubscriptionCanceledEvent(tenantId, "canceled")),
+            new DomainEventNotification<SubscriptionCanceledEvent>(
+                new SubscriptionCanceledEvent(tenantId, "canceled")
+            ),
             CancellationToken.None
         );
 
@@ -326,7 +364,9 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             permissionCache: permCache,
             featureCacheInvalidator: featureInvalidator
         ).Handle(
-            new DomainEventNotification<SubscriptionExpiredEvent>(new SubscriptionExpiredEvent(tenantId, Guid.NewGuid(), "pro", DateTime.UtcNow)),
+            new DomainEventNotification<SubscriptionExpiredEvent>(
+                new SubscriptionExpiredEvent(tenantId, Guid.NewGuid(), "pro", DateTime.UtcNow)
+            ),
             CancellationToken.None
         );
 
@@ -339,7 +379,9 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             permissionCache: permCache,
             featureCacheInvalidator: featureInvalidator
         ).Handle(
-            new DomainEventNotification<SubscriptionResumedEvent>(new SubscriptionResumedEvent(tenantId)),
+            new DomainEventNotification<SubscriptionResumedEvent>(
+                new SubscriptionResumedEvent(tenantId)
+            ),
             CancellationToken.None
         );
 
@@ -359,13 +401,23 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             new StubProvider(
                 Def("tenants", "view_self", "Identity", isGloballyAvailable: true),
                 Def("crm.leads", "view", "CRM", requiredFeature: "CRM.Enabled"),
-                Def("billing", "manage", "Entitlements", requiredFeature: "Entitlements.Billing.Enabled", platformOnly: true)
+                Def(
+                    "billing",
+                    "manage",
+                    "Entitlements",
+                    requiredFeature: "Entitlements.Billing.Enabled",
+                    platformOnly: true
+                )
             ),
         ]);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(false);
-        featureChecker.IsEnabledAsync(homeTenantId, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(false);
+        featureChecker
+            .IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+        featureChecker
+            .IsEnabledAsync(homeTenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
 
         // 1. GetCurrentPrincipalQueryHandler strips CRM + PlatformOnly while preserving IsGloballyAvailable
         using var memCache = new MemoryCache(new MemoryCacheOptions());
@@ -379,7 +431,13 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             PasswordHash = "hash",
             IsActive = true,
             IsAccountActivated = true,
-            Tenant = new Tenant { Id = homeTenantId, Code = "HOME", Name = "Home", IsActive = true },
+            Tenant = new Tenant
+            {
+                Id = homeTenantId,
+                Code = "HOME",
+                Name = "Home",
+                IsActive = true,
+            },
         };
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
@@ -390,7 +448,10 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         currentUser.TenantId.Returns(targetTenantId);
         currentUser.IsMembershipContext.Returns(true);
         currentUser.Permissions.Returns(
-            new HashSet<string>(["tenants.view_self", "crm.leads.view", "billing.manage"], StringComparer.OrdinalIgnoreCase)
+            new HashSet<string>(
+                ["tenants.view_self", "crm.leads.view", "billing.manage"],
+                StringComparer.OrdinalIgnoreCase
+            )
         );
         currentUser.PermissionScopes.Returns(
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -458,7 +519,10 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
             catalog
         );
 
-        var principalResult = await queryHandler.Handle(new GetCurrentPrincipalQuery(), CancellationToken.None);
+        var principalResult = await queryHandler.Handle(
+            new GetCurrentPrincipalQuery(),
+            CancellationToken.None
+        );
         principalResult.IsSuccess.Should().BeTrue();
         principalResult.Value.Permissions.Should().Equal(["tenants.view_self"]);
 
@@ -468,34 +532,102 @@ public sealed class SubscriptionSyncAndLifecycleCacheTests
         var crmPermId = Guid.NewGuid();
         var roleId = Guid.NewGuid();
 
-        db.Tenants.Add(new Tenant { Id = targetTenantId, Name = "Target", Code = "target", IsActive = true });
+        db.Tenants.Add(
+            new Tenant
+            {
+                Id = targetTenantId,
+                Name = "Target",
+                Code = "target",
+                IsActive = true,
+            }
+        );
         db.Admins.Add(admin);
         db.Permissions.AddRange(
-            new Permission { Id = selfPermId, Resource = "tenants", Action = "view_self", RequiredModule = "Identity", IsActive = true },
-            new Permission { Id = crmPermId, Resource = "crm.leads", Action = "view", RequiredModule = "CRM", IsActive = true }
+            new Permission
+            {
+                Id = selfPermId,
+                Resource = "tenants",
+                Action = "view_self",
+                RequiredModule = "Identity",
+                IsActive = true,
+            },
+            new Permission
+            {
+                Id = crmPermId,
+                Resource = "crm.leads",
+                Action = "view",
+                RequiredModule = "CRM",
+                IsActive = true,
+            }
         );
         db.TenantPermissions.AddRange(
-            new TenantPermission { Id = Guid.NewGuid(), TenantId = targetTenantId, PermissionId = selfPermId, AssignedBy = adminId, AssignedAt = DateTime.UtcNow, IsActive = true },
-            new TenantPermission { Id = Guid.NewGuid(), TenantId = targetTenantId, PermissionId = crmPermId, AssignedBy = adminId, AssignedAt = DateTime.UtcNow, IsActive = true }
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantId,
+                PermissionId = selfPermId,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantId,
+                PermissionId = crmPermId,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            }
         );
-        db.Roles.Add(new Role { Id = roleId, NameEn = "Sales", NameAr = "مبيعات", Code = "SALES", TenantId = targetTenantId, IsActive = true });
+        db.Roles.Add(
+            new Role
+            {
+                Id = roleId,
+                NameEn = "Sales",
+                NameAr = "مبيعات",
+                Code = "SALES",
+                TenantId = targetTenantId,
+                IsActive = true,
+            }
+        );
         db.RolePermissions.AddRange(
-            new RolePermission { Id = Guid.NewGuid(), RoleId = roleId, PermissionId = selfPermId, ScopeOverride = "own", IsActive = true },
-            new RolePermission { Id = Guid.NewGuid(), RoleId = roleId, PermissionId = crmPermId, ScopeOverride = "own", RestrictedFieldsJson = "[\"phone\"]", IsActive = true }
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = roleId,
+                PermissionId = selfPermId,
+                ScopeOverride = "own",
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = roleId,
+                PermissionId = crmPermId,
+                ScopeOverride = "own",
+                RestrictedFieldsJson = "[\"phone\"]",
+                IsActive = true,
+            }
         );
-        db.TenantMemberships.Add(new TenantMembership
-        {
-            Id = Guid.NewGuid(),
-            AdminId = adminId,
-            MemberTenantId = targetTenantId,
-            EffectiveRoleCode = "SALES",
-            GrantedAt = DateTime.UtcNow,
-            GrantedByAdminId = adminId,
-        });
+        db.TenantMemberships.Add(
+            new TenantMembership
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                MemberTenantId = targetTenantId,
+                EffectiveRoleCode = "SALES",
+                GrantedAt = DateTime.UtcNow,
+                GrantedByAdminId = adminId,
+            }
+        );
         await db.SaveChangesAsync();
 
-        var membershipContext = await new TenantMembershipContextResolver(db, featureChecker, catalog)
-            .ResolveAsync(adminId, targetTenantId);
+        var membershipContext = await new TenantMembershipContextResolver(
+            db,
+            featureChecker,
+            catalog
+        ).ResolveAsync(adminId, targetTenantId);
 
         membershipContext.Should().NotBeNull();
         membershipContext!.Permissions.Should().Equal(["tenants.view_self"]);

@@ -100,13 +100,13 @@ public sealed class ExternalRedirectUriValidator : IExternalRedirectUriValidator
     }
 
     private static bool IsVerifiedActiveTenantDomain(TenantDomain? domain) =>
-        domain is
-        {
-            IsVerified: true,
-            IsDeleted: false,
-            IsActive: true,
-            Tenant: { IsActive: true, IsDeleted: false, IsSuspended: false }
-        };
+        domain
+            is {
+                IsVerified: true,
+                IsDeleted: false,
+                IsActive: true,
+                Tenant: { IsActive: true, IsDeleted: false, IsSuspended: false }
+            };
 
     private static bool MatchesPlatformHost(
         Uri uri,

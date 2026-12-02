@@ -90,8 +90,7 @@ public sealed class SendPhoneVerificationCommandHandler
                 user,
                 _tenantRepository,
                 ct
-            )
-            || user.IsPhoneVerified
+            ) || user.IsPhoneVerified
         )
         {
             return new OtpSendResponse(true, null, null);

@@ -46,10 +46,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     private static readonly Guid ActorId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid EntityId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
-    private static ICurrentUser CreateMembershipCaller(
-        Guid tenantId,
-        params string[] permissions
-    )
+    private static ICurrentUser CreateMembershipCaller(Guid tenantId, params string[] permissions)
     {
         var user = Substitute.For<ICurrentUser>();
         var perms = new HashSet<string>(permissions, StringComparer.OrdinalIgnoreCase);
@@ -279,9 +276,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Forbidden);
-        await oppRepo
-            .DidNotReceive()
-            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await oppRepo.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -301,7 +296,14 @@ public sealed class ExportAndReportAuthorizationRefusalTests
 
         oppRepo
             .GetByIdWithTrackingAsync(EntityId, Arg.Any<CancellationToken>())
-            .Returns(new CrmOpportunity { Id = EntityId, TenantId = TenantA, Title = "Existing" });
+            .Returns(
+                new CrmOpportunity
+                {
+                    Id = EntityId,
+                    TenantId = TenantA,
+                    Title = "Existing",
+                }
+            );
         visibility
             .CanViewRecordAsync(
                 Arg.Any<CrmOpportunity>(),
@@ -568,9 +570,7 @@ public sealed class ExportAndReportAuthorizationRefusalTests
     public async Task GetComplianceReports_ShouldNotLeakGlobalOrCrossTenantReports_ToNonSuperAdminPlatformCaller()
     {
         var reportRepo = Substitute.For<IComplianceReportRepository>();
-        var caller = FakeCurrentUser
-            .Authenticated()
-            .WithPermissions("compliance_reports.view");
+        var caller = FakeCurrentUser.Authenticated().WithPermissions("compliance_reports.view");
 
         var handler = new GetComplianceReportsQueryHandler(
             reportRepo,
@@ -698,7 +698,8 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         );
         res2.IsFailure.Should().BeTrue();
         res2.Error.Type.Should().Be(ErrorType.Forbidden);
-        await repo.DidNotReceive().GetAllForTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .GetAllForTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -747,7 +748,8 @@ public sealed class ExportAndReportAuthorizationRefusalTests
         );
         res2.IsFailure.Should().BeTrue();
         res2.Error.Type.Should().Be(ErrorType.Forbidden);
-        await repo.DidNotReceive().GetActiveBaseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .GetActiveBaseAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

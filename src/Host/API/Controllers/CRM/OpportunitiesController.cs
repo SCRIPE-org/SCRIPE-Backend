@@ -47,6 +47,8 @@ public class OpportunitiesController : ControllerBase
         [FromQuery] string? search = null,
         [FromQuery] string? stageKey = null,
         [FromQuery] OpportunityStatus? status = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
@@ -57,7 +59,9 @@ public class OpportunitiesController : ControllerBase
             PageSize: pageSize,
             Search: search,
             Status: status,
-            StageKey: stageKey
+            StageKey: stageKey,
+            SortBy: sortBy,
+            SortDirection: sortDirection
         );
         var result = await _mediator.Send(query, ct);
 

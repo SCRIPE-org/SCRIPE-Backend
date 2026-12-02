@@ -28,10 +28,7 @@ public sealed class UserGroupsConcurrencyForwardingTests
         var mediator = Substitute.For<ISender>();
         SetGroupRolesCommand? captured = null;
         mediator
-            .Send(
-                Arg.Do<SetGroupRolesCommand>(cmd => captured = cmd),
-                Arg.Any<CancellationToken>()
-            )
+            .Send(Arg.Do<SetGroupRolesCommand>(cmd => captured = cmd), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
         var controller = new UserGroupsController(
@@ -74,9 +71,9 @@ public sealed class UserGroupsConcurrencyForwardingTests
         byte[] rowVersion = [9, 8, 7, 6, 5, 4, 3, 2];
         var actionResult = await controller.SetRestrictions(
             "enc-group",
-            new SetGroupRestrictionsRequest(
-                [new GroupRestrictionDto("crm.opportunities", ["amount"])]
-            )
+            new SetGroupRestrictionsRequest([
+                new GroupRestrictionDto("crm.opportunities", ["amount"]),
+            ])
             {
                 RowVersion = rowVersion,
             }
@@ -96,7 +93,10 @@ public sealed class UserGroupsConcurrencyForwardingTests
         var mediator = Substitute.For<ISender>();
         UpdateUserGroupCommand? captured = null;
         mediator
-            .Send(Arg.Do<UpdateUserGroupCommand>(cmd => captured = cmd), Arg.Any<CancellationToken>())
+            .Send(
+                Arg.Do<UpdateUserGroupCommand>(cmd => captured = cmd),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success());
 
         var controller = new UserGroupsController(
@@ -108,7 +108,10 @@ public sealed class UserGroupsConcurrencyForwardingTests
 
         var actionResult = await controller.UpdateUserGroup(
             "enc-group",
-            new UpdateUserGroupRequest("Ops", "عمليات", null, null, ["r1"], true) { RowVersion = rowVersion }
+            new UpdateUserGroupRequest("Ops", "عمليات", null, null, ["r1"], true)
+            {
+                RowVersion = rowVersion,
+            }
         );
 
         actionResult.Should().BeOfType<NoContentResult>();
@@ -159,10 +162,16 @@ public sealed class UserGroupsConcurrencyForwardingTests
         UpdateTenantCommand? capturedTenant = null;
         UpdateTenantPermissionsCommand? capturedPerms = null;
         mediator
-            .Send(Arg.Do<UpdateTenantCommand>(cmd => capturedTenant = cmd), Arg.Any<CancellationToken>())
+            .Send(
+                Arg.Do<UpdateTenantCommand>(cmd => capturedTenant = cmd),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success());
         mediator
-            .Send(Arg.Do<UpdateTenantPermissionsCommand>(cmd => capturedPerms = cmd), Arg.Any<CancellationToken>())
+            .Send(
+                Arg.Do<UpdateTenantPermissionsCommand>(cmd => capturedPerms = cmd),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success());
 
         var controller = new TenantsController(

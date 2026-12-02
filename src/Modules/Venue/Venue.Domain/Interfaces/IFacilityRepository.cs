@@ -15,6 +15,17 @@ public interface IFacilityRepository : IRepository<Facility, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Returns a paged, server-sorted list of facilities using allowlisted column keys.</summary>
+    Task<(IReadOnlyList<Facility> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid>? allowedIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, allowedIds, ct);
+
     /// <summary>Code is unique within its owning venue, not tenant-wide.</summary>
     Task<bool> CodeExistsAsync(
         Guid venueProfileId,

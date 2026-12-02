@@ -23,7 +23,12 @@ public sealed record SubscriptionChangedEvent(
     /// remove permissions rather than grant them.
     /// </summary>
     public bool IsRevocation =>
-        SubscriptionStatus is "Canceled" or "Expired" or "PendingPayment" or "Suspended" or "Revoked";
+        SubscriptionStatus
+            is "Canceled"
+                or "Expired"
+                or "PendingPayment"
+                or "Suspended"
+                or "Revoked";
 };
 
 /// <summary>

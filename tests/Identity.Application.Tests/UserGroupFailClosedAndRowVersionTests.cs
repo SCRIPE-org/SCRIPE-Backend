@@ -76,7 +76,12 @@ public sealed class UserGroupFailClosedAndRowVersionTests
         currentUser.HasPermissionForTenant("user_groups.update", TenantId).Returns(true);
 
         var handler = new SetGroupRolesCommandHandler(
-            repo, roleRepo, adminRepo, currentUser, enc, CreateLocalizer()
+            repo,
+            roleRepo,
+            adminRepo,
+            currentUser,
+            enc,
+            CreateLocalizer()
         );
 
         var result = await handler.Handle(
@@ -86,9 +91,12 @@ public sealed class UserGroupFailClosedAndRowVersionTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await repo
-            .DidNotReceive()
-            .SetRolesAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>());
+        await repo.DidNotReceive()
+            .SetRolesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IEnumerable<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -134,7 +142,12 @@ public sealed class UserGroupFailClosedAndRowVersionTests
         );
 
         var handler = new SetGroupRolesCommandHandler(
-            repo, roleRepo, adminRepo, currentUser, enc, CreateLocalizer()
+            repo,
+            roleRepo,
+            adminRepo,
+            currentUser,
+            enc,
+            CreateLocalizer()
         );
 
         var result = await handler.Handle(
@@ -191,8 +204,7 @@ public sealed class UserGroupFailClosedAndRowVersionTests
         emptyFields.IsFailure.Should().BeTrue();
         emptyFields.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
 
-        await repo
-            .DidNotReceive()
+        await repo.DidNotReceive()
             .SetRestrictionsAsync(
                 Arg.Any<Guid>(),
                 Arg.Any<IEnumerable<UserGroupRestriction>>(),

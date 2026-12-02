@@ -43,7 +43,14 @@ public sealed class ComplianceDsrTenantIsolationTests
             .Returns(-1);
         _regulationRepo
             .GetByCodeAsync("GDPR", Arg.Any<CancellationToken>())
-            .Returns(new RegulationProfile { Id = Guid.NewGuid(), Code = "GDPR", DsrDeadlineDays = 30 });
+            .Returns(
+                new RegulationProfile
+                {
+                    Id = Guid.NewGuid(),
+                    Code = "GDPR",
+                    DsrDeadlineDays = 30,
+                }
+            );
         _enc.Encrypt(Arg.Any<Guid>()).Returns("enc-dsr-id");
         return new SubmitDsrCommandHandler(
             _dsrRepo,
@@ -63,17 +70,33 @@ public sealed class ComplianceDsrTenantIsolationTests
         var victimUserId = Guid.NewGuid();
         _ownershipVerifier
             .VerifySubjectAsync(victimUserId, CoreSubjectType.User, Arg.Any<CancellationToken>())
-            .Returns(new DsrSubjectOwnershipResult(Exists: true, HomeTenantId: tenantB, IsProtectedAdmin: false));
+            .Returns(
+                new DsrSubjectOwnershipResult(
+                    Exists: true,
+                    HomeTenantId: tenantB,
+                    IsProtectedAdmin: false
+                )
+            );
 
         var result = await CreateSubmitHandler()
             .Handle(
-                new SubmitDsrCommand(tenantA, SubjectType.User, victimUserId, "victim@b.test", DsrRequestType.Erasure, "GDPR", null),
+                new SubmitDsrCommand(
+                    tenantA,
+                    SubjectType.User,
+                    victimUserId,
+                    "victim@b.test",
+                    DsrRequestType.Erasure,
+                    "GDPR",
+                    null
+                ),
                 CancellationToken.None
             );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Contain("NotFound");
-        await _dsrRepo.DidNotReceive().AddAsync(Arg.Any<DataSubjectRequest>(), Arg.Any<CancellationToken>());
+        await _dsrRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<DataSubjectRequest>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -82,12 +105,30 @@ public sealed class ComplianceDsrTenantIsolationTests
         var tenantA = Guid.NewGuid();
         var platformAdminId = Guid.NewGuid();
         _ownershipVerifier
-            .VerifySubjectAsync(platformAdminId, CoreSubjectType.Admin, Arg.Any<CancellationToken>())
-            .Returns(new DsrSubjectOwnershipResult(Exists: true, HomeTenantId: null, IsProtectedAdmin: true));
+            .VerifySubjectAsync(
+                platformAdminId,
+                CoreSubjectType.Admin,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new DsrSubjectOwnershipResult(
+                    Exists: true,
+                    HomeTenantId: null,
+                    IsProtectedAdmin: true
+                )
+            );
 
         var result = await CreateSubmitHandler()
             .Handle(
-                new SubmitDsrCommand(tenantA, SubjectType.Admin, platformAdminId, "root@scripe.org", DsrRequestType.Export, "GDPR", null),
+                new SubmitDsrCommand(
+                    tenantA,
+                    SubjectType.Admin,
+                    platformAdminId,
+                    "root@scripe.org",
+                    DsrRequestType.Export,
+                    "GDPR",
+                    null
+                ),
                 CancellationToken.None
             );
 
@@ -104,18 +145,38 @@ public sealed class ComplianceDsrTenantIsolationTests
     {
         var protectedAdminId = Guid.NewGuid();
         _ownershipVerifier
-            .VerifySubjectAsync(protectedAdminId, CoreSubjectType.Admin, Arg.Any<CancellationToken>())
-            .Returns(new DsrSubjectOwnershipResult(Exists: true, HomeTenantId: null, IsProtectedAdmin: true));
+            .VerifySubjectAsync(
+                protectedAdminId,
+                CoreSubjectType.Admin,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new DsrSubjectOwnershipResult(
+                    Exists: true,
+                    HomeTenantId: null,
+                    IsProtectedAdmin: true
+                )
+            );
 
         var result = await CreateSubmitHandler()
             .Handle(
-                new SubmitDsrCommand(null, SubjectType.Admin, protectedAdminId, "root@scripe.org", requestType, "GDPR", null),
+                new SubmitDsrCommand(
+                    null,
+                    SubjectType.Admin,
+                    protectedAdminId,
+                    "root@scripe.org",
+                    requestType,
+                    "GDPR",
+                    null
+                ),
                 CancellationToken.None
             );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _dsrRepo.DidNotReceive().AddAsync(Arg.Any<DataSubjectRequest>(), Arg.Any<CancellationToken>());
+        await _dsrRepo
+            .DidNotReceive()
+            .AddAsync(Arg.Any<DataSubjectRequest>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -16,7 +16,9 @@ public sealed record GetAuditLogsQuery(
     string? CorrelationId = null,
     DateTime? DateFrom = null,
     DateTime? DateTo = null,
-    bool? IsSuccess = null
+    bool? IsSuccess = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<AuditLogListResponse>>>, IRequireFeature
 {
     /// <summary>Gets the feature flag name required to execute this query.</summary>

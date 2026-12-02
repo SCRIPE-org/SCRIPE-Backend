@@ -40,7 +40,9 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         public override DateTimeOffset GetUtcNow() => FixedNow;
     }
 
-    private static SessionRelayAuthenticator CreateAuthenticator(CentralFederationOptions? federation = null)
+    private static SessionRelayAuthenticator CreateAuthenticator(
+        CentralFederationOptions? federation = null
+    )
     {
         var cache = new MemoryCacheService(
             new MemoryCache(new MemoryCacheOptions()),
@@ -79,10 +81,18 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         context.Response.Body = new MemoryStream();
 
         var ts = FixedNow.ToUnixTimeSeconds().ToString();
-        var bodySha = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(bodyJson))).ToLowerInvariant();
-        var canonical = $"{method.ToUpperInvariant()}\n{path}\n{bodySha}\n{nonce}\n{ts}\n203.0.113.10";
+        var bodySha = Convert
+            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(bodyJson)))
+            .ToLowerInvariant();
+        var canonical =
+            $"{method.ToUpperInvariant()}\n{path}\n{bodySha}\n{nonce}\n{ts}\n203.0.113.10";
         var sig = Convert
-            .ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(canonical)))
+            .ToHexString(
+                HMACSHA256.HashData(
+                    Encoding.UTF8.GetBytes(secret),
+                    Encoding.UTF8.GetBytes(canonical)
+                )
+            )
             .ToLowerInvariant();
 
         context.Request.Headers[SessionRelayAuthenticator.TimestampHeader] = ts;
@@ -106,7 +116,9 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         env.EnvironmentName.Returns("Production");
         var branding = MsOptions.Create(new BrandingSettings());
         var mediator = Substitute.For<ISender>();
-        var path = isAdminEndpoint ? "/api/v1/auth/admin/2fa/verify" : "/api/v1/auth/user/2fa/verify";
+        var path = isAdminEndpoint
+            ? "/api/v1/auth/admin/2fa/verify"
+            : "/api/v1/auth/user/2fa/verify";
 
         var middleware = new CookieAuthMiddleware(
             async ctx =>
@@ -114,29 +126,60 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
                 IActionResult actionResult;
                 if (isAdminEndpoint)
                 {
-                    mediator.Send(Arg.Any<Verify2FACommand>(), Arg.Any<CancellationToken>())
-                        .Returns(Result.Success(new Verify2FAResult("jwt-a", "rt-a", DateTime.UtcNow.AddMinutes(15), StaySignedIn: true, IsExternalSsoFlow: isExternalSsoFlow)));
+                    mediator
+                        .Send(Arg.Any<Verify2FACommand>(), Arg.Any<CancellationToken>())
+                        .Returns(
+                            Result.Success(
+                                new Verify2FAResult(
+                                    "jwt-a",
+                                    "rt-a",
+                                    DateTime.UtcNow.AddMinutes(15),
+                                    StaySignedIn: true,
+                                    IsExternalSsoFlow: isExternalSsoFlow
+                                )
+                            )
+                        );
                     var ctrl = new AdminAuthController(mediator, branding)
                     {
                         ControllerContext = new ControllerContext { HttpContext = ctx },
                     };
-                    actionResult = await ctrl.Verify2FA(new Verify2FARequest("admin", "pw", "123456"));
+                    actionResult = await ctrl.Verify2FA(
+                        new Verify2FARequest("admin", "pw", "123456")
+                    );
                 }
                 else
                 {
-                    mediator.Send(Arg.Any<VerifyUser2FACommand>(), Arg.Any<CancellationToken>())
-                        .Returns(Result.Success(new TokenResponse("jwt-u", "rt-u", DateTime.UtcNow.AddMinutes(15), StaySignedIn: true, IsExternalSsoFlow: isExternalSsoFlow)));
+                    mediator
+                        .Send(Arg.Any<VerifyUser2FACommand>(), Arg.Any<CancellationToken>())
+                        .Returns(
+                            Result.Success(
+                                new TokenResponse(
+                                    "jwt-u",
+                                    "rt-u",
+                                    DateTime.UtcNow.AddMinutes(15),
+                                    StaySignedIn: true,
+                                    IsExternalSsoFlow: isExternalSsoFlow
+                                )
+                            )
+                        );
                     var ctrl = new UserAuthController(mediator, branding)
                     {
                         ControllerContext = new ControllerContext { HttpContext = ctx },
                     };
-                    actionResult = await ctrl.Verify2FA(new Verify2FARequest("user", "pw", "123456"));
+                    actionResult = await ctrl.Verify2FA(
+                        new Verify2FARequest("user", "pw", "123456")
+                    );
                 }
 
                 var ok = (ObjectResult)actionResult;
                 ctx.Response.StatusCode = ok.StatusCode ?? StatusCodes.Status200OK;
                 ctx.Response.ContentType = "application/json";
-                await ctx.Response.WriteAsync(JsonSerializer.Serialize(ok.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+                await ctx.Response.WriteAsync(
+                    JsonSerializer.Serialize(
+                        ok.Value,
+                        new JsonSerializerOptions(JsonSerializerDefaults.Web)
+                    )
+                );
             },
             env,
             NullLogger<CookieAuthMiddleware>.Instance,
@@ -152,14 +195,20 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
 
         await middleware.InvokeAsync(httpContext);
 
-        httpContext.Items.ContainsKey("Scripe.Auth.PreserveOidcSession").Should().Be(isExternalSsoFlow);
+        httpContext
+            .Items.ContainsKey("Scripe.Auth.PreserveOidcSession")
+            .Should()
+            .Be(isExternalSsoFlow);
         var setCookies = httpContext.Response.Headers.SetCookie.ToArray();
         var rtPrefix = $"{branding.Value.RefreshTokenCookie}=";
         var oidcPrefix = $"{branding.Value.OidcSessionCookie}=";
         setCookies.Any(c => c!.StartsWith(rtPrefix, StringComparison.Ordinal)).Should().BeTrue();
         var deletesOidc = setCookies.Any(c =>
             c!.StartsWith($"{oidcPrefix};", StringComparison.Ordinal)
-            || (c.StartsWith(oidcPrefix, StringComparison.Ordinal) && c.Contains("1970", StringComparison.Ordinal))
+            || (
+                c.StartsWith(oidcPrefix, StringComparison.Ordinal)
+                && c.Contains("1970", StringComparison.Ordinal)
+            )
         );
         deletesOidc.Should().Be(!isExternalSsoFlow);
 
@@ -175,46 +224,97 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
         var env = Substitute.For<IWebHostEnvironment>();
         env.EnvironmentName.Returns("Production");
         var branding = MsOptions.Create(new BrandingSettings());
-        var cookieOpts = MsOptions.Create(new CookieAuthOptions { CookieMaxAge = TimeSpan.FromDays(7) });
+        var cookieOpts = MsOptions.Create(
+            new CookieAuthOptions { CookieMaxAge = TimeSpan.FromDays(7) }
+        );
         var auth = CreateAuthenticator();
         var mediator = Substitute.For<ISender>();
         const string path = "/api/v1/auth/qr-login/session/qr-123/status";
 
         // 1. Forged signature MUST fail closed 401 BEFORE calling _mediator.Send (preserving single-use QR session)
-        var forgedCtx = CreateSignedContext(HttpMethods.Get, path, string.Empty, "nonce-qr-forged-0001", "wrong-secret-012345678901234567890123456");
+        var forgedCtx = CreateSignedContext(
+            HttpMethods.Get,
+            path,
+            string.Empty,
+            "nonce-qr-forged-0001",
+            "wrong-secret-012345678901234567890123456"
+        );
         var ctrlForged = new QrLoginController(mediator, env, branding, auth, cookieOpts)
         {
             ControllerContext = new ControllerContext { HttpContext = forgedCtx },
         };
-        var forgedRes = (ObjectResult)await ctrlForged.CheckStatus("qr-123", CancellationToken.None);
+        var forgedRes = (ObjectResult)
+            await ctrlForged.CheckStatus("qr-123", CancellationToken.None);
         forgedRes.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
-        await mediator.DidNotReceive().Send(Arg.Any<CheckQrSessionStatusCommand>(), Arg.Any<CancellationToken>());
+        await mediator
+            .DidNotReceive()
+            .Send(Arg.Any<CheckQrSessionStatusCommand>(), Arg.Any<CancellationToken>());
 
         // 2. Approved relay poll emits X-Scripe-Relay-Refresh-* headers and ZERO Set-Cookie headers
-        mediator.Send(Arg.Any<CheckQrSessionStatusCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new QrSessionStatusResponse("approved", "qr-jwt", DateTime.UtcNow.AddMinutes(15), "Admin", null, "/dashboard", RefreshToken: "qr-rt-1", StaySignedIn: true)));
-        var validCtx = CreateSignedContext(HttpMethods.Get, path, string.Empty, "nonce-qr-approved-0002");
+        mediator
+            .Send(Arg.Any<CheckQrSessionStatusCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new QrSessionStatusResponse(
+                        "approved",
+                        "qr-jwt",
+                        DateTime.UtcNow.AddMinutes(15),
+                        "Admin",
+                        null,
+                        "/dashboard",
+                        RefreshToken: "qr-rt-1",
+                        StaySignedIn: true
+                    )
+                )
+            );
+        var validCtx = CreateSignedContext(
+            HttpMethods.Get,
+            path,
+            string.Empty,
+            "nonce-qr-approved-0002"
+        );
         var ctrlValid = new QrLoginController(mediator, env, branding, auth, cookieOpts)
         {
             ControllerContext = new ControllerContext { HttpContext = validCtx },
         };
         var okRes = await ctrlValid.CheckStatus("qr-123", CancellationToken.None);
         okRes.Should().BeOfType<OkObjectResult>();
-        validCtx.Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader].ToString().Should().Be("qr-rt-1");
-        validCtx.Response.Headers[SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader].ToString().Should().Be("604800");
+        validCtx
+            .Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader]
+            .ToString()
+            .Should()
+            .Be("qr-rt-1");
+        validCtx
+            .Response.Headers[SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader]
+            .ToString()
+            .Should()
+            .Be("604800");
         validCtx.Response.Headers.SetCookie.Count.Should().Be(0);
         validCtx.Response.Headers.CacheControl.ToString().Should().Be("no-store");
 
         // 3. Pending relay poll emits 200 OK with zero Set-Cookie and zero relay refresh headers
-        mediator.Send(Arg.Any<CheckQrSessionStatusCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new QrSessionStatusResponse("pending", null, null, null, null, null)));
-        var pendingCtx = CreateSignedContext(HttpMethods.Get, path, string.Empty, "nonce-qr-pending-0003");
+        mediator
+            .Send(Arg.Any<CheckQrSessionStatusCommand>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(new QrSessionStatusResponse("pending", null, null, null, null, null))
+            );
+        var pendingCtx = CreateSignedContext(
+            HttpMethods.Get,
+            path,
+            string.Empty,
+            "nonce-qr-pending-0003"
+        );
         var ctrlPending = new QrLoginController(mediator, env, branding, auth, cookieOpts)
         {
             ControllerContext = new ControllerContext { HttpContext = pendingCtx },
         };
-        (await ctrlPending.CheckStatus("qr-123", CancellationToken.None)).Should().BeOfType<OkObjectResult>();
-        pendingCtx.Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshTokenHeader).Should().BeFalse();
+        (await ctrlPending.CheckStatus("qr-123", CancellationToken.None))
+            .Should()
+            .BeOfType<OkObjectResult>();
+        pendingCtx
+            .Response.Headers.ContainsKey(SessionRelayAuthenticator.ResponseRefreshTokenHeader)
+            .Should()
+            .BeFalse();
         pendingCtx.Response.Headers.SetCookie.Count.Should().Be(0);
     }
 
@@ -254,12 +354,23 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             auth
         );
 
-        var ctx = CreateSignedContext(HttpMethods.Post, path, """{"refreshToken":"incoming-rt"}""", nonce);
+        var ctx = CreateSignedContext(
+            HttpMethods.Post,
+            path,
+            """{"refreshToken":"incoming-rt"}""",
+            nonce
+        );
         await middleware.InvokeAsync(ctx);
 
         ctx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
-        ctx.Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader].ToString().Should().Be("rt-rotated");
-        ctx.Response.Headers[SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader].ToString().Should().Be(staySignedIn ? "604800" : "0");
+        ctx.Response.Headers[SessionRelayAuthenticator.ResponseRefreshTokenHeader]
+            .ToString()
+            .Should()
+            .Be("rt-rotated");
+        ctx.Response.Headers[SessionRelayAuthenticator.ResponseRefreshMaxAgeHeader]
+            .ToString()
+            .Should()
+            .Be(staySignedIn ? "604800" : "0");
         ctx.Response.Headers.SetCookie.Count.Should().Be(0);
         ctx.Response.Body.Position = 0;
         var json = await new StreamReader(ctx.Response.Body).ReadToEndAsync();
@@ -287,7 +398,12 @@ public sealed class SessionRelayParityAndScopedOidcCookieTests
             CreateAuthenticator()
         );
 
-        var ctx = CreateSignedContext(HttpMethods.Post, "/api/v1/auth/admin/sessions/revoke-all", """{"refreshToken":"current-rt"}""", "nonce-revoke-all-0001");
+        var ctx = CreateSignedContext(
+            HttpMethods.Post,
+            "/api/v1/auth/admin/sessions/revoke-all",
+            """{"refreshToken":"current-rt"}""",
+            "nonce-revoke-all-0001"
+        );
         await middleware.InvokeAsync(ctx);
 
         ctx.Response.StatusCode.Should().Be(StatusCodes.Status200OK);

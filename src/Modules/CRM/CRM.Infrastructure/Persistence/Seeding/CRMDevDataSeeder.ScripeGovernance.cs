@@ -10,8 +10,7 @@ namespace CRM.Infrastructure.Persistence.Seeding;
 /// </summary>
 public partial class CRMDevDataSeeder
 {
-    private static readonly string LegacyScripeDevGovernanceConfigJson =
-        """
+    private static readonly string LegacyScripeDevGovernanceConfigJson = """
         {"customFields":[{"id":"cf-scripe-opp-rollout-sites","entityTypeKey":"crm.opportunity","key":"deployment_site_count","labelEn":"Target Deployment Sites","labelAr":"عدد الفروع المستهدفة","valueType":"Number","isRequired":false,"defaultStageGateKey":"default.proposal","createdAtIso":"2026-01-01T00:00:00.000Z"},{"id":"cf-scripe-opp-msa-ref","entityTypeKey":"crm.opportunity","key":"msa_contract_reference","labelEn":"MSA / Legal Reference ID","labelAr":"رقم مرجع الاتفاقية القانونية","valueType":"Text","isRequired":false,"defaultStageGateKey":"default.negotiation","createdAtIso":"2026-01-01T00:00:00.000Z"}],"crmRoles":[{"id":"pipe-role-deal-desk","key":"pipe_role:deal_desk","nameEn":"SCRIPE Deal Desk Approver","nameAr":"معتمد مكتب صفقات سكرايب","descriptionEn":"Reviews EGP pricing tiers, multi-branch discounts, and SLA commitments.","descriptionAr":"يراجع خطط التسعير بالجنيه المصري وخصومات الفروع المتعددة ومستويات الخدمة.","memberNames":["Nourhan Zaki","Karim El-Naggar"],"maxApprovalThresholdAmount":500000,"backupRoleKey":"pipe_role:commercial_director","color":"blue","permissions":["crm.opportunities.read","crm.opportunities.stage","crm.opportunities.stage.override"],"isSystem":true},{"id":"pipe-role-commercial-director","key":"pipe_role:commercial_director","nameEn":"SCRIPE Commercial Director Sign-Off","nameAr":"اعتماد المدير التجاري - سكرايب","descriptionEn":"Executive commercial sign-off for enterprise club rollouts and federation deals.","descriptionAr":"الاعتماد التجاري التنفيذي لعقود الأندية الكبرى والاتحادات الرياضية.","memberNames":["Karim El-Naggar","SCRIPE Admin"],"maxApprovalThresholdAmount":2000000,"backupRoleKey":null,"color":"indigo","permissions":["crm.opportunities.read","crm.opportunities.stage","crm.opportunities.stage.override","crm.opportunities.close","crm.workflow_roles.manage"],"isSystem":true}],"buyingCommitteeRoles":[{"key":"DecisionMaker","labelEn":"Club / Federation Decision Maker","labelAr":"صانع القرار","isSystem":true},{"key":"ExecutiveSponsor","labelEn":"Board / Executive Sponsor","labelAr":"الراعي التنفيذي","isSystem":true},{"key":"TechnicalEvaluator","labelEn":"IT & Ops Evaluator","labelAr":"المقيّم التقني والتشغيلي","isSystem":true}],"configuredLossReasons":[{"code":"TIMING_DEFERRED","labelEn":"Timing / Budget Cycle Deferred","labelAr":"تأجيل التوقيت أو دورة الميزانية"},{"code":"SCOPE_MISMATCH","labelEn":"Scope / Facility Fit Mismatch","labelAr":"عدم ملاءمة النطاق"},{"code":"COMPETITOR","labelEn":"Lost to Competing System","labelAr":"خسارة لصالح نظام منافس"},{"code":"PRICING","labelEn":"Commercial Terms / Pricing","labelAr":"التسعير أو الشروط التجارية"}],"configuredActivityTypes":[{"code":"Note","labelEn":"Note","labelAr":"ملاحظة"},{"code":"CallLog","labelEn":"Call Log","labelAr":"سجل مكالمة"},{"code":"MeetingLog","labelEn":"Demo / Meeting Log","labelAr":"سجل عرض أو اجتماع"}]}
         """.Trim();
 
@@ -175,11 +174,7 @@ public partial class CRMDevDataSeeder
                         maxApprovalThresholdAmount = (decimal?)null,
                         backupRoleKey = (string?)"pipe_role:deal_desk",
                         color = "cyan",
-                        permissions = new[]
-                        {
-                            "crm.opportunities.read",
-                            "crm.opportunities.stage",
-                        },
+                        permissions = new[] { "crm.opportunities.read", "crm.opportunities.stage" },
                         isSystem = true,
                     },
                     new

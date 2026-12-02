@@ -54,16 +54,14 @@ public sealed class UserMultiTenantVerificationAndRecoveryTests
     {
         var svc = Substitute.For<ISecurityPolicyService>();
         svc.GetEffectivePolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
-            .Returns(ci =>
-                new EffectiveSecurityPolicyDto(
-                    ci.Arg<Guid?>(),
-                    new PasswordPolicyDto(8, 128, true, false, true, false, null, 3, false),
-                    new LockoutPolicyDto(5, 15),
-                    new MfaPolicyDto(false),
-                    new SessionPolicyDto(30, 7, 60, null),
-                    new VerificationPolicyDto(10, 15, 5, 15, 5, 30)
-                )
-            );
+            .Returns(ci => new EffectiveSecurityPolicyDto(
+                ci.Arg<Guid?>(),
+                new PasswordPolicyDto(8, 128, true, false, true, false, null, 3, false),
+                new LockoutPolicyDto(5, 15),
+                new MfaPolicyDto(false),
+                new SessionPolicyDto(30, 7, 60, null),
+                new VerificationPolicyDto(10, 15, 5, 15, 5, 30)
+            ));
         svc.GetPasswordPolicyAsync(Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new PasswordPolicyDto(8, 128, true, false, true, false, null, 3, false));
         return svc;
@@ -101,12 +99,50 @@ public sealed class UserMultiTenantVerificationAndRecoveryTests
             await seedDb.Database.EnsureCreatedAsync();
             await seedDb.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS \"IX_Users_Email\";");
             seedDb.Tenants.AddRange(
-                new Tenant { Id = tenantA, Name = "Alpha Club", Code = "alpha", IsActive = true },
-                new Tenant { Id = tenantB, Name = "Beta Club", Code = "beta", IsActive = true }
+                new Tenant
+                {
+                    Id = tenantA,
+                    Name = "Alpha Club",
+                    Code = "alpha",
+                    IsActive = true,
+                },
+                new Tenant
+                {
+                    Id = tenantB,
+                    Name = "Beta Club",
+                    Code = "beta",
+                    IsActive = true,
+                }
             );
             seedDb.Users.AddRange(
-                new User { Id = userAId, TenantId = tenantA, Username = "athlete_alpha", Email = email, PhoneNumber = phone, PasswordHash = "hash-a", IsActive = true, IsAccountActivated = true, IsEmailVerified = true, IsPhoneVerified = true, CreatedAt = DateTime.UtcNow.AddDays(-5) },
-                new User { Id = userBId, TenantId = tenantB, Username = "athlete_beta", Email = email, PhoneNumber = phone, PasswordHash = "hash-b", IsActive = true, IsAccountActivated = true, IsEmailVerified = false, IsPhoneVerified = false, CreatedAt = DateTime.UtcNow.AddDays(-1) }
+                new User
+                {
+                    Id = userAId,
+                    TenantId = tenantA,
+                    Username = "athlete_alpha",
+                    Email = email,
+                    PhoneNumber = phone,
+                    PasswordHash = "hash-a",
+                    IsActive = true,
+                    IsAccountActivated = true,
+                    IsEmailVerified = true,
+                    IsPhoneVerified = true,
+                    CreatedAt = DateTime.UtcNow.AddDays(-5),
+                },
+                new User
+                {
+                    Id = userBId,
+                    TenantId = tenantB,
+                    Username = "athlete_beta",
+                    Email = email,
+                    PhoneNumber = phone,
+                    PasswordHash = "hash-b",
+                    IsActive = true,
+                    IsAccountActivated = true,
+                    IsEmailVerified = false,
+                    IsPhoneVerified = false,
+                    CreatedAt = DateTime.UtcNow.AddDays(-1),
+                }
             );
             await seedDb.SaveChangesAsync();
         }
@@ -144,28 +180,50 @@ public sealed class UserMultiTenantVerificationAndRecoveryTests
 
         await using (var db = CreateDb(conn, tenantBCurrentUser))
         {
-            var otp = new OtpService(new OtpCodeRepository(db), new IdentityUnitOfWork(db), verifyOpts);
+            var otp = new OtpService(
+                new OtpCodeRepository(db),
+                new IdentityUnitOfWork(db),
+                verifyOpts
+            );
             var userRepo = new UserRepository(db);
             var uow = new IdentityUnitOfWork(db);
 
             await new SendEmailVerificationCommandHandler(
-                otp, emailSender, userRepo, localizer, policySvc, currentUser: tenantBCurrentUser
+                otp,
+                emailSender,
+                userRepo,
+                localizer,
+                policySvc,
+                currentUser: tenantBCurrentUser
             ).Handle(new SendEmailVerificationCommand(email), CancellationToken.None);
 
             sentEmailCodes.Count.Should().Be(1);
             var verifyEmailRes = await new VerifyEmailCommandHandler(
-                otp, userRepo, uow, localizer, currentUser: tenantBCurrentUser
+                otp,
+                userRepo,
+                uow,
+                localizer,
+                currentUser: tenantBCurrentUser
             ).Handle(new VerifyEmailCommand(email, sentEmailCodes[0]), CancellationToken.None);
             verifyEmailRes.IsSuccess.Should().BeTrue();
 
             await new SendPhoneVerificationCommandHandler(
-                otp, smsSender, userRepo, localizer, policySvc, currentUser: tenantBCurrentUser
+                otp,
+                smsSender,
+                userRepo,
+                localizer,
+                policySvc,
+                currentUser: tenantBCurrentUser
             ).Handle(new SendPhoneVerificationCommand(phone), CancellationToken.None);
 
             sentSms.Count.Should().Be(1);
             var smsCode = Regex.Match(sentSms[0], @"\b(\d{6})\b").Groups[1].Value;
             var verifyPhoneRes = await new VerifyPhoneCommandHandler(
-                otp, userRepo, uow, localizer, currentUser: tenantBCurrentUser
+                otp,
+                userRepo,
+                uow,
+                localizer,
+                currentUser: tenantBCurrentUser
             ).Handle(new VerifyPhoneCommand(phone, smsCode), CancellationToken.None);
             verifyPhoneRes.IsSuccess.Should().BeTrue();
         }
@@ -200,14 +258,63 @@ public sealed class UserMultiTenantVerificationAndRecoveryTests
             await seedDb.Database.EnsureCreatedAsync();
             await seedDb.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS \"IX_Users_Email\";");
             seedDb.Tenants.AddRange(
-                new Tenant { Id = tenantA, Name = "Alpha", Code = "alpha", IsActive = true },
-                new Tenant { Id = tenantB, Name = "Beta", Code = "beta", IsActive = true },
-                new Tenant { Id = tenantSuspended, Name = "Gamma", Code = "gamma", IsActive = true, IsSuspended = true }
+                new Tenant
+                {
+                    Id = tenantA,
+                    Name = "Alpha",
+                    Code = "alpha",
+                    IsActive = true,
+                },
+                new Tenant
+                {
+                    Id = tenantB,
+                    Name = "Beta",
+                    Code = "beta",
+                    IsActive = true,
+                },
+                new Tenant
+                {
+                    Id = tenantSuspended,
+                    Name = "Gamma",
+                    Code = "gamma",
+                    IsActive = true,
+                    IsSuspended = true,
+                }
             );
             seedDb.Users.AddRange(
-                new User { Id = userAId, TenantId = tenantA, Username = "u_a", Email = email, PasswordHash = "hash-tenant-a", IsActive = true, IsAccountActivated = true, CreatedAt = DateTime.UtcNow.AddDays(-10) },
-                new User { Id = userBId, TenantId = tenantB, Username = "u_b", Email = email, PasswordHash = "hash-tenant-b", IsActive = true, IsAccountActivated = true, CreatedAt = DateTime.UtcNow.AddDays(-1) },
-                new User { Id = userSuspendedId, TenantId = tenantSuspended, Username = "u_c", Email = email, PasswordHash = "hash-tenant-c", IsActive = true, IsAccountActivated = true, CreatedAt = DateTime.UtcNow }
+                new User
+                {
+                    Id = userAId,
+                    TenantId = tenantA,
+                    Username = "u_a",
+                    Email = email,
+                    PasswordHash = "hash-tenant-a",
+                    IsActive = true,
+                    IsAccountActivated = true,
+                    CreatedAt = DateTime.UtcNow.AddDays(-10),
+                },
+                new User
+                {
+                    Id = userBId,
+                    TenantId = tenantB,
+                    Username = "u_b",
+                    Email = email,
+                    PasswordHash = "hash-tenant-b",
+                    IsActive = true,
+                    IsAccountActivated = true,
+                    CreatedAt = DateTime.UtcNow.AddDays(-1),
+                },
+                new User
+                {
+                    Id = userSuspendedId,
+                    TenantId = tenantSuspended,
+                    Username = "u_c",
+                    Email = email,
+                    PasswordHash = "hash-tenant-c",
+                    IsActive = true,
+                    IsAccountActivated = true,
+                    CreatedAt = DateTime.UtcNow,
+                }
             );
             await seedDb.SaveChangesAsync();
         }
@@ -217,7 +324,14 @@ public sealed class UserMultiTenantVerificationAndRecoveryTests
         var authEmailSender = Substitute.For<IEmailSender>();
         emailSender.ForRole(EmailSenderRole.Auth).Returns(authEmailSender);
         authEmailSender
-            .When(s => s.SendTemplatedEmailAsync(email, "PasswordReset", Arg.Any<IDictionary<string, string>>(), Arg.Any<CancellationToken>()))
+            .When(s =>
+                s.SendTemplatedEmailAsync(
+                    email,
+                    "PasswordReset",
+                    Arg.Any<IDictionary<string, string>>(),
+                    Arg.Any<CancellationToken>()
+                )
+            )
             .Do(ci => resetCodes.Add(ci.Arg<IDictionary<string, string>>()["Code"]));
 
         var tenantBCurrentUser = Substitute.For<ICurrentUser>();
@@ -231,44 +345,101 @@ public sealed class UserMultiTenantVerificationAndRecoveryTests
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Hash("NewBetaPass@123").Returns("updated-hash-tenant-b");
         var validator = Substitute.For<ITenantPasswordValidator>();
-        validator.ValidateAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<PasswordValidationContext?>(), Arg.Any<CancellationToken>())
+        validator
+            .ValidateAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<PasswordValidationContext?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success());
 
         await using (var db = CreateDb(conn, tenantBCurrentUser))
         {
-            var otp = new OtpService(new OtpCodeRepository(db), new IdentityUnitOfWork(db), verifyOpts);
+            var otp = new OtpService(
+                new OtpCodeRepository(db),
+                new IdentityUnitOfWork(db),
+                verifyOpts
+            );
             var userRepo = new UserRepository(db);
             var uow = new IdentityUnitOfWork(db);
             var mutationSvc = new PasswordMutationService(
-                hasher, validator, policySvc, Substitute.For<IPasswordHistoryRepository>(),
-                Substitute.For<IAdminRepository>(), userRepo, Substitute.For<IRefreshTokenRepository>(),
-                uow, Substitute.For<IAccountRevocationCache>(), Substitute.For<IAuditHubSubscriptionRegistry>(),
-                Substitute.For<IAuditService>(), emailSender, tenantBCurrentUser, localizer,
+                hasher,
+                validator,
+                policySvc,
+                Substitute.For<IPasswordHistoryRepository>(),
+                Substitute.For<IAdminRepository>(),
+                userRepo,
+                Substitute.For<IRefreshTokenRepository>(),
+                uow,
+                Substitute.For<IAccountRevocationCache>(),
+                Substitute.For<IAuditHubSubscriptionRegistry>(),
+                Substitute.For<IAuditService>(),
+                emailSender,
+                tenantBCurrentUser,
+                localizer,
                 NullLogger<PasswordMutationService>.Instance
             );
 
             await new RequestPasswordResetCommandHandler(
-                otp, emailSender, userRepo, policySvc, NullLogger<RequestPasswordResetCommandHandler>.Instance,
-                tenantBCurrentUser, idEncryption
+                otp,
+                emailSender,
+                userRepo,
+                policySvc,
+                NullLogger<RequestPasswordResetCommandHandler>.Instance,
+                tenantBCurrentUser,
+                idEncryption
             ).Handle(new RequestPasswordResetCommand(email), CancellationToken.None);
 
             resetCodes.Count.Should().Be(1);
 
             var badScopeRes = await new ResetPasswordWithOtpCommandHandler(
-                otp, userRepo, mutationSvc, uow, localizer, tenantBCurrentUser, idEncryption
-            ).Handle(new ResetPasswordWithOtpCommand(email, resetCodes[0], "NewBetaPass@123", TenantId: "bad-enc"), CancellationToken.None);
+                otp,
+                userRepo,
+                mutationSvc,
+                uow,
+                localizer,
+                tenantBCurrentUser,
+                idEncryption
+            ).Handle(
+                new ResetPasswordWithOtpCommand(
+                    email,
+                    resetCodes[0],
+                    "NewBetaPass@123",
+                    TenantId: "bad-enc"
+                ),
+                CancellationToken.None
+            );
             badScopeRes.IsFailure.Should().BeTrue();
 
             var suspendedUser = Substitute.For<ICurrentUser>();
             suspendedUser.TenantId.Returns(tenantSuspended);
             var suspendedRes = await new ResetPasswordWithOtpCommandHandler(
-                otp, userRepo, mutationSvc, uow, localizer, suspendedUser, idEncryption
-            ).Handle(new ResetPasswordWithOtpCommand(email, resetCodes[0], "NewBetaPass@123"), CancellationToken.None);
+                otp,
+                userRepo,
+                mutationSvc,
+                uow,
+                localizer,
+                suspendedUser,
+                idEncryption
+            ).Handle(
+                new ResetPasswordWithOtpCommand(email, resetCodes[0], "NewBetaPass@123"),
+                CancellationToken.None
+            );
             suspendedRes.IsFailure.Should().BeTrue();
 
             var okRes = await new ResetPasswordWithOtpCommandHandler(
-                otp, userRepo, mutationSvc, uow, localizer, tenantBCurrentUser, idEncryption
-            ).Handle(new ResetPasswordWithOtpCommand(email, resetCodes[0], "NewBetaPass@123"), CancellationToken.None);
+                otp,
+                userRepo,
+                mutationSvc,
+                uow,
+                localizer,
+                tenantBCurrentUser,
+                idEncryption
+            ).Handle(
+                new ResetPasswordWithOtpCommand(email, resetCodes[0], "NewBetaPass@123"),
+                CancellationToken.None
+            );
             okRes.IsSuccess.Should().BeTrue();
         }
 
@@ -276,7 +447,9 @@ public sealed class UserMultiTenantVerificationAndRecoveryTests
         {
             var userA = await checkDb.Users.IgnoreQueryFilters().SingleAsync(u => u.Id == userAId);
             var userB = await checkDb.Users.IgnoreQueryFilters().SingleAsync(u => u.Id == userBId);
-            var userC = await checkDb.Users.IgnoreQueryFilters().SingleAsync(u => u.Id == userSuspendedId);
+            var userC = await checkDb
+                .Users.IgnoreQueryFilters()
+                .SingleAsync(u => u.Id == userSuspendedId);
             userA.PasswordHash.Should().Be("hash-tenant-a");
             userB.PasswordHash.Should().Be("updated-hash-tenant-b");
             userC.PasswordHash.Should().Be("hash-tenant-c");

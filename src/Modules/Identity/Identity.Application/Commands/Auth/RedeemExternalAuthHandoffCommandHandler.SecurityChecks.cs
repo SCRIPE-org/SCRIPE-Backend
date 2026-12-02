@@ -47,7 +47,11 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             if (adminError is not null)
                 return Result.Failure<ExternalAuthHandoffResultDto>(adminError);
 
-            var tenantError = await ValidateTenantHealthAsync(admin.Tenant, admin.TenantId ?? ticket.TargetTenantId, ct);
+            var tenantError = await ValidateTenantHealthAsync(
+                admin.Tenant,
+                admin.TenantId ?? ticket.TargetTenantId,
+                ct
+            );
             if (tenantError is not null)
                 return Result.Failure<ExternalAuthHandoffResultDto>(tenantError);
         }
@@ -55,7 +59,9 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
         if (ticket.PendingExternalLink is { } pendingLink)
         {
             if (pendingLink.AdminId != callerId)
-                return Result.Failure<ExternalAuthHandoffResultDto>(Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]));
+                return Result.Failure<ExternalAuthHandoffResultDto>(
+                    Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+                );
 
             if (_externalLoginRepository is null || _unitOfWork is null)
                 return Result.Failure<ExternalAuthHandoffResultDto>(
@@ -96,7 +102,10 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             ct
         );
         if (bySubject.Any(l => l.AdminId != pendingLink.AdminId))
-            return Error.Conflict("SSO_IDENTITY_LINKED_ELSEWHERE", _l["sso.identityLinkedElsewhere"]);
+            return Error.Conflict(
+                "SSO_IDENTITY_LINKED_ELSEWHERE",
+                _l["sso.identityLinkedElsewhere"]
+            );
 
         var legacySubject = await _externalLoginRepository.ListLegacyBySlugAndKeyAsync(
             pendingLink.ProviderName,
@@ -104,7 +113,10 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             ct
         );
         if (legacySubject.Any(l => l.AdminId != pendingLink.AdminId))
-            return Error.Conflict("SSO_IDENTITY_LINKED_ELSEWHERE", _l["sso.identityLinkedElsewhere"]);
+            return Error.Conflict(
+                "SSO_IDENTITY_LINKED_ELSEWHERE",
+                _l["sso.identityLinkedElsewhere"]
+            );
 
         var existingForAdmin = await _externalLoginRepository.GetByAdminAndIdentityProviderAsync(
             pendingLink.AdminId,
@@ -166,7 +178,11 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             return Error.Unauthorized(ErrorCodes.SessionRevoked, _l["session.revoked"]);
         }
 
-        var isUser = string.Equals(ticket.PrincipalType, "user", StringComparison.OrdinalIgnoreCase);
+        var isUser = string.Equals(
+            ticket.PrincipalType,
+            "user",
+            StringComparison.OrdinalIgnoreCase
+        );
         if (!isUser && _adminRepository is not null)
         {
             var admin =
@@ -194,12 +210,18 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
             if (user is not null)
             {
                 if (!user.IsActive || user.IsDeleted || !user.IsAccountActivated)
-                    return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+                    return Error.Unauthorized(
+                        ErrorCodes.AccountDeactivated,
+                        _l["auth.accountDeactivated"]
+                    );
                 if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTime.UtcNow)
                 {
                     return Error.Unauthorized(
                         ErrorCodes.AccountLocked,
-                        AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, user.LockoutEnd)
+                        AccountLockoutRecordingHelper.FormatAccountLockedMessage(
+                            _l,
+                            user.LockoutEnd
+                        )
                     );
                 }
 
@@ -235,7 +257,12 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
     )
     {
         var tenant = loadedTenant;
-        if (tenant is null && tenantId.HasValue && tenantId.Value != Guid.Empty && _tenantRepository is not null)
+        if (
+            tenant is null
+            && tenantId.HasValue
+            && tenantId.Value != Guid.Empty
+            && _tenantRepository is not null
+        )
             tenant = await _tenantRepository.GetByIdAsync(tenantId.Value, ct);
 
         if (tenant is null)
@@ -243,7 +270,10 @@ public sealed partial class RedeemExternalAuthHandoffCommandHandler
 
         if (tenant.IsSuspended)
         {
-            var locKey = tenant.SuspensionType == "Canceled" ? "auth.tenantCanceled" : "auth.tenantSuspended";
+            var locKey =
+                tenant.SuspensionType == "Canceled"
+                    ? "auth.tenantCanceled"
+                    : "auth.tenantSuspended";
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 

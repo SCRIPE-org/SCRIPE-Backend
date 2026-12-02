@@ -25,9 +25,7 @@ public sealed class SendManualEmailCommandValidator : AbstractValidator<SendManu
         RuleFor(v => v.TemplateKey).MaximumLength(100).When(v => v.TemplateKey != null);
         RuleFor(v => v.TemplateLanguage).MaximumLength(10).When(v => v.TemplateLanguage != null);
         RuleFor(v => v.Subject).NotEmpty().MaximumLength(500);
-        RuleFor(v => v.Body)
-            .NotEmpty()
-            .When(v => string.IsNullOrWhiteSpace(v.TemplateKey));
+        RuleFor(v => v.Body).NotEmpty().When(v => string.IsNullOrWhiteSpace(v.TemplateKey));
         RuleFor(v => v.Body).MaximumLength(MaxBodyLength).When(v => v.Body != null);
         RuleFor(v => v.SignatureHtml)
             .MaximumLength(MaxSignatureLength)

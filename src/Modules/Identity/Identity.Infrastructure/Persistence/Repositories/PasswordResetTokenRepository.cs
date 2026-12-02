@@ -115,10 +115,7 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
 
         var changed = await _context
             .PasswordResetTokens.Where(t =>
-                t.Id == tokenId
-                && !t.IsDeleted
-                && !t.IsConsumed
-                && t.FailedAttempts < maxAttempts
+                t.Id == tokenId && !t.IsDeleted && !t.IsConsumed && t.FailedAttempts < maxAttempts
             )
             .ExecuteUpdateAsync(
                 setters =>
@@ -190,10 +187,7 @@ public sealed class PasswordResetTokenRepository : IPasswordResetTokenRepository
     {
         var email = normalizedEmail.Trim().ToLowerInvariant();
         var query = _context.PasswordResetTokens.Where(t =>
-            !t.IsDeleted
-            && t.NormalizedEmail == email
-            && t.Purpose == purpose
-            && !t.IsConsumed
+            !t.IsDeleted && t.NormalizedEmail == email && t.Purpose == purpose && !t.IsConsumed
         );
 
         if (scopedTenantId.HasValue)

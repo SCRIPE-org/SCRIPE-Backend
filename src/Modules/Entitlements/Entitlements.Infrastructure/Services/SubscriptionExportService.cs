@@ -580,7 +580,9 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
         if (!string.IsNullOrWhiteSpace(data.FilterType) && data.FilterType != "all")
             sb.AppendLine($"# Filter:       Type = {SanitizeCsvCommentToken(data.FilterType)}");
         if (!string.IsNullOrWhiteSpace(data.FilterEdition) && data.FilterEdition != "all")
-            sb.AppendLine($"# Filter:       Edition = {SanitizeCsvCommentToken(data.FilterEdition)}");
+            sb.AppendLine(
+                $"# Filter:       Edition = {SanitizeCsvCommentToken(data.FilterEdition)}"
+            );
         if (data.FilterDateFrom.HasValue)
             sb.AppendLine($"# Filter:       From = {data.FilterDateFrom.Value:yyyy-MM-dd}");
         if (data.FilterDateTo.HasValue)
@@ -691,7 +693,9 @@ public sealed class SubscriptionExportService : ISubscriptionExportService
             .Replace("\u2029", " ", StringComparison.Ordinal);
 
     private static string SanitizeCsvCommentToken(string? value) =>
-        string.IsNullOrEmpty(value) ? string.Empty : CsvFormulaGuard.Neutralize(StripLineBreaks(value));
+        string.IsNullOrEmpty(value)
+            ? string.Empty
+            : CsvFormulaGuard.Neutralize(StripLineBreaks(value));
 
     // ════════════════════════════════════════════════════════════════
     //  PDF  ·  QuestPDF  ·  Landscape A4

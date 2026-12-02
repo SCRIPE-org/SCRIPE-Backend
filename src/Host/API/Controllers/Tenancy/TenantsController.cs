@@ -58,6 +58,8 @@ public sealed partial class TenantsController : ControllerBase
     /// <param name="pageSize">The number of items per page, clamped to 1..100.</param>
     /// <param name="search">Optional search filter.</param>
     /// <param name="parentTenantId">Optional encrypted parent tenant identifier.</param>
+    /// <param name="sortBy">Optional allowlisted column sort key.</param>
+    /// <param name="sortDirection">Optional sort direction (<c>asc</c> or <c>desc</c>).</param>
     /// <returns>A paginated list of tenants.</returns>
     [HttpGet]
     [PermissionRequired("tenants.view")]
@@ -66,12 +68,21 @@ public sealed partial class TenantsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] string? parentTenantId = null
+        [FromQuery] string? parentTenantId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null
     )
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var query = new GetTenantsQuery(page, pageSize, search, parentTenantId);
+        var query = new GetTenantsQuery(
+            page,
+            pageSize,
+            search,
+            parentTenantId,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);

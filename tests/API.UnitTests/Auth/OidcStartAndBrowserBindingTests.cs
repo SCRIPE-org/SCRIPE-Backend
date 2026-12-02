@@ -56,7 +56,11 @@ public sealed class OidcStartAndBrowserBindingTests
                 }
         );
         var tenancy = MsOptions.Create(
-            new TenancySettings { FrontendBaseUrl = "https://admin.scripe.org", AuthBaseUrl = AuthOrigin }
+            new TenancySettings
+            {
+                FrontendBaseUrl = "https://admin.scripe.org",
+                AuthBaseUrl = AuthOrigin,
+            }
         );
 
         return new OidcClientController(
@@ -83,7 +87,9 @@ public sealed class OidcStartAndBrowserBindingTests
             .Returns(ci =>
             {
                 captured = ci.ArgAt<InitiateOidcChallengeCommand>(0);
-                return Result.Success(new OidcChallengeResultDto("https://idp.example/auth", null, "state-1"));
+                return Result.Success(
+                    new OidcChallengeResultDto("https://idp.example/auth", null, "state-1")
+                );
             });
 
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
@@ -94,15 +100,24 @@ public sealed class OidcStartAndBrowserBindingTests
         httpsContext.Request.Host = new HostString("api.scripe.org");
 
         var bindingHash = ExternalAuthTokenHash.HashBase64Url(ExternalAuthTokenHash.NewToken());
-        var httpsCtrl = CreateOidcController(mediator, httpsContext, redirectValidator: redirectValidator);
-        var res = (await httpsCtrl.Start(
-            "enc-idp",
-            returnOrigin: PortalOrigin,
-            returnPath: "/members",
-            staySignedIn: true,
-            browserBindingHash: bindingHash,
-            ct: CancellationToken.None
-        )).Should().BeOfTypeAndWhich<RedirectResult>().Subject;
+        var httpsCtrl = CreateOidcController(
+            mediator,
+            httpsContext,
+            redirectValidator: redirectValidator
+        );
+        var res = (
+            await httpsCtrl.Start(
+                "enc-idp",
+                returnOrigin: PortalOrigin,
+                returnPath: "/members",
+                staySignedIn: true,
+                browserBindingHash: bindingHash,
+                ct: CancellationToken.None
+            )
+        )
+            .Should()
+            .BeOfTypeAndWhich<RedirectResult>()
+            .Subject;
 
         res.Url.Should().Be("https://idp.example/auth");
         httpsContext.Response.Headers.CacheControl.ToString().Should().Be("no-store, no-cache");
@@ -114,7 +129,9 @@ public sealed class OidcStartAndBrowserBindingTests
         setCookie.ToLowerInvariant().Should().Contain("path=/");
         setCookie.ToLowerInvariant().Should().Contain("max-age=600");
 
-        var txStart = setCookie.IndexOf("__Host-scripe_oidc_tx=", StringComparison.Ordinal) + "__Host-scripe_oidc_tx=".Length;
+        var txStart =
+            setCookie.IndexOf("__Host-scripe_oidc_tx=", StringComparison.Ordinal)
+            + "__Host-scripe_oidc_tx=".Length;
         var txEnd = setCookie.IndexOf(';', txStart);
         var rawTxNonce = Uri.UnescapeDataString(setCookie[txStart..txEnd]);
         captured.Should().NotBeNull();
@@ -147,14 +164,34 @@ public sealed class OidcStartAndBrowserBindingTests
         http.Request.Scheme = "https";
         var ctrl = CreateOidcController(mediator, http, redirectValidator: redirectValidator);
 
-        var missing = (await ctrl.Start("enc-idp", returnOrigin: PortalOrigin, browserBindingHash: null, ct: CancellationToken.None))
-            .Should().BeOfTypeAndWhich<RedirectResult>().Subject;
+        var missing = (
+            await ctrl.Start(
+                "enc-idp",
+                returnOrigin: PortalOrigin,
+                browserBindingHash: null,
+                ct: CancellationToken.None
+            )
+        )
+            .Should()
+            .BeOfTypeAndWhich<RedirectResult>()
+            .Subject;
         missing.Url.Should().Be($"{PortalOrigin}/sso/callback?error_code=sso_csrf_failed");
 
-        var malformed = (await ctrl.Start("enc-idp", returnOrigin: PortalOrigin, browserBindingHash: "short-invalid!", ct: CancellationToken.None))
-            .Should().BeOfTypeAndWhich<RedirectResult>().Subject;
+        var malformed = (
+            await ctrl.Start(
+                "enc-idp",
+                returnOrigin: PortalOrigin,
+                browserBindingHash: "short-invalid!",
+                ct: CancellationToken.None
+            )
+        )
+            .Should()
+            .BeOfTypeAndWhich<RedirectResult>()
+            .Subject;
         malformed.Url.Should().Be($"{PortalOrigin}/sso/callback?error_code=sso_csrf_failed");
-        await mediator.DidNotReceiveWithAnyArgs().Send(Arg.Any<InitiateOidcChallengeCommand>(), default);
+        await mediator
+            .DidNotReceiveWithAnyArgs()
+            .Send(Arg.Any<InitiateOidcChallengeCommand>(), default);
     }
 
     [Fact]
@@ -164,13 +201,19 @@ public sealed class OidcStartAndBrowserBindingTests
         var ctrl = CreateOidcController(mediator, new DefaultHttpContext());
 
         var bad = await ctrl.Challenge(
-            new OidcChallengeRequest("enc-idp", ReturnOrigin: PortalOrigin, BrowserBindingHash: "bad"),
+            new OidcChallengeRequest(
+                "enc-idp",
+                ReturnOrigin: PortalOrigin,
+                BrowserBindingHash: "bad"
+            ),
             CancellationToken.None
         );
         var obj = bad.Should().BeOfTypeAndWhich<ObjectResult>().Subject;
         obj.StatusCode.Should().Be(StatusCodes.Status422UnprocessableEntity);
         JsonSerializer.Serialize(obj.Value).Should().Contain("SSO_CSRF_FAILED");
-        await mediator.DidNotReceiveWithAnyArgs().Send(Arg.Any<InitiateOidcChallengeCommand>(), default);
+        await mediator
+            .DidNotReceiveWithAnyArgs()
+            .Send(Arg.Any<InitiateOidcChallengeCommand>(), default);
     }
 
     [Fact]
@@ -181,23 +224,40 @@ public sealed class OidcStartAndBrowserBindingTests
         redirectValidator.IsAllowedAsync(PortalOrigin, Arg.Any<CancellationToken>()).Returns(true);
 
         var expectedTxHash = ExternalAuthTokenHash.HashBase64Url(ExternalAuthTokenHash.NewToken());
-        stateStore.ConsumeAsync("st-err", Arg.Any<CancellationToken>()).Returns(
-            new ExternalAuthStateTicket
-            {
-                ReturnOrigin = PortalOrigin,
-                ApiTxNonceHash = expectedTxHash,
-            }
-        );
+        stateStore
+            .ConsumeAsync("st-err", Arg.Any<CancellationToken>())
+            .Returns(
+                new ExternalAuthStateTicket
+                {
+                    ReturnOrigin = PortalOrigin,
+                    ApiTxNonceHash = expectedTxHash,
+                }
+            );
 
         var http1 = new DefaultHttpContext();
         http1.Request.Headers.Cookie = "__Host-scripe_oidc_tx=wrong-nonce-value";
-        var ctrl1 = CreateOidcController(Substitute.For<ISender>(), http1, stateStore, redirectValidator: redirectValidator);
-        var errRedirect = (await ctrl1.CallbackGet(null, "st-err", "access_denied", null, CancellationToken.None))
-            .Should().BeOfTypeAndWhich<RedirectResult>().Subject;
+        var ctrl1 = CreateOidcController(
+            Substitute.For<ISender>(),
+            http1,
+            stateStore,
+            redirectValidator: redirectValidator
+        );
+        var errRedirect = (
+            await ctrl1.CallbackGet(null, "st-err", "access_denied", null, CancellationToken.None)
+        )
+            .Should()
+            .BeOfTypeAndWhich<RedirectResult>()
+            .Subject;
 
-        errRedirect.Url.Should().Be($"{PortalOrigin}/sso/callback?error_code=sso_csrf_failed&state=st-err");
+        errRedirect
+            .Url.Should()
+            .Be($"{PortalOrigin}/sso/callback?error_code=sso_csrf_failed&state=st-err");
         await stateStore.Received(1).ConsumeAsync("st-err", Arg.Any<CancellationToken>());
-        http1.Response.Headers.SetCookie.ToString().ToLowerInvariant().Should().Contain("max-age=0");
+        http1
+            .Response.Headers.SetCookie.ToString()
+            .ToLowerInvariant()
+            .Should()
+            .Contain("max-age=0");
 
         // Code/state callback forwards PresentedApiTxNonce and maps SSO_CSRF_FAILED -> sso_csrf_failed.
         var mediator = Substitute.For<ISender>();
@@ -207,32 +267,63 @@ public sealed class OidcStartAndBrowserBindingTests
             .Returns(ci =>
             {
                 seen = ci.ArgAt<ProcessOidcCallbackCommand>(0);
-                return Result.Failure<OidcAuthResult>(Error.Forbidden("SSO_CSRF_FAILED", "CSRF failed"));
+                return Result.Failure<OidcAuthResult>(
+                    Error.Forbidden("SSO_CSRF_FAILED", "CSRF failed")
+                );
             });
-        stateStore.ConsumeFallbackOriginAsync("st-code", Arg.Any<CancellationToken>()).Returns(PortalOrigin);
+        stateStore
+            .ConsumeFallbackOriginAsync("st-code", Arg.Any<CancellationToken>())
+            .Returns(PortalOrigin);
 
         // Production / HTTPS ignores tossed fallback scripe_oidc_tx cookie when __Host-scripe_oidc_tx is absent.
         var http2 = new DefaultHttpContext();
         http2.Request.Scheme = "https";
         http2.Request.Headers.Cookie = "scripe_oidc_tx=tossed-subdomain-nonce";
-        var ctrl2 = CreateOidcController(mediator, http2, stateStore, redirectValidator: redirectValidator);
-        var csrfRedirect = (await ctrl2.CallbackGet("auth-c", "st-code", null, null, CancellationToken.None))
-            .Should().BeOfTypeAndWhich<RedirectResult>().Subject;
+        var ctrl2 = CreateOidcController(
+            mediator,
+            http2,
+            stateStore,
+            redirectValidator: redirectValidator
+        );
+        var csrfRedirect = (
+            await ctrl2.CallbackGet("auth-c", "st-code", null, null, CancellationToken.None)
+        )
+            .Should()
+            .BeOfTypeAndWhich<RedirectResult>()
+            .Subject;
 
         seen!.PresentedApiTxNonce.Should().BeNull();
-        csrfRedirect.Url.Should().Be($"{PortalOrigin}/sso/callback?error_code=sso_csrf_failed&state=st-code");
-        http2.Response.Headers.SetCookie.ToString().ToLowerInvariant().Should().Contain("max-age=0");
+        csrfRedirect
+            .Url.Should()
+            .Be($"{PortalOrigin}/sso/callback?error_code=sso_csrf_failed&state=st-code");
+        http2
+            .Response.Headers.SetCookie.ToString()
+            .ToLowerInvariant()
+            .Should()
+            .Contain("max-age=0");
 
         // Dev plain HTTP honors and expires scripe_oidc_tx fallback cookie.
         var devEnv = Substitute.For<IHostEnvironment>();
         devEnv.EnvironmentName.Returns(Environments.Development);
-        var devHttp = new DefaultHttpContext { RequestServices = new ServiceCollection().AddSingleton(devEnv).BuildServiceProvider() };
+        var devHttp = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddSingleton(devEnv).BuildServiceProvider(),
+        };
         devHttp.Request.Scheme = "http";
         devHttp.Request.Headers.Cookie = "scripe_oidc_tx=dev-stale-nonce";
-        var devCtrl = CreateOidcController(mediator, devHttp, stateStore, redirectValidator: redirectValidator);
+        var devCtrl = CreateOidcController(
+            mediator,
+            devHttp,
+            stateStore,
+            redirectValidator: redirectValidator
+        );
         await devCtrl.CallbackGet("auth-c", "st-code", null, null, CancellationToken.None);
         seen!.PresentedApiTxNonce.Should().Be("dev-stale-nonce");
-        devHttp.Response.Headers.SetCookie.ToString().ToLowerInvariant().Should().Contain("max-age=0");
+        devHttp
+            .Response.Headers.SetCookie.ToString()
+            .ToLowerInvariant()
+            .Should()
+            .Contain("max-age=0");
     }
 
     [Fact]
@@ -256,41 +347,108 @@ public sealed class OidcStartAndBrowserBindingTests
                 return new IssuedHandoffHandle("hc", "hs", DateTime.UtcNow.AddMinutes(2));
             });
 
-        var opts = MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true });
+        var opts = MsOptions.Create(
+            new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+        );
         var tenancy = MsOptions.Create(new TenancySettings { AuthBaseUrl = AuthOrigin });
         var ctrl = new SamlClientController(
-            saml, mediator, cache, loc, urls, validator, NullLogger<SamlClientController>.Instance, handoffs, opts, tenancy
+            saml,
+            mediator,
+            cache,
+            loc,
+            urls,
+            validator,
+            NullLogger<SamlClientController>.Instance,
+            handoffs,
+            opts,
+            tenancy
         )
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
 
         var pid = Guid.NewGuid();
-        var denied = (await ctrl.Login(pid, returnOrigin: PortalOrigin, browserBindingHash: null, ct: CancellationToken.None))
-            .Should().BeOfTypeAndWhich<RedirectResult>().Subject;
+        var denied = (
+            await ctrl.Login(
+                pid,
+                returnOrigin: PortalOrigin,
+                browserBindingHash: null,
+                ct: CancellationToken.None
+            )
+        )
+            .Should()
+            .BeOfTypeAndWhich<RedirectResult>()
+            .Subject;
         denied.Url.Should().Be($"{PortalOrigin}/sso/callback?error_code=sso_csrf_failed");
 
         var bindingHash = ExternalAuthTokenHash.HashBase64Url(ExternalAuthTokenHash.NewToken());
-        saml.CreateLoginRequestUrlWithContextAsync(pid, null, Arg.Any<ExternalLoginInitiationContext>(), Arg.Any<CancellationToken>())
+        saml.CreateLoginRequestUrlWithContextAsync(
+                pid,
+                null,
+                Arg.Any<ExternalLoginInitiationContext>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Success("https://idp.example/saml"));
-        var started = (await ctrl.Login(pid, returnOrigin: PortalOrigin, browserBindingHash: bindingHash, ct: CancellationToken.None))
-            .Should().BeOfTypeAndWhich<RedirectResult>().Subject;
+        var started = (
+            await ctrl.Login(
+                pid,
+                returnOrigin: PortalOrigin,
+                browserBindingHash: bindingHash,
+                ct: CancellationToken.None
+            )
+        )
+            .Should()
+            .BeOfTypeAndWhich<RedirectResult>()
+            .Subject;
         started.Url.Should().Be("https://idp.example/saml");
-        await saml.Received(1).CreateLoginRequestUrlWithContextAsync(
-            pid, null, Arg.Is<ExternalLoginInitiationContext>(c => c.BrowserBindingHash == bindingHash), Arg.Any<CancellationToken>()
-        );
+        await saml.Received(1)
+            .CreateLoginRequestUrlWithContextAsync(
+                pid,
+                null,
+                Arg.Is<ExternalLoginInitiationContext>(c => c.BrowserBindingHash == bindingHash),
+                Arg.Any<CancellationToken>()
+            );
 
         // ACS forwards ticket.BrowserBindingHash to AuthenticateExternalSamlUserCommand and stores it on handoff ticket.
-        var claims = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "saml-sub")], "saml"));
+        var claims = new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "saml-sub")], "saml")
+        );
         saml.ValidateAssertionAsync(pid, Arg.Any<HttpRequest>(), Arg.Any<CancellationToken>())
-            .Returns(SamlAssertionResult.Success(claims, new ExternalAuthStateTicket
-            {
-                Purpose = ExternalAuthPurposes.Login, ReturnOrigin = PortalOrigin, BrowserBindingHash = bindingHash,
-            }, false, null, PortalOrigin));
-        mediator.Send(Arg.Is<AuthenticateExternalSamlUserCommand>(c => c.BrowserBindingHash == bindingHash), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new SamlAuthResult(
-                "jwt", "rt", "admin", null, null, null, false, BrowserBindingHash: bindingHash
-            )));
+            .Returns(
+                SamlAssertionResult.Success(
+                    claims,
+                    new ExternalAuthStateTicket
+                    {
+                        Purpose = ExternalAuthPurposes.Login,
+                        ReturnOrigin = PortalOrigin,
+                        BrowserBindingHash = bindingHash,
+                    },
+                    false,
+                    null,
+                    PortalOrigin
+                )
+            );
+        mediator
+            .Send(
+                Arg.Is<AuthenticateExternalSamlUserCommand>(c =>
+                    c.BrowserBindingHash == bindingHash
+                ),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new SamlAuthResult(
+                        "jwt",
+                        "rt",
+                        "admin",
+                        null,
+                        null,
+                        null,
+                        false,
+                        BrowserBindingHash: bindingHash
+                    )
+                )
+            );
 
         await ctrl.AssertionConsumerService(pid, CancellationToken.None);
         savedTicket.Should().NotBeNull();

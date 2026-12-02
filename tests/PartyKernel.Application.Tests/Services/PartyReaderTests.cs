@@ -1,8 +1,17 @@
+using System.Data.Common;
 using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 using Core.Application.Localization;
+using Core.Infrastructure.Database;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NSubstitute;
 using PartyKernel.Domain.Entities;
+using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
+using PartyKernel.Infrastructure.Persistence;
+using PartyKernel.Infrastructure.Persistence.Repositories;
 using PartyKernel.Infrastructure.Services;
 using Xunit;
 
@@ -84,5 +93,199 @@ public sealed class PartyReaderTests
                 absentResult.Error,
                 "a foreign party and a non-existent party must be enumeration-safe: identical to the caller"
             );
+    }
+
+    [Fact]
+    public async Task GetDisplayNamesByIdsAsync_EmptyOrInvalidInputs_ShortCircuitsWithoutQueryingRepository()
+    {
+        var tenantId = Guid.NewGuid();
+
+        var emptyResult = await _reader.GetDisplayNamesByIdsAsync(
+            tenantId,
+            Array.Empty<Guid>(),
+            CancellationToken.None
+        );
+        var emptyGuidsResult = await _reader.GetDisplayNamesByIdsAsync(
+            tenantId,
+            [Guid.Empty, Guid.Empty],
+            CancellationToken.None
+        );
+        var emptyTenantResult = await _reader.GetDisplayNamesByIdsAsync(
+            Guid.Empty,
+            [Guid.NewGuid()],
+            CancellationToken.None
+        );
+
+        emptyResult.Should().BeEmpty();
+        emptyGuidsResult.Should().BeEmpty();
+        emptyTenantResult.Should().BeEmpty();
+        _repository.DidNotReceive().AsNoTracking();
+    }
+
+    [Fact]
+    public async Task GetDisplayNamesByIdsAsync_RelationalBatch_EnforcesTenantIsolationSoftDeleteAndSingleQuery()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var partyA1 = new Party
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantA,
+            Type = PartyType.Organization,
+            DisplayName = "Al-Ahly Sporting Club",
+        };
+        var partyA2 = new Party
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantA,
+            Type = PartyType.Person,
+            DisplayName = "Nour El-Sherbini",
+        };
+        var deletedPartyA = new Party
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantA,
+            Type = PartyType.Person,
+            DisplayName = "Deleted Member",
+            IsDeleted = true,
+        };
+        var foreignPartyB = new Party
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantB,
+            Type = PartyType.Organization,
+            DisplayName = "Foreign Tenant Club",
+        };
+        var missingPartyId = Guid.NewGuid();
+
+        await using var db = new PartyReaderRelationalDatabase();
+        await using (var seedA = db.CreateContext(tenantA))
+        {
+            seedA.Parties.AddRange(partyA1, partyA2, deletedPartyA);
+            await seedA.SaveChangesAsync();
+        }
+        await using (var seedB = db.CreateContext(tenantB))
+        {
+            seedB.Parties.Add(foreignPartyB);
+            await seedB.SaveChangesAsync();
+        }
+
+        var counter = new QueryCountInterceptor();
+        await using var readContextA = db.CreateContext(tenantA, counter);
+        var readerA = new PartyReader(new PartyRepository(readContextA));
+
+        // Duplicate IDs + Guid.Empty + soft-deleted + foreign-tenant + non-existent must all resolve in 1 query.
+        var result = await readerA.GetDisplayNamesByIdsAsync(
+            tenantA,
+            [
+                partyA1.Id,
+                partyA2.Id,
+                partyA1.Id,
+                Guid.Empty,
+                deletedPartyA.Id,
+                foreignPartyB.Id,
+                missingPartyId,
+            ],
+            CancellationToken.None
+        );
+
+        counter.ExecutedReaderCount.Should().Be(1);
+        readContextA.ChangeTracker.Entries<Party>().Should().BeEmpty();
+        result.Should().HaveCount(2);
+        result[partyA1.Id].Should().Be("Al-Ahly Sporting Club");
+        result[partyA2.Id].Should().Be("Nour El-Sherbini");
+        result.ContainsKey(deletedPartyA.Id).Should().BeFalse();
+        result.ContainsKey(foreignPartyB.Id).Should().BeFalse();
+        result.ContainsKey(missingPartyId).Should().BeFalse();
+        result.ContainsKey(Guid.Empty).Should().BeFalse();
+
+        // Defense-in-depth: even if ambient DbContext tenant is tenantB, querying for tenantA returns empty.
+        await using var readContextB = db.CreateContext(tenantB);
+        var readerB = new PartyReader(new PartyRepository(readContextB));
+        var crossTenantAttempt = await readerB.GetDisplayNamesByIdsAsync(
+            tenantA,
+            [foreignPartyB.Id, partyA1.Id],
+            CancellationToken.None
+        );
+        crossTenantAttempt.Should().BeEmpty();
+    }
+
+    private sealed class QueryCountInterceptor : DbCommandInterceptor
+    {
+        public int ExecutedReaderCount { get; private set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            ExecutedReaderCount++;
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class PartyReaderRelationalDatabase : IAsyncDisposable
+    {
+        private readonly SqliteConnection _connection;
+        private readonly string _connectionString;
+
+        public PartyReaderRelationalDatabase()
+        {
+            _connectionString =
+                $"Data Source=file:party-reader-{Guid.NewGuid():N}?mode=memory&cache=shared";
+            _connection = new SqliteConnection(_connectionString);
+            _connection.Open();
+            using var context = CreateContext(Guid.Empty);
+            context.Database.EnsureCreated();
+        }
+
+        public PartyKernelDbContext CreateContext(Guid tenantId, params IInterceptor[] interceptors)
+        {
+            var builder = new DbContextOptionsBuilder<SqlitePartyKernelDbContext>().UseSqlite(
+                _connectionString
+            );
+            if (interceptors.Length > 0)
+            {
+                builder.AddInterceptors(interceptors);
+            }
+
+            var currentUser = Substitute.For<ICurrentUser>();
+            currentUser.TenantId.Returns(tenantId);
+            currentUser.EffectiveTenantId.Returns(tenantId);
+            return new SqlitePartyKernelDbContext(
+                builder.Options,
+                new DatabaseOptions { Provider = "PostgreSql" },
+                currentUser
+            );
+        }
+
+        public ValueTask DisposeAsync() => _connection.DisposeAsync();
+    }
+
+    private sealed class SqlitePartyKernelDbContext(
+        DbContextOptions<SqlitePartyKernelDbContext> options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser currentUser
+    ) : PartyKernelDbContext(options, databaseOptions, currentUser)
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                var rowVersion = entityType.FindProperty("RowVersion");
+                if (rowVersion is not null && rowVersion.ClrType == typeof(byte[]))
+                {
+                    rowVersion.ValueGenerated = Microsoft
+                        .EntityFrameworkCore
+                        .Metadata
+                        .ValueGenerated
+                        .Never;
+                    rowVersion.SetDefaultValue(new byte[] { 1, 0, 0, 0, 0, 0, 0, 0 });
+                }
+            }
+        }
     }
 }

@@ -86,13 +86,19 @@ public sealed partial class RequireMfaEnrollmentMiddleware
                 }
             }
             else if (
-                context.Items.TryGetValue(TenantContextRequestItemKeys.ValidatedContextMode, out var modeObj)
+                context.Items.TryGetValue(
+                    TenantContextRequestItemKeys.ValidatedContextMode,
+                    out var modeObj
+                )
                 && string.Equals(
                     modeObj as string,
                     TenantContextRequestItemKeys.MembershipMode,
                     StringComparison.Ordinal
                 )
-                && context.Items.TryGetValue(TenantContextRequestItemKeys.ValidatedTenantId, out var tidObj)
+                && context.Items.TryGetValue(
+                    TenantContextRequestItemKeys.ValidatedTenantId,
+                    out var tidObj
+                )
                 && tidObj is Guid switchedTenantId
                 && context.User.FindFirst("imp") is null
                 && TryResolvePrincipalId(context.User, out var adminId)
@@ -132,7 +138,11 @@ public sealed partial class RequireMfaEnrollmentMiddleware
         IServiceProvider? services
     )
     {
-        if (adminId == Guid.Empty || targetTenantId == Guid.Empty || IsRequestAllowedDuringMfaWall(context))
+        if (
+            adminId == Guid.Empty
+            || targetTenantId == Guid.Empty
+            || IsRequestAllowedDuringMfaWall(context)
+        )
             return false;
 
         var mcpClaim = context.User.FindFirst("mcp")?.Value;
@@ -144,7 +154,10 @@ public sealed partial class RequireMfaEnrollmentMiddleware
         if (policyService is null || adminRepo is null)
             return false;
 
-        var policy = await policyService.GetEffectivePolicyAsync(targetTenantId, context.RequestAborted);
+        var policy = await policyService.GetEffectivePolicyAsync(
+            targetTenantId,
+            context.RequestAborted
+        );
         if (policy?.Mfa is not { Require2FA: true })
             return false;
 
@@ -156,10 +169,9 @@ public sealed partial class RequireMfaEnrollmentMiddleware
             return false;
 
         var passkeyRepo = services?.GetService<IAdminPasskeyRepository>();
-        var passkeys =
-            passkeyRepo is null
-                ? null
-                : await passkeyRepo.GetByAdminIdAsync(adminId, context.RequestAborted);
+        var passkeys = passkeyRepo is null
+            ? null
+            : await passkeyRepo.GetByAdminIdAsync(adminId, context.RequestAborted);
         if (passkeys is not null && passkeys.Any(p => !p.IsDeleted))
         {
             return false;

@@ -91,10 +91,7 @@ public sealed class UpdateAdminCommandHandler : IRequestHandler<UpdateAdminComma
             );
         }
 
-        if (
-            request.IsActive == false
-            && (admin.IsProtected || admin.IsLastSuperAdminInTenant)
-        )
+        if (request.IsActive == false && (admin.IsProtected || admin.IsLastSuperAdminInTenant))
         {
             if (_auditService is not null)
             {

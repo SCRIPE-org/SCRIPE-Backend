@@ -25,54 +25,165 @@ public sealed class SudoProtectedCommandsBehaviorTests
     public async Task AllNewlyProtectedCommands_ShouldReturn403SudoRequired_WhenNotElevated()
     {
         var adminId = Guid.NewGuid();
-        var (cu, eval, sudo) = SudoCommandCoverageReflectionTests.CreateSecurityMocks(adminId, false);
+        var (cu, eval, sudo) = SudoCommandCoverageReflectionTests.CreateSecurityMocks(
+            adminId,
+            false
+        );
 
         await AssertBlockedAsync(new RevokeSessionCommand(adminId, "tok-1"), cu, eval, sudo);
         await AssertBlockedAsync<ChangeAdminPasswordCommand, TokenResponse>(
-            new ChangeAdminPasswordCommand(adminId.ToString(), "Old!Pass1", "New!Pass2"), cu, eval, sudo
+            new ChangeAdminPasswordCommand(adminId.ToString(), "Old!Pass1", "New!Pass2"),
+            cu,
+            eval,
+            sudo
         );
         await AssertBlockedAsync<UpdateAccountDossierCommand, AccountDossierDto>(
-            new UpdateAccountDossierCommand(adminId, "First", "Last", null), cu, eval, sudo
+            new UpdateAccountDossierCommand(adminId, "First", "Last", null),
+            cu,
+            eval,
+            sudo
         );
         await AssertBlockedAsync(new TransferProtectionCommand("enc-target-admin"), cu, eval, sudo);
         await AssertBlockedAsync<CreateIdentityProviderCommand, string>(
-            new CreateIdentityProviderCommand("Okta", "okta", "oidc", "https://idp.example.com",
-                null, null, null, "cid", "secret", "openid", null, null, null, null, null, true, false, null, null, null, 1),
-            cu, eval, sudo
+            new CreateIdentityProviderCommand(
+                "Okta",
+                "okta",
+                "oidc",
+                "https://idp.example.com",
+                null,
+                null,
+                null,
+                "cid",
+                "secret",
+                "openid",
+                null,
+                null,
+                null,
+                null,
+                null,
+                true,
+                false,
+                null,
+                null,
+                null,
+                1
+            ),
+            cu,
+            eval,
+            sudo
         );
         await AssertBlockedAsync(
-            new UpdateIdentityProviderCommand("idp-1", "Okta 2", null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null),
-            cu, eval, sudo
+            new UpdateIdentityProviderCommand(
+                "idp-1",
+                "Okta 2",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+            ),
+            cu,
+            eval,
+            sudo
         );
         await AssertBlockedAsync(new DeleteIdentityProviderCommand("idp-1"), cu, eval, sudo);
         await AssertBlockedAsync<CreateOAuthApplicationCommand, CreateOAuthApplicationResult>(
-            new CreateOAuthApplicationCommand("App", "oidc", null, null, null, "confidential",
-                null, null, null, null, null, null, null, null, null, null),
-            cu, eval, sudo
+            new CreateOAuthApplicationCommand(
+                "App",
+                "oidc",
+                null,
+                null,
+                null,
+                "confidential",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+            ),
+            cu,
+            eval,
+            sudo
         );
         await AssertBlockedAsync(
-            new UpdateOAuthApplicationCommand("app-1", "App 2", null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null),
-            cu, eval, sudo
+            new UpdateOAuthApplicationCommand(
+                "app-1",
+                "App 2",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+            ),
+            cu,
+            eval,
+            sudo
         );
         await AssertBlockedAsync(new DeleteOAuthApplicationCommand("app-1"), cu, eval, sudo);
         await AssertBlockedAsync<RegenerateOAuthSecretCommand, RegenerateOAuthSecretResult>(
-            new RegenerateOAuthSecretCommand("app-1"), cu, eval, sudo
+            new RegenerateOAuthSecretCommand("app-1"),
+            cu,
+            eval,
+            sudo
         );
         await AssertBlockedAsync<CreateAccountPlanActionCommand, AccountPlanDto>(
-            new CreateAccountPlanActionCommand(new CreateAccountPlanActionRequest("RotateSupportPin")),
-            cu, eval, sudo
+            new CreateAccountPlanActionCommand(
+                new CreateAccountPlanActionRequest("RotateSupportPin")
+            ),
+            cu,
+            eval,
+            sudo
         );
     }
 
     private static async Task AssertBlockedAsync<TCommand>(
-        TCommand command, ICurrentUser cu, ISovereignAccountSecurityEvaluator eval, ISudoService sudo
-    ) where TCommand : ICommand
+        TCommand command,
+        ICurrentUser cu,
+        ISovereignAccountSecurityEvaluator eval,
+        ISudoService sudo
+    )
+        where TCommand : ICommand
     {
         var behavior = new SovereignAccountSecurityBehavior<TCommand, Result>(cu, eval, sudo);
         var nextCalled = false;
-        var result = await behavior.Handle(command, () => { nextCalled = true; return Task.FromResult(Result.Success()); }, CancellationToken.None);
+        var result = await behavior.Handle(
+            command,
+            () =>
+            {
+                nextCalled = true;
+                return Task.FromResult(Result.Success());
+            },
+            CancellationToken.None
+        );
         result.IsFailure.Should().BeTrue($"{typeof(TCommand).Name} must be blocked without Sudo.");
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         result.Error.Code.Should().Be("Identity.SudoRequired");
@@ -80,12 +191,30 @@ public sealed class SudoProtectedCommandsBehaviorTests
     }
 
     private static async Task AssertBlockedAsync<TCommand, TResponse>(
-        TCommand command, ICurrentUser cu, ISovereignAccountSecurityEvaluator eval, ISudoService sudo
-    ) where TCommand : ICommand<TResponse>
+        TCommand command,
+        ICurrentUser cu,
+        ISovereignAccountSecurityEvaluator eval,
+        ISudoService sudo
+    )
+        where TCommand : ICommand<TResponse>
     {
-        var behavior = new SovereignAccountSecurityBehavior<TCommand, Result<TResponse>>(cu, eval, sudo);
+        var behavior = new SovereignAccountSecurityBehavior<TCommand, Result<TResponse>>(
+            cu,
+            eval,
+            sudo
+        );
         var nextCalled = false;
-        var result = await behavior.Handle(command, () => { nextCalled = true; return Task.FromResult(Result.Failure<TResponse>(Error.Forbidden("unused", "unused"))); }, CancellationToken.None);
+        var result = await behavior.Handle(
+            command,
+            () =>
+            {
+                nextCalled = true;
+                return Task.FromResult(
+                    Result.Failure<TResponse>(Error.Forbidden("unused", "unused"))
+                );
+            },
+            CancellationToken.None
+        );
         result.IsFailure.Should().BeTrue($"{typeof(TCommand).Name} must be blocked without Sudo.");
         result.Error.Type.Should().Be(ErrorType.Forbidden);
         result.Error.Code.Should().Be("Identity.SudoRequired");

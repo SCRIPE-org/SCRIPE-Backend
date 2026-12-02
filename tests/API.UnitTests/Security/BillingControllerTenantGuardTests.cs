@@ -35,7 +35,9 @@ public sealed class BillingControllerTenantGuardTests
         currentUser.EffectiveTenantId.Returns(tenantA);
 
         var permissionChecker = Substitute.For<IPermissionChecker>();
-        permissionChecker.CanAccessTenantAsync(tenantB, Arg.Any<CancellationToken>()).Returns(false);
+        permissionChecker
+            .CanAccessTenantAsync(tenantB, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var controller = new BillingController(
             mediator,

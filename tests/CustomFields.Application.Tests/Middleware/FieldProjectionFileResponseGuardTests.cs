@@ -218,7 +218,11 @@ public sealed class FieldProjectionFileResponseGuardTests
     public async Task AnInventoriedEndpoint_ShouldNotThrow_EvenThoughItIsUnenforced()
     {
         // Raw media blob streaming carries no structured entity fields to filter.
-        var ex = await RunAsync("/api/v1/downloads/some/file.pdf", "application/pdf", new[] { "ipAddress" });
+        var ex = await RunAsync(
+            "/api/v1/downloads/some/file.pdf",
+            "application/pdf",
+            new[] { "ipAddress" }
+        );
 
         ex.Should().BeNull();
     }
@@ -230,7 +234,8 @@ public sealed class FieldProjectionFileResponseGuardTests
     {
         var ex = await RunAsync(path, "application/pdf", new[] { "salary" });
 
-        ex.Should().BeNull($"'{path}' is in the raw-blob/subject-scoped inventory and must not throw");
+        ex.Should()
+            .BeNull($"'{path}' is in the raw-blob/subject-scoped inventory and must not throw");
     }
 
     [Theory]

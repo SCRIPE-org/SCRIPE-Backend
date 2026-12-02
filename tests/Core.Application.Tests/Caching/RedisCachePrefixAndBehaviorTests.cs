@@ -11,9 +11,9 @@ using Core.Infrastructure.Services;
 using Core.Infrastructure.Settings;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging.Abstractions;
-using MsOptions = Microsoft.Extensions.Options.Options;
 using NSubstitute;
 using StackExchange.Redis;
+using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Core.Application.Tests.Caching;
 
@@ -41,7 +41,9 @@ public sealed class RedisCachePrefixAndBehaviorTests
         public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
     }
 
-    private sealed record SampleUserGroupNavInvalidatingCommand : IRequest<Result>, IInvalidatesCache
+    private sealed record SampleUserGroupNavInvalidatingCommand
+        : IRequest<Result>,
+            IInvalidatesCache
     {
         public string[] CachePrefixesToInvalidate => ["UserGroup:", "AuthorizedNavigation:"];
     }
@@ -153,11 +155,16 @@ public sealed class RedisCachePrefixAndBehaviorTests
 
         var failed = await resultBehavior.Handle(
             new SampleInvalidatingCommand(),
-            () => Task.FromResult(Result.Failure(Error.Validation(ErrorCodes.ValidationFailed, "bad"))),
+            () =>
+                Task.FromResult(
+                    Result.Failure(Error.Validation(ErrorCodes.ValidationFailed, "bad"))
+                ),
             CancellationToken.None
         );
         failed.IsFailure.Should().BeTrue();
-        await cache.DidNotReceive().RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await cache
+            .DidNotReceive()
+            .RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
 
         var replayed = await resultBehavior.Handle(
             new SampleInvalidatingCommand(),
@@ -165,7 +172,9 @@ public sealed class RedisCachePrefixAndBehaviorTests
             CancellationToken.None
         );
         replayed.IsReplay().Should().BeTrue();
-        await cache.DidNotReceive().RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await cache
+            .DidNotReceive()
+            .RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
 
         var typedBehavior = new CachingBehavior<SampleTypedInvalidatingCommand, Result<bool>>(
             cache,
@@ -182,7 +191,9 @@ public sealed class RedisCachePrefixAndBehaviorTests
             CancellationToken.None
         );
         typedFailure.IsFailure.Should().BeTrue();
-        await cache.DidNotReceive().RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await cache
+            .DidNotReceive()
+            .RemoveByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
 
         var succeeded = await typedBehavior.Handle(
             new SampleTypedInvalidatingCommand(),
@@ -216,7 +227,10 @@ public sealed class RedisCachePrefixAndBehaviorTests
 
         var failed = await queryBehavior.Handle(
             new SampleCachedQuery(),
-            () => Task.FromResult(Result.Failure<string>(Error.NotFound(ErrorCodes.NotFound, "miss"))),
+            () =>
+                Task.FromResult(
+                    Result.Failure<string>(Error.NotFound(ErrorCodes.NotFound, "miss"))
+                ),
             CancellationToken.None
         );
         failed.IsFailure.Should().BeTrue();
@@ -282,8 +296,13 @@ public sealed class RedisCachePrefixAndBehaviorTests
 
         foreach (var key in expectedKeys)
         {
-            sudoSection.TryGetProperty(key, out var val).Should().BeTrue($"Missing sudo.{key} in {fileName}");
-            string.IsNullOrWhiteSpace(val.GetString()).Should().BeFalse($"Blank sudo.{key} in {fileName}");
+            sudoSection
+                .TryGetProperty(key, out var val)
+                .Should()
+                .BeTrue($"Missing sudo.{key} in {fileName}");
+            string.IsNullOrWhiteSpace(val.GetString())
+                .Should()
+                .BeFalse($"Blank sudo.{key} in {fileName}");
         }
     }
 }

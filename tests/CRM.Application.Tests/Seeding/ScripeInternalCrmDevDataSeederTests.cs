@@ -324,7 +324,11 @@ public sealed class ScripeInternalCrmDevDataSeederTests
             .EnumerateArray()
             .ToDictionary(
                 r => r.GetProperty("key").GetString()!,
-                r => r.GetProperty("memberNames").EnumerateArray().Select(n => n.GetString()!).ToList(),
+                r =>
+                    r.GetProperty("memberNames")
+                        .EnumerateArray()
+                        .Select(n => n.GetString()!)
+                        .ToList(),
                 StringComparer.OrdinalIgnoreCase
             );
 

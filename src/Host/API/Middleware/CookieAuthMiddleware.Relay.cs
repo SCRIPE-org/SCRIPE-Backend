@@ -26,14 +26,14 @@ public partial class CookieAuthMiddleware
             !string.IsNullOrEmpty(_oidcSessionCookieName)
             && !string.IsNullOrEmpty(context.Request.Cookies[_oidcSessionCookieName])
         );
+
     private async Task<SessionRelayValidationOutcome> ValidateRelayRequestAsync(HttpContext context)
     {
         if (!SessionRelayAuthenticator.HasAnyRelayHeader(context.Request))
             return SessionRelayValidationOutcome.NotRelay();
 
         var authenticator =
-            _relayAuthenticator
-            ?? context.RequestServices?.GetService<SessionRelayAuthenticator>();
+            _relayAuthenticator ?? context.RequestServices?.GetService<SessionRelayAuthenticator>();
         if (authenticator is null)
         {
             var fedOpts =

@@ -69,7 +69,11 @@ public sealed class RegenerateBackupCodesCommandHandler
             );
         }
 
-        if (_currentUser?.Id is { } callerId && callerId != Guid.Empty && callerId != request.AdminId)
+        if (
+            _currentUser?.Id is { } callerId
+            && callerId != Guid.Empty
+            && callerId != request.AdminId
+        )
         {
             return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
         }

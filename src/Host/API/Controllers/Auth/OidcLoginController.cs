@@ -258,8 +258,7 @@ public sealed class OidcLoginController : ControllerBase
             }
         }
 
-        var allowedOrigins =
-            _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
         var env = HttpContext.RequestServices?.GetService<IWebHostEnvironment>();
         var allowDevLocalhost =
             env is not null && (env.IsDevelopment() || env.IsEnvironment("Testing"));

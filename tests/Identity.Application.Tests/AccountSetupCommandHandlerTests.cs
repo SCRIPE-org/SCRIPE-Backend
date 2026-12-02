@@ -63,7 +63,9 @@ public sealed class AccountSetupCommandHandlerTests
                 Arg.Any<Func<CancellationToken, Task<Result>>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci => ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>()));
+            .Returns(ci =>
+                ci.Arg<Func<CancellationToken, Task<Result>>>()(ci.Arg<CancellationToken>())
+            );
 
         var defaultPolicy = new PasswordPolicyDto(8, 128, true, false, true, true, null, 5, true);
         _securityPolicyService

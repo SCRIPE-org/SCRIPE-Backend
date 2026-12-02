@@ -47,11 +47,7 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(false);
-        var handler = new UpdateMessageTemplateCommandHandler(
-            _repo,
-            _idEncryption,
-            _currentUser
-        );
+        var handler = new UpdateMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
 
         var result = await handler.Handle(
             new UpdateMessageTemplateCommand(
@@ -81,11 +77,7 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
-        var handler = new UpdateMessageTemplateCommandHandler(
-            _repo,
-            _idEncryption,
-            _currentUser
-        );
+        var handler = new UpdateMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
 
         var result = await handler.Handle(
             new UpdateMessageTemplateCommand(
@@ -116,11 +108,7 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(false);
-        var handler = new DeleteMessageTemplateCommandHandler(
-            _repo,
-            _idEncryption,
-            _currentUser
-        );
+        var handler = new DeleteMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
 
         var result = await handler.Handle(
             new DeleteMessageTemplateCommand(EncodedId),
@@ -142,11 +130,7 @@ public sealed class MessageTemplateOwnershipGuardTests
         _repo.GetByIdAsync(TemplateId, Arg.Any<CancellationToken>()).Returns(template);
         _currentUser.TenantId.Returns((Guid?)null);
         _currentUser.IsSuperAdmin.Returns(true);
-        var handler = new DeleteMessageTemplateCommandHandler(
-            _repo,
-            _idEncryption,
-            _currentUser
-        );
+        var handler = new DeleteMessageTemplateCommandHandler(_repo, _idEncryption, _currentUser);
 
         var result = await handler.Handle(
             new DeleteMessageTemplateCommand(EncodedId),

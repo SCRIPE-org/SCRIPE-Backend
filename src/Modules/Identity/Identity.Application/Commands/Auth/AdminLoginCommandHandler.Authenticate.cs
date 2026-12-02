@@ -49,7 +49,10 @@ public sealed partial class AdminLoginCommandHandler
             );
             if (originError is not null)
             {
-                ConstantTimePasswordVerificationHelper.VerifyDummy(_passwordHasher, request.Password);
+                ConstantTimePasswordVerificationHelper.VerifyDummy(
+                    _passwordHasher,
+                    request.Password
+                );
                 return originError;
             }
         }
@@ -235,7 +238,13 @@ public sealed partial class AdminLoginCommandHandler
             if (!issued.Value.UsedPendingTicketChallenge)
             {
                 _ = _auditService
-                    .LogLoginAttemptAsync(request.Identifier, true, true, null, CancellationToken.None)
+                    .LogLoginAttemptAsync(
+                        request.Identifier,
+                        true,
+                        true,
+                        null,
+                        CancellationToken.None
+                    )
                     .ContinueWith(
                         t =>
                             _logger.LogWarning(

@@ -196,11 +196,7 @@ public class OnboardingController : ControllerBase
         }
 
         var result = await _mediator.Send(
-            new SubmitOnboardingAnswerCommand(
-                sessionRef,
-                request.QuestionKey,
-                request.ValueJson
-            ),
+            new SubmitOnboardingAnswerCommand(sessionRef, request.QuestionKey, request.ValueJson),
             ct
         );
 

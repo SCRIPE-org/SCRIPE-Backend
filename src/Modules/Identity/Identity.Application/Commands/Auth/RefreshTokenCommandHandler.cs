@@ -128,7 +128,9 @@ public sealed partial class RefreshTokenCommandHandler
 
         if (
             token.ExpiresAt < DateTime.UtcNow
-            || (token.AbsoluteExpiresAt.HasValue && token.AbsoluteExpiresAt.Value <= DateTime.UtcNow)
+            || (
+                token.AbsoluteExpiresAt.HasValue && token.AbsoluteExpiresAt.Value <= DateTime.UtcNow
+            )
         )
             return Error.Unauthorized(ErrorCodes.SessionExpired, _l["session.expired"]);
 
@@ -162,7 +164,10 @@ public sealed partial class RefreshTokenCommandHandler
                 : (token.StaySignedIn ? now.AddDays(7) : now.AddHours(24)),
             AbsoluteExpiresAt = isImpersonatedSession
                 ? (token.AbsoluteExpiresAt ?? token.ExpiresAt)
-                : (token.AbsoluteExpiresAt ?? (token.StaySignedIn ? now.AddDays(30) : now.AddHours(24))),
+                : (
+                    token.AbsoluteExpiresAt
+                    ?? (token.StaySignedIn ? now.AddDays(30) : now.AddHours(24))
+                ),
             StaySignedIn = !isImpersonatedSession && token.StaySignedIn,
             DeviceInfo = request.DeviceInfo,
             IpAddress = request.IpAddress,

@@ -48,13 +48,11 @@ public sealed class TwilioSmsSender : ISmsSender
         var url =
             $"https://api.twilio.com/2010-04-01/Accounts/{_settings.AccountSid}/Messages.json";
 
-        using var content = new FormUrlEncodedContent(
-            [
-                new KeyValuePair<string, string>("To", phoneNumber),
-                new KeyValuePair<string, string>("From", _settings.FromNumber ?? ""),
-                new KeyValuePair<string, string>("Body", message),
-            ]
-        );
+        using var content = new FormUrlEncodedContent([
+            new KeyValuePair<string, string>("To", phoneNumber),
+            new KeyValuePair<string, string>("From", _settings.FromNumber ?? ""),
+            new KeyValuePair<string, string>("Body", message),
+        ]);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
         request.Headers.Authorization = new AuthenticationHeaderValue(

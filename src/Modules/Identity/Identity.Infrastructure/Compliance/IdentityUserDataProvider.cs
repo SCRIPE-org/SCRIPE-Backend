@@ -57,7 +57,10 @@ public class IdentityUserDataProvider(
                     .IgnoreQueryFilters()
                     .Where(t =>
                         t.AdminId == subjectId
-                        && (!tenantId.HasValue || (t.Admin != null && t.Admin.TenantId == tenantId.Value))
+                        && (
+                            !tenantId.HasValue
+                            || (t.Admin != null && t.Admin.TenantId == tenantId.Value)
+                        )
                     )
                     .Select(t => new
                     {
@@ -76,7 +79,10 @@ public class IdentityUserDataProvider(
                     .IgnoreQueryFilters()
                     .Where(e =>
                         e.AdminId == subjectId
-                        && (!tenantId.HasValue || (e.Admin != null && e.Admin.TenantId == tenantId.Value))
+                        && (
+                            !tenantId.HasValue
+                            || (e.Admin != null && e.Admin.TenantId == tenantId.Value)
+                        )
                     )
                     .Select(e => new
                     {

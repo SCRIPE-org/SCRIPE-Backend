@@ -52,10 +52,7 @@ public static partial class DependencyInjection
         services.AddScoped<ITenantUrlResolver, TenantUrlResolver>();
         services.AddScoped<IVerifiedOriginEvaluator, VerifiedOriginEvaluator>();
         services.AddScoped<IAuthOriginPolicyEvaluator, AuthOriginPolicyEvaluator>();
-        services.AddScoped<
-            ITenantOriginOwnershipValidator,
-            TenantOriginOwnershipValidator
-        >();
+        services.AddScoped<ITenantOriginOwnershipValidator, TenantOriginOwnershipValidator>();
 
         services.AddHttpClient<IExternalAuthService, ExternalAuthService>();
         services

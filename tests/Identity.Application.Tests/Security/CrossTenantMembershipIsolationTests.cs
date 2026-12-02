@@ -65,31 +65,149 @@ public sealed class CrossTenantMembershipIsolationTests
 
         await using var db = IdentityTestDbContextFactory.Create(tenantId: null);
         db.Tenants.AddRange(
-            new Tenant { Id = homeTenantA, Code = "HOME_A", Name = "Home A", IsActive = true },
-            new Tenant { Id = targetTenantB, Code = "TARGET_B", Name = "Target B", IsActive = true },
-            new Tenant { Id = unrelatedTenantC, Code = "OTHER_C", Name = "Other C", IsActive = true }
+            new Tenant
+            {
+                Id = homeTenantA,
+                Code = "HOME_A",
+                Name = "Home A",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = targetTenantB,
+                Code = "TARGET_B",
+                Name = "Target B",
+                IsActive = true,
+            },
+            new Tenant
+            {
+                Id = unrelatedTenantC,
+                Code = "OTHER_C",
+                Name = "Other C",
+                IsActive = true,
+            }
         );
         db.Permissions.AddRange(
-            new Permission { Id = crmLeadPermId, Resource = "crm.leads", Action = "view", RequiredModule = "CRM", IsActive = true },
-            new Permission { Id = crmOppPermId, Resource = "crm.opportunities", Action = "read", RequiredModule = "CRM", IsActive = true },
-            new Permission { Id = adminsPermId, Resource = "admins", Action = "view", RequiredModule = "Identity", IsActive = true },
-            new Permission { Id = partiesPermId, Resource = "parties", Action = "view", RequiredModule = "PartyKernel", IsActive = true }
+            new Permission
+            {
+                Id = crmLeadPermId,
+                Resource = "crm.leads",
+                Action = "view",
+                RequiredModule = "CRM",
+                IsActive = true,
+            },
+            new Permission
+            {
+                Id = crmOppPermId,
+                Resource = "crm.opportunities",
+                Action = "read",
+                RequiredModule = "CRM",
+                IsActive = true,
+            },
+            new Permission
+            {
+                Id = adminsPermId,
+                Resource = "admins",
+                Action = "view",
+                RequiredModule = "Identity",
+                IsActive = true,
+            },
+            new Permission
+            {
+                Id = partiesPermId,
+                Resource = "parties",
+                Action = "view",
+                RequiredModule = "PartyKernel",
+                IsActive = true,
+            }
         );
         db.TenantPermissions.AddRange(
-            new TenantPermission { Id = Guid.NewGuid(), TenantId = targetTenantB, PermissionId = crmLeadPermId, AssignedBy = adminId, AssignedAt = DateTime.UtcNow, IsActive = true },
-            new TenantPermission { Id = Guid.NewGuid(), TenantId = targetTenantB, PermissionId = crmOppPermId, AssignedBy = adminId, AssignedAt = DateTime.UtcNow, IsActive = true },
-            new TenantPermission { Id = Guid.NewGuid(), TenantId = targetTenantB, PermissionId = adminsPermId, AssignedBy = adminId, AssignedAt = DateTime.UtcNow, IsActive = true },
-            new TenantPermission { Id = Guid.NewGuid(), TenantId = targetTenantB, PermissionId = partiesPermId, AssignedBy = adminId, AssignedAt = DateTime.UtcNow, IsActive = true }
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantB,
+                PermissionId = crmLeadPermId,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantB,
+                PermissionId = crmOppPermId,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantB,
+                PermissionId = adminsPermId,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            },
+            new TenantPermission
+            {
+                Id = Guid.NewGuid(),
+                TenantId = targetTenantB,
+                PermissionId = partiesPermId,
+                AssignedBy = adminId,
+                AssignedAt = DateTime.UtcNow,
+                IsActive = true,
+            }
         );
 
-        var homeRole = new Role { Id = Guid.NewGuid(), Code = "HOME_CRM_ROLE", NameEn = "Home CRM", NameAr = "مبيعات", TenantId = homeTenantA, IsActive = true };
-        var targetRole = new Role { Id = Guid.NewGuid(), Code = "T_SCRIPE_CRM_MANAGER", NameEn = "Target CRM", NameAr = "مدير مبيعات", TenantId = targetTenantB, IsActive = true };
+        var homeRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "HOME_CRM_ROLE",
+            NameEn = "Home CRM",
+            NameAr = "مبيعات",
+            TenantId = homeTenantA,
+            IsActive = true,
+        };
+        var targetRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            Code = "T_SCRIPE_CRM_MANAGER",
+            NameEn = "Target CRM",
+            NameAr = "مدير مبيعات",
+            TenantId = targetTenantB,
+            IsActive = true,
+        };
         db.Roles.AddRange(homeRole, targetRole);
         db.RolePermissions.AddRange(
-            new RolePermission { Id = Guid.NewGuid(), RoleId = homeRole.Id, PermissionId = crmLeadPermId, IsActive = true },
-            new RolePermission { Id = Guid.NewGuid(), RoleId = homeRole.Id, PermissionId = crmOppPermId, IsActive = true },
-            new RolePermission { Id = Guid.NewGuid(), RoleId = targetRole.Id, PermissionId = crmLeadPermId, IsActive = true },
-            new RolePermission { Id = Guid.NewGuid(), RoleId = targetRole.Id, PermissionId = crmOppPermId, IsActive = true }
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = homeRole.Id,
+                PermissionId = crmLeadPermId,
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = homeRole.Id,
+                PermissionId = crmOppPermId,
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = targetRole.Id,
+                PermissionId = crmLeadPermId,
+                IsActive = true,
+            },
+            new RolePermission
+            {
+                Id = Guid.NewGuid(),
+                RoleId = targetRole.Id,
+                PermissionId = crmOppPermId,
+                IsActive = true,
+            }
         );
 
         var admin = new Admin
@@ -102,21 +220,86 @@ public sealed class CrossTenantMembershipIsolationTests
             IsActive = true,
         };
         db.Admins.Add(admin);
-        db.AdminRoles.Add(new AdminRole { Id = Guid.NewGuid(), AdminId = adminId, RoleId = homeRole.Id, IsActive = true });
+        db.AdminRoles.Add(
+            new AdminRole
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                RoleId = homeRole.Id,
+                IsActive = true,
+            }
+        );
 
-        var homeGroup = new UserGroup { Id = Guid.NewGuid(), TenantId = homeTenantA, Code = "GRP_HOME_A", NameEn = "Home Cap", NameAr = "تقييد أ", IsActive = true };
-        var targetGroup = new UserGroup { Id = Guid.NewGuid(), TenantId = targetTenantB, Code = "GRP_TARGET_B", NameEn = "Target Cap", NameAr = "تقييد ب", IsActive = true };
-        var otherGroup = new UserGroup { Id = Guid.NewGuid(), TenantId = unrelatedTenantC, Code = "GRP_OTHER_C", NameEn = "Other Cap", NameAr = "تقييد ج", IsActive = true };
+        var homeGroup = new UserGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = homeTenantA,
+            Code = "GRP_HOME_A",
+            NameEn = "Home Cap",
+            NameAr = "تقييد أ",
+            IsActive = true,
+        };
+        var targetGroup = new UserGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = targetTenantB,
+            Code = "GRP_TARGET_B",
+            NameEn = "Target Cap",
+            NameAr = "تقييد ب",
+            IsActive = true,
+        };
+        var otherGroup = new UserGroup
+        {
+            Id = Guid.NewGuid(),
+            TenantId = unrelatedTenantC,
+            Code = "GRP_OTHER_C",
+            NameEn = "Other Cap",
+            NameAr = "تقييد ج",
+            IsActive = true,
+        };
         db.UserGroups.AddRange(homeGroup, targetGroup, otherGroup);
         db.AdminUserGroups.AddRange(
-            new AdminUserGroup { Id = Guid.NewGuid(), AdminId = adminId, UserGroupId = homeGroup.Id },
-            new AdminUserGroup { Id = Guid.NewGuid(), AdminId = adminId, UserGroupId = targetGroup.Id },
-            new AdminUserGroup { Id = Guid.NewGuid(), AdminId = adminId, UserGroupId = otherGroup.Id }
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = homeGroup.Id,
+            },
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = targetGroup.Id,
+            },
+            new AdminUserGroup
+            {
+                Id = Guid.NewGuid(),
+                AdminId = adminId,
+                UserGroupId = otherGroup.Id,
+            }
         );
         db.UserGroupRestrictions.AddRange(
-            new UserGroupRestriction { Id = Guid.NewGuid(), UserGroupId = homeGroup.Id, PermissionCode = "crm.opportunities", RestrictedFieldsJson = "[\"estimatedAmount\"]" },
-            new UserGroupRestriction { Id = Guid.NewGuid(), UserGroupId = targetGroup.Id, PermissionCode = "admins", RestrictedFieldsJson = "[\"phoneNumber\",\"email\"]" },
-            new UserGroupRestriction { Id = Guid.NewGuid(), UserGroupId = otherGroup.Id, PermissionCode = "parties", RestrictedFieldsJson = "[\"nationalId\"]" }
+            new UserGroupRestriction
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = homeGroup.Id,
+                PermissionCode = "crm.opportunities",
+                RestrictedFieldsJson = "[\"estimatedAmount\"]",
+            },
+            new UserGroupRestriction
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = targetGroup.Id,
+                PermissionCode = "admins",
+                RestrictedFieldsJson = "[\"phoneNumber\",\"email\"]",
+            },
+            new UserGroupRestriction
+            {
+                Id = Guid.NewGuid(),
+                UserGroupId = otherGroup.Id,
+                PermissionCode = "parties",
+                RestrictedFieldsJson = "[\"nationalId\"]",
+            }
         );
 
         var membership = new TenantMembership
@@ -141,15 +324,21 @@ public sealed class CrossTenantMembershipIsolationTests
         ]);
         var featureChecker = Substitute.For<IFeatureChecker>();
         // Home Tenant A has CRM disabled; Target Tenant B has CRM enabled
-        featureChecker.IsEnabledAsync(homeTenantA, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(false);
-        featureChecker.IsEnabledAsync(targetTenantB, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker
+            .IsEnabledAsync(homeTenantA, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(false);
+        featureChecker
+            .IsEnabledAsync(targetTenantB, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var resolver = new TenantMembershipContextResolver(db, featureChecker, catalog);
 
         // 1. Explicit EffectiveRoleCode on Target Tenant B: target CRM enabled + ONLY Target B group restrictions apply
         var explicitCtx = await resolver.ResolveAsync(adminId, targetTenantB);
         explicitCtx.Should().NotBeNull();
-        explicitCtx!.Permissions.Should().BeEquivalentTo(["crm.leads.view", "crm.opportunities.read"]);
+        explicitCtx!
+            .Permissions.Should()
+            .BeEquivalentTo(["crm.leads.view", "crm.opportunities.read"]);
         explicitCtx.RestrictedFields.Should().NotBeNull();
         explicitCtx.RestrictedFields!.Should().ContainKey("admins");
         explicitCtx.RestrictedFields!["admins"].Should().BeEquivalentTo(["phoneNumber", "email"]);
@@ -163,7 +352,10 @@ public sealed class CrossTenantMembershipIsolationTests
         mirroredCtx.Should().NotBeNull();
         mirroredCtx!.RestrictedFields.Should().NotBeNull();
         mirroredCtx.RestrictedFields!["admins"].Should().BeEquivalentTo(["phoneNumber", "email"]);
-        mirroredCtx.RestrictedFields!["crm.opportunities"].Should().BeEquivalentTo(["estimatedAmount"]);
+        mirroredCtx
+            .RestrictedFields!["crm.opportunities"]
+            .Should()
+            .BeEquivalentTo(["estimatedAmount"]);
         mirroredCtx.RestrictedFields!.Should().NotContainKey("parties");
 
         // 3. Adversarial: SUPER_ADMIN EffectiveRoleCode resolves empty; expired membership resolves null
@@ -186,11 +378,17 @@ public sealed class CrossTenantMembershipIsolationTests
         var targetTenantId = Guid.NewGuid();
 
         var permCache = Substitute.For<IAdminPermissionCache>();
-        permCache.GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>()).Returns(true);
-        permCache.GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>()).Returns(["tenants.manage"]);
+        permCache
+            .GetIsSystemProtectedAdminAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(true);
+        permCache
+            .GetPlatformOnlyPermissionCodesAsync(Arg.Any<CancellationToken>())
+            .Returns(["tenants.manage"]);
 
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>()).Returns(true);
+        featureChecker
+            .IsEnabledAsync(targetTenantId, "CRM.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var catalog = new PermissionCatalogCache([
             new StubProvider(
@@ -202,7 +400,8 @@ public sealed class CrossTenantMembershipIsolationTests
 
         var httpContext = new DefaultHttpContext();
         httpContext.Items[TenantContextRequestItemKeys.ValidatedTenantId] = targetTenantId;
-        httpContext.Items[TenantContextRequestItemKeys.ValidatedContextMode] = TenantContextRequestItemKeys.MembershipMode;
+        httpContext.Items[TenantContextRequestItemKeys.ValidatedContextMode] =
+            TenantContextRequestItemKeys.MembershipMode;
         httpContext.Items[TenantContextRequestItemKeys.EffectivePermissions] = new HashSet<string>(
             ["crm.leads.view", "crm.opportunities.delete", "tenants.manage"],
             StringComparer.OrdinalIgnoreCase
@@ -211,17 +410,36 @@ public sealed class CrossTenantMembershipIsolationTests
         var handler = new PermissionAuthorizationHandler(permCache, featureChecker, catalog);
 
         // In pat_scope ∩ EffectivePermissions ∩ live feature -> allowed
-        var allowed = CreateAuthContext("crm.leads.view", adminId, homeTenantId, httpContext, "crm.leads.view", "tenants.manage");
+        var allowed = CreateAuthContext(
+            "crm.leads.view",
+            adminId,
+            homeTenantId,
+            httpContext,
+            "crm.leads.view",
+            "tenants.manage"
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(allowed);
         allowed.HasSucceeded.Should().BeTrue();
 
         // Missing from pat_scope -> denied even though IsSystemProtectedAdmin == true
-        var missingScope = CreateAuthContext("crm.opportunities.delete", adminId, homeTenantId, httpContext, "crm.leads.view");
+        var missingScope = CreateAuthContext(
+            "crm.opportunities.delete",
+            adminId,
+            homeTenantId,
+            httpContext,
+            "crm.leads.view"
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(missingScope);
         missingScope.HasSucceeded.Should().BeFalse();
 
         // PlatformOnly permission -> denied even when present in both pat_scope and membership
-        var platformOnly = CreateAuthContext("tenants.manage", adminId, homeTenantId, httpContext, "tenants.manage");
+        var platformOnly = CreateAuthContext(
+            "tenants.manage",
+            adminId,
+            homeTenantId,
+            httpContext,
+            "tenants.manage"
+        );
         await ((IAuthorizationHandler)handler).HandleAsync(platformOnly);
         platformOnly.HasSucceeded.Should().BeFalse();
 
@@ -254,6 +472,10 @@ public sealed class CrossTenantMembershipIsolationTests
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "Bearer"));
         httpContext.User = principal;
-        return new AuthorizationHandlerContext([new PermissionRequiredAttribute(permission)], principal, httpContext);
+        return new AuthorizationHandlerContext(
+            [new PermissionRequiredAttribute(permission)],
+            principal,
+            httpContext
+        );
     }
 }

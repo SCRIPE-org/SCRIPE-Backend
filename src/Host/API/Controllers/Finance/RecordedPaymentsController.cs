@@ -39,6 +39,8 @@ public sealed class RecordedPaymentsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? reservationId = null,
         [FromQuery] string? payerPartyId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
@@ -48,7 +50,9 @@ public sealed class RecordedPaymentsController : ControllerBase
                 page,
                 Math.Clamp(pageSize, 1, 100),
                 reservationId,
-                payerPartyId
+                payerPartyId,
+                sortBy,
+                sortDirection
             ),
             ct
         );

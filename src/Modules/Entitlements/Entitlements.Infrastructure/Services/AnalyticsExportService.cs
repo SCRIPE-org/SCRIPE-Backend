@@ -358,7 +358,9 @@ public sealed class AnalyticsExportService : IAnalyticsExportService
         col.Item()
             .PaddingTop(30)
             .AlignCenter()
-            .Text($"Generated {data.GeneratedAt:dd MMM yyyy HH:mm UTC} by {StripLineBreaks(data.GeneratedBy)}")
+            .Text(
+                $"Generated {data.GeneratedAt:dd MMM yyyy HH:mm UTC} by {StripLineBreaks(data.GeneratedBy)}"
+            )
             .FontSize(8)
             .FontColor(Colors.Grey.Darken1);
 
@@ -533,7 +535,5 @@ public sealed class AnalyticsExportService : IAnalyticsExportService
         CsvFormulaGuard.Neutralize(StripLineBreaks(value));
 
     private static string StripLineBreaks(string? value) =>
-        string.IsNullOrEmpty(value)
-            ? string.Empty
-            : value.Replace('\r', ' ').Replace('\n', ' ');
+        string.IsNullOrEmpty(value) ? string.Empty : value.Replace('\r', ' ').Replace('\n', ' ');
 }

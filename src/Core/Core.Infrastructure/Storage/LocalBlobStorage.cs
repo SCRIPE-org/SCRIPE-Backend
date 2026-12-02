@@ -192,9 +192,7 @@ public sealed partial class LocalBlobStorage : IBlobStorage
     {
         if (string.IsNullOrWhiteSpace(container) || !SafeContainerNameRegex().IsMatch(container))
         {
-            throw new SecurityException(
-                $"Invalid or unsafe blob container name: '{container}'."
-            );
+            throw new SecurityException($"Invalid or unsafe blob container name: '{container}'.");
         }
 
         var prefixed = string.IsNullOrEmpty(_settings.ContainerPrefix)

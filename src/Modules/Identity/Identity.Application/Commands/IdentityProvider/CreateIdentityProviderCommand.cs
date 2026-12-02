@@ -36,13 +36,20 @@ public sealed record CreateIdentityProviderCommand(
     int DisplayOrder,
     bool? IsActive = null,
     bool? TrustIdpMfa = null
-) : ICommand<string>, IRequireFeature, IWebhookEmitter, IInvalidatesCache, IIdempotentCommand, ISovereignSudoProtectedCommand
+)
+    : ICommand<string>,
+        IRequireFeature,
+        IWebhookEmitter,
+        IInvalidatesCache,
+        IIdempotentCommand,
+        ISovereignSudoProtectedCommand
 {
     /// <inheritdoc />
     public string? StepUpToken { get; init; }
 
     /// <inheritdoc />
     public bool EnforceStrictStepUp => true;
+
     /// <summary>Explicit tenant scope (platform admin tenant-scoped endpoints only); null = caller's own scope.</summary>
     public Guid? TargetTenantId { get; init; }
 

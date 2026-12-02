@@ -18,6 +18,18 @@ public interface ISchedulableResourceRepository : IRepository<Entity, Guid>
         CancellationToken ct = default
     );
 
+    /// <summary>Returns a paged, server-sorted list of non-deleted schedulable resources using allowlisted column keys.</summary>
+    Task<(IReadOnlyList<Entity> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid>? facilityResourceProfileIds,
+        IReadOnlyCollection<Guid>? allowedIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, facilityResourceProfileIds, allowedIds, ct);
+
     /// <summary>Checks whether another non-deleted schedulable resource already uses the given name.</summary>
     Task<bool> NameExistsAsync(string name, Guid? excludeId = null, CancellationToken ct = default);
 

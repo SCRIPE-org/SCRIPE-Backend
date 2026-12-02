@@ -57,7 +57,10 @@ public sealed class ExportSubscriptionsQueryHandler
             _currentUser.ClaimTenantId.HasValue
             || _currentUser.EffectiveTenantId.HasValue
             || _currentUser.IsMembershipContext
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("subscriptions.view"))
+            || (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("subscriptions.view")
+            )
         )
         {
             return Error.Forbidden(
@@ -308,12 +311,11 @@ public sealed class ExportSubscriptionsQueryHandler
             EditionDistribution = editionDist,
         };
 
-        var restrictedFields =
-            await SubscriptionExportRedactionHelper.ResolveRestrictedFieldsAsync(
-                _restrictedFieldsResolver,
-                _currentUser,
-                ct
-            );
+        var restrictedFields = await SubscriptionExportRedactionHelper.ResolveRestrictedFieldsAsync(
+            _restrictedFieldsResolver,
+            _currentUser,
+            ct
+        );
         exportData = SubscriptionExportRedactionHelper.ScrubExport(exportData, restrictedFields);
 
         var timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");

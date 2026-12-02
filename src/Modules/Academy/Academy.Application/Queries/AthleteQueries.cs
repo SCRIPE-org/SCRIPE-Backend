@@ -17,7 +17,9 @@ public sealed record GetAthletesQuery(
     string? Search = null,
     bool? MinorsOnly = null,
     int Page = 1,
-    int PageSize = 25
+    int PageSize = 25,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<IReadOnlyList<AthleteDto>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Academy.Enabled";
@@ -217,11 +219,7 @@ public sealed class GetAthletesQueryHandler
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
         var filtered = new List<AthleteDto>();
 
-        foreach (
-            var athlete in athletes
-                .OrderBy(a => a.MembershipNumber, StringComparer.Ordinal)
-                .ThenBy(a => a.Id)
-        )
+        foreach (var athlete in ApplySort(athletes, request.SortBy, request.SortDirection))
         {
             var partResult = await _sportsContract.GetAthleteParticipationsAsync(
                 athlete.AthleteProfileId,
@@ -257,6 +255,103 @@ public sealed class GetAthletesQueryHandler
             .ToList();
 
         return Result<IReadOnlyList<AthleteDto>>.Success(dtos);
+    }
+
+    private static IEnumerable<AcademyAthlete> ApplySort(
+        IReadOnlyList<AcademyAthlete> athletes,
+        string? sortBy,
+        string? sortDirection
+    )
+    {
+        var descending = !string.Equals(
+            sortDirection?.Trim(),
+            "asc",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        return (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "membershipnumber" => descending
+                ? athletes
+                    .OrderByDescending(a => a.MembershipNumber, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id)
+                : athletes
+                    .OrderBy(a => a.MembershipNumber, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id),
+            "firstname" or "firstnameen" or "name" or "fullname" => descending
+                ? athletes
+                    .OrderByDescending(a => a.FirstNameEn, StringComparer.OrdinalIgnoreCase)
+                    .ThenByDescending(a => a.LastNameEn, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id)
+                : athletes
+                    .OrderBy(a => a.FirstNameEn, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.LastNameEn, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id),
+            "lastname" or "lastnameen" => descending
+                ? athletes
+                    .OrderByDescending(a => a.LastNameEn, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id)
+                : athletes
+                    .OrderBy(a => a.LastNameEn, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id),
+            "firstnamear" => descending
+                ? athletes
+                    .OrderByDescending(a => a.FirstNameAr, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id)
+                : athletes
+                    .OrderBy(a => a.FirstNameAr, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id),
+            "lastnamear" => descending
+                ? athletes
+                    .OrderByDescending(a => a.LastNameAr, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id)
+                : athletes
+                    .OrderBy(a => a.LastNameAr, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id),
+            "dateofbirth" or "dob" => descending
+                ? athletes.OrderByDescending(a => a.DateOfBirth).ThenBy(a => a.Id)
+                : athletes.OrderBy(a => a.DateOfBirth).ThenBy(a => a.Id),
+            "gender" => descending
+                ? athletes
+                    .OrderByDescending(a => a.Gender, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id)
+                : athletes
+                    .OrderBy(a => a.Gender, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id),
+            "isminor" => descending
+                ? athletes
+                    .OrderByDescending(a =>
+                        a.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(a.DateOfBirth)
+                    )
+                    .ThenBy(a => a.Id)
+                : athletes
+                    .OrderBy(a =>
+                        a.IsMinor || YouthSafeguardingPolicy.IsMinorByDateOfBirth(a.DateOfBirth)
+                    )
+                    .ThenBy(a => a.Id),
+            "medicalclearancesigned" => descending
+                ? athletes.OrderByDescending(a => a.MedicalClearanceSigned).ThenBy(a => a.Id)
+                : athletes.OrderBy(a => a.MedicalClearanceSigned).ThenBy(a => a.Id),
+            "guardianconsentsigned" => descending
+                ? athletes.OrderByDescending(a => a.GuardianConsentSigned).ThenBy(a => a.Id)
+                : athletes.OrderBy(a => a.GuardianConsentSigned).ThenBy(a => a.Id),
+            "intakedate" => descending
+                ? athletes.OrderByDescending(a => a.IntakeDate).ThenBy(a => a.Id)
+                : athletes.OrderBy(a => a.IntakeDate).ThenBy(a => a.Id),
+            "status" => descending
+                ? athletes
+                    .OrderByDescending(a => a.Status, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id)
+                : athletes
+                    .OrderBy(a => a.Status, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(a => a.Id),
+            "createdat" => descending
+                ? athletes.OrderByDescending(a => a.CreatedAt).ThenBy(a => a.Id)
+                : athletes.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id),
+            _ => athletes
+                .OrderBy(a => a.MembershipNumber, StringComparer.Ordinal)
+                .ThenBy(a => a.Id),
+        };
     }
 
     internal AthleteDto ToSanitizedAthleteDto(

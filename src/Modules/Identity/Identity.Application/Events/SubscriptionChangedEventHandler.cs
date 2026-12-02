@@ -15,7 +15,8 @@ namespace Identity.Application.Events;
 /// Updates the tenant's permissions in the Identity module based on the new subscription.
 /// Also auto-syncs the tenant's super admin role to have all available permissions.
 /// </summary>
-public sealed partial class SubscriptionChangedEventHandler : IDomainEventHandler<SubscriptionChangedEvent>
+public sealed partial class SubscriptionChangedEventHandler
+    : IDomainEventHandler<SubscriptionChangedEvent>
 {
     private readonly ITenantPermissionManager _tenantPermissionManager;
     private readonly ITenantPermissionRepository _tenantPermissionRepo;

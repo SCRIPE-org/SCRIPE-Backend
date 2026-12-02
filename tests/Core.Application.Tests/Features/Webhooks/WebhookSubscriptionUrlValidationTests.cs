@@ -85,8 +85,8 @@ public sealed class WebhookSubscriptionUrlValidationTests
         );
         v1.IsValid.Should().BeFalse();
 
-        var v2 = new Core.Application.Features.Webhooks.Validators.UpdateWebhookSubscriptionCommandValidator()
-            .Validate(
+        var v2 =
+            new Core.Application.Features.Webhooks.Validators.UpdateWebhookSubscriptionCommandValidator().Validate(
                 new UpdateWebhookSubscriptionCommand(
                     "enc_sub",
                     Url: unsafeUrl,
@@ -99,8 +99,10 @@ public sealed class WebhookSubscriptionUrlValidationTests
             );
         v2.IsValid.Should().BeFalse();
 
-        var v3 = new Core.Application.Features.Webhooks.Validators.CreateWebhookSubscriptionCommandValidator()
-            .Validate(new CreateWebhookSubscriptionCommand(unsafeUrl, null, ["booking.created"]));
+        var v3 =
+            new Core.Application.Features.Webhooks.Validators.CreateWebhookSubscriptionCommandValidator().Validate(
+                new CreateWebhookSubscriptionCommand(unsafeUrl, null, ["booking.created"])
+            );
         v3.IsValid.Should().BeFalse();
     }
 
@@ -118,8 +120,8 @@ public sealed class WebhookSubscriptionUrlValidationTests
                 MaxConsecutiveFailures: null
             )
         );
-        var v2 = new Core.Application.Features.Webhooks.Validators.CreateWebhookSubscriptionCommandValidator()
-            .Validate(
+        var v2 =
+            new Core.Application.Features.Webhooks.Validators.CreateWebhookSubscriptionCommandValidator().Validate(
                 new CreateWebhookSubscriptionCommand(
                     "https://webhooks.partner.com/events",
                     null,

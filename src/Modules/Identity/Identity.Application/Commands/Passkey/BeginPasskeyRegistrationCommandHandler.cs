@@ -77,7 +77,11 @@ public sealed class BeginPasskeyRegistrationHandler
             );
             return Error.Unauthorized(
                 ErrorCodes.Unauthorized,
-                IdentityLocalizationFallback.Get(_l, "auth.notAuthenticated", "Authentication required")
+                IdentityLocalizationFallback.Get(
+                    _l,
+                    "auth.notAuthenticated",
+                    "Authentication required"
+                )
             );
         }
 

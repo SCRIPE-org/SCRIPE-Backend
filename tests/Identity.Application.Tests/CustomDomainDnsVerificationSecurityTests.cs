@@ -148,14 +148,23 @@ public sealed class CustomDomainDnsVerificationSecurityTests
         var l = Substitute.For<ILocalizer>();
         enc.TryDecrypt("enc-t").Returns(tenantId);
         currentUser.TenantId.Returns(tenantId);
-        tenantRepo.GetByIdAsync(tenantId, ct: Arg.Any<CancellationToken>()).Returns(new Tenant { Id = tenantId, Name = "Club" });
-        features.IsEnabledAsync(tenantId, "Tenancy.CustomDomain.Enabled", Arg.Any<CancellationToken>()).Returns(true);
-        features.GetLimitAsync(tenantId, "Tenancy.MaxCustomDomains", Arg.Any<CancellationToken>()).Returns(5);
+        tenantRepo
+            .GetByIdAsync(tenantId, ct: Arg.Any<CancellationToken>())
+            .Returns(new Tenant { Id = tenantId, Name = "Club" });
+        features
+            .IsEnabledAsync(tenantId, "Tenancy.CustomDomain.Enabled", Arg.Any<CancellationToken>())
+            .Returns(true);
+        features
+            .GetLimitAsync(tenantId, "Tenancy.MaxCustomDomains", Arg.Any<CancellationToken>())
+            .Returns(5);
         l[Arg.Any<string>()].Returns("err");
 
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(
-                new Dictionary<string, string?> { ["OpenIddict:Issuer"] = "https://idp.partner.net/" }
+                new Dictionary<string, string?>
+                {
+                    ["OpenIddict:Issuer"] = "https://idp.partner.net/",
+                }
             )
             .Build();
 
@@ -167,12 +176,22 @@ public sealed class CustomDomainDnsVerificationSecurityTests
             features,
             currentUser,
             l,
-            Microsoft.Extensions.Options.Options.Create(new TenancySettings { PlatformDomain = "scripe.org", CnameTarget = "admin.scripe.org" }),
+            Microsoft.Extensions.Options.Options.Create(
+                new TenancySettings
+                {
+                    PlatformDomain = "scripe.org",
+                    CnameTarget = "admin.scripe.org",
+                }
+            ),
             configuration: config
         );
 
         var openRedirect = await handler.Handle(
-            new AddTenantDomainCommand("enc-t", "portal.club.org", RedirectTo: "phishing.attacker.org"),
+            new AddTenantDomainCommand(
+                "enc-t",
+                "portal.club.org",
+                RedirectTo: "phishing.attacker.org"
+            ),
             CancellationToken.None
         );
         openRedirect.IsFailure.Should().BeTrue();
@@ -226,7 +245,8 @@ public sealed class CustomDomainDnsVerificationSecurityTests
         );
         verifyAuto.IsSuccess.Should().BeTrue();
         verifyAuto.Value.IsVerified.Should().BeTrue();
-        await dns.DidNotReceiveWithAnyArgs().VerifyDomainAsync(default!, default!, default!, default!, default);
+        await dns.DidNotReceiveWithAnyArgs()
+            .VerifyDomainAsync(default!, default!, default!, default!, default);
 
         var suspendedTenant = new Tenant
         {
@@ -239,10 +259,32 @@ public sealed class CustomDomainDnsVerificationSecurityTests
         };
         domainRepo
             .GetByDomainAsync("disabled.club.org", Arg.Any<CancellationToken>())
-            .Returns(new TenantDomain { Id = Guid.NewGuid(), TenantId = tenantId, Domain = "disabled.club.org", Type = "custom", IsVerified = true, IsActive = false, Tenant = suspendedTenant });
+            .Returns(
+                new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Domain = "disabled.club.org",
+                    Type = "custom",
+                    IsVerified = true,
+                    IsActive = false,
+                    Tenant = suspendedTenant,
+                }
+            );
         domainRepo
             .GetByDomainAsync("active.club.org", Arg.Any<CancellationToken>())
-            .Returns(new TenantDomain { Id = Guid.NewGuid(), TenantId = tenantId, Domain = "active.club.org", Type = "custom", IsVerified = true, IsActive = true, Tenant = suspendedTenant });
+            .Returns(
+                new TenantDomain
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    Domain = "active.club.org",
+                    Type = "custom",
+                    IsVerified = true,
+                    IsActive = true,
+                    Tenant = suspendedTenant,
+                }
+            );
 
         var prodEnv = Substitute.For<IHostEnvironment>();
         prodEnv.EnvironmentName.Returns(Environments.Production);

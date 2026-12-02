@@ -30,7 +30,12 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
         CancellationToken ct
     )
     {
-        if (matchedLogin is not null && provider.EnabledForAdmins && _cache is not null && _idEncryption is not null)
+        if (
+            matchedLogin is not null
+            && provider.EnabledForAdmins
+            && _cache is not null
+            && _idEncryption is not null
+        )
         {
             var prelinked = await _externalLoginRepository.ListByIdentityProviderAndKeyAsync(
                 provider.Id,
@@ -57,7 +62,11 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
                 {
                     var chosen = active[0];
                     var chosenLogin = prelinked.First(r => r.AdminId == chosen.Id);
-                    return new GlobalSamlResolution(true, AdminId: chosen.Id, MatchedLogin: chosenLogin);
+                    return new GlobalSamlResolution(
+                        true,
+                        AdminId: chosen.Id,
+                        MatchedLogin: chosenLogin
+                    );
                 }
 
                 if (active.Count > 1)
@@ -100,13 +109,7 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             if (scopedAdmin is null)
                 return new GlobalSamlResolution(false);
 
-            return await EvaluateCandidateAsync(
-                provider,
-                request,
-                email,
-                scopedAdmin,
-                ct
-            );
+            return await EvaluateCandidateAsync(provider, request, email, scopedAdmin, ct);
         }
 
         var crossTenant = await _adminRepository.FindByEmailAcrossTenantsAsync(email, ct);
@@ -249,7 +252,10 @@ public sealed partial class AuthenticateExternalSamlUserCommandHandler
             );
         }
 
-        if (existing is null && !await IsTrustedForUnlinkedGlobalAutoLinkAsync(provider, candidate, email, ct))
+        if (
+            existing is null
+            && !await IsTrustedForUnlinkedGlobalAutoLinkAsync(provider, candidate, email, ct)
+        )
             return new GlobalSamlResolution(false);
 
         return new GlobalSamlResolution(

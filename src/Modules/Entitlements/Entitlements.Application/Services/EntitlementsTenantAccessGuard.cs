@@ -176,10 +176,7 @@ public static class EntitlementsTenantAccessGuard
             {
                 return currentUser.ContextTenantId.HasValue
                     ? Result.Success<Guid?>(currentUser.ContextTenantId.Value)
-                    : Error.Forbidden(
-                        ErrorCodes.Forbidden,
-                        "A valid tenant context is required."
-                    );
+                    : Error.Forbidden(ErrorCodes.Forbidden, "A valid tenant context is required.");
             }
 
             var callerTenant =

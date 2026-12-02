@@ -110,11 +110,7 @@ public sealed class VerifyPhoneCommandHandler : IRequestHandler<VerifyPhoneComma
             _userRepository.Update(user);
         }
 
-        await _otpService.InvalidateAllOtpsAsync(
-            phoneNumber,
-            OtpPurpose.PhoneVerification,
-            ct
-        );
+        await _otpService.InvalidateAllOtpsAsync(phoneNumber, OtpPurpose.PhoneVerification, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();

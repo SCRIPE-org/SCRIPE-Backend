@@ -196,7 +196,9 @@ public sealed class RegisterUserCommandHandler
             await _refreshTokenRepository.AddAsync(refreshToken, ct);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+            var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
+                new DateTimeOffset(now, TimeSpan.Zero)
+            );
             if (expiresAt == default)
             {
                 var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;
@@ -213,7 +215,12 @@ public sealed class RegisterUserCommandHandler
         await _auditService.LogSecurityEventAsync(
             AuditEventTypes.Create,
             System.Text.Json.JsonSerializer.Serialize(
-                new { Entity = "User", UserId = user.Id, TenantId = tenant.Id }
+                new
+                {
+                    Entity = "User",
+                    UserId = user.Id,
+                    TenantId = tenant.Id,
+                }
             ),
             ct
         );

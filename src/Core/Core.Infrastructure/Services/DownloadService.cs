@@ -166,8 +166,9 @@ public sealed partial class DownloadService : IDownloadService
         // Arbitrary paths inside ContentRootPath (e.g. appsettings.json) or WebRootPath outside
         // /uploads/ are rejected with SecurityException.
         var fileHostRoot = Path.GetFullPath(
-            Path.TrimEndingDirectorySeparator(Path.Combine(_environment.ContentRootPath, "FileHost"))
-                + Path.DirectorySeparatorChar
+            Path.TrimEndingDirectorySeparator(
+                Path.Combine(_environment.ContentRootPath, "FileHost")
+            ) + Path.DirectorySeparatorChar
         );
         var webRoot =
             _environment.WebRootPath ?? Path.Combine(_environment.ContentRootPath, "wwwroot");

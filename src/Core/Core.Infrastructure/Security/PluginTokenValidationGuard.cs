@@ -42,15 +42,19 @@ public static class PluginTokenValidationGuard
             return true;
         }
 
-        if (
-            !requestPath.StartsWithSegments("/plugin-api", StringComparison.OrdinalIgnoreCase)
-        )
+        if (!requestPath.StartsWithSegments("/plugin-api", StringComparison.OrdinalIgnoreCase))
         {
             failureReason = "Plugin-scoped tokens are restricted to /plugin-api/* endpoints.";
             return false;
         }
 
-        if (string.Equals(principal!.FindFirst("admin")?.Value, "true", StringComparison.OrdinalIgnoreCase))
+        if (
+            string.Equals(
+                principal!.FindFirst("admin")?.Value,
+                "true",
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
         {
             failureReason = "Plugin-scoped tokens cannot carry admin privilege.";
             return false;
@@ -74,7 +78,8 @@ public static class PluginTokenValidationGuard
             || tenantId == Guid.Empty
         )
         {
-            failureReason = "Plugin-scoped token is missing required installation or tenant claims.";
+            failureReason =
+                "Plugin-scoped token is missing required installation or tenant claims.";
             return false;
         }
 

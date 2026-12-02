@@ -92,7 +92,11 @@ public sealed class ChangeUserPasswordCommandHandler
 
         if (
             request.ConfirmPassword is not null
-            && !string.Equals(request.NewPassword, request.ConfirmPassword, StringComparison.Ordinal)
+            && !string.Equals(
+                request.NewPassword,
+                request.ConfirmPassword,
+                StringComparison.Ordinal
+            )
         )
         {
             return Error.Validation(
@@ -150,7 +154,10 @@ public sealed class ChangeUserPasswordCommandHandler
             var code = request.TwoFactorCode?.Trim();
             if (string.IsNullOrWhiteSpace(code))
             {
-                return Error.Validation(ErrorCodes.TwoFactorCodeRequired, _l["twoFactor.codeRequired"]);
+                return Error.Validation(
+                    ErrorCodes.TwoFactorCodeRequired,
+                    _l["twoFactor.codeRequired"]
+                );
             }
 
             var totpStatus = await TotpVerificationGuard.VerifyAndTrackUserTotpAsync(
@@ -180,7 +187,10 @@ public sealed class ChangeUserPasswordCommandHandler
                     _auditService,
                     ct: ct
                 );
-                return Error.Validation(ErrorCodes.TwoFactorInvalidCode, _l["twoFactor.invalidCode"]);
+                return Error.Validation(
+                    ErrorCodes.TwoFactorInvalidCode,
+                    _l["twoFactor.invalidCode"]
+                );
             }
         }
 

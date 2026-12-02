@@ -79,10 +79,7 @@ public sealed class ApiPaginationUploadAndOnboardingSecurityTests
 
         var validMp4 = new byte[] { 0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D };
         var validMov = new byte[] { 0, 0, 0, 0x20, 0x6D, 0x6F, 0x6F, 0x76, 0, 0, 0, 0 };
-        var validAvi = new byte[]
-        {
-            0x52, 0x49, 0x46, 0x46, 0x10, 0, 0, 0, 0x41, 0x56, 0x49, 0x20,
-        };
+        var validAvi = new byte[] { 0x52, 0x49, 0x46, 0x46, 0x10, 0, 0, 0, 0x41, 0x56, 0x49, 0x20 };
         var spoofedExe = Encoding.ASCII.GetBytes("MZ\x90\x00ThisIsAnExecutableFile");
 
         using var mp4Stream = new MemoryStream(validMp4);

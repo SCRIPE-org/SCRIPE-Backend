@@ -51,7 +51,13 @@ public sealed class CustomDomainOriginHardeningTests
     public async Task CompleteWorkspaceSelection_CrossTenantCustomDomainWith2FA_NullsReturnOriginAndHandoff()
     {
         var cache = CreateCache();
-        var clubA = new Tenant { Id = Guid.NewGuid(), Code = "cluba", Name = "Club A", IsActive = true };
+        var clubA = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Code = "cluba",
+            Name = "Club A",
+            IsActive = true,
+        };
         var domainA = new TenantDomain
         {
             Id = Guid.NewGuid(),
@@ -61,7 +67,13 @@ public sealed class CustomDomainOriginHardeningTests
             IsActive = true,
             Tenant = clubA,
         };
-        var clubB = new Tenant { Id = Guid.NewGuid(), Code = "clubb", Name = "Club B", IsActive = true };
+        var clubB = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Code = "clubb",
+            Name = "Club B",
+            IsActive = true,
+        };
         var adminB = new Admin
         {
             Id = Guid.NewGuid(),
@@ -95,10 +107,17 @@ public sealed class CustomDomainOriginHardeningTests
         );
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        adminRepo
+            .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([adminB]);
         var extLoginRepo = Substitute.For<IExternalLoginRepository>();
-        extLoginRepo.GetByAdminAndIdentityProviderAsync(adminB.Id, providerId, "Google", Arg.Any<CancellationToken>())
+        extLoginRepo
+            .GetByAdminAndIdentityProviderAsync(
+                adminB.Id,
+                providerId,
+                "Google",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 new ExternalLogin
                 {
@@ -111,7 +130,16 @@ public sealed class CustomDomainOriginHardeningTests
                 }
             );
         var extSession = Substitute.For<IExternalAdminSessionService>();
-        extSession.CompleteLoginAsync(adminB.Id, "oidc", false, false, true, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        extSession
+            .CompleteLoginAsync(
+                adminB.Id,
+                "oidc",
+                false,
+                false,
+                true,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new ExternalAdminLoginOutcome(
@@ -131,9 +159,13 @@ public sealed class CustomDomainOriginHardeningTests
 
         var handoffStore = Substitute.For<IExternalAuthHandoffStore>();
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
-        redirectValidator.IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>()).Returns(true);
+        redirectValidator
+            .IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(true);
         var domainRepo = Substitute.For<ITenantDomainRepository>();
-        domainRepo.GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>()).Returns(domainA);
+        domainRepo
+            .GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(domainA);
 
         var handler = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
@@ -144,12 +176,18 @@ public sealed class CustomDomainOriginHardeningTests
             CreateLocalizer(),
             domainRepo,
             handoffStore: handoffStore,
-            federationOptions: MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }),
+            federationOptions: MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            ),
             redirectUriValidator: redirectValidator
         );
 
         var result = await handler.Handle(
-            new CompleteOidcWorkspaceSelectionCommand(rawToken, clubB.Id.ToString("D"), "127.0.0.1"),
+            new CompleteOidcWorkspaceSelectionCommand(
+                rawToken,
+                clubB.Id.ToString("D"),
+                "127.0.0.1"
+            ),
             CancellationToken.None
         );
 
@@ -158,7 +196,9 @@ public sealed class CustomDomainOriginHardeningTests
         await extSession
             .DidNotReceiveWithAnyArgs()
             .CompleteLoginAsync(default, default!, default, default, default, default, default);
-        await handoffStore.DidNotReceive().CreateAsync(Arg.Any<ExternalAuthHandoffTicket>(), Arg.Any<CancellationToken>());
+        await handoffStore
+            .DidNotReceive()
+            .CreateAsync(Arg.Any<ExternalAuthHandoffTicket>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -170,7 +210,13 @@ public sealed class CustomDomainOriginHardeningTests
     {
         var cache = CreateCache();
         var pendingTickets = new TwoFactorPendingTicketService(cache);
-        var clubA = new Tenant { Id = Guid.NewGuid(), Code = "cluba", Name = "Club A", IsActive = true };
+        var clubA = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Code = "cluba",
+            Name = "Club A",
+            IsActive = true,
+        };
         var admin = new Admin
         {
             Id = Guid.NewGuid(),
@@ -186,11 +232,15 @@ public sealed class CustomDomainOriginHardeningTests
         var pendingToken = await pendingTickets.IssueAsync(admin.Id, "oidc", staySignedIn: false);
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
+            .Returns(admin);
         adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
-        redirectValidator.IsAllowedAsync(selfHostOrigin, Arg.Any<CancellationToken>()).Returns(true);
+        redirectValidator
+            .IsAllowedAsync(selfHostOrigin, Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var handler = new Verify2FACommandHandler(
             adminRepo,
@@ -211,7 +261,9 @@ public sealed class CustomDomainOriginHardeningTests
             handoffStore: Substitute.For<IExternalAuthHandoffStore>(),
             redirectUriValidator: redirectValidator,
             tenantDomainRepository: Substitute.For<ITenantDomainRepository>(),
-            federationOptions: MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true })
+            federationOptions: MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            )
         );
 
         var result = await handler.Handle(

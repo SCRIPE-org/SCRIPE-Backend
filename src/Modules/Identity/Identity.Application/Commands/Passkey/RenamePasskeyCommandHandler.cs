@@ -51,7 +51,11 @@ public sealed class RenamePasskeyHandler : IRequestHandler<RenamePasskeyCommand,
         {
             return Error.Unauthorized(
                 ErrorCodes.Unauthorized,
-                IdentityLocalizationFallback.Get(_l, "auth.notAuthenticated", "Authentication required")
+                IdentityLocalizationFallback.Get(
+                    _l,
+                    "auth.notAuthenticated",
+                    "Authentication required"
+                )
             );
         }
 

@@ -20,10 +20,7 @@ public interface ISecurityPolicyService
     /// <summary>
     /// Returns the standardized API <see cref="PasswordPolicyDto"/> for <paramref name="tenantId"/>.
     /// </summary>
-    Task<PasswordPolicyDto> GetPasswordPolicyAsync(
-        Guid? tenantId,
-        CancellationToken ct = default
-    );
+    Task<PasswordPolicyDto> GetPasswordPolicyAsync(Guid? tenantId, CancellationToken ct = default);
 
     /// <summary>
     /// Walks <see cref="Tenant.ParentTenantId"/> up to 10 ancestor levels with cycle protection

@@ -124,7 +124,10 @@ public sealed class RevokeRefreshTokenCommandHandler
         if (token.AdminId.HasValue)
         {
             _permissionCache.InvalidateAdmin(token.AdminId.Value);
-            if (_sudoService is not null && (_currentUser?.Id == token.AdminId.Value || revokedJtis.Count == 0))
+            if (
+                _sudoService is not null
+                && (_currentUser?.Id == token.AdminId.Value || revokedJtis.Count == 0)
+            )
                 await _sudoService.LockAsync(token.AdminId.Value, ct);
         }
 
@@ -152,8 +155,7 @@ public sealed class RevokeRefreshTokenCommandHandler
 
                 for (
                     var depth = 0;
-                    depth < MaxReplacementChainDepth
-                        && !string.IsNullOrWhiteSpace(nextTokenLookup);
+                    depth < MaxReplacementChainDepth && !string.IsNullOrWhiteSpace(nextTokenLookup);
                     depth++
                 )
                 {
@@ -218,11 +220,7 @@ public sealed class RevokeRefreshTokenCommandHandler
         CancellationToken ct
     )
     {
-        if (
-            _currentUser is null
-            || !accountId.HasValue
-            || _currentUser.Id != accountId.Value
-        )
+        if (_currentUser is null || !accountId.HasValue || _currentUser.Id != accountId.Value)
         {
             return;
         }

@@ -69,7 +69,5 @@ public class PasswordResetToken : AuditableEntity<Guid>
 
     /// <summary>Returns true when the credential has not expired, failed out, or been consumed.</summary>
     public bool IsCurrentlyValid(DateTime utcNow) =>
-        !IsConsumed
-        && ExpiresAt > utcNow
-        && FailedAttempts < MaxVerificationAttempts;
+        !IsConsumed && ExpiresAt > utcNow && FailedAttempts < MaxVerificationAttempts;
 }

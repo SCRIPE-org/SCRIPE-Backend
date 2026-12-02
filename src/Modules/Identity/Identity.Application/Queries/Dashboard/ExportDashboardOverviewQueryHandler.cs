@@ -83,8 +83,14 @@ public sealed class ExportDashboardOverviewQueryHandler
                 Error.Validation("Export.InvalidFormat", "Format must be 'csv', 'excel', or 'pdf'.")
             );
 
-        var dashTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("dashboard.view", ct);
-        var auditTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync("audit.export", ct);
+        var dashTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "dashboard.view",
+            ct
+        );
+        var auditTenantIds = await _dataScopeService.GetAccessibleTenantIdsAsync(
+            "audit.export",
+            ct
+        );
         var tenantIds = AuditExportRedactionHelper.IntersectTenantScopes(
             dashTenantIds,
             auditTenantIds

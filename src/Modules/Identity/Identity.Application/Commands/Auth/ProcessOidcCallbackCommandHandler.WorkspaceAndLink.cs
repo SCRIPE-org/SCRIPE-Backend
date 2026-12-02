@@ -99,7 +99,10 @@ public sealed partial class ProcessOidcCallbackCommandHandler
 
         if (
             request.RequireAuthenticatedLinkCaller
-            && (!request.AuthenticatedCallerId.HasValue || request.AuthenticatedCallerId.Value != adminId)
+            && (
+                !request.AuthenticatedCallerId.HasValue
+                || request.AuthenticatedCallerId.Value != adminId
+            )
         )
         {
             return Result.Failure<OidcAuthResult>(

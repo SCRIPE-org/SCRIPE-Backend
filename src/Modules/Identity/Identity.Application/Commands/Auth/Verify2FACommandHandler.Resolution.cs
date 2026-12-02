@@ -127,7 +127,11 @@ public sealed partial class Verify2FACommandHandler
             return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
         }
 
-        if (admin.TenantId.HasValue && admin.Tenant is not null && (!admin.Tenant.IsActive || admin.Tenant.IsDeleted))
+        if (
+            admin.TenantId.HasValue
+            && admin.Tenant is not null
+            && (!admin.Tenant.IsActive || admin.Tenant.IsDeleted)
+        )
         {
             await _auditService.LogLoginAttemptAsync(
                 admin.Username,
@@ -175,7 +179,10 @@ public sealed partial class Verify2FACommandHandler
                 $"Account locked until {admin.LockoutEnd:g} (2FA)",
                 ct
             );
-            return Error.Unauthorized(ErrorCodes.AccountLocked, AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd));
+            return Error.Unauthorized(
+                ErrorCodes.AccountLocked,
+                AccountLockoutRecordingHelper.FormatAccountLockedMessage(_l, admin.LockoutEnd)
+            );
         }
 
         return null;

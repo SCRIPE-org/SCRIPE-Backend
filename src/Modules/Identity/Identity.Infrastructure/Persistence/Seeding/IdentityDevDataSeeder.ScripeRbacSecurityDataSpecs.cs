@@ -55,7 +55,10 @@ public partial class IdentityDevDataSeeder
             )
         );
 
-    private static Dictionary<string, (string Scope, string FlsJson)> BuildComplianceDpoPermissions() =>
+    private static Dictionary<
+        string,
+        (string Scope, string FlsJson)
+    > BuildComplianceDpoPermissions() =>
         BuildRolePermissionMap(
             "own_tenant",
             """

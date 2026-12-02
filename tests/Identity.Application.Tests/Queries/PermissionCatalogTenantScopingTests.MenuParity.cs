@@ -49,12 +49,30 @@ public sealed partial class PermissionCatalogTenantScopingTests
         oauthApps.FeatureFlag.Should().Be("Identity.OAuthApps.Enabled");
         customizer.FeatureFlag.Should().Be("Tenancy.Settings.Enabled");
 
-        items.Single(i => i.Slug == "my-stripe-account").FeatureFlag.Should().Be("Entitlements.TenantStripeConnect.Enabled");
-        items.Single(i => i.Slug == "my-payment-methods").FeatureFlag.Should().Be("Entitlements.TenantGateways.Enabled");
-        items.Single(i => i.Slug == "tenant-plans").FeatureFlag.Should().Be("Entitlements.TenantPlans.Enabled");
-        items.Single(i => i.Slug == "user-subscriptions").FeatureFlag.Should().Be("Entitlements.UserSubscriptions.Enabled");
-        items.Single(i => i.Slug == "tenant-feature-definitions").FeatureFlag.Should().Be("Entitlements.TenantPlans.Enabled");
-        items.Single(i => i.Slug == "tenant-settings").FeatureFlag.Should().Be("Tenancy.Settings.Enabled");
+        items
+            .Single(i => i.Slug == "my-stripe-account")
+            .FeatureFlag.Should()
+            .Be("Entitlements.TenantStripeConnect.Enabled");
+        items
+            .Single(i => i.Slug == "my-payment-methods")
+            .FeatureFlag.Should()
+            .Be("Entitlements.TenantGateways.Enabled");
+        items
+            .Single(i => i.Slug == "tenant-plans")
+            .FeatureFlag.Should()
+            .Be("Entitlements.TenantPlans.Enabled");
+        items
+            .Single(i => i.Slug == "user-subscriptions")
+            .FeatureFlag.Should()
+            .Be("Entitlements.UserSubscriptions.Enabled");
+        items
+            .Single(i => i.Slug == "tenant-feature-definitions")
+            .FeatureFlag.Should()
+            .Be("Entitlements.TenantPlans.Enabled");
+        items
+            .Single(i => i.Slug == "tenant-settings")
+            .FeatureFlag.Should()
+            .Be("Tenancy.Settings.Enabled");
 
         // Evaluate through MenuAccessEvaluator as a tenant admin holding aligned permissions and live enabled features
         var tenantId = Guid.NewGuid();
@@ -68,7 +86,17 @@ public sealed partial class PermissionCatalogTenantScopingTests
             ContextScope = WorkspaceContextScope.Both,
             IsEnabled = true,
         };
-        var activeItems = new[] { audit, security, payouts, analytics, recycleBin, idProviders, oauthApps, customizer }
+        var activeItems = new[]
+        {
+            audit,
+            security,
+            payouts,
+            analytics,
+            recycleBin,
+            idProviders,
+            oauthApps,
+            customizer,
+        }
             .Select(def => new MenuItem
             {
                 Id = Guid.NewGuid(),
@@ -124,16 +152,17 @@ public sealed partial class PermissionCatalogTenantScopingTests
             CancellationToken.None
         );
 
-        eval.AuthorizedRoutes.Should().BeEquivalentTo([
-            "/analytics",
-            "/audit",
-            "/customizer",
-            "/entitlements/payouts",
-            "/recycle-bin",
-            "/security",
-            "/settings/identity-providers",
-            "/settings/oauth-apps",
-        ]);
+        eval.AuthorizedRoutes.Should()
+            .BeEquivalentTo([
+                "/analytics",
+                "/audit",
+                "/customizer",
+                "/entitlements/payouts",
+                "/recycle-bin",
+                "/security",
+                "/settings/identity-providers",
+                "/settings/oauth-apps",
+            ]);
 
         // Commercial tenant IsSuperAdmin with disabled edition flags must see FeatureDisabled (never Authorized)
         var disabledFeatureChecker = Substitute.For<IFeatureChecker>();
@@ -160,6 +189,8 @@ public sealed partial class PermissionCatalogTenantScopingTests
         );
 
         disabledEval.AuthorizedRoutes.Should().BeEmpty();
-        disabledEval.RouteDescriptors.Should().OnlyContain(d => d.AccessState == MenuAccessState.FeatureDisabled);
+        disabledEval
+            .RouteDescriptors.Should()
+            .OnlyContain(d => d.AccessState == MenuAccessState.FeatureDisabled);
     }
 }

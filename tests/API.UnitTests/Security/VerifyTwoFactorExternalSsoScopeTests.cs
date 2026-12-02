@@ -41,12 +41,18 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
     {
         var enc = Substitute.For<IIdEncryptionService>();
         enc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.ArgAt<Guid>(0).ToString("D"));
-        enc.TryDecrypt(Arg.Any<string>()).Returns(ci => Guid.TryParse(ci.ArgAt<string>(0), out var g) ? g : null);
+        enc.TryDecrypt(Arg.Any<string>())
+            .Returns(ci => Guid.TryParse(ci.ArgAt<string>(0), out var g) ? g : null);
         return enc;
     }
 
     private static TwoFactorPendingTicketService CreatePendingTicketService() =>
-        new(new MemoryCacheService(new MemoryCache(new MemoryCacheOptions()), NullLogger<MemoryCacheService>.Instance));
+        new(
+            new MemoryCacheService(
+                new MemoryCache(new MemoryCacheOptions()),
+                NullLogger<MemoryCacheService>.Instance
+            )
+        );
 
     [Theory]
     [InlineData("oidc", true)]
@@ -87,9 +93,17 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
             : null;
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
+            .Returns(admin);
         adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo.GetByIdentifierForLoginAsync(admin.Email, Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdentifierForLoginAsync(
+                admin.Email,
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(admin);
 
         var hasher = Substitute.For<IPasswordHasher>();
         hasher.Verify("ValidPass!1", admin.PasswordHash).Returns(true);
@@ -103,7 +117,11 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
             });
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
-        sessionIssuer.IssueAdminSessionAsync(Arg.Any<AdminSessionIssueRequest>(), Arg.Any<CancellationToken>())
+        sessionIssuer
+            .IssueAdminSessionAsync(
+                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new SessionIssueResult(
@@ -140,14 +158,28 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
         );
 
         var command = pendingToken is not null
-            ? new Verify2FACommand(string.Empty, null, "123456", TwoFactorPendingToken: pendingToken)
-            : new Verify2FACommand(admin.Email, "ValidPass!1", "123456", TenantId: tenant.Id.ToString("D"));
+            ? new Verify2FACommand(
+                string.Empty,
+                null,
+                "123456",
+                TwoFactorPendingToken: pendingToken
+            )
+            : new Verify2FACommand(
+                admin.Email,
+                "ValidPass!1",
+                "123456",
+                TenantId: tenant.Id.ToString("D")
+            );
 
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsExternalSsoFlow.Should().Be(expectedExternalSso);
-        JsonSerializer.Serialize(result.Value).ToLowerInvariant().Should().NotContain("isexternalssoflow");
+        JsonSerializer
+            .Serialize(result.Value)
+            .ToLowerInvariant()
+            .Should()
+            .NotContain("isexternalssoflow");
     }
 
     [Theory]
@@ -203,7 +235,8 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
             });
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
-        sessionIssuer.IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
+        sessionIssuer
+            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
                     new SessionIssueResult(
@@ -234,13 +267,22 @@ public sealed class VerifyTwoFactorExternalSsoScopeTests
         );
 
         var command = pendingToken is not null
-            ? new VerifyUser2FACommand(string.Empty, null, "654321", TwoFactorPendingToken: pendingToken)
+            ? new VerifyUser2FACommand(
+                string.Empty,
+                null,
+                "654321",
+                TwoFactorPendingToken: pendingToken
+            )
             : new VerifyUser2FACommand(user.Email, "ValidPass!1", "654321");
 
         var result = await handler.Handle(command, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.IsExternalSsoFlow.Should().Be(expectedExternalSso);
-        JsonSerializer.Serialize(result.Value).ToLowerInvariant().Should().NotContain("isexternalssoflow");
+        JsonSerializer
+            .Serialize(result.Value)
+            .ToLowerInvariant()
+            .Should()
+            .NotContain("isexternalssoflow");
     }
 }

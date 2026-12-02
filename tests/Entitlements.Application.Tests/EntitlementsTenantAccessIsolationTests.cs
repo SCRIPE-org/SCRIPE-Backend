@@ -187,8 +187,14 @@ public sealed class EntitlementsTenantAccessIsolationTests
             currentUser: user
         );
 
-        var crossRes = await handler.Handle(new GetLtvByEditionQuery(TenantB), CancellationToken.None);
-        var platformRes = await handler.Handle(new GetLtvByEditionQuery(null), CancellationToken.None);
+        var crossRes = await handler.Handle(
+            new GetLtvByEditionQuery(TenantB),
+            CancellationToken.None
+        );
+        var platformRes = await handler.Handle(
+            new GetLtvByEditionQuery(null),
+            CancellationToken.None
+        );
 
         crossRes.IsFailure.Should().BeTrue();
         crossRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -229,7 +235,10 @@ public sealed class EntitlementsTenantAccessIsolationTests
 
         var handler = new GetCommissionInvoicesQueryHandler(repo, BuildEncryption(), checker, user);
 
-        var rawGuidRes = await handler.Handle(new(TenantB.ToString(), 1, 20, null, null, null), default);
+        var rawGuidRes = await handler.Handle(
+            new(TenantB.ToString(), 1, 20, null, null, null),
+            default
+        );
         var crossRes = await handler.Handle(new("enc-tenant-b", 1, 20, null, null, null), default);
         var omittedRes = await handler.Handle(new(null, 1, 20, null, null, null), default);
 
@@ -238,7 +247,8 @@ public sealed class EntitlementsTenantAccessIsolationTests
         crossRes.IsFailure.Should().BeTrue();
         crossRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
         omittedRes.IsSuccess.Should().BeTrue();
-        await repo.Received(1).GetPagedAsync(TenantA, null, null, null, 1, 20, Arg.Any<CancellationToken>());
+        await repo.Received(1)
+            .GetPagedAsync(TenantA, null, null, null, 1, 20, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -251,7 +261,15 @@ public sealed class EntitlementsTenantAccessIsolationTests
             .GetPagedAsync(TenantA, null, null, null, null, 1, 10_000, Arg.Any<CancellationToken>())
             .Returns((Array.Empty<CommissionLedgerEntry>(), 0));
         platformRepo
-            .GetByTenantIdPagedAsync(TenantA, 1, 10_000, null, null, null, Arg.Any<CancellationToken>())
+            .GetByTenantIdPagedAsync(
+                TenantA,
+                1,
+                10_000,
+                null,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            )
             .Returns((Array.Empty<PlatformCommission>(), 0));
 
         var handler = new GetCommissionLedgersQueryHandler(
@@ -262,8 +280,14 @@ public sealed class EntitlementsTenantAccessIsolationTests
             user
         );
 
-        var rawGuidRes = await handler.Handle(new(TenantB.ToString(), 1, 20, null, null, null, null), default);
-        var crossRes = await handler.Handle(new("enc-tenant-b", 1, 20, null, null, null, null), default);
+        var rawGuidRes = await handler.Handle(
+            new(TenantB.ToString(), 1, 20, null, null, null, null),
+            default
+        );
+        var crossRes = await handler.Handle(
+            new("enc-tenant-b", 1, 20, null, null, null, null),
+            default
+        );
         var omittedRes = await handler.Handle(new(null, 1, 20, null, null, null, null), default);
 
         rawGuidRes.IsFailure.Should().BeTrue();
@@ -271,8 +295,19 @@ public sealed class EntitlementsTenantAccessIsolationTests
         crossRes.IsFailure.Should().BeTrue();
         crossRes.Error.Code.Should().Be(ErrorCodes.Forbidden);
         omittedRes.IsSuccess.Should().BeTrue();
-        await platformRepo.DidNotReceiveWithAnyArgs().GetAllPagedAsync(default, default, default, default, default, default);
-        await platformRepo.Received(1)
-            .GetByTenantIdPagedAsync(TenantA, 1, 10_000, null, null, null, Arg.Any<CancellationToken>());
+        await platformRepo
+            .DidNotReceiveWithAnyArgs()
+            .GetAllPagedAsync(default, default, default, default, default, default);
+        await platformRepo
+            .Received(1)
+            .GetByTenantIdPagedAsync(
+                TenantA,
+                1,
+                10_000,
+                null,
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 }

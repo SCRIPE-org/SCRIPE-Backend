@@ -147,7 +147,10 @@ public sealed class QrLoginController : ControllerBase
                 (
                     _cookieAuthOptions
                     ?? HttpContext?.RequestServices?.GetService<IOptions<CookieAuthOptions>>()
-                )?.Value?.CookieMaxAge ?? TimeSpan.FromDays(7);
+                )
+                    ?.Value
+                    ?.CookieMaxAge
+                ?? TimeSpan.FromDays(7);
 
             if (relayAuthenticated)
             {
@@ -161,8 +164,7 @@ public sealed class QrLoginController : ControllerBase
             }
             else
             {
-                var cookieName =
-                    _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+                var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
                 AuthCookiePolicy.AppendRefreshTokenCookie(
                     Response,
                     HttpContext,

@@ -131,7 +131,9 @@ public sealed class CustomFieldsUserDataProvider(
                     .IgnoreQueryFilters()
                     .Where(f =>
                         definitionIds.Contains(f.Id)
-                        && (!tenantId.HasValue || f.TenantId == tenantId.Value || f.TenantId == null)
+                        && (
+                            !tenantId.HasValue || f.TenantId == tenantId.Value || f.TenantId == null
+                        )
                     )
                     .Select(f => new
                     {

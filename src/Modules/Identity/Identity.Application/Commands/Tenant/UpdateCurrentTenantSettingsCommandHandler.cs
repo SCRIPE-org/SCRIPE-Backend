@@ -185,7 +185,8 @@ public sealed partial class UpdateCurrentTenantSettingsCommandHandler
 
         if (request.AuthenticationMode == Identity.Domain.Enums.TenantAuthenticationMode.SsoOnly)
         {
-            var effectiveIdpMode = request.IdentityProviderMode ?? settings.IdentityProviderMode ?? "inherit";
+            var effectiveIdpMode =
+                request.IdentityProviderMode ?? settings.IdentityProviderMode ?? "inherit";
             var hasActiveAdminSso = false;
             var hasActiveUserSso = false;
             if (_identityProviderRepository is not null)

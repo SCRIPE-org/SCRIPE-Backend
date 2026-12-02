@@ -192,8 +192,7 @@ public sealed partial class ResetAdminPasswordCommandHandler
         }
 
         var policyTenantId =
-            admin.TenantId
-            ?? admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
+            admin.TenantId ?? admin.AdminRoles.FirstOrDefault(ar => ar.TenantId.HasValue)?.TenantId;
 
         var tenantSettings = await _securityPolicyService.GetEffectiveTenantSettingsAsync(
             policyTenantId,
@@ -224,11 +223,15 @@ public sealed partial class ResetAdminPasswordCommandHandler
             }
         }
 
-        var effectivePolicy = await _securityPolicyService.GetEffectivePolicyAsync(policyTenantId, ct);
+        var effectivePolicy = await _securityPolicyService.GetEffectivePolicyAsync(
+            policyTenantId,
+            ct
+        );
         var configuredMinutes = effectivePolicy.Verification.PasswordResetExpirationMinutes;
-        var ttlMinutes = configuredMinutes > 0
-            ? Math.Clamp(configuredMinutes, MinResetTtlMinutes, MaxResetTtlMinutes)
-            : DefaultResetTtlMinutes;
+        var ttlMinutes =
+            configuredMinutes > 0
+                ? Math.Clamp(configuredMinutes, MinResetTtlMinutes, MaxResetTtlMinutes)
+                : DefaultResetTtlMinutes;
         if (ttlMinutes < DefaultResetTtlMinutes && configuredMinutes == 10)
         {
             // Default verification OTP window is 10m; admin-initiated recovery links use up to 30m.
@@ -246,7 +249,9 @@ public sealed partial class ResetAdminPasswordCommandHandler
             TokenHash = tokenHash,
             Purpose = PasswordResetToken.PurposeMagicLink,
             ScopedTenantId = admin.TenantId,
-            AllowedTenantIdsJson = PasswordRecoveryHelpers.SerializeAllowedTenantIds([admin.TenantId]),
+            AllowedTenantIdsJson = PasswordRecoveryHelpers.SerializeAllowedTenantIds([
+                admin.TenantId,
+            ]),
             TargetAdminId = admin.Id,
             InitiatedByAdminId = _currentUser.Id,
             ExpiresAt = now.AddMinutes(ttlMinutes),

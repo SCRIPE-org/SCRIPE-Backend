@@ -40,10 +40,7 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             .FirstOrDefaultAsync(
                 a =>
                     !a.IsDeleted
-                    && (
-                        a.Username.ToLower() == normalized
-                        || a.Email.ToLower() == normalized
-                    ),
+                    && (a.Username.ToLower() == normalized || a.Email.ToLower() == normalized),
                 ct
             );
     }
@@ -69,10 +66,7 @@ public partial class AdminRepository : Repository<Admin, Guid>, IAdminRepository
             : query.Where(a => a.TenantId == null);
 
         return await query
-            .Where(a =>
-                a.Username.ToLower() == normalized
-                || a.Email.ToLower() == normalized
-            )
+            .Where(a => a.Username.ToLower() == normalized || a.Email.ToLower() == normalized)
             .FirstOrDefaultAsync(ct);
     }
 

@@ -172,14 +172,16 @@ public sealed partial class UserAuthController : ControllerBase
             HttpContext.Items[AuthLogoutScopeHelper.ClearOidcSessionItemKey] = clearOidcSession;
 
             var hostEnv =
-                HttpContext.RequestServices?.GetService(typeof(Microsoft.Extensions.Hosting.IHostEnvironment))
-                as Microsoft.Extensions.Hosting.IHostEnvironment;
+                HttpContext.RequestServices?.GetService(
+                    typeof(Microsoft.Extensions.Hosting.IHostEnvironment)
+                ) as Microsoft.Extensions.Hosting.IHostEnvironment;
             var isDev = string.Equals(
                 hostEnv?.EnvironmentName,
                 Microsoft.Extensions.Hosting.Environments.Development,
                 StringComparison.OrdinalIgnoreCase
             );
-            var refreshCookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
+            var refreshCookieName =
+                _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
             var oidcCookieName = _brandingOptions?.Value?.OidcSessionCookie ?? "scr.oidc.session";
             Core.Infrastructure.Security.AuthCookiePolicy.ClearSessionCookies(
                 Response,

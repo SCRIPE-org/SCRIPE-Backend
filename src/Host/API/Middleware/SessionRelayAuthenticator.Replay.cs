@@ -31,7 +31,8 @@ public sealed partial class SessionRelayAuthenticator
                     );
             }
 
-            var dist = _distributedCache ?? context.RequestServices?.GetService<IDistributedCache>();
+            var dist =
+                _distributedCache ?? context.RequestServices?.GetService<IDistributedCache>();
             if (dist is null)
             {
                 return SessionRelayValidationOutcome.Fail(
@@ -103,7 +104,13 @@ public sealed partial class SessionRelayAuthenticator
 
         foreach (var ch in nonce)
         {
-            var allowed = ch is (>= '0' and <= '9') or (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or '-' or '_';
+            var allowed =
+                ch
+                is (>= '0' and <= '9')
+                    or (>= 'a' and <= 'z')
+                    or (>= 'A' and <= 'Z')
+                    or '-'
+                    or '_';
             if (!allowed)
                 return false;
         }
@@ -125,7 +132,10 @@ public sealed partial class SessionRelayAuthenticator
         return true;
     }
 
-    private static async Task<byte[]> ReadRequestBodyBytesAsync(HttpRequest request, CancellationToken ct)
+    private static async Task<byte[]> ReadRequestBodyBytesAsync(
+        HttpRequest request,
+        CancellationToken ct
+    )
     {
         request.EnableBuffering();
         request.Body.Position = 0;

@@ -173,7 +173,11 @@ public sealed partial class Fido2PasskeyService : IWebAuthnService
         return BuildFido2Client(resolvedOrigin, resolvedRpId);
     }
 
-    private async Task<(Fido2 Client, string ResolvedOrigin, string ResolvedRpId)> CreateFido2ClientAsync(
+    private async Task<(
+        Fido2 Client,
+        string ResolvedOrigin,
+        string ResolvedRpId
+    )> CreateFido2ClientAsync(
         string? originOverride,
         bool allowRefererFallback,
         CancellationToken ct

@@ -86,7 +86,9 @@ public class RefreshTokenRepository : Repository<RefreshToken, Guid>, IRefreshTo
     )
     {
         var tokens = await AsQueryable()
-            .Where(rt => (rt.AdminId == adminId || rt.ImpersonatorAdminId == adminId) && rt.RevokedAt == null)
+            .Where(rt =>
+                (rt.AdminId == adminId || rt.ImpersonatorAdminId == adminId) && rt.RevokedAt == null
+            )
             .ToListAsync(ct);
 
         foreach (var token in tokens)

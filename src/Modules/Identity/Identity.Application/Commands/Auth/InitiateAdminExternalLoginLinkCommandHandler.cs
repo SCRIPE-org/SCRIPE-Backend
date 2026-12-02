@@ -121,16 +121,16 @@ public sealed class InitiateAdminExternalLoginLinkCommandHandler
         try
         {
             var useCentralCallback = _federationOptions?.Value.IsCentralOidcCallbackActive ?? false;
-            var callbackUrl = useCentralCallback || string.IsNullOrWhiteSpace(request.RedirectUri)
-                ? request.DefaultCallbackUrl
-                : request.RedirectUri!;
+            var callbackUrl =
+                useCentralCallback || string.IsNullOrWhiteSpace(request.RedirectUri)
+                    ? request.DefaultCallbackUrl
+                    : request.RedirectUri!;
             var linkOrigin =
-                !string.IsNullOrWhiteSpace(request.ReturnOrigin)
-                    ? request.ReturnOrigin
-                    : !string.IsNullOrWhiteSpace(request.RedirectUri)
-                        && Uri.TryCreate(request.RedirectUri, UriKind.Absolute, out var ru)
-                        ? ru.GetLeftPart(UriPartial.Authority)
-                        : null;
+                !string.IsNullOrWhiteSpace(request.ReturnOrigin) ? request.ReturnOrigin
+                : !string.IsNullOrWhiteSpace(request.RedirectUri)
+                && Uri.TryCreate(request.RedirectUri, UriKind.Absolute, out var ru)
+                    ? ru.GetLeftPart(UriPartial.Authority)
+                : null;
 
             var challenge =
                 useCentralCallback

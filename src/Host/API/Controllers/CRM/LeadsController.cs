@@ -47,11 +47,23 @@ public class LeadsController : ControllerBase
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
         [FromQuery] LeadStatus? status = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken ct = default
     )
     {
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var result = await _mediator.Send(new GetLeadsQuery(page, pageSize, search, status), ct);
+        var result = await _mediator.Send(
+            new GetLeadsQuery(
+                Page: page,
+                PageSize: pageSize,
+                Search: search,
+                Status: status,
+                SortBy: sortBy,
+                SortDirection: sortDirection
+            ),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 

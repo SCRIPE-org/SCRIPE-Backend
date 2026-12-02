@@ -22,7 +22,11 @@ public sealed partial class SessionIssuerService
 
         if (
             request.EnforceMfaChallenge
-            && HybridMfaPolicy.RequiresSecondFactor(admin, request.TrustIdpMfa, request.MfaSatisfied)
+            && HybridMfaPolicy.RequiresSecondFactor(
+                admin,
+                request.TrustIdpMfa,
+                request.MfaSatisfied
+            )
         )
         {
             var pendingToken = await _twoFactorTickets.IssueAsync(
@@ -40,7 +44,8 @@ public sealed partial class SessionIssuerService
         }
 
         var adminWithRoles =
-            request.PreloadedAdminWithRoles ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
+            request.PreloadedAdminWithRoles
+            ?? await _adminRepository.GetWithRolesAsync(admin.Id, ct);
         if (adminWithRoles is null)
         {
             return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
@@ -103,8 +108,9 @@ public sealed partial class SessionIssuerService
             && (policy.Mfa.Require2FA || admin.RequireMfaReEnrollment)
         )
         {
-            var hasPasskey = (await _adminPasskeyRepository.GetByAdminIdAsync(admin.Id, ct))
-                .Any(p => !p.IsDeleted);
+            var hasPasskey = (await _adminPasskeyRepository.GetByAdminIdAsync(admin.Id, ct)).Any(
+                p => !p.IsDeleted
+            );
             requireMfaEnrollment = !hasPasskey || admin.RequireMfaReEnrollment;
         }
 
@@ -215,8 +221,10 @@ public sealed partial class SessionIssuerService
             );
         }
 
-        var (subscriptionStatus, gracePhase, editionName) =
-            await ResolveSubscriptionMetadataAsync(tokenData.TenantId ?? policyTenantId, ct);
+        var (subscriptionStatus, gracePhase, editionName) = await ResolveSubscriptionMetadataAsync(
+            tokenData.TenantId ?? policyTenantId,
+            ct
+        );
 
         adminWithRoles.MustChangePassword = mustChangePassword;
         var userProfile = _mapper.Map<AdminResponse>(adminWithRoles);
@@ -234,7 +242,11 @@ public sealed partial class SessionIssuerService
             }
             else
             {
-                userProfile = userProfile with { IsPasswordExpired = false, DaysUntilPasswordExpiry = null };
+                userProfile = userProfile with
+                {
+                    IsPasswordExpired = false,
+                    DaysUntilPasswordExpiry = null,
+                };
             }
         }
 

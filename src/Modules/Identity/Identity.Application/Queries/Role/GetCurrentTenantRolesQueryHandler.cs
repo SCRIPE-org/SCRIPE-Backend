@@ -56,15 +56,29 @@ public sealed class GetCurrentTenantRolesQueryHandler
 
         // Strict filtering: only return roles for this exact tenant (or null for super admins)
         // strictTenantFilter = true ensures TenantId == null matching works
-        var (items, totalCount) = await _roleRepository.GetPagedAsync(
-            request.Page,
-            request.PageSize,
-            tenantId, // Pass exact tenant ID (null for super admins)
-            request.Search,
-            null, // No accessibleTenantIds - strict match only
-            true,
-            ct
-        );
+        var (items, totalCount) =
+            string.IsNullOrWhiteSpace(request.SortBy)
+            && string.IsNullOrWhiteSpace(request.SortDirection)
+                ? await _roleRepository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    tenantId, // Pass exact tenant ID (null for super admins)
+                    request.Search,
+                    null, // No accessibleTenantIds - strict match only
+                    true,
+                    ct
+                )
+                : await _roleRepository.GetPagedAsync(
+                    request.Page,
+                    request.PageSize,
+                    tenantId, // Pass exact tenant ID (null for super admins)
+                    request.Search,
+                    null, // No accessibleTenantIds - strict match only
+                    true,
+                    request.SortBy,
+                    request.SortDirection,
+                    ct
+                );
 
         var dtos = _mapper.Map<List<RoleListItemResponse>>(items);
         return new PagedResult<RoleListItemResponse>(

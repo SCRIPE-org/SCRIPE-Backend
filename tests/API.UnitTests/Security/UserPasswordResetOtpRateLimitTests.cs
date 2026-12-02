@@ -62,7 +62,9 @@ public sealed class UserPasswordResetOtpRateLimitTests
             ctx.SetEndpoint(
                 new Endpoint(
                     _ => Task.CompletedTask,
-                    new EndpointMetadataCollection(new EnableRateLimitingAttribute("password-reset")),
+                    new EndpointMetadataCollection(
+                        new EnableRateLimitingAttribute("password-reset")
+                    ),
                     "password-reset-test"
                 )
             );

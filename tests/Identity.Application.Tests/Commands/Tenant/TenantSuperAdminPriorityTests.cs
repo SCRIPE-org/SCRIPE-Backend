@@ -123,11 +123,17 @@ public sealed class TenantSuperAdminPriorityTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        var superRole = capturedRoles.Should().ContainSingle(r => r.Code == "ZAMALEK_SUPER_ADMIN").Subject;
+        var superRole = capturedRoles
+            .Should()
+            .ContainSingle(r => r.Code == "ZAMALEK_SUPER_ADMIN")
+            .Subject;
         superRole.Priority.Should().Be(0);
         superRole.IsTenantSuperAdmin.Should().BeTrue();
 
-        var defaultRole = capturedRoles.Should().ContainSingle(r => r.Code == "ZAMALEK_DEFAULT").Subject;
+        var defaultRole = capturedRoles
+            .Should()
+            .ContainSingle(r => r.Code == "ZAMALEK_DEFAULT")
+            .Subject;
         defaultRole.Priority.Should().Be(999);
         defaultRole.IsDefaultRole.Should().BeTrue();
     }
@@ -162,7 +168,9 @@ public sealed class TenantSuperAdminPriorityTests
                 new VerifySignupOtpCommand(email, "123456"),
                 CancellationToken.None
             )
-        ).Value.VerificationToken!;
+        )
+            .Value
+            .VerificationToken!;
 
         var capturedRoles = new List<Role>();
         var roleRepo = Substitute.For<IRoleRepository>();
@@ -265,11 +273,17 @@ public sealed class TenantSuperAdminPriorityTests
         );
 
         result.IsSuccess.Should().BeTrue();
-        var superRole = capturedRoles.Should().ContainSingle(r => r.Code == "PYRAMIDS_SUPER_ADMIN").Subject;
+        var superRole = capturedRoles
+            .Should()
+            .ContainSingle(r => r.Code == "PYRAMIDS_SUPER_ADMIN")
+            .Subject;
         superRole.Priority.Should().Be(0);
         superRole.IsTenantSuperAdmin.Should().BeTrue();
 
-        var defaultRole = capturedRoles.Should().ContainSingle(r => r.Code == "PYRAMIDS_DEFAULT").Subject;
+        var defaultRole = capturedRoles
+            .Should()
+            .ContainSingle(r => r.Code == "PYRAMIDS_DEFAULT")
+            .Subject;
         defaultRole.Priority.Should().Be(999);
         defaultRole.IsDefaultRole.Should().BeTrue();
     }

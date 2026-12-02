@@ -374,7 +374,9 @@ public static partial class ScripeEmailTheme
         var safeLogoUrl = EmailSecurityPolicies.SafeHttpUrl(logoUrl, string.Empty);
         var logoBlock = !string.IsNullOrWhiteSpace(safeLogoUrl)
             ? $"""
-                <img src="{H(safeLogoUrl)}" width="72" height="72" alt="{safeBrandName}" border="0" class="scripe-logo" style="display:block;border:0;outline:none;text-decoration:none;font-family:Arial,sans-serif;font-size:16px;font-weight:700;line-height:72px;text-align:center;color:{skin.AccentText};" />
+                <img src="{H(
+                    safeLogoUrl
+                )}" width="72" height="72" alt="{safeBrandName}" border="0" class="scripe-logo" style="display:block;border:0;outline:none;text-decoration:none;font-family:Arial,sans-serif;font-size:16px;font-weight:700;line-height:72px;text-align:center;color:{skin.AccentText};" />
                 <div class="scripe-wordmark sx-text-primary" style="font-family:{FontStack};font-size:14px;font-weight:700;letter-spacing:6px;color:{skin.Primary};padding:{wordmarkPad};">{safeBrandName}</div>
                 """
             : $"""<div class="scripe-wordmark sx-text-primary" style="font-family:{FontStack};font-size:26px;font-weight:800;letter-spacing:8px;color:{skin.Primary};padding:{soloWordmarkPad};">{safeBrandName}</div>""";

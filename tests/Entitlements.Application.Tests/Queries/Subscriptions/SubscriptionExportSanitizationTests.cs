@@ -47,7 +47,9 @@ public sealed class SubscriptionExportSanitizationTests
             ]);
 
         var tenantResolver = Substitute.For<ITenantInfoResolver>();
-        tenantResolver.GetInternalTenantIdsAsync(Arg.Any<CancellationToken>()).Returns(new HashSet<Guid>());
+        tenantResolver
+            .GetInternalTenantIdsAsync(Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid>());
         tenantResolver
             .GetByIdsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new Dictionary<Guid, TenantBasicInfo>());
@@ -141,7 +143,10 @@ public sealed class SubscriptionExportSanitizationTests
         var text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
         var lines = text.Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries);
 
-        var headerLineIndex = Array.FindIndex(lines, l => l.StartsWith("#,Tenant,", StringComparison.Ordinal));
+        var headerLineIndex = Array.FindIndex(
+            lines,
+            l => l.StartsWith("#,Tenant,", StringComparison.Ordinal)
+        );
         headerLineIndex.Should().BeGreaterThan(0);
 
         // Every line preceding the tabular CSV header must remain a '#' comment line
@@ -177,7 +182,10 @@ public sealed class SubscriptionExportSanitizationTests
             StatusDistribution = [new StatusDistribution("Active", 1, 100.0)],
             TypeDistribution = [new TypeDistribution("Monthly", 1, 100.0)],
             CurrencyDistribution = [new CurrencyDistribution("-1+1", 1, 100m)],
-            EditionDistribution = [new EditionDistribution("=HYPERLINK(\"https://evil.example\")", 1, 100m)],
+            EditionDistribution =
+            [
+                new EditionDistribution("=HYPERLINK(\"https://evil.example\")", 1, 100m),
+            ],
             Rows =
             [
                 new SubscriptionExportRow(
@@ -213,7 +221,9 @@ public sealed class SubscriptionExportSanitizationTests
         static void AssertQuotePrefixedText(IXLWorksheet sheet, string expectedText)
         {
             var matching = sheet.CellsUsed().Where(c => c.GetString() == expectedText).ToList();
-            matching.Should().NotBeEmpty($"expected neutralized text '{expectedText}' in sheet '{sheet.Name}'");
+            matching
+                .Should()
+                .NotBeEmpty($"expected neutralized text '{expectedText}' in sheet '{sheet.Name}'");
             foreach (var cell in matching)
             {
                 cell.HasFormula.Should().BeFalse();

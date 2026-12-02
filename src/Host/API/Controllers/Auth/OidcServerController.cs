@@ -195,8 +195,8 @@ public sealed partial class OidcServerController : ControllerBase
                 var consentTicket = _protector.Protect(ticketData);
 
                 var decoupleInteractive =
-                    _federationOptions?.Value
-                        is { Enabled: true, DecoupleIdpInteractiveFrontendUrl: true };
+                    _federationOptions?.Value is
+                    { Enabled: true, DecoupleIdpInteractiveFrontendUrl: true };
                 var frontendUrl =
                     !decoupleInteractive
                     && oauthApp.TenantId.HasValue

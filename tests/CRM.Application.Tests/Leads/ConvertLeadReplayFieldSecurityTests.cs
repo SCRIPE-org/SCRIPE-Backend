@@ -25,8 +25,10 @@ public sealed class ConvertLeadReplayFieldSecurityTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICRMUnitOfWork _unitOfWork = Substitute.For<ICRMUnitOfWork>();
-    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
-    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy =
+        Substitute.For<ICrmRecordVisibilityPolicy>();
+    private readonly IRestrictedFieldsResolver _restrictedFields =
+        Substitute.For<IRestrictedFieldsResolver>();
 
     public ConvertLeadReplayFieldSecurityTests()
     {
@@ -36,7 +38,9 @@ public sealed class ConvertLeadReplayFieldSecurityTests
         _currentUser.IsAuthenticated.Returns(true);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(ci => Guid.TryParse(ci.Arg<string>(), out var id) ? id : (Guid?)null);
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(ci => Guid.TryParse(ci.Arg<string>(), out var id) ? id : (Guid?)null);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("D"));
         _restrictedFields
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -47,7 +51,9 @@ public sealed class ConvertLeadReplayFieldSecurityTests
     private void Restrict(string resource, params string[] fields) =>
         _restrictedFields
             .GetRestrictedFieldsAsync(resource, Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
+            .Returns(_ =>
+                Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase))
+            );
 
     private void SetLeadVisibility(bool canView) =>
         _visibilityPolicy
@@ -86,7 +92,10 @@ public sealed class ConvertLeadReplayFieldSecurityTests
 
         CrmOpportunity? persistedOpp = null;
         var oppRepo = Substitute.For<ICrmOpportunityRepository>();
-        oppRepo.AddAsync(Arg.Do<CrmOpportunity>(o => persistedOpp = o), Arg.Any<CancellationToken>());
+        oppRepo.AddAsync(
+            Arg.Do<CrmOpportunity>(o => persistedOpp = o),
+            Arg.Any<CancellationToken>()
+        );
         oppRepo
             .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(persistedOpp));
@@ -117,7 +126,12 @@ public sealed class ConvertLeadReplayFieldSecurityTests
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         idempotencyStore.AddReceipt(Arg.Do<CrmIdempotencyReceipt>(r => storedReceipt = r));
         idempotencyStore
-            .GetReceiptAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .GetReceiptAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ => Task.FromResult(storedReceipt));
 
         var handler = new ConvertLeadToOpportunityCommandHandler(
@@ -163,9 +177,9 @@ public sealed class ConvertLeadReplayFieldSecurityTests
         oppMaskedReplay.Value.Opportunity.ApprovalEvidenceRef.Should().BeNull();
         oppMaskedReplay.Value.Opportunity.DiscountPercent.Should().BeNull();
         oppMaskedReplay.Value.Opportunity.CloseNotes.Should().Be("Confidential margin notes");
-        oppMaskedReplay.Value.Opportunity.MaskedFieldKeys.Should().Contain(
-            ["estimatedAmount", "approvalEvidenceRef", "discountPercent"]
-        );
+        oppMaskedReplay
+            .Value.Opportunity.MaskedFieldKeys.Should()
+            .Contain(["estimatedAmount", "approvalEvidenceRef", "discountPercent"]);
 
         // Phase 2: crm.leads restricts email independently without touching crm.opportunities CloseNotes
         Restrict("crm.leads", "email");

@@ -152,25 +152,6 @@ public sealed class GetContactsQueryHandler
             }
         }
 
-        var (items, totalCount) = matchedPartyIds is { Count: > 0 }
-            ? await _contactRepository.GetPagedMatchingPartyIdsAsync(
-                page,
-                pageSize,
-                visibilityPredicate,
-                request.Search,
-                primaryAccountId,
-                matchedPartyIds,
-                ct
-            )
-            : await _contactRepository.GetPagedAsync(
-                page,
-                pageSize,
-                visibilityPredicate,
-                request.Search,
-                primaryAccountId,
-                ct
-            );
-
         var restrictedFields = _restrictedFieldsResolver is not null
             ? await _restrictedFieldsResolver.GetRestrictedFieldsAsync("crm.contacts", ct)
             : (IReadOnlyCollection<string>)Array.Empty<string>();
@@ -192,6 +173,27 @@ public sealed class GetContactsQueryHandler
         var isDeptRestricted =
             restrictedFields.Contains("departmentName", StringComparer.OrdinalIgnoreCase)
             || restrictedFields.Contains("department", StringComparer.OrdinalIgnoreCase);
+
+        var normalizedSortKey = request.SortBy?.Trim().ToLowerInvariant();
+        var effectiveSortBy =
+            (normalizedSortKey == "jobtitlesnapshot" && isJobTitleRestricted)
+            || (normalizedSortKey == "departmentname" && isDeptRestricted)
+                ? null
+                : request.SortBy;
+
+        var (items, totalCount) = await CrmPartyNameSortingHelper.FetchContactsPageAsync(
+            _contactRepository,
+            _partyReadService,
+            page,
+            pageSize,
+            visibilityPredicate,
+            request.Search,
+            primaryAccountId,
+            matchedPartyIds,
+            effectiveSortBy,
+            request.SortDirection,
+            ct
+        );
 
         var accountIds = items
             .Where(c => c.PrimaryAccountId.HasValue && c.PrimaryAccountId.Value != Guid.Empty)

@@ -82,10 +82,7 @@ public partial class AdminRepository
             )
             .SelectMany(aug =>
                 aug.UserGroup.UserGroupRoles.Where(ugr =>
-                    !ugr.IsDeleted
-                    && ugr.Role != null
-                    && !ugr.Role.IsDeleted
-                    && ugr.Role.IsActive
+                    !ugr.IsDeleted && ugr.Role != null && !ugr.Role.IsDeleted && ugr.Role.IsActive
                 )
             )
             .Select(ugr => ugr.Role!)

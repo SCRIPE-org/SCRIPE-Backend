@@ -28,8 +28,10 @@ public sealed class CloseOpportunityFieldSecurityTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ICRMUnitOfWork _unitOfWork = Substitute.For<ICRMUnitOfWork>();
-    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy = Substitute.For<ICrmRecordVisibilityPolicy>();
-    private readonly IRestrictedFieldsResolver _restrictedFields = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly ICrmRecordVisibilityPolicy _visibilityPolicy =
+        Substitute.For<ICrmRecordVisibilityPolicy>();
+    private readonly IRestrictedFieldsResolver _restrictedFields =
+        Substitute.For<IRestrictedFieldsResolver>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
 
     public CloseOpportunityFieldSecurityTests()
@@ -40,7 +42,9 @@ public sealed class CloseOpportunityFieldSecurityTests
         _currentUser.IsAuthenticated.Returns(true);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
         _currentUser.HasPermission(Arg.Any<string>()).Returns(true);
-        _idEncryption.TryDecrypt(Arg.Any<string>()).Returns(ci => Guid.TryParse(ci.Arg<string>(), out var id) ? id : (Guid?)null);
+        _idEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(ci => Guid.TryParse(ci.Arg<string>(), out var id) ? id : (Guid?)null);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.Arg<Guid>().ToString("D"));
         _restrictedFields
             .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -52,7 +56,9 @@ public sealed class CloseOpportunityFieldSecurityTests
     private void RestrictOpportunityFields(params string[] fields) =>
         _restrictedFields
             .GetRestrictedFieldsAsync("crm.opportunities", Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)));
+            .Returns(_ =>
+                Task.FromResult(new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase))
+            );
 
     private void SetCanView(bool canView) =>
         _visibilityPolicy
@@ -115,7 +121,9 @@ public sealed class CloseOpportunityFieldSecurityTests
                 IdempotencyKey: Guid.NewGuid().ToString("N")
             );
             var next = Substitute.For<RequestHandlerDelegate<Result<CrmOpportunityDto>>>();
-            (await behavior.Handle(explicitCmd, next, CancellationToken.None)).ShouldBeFailure(ErrorCodes.FieldRestricted);
+            (await behavior.Handle(explicitCmd, next, CancellationToken.None)).ShouldBeFailure(
+                ErrorCodes.FieldRestricted
+            );
             await next.DidNotReceive()();
 
             var directRefusal = await handler.Handle(explicitCmd, CancellationToken.None);
@@ -183,7 +191,12 @@ public sealed class CloseOpportunityFieldSecurityTests
         var idempotencyStore = Substitute.For<ICrmIdempotencyStore>();
         idempotencyStore.AddReceipt(Arg.Do<CrmIdempotencyReceipt>(r => storedReceipt = r));
         idempotencyStore
-            .GetReceiptAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .GetReceiptAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ => Task.FromResult(storedReceipt));
 
         var handler = new CloseOpportunityCommandHandler(
@@ -208,7 +221,12 @@ public sealed class CloseOpportunityFieldSecurityTests
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
 
         SetCanView(true);
-        RestrictOpportunityFields("estimatedAmount", "closeNotes", "approvalEvidenceRef", "discountPercent");
+        RestrictOpportunityFields(
+            "estimatedAmount",
+            "closeNotes",
+            "approvalEvidenceRef",
+            "discountPercent"
+        );
 
         var live = await handler.Handle(cmd, CancellationToken.None);
         live.IsSuccess.Should().BeTrue();
@@ -217,7 +235,8 @@ public sealed class CloseOpportunityFieldSecurityTests
         live.Value.CloseNotes.Should().BeNull();
         live.Value.ApprovalEvidenceRef.Should().BeNull();
         live.Value.DiscountPercent.Should().BeNull();
-        live.Value.MaskedFieldKeys.Should().Contain(["estimatedAmount", "closeNotes", "approvalEvidenceRef", "discountPercent"]);
+        live.Value.MaskedFieldKeys.Should()
+            .Contain(["estimatedAmount", "closeNotes", "approvalEvidenceRef", "discountPercent"]);
 
         storedReceipt.Should().NotBeNull();
         var replay = await handler.Handle(cmd, CancellationToken.None);
@@ -227,7 +246,9 @@ public sealed class CloseOpportunityFieldSecurityTests
         replay.Value.CloseNotes.Should().BeNull();
         replay.Value.ApprovalEvidenceRef.Should().BeNull();
         replay.Value.DiscountPercent.Should().BeNull();
-        replay.Value.MaskedFieldKeys.Should().Contain(["estimatedAmount", "closeNotes", "approvalEvidenceRef", "discountPercent"]);
+        replay
+            .Value.MaskedFieldKeys.Should()
+            .Contain(["estimatedAmount", "closeNotes", "approvalEvidenceRef", "discountPercent"]);
 
         // Replay also denies access cleanly when visibility is revoked after creation
         SetCanView(false);

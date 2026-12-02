@@ -19,9 +19,7 @@ public sealed class AdminResetPasswordWithOtpCommandValidator
             .When(v => string.IsNullOrWhiteSpace(v.ResetGrantToken))
             .WithMessage("Verification code or reset grant token is required.");
         RuleFor(v => v.Code).MaximumLength(200).When(v => v.Code != null);
-        RuleFor(v => v.ResetGrantToken)
-            .MaximumLength(200)
-            .When(v => v.ResetGrantToken != null);
+        RuleFor(v => v.ResetGrantToken).MaximumLength(200).When(v => v.ResetGrantToken != null);
         RuleFor(v => v.Method)
             .Must(m =>
                 string.Equals(m, "otp", StringComparison.OrdinalIgnoreCase)

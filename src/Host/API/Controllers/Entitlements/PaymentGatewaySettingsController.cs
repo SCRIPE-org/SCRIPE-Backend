@@ -122,7 +122,14 @@ public class PaymentGatewaySettingsController : ControllerBase
             var isConnected = await gatewayImpl.VerifyConnectionAsync(ct);
 
             if (isConnected)
-                return Ok(new { success = true, gateway, message = $"Successfully connected to {gateway} API. Credentials are valid." });
+                return Ok(
+                    new
+                    {
+                        success = true,
+                        gateway,
+                        message = $"Successfully connected to {gateway} API. Credentials are valid.",
+                    }
+                );
 
             return StatusCode(
                 StatusCodes.Status502BadGateway,

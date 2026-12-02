@@ -102,8 +102,7 @@ public sealed partial class SamlServerController : ControllerBase
             var usedKey = ResumeUsedKeyPrefix + hash;
             var pending = await _cache.GetAsync<SamlPendingSsoRequest>(key, ct);
             var claimed =
-                pending is not null
-                && await _cache.TryAddAsync(usedKey, "1", ResumeLifetime, ct);
+                pending is not null && await _cache.TryAddAsync(usedKey, "1", ResumeLifetime, ct);
             await _cache.RemoveAsync(key, ct); // single use
 
             if (pending is null || !claimed)

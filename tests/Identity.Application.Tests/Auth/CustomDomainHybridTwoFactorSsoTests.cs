@@ -44,7 +44,8 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
     {
         var enc = Substitute.For<IIdEncryptionService>();
         enc.Encrypt(Arg.Any<Guid>()).Returns(ci => ci.ArgAt<Guid>(0).ToString("D"));
-        enc.TryDecrypt(Arg.Any<string>()).Returns(ci => Guid.TryParse(ci.ArgAt<string>(0), out var g) ? g : null);
+        enc.TryDecrypt(Arg.Any<string>())
+            .Returns(ci => Guid.TryParse(ci.ArgAt<string>(0), out var g) ? g : null);
         return enc;
     }
 
@@ -56,7 +57,12 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         );
         var keys = new ConcurrentDictionary<string, object>(StringComparer.Ordinal);
         var spy = Substitute.For<ICacheService>();
-        spy.SetAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+        spy.SetAsync(
+                Arg.Any<string>(),
+                Arg.Any<object>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci =>
             {
                 var k = ci.ArgAt<string>(0);
@@ -65,19 +71,44 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
                 return inner.SetAsync(k, v, ci.ArgAt<TimeSpan?>(2), ci.ArgAt<CancellationToken>(3));
             });
         spy.GetAsync<ExternalAuthHandoffTicket>(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => inner.GetAsync<ExternalAuthHandoffTicket>(ci.ArgAt<string>(0), ci.ArgAt<CancellationToken>(1)));
+            .Returns(ci =>
+                inner.GetAsync<ExternalAuthHandoffTicket>(
+                    ci.ArgAt<string>(0),
+                    ci.ArgAt<CancellationToken>(1)
+                )
+            );
         spy.GetAsync<TwoFactorPendingTicket>(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => inner.GetAsync<TwoFactorPendingTicket>(ci.ArgAt<string>(0), ci.ArgAt<CancellationToken>(1)));
+            .Returns(ci =>
+                inner.GetAsync<TwoFactorPendingTicket>(
+                    ci.ArgAt<string>(0),
+                    ci.ArgAt<CancellationToken>(1)
+                )
+            );
         spy.GetAsync<SsoTempLoginData>(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(ci => inner.GetAsync<SsoTempLoginData>(ci.ArgAt<string>(0), ci.ArgAt<CancellationToken>(1)));
-        spy.TryAddAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+                inner.GetAsync<SsoTempLoginData>(
+                    ci.ArgAt<string>(0),
+                    ci.ArgAt<CancellationToken>(1)
+                )
+            );
+        spy.TryAddAsync(
+                Arg.Any<string>(),
+                Arg.Any<object>(),
+                Arg.Any<TimeSpan?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(ci =>
             {
                 var k = ci.ArgAt<string>(0);
                 var v = ci.ArgAt<object>(1);
                 var added = keys.TryAdd(k, v);
                 if (added)
-                    _ = inner.SetAsync(k, v, ci.ArgAt<TimeSpan?>(2), ci.ArgAt<CancellationToken>(3));
+                    _ = inner.SetAsync(
+                        k,
+                        v,
+                        ci.ArgAt<TimeSpan?>(2),
+                        ci.ArgAt<CancellationToken>(3)
+                    );
                 return Task.FromResult(added);
             });
         spy.RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -166,23 +197,41 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         );
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        adminRepo
+            .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([admin]);
 
         var extLoginRepo = Substitute.For<IExternalLoginRepository>();
-        extLoginRepo.GetByAdminAndIdentityProviderAsync(admin.Id, providerId, "Google", Arg.Any<CancellationToken>())
-            .Returns(new ExternalLogin
-            {
-                Id = Guid.NewGuid(),
-                AdminId = admin.Id,
-                IdentityProviderId = providerId,
-                ProviderName = "Google",
-                ProviderKey = "sub-123",
-                Email = admin.Email,
-            });
+        extLoginRepo
+            .GetByAdminAndIdentityProviderAsync(
+                admin.Id,
+                providerId,
+                "Google",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new ExternalLogin
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = admin.Id,
+                    IdentityProviderId = providerId,
+                    ProviderName = "Google",
+                    ProviderKey = "sub-123",
+                    Email = admin.Email,
+                }
+            );
 
         var extSession = Substitute.For<IExternalAdminSessionService>();
-        extSession.CompleteLoginAsync(admin.Id, "oidc", false, false, true, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        extSession
+            .CompleteLoginAsync(
+                admin.Id,
+                "oidc",
+                false,
+                false,
+                true,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new ExternalAdminLoginOutcome(
@@ -202,9 +251,13 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
 
         var handoffStore = Substitute.For<IExternalAuthHandoffStore>();
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
-        redirectValidator.IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>()).Returns(true);
+        redirectValidator
+            .IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(true);
         var domainRepo = Substitute.For<ITenantDomainRepository>();
-        domainRepo.GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>()).Returns(domainA);
+        domainRepo
+            .GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(domainA);
 
         var handler = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
@@ -216,12 +269,18 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             domainRepo,
             unitOfWork: null,
             handoffStore: handoffStore,
-            federationOptions: MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }),
+            federationOptions: MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            ),
             redirectUriValidator: redirectValidator
         );
 
         var result = await handler.Handle(
-            new CompleteOidcWorkspaceSelectionCommand(rawToken, clubA.Id.ToString("D"), "127.0.0.1"),
+            new CompleteOidcWorkspaceSelectionCommand(
+                rawToken,
+                clubA.Id.ToString("D"),
+                "127.0.0.1"
+            ),
             CancellationToken.None
         );
 
@@ -233,7 +292,9 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         result.Value.ReturnPath.Should().Be("/billing?tab=invoices");
         result.Value.HandoffCode.Should().BeNull();
         result.Value.HandoffState.Should().BeNull();
-        await handoffStore.DidNotReceive().CreateAsync(Arg.Any<ExternalAuthHandoffTicket>(), Arg.Any<CancellationToken>());
+        await handoffStore
+            .DidNotReceive()
+            .CreateAsync(Arg.Any<ExternalAuthHandoffTicket>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -266,21 +327,39 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         );
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        adminRepo
+            .GetByIdsWithTenantAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([adminB]);
         var extLoginRepo = Substitute.For<IExternalLoginRepository>();
-        extLoginRepo.GetByAdminAndIdentityProviderAsync(adminB.Id, providerId, "Google", Arg.Any<CancellationToken>())
-            .Returns(new ExternalLogin
-            {
-                Id = Guid.NewGuid(),
-                AdminId = adminB.Id,
-                IdentityProviderId = providerId,
-                ProviderName = "Google",
-                ProviderKey = "sub-123",
-                Email = adminB.Email,
-            });
+        extLoginRepo
+            .GetByAdminAndIdentityProviderAsync(
+                adminB.Id,
+                providerId,
+                "Google",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new ExternalLogin
+                {
+                    Id = Guid.NewGuid(),
+                    AdminId = adminB.Id,
+                    IdentityProviderId = providerId,
+                    ProviderName = "Google",
+                    ProviderKey = "sub-123",
+                    Email = adminB.Email,
+                }
+            );
         var extSession = Substitute.For<IExternalAdminSessionService>();
-        extSession.CompleteLoginAsync(adminB.Id, "oidc", false, false, true, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        extSession
+            .CompleteLoginAsync(
+                adminB.Id,
+                "oidc",
+                false,
+                false,
+                true,
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new ExternalAdminLoginOutcome(
@@ -300,9 +379,13 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
 
         var handoffStore = Substitute.For<IExternalAuthHandoffStore>();
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
-        redirectValidator.IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>()).Returns(true);
+        redirectValidator
+            .IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(true);
         var domainRepo = Substitute.For<ITenantDomainRepository>();
-        domainRepo.GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>()).Returns(domainA);
+        domainRepo
+            .GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(domainA);
 
         var handler = new CompleteOidcWorkspaceSelectionCommandHandler(
             cache,
@@ -314,20 +397,36 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             domainRepo,
             unitOfWork: null,
             handoffStore: handoffStore,
-            federationOptions: MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }),
+            federationOptions: MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            ),
             redirectUriValidator: redirectValidator
         );
 
         var result = await handler.Handle(
-            new CompleteOidcWorkspaceSelectionCommand(rawToken, clubB.Id.ToString("D"), "127.0.0.1"),
+            new CompleteOidcWorkspaceSelectionCommand(
+                rawToken,
+                clubB.Id.ToString("D"),
+                "127.0.0.1"
+            ),
             CancellationToken.None
         );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
-        await handoffStore.DidNotReceive().CreateAsync(Arg.Any<ExternalAuthHandoffTicket>(), Arg.Any<CancellationToken>());
-        await extSession.DidNotReceiveWithAnyArgs().CompleteLoginAsync(default, default!, default, default, default, default, default);
-        (await cache.GetAsync<SsoTempLoginData>($"auth:ext-ws-select:{ExternalAuthTokenHash.Hash(rawToken)}")).Should().NotBeNull();
+        await handoffStore
+            .DidNotReceive()
+            .CreateAsync(Arg.Any<ExternalAuthHandoffTicket>(), Arg.Any<CancellationToken>());
+        await extSession
+            .DidNotReceiveWithAnyArgs()
+            .CompleteLoginAsync(default, default!, default, default, default, default, default);
+        (
+            await cache.GetAsync<SsoTempLoginData>(
+                $"auth:ext-ws-select:{ExternalAuthTokenHash.Hash(rawToken)}"
+            )
+        )
+            .Should()
+            .NotBeNull();
     }
 
     [Fact]
@@ -351,7 +450,9 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         );
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdTrackedWithTenantAsync(admin.Id, Arg.Any<CancellationToken>())
+            .Returns(admin);
         adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 
         var tfa = Substitute.For<ITfaService>();
@@ -363,7 +464,11 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             });
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
-        sessionIssuer.IssueAdminSessionAsync(Arg.Any<AdminSessionIssueRequest>(), Arg.Any<CancellationToken>())
+        sessionIssuer
+            .IssueAdminSessionAsync(
+                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(
                 Result.Success(
                     new SessionIssueResult(
@@ -383,9 +488,13 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             );
 
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
-        redirectValidator.IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>()).Returns(true);
+        redirectValidator
+            .IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(true);
         var domainRepo = Substitute.For<ITenantDomainRepository>();
-        domainRepo.GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>()).Returns(domainA);
+        domainRepo
+            .GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(domainA);
 
         var verifyHandler = new Verify2FACommandHandler(
             adminRepo,
@@ -407,7 +516,9 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             handoffStore: handoffStore,
             redirectUriValidator: redirectValidator,
             tenantDomainRepository: domainRepo,
-            federationOptions: MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true })
+            federationOptions: MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            )
         );
 
         var verifyResult = await verifyHandler.Handle(
@@ -433,19 +544,28 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         verifyResult.Value.RefreshToken.Should().BeEmpty();
 
         // Pending 2FA ticket must be atomically consumed (replay rejected)
-        (await pendingTickets.PeekAsync(pendingToken)).Should().BeNull();
+        (await pendingTickets.PeekAsync(pendingToken))
+            .Should()
+            .BeNull();
 
         // Custom domain `/api/auth/session/establish` redeems the single-use SHA-256 handoff ticket
         var redeemHandler = new RedeemExternalAuthHandoffCommandHandler(
             handoffStore,
             Substitute.For<ICurrentUser>(),
             CreateIdEncryption(),
-            MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }),
+            MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            ),
             CreateLocalizer()
         );
 
         var redeemed = await redeemHandler.Handle(
-            new RedeemExternalAuthHandoffCommand(verifyResult.Value.HandoffCode!, verifyResult.Value.HandoffState!, "https://portal.cluba.com", bindingNonce),
+            new RedeemExternalAuthHandoffCommand(
+                verifyResult.Value.HandoffCode!,
+                verifyResult.Value.HandoffState!,
+                "https://portal.cluba.com",
+                bindingNonce
+            ),
             CancellationToken.None
         );
         redeemed.IsSuccess.Should().BeTrue();
@@ -459,7 +579,12 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
 
         // Replaying the post-MFA handoff ticket must fail closed
         var replay = await redeemHandler.Handle(
-            new RedeemExternalAuthHandoffCommand(verifyResult.Value.HandoffCode!, verifyResult.Value.HandoffState!, "https://portal.cluba.com", bindingNonce),
+            new RedeemExternalAuthHandoffCommand(
+                verifyResult.Value.HandoffCode!,
+                verifyResult.Value.HandoffState!,
+                "https://portal.cluba.com",
+                bindingNonce
+            ),
             CancellationToken.None
         );
         replay.IsFailure.Should().BeTrue();
@@ -481,16 +606,26 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var pendingToken = await pendingTickets.IssueAsync(adminA.Id, "saml", staySignedIn: false);
 
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdTrackedWithTenantAsync(adminA.Id, Arg.Any<CancellationToken>()).Returns(adminA);
-        adminRepo.GetByIdIgnoreFiltersAsync(adminA.Id, Arg.Any<CancellationToken>()).Returns(adminA);
+        adminRepo
+            .GetByIdTrackedWithTenantAsync(adminA.Id, Arg.Any<CancellationToken>())
+            .Returns(adminA);
+        adminRepo
+            .GetByIdIgnoreFiltersAsync(adminA.Id, Arg.Any<CancellationToken>())
+            .Returns(adminA);
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
-        redirectValidator.IsAllowedAsync("https://portal.clubb.com", Arg.Any<CancellationToken>()).Returns(true);
-        redirectValidator.IsAllowedAsync("https://evil.attacker.example", Arg.Any<CancellationToken>()).Returns(false);
+        redirectValidator
+            .IsAllowedAsync("https://portal.clubb.com", Arg.Any<CancellationToken>())
+            .Returns(true);
+        redirectValidator
+            .IsAllowedAsync("https://evil.attacker.example", Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var domainRepo = Substitute.For<ITenantDomainRepository>();
-        domainRepo.GetActiveVerifiedByDomainAsync("portal.clubb.com", Arg.Any<CancellationToken>()).Returns(domainB);
+        domainRepo
+            .GetActiveVerifiedByDomainAsync("portal.clubb.com", Arg.Any<CancellationToken>())
+            .Returns(domainB);
 
         var verifyHandler = new Verify2FACommandHandler(
             adminRepo,
@@ -512,7 +647,9 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             handoffStore: handoffStore,
             redirectUriValidator: redirectValidator,
             tenantDomainRepository: domainRepo,
-            federationOptions: MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true })
+            federationOptions: MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            )
         );
 
         // Case 1: Cross-tenant verified domain (Tenant A admin targeting Tenant B's custom domain)
@@ -546,7 +683,9 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         evilResult.Error.Code.Should().Be("INVALID_RETURN_ORIGIN");
 
         // Case 3: Cross-tenant workspace subdomain (`clubb.admin.scripe.org` for `cluba` admin)
-        redirectValidator.IsAllowedAsync("https://clubb.admin.scripe.org", Arg.Any<CancellationToken>()).Returns(true);
+        redirectValidator
+            .IsAllowedAsync("https://clubb.admin.scripe.org", Arg.Any<CancellationToken>())
+            .Returns(true);
         var crossSubdomainResult = await verifyHandler.Handle(
             new Verify2FACommand(
                 Identifier: string.Empty,
@@ -562,8 +701,15 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         crossSubdomainResult.Error.Code.Should().Be("CROSS_TENANT_ORIGIN_FORBIDDEN");
 
         // Pending ticket MUST remain unconsumed and no session was minted on rejected origins
-        (await pendingTickets.PeekAsync(pendingToken)).Should().NotBeNull();
-        await sessionIssuer.DidNotReceive().IssueAdminSessionAsync(Arg.Any<AdminSessionIssueRequest>(), Arg.Any<CancellationToken>());
+        (await pendingTickets.PeekAsync(pendingToken))
+            .Should()
+            .NotBeNull();
+        await sessionIssuer
+            .DidNotReceive()
+            .IssueAdminSessionAsync(
+                Arg.Any<AdminSessionIssueRequest>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -572,7 +718,9 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
         var (clubA, domainA) = CreateActiveTenantWithDomain("cluba", "portal.cluba.com");
         var admin = Create2FaAdmin(clubA);
         var adminRepo = Substitute.For<IAdminRepository>();
-        adminRepo.GetByIdentifierForLoginAsync(admin.Username, null, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdentifierForLoginAsync(admin.Username, null, Arg.Any<CancellationToken>())
+            .Returns(admin);
         adminRepo.GetByIdIgnoreFiltersAsync(admin.Id, Arg.Any<CancellationToken>()).Returns(admin);
 
         var verifyHandler = new Verify2FACommandHandler(
@@ -594,7 +742,9 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             handoffStore: Substitute.For<IExternalAuthHandoffStore>(),
             redirectUriValidator: Substitute.For<IExternalRedirectUriValidator>(),
             tenantDomainRepository: Substitute.For<ITenantDomainRepository>(),
-            federationOptions: MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true })
+            federationOptions: MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            )
         );
 
         var result = await verifyHandler.Handle(
@@ -636,7 +786,11 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             IsTwoFactorEnabled = true,
             TwoFactorSecret = "JBSWY3DPEHPK3PXP",
         };
-        var pendingToken = await pendingTickets.IssueForUserAsync(user.Id, "oidc", staySignedIn: false);
+        var pendingToken = await pendingTickets.IssueForUserAsync(
+            user.Id,
+            "oidc",
+            staySignedIn: false
+        );
         var bindingNonce = ExternalAuthTokenHash.NewToken();
         await pendingTickets.BindReturnContextAsync(
             pendingToken,
@@ -658,7 +812,8 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             });
 
         var sessionIssuer = Substitute.For<ISessionIssuerService>();
-        sessionIssuer.IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
+        sessionIssuer
+            .IssueUserSessionAsync(Arg.Any<UserSessionIssueRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 Result.Success(
                     new SessionIssueResult(
@@ -676,9 +831,13 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             );
 
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
-        redirectValidator.IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>()).Returns(true);
+        redirectValidator
+            .IsAllowedAsync("https://portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(true);
         var domainRepo = Substitute.For<ITenantDomainRepository>();
-        domainRepo.GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>()).Returns(domainA);
+        domainRepo
+            .GetActiveVerifiedByDomainAsync("portal.cluba.com", Arg.Any<CancellationToken>())
+            .Returns(domainA);
 
         var verifyUserHandler = new VerifyUser2FACommandHandler(
             userRepo,
@@ -695,7 +854,9 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             handoffStore: handoffStore,
             redirectUriValidator: redirectValidator,
             tenantDomainRepository: domainRepo,
-            federationOptions: MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true })
+            federationOptions: MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            )
         );
 
         var result = await verifyUserHandler.Handle(
@@ -723,11 +884,18 @@ public sealed class CustomDomainHybridTwoFactorSsoTests
             handoffStore,
             Substitute.For<ICurrentUser>(),
             CreateIdEncryption(),
-            MsOptions.Create(new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }),
+            MsOptions.Create(
+                new CentralFederationOptions { Enabled = true, EnableUnifiedHandoffTicket = true }
+            ),
             CreateLocalizer()
         );
         var redeemed = await redeemHandler.Handle(
-            new RedeemExternalAuthHandoffCommand(result.Value.HandoffCode!, result.Value.HandoffState!, "https://portal.cluba.com", bindingNonce),
+            new RedeemExternalAuthHandoffCommand(
+                result.Value.HandoffCode!,
+                result.Value.HandoffState!,
+                "https://portal.cluba.com",
+                bindingNonce
+            ),
             CancellationToken.None
         );
         redeemed.IsSuccess.Should().BeTrue();

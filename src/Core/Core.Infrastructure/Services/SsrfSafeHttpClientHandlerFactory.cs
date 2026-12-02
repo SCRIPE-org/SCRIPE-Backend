@@ -80,10 +80,7 @@ public static class SsrfSafeHttpClientHandlerFactory
                 $"Outbound HTTP target host '{host}' could not be resolved."
             );
 
-        if (
-            !allowPrivateNetworks
-            && addresses.Any(WebhookDeliveryEngine.IsPrivateOrReservedIp)
-        )
+        if (!allowPrivateNetworks && addresses.Any(WebhookDeliveryEngine.IsPrivateOrReservedIp))
         {
             throw new HttpRequestException(
                 $"Outbound HTTP connection to private or reserved host '{host}' is blocked by SSRF policy."

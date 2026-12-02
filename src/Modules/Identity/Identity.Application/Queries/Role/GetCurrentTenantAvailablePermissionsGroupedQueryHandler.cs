@@ -68,7 +68,12 @@ public sealed class GetCurrentTenantAvailablePermissionsGroupedQueryHandler
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
 
         IEnumerable<Identity.Domain.Entities.Permission> scopedCandidatePool;
-        if (!PermissionCatalogTenantScopeHelper.TryResolveTenantFilterContext(_currentUser, out var activeTenantId))
+        if (
+            !PermissionCatalogTenantScopeHelper.TryResolveTenantFilterContext(
+                _currentUser,
+                out var activeTenantId
+            )
+        )
         {
             scopedCandidatePool = allPermissions;
         }

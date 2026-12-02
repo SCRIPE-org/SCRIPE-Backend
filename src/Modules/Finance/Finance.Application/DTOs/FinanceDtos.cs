@@ -94,7 +94,8 @@ public sealed record CustomerInvoiceResponse(
     DateTime? DueAtUtc,
     string? Source,
     string? SourceReference,
-    IReadOnlyList<CustomerInvoiceLineResponse> Lines
+    IReadOnlyList<CustomerInvoiceLineResponse> Lines,
+    string? PayerDisplayName = null
 );
 
 /// <summary>
@@ -132,7 +133,8 @@ public sealed record CustomerInvoiceListResponse(
     decimal OutstandingAmount,
     decimal CreditAmount,
     DateTime IssuedAtUtc,
-    DateTime? DueAtUtc
+    DateTime? DueAtUtc,
+    string? PayerDisplayName = null
 );
 
 /// <summary>
@@ -154,7 +156,8 @@ public sealed record RecordedPaymentResponse(
     DateTime RecordedAtUtc,
     string? ExternalReference,
     string? Reason,
-    bool WasIdempotentReplay = false
+    bool WasIdempotentReplay = false,
+    string? PayerDisplayName = null
 );
 
 /// <summary>

@@ -249,7 +249,18 @@ public sealed partial class MoveLeadStageCommandHandler
                 );
             }
 
-            if (await CrmWriteFlsGuard.EnsureSuppliedFieldsAllowedAsync(_restrictedFieldsResolver, _currentUser, "crm.opportunities", ct, ("estimatedAmount", request.EstimatedValue.HasValue), ("title", request.ConvertDealTitle is not null), ("currencyCode", request.Currency is not null)) is { } oppFlsError)
+            if (
+                await CrmWriteFlsGuard.EnsureSuppliedFieldsAllowedAsync(
+                    _restrictedFieldsResolver,
+                    _currentUser,
+                    "crm.opportunities",
+                    ct,
+                    ("estimatedAmount", request.EstimatedValue.HasValue),
+                    ("title", request.ConvertDealTitle is not null),
+                    ("currencyCode", request.Currency is not null)
+                ) is
+                { } oppFlsError
+            )
                 return oppFlsError;
 
             var dealError = await ExecuteAtomicDealConversionAsync(

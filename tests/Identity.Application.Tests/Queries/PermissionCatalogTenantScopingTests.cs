@@ -114,10 +114,41 @@ public sealed partial class PermissionCatalogTenantScopingTests
             new StubPermissionProvider(
                 "Identity",
                 [
-                    new("editions", "view", "", "", "", "", "Billing", "Entitlements", "Entitlements.Editions.Enabled", PlatformOnly: true),
+                    new(
+                        "editions",
+                        "view",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "Billing",
+                        "Entitlements",
+                        "Entitlements.Editions.Enabled",
+                        PlatformOnly: true
+                    ),
                     new("crm.leads", "view", "", "", "", "", "CRM", "CRM", "CRM.Enabled"),
-                    new("applistings", "view", "", "", "", "", "Marketplace", "Marketplace", "Marketplace.Enabled"),
-                    new("profile", "view", "", "", "", "", "Account", "Identity", IsGloballyAvailable: true),
+                    new(
+                        "applistings",
+                        "view",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "Marketplace",
+                        "Marketplace",
+                        "Marketplace.Enabled"
+                    ),
+                    new(
+                        "profile",
+                        "view",
+                        "",
+                        "",
+                        "",
+                        "",
+                        "Account",
+                        "Identity",
+                        IsGloballyAvailable: true
+                    ),
                 ]
             ),
         ]);
@@ -148,14 +179,15 @@ public sealed partial class PermissionCatalogTenantScopingTests
             featureChecker,
             catalog
         );
-        var hostResult = await hostHandler.Handle(new GetPermissionsQuery(), CancellationToken.None);
+        var hostResult = await hostHandler.Handle(
+            new GetPermissionsQuery(),
+            CancellationToken.None
+        );
         hostResult.IsSuccess.Should().BeTrue();
-        hostResult.Value.Select(p => p.Code).Should().Equal([
-            "profile.view",
-            "editions.view",
-            "crm.leads.view",
-            "applistings.view",
-        ]);
+        hostResult
+            .Value.Select(p => p.Code)
+            .Should()
+            .Equal(["profile.view", "editions.view", "crm.leads.view", "applistings.view"]);
         hostResult.Value.Single(p => p.Code == "editions.view").PlatformOnly.Should().BeTrue();
         hostResult.Value.Single(p => p.Code == "crm.leads.view").PlatformOnly.Should().BeFalse();
 
@@ -173,12 +205,12 @@ public sealed partial class PermissionCatalogTenantScopingTests
             featureChecker,
             catalog
         );
-        var tenantResult = await tenantHandler.Handle(new GetPermissionsQuery(), CancellationToken.None);
+        var tenantResult = await tenantHandler.Handle(
+            new GetPermissionsQuery(),
+            CancellationToken.None
+        );
         tenantResult.IsSuccess.Should().BeTrue();
-        tenantResult.Value.Select(p => p.Code).Should().Equal([
-            "profile.view",
-            "crm.leads.view",
-        ]);
+        tenantResult.Value.Select(p => p.Code).Should().Equal(["profile.view", "crm.leads.view"]);
 
         // 3. Standing membership without resolved tenant context: fails closed (empty)
         var brokenMembershipUser = Substitute.For<ICurrentUser>();

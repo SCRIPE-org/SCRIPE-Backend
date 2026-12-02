@@ -982,7 +982,9 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
     [Theory]
     [InlineData("BreakGlass")]
     [InlineData("DelegateAuthority")]
-    public async Task CreateAccountGovernanceAction_RejectsPersonalAccessTokenCaller(string actionType)
+    public async Task CreateAccountGovernanceAction_RejectsPersonalAccessTokenCaller(
+        string actionType
+    )
     {
         var adminId = Guid.NewGuid();
         var tenantId = Guid.NewGuid();
@@ -1020,7 +1022,11 @@ public sealed class PrincipalGovernanceAndPatSecurityTests
         Assert.True(res.IsFailure);
         Assert.Equal(ErrorType.Forbidden, res.Error.Type);
         Assert.Equal(ErrorCodes.Forbidden, res.Error.Code);
-        await _adminRepo.DidNotReceive().GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _sovereignRepo.DidNotReceive().AddDelegationAsync(Arg.Any<AdminDelegation>(), Arg.Any<CancellationToken>());
+        await _adminRepo
+            .DidNotReceive()
+            .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _sovereignRepo
+            .DidNotReceive()
+            .AddDelegationAsync(Arg.Any<AdminDelegation>(), Arg.Any<CancellationToken>());
     }
 }

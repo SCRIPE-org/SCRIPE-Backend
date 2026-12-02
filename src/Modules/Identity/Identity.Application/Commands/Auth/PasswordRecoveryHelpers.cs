@@ -23,11 +23,7 @@ internal static class PasswordRecoveryHelpers
     internal static string GenerateUrlSafeToken(int byteCount = 32)
     {
         var rawBytes = RandomNumberGenerator.GetBytes(byteCount);
-        return Convert
-            .ToBase64String(rawBytes)
-            .TrimEnd('=')
-            .Replace('+', '-')
-            .Replace('/', '_');
+        return Convert.ToBase64String(rawBytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
     }
 
     internal static bool IsEligibleAdmin(AdminEntity admin) =>

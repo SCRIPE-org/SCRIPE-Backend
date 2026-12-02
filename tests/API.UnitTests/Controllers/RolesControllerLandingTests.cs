@@ -274,7 +274,9 @@ public sealed class RolesControllerLandingTests
 
         var badSender = Substitute.For<ISender>();
         var badController = CreateController(badSender, enc);
-        var badResult = await badController.BulkDeleteRoles(new BulkIdsRequest(["enc-r1", "bad-id"]));
+        var badResult = await badController.BulkDeleteRoles(
+            new BulkIdsRequest(["enc-r1", "bad-id"])
+        );
 
         badResult.Should().NotBeOfType<OkObjectResult>();
         await badSender

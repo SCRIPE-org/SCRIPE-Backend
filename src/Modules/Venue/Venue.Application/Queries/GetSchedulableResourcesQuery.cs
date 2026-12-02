@@ -10,7 +10,9 @@ public sealed record GetSchedulableResourcesQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
-    IReadOnlyList<string>? FacilityResourceProfileIds = null
+    IReadOnlyList<string>? FacilityResourceProfileIds = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<SchedulableResourceListResponse>>>, IRequireFeature
 {
     /// <inheritdoc />

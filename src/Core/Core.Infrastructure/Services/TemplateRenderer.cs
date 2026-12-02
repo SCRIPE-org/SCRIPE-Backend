@@ -252,9 +252,7 @@ public sealed class TemplateRenderer : ITemplateRenderer
             JsonValueKind.False => false,
             JsonValueKind.Null or JsonValueKind.Undefined => null,
             JsonValueKind.Object => BuildSafeScriptObject(
-                element
-                    .EnumerateObject()
-                    .ToDictionary(p => p.Name, p => (object)p.Value),
+                element.EnumerateObject().ToDictionary(p => p.Name, p => (object)p.Value),
                 encodeScalarsForHtml,
                 depth + 1
             ),

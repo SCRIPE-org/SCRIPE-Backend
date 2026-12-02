@@ -196,7 +196,10 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
             }
         }
 
-        var platformDomain = _tenancySettings.Value.PlatformDomain?.Trim().TrimEnd('.').ToLowerInvariant();
+        var platformDomain = _tenancySettings
+            .Value.PlatformDomain?.Trim()
+            .TrimEnd('.')
+            .ToLowerInvariant();
         if (!string.IsNullOrEmpty(platformDomain))
         {
             if (
@@ -227,7 +230,9 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
     private static string ExtractBareHost(string value)
     {
         var trimmed = value.Trim();
-        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host))
+        if (
+            Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
+        )
             return uri.Host.Trim().TrimEnd('.').ToLowerInvariant();
 
         return trimmed.TrimEnd('/').TrimEnd('.').ToLowerInvariant();
@@ -238,7 +243,9 @@ public sealed class VerifiedOriginEvaluator : IVerifiedOriginEvaluator
         if (string.IsNullOrWhiteSpace(url))
             return null;
 
-        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
+        return
+            Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+            && !string.IsNullOrEmpty(uri.Host)
             ? uri.Host.Trim().TrimEnd('.').ToLowerInvariant()
             : null;
     }

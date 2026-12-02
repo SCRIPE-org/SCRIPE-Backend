@@ -17,7 +17,8 @@ public sealed record MoveLeadStageCommand(
     string? QualificationNotes = null,
     string? DisqualificationReasonCode = null,
     string ExpectedRowVersion = "",
-    [property: RestrictableFieldDictionary] IReadOnlyDictionary<string, string>? CustomFields = null,
+    [property: RestrictableFieldDictionary]
+        IReadOnlyDictionary<string, string>? CustomFields = null,
     string? IdempotencyKey = null,
     string? PartyId = null,
     string? AccountId = null,

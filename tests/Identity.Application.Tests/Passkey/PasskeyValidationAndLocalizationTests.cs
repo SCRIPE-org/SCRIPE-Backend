@@ -44,7 +44,10 @@ public sealed class PasskeyValidationAndLocalizationTests
         static ParameterInfo GetRecordParam(Type recordType, string paramName) =>
             recordType.GetConstructors()[0].GetParameters().Single(p => p.Name == paramName);
 
-        GetRecordParam(typeof(BeginPasskeyRegistrationRequest), nameof(BeginPasskeyRegistrationRequest.DeviceName))
+        GetRecordParam(
+                typeof(BeginPasskeyRegistrationRequest),
+                nameof(BeginPasskeyRegistrationRequest.DeviceName)
+            )
             .GetCustomAttribute<MaxLengthAttribute>()!
             .Length.Should()
             .Be(200);

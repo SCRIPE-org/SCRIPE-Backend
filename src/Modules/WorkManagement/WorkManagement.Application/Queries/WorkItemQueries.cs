@@ -13,7 +13,9 @@ public sealed record GetWorkItemsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
-    string? OwnerEntityTypeKey = null
+    string? OwnerEntityTypeKey = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<WorkItemListResponse>>>, IRequireFeature
 {
     /// <inheritdoc />

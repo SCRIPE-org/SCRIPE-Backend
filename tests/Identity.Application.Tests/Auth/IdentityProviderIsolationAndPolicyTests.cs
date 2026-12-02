@@ -116,7 +116,10 @@ public sealed class IdentityProviderIsolationAndPolicyTests
             Protocol = "saml",
             SamlIdpEntityId = "https://idp.global.example/entity",
             SamlSsoUrl = "https://idp.global.example/sso",
-            SamlCertificate = CreateSelfSignedPem(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30)),
+            SamlCertificate = CreateSelfSignedPem(
+                DateTimeOffset.UtcNow.AddDays(-1),
+                DateTimeOffset.UtcNow.AddDays(30)
+            ),
             IsActive = true,
             EnabledForAdmins = true,
             TenantId = null,
@@ -126,12 +129,24 @@ public sealed class IdentityProviderIsolationAndPolicyTests
         idpRepo.GetByIdAsync(globalGoogle.Id, Arg.Any<CancellationToken>()).Returns(globalGoogle);
         idpRepo.GetByIdAsync(tenantBOkta.Id, Arg.Any<CancellationToken>()).Returns(tenantBOkta);
         idpRepo.GetByIdAsync(globalSaml.Id, Arg.Any<CancellationToken>()).Returns(globalSaml);
-        idpRepo.GetBySlugAsync("google", tenantB.Id, Arg.Any<CancellationToken>())
-            .Returns(new IdentityProvider { Id = Guid.NewGuid(), TenantId = tenantB.Id, Slug = "google" });
+        idpRepo
+            .GetBySlugAsync("google", tenantB.Id, Arg.Any<CancellationToken>())
+            .Returns(
+                new IdentityProvider
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantB.Id,
+                    Slug = "google",
+                }
+            );
 
         var tenantRepo = Substitute.For<ITenantRepository>();
-        tenantRepo.GetByIdWithSettingsAsync(tenantA.Id, Arg.Any<CancellationToken>()).Returns(tenantA);
-        tenantRepo.GetByIdWithSettingsAsync(tenantB.Id, Arg.Any<CancellationToken>()).Returns(tenantB);
+        tenantRepo
+            .GetByIdWithSettingsAsync(tenantA.Id, Arg.Any<CancellationToken>())
+            .Returns(tenantA);
+        tenantRepo
+            .GetByIdWithSettingsAsync(tenantB.Id, Arg.Any<CancellationToken>())
+            .Returns(tenantB);
         tenantRepo.GetByCodeAsync("FALCON", Arg.Any<CancellationToken>()).Returns(tenantA);
         tenantRepo.GetByCodeAsync("AHLY", Arg.Any<CancellationToken>()).Returns(tenantB);
 
@@ -140,7 +155,9 @@ public sealed class IdentityProviderIsolationAndPolicyTests
         var encAhly = idEnc.Encrypt(tenantB.Id);
 
         var redirectValidator = Substitute.For<IExternalRedirectUriValidator>();
-        redirectValidator.IsAllowedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        redirectValidator
+            .IsAllowedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
         var stateStore = new ExternalAuthStateStore(CreateCache());
 
         var oidcService = new OidcClientService(
@@ -219,7 +236,14 @@ public sealed class IdentityProviderIsolationAndPolicyTests
             stateStore,
             redirectValidator,
             urlResolver,
-            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Saml:SpBaseUrl"] = "https://api.scripe.org" }).Build(),
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["Saml:SpBaseUrl"] = "https://api.scripe.org",
+                    }
+                )
+                .Build(),
             NullLogger<SamlClientService>.Instance,
             tenantRepository: tenantRepo
         );
@@ -231,7 +255,10 @@ public sealed class IdentityProviderIsolationAndPolicyTests
         samlBlocked.IsFailure.Should().BeTrue();
         samlBlocked.Error.Code.Should().Be(ErrorCodes.Forbidden);
 
-        globalSaml.SamlCertificate = CreateSelfSignedPem(DateTimeOffset.UtcNow.AddDays(-60), DateTimeOffset.UtcNow.AddDays(-1));
+        globalSaml.SamlCertificate = CreateSelfSignedPem(
+            DateTimeOffset.UtcNow.AddDays(-60),
+            DateTimeOffset.UtcNow.AddDays(-1)
+        );
         var expiredResult = await samlService.CreateLoginRequestUrlAsync(globalSaml.Id);
         expiredResult.IsFailure.Should().BeTrue();
         expiredResult.Error.Code.Should().Be("saml_certificate_expired");

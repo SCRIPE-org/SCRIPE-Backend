@@ -40,7 +40,9 @@ public sealed partial class VerifyUser2FACommandHandler
         await _unitOfWork.SaveChangesAsync(ct);
         await LogUserLoginAttemptAsync(user.Username, true, null, ct);
 
-        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(new DateTimeOffset(now, TimeSpan.Zero));
+        var expiresAt = _jwtService.GetAccessTokenExpiresAtUtc(
+            new DateTimeOffset(now, TimeSpan.Zero)
+        );
         if (expiresAt == default)
         {
             var minutes = _jwtService.ExpiryMinutes > 0 ? _jwtService.ExpiryMinutes : 30;

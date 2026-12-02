@@ -14,11 +14,7 @@ public sealed record RefreshTokenCommand(
     string? DeviceInfo,
     string? IpAddress,
     string? RequestOrigin = null
-)
-    : ICommand<TokenResponse>,
-        IInvalidatesCache,
-        IIdempotentCommand,
-        IContainsSecretsInResponse
+) : ICommand<TokenResponse>, IInvalidatesCache, IIdempotentCommand, IContainsSecretsInResponse
 {
     /// <summary>Gets the idempotency key for this request.</summary>
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();

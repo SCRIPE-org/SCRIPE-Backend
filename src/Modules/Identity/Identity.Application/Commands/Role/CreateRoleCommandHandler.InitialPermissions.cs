@@ -91,7 +91,11 @@ public sealed partial class CreateRoleCommandHandler
     private async Task PublishInitialPermissionSideEffectsAsync(
         Guid createdRoleId,
         Guid? tenantId,
-        IReadOnlyList<(Guid PermissionId, string? Scope, List<string>? Restrictions)> validAssignments,
+        IReadOnlyList<(
+            Guid PermissionId,
+            string? Scope,
+            List<string>? Restrictions
+        )> validAssignments,
         CancellationToken ct
     )
     {

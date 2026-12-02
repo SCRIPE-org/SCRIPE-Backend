@@ -11,67 +11,6 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 public partial class RoleRepository
 {
     /// <summary>
-    /// Retrieves a paginated list of roles filtered by tenant scope and search text.
-    /// </summary>
-    public async Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedAsync(
-        int page,
-        int pageSize,
-        Guid? tenantId = null,
-        string? search = null,
-        IReadOnlyList<Guid>? accessibleTenantIds = null,
-        bool strictTenantFilter = false,
-        CancellationToken ct = default
-    )
-    {
-        var query = AsNoTrackingIgnoreFilters()
-            .Where(r => !r.IsDeleted)
-            .AsSplitQuery() // Prevent Cartesian explosion with multiple collection includes
-            .Include(r => r.RolePermissions)
-                .ThenInclude(rp => rp.Permission)
-            .Include(r => r.UserGroupRoles)
-                .ThenInclude(ugr => ugr.UserGroup)
-            .AsQueryable();
-
-        if (strictTenantFilter)
-        {
-            query = query.Where(r => r.TenantId == tenantId);
-        }
-        else
-        {
-            if (accessibleTenantIds != null)
-            {
-                query = query.Where(r =>
-                    r.TenantId.HasValue && accessibleTenantIds.Contains(r.TenantId.Value)
-                );
-            }
-            else if (!tenantId.HasValue)
-            {
-                query = query.Where(r => r.TenantId == null);
-            }
-
-            if (tenantId.HasValue)
-            {
-                query = query.Where(r => r.TenantId == tenantId);
-            }
-        }
-
-        if (!string.IsNullOrEmpty(search))
-            query = query.Where(new RoleSearchSpec(search));
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderBy(r => r.Priority)
-            .ThenBy(r => r.NameEn)
-            .ThenBy(r => r.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
-
-        return (items, totalCount);
-    }
-
-    /// <summary>
     /// Counts how many administrator assignments reference the specified role.
     /// </summary>
     public async Task<int> CountAdminsWithRoleAsync(Guid roleId, CancellationToken ct = default)

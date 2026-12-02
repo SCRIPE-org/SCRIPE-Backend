@@ -19,8 +19,18 @@ public sealed class RolePriorityEscalationAdversarialTests
     public async Task PriorityAndPrivilegeEscalation_RoleAssignabilityGuard_RefusesHigherEqualSupersetAndPatMembership()
     {
         var tenantId = Guid.NewGuid();
-        var permCrm = new Permission { Id = Guid.NewGuid(), Resource = "crm.leads", Action = "view" };
-        var permRefund = new Permission { Id = Guid.NewGuid(), Resource = "finance.refunds", Action = "approve" };
+        var permCrm = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "crm.leads",
+            Action = "view",
+        };
+        var permRefund = new Permission
+        {
+            Id = Guid.NewGuid(),
+            Resource = "finance.refunds",
+            Action = "approve",
+        };
 
         var callerRole = new Role
         {
@@ -73,9 +83,15 @@ public sealed class RolePriorityEscalationAdversarialTests
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo.GetWithRolesAsync(caller.Id, Arg.Any<CancellationToken>()).Returns(caller);
         var roleRepo = Substitute.For<IRoleRepository>();
-        roleRepo.GetWithPermissionsAsync(higherPriorityRole.Id, Arg.Any<CancellationToken>()).Returns(higherPriorityRole);
-        roleRepo.GetWithPermissionsAsync(equalPriorityRole.Id, Arg.Any<CancellationToken>()).Returns(equalPriorityRole);
-        roleRepo.GetWithPermissionsAsync(lowerPrioritySupersetRole.Id, Arg.Any<CancellationToken>()).Returns(lowerPrioritySupersetRole);
+        roleRepo
+            .GetWithPermissionsAsync(higherPriorityRole.Id, Arg.Any<CancellationToken>())
+            .Returns(higherPriorityRole);
+        roleRepo
+            .GetWithPermissionsAsync(equalPriorityRole.Id, Arg.Any<CancellationToken>())
+            .Returns(equalPriorityRole);
+        roleRepo
+            .GetWithPermissionsAsync(lowerPrioritySupersetRole.Id, Arg.Any<CancellationToken>())
+            .Returns(lowerPrioritySupersetRole);
 
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(ci => ci.Arg<string>());

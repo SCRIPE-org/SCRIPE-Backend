@@ -49,7 +49,9 @@ public sealed class UpdateUserGroupCommandHandlerTests
                 Arg.Any<Func<CancellationToken, Task>>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(ci => ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1)));
+            .Returns(ci =>
+                ci.ArgAt<Func<CancellationToken, Task>>(0)(ci.ArgAt<CancellationToken>(1))
+            );
 
         _handler = new UpdateUserGroupCommandHandler(
             _repo,
@@ -566,7 +568,15 @@ public sealed class UpdateUserGroupCommandHandlerTests
         _currentUser.Id.Returns(memberId);
 
         var deactivateResult = await _handler.Handle(
-            new UpdateUserGroupCommand("group-id", "Updated EN", "Updated AR", null, null, [], IsActive: false),
+            new UpdateUserGroupCommand(
+                "group-id",
+                "Updated EN",
+                "Updated AR",
+                null,
+                null,
+                [],
+                IsActive: false
+            ),
             CancellationToken.None
         );
 
@@ -575,7 +585,15 @@ public sealed class UpdateUserGroupCommandHandlerTests
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
 
         var reactivateResult = await _handler.Handle(
-            new UpdateUserGroupCommand("group-id", "Updated EN", "Updated AR", null, null, [], IsActive: true),
+            new UpdateUserGroupCommand(
+                "group-id",
+                "Updated EN",
+                "Updated AR",
+                null,
+                null,
+                [],
+                IsActive: true
+            ),
             CancellationToken.None
         );
 
@@ -594,15 +612,12 @@ public sealed class UpdateUserGroupCommandHandlerTests
             NameEn = "Old",
             NameAr = "Old",
         };
-        typeof(UserGroup).GetProperty(nameof(UserGroup.RowVersion))?.SetValue(
-            group,
-            new byte[] { 1, 2, 3, 4 }
-        );
+        typeof(UserGroup)
+            .GetProperty(nameof(UserGroup.RowVersion))
+            ?.SetValue(group, new byte[] { 1, 2, 3, 4 });
         _repo.GetByIdAsync(GroupId, Arg.Any<CancellationToken>()).Returns(group);
         _currentUser.IsSystemProtectedAdmin.Returns(false);
-        _currentUser
-            .HasPermissionForTenant("user_groups.update", foreignTenantId)
-            .Returns(false);
+        _currentUser.HasPermissionForTenant("user_groups.update", foreignTenantId).Returns(false);
 
         var cmd = BuildCommand();
         cmd.RowVersion = [9, 9, 9, 9];

@@ -116,7 +116,9 @@ public sealed class MessageTemplateOwnershipTests
             await _repo
                 .Received(1)
                 .AddAsync(
-                    Arg.Is<MessageTemplate>(t => t.TenantId == tenantId && t.Key == "welcome_email"),
+                    Arg.Is<MessageTemplate>(t =>
+                        t.TenantId == tenantId && t.Key == "welcome_email"
+                    ),
                     Arg.Any<CancellationToken>()
                 );
             await _repo.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());

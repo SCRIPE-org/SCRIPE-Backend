@@ -122,7 +122,10 @@ public sealed class GetCurrentTenantSettingsQueryHandler
         var settings =
             tenant.Settings
             ?? await _securityPolicyService.GetEffectiveTenantSettingsAsync(tenantId.Value, ct);
-        var effectivePolicy = await _securityPolicyService.GetEffectivePolicyAsync(tenantId.Value, ct);
+        var effectivePolicy = await _securityPolicyService.GetEffectivePolicyAsync(
+            tenantId.Value,
+            ct
+        );
 
         // Get system settings for fallback on branding fields
         var systemSettings = await _customizationRepo.GetSystemSettingsAsync(ct);
@@ -177,8 +180,7 @@ public sealed class GetCurrentTenantSettingsQueryHandler
             AuthenticationMode =
                 settings?.AuthenticationMode
                 ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
-            AllowOwnerBreakGlassLocalLogin =
-                settings?.AllowOwnerBreakGlassLocalLogin ?? true,
+            AllowOwnerBreakGlassLocalLogin = settings?.AllowOwnerBreakGlassLocalLogin ?? true,
         };
     }
 }

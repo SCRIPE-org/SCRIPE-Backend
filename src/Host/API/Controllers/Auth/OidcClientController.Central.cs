@@ -99,10 +99,9 @@ public sealed partial class OidcClientController
             ct
         );
 
-        var fallbackOriginCandidate =
-            _stateStore is not null
-                ? await _stateStore.ConsumeFallbackOriginAsync(trimmedState, ct)
-                : null;
+        var fallbackOriginCandidate = _stateStore is not null
+            ? await _stateStore.ConsumeFallbackOriginAsync(trimmedState, ct)
+            : null;
 
         if (!result.IsSuccess)
         {
@@ -123,21 +122,20 @@ public sealed partial class OidcClientController
             && Uri.TryCreate(verifiedOrigin, UriKind.Absolute, out var verifiedOriginUri)
         )
         {
-            var ownershipError =
-                _tenantOriginOwnershipValidator is not null
-                    ? await _tenantOriginOwnershipValidator.ValidateAsync(
-                        verifiedOriginUri,
-                        authResult.TargetTenantId,
-                        authResult.TargetTenantCode,
-                        ct
-                    )
-                    : await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
-                        verifiedOriginUri,
-                        authResult.TargetTenantId,
-                        authResult.TargetTenantCode,
-                        null,
-                        ct
-                    );
+            var ownershipError = _tenantOriginOwnershipValidator is not null
+                ? await _tenantOriginOwnershipValidator.ValidateAsync(
+                    verifiedOriginUri,
+                    authResult.TargetTenantId,
+                    authResult.TargetTenantCode,
+                    ct
+                )
+                : await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
+                    verifiedOriginUri,
+                    authResult.TargetTenantId,
+                    authResult.TargetTenantCode,
+                    null,
+                    ct
+                );
             if (ownershipError is not null)
             {
                 return Redirect(

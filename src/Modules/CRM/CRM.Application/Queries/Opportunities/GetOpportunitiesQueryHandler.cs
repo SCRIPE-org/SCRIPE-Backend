@@ -104,21 +104,50 @@ public sealed class GetOpportunitiesQueryHandler
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
 
-        var (items, totalCount) = await _opportunityRepository.GetPagedAsync(
-            page,
-            pageSize,
-            visibilityPredicate,
-            request.Search,
-            request.Status,
-            request.StageKey,
-            request.CurrencyCode,
-            ct
-        );
-
         var restrictedFields = await _restrictedFieldsResolver.GetRestrictedFieldsAsync(
             "crm.opportunities",
             ct
         );
+        var isAmountRestricted =
+            restrictedFields.Contains("estimatedAmount", StringComparer.OrdinalIgnoreCase)
+            || restrictedFields.Contains("amount", StringComparer.OrdinalIgnoreCase);
+        var effectiveSortBy =
+            isAmountRestricted
+            && string.Equals(
+                request.SortBy?.Trim(),
+                "estimatedAmount",
+                StringComparison.OrdinalIgnoreCase
+            )
+                ? null
+                : request.SortBy;
+
+        var hasSortParams =
+            !string.IsNullOrWhiteSpace(effectiveSortBy)
+            || !string.IsNullOrWhiteSpace(request.SortDirection);
+
+        var (items, totalCount) = hasSortParams
+            ? await _opportunityRepository.GetPagedAsync(
+                page,
+                pageSize,
+                visibilityPredicate,
+                request.Search,
+                request.Status,
+                request.StageKey,
+                request.CurrencyCode,
+                effectiveSortBy,
+                request.SortDirection,
+                ct
+            )
+            : await _opportunityRepository.GetPagedAsync(
+                page,
+                pageSize,
+                visibilityPredicate,
+                request.Search,
+                request.Status,
+                request.StageKey,
+                request.CurrencyCode,
+                ct
+            );
         var displayNames =
             await CRM.Application.Common.CrmDisplayNameResolutionHelper.ResolveForOpportunitiesAsync(
                 tenantId.Value,

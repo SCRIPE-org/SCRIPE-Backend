@@ -47,7 +47,9 @@ public sealed class SudoSessionRecoveryCrossFlowTests
 
         var adminRepo = Substitute.For<IAdminRepository>();
         adminRepo.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
-        adminRepo.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        adminRepo
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(admin);
         var idEnc = Substitute.For<IIdEncryptionService>();
         idEnc.TryDecrypt("enc-admin").Returns(adminId);
         var hasher = Substitute.For<IPasswordHasher>();
@@ -124,7 +126,9 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             RevokedAt = DateTime.UtcNow.AddMinutes(-2),
             ReplacedByToken = "hashed-next-rt",
         };
-        refreshRepo.GetByTokenAsync("raw-reused-rt", Arg.Any<CancellationToken>()).Returns(reusedToken);
+        refreshRepo
+            .GetByTokenAsync("raw-reused-rt", Arg.Any<CancellationToken>())
+            .Returns(reusedToken);
 
         var uow = Substitute.For<IIdentityUnitOfWork>();
         uow.ExecuteInTransactionAsync(
@@ -183,8 +187,18 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             Microsoft.Extensions.Options.Options.Create(new MemoryDistributedCacheOptions())
         );
 
-        var callerSudo = revCache.CreateSudoWithSession(adminId, admin, "jti-caller", sharedDistCache);
-        var siblingSudo = revCache.CreateSudoWithSession(adminId, admin, "jti-sibling", sharedDistCache);
+        var callerSudo = revCache.CreateSudoWithSession(
+            adminId,
+            admin,
+            "jti-caller",
+            sharedDistCache
+        );
+        var siblingSudo = revCache.CreateSudoWithSession(
+            adminId,
+            admin,
+            "jti-sibling",
+            sharedDistCache
+        );
 
         var callerTicket = await callerSudo.VerifyAndIssueAsync(
             adminId,
@@ -210,8 +224,18 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             .Returns(
                 new List<RefreshToken>
                 {
-                    new() { Id = Guid.NewGuid(), AdminId = adminId, Token = currentRtHash },
-                    new() { Id = siblingTokenId, AdminId = adminId, Token = "sibling-hash" },
+                    new()
+                    {
+                        Id = Guid.NewGuid(),
+                        AdminId = adminId,
+                        Token = currentRtHash,
+                    },
+                    new()
+                    {
+                        Id = siblingTokenId,
+                        AdminId = adminId,
+                        Token = "sibling-hash",
+                    },
                 }
             );
 
@@ -231,7 +255,12 @@ public sealed class SudoSessionRecoveryCrossFlowTests
         revokedCount.Value.Should().Be(1);
 
         // Caller's session & Sudo survive; sibling's JTI is blacklisted so sibling's Sudo fails!
-        (await callerSudo.ValidateCurrentSessionElevationAsync(adminId, callerTicket.Value.SudoToken))
+        (
+            await callerSudo.ValidateCurrentSessionElevationAsync(
+                adminId,
+                callerTicket.Value.SudoToken
+            )
+        )
             .IsValid.Should()
             .BeTrue();
         var siblingAfter = await siblingSudo.ValidateCurrentSessionElevationAsync(
@@ -248,7 +277,9 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             AdminId = adminId,
             Token = currentRtHash,
         };
-        refreshRepo.GetByTokenAsync(rawCurrentRt, Arg.Any<CancellationToken>()).Returns(logoutToken);
+        refreshRepo
+            .GetByTokenAsync(rawCurrentRt, Arg.Any<CancellationToken>())
+            .Returns(logoutToken);
         refreshRepo
             .TryRevokeAsync(
                 logoutToken.Id,
@@ -276,7 +307,12 @@ public sealed class SudoSessionRecoveryCrossFlowTests
             CancellationToken.None
         );
         logoutResult.IsSuccess.Should().BeTrue();
-        (await callerSudo.ValidateCurrentSessionElevationAsync(adminId, callerTicket.Value.SudoToken))
+        (
+            await callerSudo.ValidateCurrentSessionElevationAsync(
+                adminId,
+                callerTicket.Value.SudoToken
+            )
+        )
             .IsValid.Should()
             .BeFalse();
     }

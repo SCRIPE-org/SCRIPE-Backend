@@ -41,7 +41,11 @@ public sealed partial class OidcClientController
         if (!(_federationOptions?.Value.IsCentralOidcCallbackActive ?? false))
             return NotFound();
 
-        var safeErrorOrigin = await ResolveSafeOriginFromCandidatesAsync(returnOrigin, redirectUri, ct);
+        var safeErrorOrigin = await ResolveSafeOriginFromCandidatesAsync(
+            returnOrigin,
+            redirectUri,
+            ct
+        );
 
         if (string.IsNullOrWhiteSpace(providerId))
             return Redirect(BuildErrorRedirectUrl(safeErrorOrigin, "invalid_provider", null));
@@ -76,7 +80,9 @@ public sealed partial class OidcClientController
             ct
         );
         if (!result.IsSuccess)
-            return Redirect(BuildErrorRedirectUrl(safeErrorOrigin, MapSafeFailureCode(result.Error), null));
+            return Redirect(
+                BuildErrorRedirectUrl(safeErrorOrigin, MapSafeFailureCode(result.Error), null)
+            );
 
         AppendOidcTxCookie(apiTxNonce);
         return Redirect(result.Value.AuthorizationUrl);
@@ -95,7 +101,9 @@ public sealed partial class OidcClientController
 
         var callbackUrl = useCentral
             ? canonicalCallback
-            : (requestRedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback");
+            : (
+                requestRedirectUri ?? $"{Request.Scheme}://{Request.Host}/api/v1/auth/oidc/callback"
+            );
 
         var returnOrigin = requestReturnOrigin;
         if (

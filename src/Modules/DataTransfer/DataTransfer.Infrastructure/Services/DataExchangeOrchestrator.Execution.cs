@@ -181,13 +181,7 @@ public sealed partial class DataExchangeOrchestrator
 
             if (job.IsMultiSheet || sheetSpecs.Count > 1)
             {
-                if (
-                    !await IsFeatureEnabledAsync(
-                        tenantId,
-                        "DataTransfer.MultiSheetMigration",
-                        ct
-                    )
-                )
+                if (!await IsFeatureEnabledAsync(tenantId, "DataTransfer.MultiSheetMigration", ct))
                 {
                     await FailImportGateAsync(
                         job,

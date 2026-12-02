@@ -897,8 +897,12 @@ public sealed class PasskeyHandlersTests
             SignatureCounter = 0,
             DeviceName = "Biometric Passkey",
         };
-        _passkeyRepository.GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>()).Returns(passkey);
-        _adminRepository.GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
+        _passkeyRepository
+            .GetByCredentialIdAsync(passkey.CredentialId, Arg.Any<CancellationToken>())
+            .Returns(passkey);
+        _adminRepository
+            .GetByIdTrackedIgnoreFiltersAsync(adminId, Arg.Any<CancellationToken>())
+            .Returns(admin);
         _adminRepository.GetWithRolesAsync(adminId, Arg.Any<CancellationToken>()).Returns(admin);
 
         var challengeB64Url = WebAuthnChallengeHelper.ToBase64Url(new byte[] { 37, 38, 39 });
@@ -910,7 +914,9 @@ public sealed class PasskeyHandlersTests
             OptionsJson = "{\"rpId\":\"localhost\"}",
         };
         var clientDataJsonBase64 = Convert.ToBase64String(
-            Encoding.UTF8.GetBytes($"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}")
+            Encoding.UTF8.GetBytes(
+                $"{{\"type\":\"webauthn.get\",\"challenge\":\"{challengeB64Url}\"}}"
+            )
         );
         _challengeRepository
             .ConsumeAtomicallyAsync(
@@ -938,15 +944,41 @@ public sealed class PasskeyHandlersTests
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>()
             )
-            .Returns(new PasskeyAssertionVerificationResult(credIdBytes, 1u, null, false, UserVerified: true));
+            .Returns(
+                new PasskeyAssertionVerificationResult(
+                    credIdBytes,
+                    1u,
+                    null,
+                    false,
+                    UserVerified: true
+                )
+            );
 
         _adminSecurityService
             .ExtractTokenData(admin)
             .Returns(
-                new TokenGenerationModel([], [], null, "", new Dictionary<string, List<string>>(), new Dictionary<string, string>(), false)
+                new TokenGenerationModel(
+                    [],
+                    [],
+                    null,
+                    "",
+                    new Dictionary<string, List<string>>(),
+                    new Dictionary<string, string>(),
+                    false
+                )
             );
         _jwtService
-            .GenerateAdminToken(adminId, "mfa-uv-admin", null, "", false, null, false, Arg.Any<DateTimeOffset?>(), Arg.Any<int?>())
+            .GenerateAdminToken(
+                adminId,
+                "mfa-uv-admin",
+                null,
+                "",
+                false,
+                null,
+                false,
+                Arg.Any<DateTimeOffset?>(),
+                Arg.Any<int?>()
+            )
             .Returns("aal2-uv-jwt");
         _jwtService.GenerateRefreshToken().Returns("aal2-uv-refresh");
         _jwtService.ExpiryMinutes.Returns(60);

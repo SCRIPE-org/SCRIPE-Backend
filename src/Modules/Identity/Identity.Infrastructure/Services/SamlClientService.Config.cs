@@ -59,7 +59,10 @@ public partial class SamlClientService
         return _tenantUrlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
     }
 
-    private Result<(string EntityId, string AcsUrl)> ResolveSpUrls(HttpRequest request, Guid providerId)
+    private Result<(string EntityId, string AcsUrl)> ResolveSpUrls(
+        HttpRequest request,
+        Guid providerId
+    )
     {
         var acsPath = AcsRoutePrefix + _idEncryption.Encrypt(providerId);
         var configuredBase = _configuration[SpBaseUrlConfigKey]?.Trim().TrimEnd('/');
@@ -122,8 +125,7 @@ public partial class SamlClientService
             !SamlCertificateHelper.TryLoadPublicCertificate(
                 provider.SamlCertificate,
                 out var idpCertificate
-            )
-            || idpCertificate is null
+            ) || idpCertificate is null
         )
         {
             return Result.Failure<Saml2Configuration>(

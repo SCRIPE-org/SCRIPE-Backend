@@ -8,10 +8,10 @@ namespace CRM.Application.Commands.Opportunities;
 /// </summary>
 public sealed partial class UpdateOpportunityCommandHandler
 {
-    private async Task<(Error? FlsError, bool IsTargetCloseDateRestricted)> ValidateWriteFieldRestrictionsAsync(
-        UpdateOpportunityCommand request,
-        CancellationToken ct
-    )
+    private async Task<(
+        Error? FlsError,
+        bool IsTargetCloseDateRestricted
+    )> ValidateWriteFieldRestrictionsAsync(UpdateOpportunityCommand request, CancellationToken ct)
     {
         if (_currentUser.IsSystemProtectedAdmin)
         {

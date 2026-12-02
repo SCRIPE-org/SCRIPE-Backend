@@ -53,9 +53,20 @@ public sealed class GuestBookingsControllerTests
         };
 
         var reservationView = new GuestReservationResponse(
-            "RES-100", "Main Arena", "Hall 1", "Court 1",
-            DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(1).AddHours(2),
-            "UTC", "Confirmed", 1, "John", null, ["View", "Cancel"], true, null
+            "RES-100",
+            "Main Arena",
+            "Hall 1",
+            "Court 1",
+            DateTime.UtcNow.AddDays(1),
+            DateTime.UtcNow.AddDays(1).AddHours(2),
+            "UTC",
+            "Confirmed",
+            1,
+            "John",
+            null,
+            ["View", "Cancel"],
+            true,
+            null
         );
 
         var rawSessionToken = "secret-session-token-12345";
@@ -63,13 +74,22 @@ public sealed class GuestBookingsControllerTests
 
         _mediator
             .Send(Arg.Any<ExchangeGuestSessionCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new ExchangeGuestSessionResponse(rawSessionToken, expiry, reservationView)));
+            .Returns(
+                Result.Success(
+                    new ExchangeGuestSessionResponse(rawSessionToken, expiry, reservationView)
+                )
+            );
 
-        var result = await controller.ExchangeSession(new ExchangeGuestSessionApiRequest("opaque-token-abc"));
+        var result = await controller.ExchangeSession(
+            new ExchangeGuestSessionApiRequest("opaque-token-abc")
+        );
 
         // Response must be 200 OK
         var okResult = result.Should().BeOfTypeAndWhich<OkObjectResult>().Subject;
-        var responsePayload = okResult.Value.Should().BeOfTypeAndWhich<ExchangeGuestSessionResponse>().Subject;
+        var responsePayload = okResult
+            .Value.Should()
+            .BeOfTypeAndWhich<ExchangeGuestSessionResponse>()
+            .Subject;
 
         // CRITICAL REQUIREMENT 3: Token must NOT be exposed in JSON to browser JavaScript
         responsePayload.GuestSessionToken.Should().BeEmpty();

@@ -188,7 +188,11 @@ public sealed partial class CompleteOidcWorkspaceSelectionCommandHandler
             );
         }
 
-        var validatedOrigin = await ResolveValidatedReturnOriginForChosenAsync(chosen, loginData, ct);
+        var validatedOrigin = await ResolveValidatedReturnOriginForChosenAsync(
+            chosen,
+            loginData,
+            ct
+        );
         if (validatedOrigin.IsFailure)
             return Result.Failure<OidcAuthResult>(validatedOrigin.Error);
 

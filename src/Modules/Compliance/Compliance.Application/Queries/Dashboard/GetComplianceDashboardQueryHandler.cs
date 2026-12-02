@@ -56,7 +56,11 @@ public sealed class GetComplianceDashboardQueryHandler(
             ?? currentUser.ClaimTenantId
             ?? currentUser.TenantId
             ?? Guid.Empty;
-        if (!isPlatformCaller && request.TenantId.HasValue && request.TenantId.Value != callerTenantId)
+        if (
+            !isPlatformCaller
+            && request.TenantId.HasValue
+            && request.TenantId.Value != callerTenantId
+        )
         {
             return Result.Failure<ComplianceDashboardResponse>(
                 Error.Forbidden(

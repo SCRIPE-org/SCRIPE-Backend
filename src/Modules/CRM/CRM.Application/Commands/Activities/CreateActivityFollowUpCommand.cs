@@ -17,7 +17,11 @@ public sealed record CreateActivityFollowUpCommand(
     string AssigneeUserId,
     DateTime? DueAtUtc = null,
     string? IdempotencyKey = null
-) : ICommand<FollowUpCreatedResponseDto>, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
+)
+    : ICommand<FollowUpCreatedResponseDto>,
+        IRequireFeature,
+        IHasRestrictableFields,
+        IIdempotentCommand
 {
     /// <summary>
     /// Idempotency key resolved from the request or ambient HTTP header.

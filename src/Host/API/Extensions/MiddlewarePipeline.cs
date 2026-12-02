@@ -215,7 +215,10 @@ public static class MiddlewarePipeline
                                 || rawPath.Contains('\\', StringComparison.Ordinal)
                                 || rawPath.Contains('\0', StringComparison.Ordinal)
                                 || !contentTypeProvider.TryGetContentType(rawPath, out var mimeType)
-                                || !mimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+                                || !mimeType.StartsWith(
+                                    "image/",
+                                    StringComparison.OrdinalIgnoreCase
+                                )
                             )
                             {
                                 context.Response.StatusCode = StatusCodes.Status404NotFound;

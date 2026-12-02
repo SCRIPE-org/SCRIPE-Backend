@@ -94,7 +94,11 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
         var consumed = await _adminRepository.TryConsumeMagicLinkTokenAsync(tokenHash, ct);
         if (consumed == 0)
         {
-            await TryLogMagicLinkAttemptAsync(admin.Username, false, "Magic link invalid or already consumed");
+            await TryLogMagicLinkAttemptAsync(
+                admin.Username,
+                false,
+                "Magic link invalid or already consumed"
+            );
             return Error.Unauthorized(
                 ErrorCodes.InvalidToken,
                 _l["auth.magicLink.invalidOrExpired"]
@@ -126,7 +130,13 @@ public sealed partial class VerifyMagicLinkLoginCommandHandler
             return;
         try
         {
-            await _auditService.LogLoginAttemptAsync(identifier, success, true, reason, CancellationToken.None);
+            await _auditService.LogLoginAttemptAsync(
+                identifier,
+                success,
+                true,
+                reason,
+                CancellationToken.None
+            );
         }
         catch { }
     }

@@ -20,7 +20,12 @@ public class PasswordHistoryConfiguration : IEntityTypeConfiguration<PasswordHis
         builder.Property(h => h.RecordedAtUtc).IsRequired();
 
         builder
-            .HasIndex(h => new { h.PrincipalType, h.PrincipalId, h.RecordedAtUtc })
+            .HasIndex(h => new
+            {
+                h.PrincipalType,
+                h.PrincipalId,
+                h.RecordedAtUtc,
+            })
             .HasDatabaseName("IX_PwdHist_Principal_RecAt");
     }
 }

@@ -14,7 +14,9 @@ public sealed record GetLeadsQuery(
     int PageSize = 20,
     string? Search = null,
     LeadStatus? Status = null,
-    IReadOnlyCollection<Guid>? CallerTeamIds = null
+    IReadOnlyCollection<Guid>? CallerTeamIds = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IQuery<Result<PagedResult<CrmLeadDto>>>, IRequireFeature
 {
     public string RequiredFeatureName => "CRM.Enabled";

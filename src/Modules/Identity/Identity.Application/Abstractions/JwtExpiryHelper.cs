@@ -14,9 +14,8 @@ internal static class JwtExpiryHelper
     /// </summary>
     public static DateTime ComputeAccessExpiresAtUtc(IJwtService jwtService, DateTime utcNow)
     {
-        var minutes = jwtService.ExpiryMinutes > 0
-            ? jwtService.ExpiryMinutes
-            : DefaultAccessTokenMinutes;
+        var minutes =
+            jwtService.ExpiryMinutes > 0 ? jwtService.ExpiryMinutes : DefaultAccessTokenMinutes;
         return new DateTimeOffset(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), TimeSpan.Zero)
             .AddMinutes(minutes)
             .UtcDateTime;

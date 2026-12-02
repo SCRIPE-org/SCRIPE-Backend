@@ -63,7 +63,12 @@ public sealed class GetCurrentTenantAvailablePermissionsQueryHandler
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
 
         IEnumerable<Identity.Domain.Entities.Permission> scopedCandidatePool;
-        if (!PermissionCatalogTenantScopeHelper.TryResolveTenantFilterContext(_currentUser, out var activeTenantId))
+        if (
+            !PermissionCatalogTenantScopeHelper.TryResolveTenantFilterContext(
+                _currentUser,
+                out var activeTenantId
+            )
+        )
         {
             scopedCandidatePool = allPermissions;
         }
@@ -81,13 +86,14 @@ public sealed class GetCurrentTenantAvailablePermissionsQueryHandler
             scopedCandidatePool = allPermissions.Where(p => permissionIdSet.Contains(p.Id));
         }
 
-        var filteredPermissions = await PermissionCatalogTenantScopeHelper.FilterCatalogForCallerAsync(
-            scopedCandidatePool,
-            _currentUser,
-            _featureChecker,
-            _permissionCatalog,
-            ct
-        );
+        var filteredPermissions =
+            await PermissionCatalogTenantScopeHelper.FilterCatalogForCallerAsync(
+                scopedCandidatePool,
+                _currentUser,
+                _featureChecker,
+                _permissionCatalog,
+                ct
+            );
 
         var permissions = filteredPermissions.ToList();
 

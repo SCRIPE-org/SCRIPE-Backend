@@ -17,8 +17,7 @@ namespace Core.Infrastructure.DataExchange;
 /// <typeparam name="TDbContext">Owning module EF Core <see cref="DbContext"/>.</typeparam>
 public abstract partial class EfCoreEntityDataExchangeProviderBase<TEntity, TDbContext>(
     TDbContext db
-)
-    : IEntityDataExchangeProvider
+) : IEntityDataExchangeProvider
     where TEntity : AuditableEntity<Guid>
     where TDbContext : DbContext
 {

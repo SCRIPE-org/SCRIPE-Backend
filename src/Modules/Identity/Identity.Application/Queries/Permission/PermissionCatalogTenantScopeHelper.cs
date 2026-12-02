@@ -68,9 +68,7 @@ internal static class PermissionCatalogTenantScopeHelper
             ct
         );
 
-        return nonPlatform
-            .Where(p => allowedCodes.Contains($"{p.Resource}.{p.Action}"))
-            .ToList();
+        return nonPlatform.Where(p => allowedCodes.Contains($"{p.Resource}.{p.Action}")).ToList();
     }
 
     internal static async Task<IReadOnlyList<PermissionResponse>> FilterResponsesForCallerAsync(
@@ -128,9 +126,8 @@ internal static class PermissionCatalogTenantScopeHelper
             return false;
         }
 
-        activeTenantId = tenantId is { } validTenantId && validTenantId != Guid.Empty
-            ? validTenantId
-            : null;
+        activeTenantId =
+            tenantId is { } validTenantId && validTenantId != Guid.Empty ? validTenantId : null;
         return true;
     }
 }

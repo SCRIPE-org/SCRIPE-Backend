@@ -61,8 +61,7 @@ public sealed class BulkDeleteAdminsCommandHandler
                     request.TenantId,
                     _idEncryption,
                     out var requestedTenantId
-                )
-                || !requestedTenantId.HasValue
+                ) || !requestedTenantId.HasValue
             )
             {
                 return Error.Validation(

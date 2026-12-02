@@ -114,8 +114,13 @@ public sealed partial class CreateLeadCommandHandler
         }
 
         if (
-            await CrmWriteFlsGuard.EnsureAllowedAsync(_restrictedFieldsResolver, _currentUser, request, ct)
-            is { } flsErr
+            await CrmWriteFlsGuard.EnsureAllowedAsync(
+                _restrictedFieldsResolver,
+                _currentUser,
+                request,
+                ct
+            ) is
+            { } flsErr
         )
             return flsErr;
 

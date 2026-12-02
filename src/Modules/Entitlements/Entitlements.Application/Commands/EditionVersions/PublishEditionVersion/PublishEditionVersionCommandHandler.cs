@@ -186,9 +186,7 @@ public sealed class PublishEditionVersionCommandHandler
                 continue;
 
             // Match soft-deleted EditionFeature rows too so re-enabling updates/undeletes instead of hitting unique index
-            var existingFeature = edition.Features.FirstOrDefault(f =>
-                f.FeatureId == featureId
-            );
+            var existingFeature = edition.Features.FirstOrDefault(f => f.FeatureId == featureId);
 
             if (existingFeature != null)
             {

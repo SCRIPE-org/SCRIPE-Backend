@@ -195,7 +195,15 @@ public sealed class RoleAssignabilityGuardTests
         {
             Id = Guid.NewGuid(),
             TenantId = homeTenant,
-            AdminRoles = [new AdminRole { TenantId = homeTenant, IsActive = true, Role = homeHighRole }],
+            AdminRoles =
+            [
+                new AdminRole
+                {
+                    TenantId = homeTenant,
+                    IsActive = true,
+                    Role = homeHighRole,
+                },
+            ],
         };
 
         var targetScopedRole = new Role
@@ -232,7 +240,11 @@ public sealed class RoleAssignabilityGuardTests
 
         var roles = Substitute.For<IRoleRepository>();
         roles
-            .GetByCodeForTenantOrSystemAsync("TENANT_OP", targetTenant, Arg.Any<CancellationToken>())
+            .GetByCodeForTenantOrSystemAsync(
+                "TENANT_OP",
+                targetTenant,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(targetScopedRole);
         roles
             .GetWithPermissionsAsync(targetScopedRole.Id, Arg.Any<CancellationToken>())
@@ -252,7 +264,9 @@ public sealed class RoleAssignabilityGuardTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.RoleInsufficientPriority);
-        await admins.DidNotReceive().GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await admins
+            .DidNotReceive()
+            .GetWithRolesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -297,7 +311,11 @@ public sealed class RoleAssignabilityGuardTests
         result.Error.Code.Should().Be(ErrorCodes.RoleInsufficientPriority);
         await roles
             .DidNotReceive()
-            .GetByCodeForTenantOrSystemAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            .GetByCodeForTenantOrSystemAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -360,7 +378,12 @@ public sealed class RoleAssignabilityGuardTests
     public async Task SystemProtectedAdminFlag_IsIgnored_ForMembershipAndPersonalAccessTokenContexts()
     {
         var permission = new Permission { Resource = "roles", Action = "delete" };
-        var callerRole = new Role { Id = Guid.NewGuid(), Priority = 5, IsActive = true };
+        var callerRole = new Role
+        {
+            Id = Guid.NewGuid(),
+            Priority = 5,
+            IsActive = true,
+        };
         var targetRole = new Role
         {
             Id = Guid.NewGuid(),
@@ -406,7 +429,11 @@ public sealed class RoleAssignabilityGuardTests
             CancellationToken.None
         );
         membershipResult.IsFailure.Should().BeTrue();
-        (membershipResult.Error.Code is ErrorCodes.PermissionEscalation or ErrorCodes.RoleInsufficientPriority)
+        (
+            membershipResult.Error.Code
+            is ErrorCodes.PermissionEscalation
+                or ErrorCodes.RoleInsufficientPriority
+        )
             .Should()
             .BeTrue();
 
@@ -427,7 +454,11 @@ public sealed class RoleAssignabilityGuardTests
             CancellationToken.None
         );
         patResult.IsFailure.Should().BeTrue();
-        (patResult.Error.Code is ErrorCodes.PermissionEscalation or ErrorCodes.RoleInsufficientPriority)
+        (
+            patResult.Error.Code
+            is ErrorCodes.PermissionEscalation
+                or ErrorCodes.RoleInsufficientPriority
+        )
             .Should()
             .BeTrue();
     }

@@ -118,15 +118,14 @@ public sealed class RevokeSubscriptionCommandHandler
 
             if (_editionRepo is not null)
             {
-                var snapshot =
-                    await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
-                        subscription.TenantId,
-                        _subscriptionRepo,
-                        _editionRepo,
-                        _overrideRepo,
-                        _featureRepo,
-                        ct: ct
-                    );
+                var snapshot = await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                    subscription.TenantId,
+                    _subscriptionRepo,
+                    _editionRepo,
+                    _overrideRepo,
+                    _featureRepo,
+                    ct: ct
+                );
                 if (snapshot.BaseEditionId.HasValue)
                 {
                     await _publisher.Publish(

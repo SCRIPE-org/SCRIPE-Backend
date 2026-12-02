@@ -228,7 +228,8 @@ public sealed partial class DataExchangeOrchestrator
                 entityKeysToVerify.Add(sheet.EntityKey);
         }
 
-        var verifiedDescriptors = new List<(DataExchangeEntityDescriptor Descriptor, string ActionPermission)>();
+        var verifiedDescriptors =
+            new List<(DataExchangeEntityDescriptor Descriptor, string ActionPermission)>();
         foreach (var entityKey in entityKeysToVerify)
         {
             var providerResult = ResolveProviderResult(entityKey);
@@ -555,10 +556,9 @@ public sealed partial class DataExchangeOrchestrator
                     }
                 }
 
-                var creatorRestricted =
-                    creatorRestrictedRaw is null
-                        ? null
-                        : ExpandColumnAliases(creatorRestrictedRaw, rawDesc.Columns);
+                var creatorRestricted = creatorRestrictedRaw is null
+                    ? null
+                    : ExpandColumnAliases(creatorRestrictedRaw, rawDesc.Columns);
 
                 if (artifactFields is not null)
                 {
@@ -856,7 +856,10 @@ public sealed partial class DataExchangeOrchestrator
         );
 
     private bool RequiresOwnJobScope(
-        IReadOnlyList<(DataExchangeEntityDescriptor Descriptor, string ActionPermission)> verifiedDescriptors
+        IReadOnlyList<(
+            DataExchangeEntityDescriptor Descriptor,
+            string ActionPermission
+        )> verifiedDescriptors
     )
     {
         var scopes = _currentUser.PermissionScopes;
@@ -884,7 +887,9 @@ public sealed partial class DataExchangeOrchestrator
         foreach (var c in candidates)
         {
             normalizedCandidates.Add(c);
-            var norm = Core.Application.Abstractions.PermissionResourceNormalizer.ExtractResource(c);
+            var norm = Core.Application.Abstractions.PermissionResourceNormalizer.ExtractResource(
+                c
+            );
             if (!string.IsNullOrEmpty(norm))
                 normalizedCandidates.Add(norm);
         }
@@ -898,7 +903,10 @@ public sealed partial class DataExchangeOrchestrator
                 Core.Application.Abstractions.PermissionResourceNormalizer.ExtractResource(key);
             if (
                 normalizedCandidates.Contains(key)
-                || (!string.IsNullOrEmpty(normalizedKey) && normalizedCandidates.Contains(normalizedKey))
+                || (
+                    !string.IsNullOrEmpty(normalizedKey)
+                    && normalizedCandidates.Contains(normalizedKey)
+                )
             )
             {
                 return true;

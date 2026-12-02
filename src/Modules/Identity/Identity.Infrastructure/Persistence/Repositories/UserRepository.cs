@@ -81,7 +81,10 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
                 && u.IsAccountActivated
                 && u.Email != null
                 && u.Email.ToLower() == normalized
-                && (u.Tenant == null || (u.Tenant.IsActive && !u.Tenant.IsSuspended && !u.Tenant.IsDeleted))
+                && (
+                    u.Tenant == null
+                    || (u.Tenant.IsActive && !u.Tenant.IsSuspended && !u.Tenant.IsDeleted)
+                )
             );
 
         if (tenantId.HasValue)
@@ -182,47 +185,6 @@ public partial class UserRepository : Repository<User, Guid>, IUserRepository
                     && (!excludeId.HasValue || u.Id != excludeId.Value),
                 ct
             );
-    }
-
-    /// <summary>
-    /// Retrieves a paginated list of users filtered by search text, active status, and tenant scope.
-    /// </summary>
-    public async Task<(IReadOnlyList<User> Items, int TotalCount)> GetPagedAsync(
-        int page,
-        int pageSize,
-        string? search = null,
-        bool? isActive = null,
-        IReadOnlyList<Guid>? accessibleTenantIds = null,
-        CancellationToken ct = default
-    )
-    {
-        var query = AsNoTracking();
-
-        if (accessibleTenantIds != null)
-        {
-            if (accessibleTenantIds.Count == 0)
-            {
-                return (Array.Empty<User>(), 0);
-            }
-
-            query = query.Where(new UserByTenantScopeSpec(accessibleTenantIds));
-        }
-
-        if (!string.IsNullOrEmpty(search))
-            query = query.Where(new UserSearchSpec(search));
-
-        if (isActive.HasValue)
-            query = query.Where(new UserStatusSpec(isActive.Value));
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderByDescending(u => u.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
-
-        return (items, totalCount);
     }
 
     /// <summary>

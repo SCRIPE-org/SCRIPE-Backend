@@ -21,13 +21,18 @@ public partial class IdentityDevDataSeeder
         CancellationToken ct
     )
     {
-        var groupCodes = ScripeUserGroupSpecs.Select(s => s.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var groupCodes = ScripeUserGroupSpecs
+            .Select(s => s.Code)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var existingGroups = await context
             .UserGroups.IgnoreQueryFilters()
             .Where(g => g.TenantId == scripeTenantId && groupCodes.Contains(g.Code))
             .ToListAsync(ct);
 
-        var groupsByCode = existingGroups.ToDictionary(g => g.Code, StringComparer.OrdinalIgnoreCase);
+        var groupsByCode = existingGroups.ToDictionary(
+            g => g.Code,
+            StringComparer.OrdinalIgnoreCase
+        );
         var groupChanges = 0;
 
         foreach (var spec in ScripeUserGroupSpecs)
@@ -97,13 +102,41 @@ public partial class IdentityDevDataSeeder
     private static bool ApplyScripeGroupMetadata(UserGroup group, ScripeUserGroupSpec spec)
     {
         var changed = false;
-        if (group.NameEn != spec.NameEn) { group.NameEn = spec.NameEn; changed = true; }
-        if (group.NameAr != spec.NameAr) { group.NameAr = spec.NameAr; changed = true; }
-        if (group.DescriptionEn != spec.DescriptionEn) { group.DescriptionEn = spec.DescriptionEn; changed = true; }
-        if (group.DescriptionAr != spec.DescriptionAr) { group.DescriptionAr = spec.DescriptionAr; changed = true; }
-        if (!group.IsActive) { group.IsActive = true; changed = true; }
-        if (group.IsDeleted) { group.IsDeleted = false; group.DeletedAt = null; changed = true; }
-        if (changed) { group.AdvanceRowVersion(); }
+        if (group.NameEn != spec.NameEn)
+        {
+            group.NameEn = spec.NameEn;
+            changed = true;
+        }
+        if (group.NameAr != spec.NameAr)
+        {
+            group.NameAr = spec.NameAr;
+            changed = true;
+        }
+        if (group.DescriptionEn != spec.DescriptionEn)
+        {
+            group.DescriptionEn = spec.DescriptionEn;
+            changed = true;
+        }
+        if (group.DescriptionAr != spec.DescriptionAr)
+        {
+            group.DescriptionAr = spec.DescriptionAr;
+            changed = true;
+        }
+        if (!group.IsActive)
+        {
+            group.IsActive = true;
+            changed = true;
+        }
+        if (group.IsDeleted)
+        {
+            group.IsDeleted = false;
+            group.DeletedAt = null;
+            changed = true;
+        }
+        if (changed)
+        {
+            group.AdvanceRowVersion();
+        }
         return changed;
     }
 
@@ -224,7 +257,10 @@ public partial class IdentityDevDataSeeder
             }
 
             var primary = matches[0];
-            if (primary.IsDeleted || !string.Equals(primary.RestrictedFieldsJson, json, StringComparison.Ordinal))
+            if (
+                primary.IsDeleted
+                || !string.Equals(primary.RestrictedFieldsJson, json, StringComparison.Ordinal)
+            )
             {
                 primary.RestrictedFieldsJson = json;
                 primary.IsDeleted = false;

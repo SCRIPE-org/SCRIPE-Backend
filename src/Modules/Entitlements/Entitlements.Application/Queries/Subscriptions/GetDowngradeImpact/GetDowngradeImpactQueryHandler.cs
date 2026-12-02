@@ -47,7 +47,10 @@ public sealed class GetDowngradeImpactQueryHandler
 
         if (
             _currentUser.IsMembershipContext
-            || (!_currentUser.IsSystemProtectedAdmin && !_currentUser.HasPermission("subscriptions.view"))
+            || (
+                !_currentUser.IsSystemProtectedAdmin
+                && !_currentUser.HasPermission("subscriptions.view")
+            )
         )
         {
             return Error.Forbidden(
@@ -70,7 +73,10 @@ public sealed class GetDowngradeImpactQueryHandler
         var tenantId = decryptedTenantId.Value;
 
         if (
-            (_currentUser.EffectiveTenantId.HasValue && _currentUser.EffectiveTenantId.Value != tenantId)
+            (
+                _currentUser.EffectiveTenantId.HasValue
+                && _currentUser.EffectiveTenantId.Value != tenantId
+            )
             || (_currentUser.ClaimTenantId.HasValue && _currentUser.ClaimTenantId.Value != tenantId)
         )
         {

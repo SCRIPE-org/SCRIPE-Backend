@@ -24,7 +24,8 @@ public static class DataProtectionConfiguration
     public static IServiceCollection AddScripeDataProtection(
         this IServiceCollection services,
         IConfiguration configuration,
-        IHostEnvironment environment)
+        IHostEnvironment environment
+    )
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
@@ -32,11 +33,18 @@ public static class DataProtectionConfiguration
 
         var settings = new DataProtectionSettings();
         configuration.GetSection(DataProtectionSettings.SectionName).Bind(settings);
-        services.Configure<DataProtectionSettings>(configuration.GetSection(DataProtectionSettings.SectionName));
+        services.Configure<DataProtectionSettings>(
+            configuration.GetSection(DataProtectionSettings.SectionName)
+        );
 
-        var allowNonProductionDefaults = environment.IsDevelopment() || environment.IsEnvironment("Testing");
+        var allowNonProductionDefaults =
+            environment.IsDevelopment() || environment.IsEnvironment("Testing");
         var fallbackKey = configuration[$"{IdEncryptionOptions.SectionName}:Key"];
-        var keyMaterial = DataProtectionKeyMaterial.Create(settings, fallbackKey, allowNonProductionDefaults);
+        var keyMaterial = DataProtectionKeyMaterial.Create(
+            settings,
+            fallbackKey,
+            allowNonProductionDefaults
+        );
 
         var cacheMode = configuration[$"{CacheSettings.SectionName}:Mode"];
         var isRedisCache = string.Equals(cacheMode, "Redis", StringComparison.OrdinalIgnoreCase);
@@ -45,12 +53,17 @@ public static class DataProtectionConfiguration
         if (!allowNonProductionDefaults && !isRedisCache && !hasKeyDirectory)
         {
             throw new InvalidOperationException(
-                "DataProtection requires Cache:Mode=Redis or DataProtection:KeyDirectory outside Development and Testing environments.");
+                "DataProtection requires Cache:Mode=Redis or DataProtection:KeyDirectory outside Development and Testing environments."
+            );
         }
 
         services.AddSingleton(keyMaterial);
 
-        var lifetimeDays = Math.Clamp(settings.DefaultKeyLifetimeDays, MinimumLifetimeDays, MaximumLifetimeDays);
+        var lifetimeDays = Math.Clamp(
+            settings.DefaultKeyLifetimeDays,
+            MinimumLifetimeDays,
+            MaximumLifetimeDays
+        );
         services
             .AddDataProtection()
             .SetApplicationName(keyMaterial.ApplicationName)
@@ -58,29 +71,44 @@ public static class DataProtectionConfiguration
 
         services
             .AddOptions<KeyManagementOptions>()
-            .Configure<IServiceProvider>((options, sp) =>
-            {
-                options.XmlEncryptor = new AuthenticatedXmlEncryptor(
-                    sp.GetRequiredService<DataProtectionKeyMaterial>());
-
-                if (isRedisCache)
+            .Configure<IServiceProvider>(
+                (options, sp) =>
                 {
-                    var redis = sp.GetRequiredService<IConnectionMultiplexer>();
-                    var instanceName = configuration[$"{CacheSettings.SectionName}:InstanceName"];
-                    var fullKey = RedisDataProtectionXmlRepository.BuildRedisKey(instanceName, settings.RedisKey);
-                    var logger = sp.GetService<ILogger<RedisDataProtectionXmlRepository>>();
-                    options.XmlRepository = new RedisDataProtectionXmlRepository(redis, fullKey, logger);
-                    return;
-                }
+                    options.XmlEncryptor = new AuthenticatedXmlEncryptor(
+                        sp.GetRequiredService<DataProtectionKeyMaterial>()
+                    );
 
-                if (hasKeyDirectory)
-                {
-                    var directory = new DirectoryInfo(settings.KeyDirectory!.Trim());
-                    directory.Create();
-                    var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
-                    options.XmlRepository = new FileSystemXmlRepository(directory, loggerFactory);
+                    if (isRedisCache)
+                    {
+                        var redis = sp.GetRequiredService<IConnectionMultiplexer>();
+                        var instanceName = configuration[
+                            $"{CacheSettings.SectionName}:InstanceName"
+                        ];
+                        var fullKey = RedisDataProtectionXmlRepository.BuildRedisKey(
+                            instanceName,
+                            settings.RedisKey
+                        );
+                        var logger = sp.GetService<ILogger<RedisDataProtectionXmlRepository>>();
+                        options.XmlRepository = new RedisDataProtectionXmlRepository(
+                            redis,
+                            fullKey,
+                            logger
+                        );
+                        return;
+                    }
+
+                    if (hasKeyDirectory)
+                    {
+                        var directory = new DirectoryInfo(settings.KeyDirectory!.Trim());
+                        directory.Create();
+                        var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
+                        options.XmlRepository = new FileSystemXmlRepository(
+                            directory,
+                            loggerFactory
+                        );
+                    }
                 }
-            });
+            );
 
         return services;
     }

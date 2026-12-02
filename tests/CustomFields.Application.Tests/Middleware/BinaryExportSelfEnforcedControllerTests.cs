@@ -127,7 +127,10 @@ public sealed class BinaryExportSelfEnforcedControllerTests
         var actionResult = await controller.DownloadReport("enc-report", "csv");
 
         actionResult.Should().BeOfType<RedirectResult>();
-        controller.HttpContext.Items.ContainsKey(FieldLevelSecurityKeys.SelfEnforced).Should().BeFalse();
+        controller
+            .HttpContext.Items.ContainsKey(FieldLevelSecurityKeys.SelfEnforced)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
@@ -185,7 +188,10 @@ public sealed class BinaryExportSelfEnforcedControllerTests
 
         var errResult = await controller.DownloadPdf("enc-inv");
         errResult.Should().BeOfType<ObjectResult>();
-        controller.HttpContext.Items.ContainsKey(FieldLevelSecurityKeys.SelfEnforced).Should().BeFalse();
+        controller
+            .HttpContext.Items.ContainsKey(FieldLevelSecurityKeys.SelfEnforced)
+            .Should()
+            .BeFalse();
     }
 
     [Fact]
