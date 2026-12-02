@@ -1,11 +1,11 @@
-﻿using Core.Application.Abstractions;
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
+using Core.Application.Security;
 using NSubstitute;
 using Venue.Application.Queries;
-using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
 
@@ -13,62 +13,114 @@ namespace Venue.Application.Tests.Queries;
 
 using Entity = Venue.Domain.Entities.AvailabilityCalendar;
 
+/// <summary>
+/// Unit tests for <see cref="GetAvailabilityCalendarsQueryHandler"/>.
+/// </summary>
 public sealed class GetAvailabilityCalendarsQueryHandlerTests
 {
-    private readonly IAvailabilityCalendarRepository _repository = Substitute.For<IAvailabilityCalendarRepository>();
+    private readonly IAvailabilityCalendarRepository _repository =
+        Substitute.For<IAvailabilityCalendarRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly SecureIdMapper _secureIds;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly ISchedulableResourceRepository _resources = Substitute.For<ISchedulableResourceRepository>();
-    private readonly IOperationalScopeAccessResolver _scope = Substitute.For<IOperationalScopeAccessResolver>();
+    private readonly ISchedulableResourceRepository _resources =
+        Substitute.For<ISchedulableResourceRepository>();
+    private readonly IOperationalScopeAccessResolver _scope =
+        Substitute.For<IOperationalScopeAccessResolver>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetAvailabilityCalendarsQueryHandler _handler;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetAvailabilityCalendarsQueryHandlerTests"/> class.
+    /// </summary>
     public GetAvailabilityCalendarsQueryHandlerTests()
     {
+        _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(ci => $"enc-{ci.Arg<Guid>()}");
+        _secureIds = new SecureIdMapper(new ScripeSecureIdCodec(_idEncryption));
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
-        _resources.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new SchedulableResource());
-        _handler = new GetAvailabilityCalendarsQueryHandler(_repository, _idEncryption, _mapper, _l, _resources, _scope, _currentUser);
+        _resources
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SchedulableResource());
+        _handler = new GetAvailabilityCalendarsQueryHandler(
+            _repository,
+            _idEncryption,
+            _secureIds,
+            _l,
+            _resources,
+            _scope,
+            _currentUser
+        );
     }
 
+    /// <summary>Verifies mapped list items and pagination metadata when calendars exist.</summary>
     [Fact]
     public async Task Handle_ShouldReturnMappedPagedResult_WhenItemsExist()
     {
         var query = new GetAvailabilityCalendarsQuery(Page: 1, PageSize: 20);
+        var effectiveFrom = new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc);
         var items = new List<Entity>
         {
-            new() { Id = Guid.NewGuid(), ResourceId = Guid.NewGuid(), TimeZoneId = "UTC" },
-            new() { Id = Guid.NewGuid(), ResourceId = Guid.NewGuid(), TimeZoneId = "Africa/Cairo" },
-        };
-        var dtos = new List<AvailabilityCalendarListResponse>
-        {
-            new("enc-1", "enc-resource-1", "UTC", DateTime.UtcNow, null, AvailabilityCalendarStatus.Active, DateTime.UtcNow),
-            new("enc-2", "enc-resource-2", "Africa/Cairo", DateTime.UtcNow, null, AvailabilityCalendarStatus.Active, DateTime.UtcNow),
+            new()
+            {
+                Id = Guid.NewGuid(),
+                ResourceId = Guid.NewGuid(),
+                TimeZoneId = "UTC",
+                EffectiveFrom = effectiveFrom,
+                Status = AvailabilityCalendarStatus.Active,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                ResourceId = Guid.NewGuid(),
+                TimeZoneId = "Africa/Cairo",
+                EffectiveFrom = effectiveFrom.AddDays(1),
+                Status = AvailabilityCalendarStatus.Active,
+            },
         };
 
-        _repository.GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)items, items.Count));
-        _mapper.Map<List<AvailabilityCalendarListResponse>>(items).Returns(dtos);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().BeEquivalentTo(dtos, options => options.WithStrictOrdering());
+        result.Value.Items.Count.Should().Be(2);
+        result.Value.Items[0].Id.Should().Be($"enc-{items[0].Id}");
+        result.Value.Items[0].ResourceId.Should().Be($"enc-{items[0].ResourceId}");
+        result.Value.Items[0].TimeZoneId.Should().Be("UTC");
+        result.Value.Items[0].EffectiveFrom.Should().Be(effectiveFrom);
+        result.Value.Items[1].Id.Should().Be($"enc-{items[1].Id}");
+        result.Value.Items[1].ResourceId.Should().Be($"enc-{items[1].ResourceId}");
+        result.Value.Items[1].TimeZoneId.Should().Be("Africa/Cairo");
         result.Value.TotalCount.Should().Be(2);
         result.Value.PageNumber.Should().Be(1);
         result.Value.PageSize.Should().Be(20);
     }
 
+    /// <summary>Verifies an empty paged result is returned when no calendars exist.</summary>
     [Fact]
     public async Task Handle_ShouldReturnEmptyPagedResult_WhenNoItemsExist()
     {
         var query = new GetAvailabilityCalendarsQuery(Page: 1, PageSize: 20);
         var items = new List<Entity>();
 
-        _repository.GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<AvailabilityCalendarListResponse>>(items).Returns([]);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -78,24 +130,44 @@ public sealed class GetAvailabilityCalendarsQueryHandlerTests
         result.Value.PageNumber.Should().Be(1);
     }
 
+    /// <summary>Verifies an encrypted resource filter is decrypted and forwarded to the repository.</summary>
     [Fact]
     public async Task Handle_ShouldDecryptAndForwardResourceIdFilter_ToRepository()
     {
         var resourceGuid = Guid.NewGuid();
-        var query = new GetAvailabilityCalendarsQuery(Page: 2, PageSize: 10, ResourceId: "encrypted-resource-id");
+        var query = new GetAvailabilityCalendarsQuery(
+            Page: 2,
+            PageSize: 10,
+            ResourceId: "encrypted-resource-id"
+        );
         var items = new List<Entity>();
 
         _idEncryption.TryDecrypt("encrypted-resource-id").Returns(resourceGuid);
-        _repository.GetPagedAsync(2, 10, resourceGuid, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(
+                2,
+                10,
+                resourceGuid,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<AvailabilityCalendarListResponse>>(items).Returns([]);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _repository.Received(1).GetPagedAsync(2, 10, resourceGuid, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
+        await _repository
+            .Received(1)
+            .GetPagedAsync(
+                2,
+                10,
+                resourceGuid,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
+    /// <summary>Verifies malformed resource filter identifiers fail with InvalidFormat.</summary>
     [Fact]
     public async Task Handle_ShouldReturnValidationError_WhenResourceIdFilterIsMalformed()
     {
@@ -106,19 +178,33 @@ public sealed class GetAvailabilityCalendarsQueryHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
-        await _repository.DidNotReceive().GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
+    /// <summary>Verifies default page number and page size are applied when omitted.</summary>
     [Fact]
     public async Task Handle_ShouldUseDefaultPageAndPageSize_WhenNotSpecified()
     {
         var query = new GetAvailabilityCalendarsQuery();
         var items = new List<Entity>();
 
-        _repository.GetPagedAsync(1, 20, null, Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _repository
+            .GetPagedAsync(
+                1,
+                20,
+                null,
+                Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(((IReadOnlyList<Entity>)items, 0));
-        _mapper.Map<List<AvailabilityCalendarListResponse>>(items).Returns([]);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 

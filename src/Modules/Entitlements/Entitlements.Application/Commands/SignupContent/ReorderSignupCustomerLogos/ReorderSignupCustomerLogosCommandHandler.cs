@@ -20,22 +20,28 @@ public sealed class ReorderSignupCustomerLogosCommandHandler
     public ReorderSignupCustomerLogosCommandHandler(
         ISignupCustomerLogoRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result> Handle(ReorderSignupCustomerLogosCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        ReorderSignupCustomerLogosCommand request,
+        CancellationToken ct
+    )
     {
         for (var i = 0; i < request.OrderedIds.Count; i++)
         {
             var id = _idEncryption.TryDecrypt(request.OrderedIds[i]);
-            if (id is null || id == Guid.Empty) continue;
+            if (id is null || id == Guid.Empty)
+                continue;
 
             var logo = await _repo.GetByIdAsync(id.Value, ct);
-            if (logo is null) continue;
+            if (logo is null)
+                continue;
 
             logo.SortOrder = i;
         }

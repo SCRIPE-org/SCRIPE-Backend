@@ -9,8 +9,8 @@ namespace Core.Application.Abstractions;
 public interface INotificationService
 {
     /// <summary>
-    /// Send a notification to a specific user.
-    /// Creates the DB record and pushes via SignalR in real-time.
+    /// Send a notification to a specific user, role, tenant, or broadcast audience.
+    /// Creates the DB record atomically (with optional durable idempotency and bilingual text) and dispatches SignalR/email channels.
     /// </summary>
     Task SendAsync(
         string title,
@@ -22,11 +22,23 @@ public interface INotificationService
         NotificationCategory category = NotificationCategory.General,
         string? actionUrl = null,
         string? metadataJson = null,
-        CancellationToken ct = default
+        CancellationToken ct = default,
+        string? idempotencyKey = null,
+        string? titleEn = null,
+        string? titleAr = null,
+        string? bodyEn = null,
+        string? bodyAr = null
     );
 
     /// <summary>
     /// Get unread count for a user (used by NotificationHub on connect).
     /// </summary>
     Task<int> GetUnreadCountAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Get unread count for a user explicitly scoped to <paramref name="tenantId"/>
+    /// (null for platform-scoped notifications) so background scopes never mix tenants.
+    /// </summary>
+    Task<int> GetUnreadCountAsync(Guid userId, Guid? tenantId, CancellationToken ct = default) =>
+        GetUnreadCountAsync(userId, ct);
 }

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
@@ -25,6 +25,7 @@ public sealed class DateTimeValueTypeHandlerTests
     private const string ValidZoneId = "America/New_York";
 
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private DateTimeValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
@@ -67,12 +68,14 @@ public sealed class DateTimeValueTypeHandlerTests
     [Fact]
     public void Parse_ShouldExtractValueAndTimeZoneId_FromAJsonObject()
     {
-        using var doc = JsonDocument.Parse("""{"value":"2026-08-18T10:30:00Z","timeZoneId":"America/New_York"}""");
+        using var doc = JsonDocument.Parse(
+            """{"value":"2026-08-18T10:30:00Z","timeZoneId":"America/New_York"}"""
+        );
 
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<DateTimeZoneInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<DateTimeZoneInput>().Subject;
         input.Value.Should().Be("2026-08-18T10:30:00Z");
         input.TimeZoneId.Should().Be("America/New_York");
     }
@@ -85,19 +88,21 @@ public sealed class DateTimeValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<DateTimeZoneInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<DateTimeZoneInput>().Subject;
         input.TimeZoneId.Should().BeNull();
     }
 
     [Fact]
     public void Parse_ShouldTreatAnExplicitJsonNullTimeZoneId_AsNullZone()
     {
-        using var doc = JsonDocument.Parse("""{"value":"2026-08-18T10:30:00Z","timeZoneId":null}""");
+        using var doc = JsonDocument.Parse(
+            """{"value":"2026-08-18T10:30:00Z","timeZoneId":null}"""
+        );
 
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<DateTimeZoneInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<DateTimeZoneInput>().Subject;
         input.TimeZoneId.Should().BeNull();
     }
 
@@ -109,7 +114,7 @@ public sealed class DateTimeValueTypeHandlerTests
         var (scalar, wasExtractable) = CreateHandler().Parse(doc.RootElement);
 
         wasExtractable.Should().BeTrue();
-        var input = scalar.Should().BeOfType<DateTimeZoneInput>().Subject;
+        var input = scalar.Should().BeOfTypeAndWhich<DateTimeZoneInput>().Subject;
         input.Value.Should().BeNull();
         input.TimeZoneId.Should().Be("America/New_York");
     }
@@ -168,8 +173,7 @@ public sealed class DateTimeValueTypeHandlerTests
     // ---- IsEmpty ----------------------------------------------------------
 
     [Fact]
-    public void IsEmpty_ShouldBeTrue_ForNull() =>
-        CreateHandler().IsEmpty(null).Should().BeTrue();
+    public void IsEmpty_ShouldBeTrue_ForNull() => CreateHandler().IsEmpty(null).Should().BeTrue();
 
     [Fact]
     public void IsEmpty_ShouldBeTrue_WhenBothValueAndZoneAreMissing() =>
@@ -184,7 +188,10 @@ public sealed class DateTimeValueTypeHandlerTests
     // never silently skipped as "nothing to save".
     [Fact]
     public void IsEmpty_ShouldBeFalse_WhenValueIsPresentButZoneIsMissing() =>
-        CreateHandler().IsEmpty(new DateTimeZoneInput("2026-08-18T10:30:00Z", null)).Should().BeFalse();
+        CreateHandler()
+            .IsEmpty(new DateTimeZoneInput("2026-08-18T10:30:00Z", null))
+            .Should()
+            .BeFalse();
 
     [Fact]
     public void IsEmpty_ShouldBeFalse_WhenZoneIsPresentButValueIsMissing() =>
@@ -201,7 +208,7 @@ public sealed class DateTimeValueTypeHandlerTests
         var result = CreateHandler().Validate(input, definition);
 
         result.IsSuccess.Should().BeTrue();
-        var value = result.Value.Should().BeOfType<DateTimeZoneValue>().Subject;
+        var value = result.Value.Should().BeOfTypeAndWhich<DateTimeZoneValue>().Subject;
         value.TimeZoneId.Should().Be(ValidZoneId);
     }
 
@@ -232,8 +239,13 @@ public sealed class DateTimeValueTypeHandlerTests
     [Fact]
     public void Validate_Rejects_WhenInstantIsUnparsable()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.DateTime, Key = "meetingAt" };
-        _localizer["customFields.values.dateTimeExpected", Arg.Any<object>()].Returns("Expects a date and time");
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.DateTime,
+            Key = "meetingAt",
+        };
+        _localizer["customFields.values.dateTimeExpected", Arg.Any<object>()]
+            .Returns("Expects a date and time");
         var input = new DateTimeZoneInput("not-a-date", ValidZoneId);
 
         var result = CreateHandler().Validate(input, definition);
@@ -248,7 +260,11 @@ public sealed class DateTimeValueTypeHandlerTests
     [Fact]
     public void Validate_Rejects_WhenZoneIsMissing_EvenThoughInstantIsValid()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.DateTime, Key = "meetingAt" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.DateTime,
+            Key = "meetingAt",
+        };
         var input = new DateTimeZoneInput("2026-08-18T10:30:00Z", null);
 
         var result = CreateHandler().Validate(input, definition);
@@ -260,7 +276,11 @@ public sealed class DateTimeValueTypeHandlerTests
     [Fact]
     public void Validate_Rejects_WhenZoneIsNotARecognizedIanaId()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.DateTime, Key = "meetingAt" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.DateTime,
+            Key = "meetingAt",
+        };
         var input = new DateTimeZoneInput("2026-08-18T10:30:00Z", "Not/A_Real_Zone");
 
         var result = CreateHandler().Validate(input, definition);
@@ -276,7 +296,11 @@ public sealed class DateTimeValueTypeHandlerTests
         // called (module-wide rule) -- this test only proves Validate does
         // not misbehave if that invariant is ever violated by a future
         // caller: it must still fail closed, on the instant check first.
-        var definition = new CustomField { ValueType = CustomFieldValueType.DateTime, Key = "meetingAt" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.DateTime,
+            Key = "meetingAt",
+        };
         var input = new DateTimeZoneInput(null, null);
 
         var result = CreateHandler().Validate(input, definition);
@@ -290,14 +314,33 @@ public sealed class DateTimeValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetValueDateAndValueTimeZoneId_AndNullEveryOtherColumn()
     {
-        string? text = "sentinel"; decimal? number = 1; bool? boolean = true; DateTime? date = null;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = null; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        string? text = "sentinel";
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = null;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = null;
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
         var instant = new DateTime(2026, 8, 18, 10, 30, 0, DateTimeKind.Utc);
         var value = new DateTimeZoneValue(instant, ValidZoneId);
 
-        CreateHandler().Write(value, new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                value,
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().BeNull();
         number.Should().BeNull();
@@ -312,11 +355,25 @@ public sealed class DateTimeValueTypeHandlerTests
     [Fact]
     public void Write_ShouldNullValueDateAndValueTimeZoneId_WhenValidatedScalarIsNull()
     {
-        DateTime? date = DateTime.UtcNow; string? timeZoneId = "sentinel";
+        DateTime? date = DateTime.UtcNow;
+        string? timeZoneId = "sentinel";
 
-        CreateHandler().Write(null, new ValueColumnWriter(
-            _ => { }, _ => { }, _ => { }, v => date = v,
-            _ => { }, v => timeZoneId = v, _ => { }, _ => { }, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                null,
+                new ValueColumnWriter(
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    v => date = v,
+                    _ => { },
+                    v => timeZoneId = v,
+                    _ => { },
+                    _ => { },
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         date.Should().BeNull();
         timeZoneId.Should().BeNull();
@@ -329,9 +386,23 @@ public sealed class DateTimeValueTypeHandlerTests
     {
         var instant = new DateTime(2026, 8, 18, 10, 30, 0, DateTimeKind.Utc);
 
-        var result = CreateHandler().Project(new ValueColumnReader(null, null, null, instant, null, ValidZoneId, null, null, null, null));
+        var result = CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    null,
+                    null,
+                    null,
+                    instant,
+                    null,
+                    ValidZoneId,
+                    null,
+                    null,
+                    null,
+                    null
+                )
+            );
 
-        var value = result.Should().BeOfType<DateTimeZoneValue>().Subject;
+        var value = result.Should().BeOfTypeAndWhich<DateTimeZoneValue>().Subject;
         value.Value.Should().Be(instant);
         value.TimeZoneId.Should().Be(ValidZoneId);
     }
@@ -339,8 +410,12 @@ public sealed class DateTimeValueTypeHandlerTests
     [Fact]
     public void Project_ShouldReturnNull_WhenValueDateIsNull()
     {
-        CreateHandler().Project(new ValueColumnReader(null, null, null, null, null, null, null, null, null, null))
-            .Should().BeNull();
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(null, null, null, null, null, null, null, null, null, null)
+            )
+            .Should()
+            .BeNull();
     }
 
     // Honesty check (this task's report, Decision 1): Project never
@@ -354,9 +429,12 @@ public sealed class DateTimeValueTypeHandlerTests
     {
         var instant = new DateTime(2026, 8, 18, 10, 30, 0, DateTimeKind.Utc);
 
-        var result = CreateHandler().Project(new ValueColumnReader(null, null, null, instant, null, null, null, null, null, null));
+        var result = CreateHandler()
+            .Project(
+                new ValueColumnReader(null, null, null, instant, null, null, null, null, null, null)
+            );
 
-        var value = result.Should().BeOfType<DateTimeZoneValue>().Subject;
+        var value = result.Should().BeOfTypeAndWhich<DateTimeZoneValue>().Subject;
         value.TimeZoneId.Should().BeNull();
     }
 }

@@ -1,9 +1,10 @@
-﻿using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 
@@ -32,8 +33,10 @@ public sealed record DirectApplyEditionFeaturesCommand(
     Dictionary<string, (string? En, string? Ar)>? DisplayLabelOverrides = null,
     /// <summary>Optional highlight overrides per feature name: featureName â†’ (isHighlight, highlightOrder).</summary>
     Dictionary<string, (bool IsHighlight, int HighlightOrder)>? HighlightOverrides = null
-) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IBlanketRestrictedWrite, IIdempotentCommand
 {
-    public string[] CachePrefixesToInvalidate => ["Editions:", "EditionVersions:"];
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public string[] CachePrefixesToInvalidate =>
+        ["Editions:", "EditionVersions:", "Features:", "AuthorizedNavigation:"];
     public string RestrictableResource => "editions";
 }

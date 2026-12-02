@@ -15,7 +15,8 @@ public interface IStripeWebhookHelper
         InvoiceStatus status,
         string? stripeInvoiceId,
         CancellationToken ct,
-        decimal? gatewayActualTotal = null);
+        decimal? gatewayActualTotal = null
+    );
 
     Task CreateTransactionAsync(
         Invoice invoice,
@@ -23,33 +24,39 @@ public interface IStripeWebhookHelper
         TransactionStatus status,
         WebhookVerificationResult verification,
         CancellationToken ct,
-        string? failureReason = null);
+        string? failureReason = null
+    );
 
     Task CreateStandaloneTransactionAsync(
         Guid tenantId,
         TransactionStatus status,
         WebhookVerificationResult verification,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     Task SendPaymentFailedEmailAsync(
         TenantSubscription subscription,
         string failureReason,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     Task PublishSubscriptionChangedAsync(
         TenantSubscription subscription,
         string status,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     Task<Result> FailPendingSignupSessionAsync(
         PendingSignupSession pendingSession,
         string reason,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     Task<Result> MarkPendingSignupSessionRecoveryPendingAsync(
         PendingSignupSession pendingSession,
         string reason,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     Task<Result> CompleteRecoveredDirectSignupAsync(
         PendingSignupSession pendingSession,
@@ -58,24 +65,28 @@ public interface IStripeWebhookHelper
         Currency currency,
         decimal amountTotal,
         WebhookVerificationResult verification,
-        CancellationToken ct);
+        CancellationToken ct
+    );
 
     bool IsDirectSignupCheckout(WebhookVerificationResult verification);
 
     bool TryGetPendingSignupSessionId(
         WebhookVerificationResult verification,
-        out Guid pendingSessionId);
+        out Guid pendingSessionId
+    );
 
     string? GetMetadataValue(
         WebhookVerificationResult verification,
         string key,
-        params string[] fallbacks);
+        params string[] fallbacks
+    );
 
     bool IsPaidCheckoutSession(WebhookVerificationResult verification);
 
     bool IsExpiredForStripeEvent(
         PendingSignupSession pendingSession,
-        WebhookVerificationResult verification);
+        WebhookVerificationResult verification
+    );
 
     decimal? TryReadAmountTotal(WebhookVerificationResult verification);
 

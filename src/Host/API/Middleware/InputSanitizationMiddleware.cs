@@ -1,6 +1,6 @@
-﻿
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace API.Middleware;
 
@@ -15,10 +15,10 @@ public class InputSanitizationOptions
     /// </summary>
     public string[] ExcludedPathPrefixes { get; set; } =
     [
-        "/api/v1/webhooks/",            // Webhook payloads need raw body for HMAC
-        "/api/stripe-webhooks",         // Stripe standard webhook — raw body required for HMAC
+        "/api/v1/webhooks/", // Webhook payloads need raw body for HMAC
+        "/api/stripe-webhooks", // Stripe standard webhook — raw body required for HMAC
         "/api/stripe-connect-webhooks", // Stripe Connect webhook — raw body required for HMAC
-        "/connect/",                    // OpenIddict OIDC endpoints handle their own validation
+        "/connect/", // OpenIddict OIDC endpoints handle their own validation
     ];
 
     /// <summary>
@@ -30,9 +30,9 @@ public class InputSanitizationOptions
     ///
     /// THIS LIST IS A CONTRACT. Adding an entry removes this middleware's protection from that
     /// field, so an entry is only correct when the owning handler calls
-    /// <c>HtmlAllowlistSanitizer</c> (or an equally closed allowlist) on it. The two email and lead
-    /// entries below map to the six call sites in SendBulkEmailCommand, SendManualEmailCommand,
-    /// SendLeadEmailCommandHandler and UpdateLeadStatusCommandHandler.
+    /// <c>HtmlAllowlistSanitizer</c> (or an equally closed allowlist) on it. The email and custom
+    /// field entries below map to the allowlist sanitizer call sites in SendBulkEmailCommand,
+    /// SendManualEmailCommand, and RichTextValueTypeHandler.
     ///
     /// Scoped by route as well as by name because the field names are too generic to trust globally:
     /// "body" appears on notifications, notes and posts, none of which sanitize.
@@ -52,12 +52,6 @@ public class InputSanitizationOptions
         // POST /api/v1/emails/send and /send-bulk -- SendManualEmailCommand.Body/SignatureHtml and
         // SendBulkEmailCommand.Body/SignatureHtml, both sanitized in their handlers.
         new("/api/emails/", ["body", "signatureHtml"]),
-
-        // POST /api/v1/leads/{id}/send-email  -> SendLeadEmailRequest.BodyHtml
-        // PUT  /api/v1/leads/{id}/status      -> UpdateLeadStatusCommand.EmailBodyOverride
-        // Every other lead field (name, company, notes) is still stripped.
-        new("/api/leads/", ["bodyHtml", "emailBodyOverride"]),
-
         // PUT /api/v1/custom-fields/values/{entityTypeKey}/{ownerId} -- the "html" member of a
         // RichText field's value object, sanitized by the RichText value-type handler through
         // HtmlAllowlistSanitizer.SanitizeRichText.
@@ -164,20 +158,17 @@ public sealed record HtmlBearingRoute(string PathPrefix, string[] FieldNames);
 ///   (<see cref="IsCredentialField"/>) and the fields declared in
 ///   <see cref="InputSanitizationOptions.HtmlBearingRoutes"/>
 /// </summary>
-public sealed class InputSanitizationMiddleware
+public sealed partial class InputSanitizationMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<InputSanitizationMiddleware> _logger;
     private readonly InputSanitizationOptions _options;
 
     // Matches HTML tags: <script>, </div>, <img onerror="...">, etc.
-    private static readonly System.Text.RegularExpressions.Regex HtmlTagRegex =
-        new(@"<[^>]*>", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly System.Text.RegularExpressions.Regex HtmlTagRegex = MyRegex();
 
     // "/api/v1/", "/api/v2.1/" -> "/api/", so HtmlBearingRoutes entries need no version literal.
-    private static readonly System.Text.RegularExpressions.Regex ApiVersionSegment =
-        new(@"^/api/v[0-9]+(\.[0-9]+)?/", System.Text.RegularExpressions.RegexOptions.Compiled
-            | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private static readonly System.Text.RegularExpressions.Regex ApiVersionSegment = MyRegex1();
 
     private static readonly string[] CredentialFieldSuffixes = ["password", "secret", "token"];
 
@@ -199,8 +190,9 @@ public sealed class InputSanitizationMiddleware
         _logger = logger;
         _options = options;
         _htmlBearingRoutes = options
-            .HtmlBearingRoutes
-            .Select(route => (route.PathPrefix, HtmlBearingFields.Compile(route.FieldNames)))
+            .HtmlBearingRoutes.Select(route =>
+                (route.PathPrefix, HtmlBearingFields.Compile(route.FieldNames))
+            )
             .ToArray();
     }
 
@@ -286,7 +278,11 @@ public sealed class InputSanitizationMiddleware
             // carve-out pattern can be matched without joining a path string per property.
             var propertyPath = new List<string>();
 
-            var sanitizedJson = SanitizeJsonElement(doc.RootElement, htmlBearingFields, propertyPath);
+            var sanitizedJson = SanitizeJsonElement(
+                doc.RootElement,
+                htmlBearingFields,
+                propertyPath
+            );
 
             if (sanitizedJson != null)
             {
@@ -354,8 +350,12 @@ public sealed class InputSanitizationMiddleware
 
         // Parses rather than pattern-matches, so parameters ("; charset=utf-8"), casing and
         // whitespace are handled by the same code MVC's own content negotiation uses.
-        if (!Microsoft.Net.Http.Headers.MediaTypeHeaderValue.TryParse(contentType, out var mediaType)
-            || mediaType is null)
+        if (
+            !Microsoft.Net.Http.Headers.MediaTypeHeaderValue.TryParse(
+                contentType,
+                out var mediaType
+            ) || mediaType is null
+        )
         {
             return false;
         }
@@ -377,7 +377,10 @@ public sealed class InputSanitizationMiddleware
     /// place by the walk below; a caller passes an empty list and gets it back empty.
     /// </param>
     private object? SanitizeJsonElement(
-        JsonElement element, HtmlBearingFields htmlBearingFields, List<string> propertyPath)
+        JsonElement element,
+        HtmlBearingFields htmlBearingFields,
+        List<string> propertyPath
+    )
     {
         return element.ValueKind switch
         {
@@ -393,7 +396,10 @@ public sealed class InputSanitizationMiddleware
     }
 
     private Dictionary<string, object?> SanitizeObject(
-        JsonElement element, HtmlBearingFields htmlBearingFields, List<string> propertyPath)
+        JsonElement element,
+        HtmlBearingFields htmlBearingFields,
+        List<string> propertyPath
+    )
     {
         var result = new Dictionary<string, object?>();
         foreach (var prop in element.EnumerateObject())
@@ -415,13 +421,18 @@ public sealed class InputSanitizationMiddleware
                 // InputSanitizationOptions.HtmlBearingRoutes.
                 if (IsCredentialField(prop.Name) || htmlBearingFields.Matches(propertyPath))
                 {
-                    result[prop.Name] = prop.Value.ValueKind == JsonValueKind.String
-                        ? prop.Value.GetString()
-                        : SanitizeJsonElement(prop.Value, htmlBearingFields, propertyPath);
+                    result[prop.Name] =
+                        prop.Value.ValueKind == JsonValueKind.String
+                            ? prop.Value.GetString()
+                            : SanitizeJsonElement(prop.Value, htmlBearingFields, propertyPath);
                     continue;
                 }
 
-                result[prop.Name] = SanitizeJsonElement(prop.Value, htmlBearingFields, propertyPath);
+                result[prop.Name] = SanitizeJsonElement(
+                    prop.Value,
+                    htmlBearingFields,
+                    propertyPath
+                );
             }
             finally
             {
@@ -432,7 +443,10 @@ public sealed class InputSanitizationMiddleware
     }
 
     private List<object?> SanitizeArray(
-        JsonElement element, HtmlBearingFields htmlBearingFields, List<string> propertyPath)
+        JsonElement element,
+        HtmlBearingFields htmlBearingFields,
+        List<string> propertyPath
+    )
     {
         var result = new List<object?>();
         foreach (var item in element.EnumerateArray())
@@ -494,8 +508,10 @@ public sealed class InputSanitizationMiddleware
     {
         foreach (var term in CredentialFieldSuffixes)
         {
-            if (name.Equals(term, StringComparison.OrdinalIgnoreCase)
-                || name.EndsWith(term, StringComparison.OrdinalIgnoreCase))
+            if (
+                name.Equals(term, StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(term, StringComparison.OrdinalIgnoreCase)
+            )
             {
                 return true;
             }
@@ -628,8 +644,13 @@ public sealed class InputSanitizationMiddleware
                     continue;
                 }
 
-                if (!string.Equals(
-                        pattern[i], propertyPath[offset + i], StringComparison.OrdinalIgnoreCase))
+                if (
+                    !string.Equals(
+                        pattern[i],
+                        propertyPath[offset + i],
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     return false;
                 }
@@ -654,6 +675,16 @@ public sealed class InputSanitizationMiddleware
 
         return HtmlTagRegex.Replace(input, string.Empty);
     }
+
+    [GeneratedRegex(@"<[^>]*>", RegexOptions.Compiled)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(
+        @"^/api/v[0-9]+(\.[0-9]+)?/",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex MyRegex1();
 }
 
 /// <summary>

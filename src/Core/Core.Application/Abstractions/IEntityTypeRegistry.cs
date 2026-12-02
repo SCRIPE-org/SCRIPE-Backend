@@ -30,7 +30,8 @@ public sealed class EntityTypeItem
         string displayNameEn,
         string displayNameAr,
         string permissionResource,
-        bool hasFrontendScreen = true)
+        bool hasFrontendScreen = true
+    )
     {
         Key = key;
         OwningModule = owningModule;
@@ -79,7 +80,8 @@ public interface IEntityTypeRegistry
         string displayNameEn,
         string displayNameAr,
         string permissionResource,
-        bool hasFrontendScreen = true);
+        bool hasFrontendScreen = true
+    );
 
     /// <summary>True when the key is a registered, valid entity type.</summary>
     bool IsRegistered(string key);

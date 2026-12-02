@@ -1,29 +1,32 @@
 ﻿using Core.Infrastructure.Database;
-using PartyKernel.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Configuration;
+using PartyKernel.Infrastructure.Persistence;
 
 namespace PartyKernel.Infrastructure;
 
 /// <summary>
 /// Base Design-time factory for PartyKernel Module DbContexts.
 /// </summary>
-public abstract class BasePartyKernelDbContextFactory<TContext> : IDesignTimeDbContextFactory<TContext>
-            where TContext : DbContext
+public abstract class BasePartyKernelDbContextFactory<TContext>
+    : IDesignTimeDbContextFactory<TContext>
+    where TContext : DbContext
 {
     protected abstract string ProviderName { get; }
 
     public TContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
-        var isLocalOrDev = !environment.Equals("Production", StringComparison.OrdinalIgnoreCase) &&
-                           !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
+        var environment =
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var isLocalOrDev =
+            !environment.Equals("Production", StringComparison.OrdinalIgnoreCase)
+            && !environment.Equals("Staging", StringComparison.OrdinalIgnoreCase);
 
         var hostDir = FindHostDirectory();
         var builder = new ConfigurationBuilder()
             .SetBasePath(hostDir)
-            .AddJsonFile("appsettings.json", optional: false)
+            .AddJsonFile("appsettings.json", optional: true)
             .AddJsonFile($"appsettings.{environment}.json", optional: true);
 
         if (isLocalOrDev)
@@ -36,8 +39,10 @@ public abstract class BasePartyKernelDbContextFactory<TContext> : IDesignTimeDbC
 
             if (hasDevEnv || hasLocalEnv)
             {
-                if (hasDevEnv) builder.LoadDotEnvFile(hostDir, devEnvFile);
-                if (hasLocalEnv) builder.LoadDotEnvFile(hostDir, ".env.local");
+                if (hasDevEnv)
+                    builder.LoadDotEnvFile(hostDir, devEnvFile);
+                if (hasLocalEnv)
+                    builder.LoadDotEnvFile(hostDir, ".env.local");
             }
             else
             {
@@ -46,7 +51,8 @@ public abstract class BasePartyKernelDbContextFactory<TContext> : IDesignTimeDbC
         }
         else
         {
-            builder.LoadDotEnvFile(hostDir, ".env")
+            builder
+                .LoadDotEnvFile(hostDir, ".env")
                 .LoadDotEnvFile(hostDir, $".env.{environment.ToLowerInvariant()}");
         }
 
@@ -64,7 +70,8 @@ public abstract class BasePartyKernelDbContextFactory<TContext> : IDesignTimeDbC
 
         if (string.IsNullOrEmpty(databaseOptions.ConnectionString))
         {
-            databaseOptions.ConnectionString = configuration.GetConnectionString("DefaultConnection") ?? "";
+            databaseOptions.ConnectionString =
+                configuration.GetConnectionString("DefaultConnection") ?? "";
         }
 
         var connectionString = databaseOptions.GetConnectionString("PartyKernel");
@@ -75,7 +82,7 @@ public abstract class BasePartyKernelDbContextFactory<TContext> : IDesignTimeDbC
             {
                 "Oracle" => "Data Source=localhost;User Id=dummy;Password=dummy",
                 "PostgreSql" => "Host=localhost;Database=dummy",
-                _ => "Server=localhost;Database=dummy"
+                _ => "Server=localhost;Database=dummy",
             };
         }
 
@@ -93,12 +100,19 @@ public abstract class BasePartyKernelDbContextFactory<TContext> : IDesignTimeDbC
 
         ConfigureOptions(optionsBuilder, connectionString);
 
-        return (TContext)Activator.CreateInstance(typeof(TContext), optionsBuilder.Options, resolvedOptions,
-        null)!;
+        return (TContext)
+            Activator.CreateInstance(
+                typeof(TContext),
+                optionsBuilder.Options,
+                resolvedOptions,
+                null
+            )!;
     }
 
-    protected abstract void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString);
+    protected abstract void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    );
 
     private static string FindHostDirectory()
     {
@@ -131,50 +145,64 @@ public abstract class BasePartyKernelDbContextFactory<TContext> : IDesignTimeDbC
 /// <summary>
 /// Represents the SqlServerPartyKernelDbContextFactory type.
 /// </summary>
-public class SqlServerPartyKernelDbContextFactory : BasePartyKernelDbContextFactory
-<SqlServerPartyKernelDbContext>
+public class SqlServerPartyKernelDbContextFactory
+    : BasePartyKernelDbContextFactory<SqlServerPartyKernelDbContext>
 {
     protected override string ProviderName => DatabaseProvider.SqlServer.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseSqlServer(connectionString, o =>
-        o.MigrationsAssembly(typeof(SqlServerPartyKernelDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseSqlServer(
+            connectionString,
+            o => o.MigrationsAssembly(typeof(SqlServerPartyKernelDbContext).Assembly.GetName().Name)
+        );
     }
 }
 
 /// <summary>
 /// Represents the OraclePartyKernelDbContextFactory type.
 /// </summary>
-public class OraclePartyKernelDbContextFactory : BasePartyKernelDbContextFactory
-<OraclePartyKernelDbContext>
+public class OraclePartyKernelDbContextFactory
+    : BasePartyKernelDbContextFactory<OraclePartyKernelDbContext>
 {
     protected override string ProviderName => DatabaseProvider.Oracle.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder, string
-    connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseOracle(connectionString, o =>
-        {
-            o.MigrationsAssembly(typeof(OraclePartyKernelDbContext).Assembly.GetName().Name);
-            o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
-        });
+        optionsBuilder.UseOracle(
+            connectionString,
+            o =>
+            {
+                o.MigrationsAssembly(typeof(OraclePartyKernelDbContext).Assembly.GetName().Name);
+                o.UseOracleSQLCompatibility(OracleSQLCompatibility.DatabaseVersion19);
+            }
+        );
     }
 }
 
 /// <summary>
 /// Represents the PostgreSqlPartyKernelDbContextFactory type.
 /// </summary>
-public class PostgreSqlPartyKernelDbContextFactory :
-BasePartyKernelDbContextFactory<PostgreSqlPartyKernelDbContext>
+public class PostgreSqlPartyKernelDbContextFactory
+    : BasePartyKernelDbContextFactory<PostgreSqlPartyKernelDbContext>
 {
     protected override string ProviderName => DatabaseProvider.PostgreSql.ToString();
 
-    protected override void ConfigureOptions(DbContextOptionsBuilder optionsBuilder,
-    string connectionString)
+    protected override void ConfigureOptions(
+        DbContextOptionsBuilder optionsBuilder,
+        string connectionString
+    )
     {
-        optionsBuilder.UseNpgsql(connectionString, o =>
-        o.MigrationsAssembly(typeof(PostgreSqlPartyKernelDbContext).Assembly.GetName().Name));
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            o =>
+                o.MigrationsAssembly(typeof(PostgreSqlPartyKernelDbContext).Assembly.GetName().Name)
+        );
     }
 }

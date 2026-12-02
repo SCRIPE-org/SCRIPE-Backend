@@ -31,7 +31,9 @@ namespace CustomFields.Application.Tests.Compliance;
 public sealed class CustomFieldsDsrParticipationTests
 {
     private static readonly Guid SubjectId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid OtherSubjectId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid OtherSubjectId = Guid.Parse(
+        "22222222-2222-2222-2222-222222222222"
+    );
     private static readonly Guid TenantId = Guid.Parse("33333333-3333-3333-3333-333333333333");
     private static readonly Guid FieldId = Guid.Parse("44444444-4444-4444-4444-444444444444");
     private static readonly Guid VersionId = Guid.Parse("55555555-5555-5555-5555-555555555555");
@@ -44,16 +46,18 @@ public sealed class CustomFieldsDsrParticipationTests
     {
         var db = TestSupport.CustomFieldsTestDbContextFactory.Create(TenantId);
 
-        db.CustomFields.Add(new CustomField
-        {
-            Id = FieldId,
-            TenantId = TenantId,
-            EntityTypeKey = "identity.user",
-            Key = "medical_note",
-            LabelEn = "Medical note",
-            LabelAr = "ملاحظة طبية",
-            ValueType = CustomFieldValueType.LongText,
-        });
+        db.CustomFields.Add(
+            new CustomField
+            {
+                Id = FieldId,
+                TenantId = TenantId,
+                EntityTypeKey = "identity.user",
+                Key = "medical_note",
+                LabelEn = "Medical note",
+                LabelAr = "ملاحظة طبية",
+                ValueType = CustomFieldValueType.LongText,
+            }
+        );
 
         db.EntityFieldValues.AddRange(
             new EntityFieldValue
@@ -86,17 +90,20 @@ public sealed class CustomFieldsDsrParticipationTests
                 FieldVersionId = VersionId,
                 ValueLongText = "already deleted",
                 IsDeleted = true,
-            });
+            }
+        );
 
-        db.CustomFieldValues.Add(new CustomFieldValue
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            EntityTypeKey = "identity.user",
-            OwnerEntityId = SubjectId,
-            CustomFieldId = FieldId,
-            ValueText = "legacy note",
-        });
+        db.CustomFieldValues.Add(
+            new CustomFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                EntityTypeKey = "identity.user",
+                OwnerEntityId = SubjectId,
+                CustomFieldId = FieldId,
+                ValueText = "legacy note",
+            }
+        );
 
         db.SaveChanges();
         return db;
@@ -128,12 +135,16 @@ public sealed class CustomFieldsDsrParticipationTests
     {
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
         section.ModuleName.Should().Be("CustomFields");
         section.Data.Should().ContainKey("values");
-        section.Data["values"].Should().BeAssignableTo<System.Collections.ICollection>()
-            .Which.Count.Should().Be(1, "one live value belongs to this subject");
+        section
+            .Data["values"]
+            .Should()
+            .BeAssignableToAndWhich<System.Collections.ICollection>()
+            .Which.Count.Should()
+            .Be(1, "one live value belongs to this subject");
     }
 
     [Fact]
@@ -143,7 +154,7 @@ public sealed class CustomFieldsDsrParticipationTests
         // mistake here hands one data subject another's medical notes.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
         var json = System.Text.Json.JsonSerializer.Serialize(section.Data);
 
         json.Should().NotContain("SOMEONE ELSE'S NOTE");
@@ -157,7 +168,7 @@ public sealed class CustomFieldsDsrParticipationTests
     {
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
         var json = System.Text.Json.JsonSerializer.Serialize(section.Data);
 
         json.Should().NotContain("already deleted");
@@ -170,11 +181,13 @@ public sealed class CustomFieldsDsrParticipationTests
         // any definition created before Wave 1's twin backfill.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
         section.Data.Should().ContainKey("legacyValues");
-        System.Text.Json.JsonSerializer.Serialize(section.Data["legacyValues"])
-            .Should().Contain("legacy note");
+        System
+            .Text.Json.JsonSerializer.Serialize(section.Data["legacyValues"])
+            .Should()
+            .Contain("legacy note");
     }
 
     [Fact]
@@ -184,10 +197,12 @@ public sealed class CustomFieldsDsrParticipationTests
         // receiving it.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
-        System.Text.Json.JsonSerializer.Serialize(section.Data["fieldLabels"])
-            .Should().Contain("Medical note");
+        System
+            .Text.Json.JsonSerializer.Serialize(section.Data["fieldLabels"])
+            .Should()
+            .Contain("Medical note");
     }
 
     [Fact]
@@ -199,11 +214,15 @@ public sealed class CustomFieldsDsrParticipationTests
         // an export that omits them silently is the failure mode this whole finding is about.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
         section.Data.Should().ContainKey("coverage");
-        section.Data["coverage"].Should().BeOfType<string>()
-            .Which.Should().NotBeNullOrWhiteSpace();
+        section
+            .Data["coverage"]
+            .Should()
+            .BeOfTypeAndWhich<string>()
+            .Which.Should()
+            .NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -213,11 +232,16 @@ public sealed class CustomFieldsDsrParticipationTests
         // look everywhere" are different statements and a subject is entitled to both.
         using var db = Seeded();
 
-        var section = await Provider(db).ExportUserDataAsync(Guid.NewGuid(), SubjectType.User);
+        var section = await Provider(db)
+            .ExportUserDataAsync(Guid.NewGuid(), SubjectType.User, TenantId);
 
         section.Data.Should().ContainKey("coverage");
-        section.Data["values"].Should().BeAssignableTo<System.Collections.ICollection>()
-            .Which.Count.Should().Be(0);
+        section
+            .Data["values"]
+            .Should()
+            .BeAssignableToAndWhich<System.Collections.ICollection>()
+            .Which.Count.Should()
+            .Be(0);
     }
 
     [Fact]
@@ -226,24 +250,30 @@ public sealed class CustomFieldsDsrParticipationTests
         // A DSR runs in a background job with no tenant context, so the ambient tenant filter would
         // return nothing unless it is bypassed. This is the test that catches a regression to a
         // filtered query -- which would produce a silently empty, entirely plausible export.
-        using var db = TestSupport.CustomFieldsTestDbContextFactory.Create(tenantId: null,
-            databaseName: "dsr-no-tenant");
-        db.EntityFieldValues.Add(new EntityFieldValue
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            EntityTypeKey = "identity.user",
-            OwnerEntityId = SubjectId,
-            FieldDefinitionId = FieldId,
-            FieldVersionId = VersionId,
-            ValueLongText = "tenant-owned note",
-        });
+        using var db = TestSupport.CustomFieldsTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: "dsr-no-tenant"
+        );
+        db.EntityFieldValues.Add(
+            new EntityFieldValue
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                EntityTypeKey = "identity.user",
+                OwnerEntityId = SubjectId,
+                FieldDefinitionId = FieldId,
+                FieldVersionId = VersionId,
+                ValueLongText = "tenant-owned note",
+            }
+        );
         await db.SaveChangesAsync();
 
-        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User);
+        var section = await Provider(db).ExportUserDataAsync(SubjectId, SubjectType.User, TenantId);
 
-        System.Text.Json.JsonSerializer.Serialize(section.Data["values"])
-            .Should().Contain("tenant-owned note");
+        System
+            .Text.Json.JsonSerializer.Serialize(section.Data["values"])
+            .Should()
+            .Contain("tenant-owned note");
     }
 
     // ── Erasure: the parts provable without executing the delete ────────────────────────────────
@@ -255,10 +285,12 @@ public sealed class CustomFieldsDsrParticipationTests
         // branches (F-1) and one fabricated count (F-2) survive elsewhere in this subsystem.
         using var db = Seeded();
 
-        foreach (var category in new[] { "UserProfile", "AuditLogs", "ConsentRecords", "NotACategory" })
+        foreach (
+            var category in new[] { "UserProfile", "AuditLogs", "ConsentRecords", "NotACategory" }
+        )
         {
-            var outcome = await Anonymizer(db).EnforceRetentionPolicyAsync(
-                TenantId, category, 30, "Anonymize");
+            var outcome = await Anonymizer(db)
+                .EnforceRetentionPolicyAsync(TenantId, category, 30, "Anonymize");
 
             outcome.Handled.Should().BeFalse();
             outcome.RecordsProcessed.Should().Be(0);
@@ -276,8 +308,8 @@ public sealed class CustomFieldsDsrParticipationTests
         // erasure request it would mean telling a data subject their data was removed when it was not.
         using var db = Seeded();
 
-        var result = await Anonymizer(db).AnonymizeUserDataAsync(
-            SubjectId, SubjectType.User, "ANONYMIZED-token");
+        var result = await Anonymizer(db)
+            .AnonymizeUserDataAsync(SubjectId, SubjectType.User, "ANONYMIZED-token", TenantId);
 
         result.Success.Should().BeFalse();
         result.FieldsAnonymized.Should().Be(0);

@@ -12,7 +12,10 @@ public sealed record GetCustomerInvoicesQuery(
     int Page,
     int PageSize,
     string? ReservationId = null,
-    string? PayerPartyId = null) : IQuery<Result<PagedResult<CustomerInvoiceListResponse>>>, IRequireFeature
+    string? PayerPartyId = null,
+    string? SortBy = null,
+    string? SortDirection = null
+) : IQuery<Result<PagedResult<CustomerInvoiceListResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
@@ -21,7 +24,8 @@ public sealed record GetCustomerInvoicesQuery(
 /// Represents the GetCustomerInvoiceByIdQuery type.
 /// </summary>
 public sealed record GetCustomerInvoiceByIdQuery(string Id)
-    : IQuery<Result<CustomerInvoiceResponse>>, IRequireFeature
+    : IQuery<Result<CustomerInvoiceResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
@@ -33,7 +37,10 @@ public sealed record GetRecordedPaymentsQuery(
     int Page,
     int PageSize,
     string? ReservationId = null,
-    string? PayerPartyId = null) : IQuery<Result<PagedResult<RecordedPaymentResponse>>>, IRequireFeature
+    string? PayerPartyId = null,
+    string? SortBy = null,
+    string? SortDirection = null
+) : IQuery<Result<PagedResult<RecordedPaymentResponse>>>, IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
@@ -42,7 +49,8 @@ public sealed record GetRecordedPaymentsQuery(
 /// Represents the GetRecordedPaymentByIdQuery type.
 /// </summary>
 public sealed record GetRecordedPaymentByIdQuery(string Id)
-    : IQuery<Result<RecordedPaymentResponse>>, IRequireFeature
+    : IQuery<Result<RecordedPaymentResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }
@@ -51,7 +59,8 @@ public sealed record GetRecordedPaymentByIdQuery(string Id)
 /// Represents the GetRecordedPaymentTimelineQuery type.
 /// </summary>
 public sealed record GetRecordedPaymentTimelineQuery(string Id)
-    : IQuery<Result<RecordedPaymentTimelineResponse>>, IRequireFeature
+    : IQuery<Result<RecordedPaymentTimelineResponse>>,
+        IRequireFeature
 {
     public string RequiredFeatureName => "Finance.Enabled";
 }

@@ -15,7 +15,9 @@ public class OptionSetItemRepository : Repository<OptionSetItem, Guid>, IOptionS
         : base(context) { }
 
     public async Task<IReadOnlyList<OptionSetItem>> GetByVersionIdAsync(
-        Guid optionSetVersionId, CancellationToken ct = default)
+        Guid optionSetVersionId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(i => i.OptionSetVersionId == optionSetVersionId)
@@ -25,7 +27,9 @@ public class OptionSetItemRepository : Repository<OptionSetItem, Guid>, IOptionS
     }
 
     public async Task<IReadOnlyList<OptionSetItem>> GetByVersionIdsAsync(
-        IReadOnlyCollection<Guid> optionSetVersionIds, CancellationToken ct = default)
+        IReadOnlyCollection<Guid> optionSetVersionIds,
+        CancellationToken ct = default
+    )
     {
         if (optionSetVersionIds.Count == 0)
         {
@@ -40,7 +44,9 @@ public class OptionSetItemRepository : Repository<OptionSetItem, Guid>, IOptionS
     }
 
     public async Task<IReadOnlyList<OptionSetItem>> GetByVersionIdIncludingDeletedAsync(
-        Guid optionSetVersionId, CancellationToken ct = default)
+        Guid optionSetVersionId,
+        CancellationToken ct = default
+    )
     {
         // DbSet directly and TRACKED: the Draft-edit path both mutates these rows and resurrects
         // soft-deleted ones, and it can only see the row occupying a key if !IsDeleted is not

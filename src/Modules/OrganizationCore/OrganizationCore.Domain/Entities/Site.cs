@@ -10,10 +10,10 @@ public class Site : AuditableEntity<Guid>, ITenantAwareEntity
 {
     public Guid? TenantId { get; set; }
 
-    public string Name { get; set; } =
-    null!;
+    public string Name { get; set; } = null!;
     public Guid BranchId { get; set; }
     public virtual Branch BranchNavigation { get; set; } = null!;
+
     [AuditRedacted]
     public string? Address { get; set; }
     public string? TimeZone { get; set; }

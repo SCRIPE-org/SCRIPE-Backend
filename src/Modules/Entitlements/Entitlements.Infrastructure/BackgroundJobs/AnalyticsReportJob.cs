@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Domain.Enums;
@@ -26,9 +25,7 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<AnalyticsReportJob> _logger;
 
-    public AnalyticsReportJob(
-        IServiceProvider serviceProvider,
-        ILogger<AnalyticsReportJob> logger)
+    public AnalyticsReportJob(IServiceProvider serviceProvider, ILogger<AnalyticsReportJob> logger)
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -39,10 +36,13 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
-        _logger.LogInformation("[AnalyticsReportJob] Starting scheduled analytics report generation");
+        _logger.LogInformation(
+            "[AnalyticsReportJob] Starting scheduled analytics report generation"
+        );
 
         using var scope = _serviceProvider.CreateScope();
-        var prefRepo = scope.ServiceProvider.GetRequiredService<IAnalyticsReportPreferenceRepository>();
+        var prefRepo =
+            scope.ServiceProvider.GetRequiredService<IAnalyticsReportPreferenceRepository>();
         var snapshotRepo = scope.ServiceProvider.GetRequiredService<IAnalyticsSnapshotRepository>();
         var exportService = scope.ServiceProvider.GetRequiredService<IAnalyticsExportService>();
         var emailSender = scope.ServiceProvider.GetRequiredService<IEmailSender>();
@@ -58,14 +58,17 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
 
         _logger.LogInformation(
             "[AnalyticsReportJob] Found {Total} active preferences, {Eligible} eligible for today",
-            allPrefs.Count, eligiblePrefs.Count);
+            allPrefs.Count,
+            eligiblePrefs.Count
+        );
 
         var sentCount = 0;
         var failedCount = 0;
 
         foreach (var pref in eligiblePrefs)
         {
-            if (ct.IsCancellationRequested) break;
+            if (ct.IsCancellationRequested)
+                break;
 
             try
             {
@@ -87,11 +90,19 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
                     ActiveSubscriptions = latest?.ActiveSubscriptions ?? 0,
                     TrialSubscriptions = latest?.TrialSubscriptions ?? 0,
                     MrrMovements = pref.IncludeTenantBreakdown
-                        ? snapshots.OrderBy(s => s.Month)
+                        ? snapshots
+                            .OrderBy(s => s.Month)
                             .Select(s => new MrrMovementPoint(
-                                s.Month, s.MrrStart, s.MrrEnd, s.MrrNew, s.MrrExpansion,
-                                s.MrrContraction, s.MrrChurn, s.MrrReactivation,
-                                s.MrrEnd - s.MrrStart))
+                                s.Month,
+                                s.MrrStart,
+                                s.MrrEnd,
+                                s.MrrNew,
+                                s.MrrExpansion,
+                                s.MrrContraction,
+                                s.MrrChurn,
+                                s.MrrReactivation,
+                                s.MrrEnd - s.MrrStart
+                            ))
                             .ToList()
                         : [],
                 };
@@ -106,26 +117,50 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
                 var body = Page(
                     $"{cadenceLabel} analytics report 📊",
                     $"{from:dd MMM yyyy} — {to:dd MMM yyyy}",
-                    P($"Your scheduled analytics report for {Strong($"{from:dd MMM yyyy} — {to:dd MMM yyyy}")} is ready. The full PDF is attached to this email.")
+                    P(
+                        $"Your scheduled analytics report for {Strong($"{from:dd MMM yyyy} — {to:dd MMM yyyy}")} is ready. The full PDF is attached to this email."
+                    )
                         + Metrics(
-                            ($"{pref.Currency} {exportData.CurrentMrr:N2}", "Current MRR", EmailTone.Brand),
-                            ($"{exportData.ActiveSubscriptions:N0}", "Active Subs", EmailTone.Success),
-                            ($"{pref.Currency} {exportData.Arpu:N2}", "ARPU", EmailTone.Info))
-                        + Callout("📎 The full report (PDF) is attached, including MRR movements and breakdowns.", EmailTone.Info)
-                        + Muted("This is an automated report. To change your preferences, visit the Analytics → Reports tab."),
+                            (
+                                $"{pref.Currency} {exportData.CurrentMrr:N2}",
+                                "Current MRR",
+                                EmailTone.Brand
+                            ),
+                            (
+                                $"{exportData.ActiveSubscriptions:N0}",
+                                "Active Subs",
+                                EmailTone.Success
+                            ),
+                            ($"{pref.Currency} {exportData.Arpu:N2}", "ARPU", EmailTone.Info)
+                        )
+                        + Callout(
+                            "📎 The full report (PDF) is attached, including MRR movements and breakdowns.",
+                            EmailTone.Info
+                        )
+                        + Muted(
+                            "This is an automated report. To change your preferences, visit the Analytics → Reports tab."
+                        ),
                     logoUrl,
-                    preheader: $"MRR {pref.Currency} {exportData.CurrentMrr:N2} · {exportData.ActiveSubscriptions:N0} active subscriptions.");
+                    preheader: $"MRR {pref.Currency} {exportData.CurrentMrr:N2} · {exportData.ActiveSubscriptions:N0} active subscriptions."
+                );
 
                 var attachment = new EmailAttachment(
                     $"scripe-analytics-{now:yyyyMMdd}.pdf",
                     pdfBytes,
-                    "application/pdf");
+                    "application/pdf"
+                );
 
-                await emailSender.ForRole(EmailSenderRole.Ops).SendEmailAsync(
-                    email, subject, body,
-                    cc: null, bcc: null,
-                    attachments: [attachment],
-                    cancellationToken: ct);
+                await emailSender
+                    .ForRole(EmailSenderRole.Ops)
+                    .SendEmailAsync(
+                        email,
+                        subject,
+                        body,
+                        cc: null,
+                        bcc: null,
+                        attachments: [attachment],
+                        cancellationToken: ct
+                    );
 
                 // Update LastSentAt
                 pref.LastSentAt = now;
@@ -134,20 +169,27 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
                 sentCount++;
                 _logger.LogInformation(
                     "[AnalyticsReportJob] Sent {Cadence} report (AdminId: {AdminId})",
-                    cadenceLabel, pref.AdminId);
+                    cadenceLabel,
+                    pref.AdminId
+                );
 
                 // Rate limit: 50/min → 1.2s between emails
                 if (sentCount % 50 == 0)
                 {
-                    _logger.LogInformation("[AnalyticsReportJob] Rate limit pause (50 emails sent)");
+                    _logger.LogInformation(
+                        "[AnalyticsReportJob] Rate limit pause (50 emails sent)"
+                    );
                     await Task.Delay(TimeSpan.FromMinutes(1), ct);
                 }
             }
             catch (Exception ex)
             {
                 failedCount++;
-                _logger.LogError(ex,
-                    "[AnalyticsReportJob] Failed to send report to AdminId {AdminId}", pref.AdminId);
+                _logger.LogError(
+                    ex,
+                    "[AnalyticsReportJob] Failed to send report to AdminId {AdminId}",
+                    pref.AdminId
+                );
             }
         }
 
@@ -155,7 +197,9 @@ public sealed class AnalyticsReportJob : IAutoRegisteredJob
 
         _logger.LogInformation(
             "[AnalyticsReportJob] Completed. Sent: {Sent}, Failed: {Failed}",
-            sentCount, failedCount);
+            sentCount,
+            failedCount
+        );
     }
 
     private static bool IsCadenceEligible(ReportCadence cadence, DateTime now) =>

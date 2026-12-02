@@ -15,4 +15,5 @@ public sealed record PartyProfileResponse(
     string? MiddleNames = null,
     string? FamilyName = null,
     DateTime CreatedAt = default,
-    DateTime? ModifiedAt = null);
+    DateTime? ModifiedAt = null
+);

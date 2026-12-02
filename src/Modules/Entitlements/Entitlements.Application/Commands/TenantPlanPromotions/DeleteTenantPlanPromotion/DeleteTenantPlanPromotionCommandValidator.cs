@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.TenantPlanPromotions.DeleteTenantPla
 /// <summary>
 /// Validator for DeleteTenantPlanPromotionCommand.
 /// </summary>
-public sealed class DeleteTenantPlanPromotionCommandValidator : AbstractValidator<DeleteTenantPlanPromotionCommand>
+public sealed class DeleteTenantPlanPromotionCommandValidator
+    : AbstractValidator<DeleteTenantPlanPromotionCommand>
 {
     public DeleteTenantPlanPromotionCommandValidator()
     {

@@ -1,17 +1,20 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Media.Application.Commands;
 
 /// <summary>
 /// Create a new medias
 /// </summary>
-public sealed record CreateMediasCommand(
-string Name,
-string? Description
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+public sealed record CreateMediasCommand(string Name, string? Description)
+    : ICommand<string>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Medias:"];
     public string RequiredFeatureName => "Media.Enabled";
 }
@@ -19,13 +22,15 @@ string? Description
 /// <summary>
 /// Update an existing medias
 /// </summary>
-public sealed record UpdateMediasCommand(
-string Id,
-string Name,
-string? Description,
-bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+public sealed record UpdateMediasCommand(string Id, string Name, string? Description, bool IsActive)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IHasRestrictableFields,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -46,8 +51,13 @@ bool IsActive
 /// <summary>
 /// Delete a medias (soft delete)
 /// </summary>
-public sealed record DeleteMediasCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteMediasCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Medias:"];
     public string RequiredFeatureName => "Media.Enabled";
 }

@@ -1,8 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,12 +20,15 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Venue")]
+[API.Filters.Resource("facility-resource-profiles")]
 [Authorize]
+[AdminOnly]
 [EnableRateLimiting("per-user")]
-public class FacilityResourceProfilesController : ControllerBase
+public sealed class FacilityResourceProfilesController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="FacilityResourceProfilesController"/>.</summary>
     public FacilityResourceProfilesController(ISender mediator)
     {
         _mediator = mediator;
@@ -37,16 +40,26 @@ public class FacilityResourceProfilesController : ControllerBase
     [HttpGet]
     [PermissionRequired("facility-resource-profiles.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          [FromQuery] string? facilityId = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        [FromQuery] string? facilityId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
+        CancellationToken ct = default
+    )
     {
-        // P5.3: Cap pageSize to prevent abuse
-        pageSize = Math.Min(pageSize, 100);
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = new GetFacilityResourceProfilesQuery(page, pageSize, search, facilityId);
+        var query = new GetFacilityResourceProfilesQuery(
+            page,
+            pageSize,
+            search,
+            facilityId,
+            sortBy,
+            sortDirection
+        );
         var result = await _mediator.Send(query, ct);
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -71,31 +84,32 @@ public class FacilityResourceProfilesController : ControllerBase
     [HttpPost]
     [PermissionRequired("facility-resource-profiles.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateFacilityResourceProfileRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateFacilityResourceProfileRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateFacilityResourceProfileCommand(
-        request.FacilityId,
-        request.Code,
-        request.Name,
-        request.Description,
-        request.ResourceKindCode,
-        request.TimeZoneId,
-        request.Days,
-        request.OpensAt,
-        request.ClosesAt,
-        request.SetupBufferMinutes,
-        request.CleanupBufferMinutes,
-        request.UsageTypes ?? Array.Empty<UsageTypeInput>()
+            request.FacilityId,
+            request.Code,
+            request.Name,
+            request.Description,
+            request.ResourceKindCode,
+            request.TimeZoneId,
+            request.Days,
+            request.OpensAt,
+            request.ClosesAt,
+            request.SetupBufferMinutes,
+            request.CleanupBufferMinutes,
+            request.UsageTypes ?? Array.Empty<UsageTypeInput>()
         );
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return this.ToIdempotentCreatedAtActionResult(
+            result,
+            nameof(GetById),
+            id => new { id },
+            id => new { id }
+        );
     }
 
     /// <summary>
@@ -104,9 +118,10 @@ public class FacilityResourceProfilesController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("facility-resource-profiles.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateFacilityResourceProfileRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateFacilityResourceProfileRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateFacilityResourceProfileCommand(
             id,
@@ -123,16 +138,11 @@ public class FacilityResourceProfilesController : ControllerBase
             request.UsageTypes ?? Array.Empty<UsageTypeInput>()
         )
         {
-            RowVersion = request.RowVersion
+            RowVersion = request.RowVersion,
         };
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -145,6 +155,6 @@ public class FacilityResourceProfilesController : ControllerBase
         var command = new DeleteFacilityResourceProfileCommand(id);
         var result = await _mediator.Send(command, ct);
 
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 }

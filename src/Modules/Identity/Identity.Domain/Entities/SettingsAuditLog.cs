@@ -51,6 +51,9 @@ public class SettingsAuditLog : AuditableEntity<Guid>
     public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
 
     // Navigation
+    /// <summary>Navigation property to the affected tenant, or null for platform settings.</summary>
     public virtual Tenant? Tenant { get; set; }
+
+    /// <summary>Navigation property to the administrator who made the change.</summary>
     public virtual Admin? ChangedByAdmin { get; set; }
 }

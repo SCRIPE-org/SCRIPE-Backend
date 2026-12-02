@@ -1,5 +1,5 @@
-using System.Text.RegularExpressions;
-using AwesomeAssertions;
+﻿using System.Text.RegularExpressions;
+using AstraFlow.Assertions;
 
 namespace Core.Application.Tests;
 
@@ -46,36 +46,26 @@ namespace Core.Application.Tests;
 /// correct invariant is "every enforced key is declared SOMEWHERE," not "declared in the
 /// same module that enforces it."
 /// </summary>
-public sealed class AllModulesFeatureEnforcementCatalogParityTests
+public sealed partial class AllModulesFeatureEnforcementCatalogParityTests
 {
-    private static readonly Regex GetLimitCall = new(
-        @"GetLimitAsync\s*\(\s*[^,]+,\s*""([^""]+)""",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex GetLimitCall = MyRegex();
 
-    private static readonly Regex IsEnabledCall = new(
-        @"IsEnabledAsync\s*\(\s*[^,]+,\s*""([^""]+)""",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex IsEnabledCall = MyRegex1();
 
-    private static readonly Regex RequiredFeatureNameProperty = new(
-        @"RequiredFeatureName\s*=>\s*""([^""]+)""",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex RequiredFeatureNameProperty = MyRegex2();
 
-    private static readonly Regex CatalogEntry = new(@"new\(\s*(?:Key:\s*)?""([^""]+)""", RegexOptions.Compiled);
+    private static readonly Regex CatalogEntry = MyRegex3();
 
-    private static readonly Regex ProviderClassDeclaration = new(
-        @"class\s+\w+\s*:\s*[^{]*\bIModuleFeatureProvider\b",
-        RegexOptions.Compiled
-    );
+    private static readonly Regex ProviderClassDeclaration = MyRegex4();
 
     private static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null
+        while (
+            dir is not null
             && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx"))
-            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx")))
+            && !File.Exists(Path.Combine(dir.FullName, "SCRIPE-Backend.slnx"))
+        )
         {
             dir = dir.Parent;
         }
@@ -143,7 +133,7 @@ public sealed class AllModulesFeatureEnforcementCatalogParityTests
         var repoRoot = FindRepoRoot();
         var moduleDir = Path.Combine(repoRoot, "src", "Modules", moduleName);
 
-        Directory.Exists(moduleDir).Should().BeTrue($"expected {moduleDir} to exist");
+        Directory.Exists(moduleDir).Should().BeTrue();
 
         var enforcedKeys = new Dictionary<string, string>(); // key -> "file:line" of first occurrence
 
@@ -178,7 +168,10 @@ public sealed class AllModulesFeatureEnforcementCatalogParityTests
         }
 
         var declaredKeys = AllDeclaredKeysRepoWide.Value;
-        var missing = enforcedKeys.Keys.Where(k => !declaredKeys.Contains(k)).OrderBy(k => k).ToList();
+        var missing = enforcedKeys
+            .Keys.Where(k => !declaredKeys.Contains(k))
+            .OrderBy(k => k)
+            .ToList();
 
         missing
             .Should()
@@ -187,11 +180,19 @@ public sealed class AllModulesFeatureEnforcementCatalogParityTests
                     + "IsEnabledAsync/IRequireFeature) must be declared in SOME module's "
                     + "IModuleFeatureProvider catalog — otherwise FeatureChecker silently falls "
                     + "back to -1 (unlimited) for every tenant on every edition. Missing: "
-                    + string.Join(", ", missing.Select(k => $"{k} (first seen at {enforcedKeys[k]})"))
+                    + string.Join(
+                        ", ",
+                        missing.Select(k => $"{k} (first seen at {enforcedKeys[k]})")
+                    )
             );
     }
 
-    private static void CollectKeys(string text, Regex regex, string file, Dictionary<string, string> sink)
+    private static void CollectKeys(
+        string text,
+        Regex regex,
+        string file,
+        Dictionary<string, string> sink
+    )
     {
         foreach (Match m in regex.Matches(text))
         {
@@ -214,4 +215,19 @@ public sealed class AllModulesFeatureEnforcementCatalogParityTests
         }
         return line;
     }
+
+    [GeneratedRegex(@"GetLimitAsync\s*\(\s*[^,]+,\s*""([^""]+)""", RegexOptions.Compiled)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"IsEnabledAsync\s*\(\s*[^,]+,\s*""([^""]+)""", RegexOptions.Compiled)]
+    private static partial Regex MyRegex1();
+
+    [GeneratedRegex(@"RequiredFeatureName\s*=>\s*""([^""]+)""", RegexOptions.Compiled)]
+    private static partial Regex MyRegex2();
+
+    [GeneratedRegex(@"new\(\s*(?:Key:\s*)?""([^""]+)""", RegexOptions.Compiled)]
+    private static partial Regex MyRegex3();
+
+    [GeneratedRegex(@"class\s+\w+\s*:\s*[^{]*\bIModuleFeatureProvider\b", RegexOptions.Compiled)]
+    private static partial Regex MyRegex4();
 }

@@ -49,7 +49,9 @@ public sealed class IdentityPostgreSqlAuditAcceptanceTests
         using var services = new ServiceCollection()
             .AddSingleton<ICurrentUser>(currentUser)
             .BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
         var failureInterceptor = new FailOnceRoleSaveInterceptor(role.Id);
         try
@@ -59,28 +61,37 @@ public sealed class IdentityPostgreSqlAuditAcceptanceTests
                 await migrationContext.Database.MigrateAsync();
             }
 
-            await using (var context = CreateContext(
-                             connectionString,
-                             currentUser,
-                             auditInterceptor,
-                             transactionInterceptor,
-                             failureInterceptor))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    currentUser,
+                    auditInterceptor,
+                    transactionInterceptor,
+                    failureInterceptor
+                )
+            )
             {
                 context.Roles.Add(role);
-                await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    context.SaveChangesAsync()
+                );
 
                 role.NameEn = $"Latest committed role snapshot {role.Id:N}";
                 await context.SaveChangesAsync();
             }
 
             await using var verification = CreateContext(connectionString, currentUser);
-            var persistedRole = await verification.Roles.IgnoreQueryFilters()
+            var persistedRole = await verification
+                .Roles.IgnoreQueryFilters()
                 .AsNoTracking()
                 .SingleAsync(row => row.Id == role.Id);
             Assert.Equal($"Latest committed role snapshot {role.Id:N}", persistedRole.NameEn);
 
-            var auditMessages = await verification.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+            var auditMessages = await verification
+                .OutboxMessages.AsNoTracking()
+                .Where(message =>
+                    message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
             var matchingMessages = auditMessages
                 .Select(message => new
@@ -88,7 +99,11 @@ public sealed class IdentityPostgreSqlAuditAcceptanceTests
                     Message = message,
                     Event = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
                         message.Content,
-                        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                        new JsonSerializerOptions
+                        {
+                            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                        }
+                    ),
                 })
                 .Where(item => item.Event?.AuditLog.EntityId == role.Id.ToString("D"))
                 .ToArray();
@@ -96,30 +111,44 @@ public sealed class IdentityPostgreSqlAuditAcceptanceTests
             var matching = Assert.Single(matchingMessages);
             Assert.Equal(matching.Event!.EventId, matching.Message.Id);
             Assert.Equal("Create", matching.Event.AuditLog.EventType);
-            Assert.Contains($"Latest committed role snapshot {role.Id:N}", matching.Event.AuditLog.NewValues);
+            Assert.Contains(
+                $"Latest committed role snapshot {role.Id:N}",
+                matching.Event.AuditLog.NewValues
+            );
             Assert.DoesNotContain("Synthetic failed-save role", matching.Event.AuditLog.NewValues);
         }
         finally
         {
             await using var cleanup = CreateContext(connectionString, currentUser);
-            var auditMessages = await cleanup.OutboxMessages.AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+            var auditMessages = await cleanup
+                .OutboxMessages.AsNoTracking()
+                .Where(message =>
+                    message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
             var auditEventIds = auditMessages
-                .Where(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
-                                      message.Content,
-                                      new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })?
-                                  .AuditLog.EntityId == role.Id.ToString("D"))
+                .Where(message =>
+                    JsonSerializer
+                        .Deserialize<EntityChangeAuditCommittedEvent>(
+                            message.Content,
+                            new JsonSerializerOptions
+                            {
+                                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                            }
+                        )
+                        ?.AuditLog.EntityId == role.Id.ToString("D")
+                )
                 .Select(message => message.Id)
                 .ToArray();
             if (auditEventIds.Length > 0)
             {
-                await cleanup.OutboxMessages
-                    .Where(message => auditEventIds.Contains(message.Id))
+                await cleanup
+                    .OutboxMessages.Where(message => auditEventIds.Contains(message.Id))
                     .ExecuteDeleteAsync();
             }
 
-            await cleanup.Roles.IgnoreQueryFilters()
+            await cleanup
+                .Roles.IgnoreQueryFilters()
                 .Where(row => row.Id == role.Id)
                 .ExecuteDeleteAsync();
         }
@@ -128,20 +157,25 @@ public sealed class IdentityPostgreSqlAuditAcceptanceTests
     private static PostgreSqlIdentityDbContext CreateContext(
         string connectionString,
         ICurrentUser currentUser,
-        params IInterceptor[] interceptors)
+        params IInterceptor[] interceptors
+    )
     {
         var options = new DbContextOptionsBuilder<PostgreSqlIdentityDbContext>()
             .UseNpgsql(connectionString)
             .AddInterceptors(interceptors)
             .Options;
 
-        return new PostgreSqlIdentityDbContext(options, new DatabaseOptions
-        {
-            Mode = "Single",
-            Provider = "PostgreSql",
-            ConnectionString = connectionString,
-            EnableRetryOnFailure = false,
-        }, currentUser);
+        return new PostgreSqlIdentityDbContext(
+            options,
+            new DatabaseOptions
+            {
+                Mode = "Single",
+                Provider = "PostgreSql",
+                ConnectionString = connectionString,
+                EnableRetryOnFailure = false,
+            },
+            currentUser
+        );
     }
 
     private static string RequireApprovedConnection()
@@ -150,16 +184,22 @@ public sealed class IdentityPostgreSqlAuditAcceptanceTests
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             throw new InvalidOperationException(
-                $"Set {ConnectionVariable} to the approved loopback PostgreSQL scratch database.");
+                $"Set {ConnectionVariable} to the approved loopback PostgreSQL scratch database."
+            );
         }
 
         var parsed = new NpgsqlConnectionStringBuilder(connectionString);
-        var isLoopback = string.Equals(parsed.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
-                         (IPAddress.TryParse(parsed.Host, out var address) && IPAddress.IsLoopback(address));
-        if (!isLoopback || !string.Equals(parsed.Database, ApprovedDatabase, StringComparison.Ordinal))
+        var isLoopback =
+            string.Equals(parsed.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(parsed.Host, out var address) && IPAddress.IsLoopback(address));
+        if (
+            !isLoopback
+            || !string.Equals(parsed.Database, ApprovedDatabase, StringComparison.Ordinal)
+        )
         {
             throw new InvalidOperationException(
-                "Identity audit acceptance requires the exact approved loopback scratch database.");
+                "Identity audit acceptance requires the exact approved loopback scratch database."
+            );
         }
 
         return connectionString;
@@ -172,15 +212,20 @@ public sealed class IdentityPostgreSqlAuditAcceptanceTests
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
-            var isTargetRoleAdded = eventData.Context?.ChangeTracker
-                .Entries<Role>()
-                .Any(entry => entry.State == EntityState.Added && entry.Entity.Id == roleId) == true;
+            var isTargetRoleAdded =
+                eventData
+                    .Context?.ChangeTracker.Entries<Role>()
+                    .Any(entry => entry.State == EntityState.Added && entry.Entity.Id == roleId)
+                == true;
 
             if (isTargetRoleAdded && Interlocked.Exchange(ref _hasFailed, 1) == 0)
             {
-                throw new InvalidOperationException("Synthetic Identity save failure before database write.");
+                throw new InvalidOperationException(
+                    "Synthetic Identity save failure before database write."
+                );
             }
 
             return base.SavingChangesAsync(eventData, result, cancellationToken);
@@ -192,9 +237,14 @@ public sealed class IdentityPostgreSqlFactAttribute : FactAttribute
 {
     public IdentityPostgreSqlFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SCRIPE_IDENTITY_POSTGRESQL_TEST")))
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable("SCRIPE_IDENTITY_POSTGRESQL_TEST")
+            )
+        )
         {
-            Skip = "Set SCRIPE_IDENTITY_POSTGRESQL_TEST to run against the approved loopback scratch database.";
+            Skip =
+                "Set SCRIPE_IDENTITY_POSTGRESQL_TEST to run against the approved loopback scratch database.";
         }
     }
 }

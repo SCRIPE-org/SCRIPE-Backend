@@ -28,5 +28,11 @@ public interface IAdminPasskeyRepository : IRepository<AdminPasskey, Guid>
     /// Get passkeys by admin user handle (base64url of admin ID).
     /// Used during discoverable credential authentication.
     /// </summary>
-    Task<List<AdminPasskey>> GetByAdminUserHandleAsync(Guid adminId, CancellationToken ct = default);
+    Task<List<AdminPasskey>> GetByAdminUserHandleAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Counts registered passkeys for an administrator.</summary>
+    Task<int> CountByAdminIdAsync(Guid adminId, CancellationToken ct = default);
 }

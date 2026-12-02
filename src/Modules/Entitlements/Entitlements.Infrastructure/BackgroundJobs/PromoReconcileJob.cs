@@ -25,16 +25,14 @@ public sealed class PromoReconcileJob : IAutoRegisteredJob
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<PromoReconcileJob> _logger;
 
-    public PromoReconcileJob(
-        IServiceProvider serviceProvider,
-        ILogger<PromoReconcileJob> logger)
+    public PromoReconcileJob(IServiceProvider serviceProvider, ILogger<PromoReconcileJob> logger)
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
     }
 
     public string JobId => "entitlements-promo-reconcile";
-    public string CronExpression => "30 2 * * *";    // 02:30 UTC daily
+    public string CronExpression => "30 2 * * *"; // 02:30 UTC daily
 
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
@@ -46,11 +44,19 @@ public sealed class PromoReconcileJob : IAutoRegisteredJob
         try
         {
             var synced = await syncService.ReconcileAllAsync(ct);
-            _logger.LogInformation("[{JobId}] Completed — {Count} promotions synced to Stripe", JobId, synced);
+            _logger.LogInformation(
+                "[{JobId}] Completed — {Count} promotions synced to Stripe",
+                JobId,
+                synced
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[{JobId}] Promo reconcile failed with unhandled exception", JobId);
+            _logger.LogError(
+                ex,
+                "[{JobId}] Promo reconcile failed with unhandled exception",
+                JobId
+            );
         }
     }
 }

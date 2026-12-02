@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using NSubstitute;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;

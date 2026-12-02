@@ -43,8 +43,15 @@ public class AppListingRepository : Repository<AppListing, Guid>, IAppListingRep
     /// creation date descending.
     /// </summary>
     public async Task<(List<AppListing> Items, int Total)> GetPagedAsync(
-        int page, int pageSize, string? search, Guid? categoryId, bool? publishedOnly,
-        PricingModel? pricingModel, string? sortBy, CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? search,
+        Guid? categoryId,
+        bool? publishedOnly,
+        PricingModel? pricingModel,
+        string? sortBy,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Include(l => l.DeveloperProfile)
@@ -52,10 +59,16 @@ public class AppListingRepository : Repository<AppListing, Guid>, IAppListingRep
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
-            query = query.Where(l => l.Name.Contains(search) || l.Tagline.Contains(search) || l.Description.Contains(search));
+            query = query.Where(l =>
+                l.Name.Contains(search)
+                || l.Tagline.Contains(search)
+                || l.Description.Contains(search)
+            );
 
         if (categoryId.HasValue)
-            query = query.Where(l => l.CategoryMappings.Any(cm => cm.AppCategoryId == categoryId.Value));
+            query = query.Where(l =>
+                l.CategoryMappings.Any(cm => cm.AppCategoryId == categoryId.Value)
+            );
 
         if (publishedOnly == true)
             query = query.Where(l => l.IsPublished);
@@ -73,10 +86,7 @@ public class AppListingRepository : Repository<AppListing, Guid>, IAppListingRep
             _ => query.OrderByDescending(l => l.IsFeatured).ThenByDescending(l => l.CreatedAt),
         };
 
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync(ct);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, total);
     }
@@ -97,7 +107,10 @@ public class AppListingRepository : Repository<AppListing, Guid>, IAppListingRep
     }
 
     /// <summary>Adds a new category-to-listing mapping to the change tracker.</summary>
-    public async Task AddCategoryMappingAsync(AppCategoryMapping mapping, CancellationToken ct = default)
+    public async Task AddCategoryMappingAsync(
+        AppCategoryMapping mapping,
+        CancellationToken ct = default
+    )
     {
         await _dbContext.Set<AppCategoryMapping>().AddAsync(mapping, ct);
     }

@@ -16,7 +16,8 @@ public class DsrModuleExecutionConfiguration : IEntityTypeConfiguration<DsrModul
 
         builder.HasIndex(x => new { x.DataSubjectRequestId, x.ModuleName }).IsUnique();
 
-        builder.HasOne(x => x.DataSubjectRequest)
+        builder
+            .HasOne(x => x.DataSubjectRequest)
             .WithMany(x => x.ModuleExecutions)
             .HasForeignKey(x => x.DataSubjectRequestId)
             .OnDelete(DeleteBehavior.Cascade);

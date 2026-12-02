@@ -9,7 +9,8 @@
     "alreadyExists": "{entity} موجود بالفعل",
     "createSuccess": "تم إنشاء {entity} بنجاح",
     "updateSuccess": "تم تحديث {entity} بنجاح",
-    "deleteSuccess": "تم حذف {entity} بنجاح"
+    "deleteSuccess": "تم حذف {entity} بنجاح",
+    "concurrencyConflict": "تم تعديل السجل بواسطة عملية أخرى. يرجى التحديث وإعادة المحاولة."
   },
   "workspace": {
     "keyAlreadyExists": "مساحة العمل ذات المفتاح '{key}' موجودة بالفعل",
@@ -22,5 +23,91 @@
     "notOwner": "يمكنك فقط حذف الإعدادات المسبقة التي تملكها.",
     "emptyTheme": "لا يحتوي هذا الإعداد المسبق على بيانات سمة لتطبيقها.",
     "notVisible": "هذا الإعداد المسبق غير متاح لمؤسستك."
+  },
+  "auth": {
+    "invalidTenantId": "معرّف المؤسسة غير صالح.",
+    "invalidOtp": "رمز التحقق غير صالح أو منتهي الصلاحية.",
+    "impersonationWriteForbidden": "لا يمكن تعديل التفضيلات الشخصية ومساحات العمل المثبتة أثناء انتحال صفة مسؤول آخر.",
+    "ssoHandoffInvalid": "تذكرة متابعة تسجيل الدخول غير صالحة أو منتهية الصلاحية. يرجى المحاولة مرة أخرى.",
+    "ssoHandoffStateMismatch": "فشل التحقق من حالة الأمان لمتابعة تسجيل الدخول.",
+    "ssoHandoffDisabled": "متابعة تسجيل الدخول الموحدة غير مفعّلة على هذا الخادم.",
+    "magicLink": {
+      "invalidOrExpired": "رابط تسجيل الدخول غير صالح أو منتهي الصلاحية."
+    }
+  },
+  "qrLogin": {
+    "invalidSessionId": "معرّف جلسة تسجيل الدخول برمز QR غير صالح.",
+    "sessionNotFound": "جلسة تسجيل الدخول برمز QR غير موجودة أو منتهية الصلاحية.",
+    "invalidState": "لم يعد بالإمكان تحديث جلسة تسجيل الدخول برمز QR هذه.",
+    "approverUnavailable": "حساب المسؤول المعتمد غير متاح.",
+    "tenantMismatch": "لا يمكنك اعتماد أو رفض جلسة تسجيل دخول برمز QR تابعة لمساحة عمل مختلفة."
+  },
+  "signup": {
+    "subdomainInvalidFormat": "يجب أن يتكون النطاق الفرعي من 3 إلى 30 حرفًا إنجليزيًا صغيرًا أو رقمًا أو شرطة، وألا يبدأ أو ينتهي بشرطة أو يحتوي على شرطات متتالية.",
+    "subdomainReserved": "النطاق الفرعي '{subdomain}' محجوز ولا يمكن استخدامه."
+  },
+  "tenant": {
+    "reservedCode": "رمز المستأجر '{code}' محجوز ولا يمكن استخدامه.",
+    "internalDeleteForbidden": "لا يمكن حذف مساحات عمل الشركة الداخلية.",
+    "internalDeactivateForbidden": "لا يمكن تعطيل مساحات عمل الشركة الداخلية.",
+    "internalRollbackForbidden": "لا يمكن التراجع عن إنشاء مساحات عمل الشركة الداخلية.",
+    "internalPermissionsProtected": "تُدار صلاحيات مساحة عمل الشركة الداخلية عبر الإصدار الداخلي للمنصة ولا يمكن استبدالها مباشرة.",
+    "internalDomainProtected": "لا يمكن إزالة النطاقات الأساسية أو المُنشأة تلقائيًا لمساحة عمل الشركة الداخلية.",
+    "internalLocaleImmutable": "لا يمكن تعديل رمز الدولة أو المنطقة الزمنية لمساحة عمل الشركة الداخلية لأنها ثابتة.",
+    "require2FaFeatureDisabled": "لا يمكن تفعيل إلزام المصادقة الثنائية لأن ميزة المصادقة الثنائية (Identity.2FA.Enabled) معطلة لمساحة العمل هذه."
+  },
+  "menu": {
+    "systemSlugImmutable": "لا يمكن تعديل المعرّف البرمجي لعنصر قائمة نظام مدمج.",
+    "invalidSlugFormat": "يجب أن يتكون المعرّف البرمجي المخصص لعنصر القائمة من 1 إلى 100 حرف إنجليزي صغير أو رقم أو شرطة أو شرطة سفلية فقط."
+  },
+  "role": {
+    "invalidLandingTarget": "وجهة البدء المحددة غير صالحة أو يتعذر الوصول إليها.",
+    "landingEnforcedRequiresTarget": "يتطلب فرض وجهة البدء تحديد نظرة عامة أو مساحة عمل أو عنصر قائمة صالح.",
+    "landingTargetContextMismatch": "وجهة البدء المحددة غير متاحة في سياق هذا الدور."
+  },
+  "account": {
+    "invalidStartupTarget": "وجهة البدء المحددة غير صالحة أو غير متاحة في سياقك الحالي.",
+    "startupPreferencesTooLarge": "تتجاوز تفضيلات البدء الحد الأقصى للتخزين البالغ 4000 بايت.",
+    "workspaceEntryEnforcedByRole": "تم فرض صفحة البداية لمساحة العمل هذه بواسطة دور مُعيّن ولا يمكن تخصيصها شخصيًا.",
+    "invalidWorkspaceEntryTarget": "صفحة البداية المحددة لمساحة العمل غير صالحة أو غير متاحة في سياقك الحالي."
+  },
+  "passkey": {
+    "impersonationForbidden": "تسجيل مفتاح المرور محظور أثناء انتحال صفة مسؤول آخر.",
+    "registrationChallengeInvalid": "لم يتم العثور على تحدي تسجيل صالح. يرجى إعادة بدء التسجيل.",
+    "alreadyRegistered": "مفتاح المرور هذا مسجل بالفعل.",
+    "registrationFailed": "فشل تسجيل مفتاح المرور. استجابة المصادقة غير صالحة.",
+    "authChallengeInvalid": "لم يتم العثور على تحدي مصادقة صالح. يرجى إعادة بدء تسجيل الدخول.",
+    "invalidStoredCredential": "تنسيق بيانات اعتماد مفتاح المرور المخزنة غير صالح.",
+    "removeOwnOnly": "يمكنك فقط إزالة مفاتيح المرور الخاصة بك.",
+    "renameOwnOnly": "يمكنك فقط إعادة تسمية مفاتيح المرور الخاصة بك.",
+    "unsupportedAttachmentMode": "يجب أن يكون وضع إرفاق مفتاح المرور 'platform' أو 'hybrid' أو 'cross-platform'."
+  },
+  "sudo": {
+    "adminAuthRequired": "مطلوب مصادقة المسؤول.",
+    "biometricAdminAuthRequired": "مطلوب مصادقة المسؤول للتحقق الحيوي في وضع Sudo.",
+    "impersonationForbidden": "لا يُسمح بالتحقق في وضع Sudo أثناء انتحال صفة مسؤول آخر.",
+    "biometricImpersonationForbidden": "التحقق الحيوي في وضع Sudo محظور أثناء انتحال صفة مسؤول آخر.",
+    "passkeyChallengeInvalid": "لم يتم العثور على تحدي مفتاح مرور صالح لوضع Sudo. يرجى إعادة بدء التحقق.",
+    "challengeTokenMismatch": "فشل التحقق من رمز التحدي. يرجى إعادة بدء التحقق.",
+    "sessionContextMissing": "تفتقر جلسة المصادقة الحالية إلى معرّف 'sid' أو 'jti' صالح لربط تذكرة Sudo.",
+    "sessionClaimRequired": "مطلوب مطالبة جلسة مصادقة نشطة ('sid' أو 'jti') للتحقق من تصعيد Sudo.",
+    "required": "مطلوب رمز X-Sudo-Token أو تذكرة تحقق تصعيدية لهذه العملية المحمية.",
+    "requiredForPasskeyRegistration": "يلزم تصعيد Sudo التشفيري قبل تسجيل مفتاح مرور.",
+    "tokenInvalid": "فشل التحقق من التوقيع التشفيري لتذكرة Sudo المقدمة.",
+    "expired": "انتهت صلاحية تذكرة تصعيد Sudo. يرجى إعادة التحقق للمتابعة.",
+    "sessionMismatch": "تذكرة Sudo مرتبطة بمسؤول أو جلسة مصادقة مختلفة.",
+    "revokedOrExpired": "لم تعد تذكرة Sudo نشطة في حالة الجلسة الموزعة.",
+    "ticketAccountUnavailable": "لم تعد تذكرة Sudo نشطة لأن حساب المسؤول غير متاح.",
+    "policyDowngradeRefused": "لم يعد عامل التصعيد الخاص بك يفي بسياسة المصادقة الإلزامية لحسابك. يرجى إعادة المصادقة بأقوى عامل مسجل لديك.",
+    "adminAccountInactive": "حساب المسؤول غير نشط.",
+    "noEnrolledPasskeys": "لم يتم العثور على مفاتيح مرور نشطة مسجلة لهذا المسؤول.",
+    "bruteForceLockedUntil": "تم قفل التحقق من وضع Sudo مؤقتًا حتى {lockedUntil} بعد محاولات فاشلة متكررة.",
+    "tooManyFailedAttemptsLocked": "محاولات تحقق فاشلة كثيرة جدًا في وضع Sudo. تم قفل التحقق حتى {lockedUntil}.",
+    "verificationFailed": "فشل التحقق التصعيدي لوضع Sudo. تحقق من بيانات الاعتماد وحاول مرة أخرى.",
+    "invalidMethod": "يجب أن تكون طريقة وضع Sudo هي 'passkey' أو 'totp' أو 'password'.",
+    "policyRequiresPasskey": "تتطلب سياسة أمان الحساب مفتاح مرور FIDO2 للتحقق التصعيدي لوضع Sudo. يُحظر الرجوع إلى عامل أضعف.",
+    "policyRequiresTwoFactor": "تُلزم سياسة أمان الحساب أو المؤسسة بالتحقق متعدد العوامل لوضع Sudo (مفتاح مرور أو TOTP). يُحظر الاكتفاء بكلمة المرور.",
+    "factorNotAvailable": "عامل التحقق '{method}' غير مسجل أو غير مسموح به بموجب سياسة الأمان '{policy}'.",
+    "lastCredentialLocked": "لا يمكن إزالة مفتاح المرور الوحيد المسجل بينما المصادقة متعددة العوامل إلزامية أو لا توجد كلمة مرور احتياطية تحمي حسابك."
   }
 }

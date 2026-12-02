@@ -1,4 +1,5 @@
-﻿using Marketplace.Application.DTOs;
+﻿using Core.Application.Abstractions;
+using Marketplace.Application.DTOs;
 using Marketplace.Domain.Enums;
 
 namespace Marketplace.Application.Queries;
@@ -36,17 +37,21 @@ public sealed record GetDeveloperProfileByTenantQuery(Guid TenantId)
 /// <summary>
 /// Represents the GetAppListingByIdQuery type.
 /// </summary>
-public sealed record GetAppListingByIdQuery(Guid Id)
-    : IQuery<Result<AppListingResponse>>;
+public sealed record GetAppListingByIdQuery(Guid Id) : IQuery<Result<AppListingResponse>>;
 
 /// <summary>Retrieves a paginated list of app listings with search, category, publication, and pricing filters.</summary>
 /// <summary>
 /// Represents the GetAppListingsQuery type.
 /// </summary>
 public sealed record GetAppListingsQuery(
-    int Page, int PageSize, string? Search, Guid? CategoryId, bool? PublishedOnly,
-    PricingModel? PricingModel, string? SortBy)
-    : IQuery<Result<PagedResult<AppListingListResponse>>>;
+    int Page,
+    int PageSize,
+    string? Search,
+    Guid? CategoryId,
+    bool? PublishedOnly,
+    PricingModel? PricingModel,
+    string? SortBy
+) : IQuery<Result<PagedResult<AppListingListResponse>>>;
 
 /// <summary>Retrieves featured/promoted app listings for the storefront hero section.</summary>
 /// <summary>
@@ -63,15 +68,13 @@ public sealed record GetFeaturedListingsQuery(int Limit)
 /// <summary>
 /// Represents the GetAppCategoriesQuery type.
 /// </summary>
-public sealed record GetAppCategoriesQuery()
-    : IQuery<Result<List<AppCategoryResponse>>>;
+public sealed record GetAppCategoriesQuery() : IQuery<Result<List<AppCategoryResponse>>>;
 
 /// <summary>Retrieves a single marketplace category by ID.</summary>
 /// <summary>
 /// Represents the GetAppCategoryByIdQuery type.
 /// </summary>
-public sealed record GetAppCategoryByIdQuery(Guid Id)
-    : IQuery<Result<AppCategoryResponse>>;
+public sealed record GetAppCategoryByIdQuery(Guid Id) : IQuery<Result<AppCategoryResponse>>;
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP SUBMISSION QUERIES
@@ -88,8 +91,7 @@ public sealed record GetAppSubmissionsQuery(int Page, int PageSize, SubmissionSt
 /// <summary>
 /// Represents the GetAppSubmissionByIdQuery type.
 /// </summary>
-public sealed record GetAppSubmissionByIdQuery(Guid Id)
-    : IQuery<Result<AppSubmissionResponse>>;
+public sealed record GetAppSubmissionByIdQuery(Guid Id) : IQuery<Result<AppSubmissionResponse>>;
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  APP REVIEW QUERIES
@@ -111,7 +113,12 @@ public sealed record GetAppReviewsQuery(Guid AppListingId, int Page, int PageSiz
 /// Represents the GetAppPurchasesQuery type.
 /// </summary>
 public sealed record GetAppPurchasesQuery(int Page, int PageSize, Guid? TenantId)
-    : IQuery<Result<PagedResult<AppPurchaseResponse>>>;
+    : IQuery<Result<PagedResult<AppPurchaseResponse>>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Marketplace.Enabled";
+}
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  DEVELOPER PAYOUT QUERIES
@@ -122,4 +129,9 @@ public sealed record GetAppPurchasesQuery(int Page, int PageSize, Guid? TenantId
 /// Represents the GetDeveloperPayoutsQuery type.
 /// </summary>
 public sealed record GetDeveloperPayoutsQuery(Guid DeveloperProfileId, int Page, int PageSize)
-    : IQuery<Result<PagedResult<DeveloperPayoutListResponse>>>;
+    : IQuery<Result<PagedResult<DeveloperPayoutListResponse>>>,
+        IRequireFeature
+{
+    /// <inheritdoc />
+    public string RequiredFeatureName => "Marketplace.Enabled";
+}

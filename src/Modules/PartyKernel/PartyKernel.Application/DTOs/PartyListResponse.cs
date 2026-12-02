@@ -17,4 +17,3 @@ public sealed record PartyListResponse(
     string? PrimaryEmail = null,
     IReadOnlyList<string>? Roles = null
 );
-

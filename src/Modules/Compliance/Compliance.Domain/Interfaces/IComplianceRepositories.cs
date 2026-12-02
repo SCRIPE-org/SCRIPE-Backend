@@ -18,8 +18,15 @@ public interface IRegulationProfileRepository : IRepository<RegulationProfile, G
 /// </summary>
 public interface IConsentPurposeRepository : IRepository<ConsentPurpose, Guid>
 {
-    Task<List<ConsentPurpose>> GetByRegulationAsync(Guid regulationProfileId, CancellationToken ct = default);
-    Task<ConsentPurpose?> GetByKeyAsync(string key, Guid regulationProfileId, CancellationToken ct = default);
+    Task<List<ConsentPurpose>> GetByRegulationAsync(
+        Guid regulationProfileId,
+        CancellationToken ct = default
+    );
+    Task<ConsentPurpose?> GetByKeyAsync(
+        string key,
+        Guid regulationProfileId,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -28,7 +35,11 @@ public interface IConsentPurposeRepository : IRepository<ConsentPurpose, Guid>
 public interface IConsentRecordRepository : IRepository<ConsentRecord, Guid>
 {
     Task BulkInsertAsync(IEnumerable<ConsentRecord> records, CancellationToken ct = default);
-    Task<List<ConsentRecord>> GetHistoryAsync(Guid subjectId, SubjectType subjectType, CancellationToken ct = default);
+    Task<List<ConsentRecord>> GetHistoryAsync(
+        Guid subjectId,
+        SubjectType subjectType,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -36,10 +47,17 @@ public interface IConsentRecordRepository : IRepository<ConsentRecord, Guid>
 /// </summary>
 public interface IConsentSnapshotRepository : IRepository<ConsentSnapshot, Guid>
 {
-    Task<List<ConsentSnapshot>> GetBySubjectAsync(Guid subjectId, SubjectType subjectType, CancellationToken ct = default);
+    Task<List<ConsentSnapshot>> GetBySubjectAsync(
+        Guid subjectId,
+        SubjectType subjectType,
+        CancellationToken ct = default
+    );
     Task UpsertAsync(ConsentSnapshot snapshot, CancellationToken ct = default);
     Task<Dictionary<string, int>> GetOptInRatesAsync(Guid tenantId, CancellationToken ct = default);
-    Task<List<Guid>> GetSubjectsRequiringReConsentAsync(Guid tenantId, CancellationToken ct = default);
+    Task<List<Guid>> GetSubjectsRequiringReConsentAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns all active (Granted) snapshots for <paramref name="purposeId"/>
@@ -50,7 +68,8 @@ public interface IConsentSnapshotRepository : IRepository<ConsentSnapshot, Guid>
     Task<List<ConsentSnapshot>> GetSnapshotsWithStaleVersionAsync(
         Guid purposeId,
         string currentVersion,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -58,13 +77,21 @@ public interface IConsentSnapshotRepository : IRepository<ConsentSnapshot, Guid>
 /// </summary>
 public interface IDataSubjectRequestRepository : IRepository<DataSubjectRequest, Guid>
 {
-    Task<List<DataSubjectRequest>> GetApprovedForExecutionAsync(int batchSize, CancellationToken ct = default);
+    Task<List<DataSubjectRequest>> GetApprovedForExecutionAsync(
+        int batchSize,
+        CancellationToken ct = default
+    );
     Task<List<DataSubjectRequest>> GetApproachingDeadlineAsync(CancellationToken ct = default);
-    Task<List<DataSubjectRequest>> GetExpiredExportsAsync(DateTime threshold, CancellationToken ct = default);
+    Task<List<DataSubjectRequest>> GetExpiredExportsAsync(
+        DateTime threshold,
+        CancellationToken ct = default
+    );
+
     /// <summary>
     /// Returns DSR with StatusHistory using AsNoTracking — for read-only queries only.
     /// </summary>
     Task<DataSubjectRequest?> GetWithHistoryAsync(Guid id, CancellationToken ct = default);
+
     /// <summary>
     /// Returns DSR with StatusHistory using EF change tracking — use ONLY for write operations
     /// (ReviewDsr, CancelDsr, ConfirmErasure). This prevents DbUpdateConcurrencyException.
@@ -78,7 +105,10 @@ public interface IDataSubjectRequestRepository : IRepository<DataSubjectRequest,
 public interface IDsrModuleExecutionRepository : IRepository<DsrModuleExecution, Guid>
 {
     Task<List<DsrModuleExecution>> GetByDsrAsync(Guid dsrId, CancellationToken ct = default);
-    Task<List<DsrModuleExecution>> GetFailedForRetryAsync(Guid dsrId, CancellationToken ct = default);
+    Task<List<DsrModuleExecution>> GetFailedForRetryAsync(
+        Guid dsrId,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -86,7 +116,10 @@ public interface IDsrModuleExecutionRepository : IRepository<DsrModuleExecution,
 /// </summary>
 public interface IRetentionPolicyRepository : IRepository<RetentionPolicy, Guid>
 {
-    Task<List<RetentionPolicy>> GetDueForEvaluationAsync(int batchSize, CancellationToken ct = default);
+    Task<List<RetentionPolicy>> GetDueForEvaluationAsync(
+        int batchSize,
+        CancellationToken ct = default
+    );
     Task<List<RetentionPolicy>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default);
 }
 
@@ -95,7 +128,12 @@ public interface IRetentionPolicyRepository : IRepository<RetentionPolicy, Guid>
 /// </summary>
 public interface IRetentionExecutionRepository : IRepository<RetentionExecution, Guid>
 {
-    Task<List<RetentionExecution>> GetByPolicyAsync(Guid policyId, int page, int pageSize, CancellationToken ct = default);
+    Task<List<RetentionExecution>> GetByPolicyAsync(
+        Guid policyId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -103,7 +141,10 @@ public interface IRetentionExecutionRepository : IRepository<RetentionExecution,
 /// </summary>
 public interface IDataInventoryRepository : IRepository<DataInventoryItem, Guid>
 {
-    Task<List<DataInventoryItem>> GetByModuleAsync(string moduleName, CancellationToken ct = default);
+    Task<List<DataInventoryItem>> GetByModuleAsync(
+        string moduleName,
+        CancellationToken ct = default
+    );
     Task BulkUpsertAsync(IEnumerable<DataInventoryItem> items, CancellationToken ct = default);
 
     /// <summary>
@@ -114,15 +155,18 @@ public interface IDataInventoryRepository : IRepository<DataInventoryItem, Guid>
         ISpecification<DataInventoryItem> spec,
         int page,
         int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
-
 
 /// <summary>
 /// Interface detailing the abstract methods and method signatures for handling compliance report repository actions.
 /// </summary>
 public interface IComplianceReportRepository : IRepository<ComplianceReport, Guid>
 {
-    Task<List<ComplianceReport>> GetExpiredAsync(DateTime threshold, CancellationToken ct = default);
+    Task<List<ComplianceReport>> GetExpiredAsync(
+        DateTime threshold,
+        CancellationToken ct = default
+    );
     Task<List<ComplianceReport>> GetPendingReportsAsync(CancellationToken ct = default);
 }

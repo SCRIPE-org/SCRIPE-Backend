@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using CustomFields.Application.Tests.TestSupport;
 using CustomFields.Domain.Entities;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Services;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -29,7 +29,11 @@ public class EntityReferenceCleanupServiceTests
     private static EntityReferenceCleanupService Service(CustomFieldsDbContext context) =>
         new(context, NullLogger<EntityReferenceCleanupService>.Instance);
 
-    private static CustomFieldValue LegacyReference(Guid targetId, Guid? tenantId, string key = TargetKey) =>
+    private static CustomFieldValue LegacyReference(
+        Guid targetId,
+        Guid? tenantId,
+        string key = TargetKey
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -41,7 +45,11 @@ public class EntityReferenceCleanupServiceTests
             ValueTargetEntityId = targetId,
         };
 
-    private static EntityFieldValue CurrentReference(Guid targetId, Guid? tenantId, string key = TargetKey) =>
+    private static EntityFieldValue CurrentReference(
+        Guid targetId,
+        Guid? tenantId,
+        string key = TargetKey
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -104,14 +112,22 @@ public class EntityReferenceCleanupServiceTests
             await seed.SaveChangesAsync();
         }
 
-        await using var jobScope = CustomFieldsTestDbContextFactory.Create(tenantId: null, databaseName);
+        await using var jobScope = CustomFieldsTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName
+        );
         var result = await Service(jobScope).ClearReferencesToAsync(TargetKey, targetId, default);
 
-        result.Total.Should().Be(2, "a tenant-less job scope must still clear a tenant-scoped tenant's references");
+        result
+            .Total.Should()
+            .Be(2, "a tenant-less job scope must still clear a tenant-scoped tenant's references");
 
         // Re-read as the tenant to confirm the clear actually persisted, not merely that the service
         // counted rows it had loaded.
-        await using var tenantScope = CustomFieldsTestDbContextFactory.Create(TenantId, databaseName);
+        await using var tenantScope = CustomFieldsTestDbContextFactory.Create(
+            TenantId,
+            databaseName
+        );
         (await tenantScope.CustomFieldValues.SingleAsync()).ValueTargetEntityId.Should().BeNull();
         (await tenantScope.EntityFieldValues.SingleAsync()).ValueTargetEntityId.Should().BeNull();
     }
@@ -137,8 +153,8 @@ public class EntityReferenceCleanupServiceTests
         var survivingLegacy = await context.CustomFieldValues.SingleAsync(v => v.Id == legacy.Id);
         var survivingCurrent = await context.EntityFieldValues.SingleAsync(v => v.Id == current.Id);
 
-        survivingLegacy.IsDeleted.Should().BeFalse("clearing must not become a soft delete");
-        survivingCurrent.IsDeleted.Should().BeFalse("clearing must not become a soft delete");
+        survivingLegacy.IsDeleted.Should().BeFalse();
+        survivingCurrent.IsDeleted.Should().BeFalse();
         survivingLegacy.OwnerEntityId.Should().Be(legacyOwner);
         survivingCurrent.FieldDefinitionId.Should().Be(currentDefinitionId);
     }
@@ -161,7 +177,7 @@ public class EntityReferenceCleanupServiceTests
 
         value.ValueText.Should().Be("kept");
         value.ValueNumber.Should().Be(42m);
-        value.ValueBoolean.Should().BeTrue();
+        (value.ValueBoolean == true).Should().BeTrue();
         value.ValueTargetEntityTypeKey.Should().BeNull();
         value.ValueTargetEntityId.Should().BeNull();
     }
@@ -177,11 +193,14 @@ public class EntityReferenceCleanupServiceTests
         context.EntityFieldValues.AddRange(doomed, survivor);
         await context.SaveChangesAsync();
 
-        var result = await Service(context).ClearReferencesToAsync(TargetKey, deletedTarget, default);
+        var result = await Service(context)
+            .ClearReferencesToAsync(TargetKey, deletedTarget, default);
 
         result.Total.Should().Be(1);
         doomed.ValueTargetEntityId.Should().BeNull();
-        survivor.ValueTargetEntityId.Should().Be(livingTarget, "a reference to a row that still exists must survive");
+        survivor
+            .ValueTargetEntityId.Should()
+            .Be(livingTarget, "a reference to a row that still exists must survive");
     }
 
     [Fact]
@@ -235,7 +254,7 @@ public class EntityReferenceCleanupServiceTests
 
         context.EntityFieldValues.Remove(value);
         await context.SaveChangesAsync();
-        value.IsDeleted.Should().BeTrue("BaseDbContext converts a tracked delete into a soft delete");
+        value.IsDeleted.Should().BeTrue();
 
         var result = await Service(context).ClearReferencesToAsync(TargetKey, targetId, default);
 
@@ -252,7 +271,8 @@ public class EntityReferenceCleanupServiceTests
         context.EntityFieldValues.Add(unrelated);
         await context.SaveChangesAsync();
 
-        var result = await Service(context).ClearReferencesToAsync(TargetKey, Guid.NewGuid(), default);
+        var result = await Service(context)
+            .ClearReferencesToAsync(TargetKey, Guid.NewGuid(), default);
 
         result.Total.Should().Be(0);
         unrelated.ValueTargetEntityId.Should().NotBeNull();
@@ -270,7 +290,9 @@ public class EntityReferenceCleanupServiceTests
 
         var result = await Service(context).ClearReferencesToAsync(blankKey, targetId, default);
 
-        result.Total.Should().Be(0, "a blank key cannot identify a target, so no clearing could be correct");
+        result
+            .Total.Should()
+            .Be(0, "a blank key cannot identify a target, so no clearing could be correct");
     }
 
     [Fact]
@@ -307,8 +329,12 @@ public class EntityReferenceCleanupServiceTests
 
         result.EntityFieldValuesCleared.Should().Be(5);
         result.CustomFieldValuesCleared.Should().Be(5);
-        (await context.EntityFieldValues.CountAsync(v => v.ValueTargetEntityId != null)).Should().Be(0);
-        (await context.CustomFieldValues.CountAsync(v => v.ValueTargetEntityId != null)).Should().Be(0);
+        (await context.EntityFieldValues.CountAsync(v => v.ValueTargetEntityId != null))
+            .Should()
+            .Be(0);
+        (await context.CustomFieldValues.CountAsync(v => v.ValueTargetEntityId != null))
+            .Should()
+            .Be(0);
     }
 
     [Fact]

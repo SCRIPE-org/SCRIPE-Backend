@@ -20,7 +20,8 @@ public class ConsentRecordConfiguration : IEntityTypeConfiguration<ConsentRecord
         builder.HasIndex(x => new { x.TenantId, x.SubjectId });
         builder.HasIndex(x => x.PurposeId);
 
-        builder.HasOne(x => x.Purpose)
+        builder
+            .HasOne(x => x.Purpose)
             .WithMany()
             .HasForeignKey(x => x.PurposeId)
             .OnDelete(DeleteBehavior.Restrict);

@@ -17,6 +17,7 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class BookingHold : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Same-module reference to the owning Reservation (ordinary FK, no navigation back).</summary>
@@ -33,11 +34,13 @@ public class BookingHold : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>The caller-supplied idempotency token this hold was created under. Unique per tenant (D-09/§5.4).</summary>
     public string IdempotencyKey { get; set; } = string.Empty;
 
+    /// <summary>Current lifecycle status of this hold (Active, Converted, Released, or Expired).</summary>
     public BookingHoldStatus Status { get; set; } = BookingHoldStatus.Active;
 
     /// <summary>UTC instant this hold lapses if not converted. The (future) hold-expiry job's CAS target alongside <see cref="Status"/>.</summary>
     public DateTime ExpiresAtUtc { get; set; }
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

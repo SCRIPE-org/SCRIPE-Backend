@@ -12,10 +12,8 @@ public static class DependencyInjection
     /// <summary>
     /// Add Analytics Application services.
     /// </summary>
-    public static IServiceCollection AddAnalyticsApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddAnalyticsApplication(this IServiceCollection services)
     {
-
         return services;
     }
 

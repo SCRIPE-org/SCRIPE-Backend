@@ -1,6 +1,6 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands.Compensation;
 using Hrms.Application.DTOs;

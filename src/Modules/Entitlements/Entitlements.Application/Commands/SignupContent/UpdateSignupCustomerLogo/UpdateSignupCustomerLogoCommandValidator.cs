@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.SignupContent.UpdateSignupCustomerLo
 /// <summary>
 /// Validator for UpdateSignupCustomerLogoCommand.
 /// </summary>
-public sealed class UpdateSignupCustomerLogoCommandValidator : AbstractValidator<UpdateSignupCustomerLogoCommand>
+public sealed class UpdateSignupCustomerLogoCommandValidator
+    : AbstractValidator<UpdateSignupCustomerLogoCommand>
 {
     public UpdateSignupCustomerLogoCommandValidator()
     {

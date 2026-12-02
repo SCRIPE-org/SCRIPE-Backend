@@ -15,7 +15,8 @@ public sealed partial class UpdateCustomFieldCommandHandler
         private async Task<Result> ValidateRulesInvariantsAsync(
             CustomField entity,
             UpdateCustomFieldCommand request,
-            CancellationToken ct)
+            CancellationToken ct
+        )
         {
             var becomingRequired = request.IsRequired && !entity.IsRequired;
             var becomingInactive = !request.IsActive && entity.IsActive;
@@ -27,21 +28,37 @@ public sealed partial class UpdateCustomFieldCommandHandler
             var siblings = await _repository.GetActiveByEntityTypeAsync(entity.EntityTypeKey, ct);
             var rules = await _visibilityRules.LoadAsync(siblings, null, ct);
 
-            if (becomingRequired
-                && rules.Any(r => string.Equals(
-                    r.TargetFieldKey, entity.Key, StringComparison.OrdinalIgnoreCase)))
+            if (
+                becomingRequired
+                && rules.Any(r =>
+                    string.Equals(r.TargetFieldKey, entity.Key, StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    _l["customFields.visibilityRules.cannotRequireRuledField", new { key = entity.Key }]);
+                    _l[
+                        "customFields.visibilityRules.cannotRequireRuledField",
+                        new { key = entity.Key }
+                    ]
+                );
             }
 
             if (becomingInactive)
             {
                 var dependents = rules
-                    .Where(r => FieldVisibilityExpression.TryParse(r.ExpressionJson, out var expression, out _)
+                    .Where(r =>
+                        FieldVisibilityExpression.TryParse(
+                            r.ExpressionJson,
+                            out var expression,
+                            out _
+                        )
                         && string.Equals(
-                            expression!.VisibleWhen.FieldKey, entity.Key, StringComparison.OrdinalIgnoreCase))
+                            expression!.VisibleWhen.FieldKey,
+                            entity.Key,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                     .Select(r => r.TargetFieldKey)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
@@ -49,8 +66,11 @@ public sealed partial class UpdateCustomFieldCommandHandler
                 {
                     return Error.Validation(
                         ErrorCodes.ValidationFailed,
-                        _l["customFields.visibilityRules.operandStillInUse",
-                            new { key = entity.Key, fields = string.Join(", ", dependents) }]);
+                        _l[
+                            "customFields.visibilityRules.operandStillInUse",
+                            new { key = entity.Key, fields = string.Join(", ", dependents) }
+                        ]
+                    );
                 }
             }
 

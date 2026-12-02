@@ -25,13 +25,18 @@ public static class GeoIpHelper
     /// Header-based country detection. <paramref name="originVerified"/> MUST be true for
     /// CF/proxy headers to be honored (pass <c>HttpContext.IsCloudflareOriginVerified()</c>).
     /// </summary>
-    public static string? DetectCountryFromHeaders(HttpRequest request, GeoIpOptions options, bool originVerified)
+    public static string? DetectCountryFromHeaders(
+        HttpRequest request,
+        GeoIpOptions options,
+        bool originVerified
+    )
     {
         // 0. Debug override — local dev / QA only; highest priority so QA can force a country.
         if (options.AllowDebugCountryOverride)
         {
-            var debugCountry = request.Query["debugCountry"].FirstOrDefault()
-                               ?? request.Headers["X-Debug-Country"].FirstOrDefault();
+            var debugCountry =
+                request.Query["debugCountry"].FirstOrDefault()
+                ?? request.Headers["X-Debug-Country"].FirstOrDefault();
             if (IsValidCountry(debugCountry))
                 return debugCountry!.ToUpperInvariant();
         }
@@ -66,6 +71,6 @@ public static class GeoIpHelper
     private static bool IsValidCountry(string? code) =>
         !string.IsNullOrWhiteSpace(code)
         && code.Length == 2
-        && code != "XX"   // Cloudflare "unknown"
-        && code != "T1";  // Cloudflare "Tor"
+        && code != "XX" // Cloudflare "unknown"
+        && code != "T1"; // Cloudflare "Tor"
 }

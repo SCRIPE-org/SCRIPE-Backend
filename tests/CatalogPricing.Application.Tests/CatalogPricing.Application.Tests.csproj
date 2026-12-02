@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -14,13 +13,13 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
-    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="AstraFlow.Assertions" />
     <PackageReference Include="NSubstitute" Version="6.*" />
-    <PackageReference Include="AstraFlow.Testing" Version="1.12.0" />
+    <PackageReference Include="AstraFlow.Testing" />
     <!-- Test-only, in-process EF provider (no Docker/external DB) used to exercise the real
          EF configurations (tenant filter, indexes-as-constraints-where-enforceable) rather than
          only mocking IRepository interfaces. Version matches the other EF packages in this repo. -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.13" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.14" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,5 +32,4 @@
     <ProjectReference Include="../../src/Modules/CatalogPricing/CatalogPricing.Infrastructure/CatalogPricing.Infrastructure.csproj" />
     <ProjectReference Include="../TestCommon/TestCommon.csproj" />
   </ItemGroup>
-
 </Project>

@@ -18,7 +18,12 @@ public sealed class PartyProfileSecurityTests
         var parties = Substitute.For<IPartyRepository>();
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.TenantId.Returns((Guid?)null);
-        var handler = CreateHandler(parties, currentUser, Substitute.For<IPartyPersonRepository>(), EmptyRestrictions());
+        var handler = CreateHandler(
+            parties,
+            currentUser,
+            Substitute.For<IPartyPersonRepository>(),
+            EmptyRestrictions()
+        );
 
         var result = await handler.Handle(new(Guid.NewGuid()), default);
 
@@ -35,13 +40,17 @@ public sealed class PartyProfileSecurityTests
         var currentUser = User(tenant);
         currentUser.HasPermissionForTenant("party-people.view", tenant).Returns(false);
         var parties = Substitute.For<IPartyRepository>();
-        parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(new Party
-        {
-            Id = partyId,
-            TenantId = tenant,
-            Type = PartyType.Person,
-            DisplayName = "Mariam",
-        });
+        parties
+            .GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenant,
+                    Type = PartyType.Person,
+                    DisplayName = "Mariam",
+                }
+            );
         var people = Substitute.For<IPartyPersonRepository>();
         var handler = CreateHandler(parties, currentUser, people, EmptyRestrictions(), partyId);
 
@@ -49,7 +58,9 @@ public sealed class PartyProfileSecurityTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.Forbidden, result.Error.Code);
-        await people.DidNotReceive().GetByPartyIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await people
+            .DidNotReceive()
+            .GetByPartyIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -60,25 +71,36 @@ public sealed class PartyProfileSecurityTests
         var currentUser = User(tenant);
         currentUser.HasPermissionForTenant("party-people.view", tenant).Returns(true);
         var parties = Substitute.For<IPartyRepository>();
-        parties.GetByIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(new Party
-        {
-            Id = partyId,
-            TenantId = tenant,
-            Type = PartyType.Person,
-            DisplayName = "Mariam",
-            CreatedAt = DateTime.UtcNow,
-            ModifiedAt = DateTime.UtcNow,
-        });
+        parties
+            .GetByIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new Party
+                {
+                    Id = partyId,
+                    TenantId = tenant,
+                    Type = PartyType.Person,
+                    DisplayName = "Mariam",
+                    CreatedAt = DateTime.UtcNow,
+                    ModifiedAt = DateTime.UtcNow,
+                }
+            );
         var people = Substitute.For<IPartyPersonRepository>();
-        people.GetByPartyIdAsync(partyId, Arg.Any<CancellationToken>()).Returns(new PartyPerson
-        {
-            PartyId = partyId,
-            TenantId = tenant,
-            FullName = "Mariam",
-        });
+        people
+            .GetByPartyIdAsync(partyId, Arg.Any<CancellationToken>())
+            .Returns(
+                new PartyPerson
+                {
+                    PartyId = partyId,
+                    TenantId = tenant,
+                    FullName = "Mariam",
+                }
+            );
         var restrictions = EmptyRestrictions();
-        restrictions.GetRestrictedFieldsAsync("party-people", Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new HashSet<string>(["FullName"], StringComparer.OrdinalIgnoreCase)));
+        restrictions
+            .GetRestrictedFieldsAsync("party-people", Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(new HashSet<string>(["FullName"], StringComparer.OrdinalIgnoreCase))
+            );
         var handler = CreateHandler(parties, currentUser, people, restrictions, partyId);
 
         var result = await handler.Handle(new(partyId), default);
@@ -101,7 +123,8 @@ public sealed class PartyProfileSecurityTests
     private static IRestrictedFieldsResolver EmptyRestrictions()
     {
         var restrictions = Substitute.For<IRestrictedFieldsResolver>();
-        restrictions.GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        restrictions
+            .GetRestrictedFieldsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         return restrictions;
     }
@@ -111,7 +134,8 @@ public sealed class PartyProfileSecurityTests
         ICurrentUser currentUser,
         IPartyPersonRepository people,
         IRestrictedFieldsResolver restrictions,
-        Guid partyId = default)
+        Guid partyId = default
+    )
     {
         var ids = Substitute.For<IIdEncryptionService>();
         ids.TryDecrypt("party-token").Returns(partyId == Guid.Empty ? Guid.NewGuid() : partyId);
@@ -123,6 +147,7 @@ public sealed class PartyProfileSecurityTests
             ids,
             currentUser,
             restrictions,
-            Substitute.For<ILocalizer>());
+            Substitute.For<ILocalizer>()
+        );
     }
 }

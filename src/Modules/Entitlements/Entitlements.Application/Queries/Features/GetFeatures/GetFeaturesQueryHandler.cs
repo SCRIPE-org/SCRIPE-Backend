@@ -1,10 +1,10 @@
-using Entitlements.Application.Queries.Features.GetFeatures;
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Projections;
+using Entitlements.Application.Queries.Features.GetFeatures;
 using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,8 +43,7 @@ public sealed class GetFeaturesQueryHandler
         {
             var s = $"%{request.Search}%";
             query = query.Where(f =>
-                EF.Functions.Like(f.Name, s)
-                || EF.Functions.Like(f.DisplayNameEn, s)
+                EF.Functions.Like(f.Name, s) || EF.Functions.Like(f.DisplayNameEn, s)
             );
         }
 
@@ -59,10 +58,9 @@ public sealed class GetFeaturesQueryHandler
             .ToListAsync(ct);
 
         // Encrypt IDs post-materialization (projections select raw GUIDs from database)
-        var encryptedItems = items.Select(f => f with
-        {
-            Id = _idEncryption.Encrypt(Guid.Parse(f.Id))
-        }).ToList();
+        var encryptedItems = items
+            .Select(f => f with { Id = _idEncryption.Encrypt(Guid.Parse(f.Id)) })
+            .ToList();
 
         return new PagedResult<FeatureListResponse>(
             encryptedItems,

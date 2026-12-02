@@ -1,5 +1,5 @@
 using Core.Application.Abstractions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands.Payroll;
 using Hrms.Application.DTOs;

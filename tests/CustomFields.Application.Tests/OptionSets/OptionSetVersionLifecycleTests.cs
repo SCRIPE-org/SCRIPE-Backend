@@ -20,7 +20,8 @@ public sealed class OptionSetVersionLifecycleTests
     private static readonly DateTime Now = new(2026, 8, 21, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly IOptionSetRepository _sets = Substitute.For<IOptionSetRepository>();
-    private readonly IOptionSetVersionRepository _versions = Substitute.For<IOptionSetVersionRepository>();
+    private readonly IOptionSetVersionRepository _versions =
+        Substitute.For<IOptionSetVersionRepository>();
     private readonly IOptionSetItemRepository _items = Substitute.For<IOptionSetItemRepository>();
     private readonly IIdEncryptionService _enc = Substitute.For<IIdEncryptionService>();
     private readonly ICustomFieldsUnitOfWork _uow = Substitute.For<ICustomFieldsUnitOfWork>();
@@ -81,18 +82,27 @@ public sealed class OptionSetVersionLifecycleTests
 
         OptionSetVersion? captured = null;
         await _versions.AddAsync(
-            Arg.Do<OptionSetVersion>(v => captured = v), Arg.Any<CancellationToken>());
+            Arg.Do<OptionSetVersion>(v => captured = v),
+            Arg.Any<CancellationToken>()
+        );
 
-        var result = await AddVersion().Handle(
-            new CreateOptionSetVersionCommand("set", [new OptionSetItemInput("u18", "Under 18")]),
-            CancellationToken.None);
+        var result = await AddVersion()
+            .Handle(
+                new CreateOptionSetVersionCommand(
+                    "set",
+                    [new OptionSetItemInput("u18", "Under 18")]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         captured!.VersionNumber.Should().Be(5);
         // Never straight to Published: that would bypass the only place the one-Published invariant is
         // enforced.
         captured.Status.Should().Be(FieldVersionStatus.Draft);
-        captured.TenantId.Should().Be(TenantId, "denormalized from the parent set, not from the caller");
+        captured
+            .TenantId.Should()
+            .Be(TenantId, "denormalized from the parent set, not from the caller");
     }
 
     [Fact]
@@ -100,8 +110,8 @@ public sealed class OptionSetVersionLifecycleTests
     {
         // Not a harmless no-op: binding a field to an empty version would deactivate every set-owned
         // option that field shows.
-        var result = await AddVersion().Handle(
-            new CreateOptionSetVersionCommand("set", []), CancellationToken.None);
+        var result = await AddVersion()
+            .Handle(new CreateOptionSetVersionCommand("set", []), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
@@ -114,11 +124,17 @@ public sealed class OptionSetVersionLifecycleTests
         // Case-insensitive because the bind-time collision check is. A version holding both "u18" and
         // "U18" would pass a case-sensitive check here and then collide against a single local option
         // at bind time, where the refusal is far harder to interpret.
-        var result = await AddVersion().Handle(
-            new CreateOptionSetVersionCommand(
-                "set",
-                [new OptionSetItemInput("u18", "Under 18"), new OptionSetItemInput("U18", "Under 18")]),
-            CancellationToken.None);
+        var result = await AddVersion()
+            .Handle(
+                new CreateOptionSetVersionCommand(
+                    "set",
+                    [
+                        new OptionSetItemInput("u18", "Under 18"),
+                        new OptionSetItemInput("U18", "Under 18"),
+                    ]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Unique);
@@ -134,9 +150,14 @@ public sealed class OptionSetVersionLifecycleTests
         // retroactively what those values mean, with no record that it happened.
         GivenVersion(FieldVersionStatus.Published);
 
-        var result = await EditDraft().Handle(
-            new UpdateOptionSetVersionCommand("version", [new OptionSetItemInput("u18", "Under 18")]),
-            CancellationToken.None);
+        var result = await EditDraft()
+            .Handle(
+                new UpdateOptionSetVersionCommand(
+                    "version",
+                    [new OptionSetItemInput("u18", "Under 18")]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
@@ -160,19 +181,26 @@ public sealed class OptionSetVersionLifecycleTests
             IsDeleted = true,
             DeletedAt = Now,
         };
-        _items.GetByVersionIdIncludingDeletedAsync(VersionId, Arg.Any<CancellationToken>())
+        _items
+            .GetByVersionIdIncludingDeletedAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns([removed]);
 
-        var result = await EditDraft().Handle(
-            new UpdateOptionSetVersionCommand("version", [new OptionSetItemInput("u18", "Under 18")]),
-            CancellationToken.None);
+        var result = await EditDraft()
+            .Handle(
+                new UpdateOptionSetVersionCommand(
+                    "version",
+                    [new OptionSetItemInput("u18", "Under 18")]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         removed.IsDeleted.Should().BeFalse();
         removed.DeletedAt.Should().BeNull();
         removed.LabelEn.Should().Be("Under 18");
         _items.Received(1).Update(removed);
-        await _items.DidNotReceive()
+        await _items
+            .DidNotReceive()
             .AddRangeAsync(Arg.Any<IEnumerable<OptionSetItem>>(), Arg.Any<CancellationToken>());
     }
 
@@ -189,12 +217,18 @@ public sealed class OptionSetVersionLifecycleTests
             Key = "u16",
             LabelEn = "Under 16",
         };
-        _items.GetByVersionIdIncludingDeletedAsync(VersionId, Arg.Any<CancellationToken>())
+        _items
+            .GetByVersionIdIncludingDeletedAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns([dropped]);
 
-        var result = await EditDraft().Handle(
-            new UpdateOptionSetVersionCommand("version", [new OptionSetItemInput("u18", "Under 18")]),
-            CancellationToken.None);
+        var result = await EditDraft()
+            .Handle(
+                new UpdateOptionSetVersionCommand(
+                    "version",
+                    [new OptionSetItemInput("u18", "Under 18")]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeTrue();
         _items.Received(1).Delete(dropped);
@@ -217,12 +251,23 @@ public sealed class OptionSetVersionLifecycleTests
             VersionNumber = 1,
             Status = FieldVersionStatus.Published,
         };
-        _versions.GetPublishedBySetIdAsync(SetId, Arg.Any<CancellationToken>()).Returns([incumbent]);
-        _items.GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>()).Returns(
-            [new OptionSetItem { Id = Guid.NewGuid(), OptionSetVersionId = VersionId, Key = "u18", LabelEn = "Under 18" }]);
+        _versions
+            .GetPublishedBySetIdAsync(SetId, Arg.Any<CancellationToken>())
+            .Returns([incumbent]);
+        _items
+            .GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
+            .Returns([
+                new OptionSetItem
+                {
+                    Id = Guid.NewGuid(),
+                    OptionSetVersionId = VersionId,
+                    Key = "u18",
+                    LabelEn = "Under 18",
+                },
+            ]);
 
-        var result = await Publish().Handle(
-            new PublishOptionSetVersionCommand("version"), CancellationToken.None);
+        var result = await Publish()
+            .Handle(new PublishOptionSetVersionCommand("version"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         // Deprecated, NOT Archived: field versions bound to it are still bound, so its item list must
@@ -254,13 +299,23 @@ public sealed class OptionSetVersionLifecycleTests
             VersionNumber = 3,
             Status = FieldVersionStatus.Published,
         };
-        _versions.GetPublishedBySetIdAsync(SetId, Arg.Any<CancellationToken>())
+        _versions
+            .GetPublishedBySetIdAsync(SetId, Arg.Any<CancellationToken>())
             .Returns([first, second]);
-        _items.GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>()).Returns(
-            [new OptionSetItem { Id = Guid.NewGuid(), OptionSetVersionId = VersionId, Key = "u18", LabelEn = "Under 18" }]);
+        _items
+            .GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
+            .Returns([
+                new OptionSetItem
+                {
+                    Id = Guid.NewGuid(),
+                    OptionSetVersionId = VersionId,
+                    Key = "u18",
+                    LabelEn = "Under 18",
+                },
+            ]);
 
-        var result = await Publish().Handle(
-            new PublishOptionSetVersionCommand("version"), CancellationToken.None);
+        var result = await Publish()
+            .Handle(new PublishOptionSetVersionCommand("version"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         first.Status.Should().Be(FieldVersionStatus.Deprecated);
@@ -272,8 +327,8 @@ public sealed class OptionSetVersionLifecycleTests
     {
         GivenVersion(FieldVersionStatus.Published);
 
-        var result = await Publish().Handle(
-            new PublishOptionSetVersionCommand("version"), CancellationToken.None);
+        var result = await Publish()
+            .Handle(new PublishOptionSetVersionCommand("version"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
@@ -284,11 +339,12 @@ public sealed class OptionSetVersionLifecycleTests
     public async Task Publish_RefusesAVersionWithNoItems()
     {
         GivenVersion(FieldVersionStatus.Draft);
-        _items.GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
+        _items
+            .GetByVersionIdAsync(VersionId, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<OptionSetItem>());
 
-        var result = await Publish().Handle(
-            new PublishOptionSetVersionCommand("version"), CancellationToken.None);
+        var result = await Publish()
+            .Handle(new PublishOptionSetVersionCommand("version"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);

@@ -18,17 +18,20 @@ public class PluginInstallationConfiguration : IEntityTypeConfiguration<PluginIn
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => x.Status);
 
-        builder.HasOne(x => x.PluginVersion)
+        builder
+            .HasOne(x => x.PluginVersion)
             .WithMany(x => x.Installations)
             .HasForeignKey(x => x.PluginVersionId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(x => x.PermissionGrants)
+        builder
+            .HasMany(x => x.PermissionGrants)
             .WithOne(x => x.PluginInstallation)
             .HasForeignKey(x => x.PluginInstallationId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasMany(x => x.DataEntries)
+        builder
+            .HasMany(x => x.DataEntries)
             .WithOne(x => x.PluginInstallation)
             .HasForeignKey(x => x.PluginInstallationId)
             .OnDelete(DeleteBehavior.Cascade);

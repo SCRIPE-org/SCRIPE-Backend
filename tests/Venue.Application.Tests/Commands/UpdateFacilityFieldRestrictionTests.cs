@@ -1,13 +1,13 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using NSubstitute;
+using TestCommon.Helpers;
 using Venue.Application.Abstractions;
 using Venue.Application.Commands;
 using Venue.Domain.Interfaces;
-using NSubstitute;
-using TestCommon.Helpers;
 using Xunit;
 
 namespace Venue.Application.Tests.Commands;
@@ -67,7 +67,13 @@ public sealed class UpdateFacilityFieldRestrictionTests
             .CodeExistsAsync(_venueProfileId, Arg.Any<string>(), _id, Arg.Any<CancellationToken>())
             .Returns(false);
 
-        _handler = new UpdateFacilityCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer, FacilityOperationalScopeGuardTestDouble.Allow());
+        _handler = new UpdateFacilityCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _localizer,
+            FacilityOperationalScopeGuardTestDouble.Allow()
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateFacilityCommand, Result>(
             _restrictedFieldsResolver,
@@ -83,12 +89,15 @@ public sealed class UpdateFacilityFieldRestrictionTests
             .Returns(Task.FromResult(set));
     }
 
-    private Task<Result> RunThroughBehavior(UpdateFacilityCommand command) =>
-        _behavior.Handle(
+    private Task<Result> RunThroughBehavior(UpdateFacilityCommand command)
+    {
+        command.RowVersion ??= _entity.RowVersion;
+        return _behavior.Handle(
             command,
             () => _handler.Handle(command, CancellationToken.None),
             CancellationToken.None
         );
+    }
 
     // (b) Description NOT restricted, real value sent -> unchanged behavior, update succeeds.
     [Fact]
@@ -96,7 +105,12 @@ public sealed class UpdateFacilityFieldRestrictionTests
     {
         SetRestrictedFields("facilities"); // nothing restricted for "facilities"
 
-        var command = new UpdateFacilityCommand(EncryptedId, "BLD-A", "New Name", "New description");
+        var command = new UpdateFacilityCommand(
+            EncryptedId,
+            "BLD-A",
+            "New Name",
+            "New description"
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -111,7 +125,12 @@ public sealed class UpdateFacilityFieldRestrictionTests
     {
         SetRestrictedFields("facilities", "Description");
 
-        var command = new UpdateFacilityCommand(EncryptedId, "BLD-A", "New Name", "Attacker description");
+        var command = new UpdateFacilityCommand(
+            EncryptedId,
+            "BLD-A",
+            "New Name",
+            "Attacker description"
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -136,7 +155,12 @@ public sealed class UpdateFacilityFieldRestrictionTests
             .GetRestrictedFieldsAsync("facilities", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdateFacilityCommand(EncryptedId, "BLD-A", "New Name", "New description");
+        var command = new UpdateFacilityCommand(
+            EncryptedId,
+            "BLD-A",
+            "New Name",
+            "New description"
+        );
 
         var result = await RunThroughBehavior(command);
 

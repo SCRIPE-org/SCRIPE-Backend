@@ -13,8 +13,8 @@ using Microsoft.Extensions.Options;
 namespace CustomFields.Application.Tests.Queries;
 
 using Entity = CustomFields.Domain.Entities.CustomField;
-using ValueEntity = CustomFields.Domain.Entities.CustomFieldValue;
 using EntityValueEntity = CustomFields.Domain.Entities.EntityFieldValue;
+using ValueEntity = CustomFields.Domain.Entities.CustomFieldValue;
 
 /// <summary>
 /// The stored-value export handler — Wave 6 row 6.4's completion.
@@ -36,7 +36,8 @@ using EntityValueEntity = CustomFields.Domain.Entities.EntityFieldValue;
 public sealed class ExportCustomFieldValuesQueryHandlerTests
 {
     private readonly ICustomFieldRepository _definitions = Substitute.For<ICustomFieldRepository>();
-    private readonly ICustomFieldValueRepository _values = Substitute.For<ICustomFieldValueRepository>();
+    private readonly ICustomFieldValueRepository _values =
+        Substitute.For<ICustomFieldValueRepository>();
     private readonly IEntityFieldValueRepository _entityFieldValues =
         Substitute.For<IEntityFieldValueRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
@@ -50,7 +51,8 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
     // GetBulkEntityCustomFieldValuesQueryHandlerTests uses, so a test can flip
     // _cutoverOptions.Enabled after construction and the handler observes it.
     private readonly CustomFieldsCutoverOptions _cutoverOptions = new();
-    private readonly IModuleFeatureProvider _featureProvider = Substitute.For<IModuleFeatureProvider>();
+    private readonly IModuleFeatureProvider _featureProvider =
+        Substitute.For<IModuleFeatureProvider>();
 
     private readonly ICustomFieldRestrictionResolver _restrictions =
         Substitute.For<ICustomFieldRestrictionResolver>();
@@ -65,64 +67,96 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
 
     /// <summary>What the handler actually handed the writer -- the thing most tests assert on.</summary>
     private IReadOnlyList<CustomFieldValueExportRow> Exported =>
-        (IReadOnlyList<CustomFieldValueExportRow>)_exporter.ReceivedCalls()
-            .Last(c => c.GetMethodInfo().Name == nameof(ICustomFieldValueExportService.BuildWorkbook))
-            .GetArguments()[0]!;
+        (IReadOnlyList<CustomFieldValueExportRow>)
+            _exporter
+                .ReceivedCalls()
+                .Last(c =>
+                    c.GetMethodInfo().Name == nameof(ICustomFieldValueExportService.BuildWorkbook)
+                )
+                .GetArguments()[0]!;
 
     public ExportCustomFieldValuesQueryHandlerTests()
     {
-        _registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(_l),
-            new BooleanValueTypeHandler(_l),
-            new DateValueTypeHandler(_l),
-            new SelectValueTypeHandler(_l),
-        });
+        _registry = new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(_l),
+                new BooleanValueTypeHandler(_l),
+                new DateValueTypeHandler(_l),
+                new SelectValueTypeHandler(_l),
+            }
+        );
 
         _entityTypes.Get("hrms.staff-member").Returns(StaffType());
         _currentUser.HasPermission("staff-resource.view").Returns(true);
         _featureProvider.GetFeatures().Returns(new List<FeatureDefinition>());
-        _restrictions.GetRestrictedKeys(Arg.Any<string>())
+        _restrictions
+            .GetRestrictedKeys(Arg.Any<string>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns(c => "enc-" + c.Arg<Guid>());
         _l[Arg.Any<string>()].Returns(c => c.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns(c => c.Arg<string>());
-        _exporter.BuildWorkbook(Arg.Any<IReadOnlyList<CustomFieldValueExportRow>>()).Returns([1, 2, 3]);
+        _exporter
+            .BuildWorkbook(Arg.Any<IReadOnlyList<CustomFieldValueExportRow>>())
+            .Returns([1, 2, 3]);
 
         _sut = new ExportCustomFieldValuesQueryHandler(
-            _definitions, _values, _entityFieldValues, _entityTypes, _lookup, _currentUser, _idEncryption,
-            _l, _featureChecker, Options.Create(_cutoverOptions), new[] { _featureProvider }, _registry,
-            _restrictions, _exporter);
+            _definitions,
+            _values,
+            _entityFieldValues,
+            _entityTypes,
+            _lookup,
+            _currentUser,
+            _idEncryption,
+            _l,
+            _featureChecker,
+            Options.Create(_cutoverOptions),
+            new[] { _featureProvider },
+            _registry,
+            _restrictions,
+            _exporter
+        );
     }
 
     private static EntityTypeItem StaffType() =>
         new("hrms.staff-member", "Hrms", "Staff", "طاقم", "staff-resource");
 
-    private static Entity Field(string key, int sortOrder = 0, CustomFieldValueType type = CustomFieldValueType.Text) => new()
-    {
-        Id = Guid.NewGuid(),
-        EntityTypeKey = "hrms.staff-member",
-        Key = key,
-        LabelEn = key,
-        ValueType = type,
-        SortOrder = sortOrder,
-        IsActive = true,
-    };
+    private static Entity Field(
+        string key,
+        int sortOrder = 0,
+        CustomFieldValueType type = CustomFieldValueType.Text
+    ) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            EntityTypeKey = "hrms.staff-member",
+            Key = key,
+            LabelEn = key,
+            ValueType = type,
+            SortOrder = sortOrder,
+            IsActive = true,
+        };
 
     private void ReturnsDefinitions(params Entity[] fields) =>
-        _definitions.GetActiveByEntityTypeAsync("hrms.staff-member", Arg.Any<CancellationToken>())
+        _definitions
+            .GetActiveByEntityTypeAsync("hrms.staff-member", Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Entity>)fields);
 
-    private static EntityLookupItem Owner(Guid id, string name = "Ahmed Hassan") => new(id, name, null, true);
+    private static EntityLookupItem Owner(Guid id, string name = "Ahmed Hassan") =>
+        new(id, name, null, true);
 
     /// <summary>Every SearchAsync call returns this single page, regardless of requested page number.</summary>
     private void ReturnsOwnerPage(params EntityLookupItem[] items) =>
-        _lookup.SearchAsync(Arg.Any<EntityLookupRequest>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PagedResult<EntityLookupItem>(items, items.Length, 1, 100)));
+        _lookup
+            .SearchAsync(Arg.Any<EntityLookupRequest>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(new PagedResult<EntityLookupItem>(items, items.Length, 1, 100))
+            );
 
     private void ReturnsOwnerPageFailure(Error error) =>
-        _lookup.SearchAsync(Arg.Any<EntityLookupRequest>(), Arg.Any<CancellationToken>())
+        _lookup
+            .SearchAsync(Arg.Any<EntityLookupRequest>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<PagedResult<EntityLookupItem>>(error));
 
     // ── Registered type / permission gates ─────────────────────────────────────────────────────
@@ -143,12 +177,19 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
     {
         _currentUser.HasPermission("staff-resource.view").Returns(false);
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        _lookup.ReceivedCalls().Should().BeEmpty(
-            "the permission gate must fail before the (more expensive) owner enumeration ever runs");
+        _lookup
+            .ReceivedCalls()
+            .Should()
+            .BeEmpty(
+                "the permission gate must fail before the (more expensive) owner enumeration ever runs"
+            );
     }
 
     // ── Field-level security: THE security test ────────────────────────────────────────────────
@@ -161,13 +202,22 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         // here.
         var ownerId = Guid.NewGuid();
         ReturnsDefinitions(Field("salary"), Field("jersey_size"));
-        _restrictions.GetRestrictedKeys("staff-resource")
+        _restrictions
+            .GetRestrictedKeys("staff-resource")
             .Returns(new HashSet<string>(["salary"], StringComparer.OrdinalIgnoreCase));
         ReturnsOwnerPage(Owner(ownerId));
-        _values.GetByOwnersAsync("hrms.staff-member", Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnersAsync(
+                "hrms.staff-member",
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ValueEntity>());
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeFalse();
         Exported.Select(r => r.FieldKey).Should().BeEquivalentTo(["jersey_size"]);
@@ -178,13 +228,22 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
     public async Task RestrictionMatching_ShouldBeCaseInsensitive()
     {
         ReturnsDefinitions(Field("Salary"));
-        _restrictions.GetRestrictedKeys("staff-resource")
+        _restrictions
+            .GetRestrictedKeys("staff-resource")
             .Returns(new HashSet<string>(["salary"], StringComparer.OrdinalIgnoreCase));
         ReturnsOwnerPage(Owner(Guid.NewGuid()));
-        _values.GetByOwnersAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnersAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ValueEntity>());
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeFalse();
         Exported.Should().BeEmpty();
@@ -197,12 +256,21 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
     {
         ReturnsDefinitions();
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeFalse();
-        _lookup.ReceivedCalls().Should().BeEmpty(
-            "nothing any owner record could show, so the lookup round trip should never happen");
-        _exporter.Received(1).BuildWorkbook(Arg.Is<IReadOnlyList<CustomFieldValueExportRow>>(l => l.Count == 0));
+        _lookup
+            .ReceivedCalls()
+            .Should()
+            .BeEmpty(
+                "nothing any owner record could show, so the lookup round trip should never happen"
+            );
+        _exporter
+            .Received(1)
+            .BuildWorkbook(Arg.Is<IReadOnlyList<CustomFieldValueExportRow>>(l => l.Count == 0));
     }
 
     [Fact]
@@ -212,10 +280,14 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         // resolved, the VISIBLE set is empty and the handler takes the identical "nothing to show"
         // short-circuit as the no-definitions case: no owner enumeration, empty workbook.
         ReturnsDefinitions(Field("salary"));
-        _restrictions.GetRestrictedKeys("staff-resource")
+        _restrictions
+            .GetRestrictedKeys("staff-resource")
             .Returns(new HashSet<string>(["salary"], StringComparer.OrdinalIgnoreCase));
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeFalse();
         Exported.Should().BeEmpty();
@@ -231,7 +303,10 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         var scopeFailure = Error.Forbidden(ErrorCodes.Forbidden, "own scope cannot be applied");
         ReturnsOwnerPageFailure(scopeFailure);
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(scopeFailure);
@@ -245,7 +320,10 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         var depFailure = Error.Problem(ErrorCodes.ModuleDependencyUnavailable, "no provider");
         ReturnsOwnerPageFailure(depFailure);
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(depFailure);
@@ -259,7 +337,10 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         ReturnsDefinitions(Field("jersey_size"));
         ReturnsOwnerPage(); // zero items
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeFalse();
         Exported.Should().BeEmpty();
@@ -274,21 +355,63 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         ReturnsDefinitions(Field("jersey_size"));
         var ids = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
 
-        _lookup.SearchAsync(Arg.Is<EntityLookupRequest>(r => r.Page == 1), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PagedResult<EntityLookupItem>(
-                [Owner(ids[0]), Owner(ids[1])], totalCount: 3, pageNumber: 1, pageSize: 2)));
-        _lookup.SearchAsync(Arg.Is<EntityLookupRequest>(r => r.Page == 2), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PagedResult<EntityLookupItem>(
-                [Owner(ids[2])], totalCount: 3, pageNumber: 2, pageSize: 2)));
-        _values.GetByOwnersAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _lookup
+            .SearchAsync(
+                Arg.Is<EntityLookupRequest>(r => r.Page == 1),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new PagedResult<EntityLookupItem>(
+                        [Owner(ids[0]), Owner(ids[1])],
+                        totalCount: 3,
+                        pageNumber: 1,
+                        pageSize: 2
+                    )
+                )
+            );
+        _lookup
+            .SearchAsync(
+                Arg.Is<EntityLookupRequest>(r => r.Page == 2),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new PagedResult<EntityLookupItem>(
+                        [Owner(ids[2])],
+                        totalCount: 3,
+                        pageNumber: 2,
+                        pageSize: 2
+                    )
+                )
+            );
+        _values
+            .GetByOwnersAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ValueEntity>());
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeFalse();
         Exported.Select(r => r.RecordId).Distinct().Should().HaveCount(3);
-        await _lookup.Received(1).SearchAsync(Arg.Is<EntityLookupRequest>(r => r.Page == 1), Arg.Any<CancellationToken>());
-        await _lookup.Received(1).SearchAsync(Arg.Is<EntityLookupRequest>(r => r.Page == 2), Arg.Any<CancellationToken>());
+        await _lookup
+            .Received(1)
+            .SearchAsync(
+                Arg.Is<EntityLookupRequest>(r => r.Page == 1),
+                Arg.Any<CancellationToken>()
+            );
+        await _lookup
+            .Received(1)
+            .SearchAsync(
+                Arg.Is<EntityLookupRequest>(r => r.Page == 2),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ── Row cap ─────────────────────────────────────────────────────────────────────────────────
@@ -300,7 +423,10 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         ReturnsDefinitions(tooMany);
         ReturnsOwnerPage(Owner(Guid.NewGuid()));
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Validation);
@@ -313,10 +439,18 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         var exactly = Enumerable.Range(0, 10_000).Select(i => Field($"f{i}")).ToArray();
         ReturnsDefinitions(exactly);
         ReturnsOwnerPage(Owner(Guid.NewGuid()));
-        _values.GetByOwnersAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnersAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ValueEntity>());
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
         result.IsFailure.Should().BeFalse();
     }
@@ -330,11 +464,23 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         var field = Field("jersey_size");
         ReturnsDefinitions(field);
         ReturnsOwnerPage(Owner(ownerId, "Sara Ali"));
-        _values.GetByOwnersAsync("hrms.staff-member", Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<ValueEntity>
-            {
-                new() { CustomFieldId = field.Id, OwnerEntityId = ownerId, ValueText = "Large" },
-            });
+        _values
+            .GetByOwnersAsync(
+                "hrms.staff-member",
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<ValueEntity>
+                {
+                    new()
+                    {
+                        CustomFieldId = field.Id,
+                        OwnerEntityId = ownerId,
+                        ValueText = "Large",
+                    },
+                }
+            );
 
         await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
 
@@ -355,7 +501,12 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         var ownerId = Guid.NewGuid();
         ReturnsDefinitions(Field("jersey_size"));
         ReturnsOwnerPage(Owner(ownerId));
-        _values.GetByOwnersAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnersAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ValueEntity>());
 
         await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
@@ -370,7 +521,12 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         var owners = Enumerable.Range(0, 2).Select(_ => Guid.NewGuid()).ToArray();
         ReturnsDefinitions(Field("a"), Field("b"));
         ReturnsOwnerPage(owners.Select(id => Owner(id)).ToArray());
-        _values.GetByOwnersAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnersAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ValueEntity>());
 
         await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
@@ -385,11 +541,23 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         var field = Field("is_active", type: CustomFieldValueType.Boolean);
         ReturnsDefinitions(field);
         ReturnsOwnerPage(Owner(ownerId));
-        _values.GetByOwnersAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<ValueEntity>
-            {
-                new() { CustomFieldId = field.Id, OwnerEntityId = ownerId, ValueBoolean = true },
-            });
+        _values
+            .GetByOwnersAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<ValueEntity>
+                {
+                    new()
+                    {
+                        CustomFieldId = field.Id,
+                        OwnerEntityId = ownerId,
+                        ValueBoolean = true,
+                    },
+                }
+            );
 
         await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
 
@@ -408,20 +576,45 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         ReturnsOwnerPage(Owner(ownerId));
 
         _cutoverOptions.Enabled = true;
-        _featureProvider.GetFeatures().Returns(new List<FeatureDefinition>
-        {
-            new(CustomFieldsCutoverFlags.FlagNameFor("hrms.staff-member"), "Cutover", "تحويل",
-                ValueType: "Boolean", DefaultValue: "false"),
-        });
+        _featureProvider
+            .GetFeatures()
+            .Returns(
+                new List<FeatureDefinition>
+                {
+                    new(
+                        CustomFieldsCutoverFlags.FlagNameFor("hrms.staff-member"),
+                        "Cutover",
+                        "تحويل",
+                        ValueType: "Boolean",
+                        DefaultValue: "false"
+                    ),
+                }
+            );
         _currentUser.TenantId.Returns(tenantId);
-        _featureChecker.IsEnabledAsync(
-                tenantId, CustomFieldsCutoverFlags.FlagNameFor("hrms.staff-member"), Arg.Any<CancellationToken>())
+        _featureChecker
+            .IsEnabledAsync(
+                tenantId,
+                CustomFieldsCutoverFlags.FlagNameFor("hrms.staff-member"),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
-        _entityFieldValues.GetByOwnersAsync("hrms.staff-member", Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<EntityValueEntity>
-            {
-                new() { FieldDefinitionId = field.Id, OwnerEntityId = ownerId, ValueText = "Medium" },
-            });
+        _entityFieldValues
+            .GetByOwnersAsync(
+                "hrms.staff-member",
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<EntityValueEntity>
+                {
+                    new()
+                    {
+                        FieldDefinitionId = field.Id,
+                        OwnerEntityId = ownerId,
+                        ValueText = "Medium",
+                    },
+                }
+            );
 
         await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
 
@@ -436,12 +629,21 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
     {
         ReturnsDefinitions(Field("a"));
         ReturnsOwnerPage(Owner(Guid.NewGuid()));
-        _values.GetByOwnersAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnersAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ValueEntity>());
 
-        var result = await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);
+        var result = await _sut.Handle(
+            new ExportCustomFieldValuesQuery("hrms.staff-member"),
+            default
+        );
 
-        result.Value.ContentType.Should()
+        result
+            .Value.ContentType.Should()
             .Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         result.Value.FileName.Should().EndWith(".xlsx");
         result.Value.FileName.Should().Contain("hrms.staff-member".Replace(".", "."));
@@ -454,9 +656,15 @@ public sealed class ExportCustomFieldValuesQueryHandlerTests
         ReturnsDefinitions(
             Field("zebra", sortOrder: 2),
             Field("alpha", sortOrder: 1),
-            Field("apple", sortOrder: 1));
+            Field("apple", sortOrder: 1)
+        );
         ReturnsOwnerPage(Owner(ownerId));
-        _values.GetByOwnersAsync(Arg.Any<string>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnersAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<ValueEntity>());
 
         await _sut.Handle(new ExportCustomFieldValuesQuery("hrms.staff-member"), default);

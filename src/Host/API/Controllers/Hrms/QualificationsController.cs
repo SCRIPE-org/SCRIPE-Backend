@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Hrms")]
+[API.Filters.Resource("qualifications")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class QualificationsController : ControllerBase
@@ -90,7 +91,11 @@ public class QualificationsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>

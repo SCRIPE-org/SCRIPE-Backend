@@ -24,4 +24,3 @@ public sealed class CreatePersonRequest
 
     public bool IsMinor { get; set; }
 }
-

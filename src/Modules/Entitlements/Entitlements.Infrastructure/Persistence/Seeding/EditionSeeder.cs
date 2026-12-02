@@ -1,8 +1,10 @@
 // FILE-EXCEPTION: file length
 
 using Core.Domain.Enums;
+using Core.Domain.ReferenceData;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -88,7 +90,10 @@ public static class EditionSeeder
             recommendationLabels: null,
             features: GetSportsStarterFeatureValues(featureByName)
         );
-        if (c0) created++; else updated++;
+        if (c0)
+            created++;
+        else
+            updated++;
 
         var (sPro, c1) = await UpsertEditionAsync(
             editionRepo,
@@ -109,7 +114,10 @@ public static class EditionSeeder
             recommendationLabels: "[\"Most Popular\"]",
             features: GetSportsProFeatureValues(featureByName)
         );
-        if (c1) created++; else updated++;
+        if (c1)
+            created++;
+        else
+            updated++;
 
         var (sUltra, c2) = await UpsertEditionAsync(
             editionRepo,
@@ -130,7 +138,10 @@ public static class EditionSeeder
             recommendationLabels: "[\"Best Value\"]",
             features: GetSportsUltraFeatureValues(featureByName)
         );
-        if (c2) created++; else updated++;
+        if (c2)
+            created++;
+        else
+            updated++;
 
         var (sEnterprise, c3) = await UpsertEditionAsync(
             editionRepo,
@@ -151,7 +162,37 @@ public static class EditionSeeder
             recommendationLabels: null,
             features: GetSportsEnterpriseFeatureValues(featureByName)
         );
-        if (c3) created++; else updated++;
+        if (c3)
+            created++;
+        else
+            updated++;
+
+        var (_, cInternal) = await UpsertEditionAsync(
+            editionRepo,
+            unitOfWork,
+            name: InternalTenantConstants.ScripeInternalEditionName,
+            displayNameEn: "SCRIPE Internal",
+            displayNameAr: "اشتراك سكرايب الداخلي",
+            tagline: "Sovereign internal operations plan for SCRIPE",
+            description: "Protected internal edition for SCRIPE company operations with unlimited operational quotas and strict security safeguards.",
+            tierLevel: 99,
+            category: null,
+            allowMonthly: false,
+            allowYearly: false,
+            allowLifetime: false,
+            allowTrial: false,
+            isSelfService: false,
+            isContactSalesOnly: false,
+            recommendationLabels: null,
+            features: GetInternalSovereignFeatureValues(featureByName),
+            isRetired: false,
+            maxActiveSubscriptions: 1,
+            scope: EditionScope.Internal
+        );
+        if (cInternal)
+            created++;
+        else
+            updated++;
 
         const int maxAttempts = 8;
         for (var attempt = 1; ; attempt++)
@@ -161,28 +202,49 @@ public static class EditionSeeder
                 await unitOfWork.SaveChangesAsync();
                 break;
             }
-            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ex) when (attempt < maxAttempts)
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ex)
+                when (attempt < maxAttempts)
             {
                 logger.LogWarning(
                     "EditionSeeder hit a concurrent-seed conflict on {Count} row(s) (attempt {Attempt}/{Max}) -- reloading and retrying",
-                    ex.Entries.Count, attempt, maxAttempts);
+                    ex.Entries.Count,
+                    attempt,
+                    maxAttempts
+                );
                 foreach (var entry in ex.Entries)
                 {
                     object? idVal = null;
-                    try { idVal = entry.Property("Id")?.CurrentValue; } catch { }
-                    logger.LogWarning("EditionSeeder conflict entry: {Type}, State={State}, Id={Id}",
-                        entry.Entity.GetType().FullName, entry.State, idVal);
+                    try
+                    {
+                        idVal = entry.Property("Id")?.CurrentValue;
+                    }
+                    catch { }
+                    logger.LogWarning(
+                        "EditionSeeder conflict entry: {Type}, State={State}, Id={Id}",
+                        entry.Entity.GetType().FullName,
+                        entry.State,
+                        idVal
+                    );
                     try
                     {
                         await entry.ReloadAsync();
                         if (entry.State == Microsoft.EntityFrameworkCore.EntityState.Detached)
                         {
-                            logger.LogWarning("Entity {Type} {Id} was detached after reload.", entry.Entity.GetType().FullName, idVal);
+                            logger.LogWarning(
+                                "Entity {Type} {Id} was detached after reload.",
+                                entry.Entity.GetType().FullName,
+                                idVal
+                            );
                         }
                     }
                     catch (Exception reloadEx)
                     {
-                        logger.LogWarning(reloadEx, "Failed to reload entity {Type} {Id}", entry.Entity.GetType().FullName, idVal);
+                        logger.LogWarning(
+                            reloadEx,
+                            "Failed to reload entity {Type} {Id}",
+                            entry.Entity.GetType().FullName,
+                            idVal
+                        );
                         entry.State = Microsoft.EntityFrameworkCore.EntityState.Detached;
                     }
                 }
@@ -295,8 +357,8 @@ public static class EditionSeeder
         await unitOfWork.SaveChangesAsync();
 
         logger.LogInformation(
-            "EditionSeeder: complete — {Created} created, {Updated} updated (4 sports editions). "
-                + "Sports: Starter/Pro/Ultra/Enterprise. "
+            "EditionSeeder: complete — {Created} created, {Updated} updated (4 sports editions + internal edition). "
+                + "Sports: Starter/Pro/Ultra/Enterprise; Internal: scripe-internal. "
                 + "Prices seeded: USD, EUR, SAR, EGP.",
             created,
             updated
@@ -357,7 +419,7 @@ public static class EditionSeeder
         string tagline,
         string description,
         int tierLevel,
-        EditionCategory category,
+        EditionCategory? category,
         bool allowMonthly,
         bool allowYearly,
         bool allowLifetime,
@@ -366,7 +428,9 @@ public static class EditionSeeder
         bool isContactSalesOnly,
         string? recommendationLabels,
         List<EditionFeature> features,
-        bool isRetired = false
+        bool isRetired = false,
+        int maxActiveSubscriptions = -1,
+        EditionScope scope = EditionScope.Commercial
     )
     {
         // Use tracked FindAsync by exact name so EF Core tracks the returned instance,
@@ -382,6 +446,8 @@ public static class EditionSeeder
             existing.Tagline = tagline;
             existing.Description = description;
             existing.TierLevel = tierLevel;
+            existing.Scope = scope;
+            existing.MaxActiveSubscriptions = maxActiveSubscriptions;
             existing.AllowMonthly = allowMonthly;
             existing.AllowYearly = allowYearly;
             existing.AllowLifetime = allowLifetime;
@@ -391,7 +457,11 @@ public static class EditionSeeder
             existing.IsContactSalesOnly = isContactSalesOnly;
             existing.IsRetired = isRetired; // Apply the retired state
             existing.RecommendationLabels = recommendationLabels;
-            existing.EditionCategoryId = category.Id;
+            existing.EditionCategoryId = category?.Id;
+            if (scope == EditionScope.Internal)
+            {
+                existing.FallbackEditionId = null;
+            }
 
             // Sync Features: without this, an edition that already exists never receives
             // Feature/quota keys registered after it was first seeded (e.g. a module whose
@@ -405,13 +475,18 @@ public static class EditionSeeder
             // removed admin override is never silently resurrected or destroyed by a
             // routine reseed.
             var tracked = await repo.GetWithFeaturesTrackedAsync(existing.Id) ?? existing;
-            var existingFeaturesByFeatureId = tracked.Features
-                .Where(ef => !ef.IsDeleted)
+            var existingFeaturesByFeatureId = tracked
+                .Features.Where(ef => !ef.IsDeleted)
                 .ToDictionary(ef => ef.FeatureId);
 
             foreach (var feature in features)
             {
-                if (existingFeaturesByFeatureId.TryGetValue(feature.FeatureId, out var existingFeature))
+                if (
+                    existingFeaturesByFeatureId.TryGetValue(
+                        feature.FeatureId,
+                        out var existingFeature
+                    )
+                )
                 {
                     existingFeature.Value = feature.Value;
                     existingFeature.DisplayLabelEn = feature.DisplayLabelEn;
@@ -450,6 +525,8 @@ public static class EditionSeeder
             Tagline = tagline,
             Description = description,
             TierLevel = tierLevel,
+            Scope = scope,
+            MaxActiveSubscriptions = maxActiveSubscriptions,
             AllowMonthly = allowMonthly,
             AllowYearly = allowYearly,
             AllowLifetime = allowLifetime,
@@ -462,7 +539,8 @@ public static class EditionSeeder
             IsSelfServiceEnabled = isSelfService,
             IsContactSalesOnly = isContactSalesOnly,
             RecommendationLabels = recommendationLabels,
-            EditionCategoryId = category.Id,
+            EditionCategoryId = category?.Id,
+            FallbackEditionId = null,
             Features = features,
         };
         await repo.AddAsync(edition);
@@ -501,7 +579,9 @@ public static class EditionSeeder
 
     // ── Sports & Venue specific feature sets ───────────────────────────
 
-    public static List<EditionFeature> GetSportsStarterFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetSportsStarterFeatureValues(
+        Dictionary<string, Feature> features
+    )
     {
         var values = GetFreeFeatureOverrides();
         values["Venue.Enabled"] = "true";
@@ -528,6 +608,21 @@ public static class EditionSeeder
         values["CatalogPricing.Enabled"] = "true";
         values["CatalogPricing.DynamicRules.Enabled"] = "false";
         values["CatalogPricing.TaxesDiscounts.Enabled"] = "false";
+        values["CRM.Enabled"] = "true";
+        values["CRM.MaxLeads"] = "-1";
+        values["CRM.MaxOpportunities"] = "-1";
+        values["CRM.Activities.Enabled"] = "true";
+        values["CRM.MaxPipelines"] = "1";
+        values["CRM.Pipelines.Custom"] = "false";
+        values["CRM.ManagerGrants.Enabled"] = "false";
+        values["CRM.DataImport"] = "false";
+        values["PartyKernel.DataImport"] = "false";
+        values["Identity.BulkProvisioning"] = "false";
+        values["DataTransfer.Access"] = "true";
+        values["DataTransfer.Import"] = "false";
+        values["DataTransfer.Export"] = "true";
+        values["DataTransfer.MultiSheetMigration"] = "false";
+        values["SportsCore.Enabled"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -544,7 +639,9 @@ public static class EditionSeeder
         return BuildFeatures(features, values, labels, highlights);
     }
 
-    public static List<EditionFeature> GetSportsProFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetSportsProFeatureValues(
+        Dictionary<string, Feature> features
+    )
     {
         var values = GetStandardFeatureOverrides();
         values["Venue.Enabled"] = "true";
@@ -571,6 +668,25 @@ public static class EditionSeeder
         values["CatalogPricing.Enabled"] = "true";
         values["CatalogPricing.DynamicRules.Enabled"] = "true";
         values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
+        values["CRM.Enabled"] = "true";
+        values["CRM.MaxLeads"] = "-1";
+        values["CRM.MaxOpportunities"] = "-1";
+        values["CRM.Activities.Enabled"] = "true";
+        values["CRM.MaxPipelines"] = "1";
+        values["CRM.Pipelines.Custom"] = "false";
+        values["CRM.ManagerGrants.Enabled"] = "false";
+        values["CRM.DataImport"] = "true";
+        values["PartyKernel.DataImport"] = "true";
+        values["Identity.BulkProvisioning"] = "true";
+        values["DataTransfer.Access"] = "true";
+        values["DataTransfer.Import"] = "true";
+        values["DataTransfer.Export"] = "true";
+        values["DataTransfer.MultiSheetMigration"] = "false";
+        values["Academy.Enabled"] = "true";
+        values["Academy.MaxAthletes"] = "250";
+        values["Academy.MaxPrograms"] = "10";
+        values["Academy.MaxTrainingGroups"] = "20";
+        values["SportsCore.Enabled"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -587,7 +703,9 @@ public static class EditionSeeder
         return BuildFeatures(features, values, labels, highlights);
     }
 
-    public static List<EditionFeature> GetSportsUltraFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetSportsUltraFeatureValues(
+        Dictionary<string, Feature> features
+    )
     {
         var values = GetEnterpriseFeatureOverrides();
         values["Venue.Enabled"] = "true";
@@ -601,6 +719,11 @@ public static class EditionSeeder
         values["Venue.MaxReservationsPerMonth"] = "2500";
         values["Venue.MaxActiveHolds"] = "50";
         values["Venue.MaxBookingDaysInAdvance"] = "90";
+        values["Academy.Enabled"] = "true";
+        values["Academy.MaxAthletes"] = "1000";
+        values["Academy.MaxPrograms"] = "50";
+        values["Academy.MaxTrainingGroups"] = "100";
+        values["SportsCore.Enabled"] = "true";
         values["OrganizationCore.Enabled"] = "true";
         values["OrganizationCore.Access"] = "true";
         values["OrganizationCore.Branches.MaxPerTenant"] = "10";
@@ -614,6 +737,20 @@ public static class EditionSeeder
         values["CatalogPricing.Enabled"] = "true";
         values["CatalogPricing.DynamicRules.Enabled"] = "true";
         values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
+        values["CRM.Enabled"] = "true";
+        values["CRM.MaxLeads"] = "-1";
+        values["CRM.MaxOpportunities"] = "-1";
+        values["CRM.Activities.Enabled"] = "true";
+        values["CRM.MaxPipelines"] = "-1";
+        values["CRM.Pipelines.Custom"] = "true";
+        values["CRM.ManagerGrants.Enabled"] = "true";
+        values["CRM.DataImport"] = "true";
+        values["PartyKernel.DataImport"] = "true";
+        values["Identity.BulkProvisioning"] = "true";
+        values["DataTransfer.Access"] = "true";
+        values["DataTransfer.Import"] = "true";
+        values["DataTransfer.Export"] = "true";
+        values["DataTransfer.MultiSheetMigration"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -630,7 +767,9 @@ public static class EditionSeeder
         return BuildFeatures(features, values, labels, highlights);
     }
 
-    public static List<EditionFeature> GetSportsEnterpriseFeatureValues(Dictionary<string, Feature> features)
+    public static List<EditionFeature> GetSportsEnterpriseFeatureValues(
+        Dictionary<string, Feature> features
+    )
     {
         var values = GetEnterpriseFeatureOverrides();
         values["Venue.Enabled"] = "true";
@@ -644,6 +783,11 @@ public static class EditionSeeder
         values["Venue.MaxReservationsPerMonth"] = "-1";
         values["Venue.MaxActiveHolds"] = "-1";
         values["Venue.MaxBookingDaysInAdvance"] = "-1";
+        values["Academy.Enabled"] = "true";
+        values["Academy.MaxAthletes"] = "-1";
+        values["Academy.MaxPrograms"] = "-1";
+        values["Academy.MaxTrainingGroups"] = "-1";
+        values["SportsCore.Enabled"] = "true";
         values["OrganizationCore.Enabled"] = "true";
         values["OrganizationCore.Access"] = "true";
         values["OrganizationCore.Branches.MaxPerTenant"] = "-1";
@@ -657,6 +801,20 @@ public static class EditionSeeder
         values["CatalogPricing.Enabled"] = "true";
         values["CatalogPricing.DynamicRules.Enabled"] = "true";
         values["CatalogPricing.TaxesDiscounts.Enabled"] = "true";
+        values["CRM.Enabled"] = "true";
+        values["CRM.MaxLeads"] = "-1";
+        values["CRM.MaxOpportunities"] = "-1";
+        values["CRM.Activities.Enabled"] = "true";
+        values["CRM.MaxPipelines"] = "-1";
+        values["CRM.Pipelines.Custom"] = "true";
+        values["CRM.ManagerGrants.Enabled"] = "true";
+        values["CRM.DataImport"] = "true";
+        values["PartyKernel.DataImport"] = "true";
+        values["Identity.BulkProvisioning"] = "true";
+        values["DataTransfer.Access"] = "true";
+        values["DataTransfer.Import"] = "true";
+        values["DataTransfer.Export"] = "true";
+        values["DataTransfer.MultiSheetMigration"] = "true";
 
         var labels = new Dictionary<string, (string En, string Ar)>
         {
@@ -671,6 +829,68 @@ public static class EditionSeeder
             ["Venue.MaxReservationsPerMonth"] = 3,
         };
         return BuildFeatures(features, values, labels, highlights);
+    }
+
+    /// <summary>
+    /// Builds the internal sovereign edition matrix (<c>scripe-internal</c>):
+    /// unlimited operational capacity quotas (<c>-1</c>), hardened security safeguards,
+    /// platform-only Entitlements management disabled, and deferred/unshipped modules disabled.
+    /// </summary>
+    public static List<EditionFeature> GetInternalSovereignFeatureValues(
+        Dictionary<string, Feature> features
+    )
+    {
+        var values = GetEnterpriseFeatureOverrides();
+        values["Identity.Require2FA"] = "false";
+        values["Identity.TotalAdminPool"] = "-1";
+        values["Identity.TotalTenantPool"] = "-1";
+        values["Tenancy.MaxRetailEditions"] = "-1";
+        values["Venue.GuestExperience.Enabled"] = "true";
+
+        // Platform-only Entitlements flags remain disabled on the internal workspace.
+        values["Entitlements.Enabled"] = "false";
+        values["Entitlements.Editions.Enabled"] = "false";
+        values["Entitlements.Features.Enabled"] = "false";
+        values["Entitlements.Bundles.Enabled"] = "false";
+        values["Entitlements.Subscriptions.Enabled"] = "false";
+        values["Entitlements.TenantOverrides.Enabled"] = "false";
+        values["Entitlements.Billing.Enabled"] = "false";
+        values["Entitlements.Billing.Export.Enabled"] = "false";
+        values["Entitlements.StripeConnect.Enabled"] = "false";
+        values["Entitlements.Commissions.Enabled"] = "false";
+        values["Entitlements.Analytics.Enabled"] = "false";
+        values["Entitlements.OnboardingEngine.Enabled"] = "false";
+
+        // Deferred, unshipped, and canary capabilities remain disabled.
+        values["Plugins.Enabled"] = "false";
+        values["Plugins.MaxInstalled"] = "0";
+        values["Plugins.Tier1Access"] = "false";
+        values["Plugins.MarketplaceBrowse"] = "false";
+        values["Plugins.MarketplaceInstall"] = "false";
+        values["Plugins.CustomDevelop"] = "false";
+        values["Plugins.MaxApiCallsPerMinute"] = "0";
+        values["Plugins.DataStoreSizeBytes"] = "0";
+
+        values["Marketplace.Enabled"] = "false";
+        values["Marketplace.SubmitApps"] = "false";
+        values["Marketplace.Monetization"] = "false";
+        values["Marketplace.MaxListings"] = "0";
+        values["Marketplace.Reviews"] = "false";
+        values["Marketplace.CommissionRatePercent"] = "0";
+
+        values["Academy.Enabled"] = "true";
+        values["Academy.MaxAthletes"] = "-1";
+        values["Academy.MaxPrograms"] = "-1";
+        values["Academy.MaxTrainingGroups"] = "-1";
+        values["SportsCore.Enabled"] = "true";
+
+        values["FootballIntelligence.Enabled"] = "false";
+        values["FootballIntelligence.MaxEvaluationTemplates"] = "0";
+        values["FootballIntelligence.MaxActivePositionTrials"] = "0";
+
+        values["CustomFields.Cutover.communication.message-template"] = "false";
+
+        return BuildFeatures(features, values);
     }
 
     // ── ERP-specific feature overrides ────────────────────────────────────────
@@ -730,6 +950,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "0",
             ["Identity.Session.MaxConcurrent"] = "0",
             ["Identity.SecurityPage.Enabled"] = "false",
+            ["Identity.VacationDelegation"] = "false",
             ["Identity.2FA.Enabled"] = "false",
             ["Identity.ExternalLogin.Enabled"] = "false",
             // ── Identity: External Providers & OAuth Apps ──
@@ -821,6 +1042,7 @@ public static class EditionSeeder
             ["Academy.MaxAthletes"] = "0",
             ["Academy.MaxPrograms"] = "0",
             ["Academy.MaxTrainingGroups"] = "0",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
@@ -907,6 +1129,24 @@ public static class EditionSeeder
             ["Entitlements.Bundles.Enabled"] = "false",
             ["Entitlements.OnboardingEngine.Enabled"] = "false",
             ["Marketplace.Reviews"] = "false",
+
+            // ── CRM Operations (Free tier) ──
+            ["CRM.Enabled"] = "false",
+            ["CRM.Pipelines.Custom"] = "false",
+            ["CRM.ManagerGrants.Enabled"] = "false",
+            ["CRM.Activities.Enabled"] = "false",
+            ["CRM.DataImport"] = "false",
+            ["CRM.MaxPipelines"] = "0",
+            ["CRM.MaxLeads"] = "0",
+            ["CRM.MaxOpportunities"] = "0",
+
+            // ── Data Exchange Studio (Free tier) ──
+            ["PartyKernel.DataImport"] = "false",
+            ["Identity.BulkProvisioning"] = "false",
+            ["DataTransfer.Access"] = "false",
+            ["DataTransfer.Import"] = "false",
+            ["DataTransfer.Export"] = "false",
+            ["DataTransfer.MultiSheetMigration"] = "false",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -965,6 +1205,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "60",
             ["Identity.Session.MaxConcurrent"] = "5",
             ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.VacationDelegation"] = "false",
             ["Identity.2FA.Enabled"] = "true",
             ["Identity.ExternalLogin.Enabled"] = "true",
             // ── Identity: External Providers & OAuth Apps ──
@@ -1057,13 +1298,12 @@ public static class EditionSeeder
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "true",
             ["Finance.Enabled"] = "true",
             ["Finance.OnlineGateways.Enabled"] = "true",
-            // Academy and FootballIntelligence are NOT shipped modules (no directory under
-            // src/Modules). They stay disabled until those modules exist, so no plan sells
-            // what the product cannot deliver. Re-enable together with the module. See VEN-03.
-            ["Academy.Enabled"] = "false",
-            ["Academy.MaxAthletes"] = "0",
-            ["Academy.MaxPrograms"] = "0",
-            ["Academy.MaxTrainingGroups"] = "0",
+            // Academy is shipped (Standard / Pro tier). FootballIntelligence remains unshipped until implemented.
+            ["Academy.Enabled"] = "true",
+            ["Academy.MaxAthletes"] = "250",
+            ["Academy.MaxPrograms"] = "10",
+            ["Academy.MaxTrainingGroups"] = "20",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
@@ -1145,6 +1385,24 @@ public static class EditionSeeder
             ["Entitlements.Bundles.Enabled"] = "false",
             ["Entitlements.OnboardingEngine.Enabled"] = "true",
             ["Marketplace.Reviews"] = "false",
+
+            // ── CRM Operations (Standard tier) ──
+            ["CRM.Enabled"] = "false",
+            ["CRM.Pipelines.Custom"] = "false",
+            ["CRM.ManagerGrants.Enabled"] = "false",
+            ["CRM.Activities.Enabled"] = "false",
+            ["CRM.DataImport"] = "false",
+            ["CRM.MaxPipelines"] = "0",
+            ["CRM.MaxLeads"] = "0",
+            ["CRM.MaxOpportunities"] = "0",
+
+            // ── Data Exchange Studio (Standard tier) ──
+            ["PartyKernel.DataImport"] = "true",
+            ["Identity.BulkProvisioning"] = "true",
+            ["DataTransfer.Access"] = "true",
+            ["DataTransfer.Import"] = "true",
+            ["DataTransfer.Export"] = "true",
+            ["DataTransfer.MultiSheetMigration"] = "false",
         };
 
         var labels = new Dictionary<string, (string En, string Ar)>
@@ -1225,6 +1483,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "120",
             ["Identity.Session.MaxConcurrent"] = "-1",
             ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.VacationDelegation"] = "true",
             ["Identity.2FA.Enabled"] = "true",
             ["Identity.ExternalLogin.Enabled"] = "true",
             // ── Identity: External Providers & OAuth Apps ──
@@ -1378,13 +1637,12 @@ public static class EditionSeeder
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "true",
             ["Finance.Enabled"] = "true",
             ["Finance.OnlineGateways.Enabled"] = "true",
-            // Academy and FootballIntelligence are NOT shipped modules (no directory under
-            // src/Modules). They stay disabled until those modules exist, so no plan sells
-            // what the product cannot deliver. Re-enable together with the module. See VEN-03.
-            ["Academy.Enabled"] = "false",
-            ["Academy.MaxAthletes"] = "0",
-            ["Academy.MaxPrograms"] = "0",
-            ["Academy.MaxTrainingGroups"] = "0",
+            // Academy is shipped (Enterprise tier). FootballIntelligence remains unshipped until implemented.
+            ["Academy.Enabled"] = "true",
+            ["Academy.MaxAthletes"] = "-1",
+            ["Academy.MaxPrograms"] = "-1",
+            ["Academy.MaxTrainingGroups"] = "-1",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
@@ -1410,6 +1668,24 @@ public static class EditionSeeder
             ["Entitlements.Bundles.Enabled"] = "true",
             ["Entitlements.OnboardingEngine.Enabled"] = "true",
             ["Marketplace.Reviews"] = "true",
+
+            // ── CRM Operations (Enterprise tier) ──
+            ["CRM.Enabled"] = "true",
+            ["CRM.Pipelines.Custom"] = "true",
+            ["CRM.ManagerGrants.Enabled"] = "true",
+            ["CRM.Activities.Enabled"] = "true",
+            ["CRM.DataImport"] = "true",
+            ["CRM.MaxPipelines"] = "-1",
+            ["CRM.MaxLeads"] = "-1",
+            ["CRM.MaxOpportunities"] = "-1",
+
+            // ── Data Exchange Studio (Enterprise tier) ──
+            ["PartyKernel.DataImport"] = "true",
+            ["Identity.BulkProvisioning"] = "true",
+            ["DataTransfer.Access"] = "true",
+            ["DataTransfer.Import"] = "true",
+            ["DataTransfer.Export"] = "true",
+            ["DataTransfer.MultiSheetMigration"] = "true",
         };
     }
 
@@ -1441,6 +1717,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "0",
             ["Identity.Session.MaxConcurrent"] = "0",
             ["Identity.SecurityPage.Enabled"] = "false",
+            ["Identity.VacationDelegation"] = "false",
             ["Identity.2FA.Enabled"] = "false",
             ["Identity.ExternalLogin.Enabled"] = "false",
             ["Identity.IdentityProviders.Enabled"] = "false",
@@ -1585,6 +1862,7 @@ public static class EditionSeeder
             ["Academy.MaxAthletes"] = "0",
             ["Academy.MaxPrograms"] = "0",
             ["Academy.MaxTrainingGroups"] = "0",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
@@ -1593,6 +1871,24 @@ public static class EditionSeeder
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "false",
             ["Finance.Enabled"] = "false",
             ["Finance.OnlineGateways.Enabled"] = "false",
+
+            // ── CRM Operations (Free tier) ──
+            ["CRM.Enabled"] = "false",
+            ["CRM.Pipelines.Custom"] = "false",
+            ["CRM.ManagerGrants.Enabled"] = "false",
+            ["CRM.Activities.Enabled"] = "false",
+            ["CRM.DataImport"] = "false",
+            ["CRM.MaxPipelines"] = "0",
+            ["CRM.MaxLeads"] = "0",
+            ["CRM.MaxOpportunities"] = "0",
+
+            // ── Data Exchange Studio (Free tier) ──
+            ["PartyKernel.DataImport"] = "false",
+            ["Identity.BulkProvisioning"] = "false",
+            ["DataTransfer.Access"] = "false",
+            ["DataTransfer.Import"] = "false",
+            ["DataTransfer.Export"] = "false",
+            ["DataTransfer.MultiSheetMigration"] = "false",
         };
     }
 
@@ -1624,6 +1920,7 @@ public static class EditionSeeder
             ["Identity.Session.TimeoutMinutes"] = "60",
             ["Identity.Session.MaxConcurrent"] = "5",
             ["Identity.SecurityPage.Enabled"] = "true",
+            ["Identity.VacationDelegation"] = "false",
             ["Identity.2FA.Enabled"] = "true",
             ["Identity.ExternalLogin.Enabled"] = "true",
             ["Identity.IdentityProviders.Enabled"] = "true",
@@ -1768,6 +2065,7 @@ public static class EditionSeeder
             ["Academy.MaxAthletes"] = "0",
             ["Academy.MaxPrograms"] = "0",
             ["Academy.MaxTrainingGroups"] = "0",
+            ["SportsCore.Enabled"] = "true",
             ["FootballIntelligence.Enabled"] = "false",
             ["FootballIntelligence.MaxEvaluationTemplates"] = "0",
             ["FootballIntelligence.MaxActivePositionTrials"] = "0",
@@ -1776,6 +2074,24 @@ public static class EditionSeeder
             ["CatalogPricing.TaxesDiscounts.Enabled"] = "false",
             ["Finance.Enabled"] = "false",
             ["Finance.OnlineGateways.Enabled"] = "false",
+
+            // ── CRM Operations (Standard tier) ──
+            ["CRM.Enabled"] = "false",
+            ["CRM.Pipelines.Custom"] = "false",
+            ["CRM.ManagerGrants.Enabled"] = "false",
+            ["CRM.Activities.Enabled"] = "false",
+            ["CRM.DataImport"] = "false",
+            ["CRM.MaxPipelines"] = "0",
+            ["CRM.MaxLeads"] = "0",
+            ["CRM.MaxOpportunities"] = "0",
+
+            // ── Data Exchange Studio (Standard tier) ──
+            ["PartyKernel.DataImport"] = "true",
+            ["Identity.BulkProvisioning"] = "true",
+            ["DataTransfer.Access"] = "true",
+            ["DataTransfer.Import"] = "true",
+            ["DataTransfer.Export"] = "true",
+            ["DataTransfer.MultiSheetMigration"] = "false",
         };
     }
 

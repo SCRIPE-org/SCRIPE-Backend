@@ -9,7 +9,6 @@ namespace Media.Infrastructure.Persistence;
 /// </summary>
 public sealed class MediaUnitOfWork : UnitOfWork, IMediaUnitOfWork
 {
-    public MediaUnitOfWork(MediaDbContext context) : base(context)
-    {
-    }
+    public MediaUnitOfWork(MediaDbContext context)
+        : base(context) { }
 }

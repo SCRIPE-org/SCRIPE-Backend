@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Interfaces;
@@ -16,7 +16,7 @@ using Entity = Hrms.Domain.Entities.StaffAssignment;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdateStaffAssignmentCommand"/> ("staffassignments" resource, restriction
+/// <see cref="UpdateStaffAssignmentCommand"/> ("staff-assignments" resource, restriction
 /// candidate: <c>AssignmentType</c>), per
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1.
 ///
@@ -27,19 +27,24 @@ using Entity = Hrms.Domain.Entities.StaffAssignment;
 /// </summary>
 public sealed class UpdateStaffAssignmentFieldRestrictionTests
 {
-    private readonly IStaffAssignmentRepository _repository = Substitute.For<IStaffAssignmentRepository>();
+    private readonly IStaffAssignmentRepository _repository =
+        Substitute.For<IStaffAssignmentRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
-    private readonly IEntityExistenceRegistry _entityExistence = Substitute.For<IEntityExistenceRegistry>();
+    private readonly IEntityExistenceRegistry _entityExistence =
+        Substitute.For<IEntityExistenceRegistry>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateStaffAssignmentCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateStaffAssignmentCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateStaffAssignmentCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -70,8 +75,15 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
 
         _handler = new UpdateStaffAssignmentCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _staffReader, _entityTypes, _entityExistence,
-            _localizer, _currentUser);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _entityTypes,
+            _entityExistence,
+            _localizer,
+            _currentUser
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateStaffAssignmentCommand, Result>(
             _restrictedFieldsResolver,
@@ -98,10 +110,16 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
     [Fact]
     public async Task Handle_AssignmentTypeNotRestricted_RealValueSent_UpdatesAssignmentType()
     {
-        SetRestrictedFields("staffassignments"); // nothing restricted for "staffassignments"
+        SetRestrictedFields("staff-assignments"); // nothing restricted for "staff-assignments"
 
         var command = new UpdateStaffAssignmentCommand(
-            EncryptedId, "stf_1", "site_9", "Secondary", new DateTime(2025, 3, 1), null);
+            EncryptedId,
+            "stf_1",
+            "site_9",
+            "Secondary",
+            new DateTime(2025, 3, 1),
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -114,10 +132,16 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
     [Fact]
     public async Task Handle_AssignmentTypeRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("staffassignments", "AssignmentType");
+        SetRestrictedFields("staff-assignments", "AssignmentType");
 
         var command = new UpdateStaffAssignmentCommand(
-            EncryptedId, "stf_1", "site_9", "Secondary", new DateTime(2025, 3, 1), null);
+            EncryptedId,
+            "stf_1",
+            "site_9",
+            "Secondary",
+            new DateTime(2025, 3, 1),
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -131,19 +155,25 @@ public sealed class UpdateStaffAssignmentFieldRestrictionTests
     }
 
     // (c) AssignmentType restricted, but the resolver's restriction is keyed on a DIFFERENT
-    // resource ("staffavailabilities", not this handler's "staffassignments") -> passes
+    // resource ("staff-availabilities", not this handler's "staff-assignments") -> passes
     // through unaffected, proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_AssignmentTypeRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("staffavailabilities", "AssignmentType");
-        // "staffassignments" itself has nothing restricted.
+        SetRestrictedFields("staff-availabilities", "AssignmentType");
+        // "staff-assignments" itself has nothing restricted.
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("staffassignments", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("staff-assignments", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
         var command = new UpdateStaffAssignmentCommand(
-            EncryptedId, "stf_1", "site_9", "Secondary", new DateTime(2025, 3, 1), null);
+            EncryptedId,
+            "stf_1",
+            "site_9",
+            "Secondary",
+            new DateTime(2025, 3, 1),
+            null
+        );
 
         var result = await RunThroughBehavior(command);
 

@@ -15,68 +15,108 @@ public class IdentityUserDataProvider(
 ) : IUserDataProvider
 {
     private readonly ILogger<IdentityUserDataProvider> _logger = logger;
+
+    /// <inheritdoc />
     public string ModuleName => "Identity";
 
+    /// <inheritdoc />
     public async Task<UserDataExportSection> ExportUserDataAsync(
-        Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         var data = new Dictionary<string, object?>();
 
         if (subjectType == SubjectType.Admin)
         {
-            var admin = await context.Admins
-                .AsNoTracking()
-                .FirstOrDefaultAsync(a => a.Id == subjectId, ct);
+            var admin = await context
+                .Admins.AsNoTracking()
+                .IgnoreQueryFilters()
+                .Where(a =>
+                    a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
+                )
+                .Select(a => new
+                {
+                    id = a.Id,
+                    firstName = a.FirstName,
+                    lastName = a.LastName,
+                    email = a.Email,
+                    phoneNumber = a.PhoneNumber,
+                    createdAt = a.CreatedAt,
+                })
+                .FirstOrDefaultAsync(ct);
 
             if (admin is not null)
             {
-                data["profile"] = new
-                {
-                    id = admin.Id,
-                    firstName = admin.FirstName,
-                    lastName = admin.LastName,
-                    email = admin.Email,
-                    phoneNumber = admin.PhoneNumber,
-                    createdAt = admin.CreatedAt,
-                };
+                data["profile"] = admin;
+
+                var refreshTokens = await context
+                    .RefreshTokens.AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .Where(t =>
+                        t.AdminId == subjectId
+                        && (
+                            !tenantId.HasValue
+                            || (t.Admin != null && t.Admin.TenantId == tenantId.Value)
+                        )
+                    )
+                    .Select(t => new
+                    {
+                        t.CreatedAt,
+                        t.ExpiresAt,
+                        t.IpAddress,
+                        IsRevoked = t.RevokedAt != null,
+                    })
+                    .ToListAsync(ct);
+
+                if (refreshTokens.Count > 0)
+                    data["loginHistory"] = refreshTokens;
+
+                var externalLogins = await context
+                    .ExternalLogins.AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .Where(e =>
+                        e.AdminId == subjectId
+                        && (
+                            !tenantId.HasValue
+                            || (e.Admin != null && e.Admin.TenantId == tenantId.Value)
+                        )
+                    )
+                    .Select(e => new
+                    {
+                        Provider = e.ProviderName,
+                        e.Email,
+                        CreatedAt = e.LinkedAt,
+                    })
+                    .ToListAsync(ct);
+
+                if (externalLogins.Count > 0)
+                    data["externalLogins"] = externalLogins;
             }
-
-            var refreshTokens = await context.RefreshTokens
-                .AsNoTracking()
-                .Where(t => t.AdminId == subjectId)
-                .Select(t => new { t.CreatedAt, t.ExpiresAt, t.IpAddress, IsRevoked = t.RevokedAt != null })
-                .ToListAsync(ct);
-
-            if (refreshTokens.Count > 0)
-                data["loginHistory"] = refreshTokens;
-
-            var externalLogins = await context.ExternalLogins
-                .AsNoTracking()
-                .Where(e => e.AdminId == subjectId)
-                .Select(e => new { Provider = e.ProviderName, e.Email, CreatedAt = e.LinkedAt })
-                .ToListAsync(ct);
-
-            if (externalLogins.Count > 0)
-                data["externalLogins"] = externalLogins;
         }
         else
         {
-            var user = await context.Users
-                .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Id == subjectId, ct);
+            var user = await context
+                .Users.AsNoTracking()
+                .IgnoreQueryFilters()
+                .Where(u =>
+                    u.Id == subjectId && (!tenantId.HasValue || u.TenantId == tenantId.Value)
+                )
+                .Select(u => new
+                {
+                    id = u.Id,
+                    firstName = u.FirstName,
+                    lastName = u.LastName,
+                    email = u.Email,
+                    phoneNumber = u.PhoneNumber,
+                    createdAt = u.CreatedAt,
+                })
+                .FirstOrDefaultAsync(ct);
 
             if (user is not null)
-            {
-                data["profile"] = new
-                {
-                    id = user.Id,
-                    firstName = user.FirstName,
-                    lastName = user.LastName,
-                    email = user.Email,
-                    phoneNumber = user.PhoneNumber,
-                    createdAt = user.CreatedAt,
-                };
-            }
+                data["profile"] = user;
         }
 
         return new UserDataExportSection(ModuleName, data);

@@ -28,7 +28,9 @@ public interface IFieldDefinitionRepository : IRepository<FieldDefinition, Guid>
     /// instead of a per-row GetByIdAsync loop.
     /// </summary>
     Task<IReadOnlyList<FieldDefinition>> GetByIdsIgnoringTenantAsync(
-        IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every non-deleted FieldDefinition currently pointing at the given FieldGroup,
@@ -48,5 +50,7 @@ public interface IFieldDefinitionRepository : IRepository<FieldDefinition, Guid>
     /// invisibly referenced by every field that was in it.
     /// </summary>
     Task<IReadOnlyList<FieldDefinition>> GetByFieldGroupIdIgnoringTenantAsync(
-        Guid fieldGroupId, CancellationToken ct = default);
+        Guid fieldGroupId,
+        CancellationToken ct = default
+    );
 }

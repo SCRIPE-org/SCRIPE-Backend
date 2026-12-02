@@ -8,5 +8,6 @@ namespace Identity.Application.DTOs.Auth;
 public sealed record LoginRequest(
     [Required] string Username,
     [Required] string Password,
-    string? DeviceInfo
+    string? DeviceInfo,
+    bool StaySignedIn = false
 );

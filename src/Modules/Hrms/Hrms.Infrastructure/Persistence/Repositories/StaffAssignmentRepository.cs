@@ -11,24 +11,29 @@ namespace Hrms.Infrastructure.Persistence.Repositories;
 /// <summary>
 /// StaffAssignment repository implementation
 /// </summary>
-public class StaffAssignmentRepository : Repository<StaffAssignment, Guid>, IStaffAssignmentRepository
+public class StaffAssignmentRepository
+    : Repository<StaffAssignment, Guid>,
+        IStaffAssignmentRepository
 {
     public StaffAssignmentRepository(HrmsDbContext context)
-    : base(context) { }
+        : base(context) { }
 
     public async Task<(IReadOnlyList<StaffAssignment> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          string? sortBy = null,
-          string? sortDirection = null,
-          CancellationToken ct = default)
+        int page,
+        int pageSize,
+        string? search = null,
+        string? sortBy = null,
+        string? sortDirection = null,
+        CancellationToken ct = default
+    )
     {
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
         // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
 
         var query = AsNoTracking().Where(new NotDeletedSpec<StaffAssignment>());
 
@@ -45,18 +50,25 @@ public class StaffAssignmentRepository : Repository<StaffAssignment, Guid>, ISta
         var descending = !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase);
         query = sortBy?.ToLowerInvariant() switch
         {
-            "staffmemberid" => descending ? query.OrderByDescending(e => e.StaffMemberId) : query.OrderBy(e => e.StaffMemberId),
-            "organizationunitid" => descending ? query.OrderByDescending(e => e.OrganizationUnitId) : query.OrderBy(e => e.OrganizationUnitId),
-            "assignmenttype" => descending ? query.OrderByDescending(e => e.AssignmentType) : query.OrderBy(e => e.AssignmentType),
-            "validfrom" => descending ? query.OrderByDescending(e => e.ValidFrom) : query.OrderBy(e => e.ValidFrom),
-            "validto" => descending ? query.OrderByDescending(e => e.ValidTo) : query.OrderBy(e => e.ValidTo),
+            "staffmemberid" => descending
+                ? query.OrderByDescending(e => e.StaffMemberId)
+                : query.OrderBy(e => e.StaffMemberId),
+            "organizationunitid" => descending
+                ? query.OrderByDescending(e => e.OrganizationUnitId)
+                : query.OrderBy(e => e.OrganizationUnitId),
+            "assignmenttype" => descending
+                ? query.OrderByDescending(e => e.AssignmentType)
+                : query.OrderBy(e => e.AssignmentType),
+            "validfrom" => descending
+                ? query.OrderByDescending(e => e.ValidFrom)
+                : query.OrderBy(e => e.ValidFrom),
+            "validto" => descending
+                ? query.OrderByDescending(e => e.ValidTo)
+                : query.OrderBy(e => e.ValidTo),
             _ => query.OrderByDescending(e => e.CreatedAt),
         };
 
-        var items = await query
-        .Skip((page - 1) * pageSize)
-        .Take(pageSize)
-        .ToListAsync(ct);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return (items, totalCount);
     }

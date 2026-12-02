@@ -16,19 +16,12 @@ public class LegalEntityConfiguration : IEntityTypeConfiguration<LegalEntity>
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.Name)
-            .IsRequired()
-            .HasMaxLength(200);
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
 
-        builder.Property(e => e.RegistrationNumber)
-            .HasMaxLength(100);
+        builder.Property(e => e.RegistrationNumber).HasMaxLength(100);
 
-        builder.Property(e => e.Country)
-    .IsRequired()
-    .HasMaxLength(2);
+        builder.Property(e => e.Country).IsRequired().HasMaxLength(2);
 
-        builder.Property(e => e.DefaultTimeZone)
-            .HasMaxLength(64);
-
+        builder.Property(e => e.DefaultTimeZone).HasMaxLength(64);
     }
 }

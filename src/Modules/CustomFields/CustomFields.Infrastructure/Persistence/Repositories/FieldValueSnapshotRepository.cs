@@ -11,14 +11,16 @@ namespace CustomFields.Infrastructure.Persistence.Repositories;
 /// there is no third read.
 /// </summary>
 public sealed class FieldValueSnapshotRepository
-    : Repository<FieldValueSnapshot, Guid>, IFieldValueSnapshotRepository
+    : Repository<FieldValueSnapshot, Guid>,
+        IFieldValueSnapshotRepository
 {
-    public FieldValueSnapshotRepository(CustomFieldsDbContext context) : base(context)
-    {
-    }
+    public FieldValueSnapshotRepository(CustomFieldsDbContext context)
+        : base(context) { }
 
     public async Task<IReadOnlyList<FieldValueSnapshot>> GetByJobRunIgnoringTenantAsync(
-        Guid jobRunId, CancellationToken ct = default)
+        Guid jobRunId,
+        CancellationToken ct = default
+    )
     {
         if (jobRunId == Guid.Empty)
         {
@@ -35,7 +37,10 @@ public sealed class FieldValueSnapshotRepository
     }
 
     public async Task<IReadOnlyList<FieldValueSnapshot>> GetExpiredIgnoringTenantAsync(
-        DateTime asOfUtc, int take, CancellationToken ct = default)
+        DateTime asOfUtc,
+        int take,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryableIgnoreFilters()
             .Where(s => s.ExpiresAtUtc <= asOfUtc)

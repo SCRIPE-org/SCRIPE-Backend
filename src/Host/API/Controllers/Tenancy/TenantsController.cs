@@ -1,21 +1,16 @@
 using API.Extensions;
-using Entitlements.Application.Commands.Subscriptions.AssignEdition;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-
 using global::Identity.Application.Commands.Tenant;
-using global::Identity.Application.Commands.TenantDomain;
-using global::Identity.Application.DTOs.Admin;
-using global::Identity.Application.DTOs.Permission;
-using global::Identity.Application.DTOs.Role;
 using global::Identity.Application.DTOs.Tenant;
 using global::Identity.Application.Queries.Tenant;
 using global::Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
 
 namespace API.Controllers;
@@ -28,13 +23,21 @@ namespace API.Controllers;
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Identity")]
 [AdminOnly]
-public class TenantsController : ControllerBase
+[EnableRateLimiting("per-user")]
+public sealed partial class TenantsController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<TenantsController> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TenantsController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
+    /// <param name="idEncryption">The identifier encryption service.</param>
+    /// <param name="currentUser">The current authenticated user accessor.</param>
+    /// <param name="logger">The controller logger instance.</param>
     public TenantsController(
         ISender mediator,
         IIdEncryptionService idEncryption,
@@ -48,104 +51,16 @@ public class TenantsController : ControllerBase
         _logger = logger;
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    //  DOMAIN MANAGEMENT
-    // ═══════════════════════════════════════════════════════════════
-
     /// <summary>
-    /// Get all domains for a tenant.
+    /// Gets a paginated list of tenants with optional search and parent filtering.
     /// </summary>
-    [HttpGet("{id}/domains")]
-    [PermissionRequired("tenants.view")]
-    [ProducesResponseType(typeof(TenantDomainsListResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetTenantDomains(string id)
-    {
-        var result = await _mediator.Send(new GetTenantDomainsQuery(id));
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Add a custom domain to a tenant. Requires Tenancy.CustomDomain.Enabled feature.
-    /// </summary>
-    [HttpPost("{id}/domains")]
-    [PermissionRequired("tenants.update")]
-    [ProducesResponseType(typeof(TenantDomainResponse), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> AddTenantDomain(string id, [FromBody] AddTenantDomainRequest request)
-    {
-        var result = await _mediator.Send(new AddTenantDomainCommand(
-            id, request.Domain, request.RedirectTo, request.RedirectStatusCode));
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetTenantDomains), new { id }, result.Value)
-            : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Update custom domain settings (e.g. redirect target and HTTP status code).
-    /// </summary>
-    [HttpPut("{id}/domains/{domainId}")]
-    [PermissionRequired("tenants.update")]
-    [ProducesResponseType(typeof(TenantDomainResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> UpdateTenantDomain(
-        string id,
-        string domainId,
-        [FromBody] UpdateTenantDomainRequest request)
-    {
-        var result = await _mediator.Send(new UpdateTenantDomainCommand(
-            id, domainId, request.RowVersion, request.RedirectTo, request.RedirectStatusCode));
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Remove a custom domain from a tenant. Auto-generated domains cannot be removed.
-    /// </summary>
-    [HttpDelete("{id}/domains/{domainId}")]
-    [PermissionRequired("tenants.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> RemoveTenantDomain(string id, string domainId)
-    {
-        var result = await _mediator.Send(new RemoveTenantDomainCommand(id, domainId));
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Set a domain as the primary domain for a tenant.
-    /// </summary>
-    [HttpPut("{id}/domains/{domainId}/primary")]
-    [PermissionRequired("tenants.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> SetPrimaryDomain(string id, string domainId)
-    {
-        var result = await _mediator.Send(new SetPrimaryDomainCommand(id, domainId));
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Verify a custom domain's DNS configuration.
-    /// </summary>
-    [HttpPost("{id}/domains/{domainId}/verify")]
-    [PermissionRequired("tenants.update")]
-    [ProducesResponseType(typeof(TenantDomainResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> VerifyTenantDomain(string id, string domainId)
-    {
-        var result = await _mediator.Send(new VerifyTenantDomainCommand(id, domainId));
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get paginated list of tenants
-    /// </summary>
+    /// <param name="page">The 1-based page number.</param>
+    /// <param name="pageSize">The number of items per page, clamped to 1..100.</param>
+    /// <param name="search">Optional search filter.</param>
+    /// <param name="parentTenantId">Optional encrypted parent tenant identifier.</param>
+    /// <param name="sortBy">Optional allowlisted column sort key.</param>
+    /// <param name="sortDirection">Optional sort direction (<c>asc</c> or <c>desc</c>).</param>
+    /// <returns>A paginated list of tenants.</returns>
     [HttpGet]
     [PermissionRequired("tenants.view")]
     [ProducesResponseType(typeof(PagedResult<TenantListResponse>), StatusCodes.Status200OK)]
@@ -153,83 +68,20 @@ public class TenantsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? search = null,
-        [FromQuery] string? parentTenantId = null
+        [FromQuery] string? parentTenantId = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null
     )
     {
-        pageSize = Math.Min(pageSize, 100);
-        var query = new GetTenantsQuery(page, pageSize, search, parentTenantId);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get tenant hierarchy tree
-    /// </summary>
-    [HttpGet("tree")]
-    [PermissionRequired("tenants.view")]
-    [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetTenantHierarchy([FromQuery] string? rootTenantId = null)
-    {
-        var query = new GetTenantHierarchyQuery(rootTenantId);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get MY direct children tenants (for /tenants page)
-    /// Returns ONLY direct children of the current user's tenant
-    /// System admins see root-level tenants
-    /// </summary>
-    [HttpGet("myChildren")]
-    [PermissionRequired("tenants.view")]
-    [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyChildren(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 5,
-        [FromQuery] string? search = null
-    )
-    {
-        pageSize = Math.Min(pageSize, 100);
-        var query = new GetMyChildrenQuery(page, pageSize, search);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get MY tenant AND all children tenants (for Admin Transfer dialog)
-    /// Returns current user's tenant + all descendants for transfer targets
-    /// System admins get a "System" pseudo-tenant option (null ID = Super Admin)
-    /// </summary>
-    [HttpGet("myTenantAndChildren")]
-    [PermissionRequired("admins.transfer")]
-    [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMyTenantAndChildren([FromQuery] string? search = null)
-    {
-        var query = new GetMyTenantAndChildrenQuery(search);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get available permissions for creating a child tenant
-    /// - If parentId is null: returns current user's tenant permissions (or all for system admin)
-    /// - If parentId is set: returns that parent tenant's permissions
-    /// </summary>
-    [HttpGet("creation-permissions")]
-    [PermissionRequired("tenants.create")]
-    [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetCreationPermissions(
-        [FromQuery] string? parentId = null,
-        [FromQuery] string? search = null
-    )
-    {
-        var query = new GetAvailablePermissionsForTenantCreationQuery(
-            ParentTenantId: parentId,
-            Search: search
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = new GetTenantsQuery(
+            page,
+            pageSize,
+            search,
+            parentTenantId,
+            sortBy,
+            sortDirection
         );
         var result = await _mediator.Send(query);
 
@@ -237,61 +89,10 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Get permissions available to a specific tenant
-    /// Used by RolePermissionsDialog to show only tenant's available permissions
+    /// Gets a tenant by ID. Allows self-tenant inspection with tenants.view_self, or cross-tenant with tenants.view_details.
     /// </summary>
-    [HttpGet("{id}/permissions")]
-    [PermissionRequired("tenants.view")]
-    [ProducesResponseType(typeof(List<PermissionResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetTenantPermissions(
-        string id,
-        [FromQuery] string? search = null
-    )
-    {
-        var query = new GetTenantPermissionsQuery(TenantId: id, Search: search);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get permissions available to a specific tenant grouped by Module → Category.
-    /// Backend-driven hierarchy — zero client-side grouping needed.
-    /// Used by RolePermissionsDialog for the permission tree when assigning roles to tenants.
-    /// </summary>
-    [HttpGet("{id}/permissions/grouped")]
-    [PermissionRequired("tenants.view")]
-    [ProducesResponseType(typeof(List<PermissionModuleGroup>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetTenantPermissionsGrouped(
-        string id,
-        [FromQuery] string? search = null
-    )
-    {
-        var query = new GetTenantPermissionsGroupedQuery(TenantId: id, Search: search);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get direct children of a specific tenant (for sub-tenants tab)
-    /// Returns ONLY direct children of the specified parent tenant
-    /// </summary>
-    [HttpGet("{id}/children")]
-    [PermissionRequired("tenants.view_subTenants")]
-    [ProducesResponseType(typeof(List<TenantTreeNode>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetTenantChildren(string id, [FromQuery] string? search = null)
-    {
-        var query = new GetTenantChildrenQuery(id, search);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get tenant by ID. Allows self-tenant inspection with tenants.view_self, or cross-tenant with tenants.view_details.
-    /// </summary>
+    /// <param name="id">The encrypted tenant identifier.</param>
+    /// <returns>The tenant details response.</returns>
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(TenantResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -301,7 +102,8 @@ public class TenantsController : ControllerBase
         if (!targetTenantId.HasValue)
             return NotFound();
 
-        bool isOwnTenant = _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
+        bool isOwnTenant =
+            _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
         bool hasSelfView = _currentUser.HasPermission("tenants.view_self");
         bool hasDetailsView = _currentUser.HasPermission("tenants.view_details");
 
@@ -323,8 +125,10 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Get statistics for a specific tenant (dashboard). Requires dashboard.view for own tenant, or tenants.view_details for administrative cross-tenant inspection.
+    /// Gets dashboard statistics for a specific tenant.
     /// </summary>
+    /// <param name="id">The encrypted tenant identifier.</param>
+    /// <returns>The tenant statistics summary.</returns>
     [HttpGet("{id}/stats")]
     [ProducesResponseType(typeof(TenantStatsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -334,10 +138,17 @@ public class TenantsController : ControllerBase
         if (!targetTenantId.HasValue)
             return NotFound();
 
-        bool isOwnTenant = _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
+        bool isOwnTenant =
+            _currentUser.TenantId.HasValue && _currentUser.TenantId.Value == targetTenantId.Value;
         bool hasAccess = isOwnTenant
-            ? (_currentUser.HasPermission("dashboard.view") || _currentUser.HasPermission("tenants.view_details"))
-            : (_currentUser.HasPermission("tenants.view_details") && _currentUser.CanAccessTenant(targetTenantId.Value));
+            ? (
+                _currentUser.HasPermission("dashboard.view")
+                || _currentUser.HasPermission("tenants.view_details")
+            )
+            : (
+                _currentUser.HasPermission("tenants.view_details")
+                && _currentUser.CanAccessTenant(targetTenantId.Value)
+            );
 
         if (!hasAccess)
             return Forbid();
@@ -349,136 +160,10 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Get settings for a specific tenant
+    /// Creates a new tenant with available permissions, an initial admin user, and an optional edition.
     /// </summary>
-    [HttpGet("{id}/settings")]
-    [PermissionRequired("tenants.view")]
-    [ProducesResponseType(typeof(TenantSettingsResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetTenantSettings(string id)
-    {
-        var query = new GetTenantSettingsQuery(id);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Update settings for a specific tenant
-    /// </summary>
-    [HttpPut("{id}/settings")]
-    [PermissionRequired("tenants.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateTenantSettings(
-        string id,
-        [FromBody] UpdateTenantSettingsRequest request
-    )
-    {
-        var command = new UpdateTenantSettingsCommand(
-            id,
-            request.MaxAdmins,
-            request.MaxRoles,
-            request.MaxSubTenants,
-            request.PasswordMinLength,
-            request.PasswordRequireUppercase,
-            request.PasswordRequireNumber,
-            request.PasswordRequireSpecial,
-            request.PasswordExpiryDays,
-            request.LoginLockoutThreshold,
-            request.LoginLockoutMinutes,
-            request.Require2FA,
-            request.AuditRetentionDays,
-            request.AuditEnabled,
-            request.LogoUrl,
-            request.PrimaryColor,
-            request.CompanyName,
-            request.SecondaryColor,
-            request.FaviconUrl,
-            request.LoginHeadline,
-            request.LoginSubtitle,
-            request.IdentityProviderMode,
-            // Customization system
-            request.LoginBrandingJson,
-            request.DashboardThemeJson,
-            request.AllowedLayoutsJson,
-            request.AllowAdminThemeOverride,
-            request.AllowedAdminSettingsJson,
-            request.DraftBrandingJson,
-            request.LoginTextOverridesJson,
-            request.CustomFeaturesJson,
-            request.SlotConfigJson,
-            request.TermsOfServiceUrl,
-            request.PrivacyPolicyUrl,
-            VenueOperatorScopeMode: request.VenueOperatorScopeMode
-        );
-
-        var result = await _mediator.Send(command);
-
-        return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get count of descendant tenants (children + grandchildren etc.)
-    /// Used for cascade delete warning
-    /// </summary>
-    [HttpGet("{id}/descendant-count")]
-    [PermissionRequired("tenants.view")]
-    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetDescendantCount(string id)
-    {
-        var result = await _mediator.Send(new GetTenantDescendantCountQuery(id));
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get admins for a specific tenant (drill-down)
-    /// </summary>
-    [HttpGet("{id}/admins")]
-    [PermissionRequired("tenants.view_admins")]
-    [ProducesResponseType(typeof(PagedResult<AdminListResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetTenantAdmins(
-        string id,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        [FromQuery] string? search = null
-    )
-    {
-        pageSize = Math.Min(pageSize, 100);
-        var query = new GetTenantAdminsQuery(id, page, pageSize, search);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Get roles for a specific tenant (drill-down)
-    /// </summary>
-    [HttpGet("{id}/roles")]
-    [PermissionRequired("tenants.view_roles")]
-    [ProducesResponseType(typeof(PagedResult<RoleListResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetTenantRoles(
-        string id,
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        [FromQuery] string? search = null
-    )
-    {
-        pageSize = Math.Min(pageSize, 100);
-        var query = new GetTenantRolesQuery(id, page, pageSize, search);
-        var result = await _mediator.Send(query);
-
-        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
-    }
-
-    /// <summary>
-    /// Create a new tenant with available permissions, admin user, and optional edition.
-    /// Auto-creates {CODE}_SUPER_ADMIN and {CODE}_DEFAULT roles.
-    /// Admin receives a secure account setup link via email.
-    /// </summary>
+    /// <param name="request">The tenant creation payload.</param>
+    /// <returns>The created tenant summary and setup details.</returns>
     [HttpPost]
     [PermissionRequired("tenants.create")]
     [ProducesResponseType(typeof(CreateTenantResult), StatusCodes.Status201Created)]
@@ -507,102 +192,24 @@ public class TenantsController : ControllerBase
             CountryCode: request.CountryCode,
             TimeZone: request.TimeZone,
             OrganizationType: request.OrganizationType,
-            AdminCustomFieldValues: request.AdminCustomFieldValues
+            AdminCustomFieldValues: request.AdminCustomFieldValues,
+            AssignEditionOnCreate: true
         );
 
         var result = await _mediator.Send(command);
 
         if (!result.IsSuccess)
-        {
             return this.ErrorResult(result.Error);
-        }
 
-        // ── Assign edition if provided (bridges Identity → Entitlements) ──
-        // GAP-EDITION-ROLLBACK FIX: a tenant with an EditionId that fails to assign
-        // must NOT be left behind. Without a subscription, no permissions/features/quotas
-        // ever resolve (FeatureChecker.IsEnabledAsync fails closed, but GetLimitAsync
-        // fails OPEN to -1/unlimited) — a silently-broken, quota-bypassing tenant.
-        // On any failure below, roll back everything CreateTenantCommand just created
-        // and return an error instead of 201.
-        string? subscriptionId = null;
-        if (!string.IsNullOrWhiteSpace(request.EditionId))
-        {
-            // Parse SubscriptionType — if null/empty, pass null so the handler
-            // auto-resolves the first type the edition permits.
-            // Only hard-reject if the string is non-empty but doesn't match any enum value.
-            Entitlements.Domain.Entities.SubscriptionType? subType = null;
-            bool typeParseOk = true;
-            if (!string.IsNullOrWhiteSpace(request.SubscriptionType))
-            {
-                typeParseOk = Enum.TryParse<Entitlements.Domain.Entities.SubscriptionType>(
-                    request.SubscriptionType, true, out var parsed);
-                if (typeParseOk) subType = parsed;
-            }
-
-            if (!typeParseOk)
-            {
-                _logger.LogWarning(
-                    "Invalid SubscriptionType '{Type}' for tenant {TenantId}, rolling back tenant creation",
-                    request.SubscriptionType, result.Value.TenantId);
-
-                await _mediator.Send(new RollbackTenantCreationCommand(result.Value.TenantId));
-
-                return this.ErrorResult(Error.Validation(
-                    ErrorCodes.ValidationFailed,
-                    $"Invalid subscription type '{request.SubscriptionType}'. Tenant was not created."));
-            }
-
-            var currency = Enum.TryParse<Core.Domain.Enums.Currency>(request.Currency, true, out var cur)
-                ? cur
-                : Core.Domain.Enums.Currency.USD;
-
-            var assignCmd = new AssignEditionCommand(
-                TenantId: result.Value.TenantId,
-                EditionId: request.EditionId,
-                Type: subType,
-                EndDate: null,
-                Currency: currency,
-                PromoCode: request.PromoCode,
-                PromotionId: request.PromotionId,
-                SkipPayment: request.SkipPayment
-            );
-
-            var assignResult = await _mediator.Send(assignCmd);
-            if (assignResult.IsSuccess)
-            {
-                subscriptionId = assignResult.Value;
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "Edition assignment failed for Tenant {TenantId}: {Error} — rolling back tenant creation",
-                    result.Value.TenantId, assignResult.Error.Message);
-
-                await _mediator.Send(new RollbackTenantCreationCommand(result.Value.TenantId));
-
-                return this.ErrorResult(assignResult.Error);
-            }
-        }
-
-        // Return result with subscription ID from edition assignment.
-        // EditionAssignmentError is always null here now — any assignment failure
-        // above rolls back the tenant and returns an error response instead.
-        var finalResult = new CreateTenantResult(
-            result.Value.TenantId,
-            result.Value.AdminId,
-            result.Value.AdminUsername,
-            result.Value.AdminEmail,
-            result.Value.AccountSetupUrl,
-            subscriptionId,
-            EditionAssignmentError: null
-        );
-
-        return Created($"/api/tenants/{finalResult.TenantId}", finalResult);
+        return this.ToIdempotentCreatedResult(result, $"/api/tenants/{result.Value.TenantId}");
     }
 
     /// <summary>
-    /// Update a tenant
+    /// Updates an existing tenant.
     /// </summary>
+    /// <param name="id">The encrypted tenant identifier.</param>
+    /// <param name="request">The tenant update payload.</param>
+    /// <returns>No content when the tenant is updated.</returns>
     [HttpPut("{id}")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -617,7 +224,10 @@ public class TenantsController : ControllerBase
             request.IsActive ?? true,
             request.CountryCode,
             request.TimeZone
-        );
+        )
+        {
+            RowVersion = request.RowVersion,
+        };
 
         var result = await _mediator.Send(command);
 
@@ -625,9 +235,11 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Delete a tenant (soft delete)
-    /// Supports cascade deletion of descendant tenants (requires tenants.cascade_delete permission)
+    /// Soft-deletes a tenant with optional cascade deletion of descendant tenants.
     /// </summary>
+    /// <param name="id">The encrypted tenant identifier.</param>
+    /// <param name="cascadeChildren">Whether to cascade deletion to descendant tenants.</param>
+    /// <returns>No content when the tenant is deleted.</returns>
     [HttpDelete("{id}")]
     [PermissionRequired("tenants.delete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -651,33 +263,12 @@ public class TenantsController : ControllerBase
     }
 
     /// <summary>
-    /// Update a tenant's available permissions
+    /// Uploads a new logo image for a tenant.
     /// </summary>
-    [HttpPut("{id}/permissions")]
-    [PermissionRequired("tenants.update")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> UpdateTenantPermissions(
-        string id,
-        [FromBody] UpdateTenantPermissionsRequest request
-    )
-    {
-        var command = new UpdateTenantPermissionsCommand(id, request.PermissionIds);
-        var result = await _mediator.Send(command);
-
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return NoContent();
-    }
-
-    /// <summary>
-    /// Upload tenant logo
-    /// </summary>
-    [HttpPost("{id}/logo")]
+    /// <param name="id">The encrypted tenant identifier.</param>
+    /// <param name="file">The uploaded logo image file.</param>
+    /// <returns>An object containing the stored logo URL.</returns>
+    [HttpPost("{id}/logo"), EnableRateLimiting("mutation-api")]
     [Consumes("multipart/form-data")]
     [PermissionRequired("tenants.update")]
     [ProducesResponseType(typeof(string), StatusCodes.Status200OK)]
@@ -686,10 +277,9 @@ public class TenantsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UploadLogo(string id, IFormFile file)
     {
-        // Raw parameter guard — no mediator call yet, result.Error not involved.
         if (file == null || file.Length == 0)
         {
-            return BadRequest(new { error = "No file uploaded" });
+            return this.BadRequestError("No file uploaded");
         }
 
         using var stream = file.OpenReadStream();
@@ -697,9 +287,6 @@ public class TenantsController : ControllerBase
 
         var result = await _mediator.Send(command);
 
-        return result.IsSuccess
-            ? Ok(new { url = result.Value })
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result, url => new { url });
     }
-
 }

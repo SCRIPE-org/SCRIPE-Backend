@@ -1,9 +1,10 @@
 using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.DTOs.Permission;
+using Identity.Application.Queries.Permission;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Tenant;
@@ -20,17 +21,36 @@ public sealed class GetTenantPermissionsQueryHandler
     private readonly IPermissionRepository _permissionRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IDataScopeService _dataScopeService;
+    private readonly ICurrentUser _currentUser;
     private readonly IMapper _mapper;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly IPermissionCatalogCache? _permissionCatalog;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetTenantPermissionsQueryHandler"/>.
+    /// </summary>
+    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
+    /// <param name="tenantPermissionRepository">Repository for querying tenant-scoped permission pools.</param>
+    /// <param name="permissionRepository">Repository for querying permission definitions.</param>
+    /// <param name="idEncryption">Service for encrypting and decrypting external entity identifiers.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="currentUser">Accessor for the currently authenticated principal.</param>
+    /// <param name="mapper">Compiled object mapper for projecting domain entities to DTOs.</param>
+    /// <param name="localizer">Service for resolving localized messages and error descriptions.</param>
+    /// <param name="featureChecker">Live tenant feature flag evaluator.</param>
+    /// <param name="permissionCatalog">In-memory permission definition catalog for multi-feature gates.</param>
     public GetTenantPermissionsQueryHandler(
         ITenantRepository tenantRepository,
         ITenantPermissionRepository tenantPermissionRepository,
         IPermissionRepository permissionRepository,
         IIdEncryptionService idEncryption,
         IDataScopeService dataScopeService,
+        ICurrentUser currentUser,
         IMapper mapper,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null,
+        IPermissionCatalogCache? permissionCatalog = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -38,10 +58,19 @@ public sealed class GetTenantPermissionsQueryHandler
         _permissionRepository = permissionRepository;
         _idEncryption = idEncryption;
         _dataScopeService = dataScopeService;
+        _currentUser = currentUser;
         _mapper = mapper;
         _l = localizer;
+        _featureChecker = featureChecker;
+        _permissionCatalog = permissionCatalog;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetTenantPermissionsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<List<PermissionResponse>>> Handle(
         GetTenantPermissionsQuery request,
         CancellationToken ct
@@ -61,6 +90,11 @@ public sealed class GetTenantPermissionsQueryHandler
         else
         {
             return Error.Validation(ErrorCodes.InvalidId, _l.NotFound("tenant"));
+        }
+
+        if (!_currentUser.HasPermission("tenants.view") || !_currentUser.CanAccessTenant(tenantId))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
         }
 
         // Verify tenant exists
@@ -87,9 +121,16 @@ public sealed class GetTenantPermissionsQueryHandler
         );
         var permissionIdSet = permissionIds.ToHashSet();
 
-        // Get all permissions and filter to this tenant's
+        // Get all permissions assigned to this tenant intersected with live enabled features
         var allPermissions = await _permissionRepository.GetAllAsync(ct);
-        var tenantPermissions = allPermissions.Where(p => permissionIdSet.Contains(p.Id)).ToList();
+        var scoped = await PermissionCatalogTenantScopeHelper.FilterForExplicitTenantAsync(
+            allPermissions.Where(p => permissionIdSet.Contains(p.Id)),
+            tenantId,
+            _featureChecker,
+            _permissionCatalog,
+            ct
+        );
+        var tenantPermissions = scoped.ToList();
 
         // Apply search filter if provided
         if (!string.IsNullOrEmpty(request.Search))

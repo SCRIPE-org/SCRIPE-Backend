@@ -17,7 +17,9 @@ public sealed class GetDsrExportDownloadQueryHandler(
 ) : IRequestHandler<GetDsrExportDownloadQuery, Result<ReportFileDownload>>
 {
     public async Task<Result<ReportFileDownload>> Handle(
-        GetDsrExportDownloadQuery request, CancellationToken ct)
+        GetDsrExportDownloadQuery request,
+        CancellationToken ct
+    )
     {
         var dsr = await dsrRepo.GetByIdAsync(request.DsrId, ct);
         if (dsr is null)
@@ -26,12 +28,28 @@ public sealed class GetDsrExportDownloadQueryHandler(
         // request.TenantId collapses to null both for a true super admin AND for an ordinary
         // null-tenant admin (see ComplianceDsrController's `IsSuperAdmin ? null : TenantId`), so
         // the null branch has to re-check the caller directly rather than trust that collapse.
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+
         if (request.TenantId.HasValue)
         {
+            var callerTenantId =
+                currentUser.EffectiveTenantId ?? currentUser.ClaimTenantId ?? currentUser.TenantId;
+            if (
+                !isPlatformCaller
+                && (!callerTenantId.HasValue || callerTenantId.Value != request.TenantId.Value)
+            )
+            {
+                return Result.Failure<ReportFileDownload>(Error.NotFound("DSR not found"));
+            }
+
             if (dsr.TenantId != request.TenantId.Value)
                 return Result.Failure<ReportFileDownload>(Error.NotFound("DSR not found"));
         }
-        else if (!currentUser.IsSuperAdmin)
+        else if (!isPlatformCaller)
         {
             return Result.Failure<ReportFileDownload>(Error.NotFound("DSR not found"));
         }
@@ -41,10 +59,18 @@ public sealed class GetDsrExportDownloadQueryHandler(
             // ready yet (still processing) or has already expired (DsrExportCleanupJob nulls
             // this after the retention window) -- same 409 convention as report downloads.
             return Result.Failure<ReportFileDownload>(
-                Error.Conflict("Export is not available. It may still be processing, or the download window has expired."));
+                Error.Conflict(
+                    "Export is not available. It may still be processing, or the download window has expired."
+                )
+            );
 
         var fileName = $"dsr-export-{dsr.Id}-{dsr.ExportGeneratedAt:yyyyMMdd}.json";
-        return Result.Success(new ReportFileDownload(
-            Encoding.UTF8.GetBytes(dsr.ExportDataJson), "application/json", fileName));
+        return Result.Success(
+            new ReportFileDownload(
+                Encoding.UTF8.GetBytes(dsr.ExportDataJson),
+                "application/json",
+                fileName
+            )
+        );
     }
 }

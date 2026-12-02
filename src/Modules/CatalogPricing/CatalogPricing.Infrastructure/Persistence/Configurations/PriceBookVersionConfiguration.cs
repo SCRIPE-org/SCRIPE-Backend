@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CatalogPricing.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using CatalogPricing.Domain.Entities;
 
 namespace CatalogPricing.Infrastructure.Persistence.Configurations;
 
@@ -16,13 +16,21 @@ public class PriceBookVersionConfiguration : IEntityTypeConfiguration<PriceBookV
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.PriceBookId).IsRequired();
-        builder.HasOne<PriceBook>()
+        builder
+            .HasOne<PriceBook>()
             .WithMany()
             .HasForeignKey(e => e.PriceBookId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(e => e.VersionNumber).IsRequired();
-        builder.HasIndex(e => new { e.TenantId, e.PriceBookId, e.VersionNumber }).IsUnique();
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.PriceBookId,
+                e.VersionNumber,
+            })
+            .IsUnique();
 
         builder.Property(e => e.Status).IsRequired();
 
@@ -30,7 +38,13 @@ public class PriceBookVersionConfiguration : IEntityTypeConfiguration<PriceBookV
         builder.Property(e => e.EffectiveToUtc).IsRequired(false);
         // Effective-version lookup: GetEffectiveVersionAsync filters PriceBookId + Status +
         // EffectiveFromUtc/EffectiveToUtc together.
-        builder.HasIndex(e => new { e.PriceBookId, e.Status, e.EffectiveFromUtc, e.EffectiveToUtc });
+        builder.HasIndex(e => new
+        {
+            e.PriceBookId,
+            e.Status,
+            e.EffectiveFromUtc,
+            e.EffectiveToUtc,
+        });
 
         builder.Property(e => e.PublishedAtUtc).IsRequired(false);
         builder.Property(e => e.ConfigurationIdempotencyKey).HasMaxLength(120);

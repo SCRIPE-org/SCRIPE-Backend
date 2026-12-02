@@ -5,7 +5,8 @@ namespace CatalogPricing.Application.Commands;
 /// <summary>
 /// Validator for OverridePriceQuoteCommand.
 /// </summary>
-public sealed class OverridePriceQuoteCommandValidator : AbstractValidator<OverridePriceQuoteCommand>
+public sealed class OverridePriceQuoteCommandValidator
+    : AbstractValidator<OverridePriceQuoteCommand>
 {
     public OverridePriceQuoteCommandValidator()
     {

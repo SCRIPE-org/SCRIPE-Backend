@@ -12,10 +12,11 @@ public interface IBusinessUnitRepository : IRepository<BusinessUnit, Guid>
     /// Get paginated list of businessUnits with optional search
     /// </summary>
     Task<(IReadOnlyList<BusinessUnit> Items, int TotalCount)> GetPagedAsync(
-          int page,
-          int pageSize,
-          string? search = null,
-          CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Walks ParentBusinessUnitId links from <paramref name="startId"/> to the root, returning

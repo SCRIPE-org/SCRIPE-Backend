@@ -1,5 +1,5 @@
-﻿using Core.Domain.Abstractions;
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace CatalogPricing.Domain.Interfaces;
 
@@ -13,5 +13,8 @@ public interface IPricingRuleRepository : IRepository<Entity, Guid>
 {
     /// <summary>Pricing rules configured for a given offering, priority descending — the order a
     /// future Application handler evaluates candidates in.</summary>
-    Task<IReadOnlyList<Entity>> GetByOfferingIdAsync(Guid offeringId, CancellationToken ct = default);
+    Task<IReadOnlyList<Entity>> GetByOfferingIdAsync(
+        Guid offeringId,
+        CancellationToken ct = default
+    );
 }

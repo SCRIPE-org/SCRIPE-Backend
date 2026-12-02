@@ -1,10 +1,10 @@
+using AstraFlow.Assertions;
 using Compliance.Application.Abstractions;
 using Compliance.Application.Commands.DataInventory;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace Compliance.Application.Tests;
@@ -23,7 +23,8 @@ namespace Compliance.Application.Tests;
 public sealed class CreateDataInventoryCommandHandlerTests
 {
     private readonly IComplianceUnitOfWork _unitOfWork = Substitute.For<IComplianceUnitOfWork>();
-    private readonly IDataInventoryRepository _repository = Substitute.For<IDataInventoryRepository>();
+    private readonly IDataInventoryRepository _repository =
+        Substitute.For<IDataInventoryRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly CreateDataInventoryCommandHandler _handler;
 
@@ -32,21 +33,24 @@ public sealed class CreateDataInventoryCommandHandlerTests
         _handler = new CreateDataInventoryCommandHandler(_unitOfWork, _repository, _currentUser);
     }
 
-    private static CreateDataInventoryCommand Command(Guid tenantId) => new(
-        tenantId, "Identity", "User", "Email", "PII", null, true, true, "Consent");
+    private static CreateDataInventoryCommand Command(Guid tenantId) =>
+        new(tenantId, "Identity", "User", "Email", "PII", null, true, true, "Consent");
 
     [Fact]
     public async Task Handle_PlatformLevelCaller_CreatesGenuineGlobalRow()
     {
         _currentUser.TenantId.Returns((Guid?)null);
         DataInventoryItem? saved = null;
-        await _repository.AddAsync(Arg.Do<DataInventoryItem>(i => saved = i), Arg.Any<CancellationToken>());
+        await _repository.AddAsync(
+            Arg.Do<DataInventoryItem>(i => saved = i),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(Command(Guid.Empty), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         saved.Should().NotBeNull();
-        saved!.TenantId.Should().BeNull("a genuine platform-level caller (no ambient tenant) may mint a shared/global reference row");
+        saved!.TenantId.Should().BeNull();
     }
 
     [Fact]
@@ -60,14 +64,21 @@ public sealed class CreateDataInventoryCommandHandlerTests
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         DataInventoryItem? saved = null;
-        await _repository.AddAsync(Arg.Do<DataInventoryItem>(i => saved = i), Arg.Any<CancellationToken>());
+        await _repository.AddAsync(
+            Arg.Do<DataInventoryItem>(i => saved = i),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(Command(Guid.Empty), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         saved.Should().NotBeNull();
-        saved!.TenantId.Should().Be(tenantId,
-            "a tenant-scoped caller must never be able to mint a global row just because the request carried the global-looking sentinel");
+        saved!
+            .TenantId.Should()
+            .Be(
+                tenantId,
+                "a tenant-scoped caller must never be able to mint a global row just because the request carried the global-looking sentinel"
+            );
     }
 
     [Fact]
@@ -76,7 +87,10 @@ public sealed class CreateDataInventoryCommandHandlerTests
         var tenantId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         DataInventoryItem? saved = null;
-        await _repository.AddAsync(Arg.Do<DataInventoryItem>(i => saved = i), Arg.Any<CancellationToken>());
+        await _repository.AddAsync(
+            Arg.Do<DataInventoryItem>(i => saved = i),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(Command(tenantId), CancellationToken.None);
 

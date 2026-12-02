@@ -12,21 +12,27 @@ namespace Entitlements.Application.Queries.Onboarding.Rules.GetRecommendationRul
 /// Handler for retrieving a paginated list of RecommendationRules for admin management.
 /// </summary>
 public sealed class GetRecommendationRulesQueryHandler
-    : IRequestHandler<GetRecommendationRulesQuery, Result<PagedResult<AdminRecommendationRuleListResponse>>>
+    : IRequestHandler<
+        GetRecommendationRulesQuery,
+        Result<PagedResult<AdminRecommendationRuleListResponse>>
+    >
 {
     private readonly IRecommendationRuleRepository _rulesRepo;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetRecommendationRulesQueryHandler(
         IRecommendationRuleRepository rulesRepo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _rulesRepo = rulesRepo;
         _idEncryption = idEncryption;
     }
 
     public async Task<Result<PagedResult<AdminRecommendationRuleListResponse>>> Handle(
-        GetRecommendationRulesQuery request, CancellationToken ct)
+        GetRecommendationRulesQuery request,
+        CancellationToken ct
+    )
     {
         // Decrypt optional CategoryId
         Guid? categoryId = null;
@@ -52,9 +58,10 @@ public sealed class GetRecommendationRulesQueryHandler
         {
             var search = $"%{request.Search}%";
             query = query.Where(r =>
-                EF.Functions.Like(r.Name, search) ||
-                EF.Functions.Like(r.ReasonEn, search) ||
-                EF.Functions.Like(r.ReasonAr, search));
+                EF.Functions.Like(r.Name, search)
+                || EF.Functions.Like(r.ReasonEn, search)
+                || EF.Functions.Like(r.ReasonAr, search)
+            );
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -66,24 +73,27 @@ public sealed class GetRecommendationRulesQueryHandler
             .Take(request.PageSize)
             .ToListAsync(ct);
 
-        var dtos = items.Select(r => new AdminRecommendationRuleListResponse(
-            Id: _idEncryption.Encrypt(r.Id),
-            Name: r.Name,
-            EditionCategoryId: r.EditionCategoryId.HasValue
-                ? _idEncryption.Encrypt(r.EditionCategoryId.Value)
-                : null,
-            RecommendedTierLevel: r.RecommendedTierLevel,
-            ScoreBonus: r.ScoreBonus,
-            Priority: r.Priority,
-            IsSystem: r.IsSystem,
-            IsActive: r.IsActive,
-            CreatedAt: r.CreatedAt
-        )).ToList();
+        var dtos = items
+            .Select(r => new AdminRecommendationRuleListResponse(
+                Id: _idEncryption.Encrypt(r.Id),
+                Name: r.Name,
+                EditionCategoryId: r.EditionCategoryId.HasValue
+                    ? _idEncryption.Encrypt(r.EditionCategoryId.Value)
+                    : null,
+                RecommendedTierLevel: r.RecommendedTierLevel,
+                ScoreBonus: r.ScoreBonus,
+                Priority: r.Priority,
+                IsSystem: r.IsSystem,
+                IsActive: r.IsActive,
+                CreatedAt: r.CreatedAt
+            ))
+            .ToList();
 
         return new PagedResult<AdminRecommendationRuleListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

@@ -1,9 +1,9 @@
-using Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPlanPromotion;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPlanPromotion;
 using Entitlements.Application.DTOs;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -24,16 +24,30 @@ public sealed class UpdateTenantPlanPromotionCommandHandler
     private readonly ILocalizer _l;
 
     public UpdateTenantPlanPromotionCommandHandler(
-        ITenantPlanPromotionRepository promos, ITenantPlanRepository plans, IIdEncryptionService enc,
-        IEntitlementsUnitOfWork uow, ILocalizer l)
-    { _promos = promos; _plans = plans; _enc = enc; _uow = uow; _l = l; }
+        ITenantPlanPromotionRepository promos,
+        ITenantPlanRepository plans,
+        IIdEncryptionService enc,
+        IEntitlementsUnitOfWork uow,
+        ILocalizer l
+    )
+    {
+        _promos = promos;
+        _plans = plans;
+        _enc = enc;
+        _uow = uow;
+        _l = l;
+    }
 
     public async Task<Result> Handle(UpdateTenantPlanPromotionCommand request, CancellationToken ct)
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid promotion or tenant ID.");
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;
@@ -44,12 +58,16 @@ public sealed class UpdateTenantPlanPromotionCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("promotion"));
 
         if (await _promos.CodeExistsAsync(tenantId, code, id, ct))
-            return Error.Conflict(ErrorCodes.AlreadyExists,
-                _l["validation.unique", new { field = "Code" }]);
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l["validation.unique", new { field = "Code" }]
+            );
 
         if (!Enum.TryParse<PromotionType>(request.DiscountType, true, out var discountType))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "DiscountType" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "DiscountType" }]
+            );
 
         if (request.TenantPlanId != null)
         {

@@ -13,7 +13,8 @@ namespace Venue.Application.Queries;
 /// RSB attention projection handler. Scope is resolved before the RSB repository counts or pages
 /// candidates; it is never a post-page visibility filter.
 /// </summary>
-public sealed class VenueAttentionQueryHandler : IRequestHandler<GetVenueAttentionSignalsQuery, Result<VenueAttentionPageResponse>>
+public sealed class VenueAttentionQueryHandler
+    : IRequestHandler<GetVenueAttentionSignalsQuery, Result<VenueAttentionPageResponse>>
 {
     private readonly ISchedulableResourceRepository _resources;
     private readonly IFacilityResourceProfileReader _profiles;
@@ -23,6 +24,9 @@ public sealed class VenueAttentionQueryHandler : IRequestHandler<GetVenueAttenti
     private readonly IIdEncryptionService _ids;
     private readonly ILogger<VenueAttentionQueryHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="VenueAttentionQueryHandler"/>.
+    /// </summary>
     public VenueAttentionQueryHandler(
         ISchedulableResourceRepository resources,
         IFacilityResourceProfileReader profiles,
@@ -30,7 +34,8 @@ public sealed class VenueAttentionQueryHandler : IRequestHandler<GetVenueAttenti
         IVenueAttentionRepository attention,
         ICurrentUser currentUser,
         IIdEncryptionService ids,
-        ILogger<VenueAttentionQueryHandler> logger)
+        ILogger<VenueAttentionQueryHandler> logger
+    )
     {
         _resources = resources;
         _profiles = profiles;
@@ -41,9 +46,13 @@ public sealed class VenueAttentionQueryHandler : IRequestHandler<GetVenueAttenti
         _logger = logger;
     }
 
+    /// <summary>
+    /// Retrieves a paginated, scope-filtered list of venue operational attention signals.
+    /// </summary>
     public async Task<Result<VenueAttentionPageResponse>> Handle(
         GetVenueAttentionSignalsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!_currentUser.EffectiveTenantId.HasValue)
         {
@@ -58,23 +67,41 @@ public sealed class VenueAttentionQueryHandler : IRequestHandler<GetVenueAttenti
 
         var tenantId = _currentUser.EffectiveTenantId.Value;
         var profileIds = await _resources.GetFacilityResourceProfileIdsAsync(ct);
-        var profileTargets = await _profiles.GetOperationalScopeTargetsAsync(tenantId, profileIds, ct);
+        var profileTargets = await _profiles.GetOperationalScopeTargetsAsync(
+            tenantId,
+            profileIds,
+            ct
+        );
         var allowedProfileIds = await _scope.GetAccessibleResourceIdsAsync(
             tenantId,
-            profileTargets.Select(target => new OperationalScopeTarget(
-                target.SiteId, target.FacilityId, target.FacilityResourceProfileId)).ToArray(),
-            ct);
+            profileTargets
+                .Select(target => new OperationalScopeTarget(
+                    target.SiteId,
+                    target.FacilityId,
+                    target.FacilityResourceProfileId
+                ))
+                .ToArray(),
+            ct
+        );
 
         var asOfUtc = DateTime.UtcNow;
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, 100);
-        var signals = await _attention.GetPagedAsync(allowedProfileIds, kinds, asOfUtc, page, pageSize, ct);
+        var signals = await _attention.GetPagedAsync(
+            allowedProfileIds,
+            kinds,
+            asOfUtc,
+            page,
+            pageSize,
+            ct
+        );
         var response = new VenueAttentionPageResponse(
             signals.Items.Select(Map).ToList(),
             signals.TotalCount,
             page,
             pageSize,
-            asOfUtc);
+            asOfUtc
+        );
 
         _logger.LogInformation(
             "Venue attention query completed for tenant {TenantId}: scopedProfiles={ScopedProfileCount}, total={TotalCount}, returned={ReturnedCount}, kinds={Kinds}",
@@ -82,45 +109,63 @@ public sealed class VenueAttentionQueryHandler : IRequestHandler<GetVenueAttenti
             allowedProfileIds.Count,
             response.TotalCount,
             response.Items.Count,
-            string.Join(',', kinds));
+            string.Join(',', kinds)
+        );
         return response;
     }
 
     private IReadOnlyList<VenueAttentionSignalKind> ResolveVisibleKinds(string? requestedKind)
     {
         var all = new List<VenueAttentionSignalKind>();
-        if (_currentUser.HasPermission("schedulable-resources.view")
-            && _currentUser.HasPermission("availability-calendars.view"))
+        if (
+            _currentUser.HasPermission("schedulable-resources.view")
+            && _currentUser.HasPermission("availability-calendars.view")
+        )
         {
             all.Add(VenueAttentionSignalKind.PublishedResourceWithoutUsableBaseCalendar);
         }
-        if (_currentUser.HasPermission("reservations.view") && _currentUser.HasPermission("blackouts.view"))
+        if (
+            _currentUser.HasPermission("reservations.view")
+            && _currentUser.HasPermission("blackouts.view")
+        )
         {
             all.Add(VenueAttentionSignalKind.HardBlackoutOverlapsLiveAllocation);
         }
-        if (_currentUser.HasPermission("reservations.view") && _currentUser.HasPermission("maintenance-blocks.view"))
+        if (
+            _currentUser.HasPermission("reservations.view")
+            && _currentUser.HasPermission("maintenance-blocks.view")
+        )
         {
             all.Add(VenueAttentionSignalKind.HardMaintenanceBlockOverlapsLiveAllocation);
         }
 
-        if (string.IsNullOrWhiteSpace(requestedKind)) return all;
-        return Enum.TryParse<VenueAttentionSignalKind>(requestedKind, ignoreCase: true, out var requested)
-            && all.Contains(requested)
-                ? [requested]
-                : [];
+        if (string.IsNullOrWhiteSpace(requestedKind))
+            return all;
+        return
+            Enum.TryParse<VenueAttentionSignalKind>(
+                requestedKind,
+                ignoreCase: true,
+                out var requested
+            ) && all.Contains(requested)
+            ? [requested]
+            : [];
     }
 
-    private VenueAttentionPageResponse Empty(GetVenueAttentionSignalsQuery request, DateTime asOfUtc) =>
-        new([], 0, Math.Max(1, request.Page), Math.Clamp(request.PageSize, 1, 100), asOfUtc);
+    private VenueAttentionPageResponse Empty(
+        GetVenueAttentionSignalsQuery request,
+        DateTime asOfUtc
+    ) => new([], 0, Math.Max(1, request.Page), Math.Clamp(request.PageSize, 1, 100), asOfUtc);
 
-    private VenueAttentionSignalResponse Map(VenueAttentionSignalProjection signal) => new(
-        signal.Kind.ToString(),
-        signal.Severity.ToString(),
-        _ids.Encrypt(signal.ResourceId),
-        signal.ResourceName,
-        signal.ReservationId.HasValue ? _ids.Encrypt(signal.ReservationId.Value) : null,
-        signal.BlockId.HasValue ? _ids.Encrypt(signal.BlockId.Value) : null,
-        signal.StartUtc,
-        signal.EndUtc,
-        signal.OccurredAtUtc);
+    private VenueAttentionSignalResponse Map(VenueAttentionSignalProjection signal) =>
+        new(
+            signal.Kind.ToString(),
+            signal.Severity.ToString(),
+            _ids.Encrypt(signal.ResourceId),
+            signal.ResourceName,
+            signal.ReservationId.HasValue ? _ids.Encrypt(signal.ReservationId.Value) : null,
+            signal.BlockId.HasValue ? _ids.Encrypt(signal.BlockId.Value) : null,
+            signal.StartUtc,
+            signal.EndUtc,
+            signal.OccurredAtUtc
+        );
 }

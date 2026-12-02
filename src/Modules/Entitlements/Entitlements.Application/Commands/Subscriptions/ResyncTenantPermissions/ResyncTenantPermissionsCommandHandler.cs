@@ -1,11 +1,12 @@
-using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,9 @@ public sealed class ResyncTenantPermissionsCommandHandler
     private readonly ILocalizer _l;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<ResyncTenantPermissionsCommandHandler> _logger;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureRepository? _featureRepo;
 
     public ResyncTenantPermissionsCommandHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -37,7 +41,10 @@ public sealed class ResyncTenantPermissionsCommandHandler
         IPublisher publisher,
         ILocalizer localizer,
         ICurrentUser currentUser,
-        ILogger<ResyncTenantPermissionsCommandHandler> logger
+        ILogger<ResyncTenantPermissionsCommandHandler> logger,
+        IFeatureOverrideRepository? overrideRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureRepository? featureRepo = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -48,6 +55,9 @@ public sealed class ResyncTenantPermissionsCommandHandler
         _l = localizer;
         _currentUser = currentUser;
         _logger = logger;
+        _overrideRepo = overrideRepo;
+        _tenantInfoResolver = tenantInfoResolver;
+        _featureRepo = featureRepo;
     }
 
     public async Task<Result> Handle(ResyncTenantPermissionsCommand request, CancellationToken ct)
@@ -60,50 +70,46 @@ public sealed class ResyncTenantPermissionsCommandHandler
         // Find the current active subscription
         var subscription = await _subscriptionRepo.GetActiveBaseAsync(tenantId, ct);
         if (subscription == null)
-            return Error.NotFound(
-                ErrorCodes.NotFound,
-                _l["subscription.noActiveToResync"]
-            );
+            return Error.NotFound(ErrorCodes.NotFound, _l["subscription.noActiveToResync"]);
 
         // Load the edition with features
         var edition = await _editionRepo.GetWithFeaturesAsync(subscription.EditionId, ct);
         if (edition == null)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
-        // Build effective features map
-        var effectiveFeatures = new Dictionary<string, string>();
-        foreach (var ef in edition.Features)
-        {
-            if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                effectiveFeatures[ef.Feature.Name] = ef.Value;
-        }
-
-        // Re-publish SubscriptionChangedEvent — Identity module will resync everything
-        await _publisher.Publish(
-            new DomainEventNotification<SubscriptionChangedEvent>(
-                new SubscriptionChangedEvent(
-                    TenantId: tenantId,
-                    EditionId: edition.Id,
-                    EditionName: edition.Name,
-                    EndDate: subscription.EndDate,
-                    EffectiveFeatures: effectiveFeatures,
-                    SubscriptionStatus: subscription.Status.ToString(), // GAP-L5 FIX: use real status
-                    AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
-                    BundleExpansions: null
-                )
-            ),
+        var isInternalTenant = await InternalProtectionGuard.IsInternalTenantAsync(
+            tenantId,
+            _tenantInfoResolver,
             ct
         );
+        if (
+            isInternalTenant
+            && (subscription.Status != SubscriptionStatus.Active || !edition.IsInternal)
+        )
+        {
+            return InternalProtectionGuard.ForbiddenInternalSubscription(_l);
+        }
 
-        // Invalidate caches
-        _featureCache.InvalidateTenant(tenantId);
+        // Recompute merged effective features across active/trialing subscriptions + packs + defaults + overrides
+        await EffectiveFeatureMapBuilder.PublishTenantFeatureSyncAsync(
+            tenantId,
+            _subscriptionRepo,
+            _editionRepo,
+            _overrideRepo,
+            _featureRepo,
+            _featureCache,
+            _publisher,
+            assignedByAdminId: _currentUser.Id ?? Guid.Empty,
+            updatedEdition: edition,
+            fallbackSubscription: subscription,
+            ct: ct
+        );
 
         _logger.LogInformation(
-            "Resynced permissions for tenant {TenantId} from edition {EditionName} ({EditionId}). Features: {FeatureCount}",
+            "Resynced permissions for tenant {TenantId} from edition {EditionName} ({EditionId}).",
             tenantId,
             edition.Name,
-            edition.Id,
-            effectiveFeatures.Count
+            edition.Id
         );
 
         return Result.Success();

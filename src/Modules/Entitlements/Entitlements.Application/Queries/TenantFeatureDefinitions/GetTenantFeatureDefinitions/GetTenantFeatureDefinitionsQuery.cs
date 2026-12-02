@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitions;
 
 namespace Entitlements.Application.Queries.TenantFeatureDefinitions.GetTenantFeatureDefinitions;
 

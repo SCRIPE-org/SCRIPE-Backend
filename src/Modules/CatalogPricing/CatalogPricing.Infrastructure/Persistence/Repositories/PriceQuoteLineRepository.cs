@@ -1,5 +1,5 @@
-﻿using Core.Infrastructure.Persistence;
-using CatalogPricing.Domain.Interfaces;
+﻿using CatalogPricing.Domain.Interfaces;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CatalogPricing.Infrastructure.Persistence.Repositories;
@@ -15,7 +15,10 @@ public class PriceQuoteLineRepository : Repository<Entity, Guid>, IPriceQuoteLin
     public PriceQuoteLineRepository(CatalogPricingDbContext context)
         : base(context) { }
 
-    public async Task<IReadOnlyList<Entity>> GetByQuoteIdAsync(Guid priceQuoteId, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<Entity>> GetByQuoteIdAsync(
+        Guid priceQuoteId,
+        CancellationToken ct = default
+    ) =>
         await AsNoTracking()
             .Where(e => e.PriceQuoteId == priceQuoteId)
             .OrderBy(e => e.SortOrder)

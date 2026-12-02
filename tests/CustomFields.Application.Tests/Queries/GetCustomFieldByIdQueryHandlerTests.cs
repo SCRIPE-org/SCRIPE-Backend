@@ -1,15 +1,15 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
-using NSubstitute;
 using CustomFields.Application.Abstractions;
-using CustomFields.Application.Queries;
 using CustomFields.Application.DTOs;
+using CustomFields.Application.Queries;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Queries;
 
@@ -18,20 +18,30 @@ using Entity = CustomFields.Domain.Entities.CustomField;
 public sealed class GetCustomFieldByIdQueryHandlerTests
 {
     private readonly ICustomFieldRepository _repository = Substitute.For<ICustomFieldRepository>();
-    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions =
+        Substitute.For<IFieldDefinitionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly ICustomFieldScopePolicy _scopePolicy = Substitute.For<ICustomFieldScopePolicy>();
+    private readonly ICustomFieldScopePolicy _scopePolicy =
+        Substitute.For<ICustomFieldScopePolicy>();
     private readonly GetCustomFieldByIdQueryHandler _handler;
 
     public GetCustomFieldByIdQueryHandlerTests()
     {
-        _scopePolicy.ResolveExistingScope(Arg.Any<Entity>()).Returns(
-            new CustomFieldScopeDecision(
-                CustomFieldScope.Tenant, null, false, false, false));
+        _scopePolicy
+            .ResolveExistingScope(Arg.Any<Entity>())
+            .Returns(
+                new CustomFieldScopeDecision(CustomFieldScope.Tenant, null, false, false, false)
+            );
         _handler = new GetCustomFieldByIdQueryHandler(
-            _repository, _fieldDefinitions, _idEncryption, _mapper, _l, _scopePolicy);
+            _repository,
+            _fieldDefinitions,
+            _idEncryption,
+            _mapper,
+            _l,
+            _scopePolicy
+        );
     }
 
     [Fact]
@@ -42,11 +52,27 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
         var expectedResponse = new CustomFieldResponse(
-            query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
-            CustomFieldValueType.Text, false, null, null, 0, true, DateTime.UtcNow, null);
+            query.Id,
+            "party.person",
+            "shirt_size",
+            "Shirt Size",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            null,
+            0,
+            true,
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<CustomFieldResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
@@ -86,11 +112,27 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var twin = new FieldDefinition { Id = decryptedGuid, FieldGroupId = groupId };
         var mappedResponse = new CustomFieldResponse(
-            query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
-            CustomFieldValueType.Text, false, null, null, 0, true, DateTime.UtcNow, null);
+            query.Id,
+            "party.person",
+            "shirt_size",
+            "Shirt Size",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            null,
+            0,
+            true,
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<CustomFieldResponse>(existingEntity).Returns(mappedResponse);
         _fieldDefinitions.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(twin);
         _idEncryption.Encrypt(groupId).Returns("encrypted-group-id");
@@ -116,11 +158,27 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
         var twin = new FieldDefinition { Id = decryptedGuid, FieldGroupId = null };
         var mappedResponse = new CustomFieldResponse(
-            query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
-            CustomFieldValueType.Text, false, null, null, 0, true, DateTime.UtcNow, null);
+            query.Id,
+            "party.person",
+            "shirt_size",
+            "Shirt Size",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            null,
+            0,
+            true,
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<CustomFieldResponse>(existingEntity).Returns(mappedResponse);
         _fieldDefinitions.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(twin);
 
@@ -128,7 +186,9 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value!.FieldGroupId.Should().BeNull();
-        await _fieldDefinitions.Received(1).GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>());
+        await _fieldDefinitions
+            .Received(1)
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>());
         _idEncryption.DidNotReceive().Encrypt(Arg.Any<Guid>());
     }
 
@@ -142,13 +202,31 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var existingEntity = new Entity { Id = decryptedGuid };
         var mappedResponse = new CustomFieldResponse(
-            query.Id, "party.person", "shirt_size", "Shirt Size", null, null, null,
-            CustomFieldValueType.Text, false, null, null, 0, true, DateTime.UtcNow, null);
+            query.Id,
+            "party.person",
+            "shirt_size",
+            "Shirt Size",
+            null,
+            null,
+            null,
+            CustomFieldValueType.Text,
+            false,
+            null,
+            null,
+            0,
+            true,
+            DateTime.UtcNow,
+            null
+        );
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _mapper.Map<CustomFieldResponse>(existingEntity).Returns(mappedResponse);
-        _fieldDefinitions.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((FieldDefinition?)null);
+        _fieldDefinitions
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((FieldDefinition?)null);
 
         var result = await _handler.Handle(query, CancellationToken.None);
 
@@ -165,7 +243,9 @@ public sealed class GetCustomFieldByIdQueryHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

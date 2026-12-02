@@ -11,7 +11,8 @@ namespace Compliance.Application.Validators;
 /// <summary>
 /// Validator for GenerateComplianceReportCommand.
 /// </summary>
-public sealed class GenerateComplianceReportCommandValidator : AbstractValidator<GenerateComplianceReportCommand>
+public sealed class GenerateComplianceReportCommandValidator
+    : AbstractValidator<GenerateComplianceReportCommand>
 {
     public GenerateComplianceReportCommandValidator()
     {

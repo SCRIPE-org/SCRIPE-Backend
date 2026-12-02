@@ -14,10 +14,9 @@ public sealed class SqlServerHrmsDbContext : HrmsDbContext
     public SqlServerHrmsDbContext(
         DbContextOptions<SqlServerHrmsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -30,10 +29,9 @@ public sealed class OracleHrmsDbContext : HrmsDbContext
     public OracleHrmsDbContext(
         DbContextOptions<OracleHrmsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -46,8 +44,7 @@ public sealed class PostgreSqlHrmsDbContext : HrmsDbContext
     public PostgreSqlHrmsDbContext(
         DbContextOptions<PostgreSqlHrmsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

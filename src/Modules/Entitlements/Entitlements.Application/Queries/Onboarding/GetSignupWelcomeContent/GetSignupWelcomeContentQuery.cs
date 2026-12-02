@@ -10,6 +10,5 @@ namespace Entitlements.Application.Queries.Onboarding.GetSignupWelcomeContent;
 ///   • Seeded (dev default) → all active marks/logos.
 ///   • Live                 → only marks/logos flagged IsRealData.
 /// </summary>
-public sealed record GetSignupWelcomeContentQuery(
-    string Lang = "en"
-) : IQuery<Result<SignupWelcomeContentDto>>;
+public sealed record GetSignupWelcomeContentQuery(string Lang = "en")
+    : IQuery<Result<SignupWelcomeContentDto>>;

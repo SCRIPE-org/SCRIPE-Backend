@@ -141,7 +141,8 @@ public class EditionPromotion : AuditableEntity<Guid>
 
     // â”€â”€ Navigation â”€â”€
     public Edition Edition { get; set; } = null!;
-    public ICollection<PromotionRedemption> Redemptions { get; set; } = new List<PromotionRedemption>();
+    public ICollection<PromotionRedemption> Redemptions { get; set; } =
+        new List<PromotionRedemption>();
 }
 
 /// <summary>Type of promotional discount.</summary>

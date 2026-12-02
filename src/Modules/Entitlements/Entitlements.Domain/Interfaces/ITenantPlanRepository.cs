@@ -89,15 +89,25 @@ public interface ITenantPlanRepository : IRepository<TenantPlan, Guid>
     /// <summary>
     /// Read feature assignments for snapshot (AsNoTracking — safe for serialization).
     /// </summary>
-    Task<IReadOnlyList<TenantPlanFeature>> GetFeaturesForSnapshotAsync(Guid planId, CancellationToken ct = default);
+    Task<IReadOnlyList<TenantPlanFeature>> GetFeaturesForSnapshotAsync(
+        Guid planId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Read price records for snapshot (AsNoTracking — safe for serialization).
     /// </summary>
-    Task<IReadOnlyList<TenantPlanPrice>> GetPricesForSnapshotAsync(Guid planId, CancellationToken ct = default);
+    Task<IReadOnlyList<TenantPlanPrice>> GetPricesForSnapshotAsync(
+        Guid planId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Get a plan by its stable name within a tenant (used by self-service subscription flow).
     /// </summary>
-    Task<TenantPlan?> GetByNameAndTenantAsync(string name, Guid tenantId, CancellationToken ct = default);
+    Task<TenantPlan?> GetByNameAndTenantAsync(
+        string name,
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 }

@@ -4,18 +4,6 @@ using Microsoft.Extensions.Logging;
 namespace Identity.Application.Services;
 
 /// <summary>
-/// Audit service for logging role-related changes for compliance and security.
-/// </summary>
-public interface IRoleAuditService
-{
-    Task LogRoleAssignmentAsync(RoleAssignmentAuditEvent evt, CancellationToken ct = default);
-    Task LogRoleRemovalAsync(RoleRemovalAuditEvent evt, CancellationToken ct = default);
-    Task LogPermissionsChangeAsync(RolePermissionsAuditEvent evt, CancellationToken ct = default);
-    Task LogRoleLifecycleAsync(RoleLifecycleAuditEvent evt, CancellationToken ct = default);
-    Task LogAdminRolesSyncAsync(AdminRolesSyncAuditEvent evt, CancellationToken ct = default);
-}
-
-/// <summary>
 /// Default implementation using structured logging.
 /// Can be extended to write to database, external audit system, etc.
 /// </summary>
@@ -23,11 +11,15 @@ public class RoleAuditService : IRoleAuditService
 {
     private readonly ILogger<RoleAuditService> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RoleAuditService"/>.
+    /// </summary>
     public RoleAuditService(ILogger<RoleAuditService> logger)
     {
         _logger = logger;
     }
 
+    /// <summary>Logs a role assignment granted to an administrator.</summary>
     public Task LogRoleAssignmentAsync(RoleAssignmentAuditEvent evt, CancellationToken ct = default)
     {
         _logger.LogInformation(
@@ -42,6 +34,7 @@ public class RoleAuditService : IRoleAuditService
         return Task.CompletedTask;
     }
 
+    /// <summary>Logs a role removal from an administrator.</summary>
     public Task LogRoleRemovalAsync(RoleRemovalAuditEvent evt, CancellationToken ct = default)
     {
         _logger.LogInformation(
@@ -54,18 +47,24 @@ public class RoleAuditService : IRoleAuditService
         return Task.CompletedTask;
     }
 
-    public Task LogPermissionsChangeAsync(RolePermissionsAuditEvent evt, CancellationToken ct = default)
+    /// <summary>Logs permission additions, removals, and metadata updates applied to a role.</summary>
+    public Task LogPermissionsChangeAsync(
+        RolePermissionsAuditEvent evt,
+        CancellationToken ct = default
+    )
     {
         _logger.LogInformation(
-            "[AUDIT] Role {RoleId} permissions modified by {ModifiedBy}. Added: {AddedCount}, Removed: {RemovedCount}",
+            "[AUDIT] Role {RoleId} permissions modified by {ModifiedBy}. Added: {AddedCount}, Removed: {RemovedCount}, Modified: {ModifiedCount}",
             evt.RoleId,
             evt.ModifiedBy,
             evt.AddedPermissionIds.Count,
-            evt.RemovedPermissionIds.Count
+            evt.RemovedPermissionIds.Count,
+            evt.ModifiedPermissionIds?.Count ?? 0
         );
         return Task.CompletedTask;
     }
 
+    /// <summary>Logs lifecycle actions (creation, update, deletion) performed on a role.</summary>
     public Task LogRoleLifecycleAsync(RoleLifecycleAuditEvent evt, CancellationToken ct = default)
     {
         _logger.LogInformation(
@@ -80,6 +79,7 @@ public class RoleAuditService : IRoleAuditService
         return Task.CompletedTask;
     }
 
+    /// <summary>Logs a scoped synchronization of all role assignments for an administrator.</summary>
     public Task LogAdminRolesSyncAsync(AdminRolesSyncAuditEvent evt, CancellationToken ct = default)
     {
         _logger.LogInformation(

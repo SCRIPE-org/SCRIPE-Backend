@@ -1,11 +1,11 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Tenant;
-using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using System.Text.Json;
+using Microsoft.Extensions.Hosting;
 
 namespace Identity.Application.Queries.Tenant;
 
@@ -16,45 +16,90 @@ namespace Identity.Application.Queries.Tenant;
 ///   2. ?code=ACME               — dev/testing code-based lookup (localhost fallback)
 /// Anonymous — no authentication required.
 /// </summary>
-public sealed class ResolveTenantByDomainQueryHandler
+public sealed partial class ResolveTenantByDomainQueryHandler
     : IRequestHandler<ResolveTenantByDomainQuery, Result<PublicTenantBrandingDto>>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantDomainRepository _domainRepository;
     private readonly ICustomizationRepository _customizationRepo;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IHostEnvironment? _hostEnvironment;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ResolveTenantByDomainQueryHandler"/>.
+    /// </summary>
     public ResolveTenantByDomainQueryHandler(
         ITenantRepository tenantRepository,
         ITenantDomainRepository domainRepository,
         ICustomizationRepository customizationRepo,
+        ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer,
+        IHostEnvironment? hostEnvironment = null
+    )
     {
         _tenantRepository = tenantRepository;
         _domainRepository = domainRepository;
         _customizationRepo = customizationRepo;
+        _securityPolicyService = securityPolicyService;
         _idEncryption = idEncryption;
         _l = localizer;
+        _hostEnvironment = hostEnvironment;
     }
 
+    /// <summary>
+    /// Handles <see cref="ResolveTenantByDomainQuery"/> by resolving public tenant branding or falling back to system defaults.
+    /// </summary>
+    /// <param name="request">The tenant domain/code resolution query.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the resolved public branding DTO.</returns>
     public async Task<Result<PublicTenantBrandingDto>> Handle(
         ResolveTenantByDomainQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Identity.Domain.Entities.Tenant? tenant = null;
 
-        // Mode 1: Resolve by domain (production)
+        var hasExplicitLookup =
+            !string.IsNullOrWhiteSpace(request.DomainName)
+            || !string.IsNullOrWhiteSpace(request.Code);
+
+        // Mode 1: Resolve by domain (production + Development-only *.localhost subdomain)
         if (!string.IsNullOrWhiteSpace(request.DomainName))
         {
-            var domainRecord = await _domainRepository.GetByDomainAsync(request.DomainName, ct);
-            if (domainRecord != null && domainRecord.IsVerified)
+            var normalizedHost = request.DomainName.Trim();
+            var colonIdx = normalizedHost.IndexOf(':');
+            if (colonIdx > 0)
+                normalizedHost = normalizedHost[..colonIdx];
+            normalizedHost = normalizedHost.TrimEnd('.').ToLowerInvariant();
+
+            var domainRecord = await _domainRepository.GetByDomainAsync(normalizedHost, ct);
+            if (
+                domainRecord != null
+                && domainRecord.IsVerified
+                && domainRecord.IsActive
+                && !domainRecord.IsDeleted
+            )
             {
                 tenant = domainRecord.Tenant;
             }
+            else if (
+                _hostEnvironment?.IsDevelopment() == true
+                && normalizedHost.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                var sub = normalizedHost[..^".localhost".Length];
+                if (!string.IsNullOrWhiteSpace(sub) && !sub.Contains('.'))
+                {
+                    var bySub = await _tenantRepository.GetByCodeAsync(sub, ct);
+                    if (bySub != null)
+                        tenant = await _tenantRepository.GetByIdWithSettingsAsync(bySub.Id, ct);
+                }
+            }
         }
-        // Mode 2: Resolve by code (dev fallback)
+        // Mode 2: Resolve by code (dev / _tenant query parameter)
         else if (!string.IsNullOrWhiteSpace(request.Code))
         {
             tenant = await _tenantRepository.GetByCodeAsync(request.Code, ct);
@@ -64,30 +109,29 @@ public sealed class ResolveTenantByDomainQueryHandler
                 tenant = await _tenantRepository.GetByIdWithSettingsAsync(tenant.Id, ct);
             }
         }
-        // No domain or code → return system defaults (base domain / localhost)
-        // This allows the login page to display system-admin-published branding
 
-        if (tenant == null)
+        // BAM-04: an explicit tenant lookup that misses or resolves to a deleted/inactive tenant
+        // MUST fail closed — never silently fall back to the platform branding/provider list.
+        if (hasExplicitLookup)
         {
-            // No tenant resolved — return system-level defaults
+            if (tenant == null || tenant.IsDeleted || !tenant.IsActive)
+                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
+        else if (tenant == null)
+        {
             return await ReturnSystemDefaults(ct);
         }
 
-        // Deleted tenants are truly gone — return 404
-        if (tenant.IsDeleted)
-        {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
-        }
-
-        // Determine tenant status for suspended/canceled tenants
+        // Determine tenant status for suspended/canceled tenants without leaking internal StatusReason
         string? status = null;
         string? statusReason = null;
         if (tenant.IsSuspended)
         {
-            status = tenant.SuspensionType?.Equals("Canceled", StringComparison.OrdinalIgnoreCase) == true
-                ? "canceled"
-                : "suspended";
-            statusReason = tenant.SuspensionReason;
+            status =
+                tenant.SuspensionType?.Equals("Canceled", StringComparison.OrdinalIgnoreCase)
+                == true
+                    ? "canceled"
+                    : "suspended";
         }
 
         var settings = tenant.Settings;
@@ -97,19 +141,30 @@ public sealed class ResolveTenantByDomainQueryHandler
         var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
 
         // Resolve auth page branding with deep-merge logic
-        string? resolvedLoginBrandingJson = settings?.IsSafeMode == true ? null
-            : (settings?.LoginBrandingJson ?? sys?.LoginBrandingJson);
-        string? authPagesBrandingJson = settings?.IsSafeMode == true ? null : settings?.AuthPagesBrandingJson;
+        string? resolvedLoginBrandingJson =
+            settings?.IsSafeMode == true
+                ? null
+                : (settings?.LoginBrandingJson ?? sys?.LoginBrandingJson);
+        string? authPagesBrandingJson =
+            settings?.IsSafeMode == true ? null : settings?.AuthPagesBrandingJson;
 
         // If a specific page is requested AND auth pages branding exists,
         // deep-merge page overrides into login branding (server-side resolution)
-        if (!string.IsNullOrWhiteSpace(request.Page) && request.Page != "login"
+        if (
+            !string.IsNullOrWhiteSpace(request.Page)
+            && request.Page != "login"
             && !string.IsNullOrWhiteSpace(authPagesBrandingJson)
-            && !string.IsNullOrWhiteSpace(resolvedLoginBrandingJson))
+            && !string.IsNullOrWhiteSpace(resolvedLoginBrandingJson)
+        )
         {
             resolvedLoginBrandingJson = MergePageBranding(
-                resolvedLoginBrandingJson, authPagesBrandingJson, request.Page);
+                resolvedLoginBrandingJson,
+                authPagesBrandingJson,
+                request.Page
+            );
         }
+
+        var passwordPolicy = await _securityPolicyService.GetPasswordPolicyAsync(tenant.Id, ct);
 
         return new PublicTenantBrandingDto(
             TenantId: _idEncryption.Encrypt(tenant.Id),
@@ -123,9 +178,12 @@ public sealed class ResolveTenantByDomainQueryHandler
             LoginSubtitle: settings?.LoginSubtitle ?? sys?.DefaultLoginSubtitle,
             IdentityProviderMode: settings?.IdentityProviderMode ?? "inherit",
             LoginBrandingJson: resolvedLoginBrandingJson,
-            LoginTextOverridesJson: settings?.IsSafeMode == true ? null : settings?.LoginTextOverridesJson,
+            LoginTextOverridesJson: settings?.IsSafeMode == true
+                ? null
+                : settings?.LoginTextOverridesJson,
             CustomFeaturesJson: settings?.IsSafeMode == true ? null : settings?.CustomFeaturesJson,
-            SlotConfigJson: settings?.IsSafeMode == true ? null
+            SlotConfigJson: settings?.IsSafeMode == true
+                ? null
                 : (settings?.SlotConfigJson ?? sys?.SlotConfigJson),
             DashboardThemeJson: settings?.DashboardThemeJson ?? sys?.DashboardThemeJson,
             AuthPagesBrandingJson: authPagesBrandingJson,
@@ -133,109 +191,11 @@ public sealed class ResolveTenantByDomainQueryHandler
             PrivacyPolicyUrl: settings?.PrivacyPolicyUrl ?? sys?.DefaultPrivacyPolicyUrl,
             IsSafeMode: settings?.IsSafeMode ?? false,
             Status: status,
-            StatusReason: statusReason
+            StatusReason: statusReason,
+            PasswordPolicy: passwordPolicy,
+            AuthenticationMode: settings?.AuthenticationMode
+                ?? Identity.Domain.Enums.TenantAuthenticationMode.Hybrid,
+            AllowOwnerBreakGlassLocalLogin: settings?.AllowOwnerBreakGlassLocalLogin ?? true
         );
-    }
-
-    /// <summary>
-    /// Returns system-level branding defaults when no tenant is resolved.
-    /// Used on base domain / localhost where no tenant context exists.
-    /// </summary>
-    private async Task<Result<PublicTenantBrandingDto>> ReturnSystemDefaults(CancellationToken ct)
-    {
-        var sys = await _customizationRepo.GetSystemSettingsAsync(ct);
-
-        return new PublicTenantBrandingDto(
-            TenantId: null!,
-            Name: sys?.DefaultCompanyName ?? "SCRIPE",
-            CompanyName: sys?.DefaultCompanyName,
-            LogoUrl: sys?.DefaultLogoUrl,
-            FaviconUrl: sys?.DefaultFaviconUrl,
-            PrimaryColor: sys?.DefaultPrimaryColor,
-            SecondaryColor: sys?.DefaultSecondaryColor,
-            LoginHeadline: sys?.DefaultLoginHeadline,
-            LoginSubtitle: sys?.DefaultLoginSubtitle,
-            IdentityProviderMode: "inherit",
-            LoginBrandingJson: sys?.LoginBrandingJson,
-            LoginTextOverridesJson: null,
-            CustomFeaturesJson: null,
-            SlotConfigJson: sys?.SlotConfigJson,
-            DashboardThemeJson: sys?.DashboardThemeJson,
-            AuthPagesBrandingJson: null,
-            TermsOfServiceUrl: sys?.DefaultTermsOfServiceUrl,
-            PrivacyPolicyUrl: sys?.DefaultPrivacyPolicyUrl,
-            IsSafeMode: false,
-            Status: null,
-            StatusReason: null
-        );
-    }
-
-    /// <summary>
-    /// Deep-merge page-specific overrides into the base login branding.
-    /// Server-side resolution: login tokens + page overrides → merged branding for that page.
-    /// </summary>
-    private static string MergePageBranding(string loginBrandingJson, string authPagesJson, string page)
-    {
-        try
-        {
-            using var authPagesDoc = JsonDocument.Parse(authPagesJson);
-            var root = authPagesDoc.RootElement;
-
-            // Navigate to pages.{page}
-            if (!root.TryGetProperty("pages", out var pagesEl)
-                || !pagesEl.TryGetProperty(page, out var pageEl))
-                return loginBrandingJson;
-
-            // If page inherits login, return login branding as-is
-            if (pageEl.TryGetProperty("inherit", out var inheritEl) && inheritEl.GetBoolean())
-            {
-                // Even with inherit=true, merge any overrides if present
-                if (!pageEl.TryGetProperty("overrides", out var overridesEl)
-                    || overridesEl.ValueKind == JsonValueKind.Null
-                    || overridesEl.EnumerateObject().Count() == 0)
-                    return loginBrandingJson;
-
-                return DeepMerge(loginBrandingJson, overridesEl.GetRawText());
-            }
-
-            // inherit=false: use overrides as standalone if present, else return login
-            if (pageEl.TryGetProperty("overrides", out var standaloneEl)
-                && standaloneEl.ValueKind != JsonValueKind.Null)
-            {
-                return DeepMerge(loginBrandingJson, standaloneEl.GetRawText());
-            }
-
-            return loginBrandingJson;
-        }
-        catch
-        {
-            return loginBrandingJson;
-        }
-    }
-
-    /// <summary>
-    /// Merge source JSON properties over target JSON. Source keys override target.
-    /// </summary>
-    private static string DeepMerge(string targetJson, string sourceJson)
-    {
-        try
-        {
-            using var targetDoc = JsonDocument.Parse(targetJson);
-            using var sourceDoc = JsonDocument.Parse(sourceJson);
-
-            var merged = new Dictionary<string, JsonElement>();
-
-            foreach (var prop in targetDoc.RootElement.EnumerateObject())
-                merged[prop.Name] = prop.Value.Clone();
-
-            foreach (var prop in sourceDoc.RootElement.EnumerateObject())
-                merged[prop.Name] = prop.Value.Clone();
-
-            return JsonSerializer.Serialize(merged);
-        }
-        catch
-        {
-            return targetJson;
-        }
     }
 }

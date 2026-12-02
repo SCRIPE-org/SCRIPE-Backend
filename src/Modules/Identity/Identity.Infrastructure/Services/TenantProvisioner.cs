@@ -1,7 +1,6 @@
-using Core.Application.Abstractions;
-using Core.Domain.Enums;
-using Identity.Application.Commands.Tenant;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Identity.Application.Commands.Tenant;
 using Identity.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -9,14 +8,8 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Implements <see cref="ITenantProvisioner"/> by dispatching <see cref="CreateTenantCommand"/>
-/// for tenant and admin creation, followed by <see cref="AssignEditionCommand"/> for subscription assignment
-/// through the AstraFlow mediator.
-///
-/// This mirrors the two-step saga that <c>TenantsController.CreateTenant()</c> performs so that
-/// admin-triggered lead conversions receive the same full provisioning as manual tenant creation.
-///
-/// Registered in Identity.Infrastructure.DependencyInjection.cs as:
-///   services.AddScoped&lt;ITenantProvisioner, TenantProvisioner&gt;();
+/// for tenant and initial admin creation, followed by <see cref="ITenantSubscriptionManager.AssignEditionAsync"/>
+/// for edition and subscription assignment.
 /// </summary>
 public sealed class TenantProvisioner : ITenantProvisioner
 {
@@ -26,12 +19,16 @@ public sealed class TenantProvisioner : ITenantProvisioner
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILogger<TenantProvisioner> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TenantProvisioner"/> class.
+    /// </summary>
     public TenantProvisioner(
         ISender mediator,
         ITenantSubscriptionManager subscriptionManager,
         ITenantRepository tenantRepository,
         IIdEncryptionService idEncryption,
-        ILogger<TenantProvisioner> logger)
+        ILogger<TenantProvisioner> logger
+    )
     {
         _mediator = mediator;
         _subscriptionManager = subscriptionManager;
@@ -40,6 +37,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
         _logger = logger;
     }
 
+    /// <inheritdoc />
     public async Task<TenantProvisionResult> ProvisionAsync(
         string name,
         string? code,
@@ -51,9 +49,9 @@ public sealed class TenantProvisioner : ITenantProvisioner
         decimal? negotiatedAmount = null,
         string? negotiatedCurrency = null,
         CancellationToken ct = default,
-        bool skipPayment = false)
+        bool skipPayment = false
+    )
     {
-        // ── Provision Tenant, Roles, and Initial Admin ─────────────────────────────
         var createResult = await _mediator.Send(
             new CreateTenantCommand(
                 Name: name,
@@ -62,7 +60,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 Description: description,
                 Address: null,
                 AdminEmail: adminEmail,
-                AdminUsername: null,            // auto-generated as "{code}_admin"
+                AdminUsername: null,
                 EditionId: encryptedEditionId,
                 SubscriptionType: subscriptionType,
                 Currency: currency ?? "USD",
@@ -71,12 +69,13 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 SkipPayment: skipPayment,
                 NegotiatedAmount: negotiatedAmount,
                 NegotiatedCurrency: negotiatedCurrency ?? currency
-            ), ct);
+            ),
+            ct
+        );
 
         if (!createResult.IsSuccess)
         {
             var recovered = await TryRecoverDirectSignupTenantAsync(
-                name,
                 code,
                 adminEmail,
                 encryptedEditionId,
@@ -84,56 +83,30 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 currency,
                 negotiatedAmount,
                 negotiatedCurrency,
-                ct,
-                skipPayment);
+                skipPayment,
+                ct
+            );
 
             if (recovered is not null)
                 return recovered;
 
             throw new InvalidOperationException(
-                $"Tenant provisioning failed during tenant creation: {createResult.Error?.Message ?? "unknown error"}");
+                $"Tenant provisioning failed during tenant creation: {createResult.Error?.Message ?? "unknown error"}"
+            );
         }
 
         var r = createResult.Value!;
-
-        // ── Assign Edition & Subscription (Entitlements) ──────────────────────────
-        // Mirrors the same Saga step that TenantsController performs after CreateTenantCommand.
-        // Without this, the provisioned tenant has no subscription and therefore no permissions.
-        string? subscriptionId = null;
-        string? editionAssignmentError = null;
-
-        try
-        {
-            var assignResult = await _subscriptionManager.AssignEditionAsync(
-                tenantId: r.TenantId,
-                editionId: encryptedEditionId,
-                subscriptionType: subscriptionType,
-                endDate: null,
-                currency: currency ?? "USD",
-                skipPayment: skipPayment,
-                negotiatedAmount: negotiatedAmount,
-                negotiatedCurrency: negotiatedCurrency,
-                ct: ct);
-
-            if (assignResult.IsSuccess)
-            {
-                subscriptionId = assignResult.Value;
-            }
-            else
-            {
-                editionAssignmentError = assignResult.Error?.Message;
-                _logger.LogWarning(
-                    "Edition assignment failed during provisioning for tenant {TenantId}: {Error}",
-                    r.TenantId, editionAssignmentError);
-            }
-        }
-        catch (Exception ex)
-        {
-            editionAssignmentError = ex.Message;
-            _logger.LogError(ex,
-                "Unhandled exception during edition assignment in provisioner for tenant {TenantId}",
-                r.TenantId);
-        }
+        var (subscriptionId, editionAssignmentError) = await AssignEditionSafelyAsync(
+            r.TenantId,
+            encryptedEditionId,
+            subscriptionType,
+            currency,
+            negotiatedAmount,
+            negotiatedCurrency,
+            skipPayment,
+            isRecovery: false,
+            ct
+        );
 
         return new TenantProvisionResult(
             TenantId: r.TenantId,
@@ -146,29 +119,7 @@ public sealed class TenantProvisioner : ITenantProvisioner
         );
     }
 
-    /// <summary>Generates a safe slug from the company name.</summary>
-    private static string GenerateCode(string name)
-    {
-        var slug = name.ToLowerInvariant()
-            .Replace(" ", "-")
-            .Replace(".", "-")
-            .Replace(",", "")
-            .Replace("'", "")
-            .Replace("\"", "");
-
-        // Keep only alphanumeric + hyphens
-        slug = new string(slug.Where(c => char.IsLetterOrDigit(c) || c == '-').ToArray());
-
-        // Trim hyphens and truncate to 30 chars
-        slug = slug.Trim('-');
-        if (slug.Length > 30) slug = slug[..30].TrimEnd('-');
-        if (string.IsNullOrEmpty(slug)) slug = "tenant";
-
-        return slug;
-    }
-
     private async Task<TenantProvisionResult?> TryRecoverDirectSignupTenantAsync(
-        string name,
         string? code,
         string adminEmail,
         string encryptedEditionId,
@@ -176,23 +127,63 @@ public sealed class TenantProvisioner : ITenantProvisioner
         string? currency,
         decimal? negotiatedAmount,
         string? negotiatedCurrency,
-        CancellationToken ct,
-        bool skipPayment)
+        bool skipPayment,
+        CancellationToken ct
+    )
     {
-        if (string.IsNullOrWhiteSpace(code) ||
-            !code.StartsWith("signup-", StringComparison.OrdinalIgnoreCase))
-        {
+        if (
+            string.IsNullOrWhiteSpace(code)
+            || !code.StartsWith("signup-", StringComparison.OrdinalIgnoreCase)
+        )
             return null;
-        }
 
         var existingTenant = await _tenantRepository.GetByCodeAsync(code, ct);
         if (existingTenant is null)
             return null;
 
         var encryptedTenantId = _idEncryption.Encrypt(existingTenant.Id);
-        string? subscriptionId = null;
-        string? editionAssignmentError = null;
+        var (subscriptionId, editionAssignmentError) = await AssignEditionSafelyAsync(
+            encryptedTenantId,
+            encryptedEditionId,
+            subscriptionType,
+            currency,
+            negotiatedAmount,
+            negotiatedCurrency,
+            skipPayment,
+            isRecovery: true,
+            ct
+        );
 
+        _logger.LogWarning(
+            "Recovered existing direct-signup tenant by deterministic code. TenantId={TenantId}, Code={Code}, HasSubscriptionId={HasSubscriptionId}",
+            existingTenant.Id,
+            code,
+            !string.IsNullOrWhiteSpace(subscriptionId)
+        );
+
+        return new TenantProvisionResult(
+            TenantId: encryptedTenantId,
+            AdminId: string.Empty,
+            AdminUsername: $"{code}_admin",
+            AdminEmail: adminEmail.Trim().ToLowerInvariant(),
+            AccountSetupUrl: string.Empty,
+            SubscriptionId: subscriptionId,
+            EditionAssignmentError: editionAssignmentError
+        );
+    }
+
+    private async Task<(string? SubscriptionId, string? ErrorMessage)> AssignEditionSafelyAsync(
+        string encryptedTenantId,
+        string encryptedEditionId,
+        string? subscriptionType,
+        string? currency,
+        decimal? negotiatedAmount,
+        string? negotiatedCurrency,
+        bool skipPayment,
+        bool isRecovery,
+        CancellationToken ct
+    )
+    {
         try
         {
             var assignResult = await _subscriptionManager.AssignEditionAsync(
@@ -204,38 +195,54 @@ public sealed class TenantProvisioner : ITenantProvisioner
                 skipPayment: skipPayment,
                 negotiatedAmount: negotiatedAmount,
                 negotiatedCurrency: negotiatedCurrency,
-                ct: ct);
+                ct: ct
+            );
 
             if (assignResult.IsSuccess)
+                return (assignResult.Value, null);
+
+            var fallbackError = isRecovery
+                ? "Existing direct-signup tenant recovered; subscription lookup required."
+                : null;
+            var errorMessage = assignResult.Error?.Message ?? fallbackError;
+
+            if (!isRecovery)
             {
-                subscriptionId = assignResult.Value;
+                _logger.LogWarning(
+                    "Edition assignment failed during provisioning for tenant {TenantId}: {Error}",
+                    encryptedTenantId,
+                    errorMessage
+                );
             }
-            else
-            {
-                editionAssignmentError = assignResult.Error?.Message
-                    ?? "Existing direct-signup tenant recovered; subscription lookup required.";
-            }
+
+            return (null, errorMessage);
         }
         catch (Exception ex)
         {
-            editionAssignmentError = ex.Message;
-            _logger.LogWarning(ex,
-                "Recovered direct-signup tenant {TenantId} but edition assignment retry failed",
-                existingTenant.Id);
+            _logger.LogWarning(
+                ex,
+                isRecovery
+                    ? "Recovered direct-signup tenant {TenantId} but edition assignment retry failed"
+                    : "Unhandled exception during edition assignment in provisioner for tenant {TenantId}",
+                encryptedTenantId
+            );
+            return (null, ex.Message);
         }
+    }
 
-        _logger.LogWarning(
-            "Recovered existing direct-signup tenant by deterministic code. TenantId={TenantId}, Code={Code}, HasSubscriptionId={HasSubscriptionId}",
-            existingTenant.Id, code, !string.IsNullOrWhiteSpace(subscriptionId));
+    private static string GenerateCode(string name)
+    {
+        var slug = name.ToLowerInvariant()
+            .Replace(" ", "-")
+            .Replace(".", "-")
+            .Replace(",", "")
+            .Replace("'", "")
+            .Replace("\"", "");
 
-        return new TenantProvisionResult(
-            TenantId: encryptedTenantId,
-            AdminId: string.Empty,
-            AdminUsername: $"{code}_admin",
-            AdminEmail: adminEmail.Trim().ToLowerInvariant(),
-            AccountSetupUrl: string.Empty,
-            SubscriptionId: subscriptionId,
-            EditionAssignmentError: editionAssignmentError
-        );
+        slug = new string(slug.Where(c => char.IsLetterOrDigit(c) || c == '-').ToArray()).Trim('-');
+        if (slug.Length > 30)
+            slug = slug[..30].TrimEnd('-');
+
+        return string.IsNullOrEmpty(slug) ? "tenant" : slug;
     }
 }

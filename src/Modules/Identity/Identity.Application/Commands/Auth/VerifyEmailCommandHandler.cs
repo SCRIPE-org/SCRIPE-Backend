@@ -1,15 +1,18 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
+using Identity.Application.Services;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for VerifyEmailCommand.
+/// Handler for <see cref="VerifyEmailCommand"/>.
+/// Scopes verification to the active tenant, enforces principal and tenant health, mutates tracked
+/// entities without clobbering navigation concurrency tokens, and returns uniform errors on failure.
 /// </summary>
 public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailCommand, Result>
 {
@@ -17,30 +20,58 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
     private readonly IUserRepository _userRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly ITenantRepository? _tenantRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifyEmailCommandHandler"/> class.
+    /// </summary>
     public VerifyEmailCommandHandler(
         IOtpService otpService,
         IUserRepository userRepository,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ICurrentUser? currentUser = null,
+        IIdEncryptionService? idEncryption = null,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _currentUser = currentUser;
+        _idEncryption = idEncryption;
+        _tenantRepository = tenantRepository;
     }
 
+    /// <summary>
+    /// Handles the verify email operation.
+    /// </summary>
     public async Task<Result> Handle(VerifyEmailCommand request, CancellationToken ct)
     {
-        // Verify OTP
+        var (invalidScope, activeTenantId) = await UserAmbientTenantResolver.ResolveAsync(
+            request.TenantId,
+            request.TenantCode,
+            _currentUser,
+            _idEncryption,
+            _tenantRepository,
+            ct
+        );
+        if (invalidScope)
+        {
+            return Result.Failure(
+                Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+            );
+        }
+
         var result = await _otpService.VerifyOtpAsync(
             request.Email,
             request.Code,
             OtpPurpose.EmailVerification,
             ct
         );
-
         if (!result.IsValid)
         {
             return Result.Failure(
@@ -48,19 +79,34 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
             );
         }
 
-        // Find user by email
-        var user = await _userRepository.GetByEmailAsync(request.Email, ct: ct);
-        if (user is null)
+        var trackedUser = await _userRepository.GetByEmailForVerificationAsync(
+            request.Email,
+            activeTenantId,
+            ct
+        );
+        var user =
+            trackedUser ?? await _userRepository.GetByEmailAsync(request.Email, activeTenantId, ct);
+
+        if (
+            !await UserAmbientTenantResolver.IsEligibleForVerificationAsync(
+                user,
+                _tenantRepository,
+                ct
+            )
+        )
         {
-            return Result.Failure(Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user")));
+            return Result.Failure(
+                Error.Validation(ErrorCodes.OtpInvalidOrExpired, _l["otp.invalidOrExpired"])
+            );
         }
 
-        // Mark email as verified
         user.IsEmailVerified = true;
+        if (trackedUser is null)
+        {
+            _userRepository.Update(user);
+        }
 
-        // Invalidate all email verification OTPs for this user
         await _otpService.InvalidateAllOtpsAsync(request.Email, OtpPurpose.EmailVerification, ct);
-
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Result.Success();

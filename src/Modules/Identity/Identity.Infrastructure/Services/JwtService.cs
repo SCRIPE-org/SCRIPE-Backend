@@ -9,34 +9,43 @@ using Microsoft.IdentityModel.Tokens;
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
-/// Defines utility methods and parameters for the Jwt Options component within the identity, billing, or system layers.
-/// </summary>
-public class JwtOptions
-{
-    public const string SectionName = "Jwt";
-    public string Secret { get; set; } = string.Empty;
-    public string Issuer { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Issuer
-    public string Audience { get; set; } = "SCRIPE"; // Overridden from appsettings Jwt:Audience
-    public int ExpiryMinutes { get; set; } = 60;
-    public int RefreshExpiryDays { get; set; } = 7;
-}
-
-/// <summary>
-/// Defines utility methods and parameters for the Jwt Service component within the identity, billing, or system layers.
+/// Issues and validates HMAC-SHA256 JWT access tokens and cryptographic refresh tokens.
 /// </summary>
 public sealed class JwtService : IJwtService
 {
     private readonly JwtOptions _options;
     private readonly SymmetricSecurityKey _key;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="JwtService"/> class.
+    /// </summary>
+    /// <param name="options">Bound JWT signing and lifetime configuration options.</param>
     public JwtService(IOptions<JwtOptions> options)
     {
         _options = options.Value;
         if (string.IsNullOrWhiteSpace(_options.Secret))
         {
-            throw new InvalidOperationException("Jwt:Secret must be configured and cannot be empty.");
+            throw new InvalidOperationException(
+                "Jwt:Secret must be configured and cannot be empty."
+            );
         }
         _key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Secret));
+    }
+
+    /// <inheritdoc />
+    public int ExpiryMinutes => ResolveExpiryMinutes(null);
+
+    /// <inheritdoc />
+    public int RefreshExpiryDays => _options.RefreshExpiryDays > 0 ? _options.RefreshExpiryDays : 7;
+
+    /// <inheritdoc />
+    public DateTime GetAccessTokenExpiresAtUtc(
+        DateTimeOffset? issuedAtUtc = null,
+        int? expiryMinutesOverride = null
+    )
+    {
+        var issuedAt = (issuedAtUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
+        return issuedAt.UtcDateTime.AddMinutes(ResolveExpiryMinutes(expiryMinutesOverride));
     }
 
     /// <summary>
@@ -49,7 +58,11 @@ public sealed class JwtService : IJwtService
         string username,
         Guid? tenantId,
         string? hierarchyPath = null,
-        bool mustChangePassword = false
+        bool mustChangePassword = false,
+        Guid? impersonatorAdminId = null,
+        bool requireMfaEnrollment = false,
+        DateTimeOffset? issuedAtUtc = null,
+        int? expiryMinutesOverride = null
     )
     {
         var claims = new List<Claim>
@@ -59,6 +72,11 @@ public sealed class JwtService : IJwtService
             new(ClaimTypes.Name, username),
             new("admin", "true"),
         };
+
+        if (impersonatorAdminId.HasValue && impersonatorAdminId.Value != Guid.Empty)
+        {
+            claims.Add(new Claim("imp", impersonatorAdminId.Value.ToString("D")));
+        }
 
         if (tenantId.HasValue)
         {
@@ -76,15 +94,40 @@ public sealed class JwtService : IJwtService
             claims.Add(new Claim("mcp", "true"));
         }
 
+        // Mandatory 2FA enrollment wall claim — enforced after MustChangePassword
+        if (requireMfaEnrollment)
+        {
+            claims.Add(new Claim("mfa_enroll", "true"));
+        }
+
         // NOTE: Roles, permissions, restricted_fields, and permission_scopes
         // are NO LONGER in the JWT token. They are resolved from the
         // IAdminPermissionCache on each request. This keeps the token lean
         // and allows instant permission changes without re-login.
 
-        return GenerateToken(claims);
+        return GenerateToken(claims, issuedAtUtc, expiryMinutesOverride);
     }
 
-    public string GenerateUserToken(Guid userId, string username, Guid? tenantId = null)
+    /// <summary>
+    /// Generates a signed JWT access token for a standard end user.
+    /// </summary>
+    /// <param name="userId">Unique identifier of the user.</param>
+    /// <param name="username">Authenticated username claim value.</param>
+    /// <param name="tenantId">Optional tenant identifier claim.</param>
+    /// <param name="mustChangePassword">Whether user requests are restricted until password change.</param>
+    /// <param name="requireMfaEnrollment">Whether user requests are restricted until 2FA enrollment completes.</param>
+    /// <param name="issuedAtUtc">Optional explicit UTC issuance timestamp for deterministic cutoff ordering.</param>
+    /// <param name="expiryMinutesOverride">Optional access token TTL override in minutes.</param>
+    /// <returns>A serialized JWT access token string.</returns>
+    public string GenerateUserToken(
+        Guid userId,
+        string username,
+        Guid? tenantId = null,
+        bool mustChangePassword = false,
+        bool requireMfaEnrollment = false,
+        DateTimeOffset? issuedAtUtc = null,
+        int? expiryMinutesOverride = null
+    )
     {
         var claims = new List<Claim>
         {
@@ -99,9 +142,23 @@ public sealed class JwtService : IJwtService
             claims.Add(new Claim("tenantId", tenantId.Value.ToString()));
         }
 
-        return GenerateToken(claims);
+        if (mustChangePassword)
+        {
+            claims.Add(new Claim("mcp", "true"));
+        }
+
+        if (requireMfaEnrollment)
+        {
+            claims.Add(new Claim("mfa_enroll", "true"));
+        }
+
+        return GenerateToken(claims, issuedAtUtc, expiryMinutesOverride);
     }
 
+    /// <summary>
+    /// Generates a cryptographically secure random refresh token encoded as Base64.
+    /// </summary>
+    /// <returns>A 512-bit random Base64 refresh token string.</returns>
     public string GenerateRefreshToken()
     {
         var randomBytes = new byte[64];
@@ -110,6 +167,11 @@ public sealed class JwtService : IJwtService
         return Convert.ToBase64String(randomBytes);
     }
 
+    /// <summary>
+    /// Validates a JWT access token's signature, issuer, audience, and lifetime.
+    /// </summary>
+    /// <param name="token">Serialized JWT access token string.</param>
+    /// <returns>Validation result containing validity flag, parsed user ID, and username when valid.</returns>
     public (bool isValid, Guid? userId, string? username) ValidateToken(string token)
     {
         try
@@ -149,27 +211,44 @@ public sealed class JwtService : IJwtService
         }
     }
 
-    private string GenerateToken(IEnumerable<Claim> claims)
+    private int ResolveExpiryMinutes(int? expiryMinutesOverride) =>
+        expiryMinutesOverride is > 0
+            ? expiryMinutesOverride.Value
+            : (_options.ExpiryMinutes > 0 ? _options.ExpiryMinutes : 30);
+
+    private string GenerateToken(
+        IEnumerable<Claim> claims,
+        DateTimeOffset? issuedAtUtc = null,
+        int? expiryMinutesOverride = null
+    )
     {
         var credentials = new SigningCredentials(_key, SecurityAlgorithms.HmacSha256);
+        var issuedAt = (issuedAtUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
+        var expiryMinutes = ResolveExpiryMinutes(expiryMinutesOverride);
 
-        // Explicit iat claim (rather than relying on the library's implicit default) so the
-        // account-revocation check in Core.Infrastructure's JwtBearerEvents.OnTokenValidated has
-        // an unambiguous "this token was issued at exactly this instant" value to compare a
-        // revocation timestamp against.
-        var allClaims = claims.Append(
-            new Claim(
-                JwtRegisteredClaimNames.Iat,
-                DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
-                ClaimValueTypes.Integer64
+        // Keep standard NumericDate seconds for JWT interoperability and add signed millisecond
+        // precision for the account-wide revocation cutoff.
+        var allClaims = claims
+            .Append(
+                new Claim(
+                    JwtRegisteredClaimNames.Iat,
+                    issuedAt.ToUnixTimeSeconds().ToString(),
+                    ClaimValueTypes.Integer64
+                )
             )
-        );
+            .Append(
+                new Claim(
+                    "scripe_iat_ms",
+                    issuedAt.ToUnixTimeMilliseconds().ToString(),
+                    ClaimValueTypes.Integer64
+                )
+            );
 
         var token = new JwtSecurityToken(
             issuer: _options.Issuer,
             audience: _options.Audience,
             claims: allClaims,
-            expires: DateTime.UtcNow.AddMinutes(_options.ExpiryMinutes),
+            expires: issuedAt.UtcDateTime.AddMinutes(expiryMinutes),
             signingCredentials: credentials
         );
 

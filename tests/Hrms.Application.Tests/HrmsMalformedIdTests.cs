@@ -3,6 +3,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Infrastructure.Services;
 using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.Queries;
@@ -111,7 +112,7 @@ public sealed class HrmsMalformedIdTests
     public async Task GetCertificationById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetCertificationByIdQueryHandler(
-            Substitute.For<ICertificationRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<ICertificationRepository>(), _realIdEncryption, new SecureIdMapper(new TestSecureIdCodec()), Localizer());
 
         var act = async () => await handler.Handle(new GetCertificationByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -161,7 +162,7 @@ public sealed class HrmsMalformedIdTests
     public async Task GetEmploymentRecordById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetEmploymentRecordByIdQueryHandler(
-            Substitute.For<IEmploymentRecordRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IEmploymentRecordRepository>(), _realIdEncryption, new SecureIdMapper(new TestSecureIdCodec()), Localizer());
 
         var act = async () => await handler.Handle(new GetEmploymentRecordByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -211,7 +212,7 @@ public sealed class HrmsMalformedIdTests
     public async Task GetQualificationById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetQualificationByIdQueryHandler(
-            Substitute.For<IQualificationRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IQualificationRepository>(), _realIdEncryption, new SecureIdMapper(new TestSecureIdCodec()), Localizer());
 
         var act = async () => await handler.Handle(new GetQualificationByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -261,7 +262,7 @@ public sealed class HrmsMalformedIdTests
     public async Task GetStaffAssignmentById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetStaffAssignmentByIdQueryHandler(
-            Substitute.For<IStaffAssignmentRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IStaffAssignmentRepository>(), _realIdEncryption, new SecureIdMapper(new TestSecureIdCodec()), Localizer());
 
         var act = async () => await handler.Handle(new GetStaffAssignmentByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -313,7 +314,7 @@ public sealed class HrmsMalformedIdTests
     public async Task GetStaffAvailabilityById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetStaffAvailabilityByIdQueryHandler(
-            Substitute.For<IStaffAvailabilityRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IStaffAvailabilityRepository>(), _realIdEncryption, new SecureIdMapper(new TestSecureIdCodec()), Localizer());
 
         var act = async () => await handler.Handle(new GetStaffAvailabilityByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();
@@ -363,7 +364,7 @@ public sealed class HrmsMalformedIdTests
     public async Task GetStaffCompetencyById_ReturnsInvalidId_NotThrow(string badId)
     {
         var handler = new GetStaffCompetencyByIdQueryHandler(
-            Substitute.For<IStaffCompetencyRepository>(), _realIdEncryption, Substitute.For<IMapper>(), Localizer());
+            Substitute.For<IStaffCompetencyRepository>(), _realIdEncryption, new SecureIdMapper(new TestSecureIdCodec()), Localizer());
 
         var act = async () => await handler.Handle(new GetStaffCompetencyByIdQuery(badId), CancellationToken.None);
         await act.Should().NotThrowAsync();

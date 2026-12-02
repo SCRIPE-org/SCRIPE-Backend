@@ -14,7 +14,8 @@ public class DsrStatusHistoryConfiguration : IEntityTypeConfiguration<DsrStatusH
         builder.HasKey(e => e.Id);
         builder.Property(x => x.Notes).HasMaxLength(1000);
 
-        builder.HasOne(x => x.DataSubjectRequest)
+        builder
+            .HasOne(x => x.DataSubjectRequest)
             .WithMany(x => x.StatusHistory)
             .HasForeignKey(x => x.DataSubjectRequestId)
             .OnDelete(DeleteBehavior.Cascade);

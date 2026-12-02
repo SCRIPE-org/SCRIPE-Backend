@@ -1,21 +1,23 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Interfaces;
+using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
 
 public sealed class DeleteFieldGroupCommandHandlerTests
 {
     private readonly IFieldGroupRepository _repository = Substitute.For<IFieldGroupRepository>();
-    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions =
+        Substitute.For<IFieldDefinitionRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeleteFieldGroupCommandHandler _handler;
@@ -23,7 +25,13 @@ public sealed class DeleteFieldGroupCommandHandlerTests
     public DeleteFieldGroupCommandHandlerTests()
     {
         _handler = new DeleteFieldGroupCommandHandler(
-            _repository, _fieldDefinitions, _idEncryption, _unitOfWork, _currentUser, _l);
+            _repository,
+            _fieldDefinitions,
+            _idEncryption,
+            _unitOfWork,
+            _currentUser,
+            _l
+        );
     }
 
     [Fact]
@@ -31,13 +39,21 @@ public sealed class DeleteFieldGroupCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new FieldGroup { Id = decryptedGuid, TenantId = tenantId, EntityTypeKey = "party.person" };
+        var existingEntity = new FieldGroup
+        {
+            Id = decryptedGuid,
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+        };
         var command = new DeleteFieldGroupCommand("encrypted-id");
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
         _currentUser.TenantId.Returns(tenantId);
-        _fieldDefinitions.GetByFieldGroupIdIgnoringTenantAsync(decryptedGuid, Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByFieldGroupIdIgnoringTenantAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(new List<FieldDefinition>());
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -65,11 +81,18 @@ public sealed class DeleteFieldGroupCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var decryptedGuid = Guid.NewGuid();
-        var platformGroup = new FieldGroup { Id = decryptedGuid, TenantId = null, EntityTypeKey = "party.person" };
+        var platformGroup = new FieldGroup
+        {
+            Id = decryptedGuid,
+            TenantId = null,
+            EntityTypeKey = "party.person",
+        };
         var command = new DeleteFieldGroupCommand("encrypted-id");
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(platformGroup);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(platformGroup);
         _currentUser.TenantId.Returns(tenantId);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
@@ -91,15 +114,31 @@ public sealed class DeleteFieldGroupCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var decryptedGuid = Guid.NewGuid();
-        var group = new FieldGroup { Id = decryptedGuid, TenantId = tenantId, EntityTypeKey = "party.person" };
-        var member1 = new FieldDefinition { Id = Guid.NewGuid(), TenantId = tenantId, FieldGroupId = decryptedGuid };
-        var member2 = new FieldDefinition { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), FieldGroupId = decryptedGuid };
+        var group = new FieldGroup
+        {
+            Id = decryptedGuid,
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+        };
+        var member1 = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            FieldGroupId = decryptedGuid,
+        };
+        var member2 = new FieldDefinition
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            FieldGroupId = decryptedGuid,
+        };
         var command = new DeleteFieldGroupCommand("encrypted-id");
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(group);
         _currentUser.TenantId.Returns(tenantId);
-        _fieldDefinitions.GetByFieldGroupIdIgnoringTenantAsync(decryptedGuid, Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByFieldGroupIdIgnoringTenantAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(new List<FieldDefinition> { member1, member2 });
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -118,13 +157,19 @@ public sealed class DeleteFieldGroupCommandHandlerTests
     {
         var tenantId = Guid.NewGuid();
         var decryptedGuid = Guid.NewGuid();
-        var group = new FieldGroup { Id = decryptedGuid, TenantId = tenantId, EntityTypeKey = "party.person" };
+        var group = new FieldGroup
+        {
+            Id = decryptedGuid,
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+        };
         var command = new DeleteFieldGroupCommand("encrypted-id");
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
         _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(group);
         _currentUser.TenantId.Returns(tenantId);
-        _fieldDefinitions.GetByFieldGroupIdIgnoringTenantAsync(decryptedGuid, Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByFieldGroupIdIgnoringTenantAsync(decryptedGuid, Arg.Any<CancellationToken>())
             .Returns(new List<FieldDefinition>());
 
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -135,7 +180,8 @@ public sealed class DeleteFieldGroupCommandHandlerTests
         // though it found none -- without this, deleting the whole sweep call would still
         // pass this test identically, since an empty member list produces no Update calls
         // either way.
-        await _fieldDefinitions.Received(1).GetByFieldGroupIdIgnoringTenantAsync(
-            decryptedGuid, Arg.Any<CancellationToken>());
+        await _fieldDefinitions
+            .Received(1)
+            .GetByFieldGroupIdIgnoringTenantAsync(decryptedGuid, Arg.Any<CancellationToken>());
     }
 }

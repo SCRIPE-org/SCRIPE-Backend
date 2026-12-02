@@ -1,5 +1,6 @@
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using NSubstitute;
@@ -13,32 +14,35 @@ namespace OrganizationCore.Application.Tests.Queries;
 public sealed class GetDepartmentsQueryHandlerTests
 {
     private readonly IDepartmentRepository _repository = Substitute.For<IDepartmentRepository>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetDepartmentsQueryHandler _handler;
 
     public GetDepartmentsQueryHandlerTests()
     {
-        _handler = new GetDepartmentsQueryHandler(_repository, _mapper, _idEncryption, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetDepartmentsQueryHandler(_repository, _ids, _idEncryption, _l);
     }
 
     [Fact]
     public async Task Handle_ShouldForwardBranchIdAndIsActiveFilters_WhenBranchIdIsValid()
     {
         var branchId = Guid.NewGuid();
-        var entities = new List<Department> { new() { Id = Guid.NewGuid(), Name = "Ops", BranchId = branchId, IsActive = true } };
-        var mapped = new List<DepartmentListResponse> { new("enc-1", "Ops") };
+        var deptId = Guid.NewGuid();
+        var entities = new List<Department> { new() { Id = deptId, Name = "Ops", BranchId = branchId, IsActive = true } };
 
         _idEncryption.TryDecrypt("enc-branch").Returns(branchId);
         _repository.GetPagedAsync(2, 10, "ops", branchId, true, Arg.Any<CancellationToken>())
             .Returns((entities, 1));
-        _mapper.Map<List<DepartmentListResponse>>(entities).Returns(mapped);
 
         var result = await _handler.Handle(new GetDepartmentsQuery(2, 10, "ops", "enc-branch", true), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().BeEquivalentTo(mapped);
+        result.Value.Items.Should().ContainSingle();
+        result.Value.Items[0].Id.Should().Be(_ids.Encrypt(deptId));
+        result.Value.Items[0].Name.Should().Be("Ops");
         result.Value.TotalCount.Should().Be(1);
     }
 

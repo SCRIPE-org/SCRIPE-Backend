@@ -1,5 +1,5 @@
-﻿using Core.Domain.Abstractions;
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace CatalogPricing.Domain.Interfaces;
 
@@ -9,5 +9,8 @@ namespace CatalogPricing.Domain.Interfaces;
 public interface IPriceQuoteOverrideRepository : IRepository<PriceQuoteOverride, Guid>
 {
     Task<PriceQuoteOverride?> GetByQuoteIdAsync(Guid priceQuoteId, CancellationToken ct = default);
-    Task<PriceQuoteOverride?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default);
+    Task<PriceQuoteOverride?> GetByIdempotencyKeyAsync(
+        string idempotencyKey,
+        CancellationToken ct = default
+    );
 }

@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for StartTenantRewrapMigrationCommand.
 /// </summary>
-public sealed class StartTenantRewrapMigrationCommandValidator : AbstractValidator<StartTenantRewrapMigrationCommand>
+public sealed class StartTenantRewrapMigrationCommandValidator
+    : AbstractValidator<StartTenantRewrapMigrationCommand>
 {
     public StartTenantRewrapMigrationCommandValidator()
     {

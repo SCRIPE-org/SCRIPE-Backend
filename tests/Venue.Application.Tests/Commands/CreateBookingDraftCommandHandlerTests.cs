@@ -12,16 +12,20 @@ using Entity = Venue.Domain.Entities.Reservation;
 
 public sealed class CreateBookingDraftCommandHandlerTests
 {
-    private readonly IReservationRepository _reservationRepository = Substitute.For<IReservationRepository>();
-    private readonly ISchedulableResourceRepository _resourceRepository = Substitute.For<ISchedulableResourceRepository>();
-    private readonly IBookingStatusHistoryRepository _historyRepository = Substitute.For<IBookingStatusHistoryRepository>();
+    private readonly IReservationRepository _reservationRepository =
+        Substitute.For<IReservationRepository>();
+    private readonly ISchedulableResourceRepository _resourceRepository =
+        Substitute.For<ISchedulableResourceRepository>();
+    private readonly IBookingStatusHistoryRepository _historyRepository =
+        Substitute.For<IBookingStatusHistoryRepository>();
     private readonly IPartyReader _partyReader = Substitute.For<IPartyReader>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
-    private readonly IBookingIdempotencyRecordRepository _idempotencyRepository = Substitute.For<IBookingIdempotencyRecordRepository>();
+    private readonly IBookingIdempotencyRecordRepository _idempotencyRepository =
+        Substitute.For<IBookingIdempotencyRecordRepository>();
     private readonly CreateBookingDraftCommandHandler _handler;
 
     private readonly Guid _tenantId = Guid.NewGuid();
@@ -37,29 +41,59 @@ public sealed class CreateBookingDraftCommandHandlerTests
         _idEncryption.TryDecrypt("encrypted-customer-id").Returns(_customerPartyId);
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("encrypted-reservation-id");
 
-        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1", PublicationStatus = PublicationStatus.Published });
+        _resourceRepository
+            .GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new SchedulableResource
+                {
+                    Id = _resourceId,
+                    TenantId = _tenantId,
+                    Name = "Court 1",
+                    PublicationStatus = PublicationStatus.Published,
+                }
+            );
 
-        _partyReader.GetByIdAsync(_tenantId, _customerPartyId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new PartySummary(_customerPartyId, _tenantId, "Jane Customer")));
+        _partyReader
+            .GetByIdAsync(_tenantId, _customerPartyId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(new PartySummary(_customerPartyId, _tenantId, "Jane Customer"))
+            );
 
-        _reservationRepository.ReservationNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _reservationRepository
+            .ReservationNumberExistsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
 
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
 
-        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
-        _idempotencyRepository.GetAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
+        _idempotencyRepository
+            .GetAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((BookingIdempotencyRecord?)null);
 
         _handler = new CreateBookingDraftCommandHandler(
-            _reservationRepository, _resourceRepository, _historyRepository, _partyReader,
-            _idEncryption, _unitOfWork, _l, _currentUser, VenueOperationalScopeGuardTestDouble.Allow(),
-            _featureChecker, _idempotencyRepository);
+            _reservationRepository,
+            _resourceRepository,
+            _historyRepository,
+            _partyReader,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser,
+            VenueOperationalScopeGuardTestDouble.Allow(),
+            _featureChecker,
+            _idempotencyRepository
+        );
     }
 
     private static CreateBookingDraftCommand ValidCommand(
-        string? bookerPartyId = null, string? payerPartyId = null, int quantity = 1, string? idempotencyKey = null) =>
+        string? bookerPartyId = null,
+        string? payerPartyId = null,
+        int quantity = 1,
+        string? idempotencyKey = null
+    ) =>
         new(
             "encrypted-resource-id",
             "encrypted-customer-id",
@@ -68,13 +102,17 @@ public sealed class CreateBookingDraftCommandHandlerTests
             new DateTime(2026, 3, 1, 9, 0, 0, DateTimeKind.Utc),
             new DateTime(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc),
             quantity,
-            idempotencyKey);
+            idempotencyKey
+        );
 
     [Fact]
     public async Task Handle_ShouldCreateDraftReservation_WhenRequestIsValid()
     {
         Entity? captured = null;
-        await _reservationRepository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+        await _reservationRepository.AddAsync(
+            Arg.Do<Entity>(e => captured = e),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 
@@ -88,9 +126,16 @@ public sealed class CreateBookingDraftCommandHandlerTests
         captured.BookerPartyId.Should().Be(_customerPartyId);
         captured.PayerPartyId.Should().Be(_customerPartyId);
         captured.Quantity.Should().Be(1);
-        await _historyRepository.Received(1).AddAsync(
-            Arg.Is<BookingStatusHistory>(h => h.ToStatus == ReservationStatus.Draft && h.FromStatus == null && h.TransitionCode == "T01"),
-            Arg.Any<CancellationToken>());
+        await _historyRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<BookingStatusHistory>(h =>
+                    h.ToStatus == ReservationStatus.Draft
+                    && h.FromStatus == null
+                    && h.TransitionCode == "T01"
+                ),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -99,9 +144,15 @@ public sealed class CreateBookingDraftCommandHandlerTests
     {
         BookingIdempotencyRecord? receipt = null;
         await _idempotencyRepository.AddAsync(
-            Arg.Do<BookingIdempotencyRecord>(record => receipt = record), Arg.Any<CancellationToken>());
-        _idempotencyRepository.GetAsync(
-                "ResourceSchedulingBooking.CreateBookingDraft", "draft-intent", Arg.Any<CancellationToken>())
+            Arg.Do<BookingIdempotencyRecord>(record => receipt = record),
+            Arg.Any<CancellationToken>()
+        );
+        _idempotencyRepository
+            .GetAsync(
+                "ResourceSchedulingBooking.CreateBookingDraft",
+                "draft-intent",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ => Task.FromResult(receipt));
         var command = ValidCommand(idempotencyKey: "draft-intent");
 
@@ -111,8 +162,12 @@ public sealed class CreateBookingDraftCommandHandlerTests
         first.IsSuccess.Should().BeTrue();
         replay.IsSuccess.Should().BeTrue();
         replay.Value.Should().Be(first.Value);
-        await _reservationRepository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
-        await _historyRepository.Received(1).AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .Received(1)
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _historyRepository
+            .Received(1)
+            .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -121,9 +176,15 @@ public sealed class CreateBookingDraftCommandHandlerTests
     {
         BookingIdempotencyRecord? receipt = null;
         await _idempotencyRepository.AddAsync(
-            Arg.Do<BookingIdempotencyRecord>(record => receipt = record), Arg.Any<CancellationToken>());
-        _idempotencyRepository.GetAsync(
-                "ResourceSchedulingBooking.CreateBookingDraft", "draft-intent", Arg.Any<CancellationToken>())
+            Arg.Do<BookingIdempotencyRecord>(record => receipt = record),
+            Arg.Any<CancellationToken>()
+        );
+        _idempotencyRepository
+            .GetAsync(
+                "ResourceSchedulingBooking.CreateBookingDraft",
+                "draft-intent",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ => Task.FromResult(receipt));
         var command = ValidCommand(idempotencyKey: "draft-intent");
         (await _handler.Handle(command, CancellationToken.None)).IsSuccess.Should().BeTrue();
@@ -132,7 +193,9 @@ public sealed class CreateBookingDraftCommandHandlerTests
 
         replay.IsSuccess.Should().BeFalse();
         replay.Error.Code.Should().Be(ErrorCodes.OperationConflict);
-        await _reservationRepository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .Received(1)
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -142,33 +205,55 @@ public sealed class CreateBookingDraftCommandHandlerTests
         BookingIdempotencyRecord? receipt = null;
         var lookupCount = 0;
         await _idempotencyRepository.AddAsync(
-            Arg.Do<BookingIdempotencyRecord>(record => receipt = record), Arg.Any<CancellationToken>());
-        _idempotencyRepository.GetAsync(
-                "ResourceSchedulingBooking.CreateBookingDraft", "draft-intent", Arg.Any<CancellationToken>())
+            Arg.Do<BookingIdempotencyRecord>(record => receipt = record),
+            Arg.Any<CancellationToken>()
+        );
+        _idempotencyRepository
+            .GetAsync(
+                "ResourceSchedulingBooking.CreateBookingDraft",
+                "draft-intent",
+                Arg.Any<CancellationToken>()
+            )
             .Returns(_ => Task.FromResult(++lookupCount == 1 ? null : receipt));
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException<int>(new InvalidOperationException("simulated receipt uniqueness race")));
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+                Task.FromException<int>(
+                    new InvalidOperationException("simulated receipt uniqueness race")
+                )
+            );
 
-        var result = await _handler.Handle(ValidCommand(idempotencyKey: "draft-intent"), CancellationToken.None);
+        var result = await _handler.Handle(
+            ValidCommand(idempotencyKey: "draft-intent"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be("encrypted-reservation-id");
         _unitOfWork.Received(1).ClearTrackingAfterFailedSave();
-        await _reservationRepository.Received(1).AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .Received(1)
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_RethrowsSaveFailure_WhenNoCommittedReceiptCanBeReplayed()
     {
         var saveFailure = new InvalidOperationException("unrelated persistence failure");
-        _idempotencyRepository.GetAsync(
-                "ResourceSchedulingBooking.CreateBookingDraft", "draft-intent", Arg.Any<CancellationToken>())
+        _idempotencyRepository
+            .GetAsync(
+                "ResourceSchedulingBooking.CreateBookingDraft",
+                "draft-intent",
+                Arg.Any<CancellationToken>()
+            )
             .Returns((BookingIdempotencyRecord?)null);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<int>(saveFailure));
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _handler.Handle(
-            ValidCommand(idempotencyKey: "draft-intent"), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _handler.Handle(ValidCommand(idempotencyKey: "draft-intent"), CancellationToken.None)
+        );
 
         exception.Should().BeSameAs(saveFailure);
         _unitOfWork.Received(1).ClearTrackingAfterFailedSave();
@@ -181,16 +266,23 @@ public sealed class CreateBookingDraftCommandHandlerTests
         var payerPartyId = Guid.NewGuid();
         _idEncryption.TryDecrypt("encrypted-booker-id").Returns(bookerPartyId);
         _idEncryption.TryDecrypt("encrypted-payer-id").Returns(payerPartyId);
-        _partyReader.GetByIdAsync(_tenantId, bookerPartyId, Arg.Any<CancellationToken>())
+        _partyReader
+            .GetByIdAsync(_tenantId, bookerPartyId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new PartySummary(bookerPartyId, _tenantId, "Guardian")));
-        _partyReader.GetByIdAsync(_tenantId, payerPartyId, Arg.Any<CancellationToken>())
+        _partyReader
+            .GetByIdAsync(_tenantId, payerPartyId, Arg.Any<CancellationToken>())
             .Returns(Result.Success(new PartySummary(payerPartyId, _tenantId, "Payer Co")));
 
         Entity? captured = null;
-        await _reservationRepository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
+        await _reservationRepository.AddAsync(
+            Arg.Do<Entity>(e => captured = e),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(
-            ValidCommand(bookerPartyId: "encrypted-booker-id", payerPartyId: "encrypted-payer-id"), CancellationToken.None);
+            ValidCommand(bookerPartyId: "encrypted-booker-id", payerPartyId: "encrypted-payer-id"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         captured!.BookerPartyId.Should().Be(bookerPartyId);
@@ -206,7 +298,9 @@ public sealed class CreateBookingDraftCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -218,19 +312,25 @@ public sealed class CreateBookingDraftCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenResourceDoesNotExist()
     {
-        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>()).Returns((SchedulableResource?)null);
+        _resourceRepository
+            .GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns((SchedulableResource?)null);
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>Enumeration safety (D-25): a foreign/non-existent party id returns the identical failure the reader itself returns — the handler adds no extra branching that could distinguish the two cases.</summary>
@@ -238,14 +338,17 @@ public sealed class CreateBookingDraftCommandHandlerTests
     public async Task Handle_ShouldPropagateNotFound_WhenCustomerPartyBelongsToAnotherTenantOrDoesNotExist()
     {
         var notFound = Error.NotFound(ErrorCodes.NotFound, "Party not found.");
-        _partyReader.GetByIdAsync(_tenantId, _customerPartyId, Arg.Any<CancellationToken>())
+        _partyReader
+            .GetByIdAsync(_tenantId, _customerPartyId, Arg.Any<CancellationToken>())
             .Returns(Result.Failure<PartySummary>(notFound));
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Should().Be(notFound);
-        await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -261,7 +364,9 @@ public sealed class CreateBookingDraftCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Range);
-        await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -271,19 +376,86 @@ public sealed class CreateBookingDraftCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Range);
-        await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldReturnValidationError_WhenResourceNotPublished()
     {
-        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, Name = "Court 1", PublicationStatus = PublicationStatus.Draft });
+        _resourceRepository
+            .GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new SchedulableResource
+                {
+                    Id = _resourceId,
+                    TenantId = _tenantId,
+                    Name = "Court 1",
+                    PublicationStatus = PublicationStatus.Draft,
+                }
+            );
 
         var result = await _handler.Handle(ValidCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be("resource.notPublished");
-        await _reservationRepository.DidNotReceive().AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<Entity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateDraftReservation_WhenBookingEndsAtMidnightBoundary()
+    {
+        Entity? captured = null;
+        await _reservationRepository.AddAsync(
+            Arg.Do<Entity>(e => captured = e),
+            Arg.Any<CancellationToken>()
+        );
+
+        var command = ValidCommand() with
+        {
+            RequestedStartUtc = new DateTime(2026, 3, 1, 23, 0, 0, DateTimeKind.Utc),
+            RequestedEndUtc = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc),
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!
+            .RequestedStartUtc.Should()
+            .Be(new DateTime(2026, 3, 1, 23, 0, 0, DateTimeKind.Utc));
+        captured.RequestedEndUtc.Should().Be(new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc));
+        captured.Status.Should().Be(ReservationStatus.Draft);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldCreateDraftReservation_WhenBookingIsHalfHourEndingAtMidnight()
+    {
+        Entity? captured = null;
+        await _reservationRepository.AddAsync(
+            Arg.Do<Entity>(e => captured = e),
+            Arg.Any<CancellationToken>()
+        );
+
+        var command = ValidCommand() with
+        {
+            RequestedStartUtc = new DateTime(2026, 3, 1, 23, 30, 0, DateTimeKind.Utc),
+            RequestedEndUtc = new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc),
+        };
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!
+            .RequestedStartUtc.Should()
+            .Be(new DateTime(2026, 3, 1, 23, 30, 0, DateTimeKind.Utc));
+        captured.RequestedEndUtc.Should().Be(new DateTime(2026, 3, 2, 0, 0, 0, DateTimeKind.Utc));
+        captured.Status.Should().Be(ReservationStatus.Draft);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -14,13 +14,16 @@ namespace Identity.Domain.Entities;
 /// via BootstrapAdminPinsCommand (idempotent, race-condition safe).
 ///
 /// ── Architecture Note ──────────────────────────────────────────────────────────
-/// This entity intentionally does NOT extend AuditableEntity or BaseEntity.
-/// Rationale:
-///   • Pins are ephemeral user-preference data (like bookmarks), NOT business transactions.
-///   • Soft-delete is inappropriate — unpinning should immediately and permanently remove the row.
-///   • No audit trail is needed for pin operations.
-///   • No RowVersion/optimistic concurrency is needed (last-write-wins on sort order is acceptable).
-/// This is a documented exception to the project convention.
+/// This entity extends <see cref="AuditableEntity{TId}"/> (<see cref="Core.Domain.Primitives.ISoftDeletable"/>),
+/// so <c>DbContext.Remove(pin)</c> is converted to a soft delete (<c>IsDeleted = true</c>,
+/// <c>DeletedAt</c>, <c>DeletedBy</c>) by <c>BaseDbContext.HandleAuditableEntities</c>.
+///
+/// Because <c>(AdminId, TenantId, WorkspaceId)</c> carries an unfiltered unique index:
+///   • Active-pin reads filter <c>!p.IsDeleted</c> at the repository level.
+///   • <c>HasAnyPinsAsync</c> checks all rows (including soft-deleted) so unpinning the
+///     last workspace does not trigger <c>BootstrapAdminPinsCommand</c> on the next login.
+///   • Re-pinning a previously unpinned workspace loads the row via
+///     <c>GetIncludingDeletedAsync</c> and restores it in place via <see cref="Reactivate(int)"/>.
 /// ───────────────────────────────────────────────────────────────────────────────
 /// </summary>
 public class AdminWorkspacePin : AuditableEntity<Guid>
@@ -51,12 +54,21 @@ public class AdminWorkspacePin : AuditableEntity<Guid>
     public DateTime PinnedAt { get; private set; }
 
     // Navigation properties
+    /// <summary>Navigation property to the administrator who created this pin.</summary>
     public virtual Admin Admin { get; private set; } = default!;
+
+    /// <summary>Navigation property to the pinned workspace.</summary>
     public virtual Workspace Workspace { get; private set; } = default!;
 
     // ── Factory ──────────────────────────────────────────────────────────
 
-    public static AdminWorkspacePin Create(Guid adminId, Guid? tenantId, Guid workspaceId, int sortOrder = 0) =>
+    /// <summary>Creates a new pinned workspace entry for an administrator in a tenant context.</summary>
+    public static AdminWorkspacePin Create(
+        Guid adminId,
+        Guid? tenantId,
+        Guid workspaceId,
+        int sortOrder = 0
+    ) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -69,5 +81,18 @@ public class AdminWorkspacePin : AuditableEntity<Guid>
 
     // ── Mutators ─────────────────────────────────────────────────────────
 
+    /// <summary>Updates the display sort order for this workspace pin.</summary>
     public void SetSortOrder(int sortOrder) => SortOrder = sortOrder;
+
+    /// <summary>
+    /// Reactivates a previously soft-deleted workspace pin with a new sort order and timestamp.
+    /// </summary>
+    public void Reactivate(int sortOrder)
+    {
+        IsDeleted = false;
+        DeletedAt = null;
+        DeletedBy = null;
+        SetSortOrder(sortOrder);
+        PinnedAt = DateTime.UtcNow;
+    }
 }

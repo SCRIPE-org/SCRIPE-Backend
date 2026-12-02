@@ -1,12 +1,11 @@
-using Entitlements.Application.Queries.Commissions.GetCommissionTrends;
-using Entitlements.Application.Queries.Connect;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Exceptions;
-
+using Entitlements.Application.Queries.Commissions.GetCommissionTrends;
+using Entitlements.Application.Queries.Connect;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Commissions.GetCommissionTrends;
@@ -47,7 +46,8 @@ public sealed class GetCommissionTrendsQueryHandler
         }
 
         var trends = await _commissionRepo.GetDailyTrendsAsync(request.Days, tenantId, ct);
-        var result = trends.Select(t => new CommissionTrendPoint(t.Date, t.Amount, t.Count))
+        var result = trends
+            .Select(t => new CommissionTrendPoint(t.Date, t.Amount, t.Count))
             .ToList();
 
         return result;

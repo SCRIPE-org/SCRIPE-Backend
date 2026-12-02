@@ -1,15 +1,15 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using Venue.Application.Commands;
-using Venue.Application.DTOs;
-using Venue.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Venue.Application.Commands;
+using Venue.Application.DTOs;
+using Venue.Application.Queries;
 
 namespace API.Controllers;
 
@@ -24,13 +24,18 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Venue")]
+[API.Filters.Resource("booking-holds")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class BookingHoldsController : ControllerBase
+public sealed class BookingHoldsController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BookingHoldsController"/> class.
+    /// </summary>
+    /// <param name="mediator">AstraFlow request sender used to dispatch booking hold queries and commands.</param>
     public BookingHoldsController(ISender mediator)
     {
         _mediator = mediator;
@@ -43,10 +48,11 @@ public class BookingHoldsController : ControllerBase
     [PermissionRequired("booking-holds.view")]
     [ProducesResponseType(typeof(PagedResult<BookingHoldListResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBookingHolds(
-                [FromQuery] int page = 1,
-                [FromQuery] int pageSize = 20,
-                [FromQuery] string? reservationId = null,
-                CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? reservationId = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -54,9 +60,7 @@ public class BookingHoldsController : ControllerBase
         var query = new GetBookingHoldsQuery(page, pageSize, reservationId);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -71,9 +75,7 @@ public class BookingHoldsController : ControllerBase
         var query = new GetBookingHoldByIdQuery(id);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-        ? Ok(result.Value)
-        : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -89,18 +91,17 @@ public class BookingHoldsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateHold(
-          [FromBody] CreateHoldRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateHoldRequest request,
+        CancellationToken ct = default
+    )
     {
-        var command = new CreateHoldCommand(request.ReservationId, request.IdempotencyKey);
+        var command = new CreateHoldCommand(request.ReservationId);
 
         var result = await _mediator.Send(command, ct);
 
-        if (!result.IsSuccess)
-        {
-            return this.ErrorResult(result.Error);
-        }
-
-        return Created($"/api/v1/booking-holds/{result.Value.BookingHoldId}", result.Value);
+        return this.ToIdempotentCreatedResult(
+            result,
+            result.IsSuccess ? $"/api/v1/booking-holds/{result.Value.BookingHoldId}" : string.Empty
+        );
     }
 }

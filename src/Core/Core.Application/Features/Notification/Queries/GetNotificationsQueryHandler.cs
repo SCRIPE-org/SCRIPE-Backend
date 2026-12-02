@@ -1,10 +1,9 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
-using AstraFlow.Mediator;
 
 namespace Core.Application.Features.Notification.Queries;
-
 
 /// <summary>
 /// Get paginated notifications for a user.
@@ -49,7 +48,11 @@ public sealed class GetNotificationsQueryHandler
                 n.ReadAt,
                 n.ActionUrl,
                 n.MetadataJson,
-                n.CreatedAt
+                n.CreatedAt,
+                n.TitleEn,
+                n.TitleAr,
+                n.BodyEn,
+                n.BodyAr
             ))
             .ToList();
 

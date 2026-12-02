@@ -17,16 +17,24 @@ public sealed class FinanceOperationalScopeGuard
     public FinanceOperationalScopeGuard(
         ICurrentUser currentUser,
         IFacilityResourceProfileReader profiles,
-        IOperationalScopeAccessResolver scope)
+        IOperationalScopeAccessResolver scope
+    )
     {
         _currentUser = currentUser;
         _profiles = profiles;
         _scope = scope;
     }
 
-    public async Task<Result> EnsureCanAccessAsync(Guid tenantId, Guid? facilityResourceProfileId, CancellationToken ct)
+    public async Task<Result> EnsureCanAccessAsync(
+        Guid tenantId,
+        Guid? facilityResourceProfileId,
+        CancellationToken ct
+    )
     {
-        if (!_currentUser.EffectiveTenantId.HasValue || _currentUser.EffectiveTenantId.Value != tenantId)
+        if (
+            !_currentUser.EffectiveTenantId.HasValue
+            || _currentUser.EffectiveTenantId.Value != tenantId
+        )
         {
             return NotFound();
         }
@@ -37,15 +45,24 @@ public sealed class FinanceOperationalScopeGuard
         }
 
         var profile = await _profiles.GetByIdAsync(tenantId, facilityResourceProfileId.Value, ct);
-        if (!profile.IsSuccess || profile.Value.SiteId == Guid.Empty || profile.Value.FacilityId == Guid.Empty)
+        if (
+            !profile.IsSuccess
+            || profile.Value.SiteId == Guid.Empty
+            || profile.Value.FacilityId == Guid.Empty
+        )
         {
             return NotFound();
         }
 
         var allowed = await _scope.CanAccessAsync(
             tenantId,
-            new OperationalScopeTarget(profile.Value.SiteId, profile.Value.FacilityId, facilityResourceProfileId.Value),
-            ct);
+            new OperationalScopeTarget(
+                profile.Value.SiteId,
+                profile.Value.FacilityId,
+                facilityResourceProfileId.Value
+            ),
+            ct
+        );
 
         return allowed ? Result.Success() : NotFound();
     }
@@ -58,15 +75,23 @@ public sealed class FinanceOperationalScopeGuard
     public async Task<IReadOnlyCollection<Guid>> GetAccessibleProfileIdsAsync(
         Guid tenantId,
         IReadOnlyCollection<Guid> candidateProfileIds,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        if (!_currentUser.EffectiveTenantId.HasValue || _currentUser.EffectiveTenantId.Value != tenantId ||
-            candidateProfileIds.Count == 0)
+        if (
+            !_currentUser.EffectiveTenantId.HasValue
+            || _currentUser.EffectiveTenantId.Value != tenantId
+            || candidateProfileIds.Count == 0
+        )
         {
             return Array.Empty<Guid>();
         }
 
-        var profileTargets = await _profiles.GetOperationalScopeTargetsAsync(tenantId, candidateProfileIds, ct);
+        var profileTargets = await _profiles.GetOperationalScopeTargetsAsync(
+            tenantId,
+            candidateProfileIds,
+            ct
+        );
         if (profileTargets.Count == 0)
         {
             return Array.Empty<Guid>();
@@ -74,12 +99,17 @@ public sealed class FinanceOperationalScopeGuard
 
         return await _scope.GetAccessibleResourceIdsAsync(
             tenantId,
-            profileTargets.Select(target => new OperationalScopeTarget(
-                target.SiteId,
-                target.FacilityId,
-                target.FacilityResourceProfileId)).ToArray(),
-            ct);
+            profileTargets
+                .Select(target => new OperationalScopeTarget(
+                    target.SiteId,
+                    target.FacilityId,
+                    target.FacilityResourceProfileId
+                ))
+                .ToArray(),
+            ct
+        );
     }
 
-    private static Result NotFound() => Error.NotFound(ErrorCodes.NotFound, "Finance record not found.");
+    private static Result NotFound() =>
+        Error.NotFound(ErrorCodes.NotFound, "Finance record not found.");
 }

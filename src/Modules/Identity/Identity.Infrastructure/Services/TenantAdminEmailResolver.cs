@@ -13,15 +13,20 @@ public class TenantAdminEmailResolver : ITenantAdminEmailResolver
     private readonly IAdminRepository _adminRepo;
     private readonly ITenantRepository _tenantRepo;
 
-    public TenantAdminEmailResolver(
-        IAdminRepository adminRepo,
-        ITenantRepository tenantRepo)
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantAdminEmailResolver"/>.
+    /// </summary>
+    public TenantAdminEmailResolver(IAdminRepository adminRepo, ITenantRepository tenantRepo)
     {
         _adminRepo = adminRepo;
         _tenantRepo = tenantRepo;
     }
 
-    public async Task<TenantAdminContact?> ResolveAsync(Guid tenantId, CancellationToken ct = default)
+    /// <inheritdoc />
+    public async Task<TenantAdminContact?> ResolveAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         var admin = await _adminRepo.GetProtectedAdminAsync(tenantId, ct);
         if (admin == null || string.IsNullOrWhiteSpace(admin.Email))
@@ -34,6 +39,12 @@ public class TenantAdminEmailResolver : ITenantAdminEmailResolver
             ? $"{admin.FirstName} {admin.LastName}".Trim()
             : admin.Username ?? "Admin";
 
-        return new TenantAdminContact(admin.Email, displayName, tenantName, tenant?.Code ?? "");
+        return new TenantAdminContact(
+            admin.Email,
+            displayName,
+            tenantName,
+            tenant?.Code ?? "",
+            admin.Id
+        );
     }
 }

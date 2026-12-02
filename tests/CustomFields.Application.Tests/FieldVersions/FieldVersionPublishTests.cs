@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -6,7 +7,6 @@ using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -73,14 +73,32 @@ public class FieldVersionPublishTests
 
     private sealed class RealUnitOfWork(CustomFieldsDbContext db) : ICustomFieldsUnitOfWork
     {
-        public Task<int> SaveChangesAsync(CancellationToken ct = default) => db.SaveChangesAsync(ct);
+        public Task<int> SaveChangesAsync(CancellationToken ct = default) =>
+            db.SaveChangesAsync(ct);
+
         public Task BeginTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public Task BeginTransactionAsync(System.Data.IsolationLevel l, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task BeginTransactionAsync(
+            System.Data.IsolationLevel l,
+            CancellationToken ct = default
+        ) => Task.CompletedTask;
+
         public Task CommitTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
+
         public Task RollbackTransactionAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public Task ExecuteInTransactionAsync(Func<CancellationToken, Task> op, CancellationToken ct = default) => op(ct);
-        public Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> op, CancellationToken ct = default) => op(ct);
+
+        public Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> op,
+            CancellationToken ct = default
+        ) => op(ct);
+
+        public Task<T> ExecuteInTransactionAsync<T>(
+            Func<CancellationToken, Task<T>> op,
+            CancellationToken ct = default
+        ) => op(ct);
+
         public void Dispose() { }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
@@ -88,46 +106,63 @@ public class FieldVersionPublishTests
     {
         var db = NewDb();
         return new(
-            new CustomFieldRepository(db), new FieldDefinitionRepository(db),
-            new FieldVersionRepository(db), new FieldOptionRepository(db),
-            new FieldVisibilityRuleRepository(db), new RealUnitOfWork(db),
-            _enc, _currentUser,
-            NullLogger<CreateFieldVersionDraftCommandHandler>.Instance, Substitute.For<ILocalizer>());
+            new CustomFieldRepository(db),
+            new FieldDefinitionRepository(db),
+            new FieldVersionRepository(db),
+            new FieldOptionRepository(db),
+            new FieldVisibilityRuleRepository(db),
+            new RealUnitOfWork(db),
+            _enc,
+            _currentUser,
+            NullLogger<CreateFieldVersionDraftCommandHandler>.Instance,
+            Substitute.For<ILocalizer>()
+        );
     }
 
     private PublishFieldVersionCommandHandler Publish()
     {
         var db = NewDb();
         return new(
-            new CustomFieldRepository(db), new FieldDefinitionRepository(db),
-            new FieldVersionRepository(db), new FieldVisibilityRuleRepository(db),
-            new RealUnitOfWork(db), _enc, _currentUser, _clock,
-            NullLogger<PublishFieldVersionCommandHandler>.Instance, Substitute.For<ILocalizer>());
+            new CustomFieldRepository(db),
+            new FieldDefinitionRepository(db),
+            new FieldVersionRepository(db),
+            new FieldVisibilityRuleRepository(db),
+            new RealUnitOfWork(db),
+            _enc,
+            _currentUser,
+            _clock,
+            NullLogger<PublishFieldVersionCommandHandler>.Instance,
+            Substitute.For<ILocalizer>()
+        );
     }
 
     private FieldVersion Seed(Guid? fieldTenant = null)
     {
-        _db.CustomFields.Add(new CustomField
-        {
-            Id = _fieldId,
-            TenantId = fieldTenant,
-            EntityTypeKey = "party.person",
-            Key = "note",
-            LabelEn = "Note",
-            ValueType = CustomFieldValueType.Select,
-            // Scope contract is fail-closed since CorrectCustomFieldScopeSemantics: a
-            // platform-owned fixture must say GLOBAL explicitly or the tenant-filtered
-            // handler reads can no longer see it.
-            IsGloballyAvailable = fieldTenant == null,
-        });
-        _db.FieldDefinitions.Add(new FieldDefinition
-        {
-            Id = _twinId,
-            TenantId = fieldTenant,
-            EntityTypeKey = "party.person",
-            StableKey = "note",
-            LabelEn = "Note",
-        });
+        _db.CustomFields.Add(
+            new CustomField
+            {
+                Id = _fieldId,
+                TenantId = fieldTenant,
+                EntityTypeKey = "party.person",
+                Key = "note",
+                LabelEn = "Note",
+                ValueType = CustomFieldValueType.Select,
+                // Scope contract is fail-closed since CorrectCustomFieldScopeSemantics: a
+                // platform-owned fixture must say GLOBAL explicitly or the tenant-filtered
+                // handler reads can no longer see it.
+                IsGloballyAvailable = fieldTenant == null,
+            }
+        );
+        _db.FieldDefinitions.Add(
+            new FieldDefinition
+            {
+                Id = _twinId,
+                TenantId = fieldTenant,
+                EntityTypeKey = "party.person",
+                StableKey = "note",
+                LabelEn = "Note",
+            }
+        );
 
         var v1 = new FieldVersion
         {
@@ -145,33 +180,38 @@ public class FieldVersionPublishTests
 
     private void SeedRule(Guid versionId, Guid? tenantId, int priority = 0)
     {
-        _db.FieldVisibilityRules.Add(new FieldVisibilityRule
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            FieldVersionId = versionId,
-            RuleType = FieldVisibilityRuleType.Permission,
-            ExpressionJson = """{"op":"eq","field":"x","value":"1"}""",
-            Priority = priority,
-        });
+        _db.FieldVisibilityRules.Add(
+            new FieldVisibilityRule
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FieldVersionId = versionId,
+                RuleType = FieldVisibilityRuleType.Permission,
+                ExpressionJson = """{"op":"eq","field":"x","value":"1"}""",
+                Priority = priority,
+            }
+        );
         _db.SaveChanges();
     }
 
     private void SeedOption(Guid versionId, Guid? tenantId, string key)
     {
-        _db.FieldOptions.Add(new FieldOption
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            FieldVersionId = versionId,
-            Key = key,
-            LabelEn = key,
-            Status = FieldOptionStatus.Active,
-        });
+        _db.FieldOptions.Add(
+            new FieldOption
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                FieldVersionId = versionId,
+                Key = key,
+                LabelEn = key,
+                Status = FieldOptionStatus.Active,
+            }
+        );
         _db.SaveChanges();
     }
 
     private static CreateFieldVersionDraftCommand DraftCmd() => new(EncryptedFieldId);
+
     private static PublishFieldVersionCommand PublishCmd() => new(EncryptedFieldId);
 
     // ── The carry-forward, which is what makes the fail-open impossible ──────────────────────
@@ -188,7 +228,8 @@ public class FieldVersionPublishTests
         result.IsSuccess.Should().BeTrue();
         result.Value!.RulesCopied.Should().Be(2);
 
-        var onDraft = await _db.FieldVisibilityRules.IgnoreQueryFilters()
+        var onDraft = await _db
+            .FieldVisibilityRules.IgnoreQueryFilters()
             .CountAsync(r => r.FieldVersionId == result.Value.DraftVersionId);
         onDraft.Should().Be(2);
     }
@@ -201,23 +242,28 @@ public class FieldVersionPublishTests
         // copy only the publishing tenant's and leave every other tenant with a version that has no
         // rules — which evaluates to nothing hidden, so their conditionally hidden fields become
         // unconditionally visible. Silently.
-        var v1 = Seed(fieldTenant: null);   // platform-owned field
-        SeedRule(v1.Id, TenantId);          // this tenant authored one
-        SeedRule(v1.Id, OtherTenantId);     // another tenant authored one
-        SeedRule(v1.Id, null);              // and a platform-level one
+        var v1 = Seed(fieldTenant: null); // platform-owned field
+        SeedRule(v1.Id, TenantId); // this tenant authored one
+        SeedRule(v1.Id, OtherTenantId); // another tenant authored one
+        SeedRule(v1.Id, null); // and a platform-level one
 
         var result = await Draft().Handle(DraftCmd(), default);
 
         result.Value!.RulesCopied.Should().Be(3, "a filtered read would have found only one");
         result.Value.TenantsWithRules.Should().Be(3);
 
-        var tenants = await _db.FieldVisibilityRules.IgnoreQueryFilters()
+        var tenants = await _db
+            .FieldVisibilityRules.IgnoreQueryFilters()
             .Where(r => r.FieldVersionId == result.Value.DraftVersionId)
             .Select(r => r.TenantId)
             .ToListAsync();
 
-        tenants.Should().BeEquivalentTo([TenantId, OtherTenantId, (Guid?)null],
-            "each clone must keep its SOURCE rule's tenant, never the publisher's");
+        tenants
+            .Should()
+            .BeEquivalentTo(
+                [TenantId, OtherTenantId, (Guid?)null],
+                options => options.IgnoringCollectionOrder()
+            );
     }
 
     [Fact]
@@ -230,9 +276,11 @@ public class FieldVersionPublishTests
         var result = await Draft().Handle(DraftCmd(), default);
 
         result.Value!.OptionsCopied.Should().Be(2);
-        var keys = await _db.FieldOptions.IgnoreQueryFilters()
+        var keys = await _db
+            .FieldOptions.IgnoreQueryFilters()
             .Where(o => o.FieldVersionId == result.Value.DraftVersionId)
-            .Select(o => o.Key).ToListAsync();
+            .Select(o => o.Key)
+            .ToListAsync();
         keys.Should().BeEquivalentTo(["red", "blue"]);
     }
 
@@ -242,15 +290,17 @@ public class FieldVersionPublishTests
         // A deprecated v3 alongside a published v2 must not mint a second v3 — that collides with the
         // (FieldDefinitionId, VersionNumber) unique index.
         var v1 = Seed(TenantId);
-        _db.FieldVersions.Add(new FieldVersion
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            FieldDefinitionId = _twinId,
-            VersionNumber = 3,
-            ValueType = CustomFieldValueType.Select,
-            Status = FieldVersionStatus.Deprecated,
-        });
+        _db.FieldVersions.Add(
+            new FieldVersion
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                FieldDefinitionId = _twinId,
+                VersionNumber = 3,
+                ValueType = CustomFieldValueType.Select,
+                Status = FieldVersionStatus.Deprecated,
+            }
+        );
         await _db.SaveChangesAsync();
 
         var result = await Draft().Handle(DraftCmd(), default);
@@ -302,8 +352,12 @@ public class FieldVersionPublishTests
         published.PublishedBy.Should().NotBeNull();
 
         var previous = await verify.FieldVersions.FindAsync(v1.Id);
-        previous!.Status.Should().Be(FieldVersionStatus.Deprecated,
-            "Deprecated not Archived: values captured under it stay readable");
+        previous!
+            .Status.Should()
+            .Be(
+                FieldVersionStatus.Deprecated,
+                "Deprecated not Archived: values captured under it stay readable"
+            );
     }
 
     [Fact]
@@ -313,9 +367,11 @@ public class FieldVersionPublishTests
         await Draft().Handle(DraftCmd(), default);
         await Publish().Handle(PublishCmd(), default);
 
-        var live = await _db.FieldVersions.IgnoreQueryFilters()
-            .CountAsync(v => v.FieldDefinitionId == _twinId
-                          && v.Status == FieldVersionStatus.Published);
+        var live = await _db
+            .FieldVersions.IgnoreQueryFilters()
+            .CountAsync(v =>
+                v.FieldDefinitionId == _twinId && v.Status == FieldVersionStatus.Published
+            );
 
         live.Should().Be(1, "the invariant the schema declares and nothing previously upheld");
     }
@@ -333,7 +389,8 @@ public class FieldVersionPublishTests
 
         result.Value!.RulesOnPublishedVersion.Should().Be(2);
 
-        var live = await _db.FieldVisibilityRules.IgnoreQueryFilters()
+        var live = await _db
+            .FieldVisibilityRules.IgnoreQueryFilters()
             .CountAsync(r => r.FieldVersionId == result.Value.PublishedVersionId);
         live.Should().Be(2);
     }
@@ -352,8 +409,10 @@ public class FieldVersionPublishTests
         var draft = await Draft().Handle(DraftCmd(), default);
 
         // Simulate the rules being lost from the draft by some other path.
-        var draftRules = await _db.FieldVisibilityRules.IgnoreQueryFilters()
-            .Where(r => r.FieldVersionId == draft.Value!.DraftVersionId).ToListAsync();
+        var draftRules = await _db
+            .FieldVisibilityRules.IgnoreQueryFilters()
+            .Where(r => r.FieldVersionId == draft.Value!.DraftVersionId)
+            .ToListAsync();
         _db.FieldVisibilityRules.RemoveRange(draftRules);
         await _db.SaveChangesAsync();
 
@@ -362,10 +421,12 @@ public class FieldVersionPublishTests
         result.IsSuccess.Should().BeFalse();
 
         // And nothing moved: the incumbent is still live, so enforcement is intact.
-        (await _db.FieldVersions.FindAsync(v1.Id))!.Status
-            .Should().Be(FieldVersionStatus.Published);
-        (await _db.FieldVersions.FindAsync(draft.Value!.DraftVersionId))!.Status
-            .Should().Be(FieldVersionStatus.Draft);
+        (await _db.FieldVersions.FindAsync(v1.Id))!
+            .Status.Should()
+            .Be(FieldVersionStatus.Published);
+        (await _db.FieldVersions.FindAsync(draft.Value!.DraftVersionId))!
+            .Status.Should()
+            .Be(FieldVersionStatus.Draft);
     }
 
     [Fact]
@@ -384,19 +445,21 @@ public class FieldVersionPublishTests
 
         var draft = await Draft().Handle(DraftCmd(), default);
 
-        var draftRules = await _db.FieldVisibilityRules.IgnoreQueryFilters()
-            .Where(r => r.FieldVersionId == draft.Value!.DraftVersionId).ToListAsync();
+        var draftRules = await _db
+            .FieldVisibilityRules.IgnoreQueryFilters()
+            .Where(r => r.FieldVersionId == draft.Value!.DraftVersionId)
+            .ToListAsync();
         _db.FieldVisibilityRules.RemoveRange(draftRules);
         await _db.SaveChangesAsync();
 
         var result = await Publish().Handle(PublishCmd(), default);
 
-        result.IsSuccess.Should().BeFalse(
-            "the other tenant's enforcement must not be droppable by a publish they did not perform");
+        result.IsSuccess.Should().BeFalse();
 
         using var verify = NewDb();
-        (await verify.FieldVersions.FindAsync(v1.Id))!.Status
-            .Should().Be(FieldVersionStatus.Published);
+        (await verify.FieldVersions.FindAsync(v1.Id))!
+            .Status.Should()
+            .Be(FieldVersionStatus.Published);
     }
 
     [Fact]

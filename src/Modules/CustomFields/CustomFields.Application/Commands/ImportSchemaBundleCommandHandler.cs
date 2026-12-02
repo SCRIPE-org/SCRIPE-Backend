@@ -1,3 +1,4 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -7,7 +8,6 @@ using CustomFields.Application.SchemaPortability;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.EntityFrameworkCore;
 
 namespace CustomFields.Application.Commands;
@@ -49,7 +49,8 @@ public sealed class ImportSchemaBundleCommandHandler
         IEntityTypeRegistry entityTypes,
         ICurrentUser currentUser,
         ICustomFieldsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _groups = groups;
         _fields = fields;
@@ -64,11 +65,20 @@ public sealed class ImportSchemaBundleCommandHandler
         _l = localizer;
 
         _validator = new ImportSchemaBundleValidator(fields, registry, currentUser, localizer);
-        _fieldCreator = new ImportSchemaBundleFieldCreator(fields, fieldDefinitions, fieldVersions, fieldOptions, bundleBuilder, registry);
+        _fieldCreator = new ImportSchemaBundleFieldCreator(
+            fields,
+            fieldDefinitions,
+            fieldVersions,
+            fieldOptions,
+            bundleBuilder,
+            registry
+        );
     }
 
     public async Task<Result<ImportSchemaBundleResult>> Handle(
-        ImportSchemaBundleCommand request, CancellationToken ct)
+        ImportSchemaBundleCommand request,
+        CancellationToken ct
+    )
     {
         if (SchemaPortabilityContainment.IsTemporarilyDisabled)
         {
@@ -89,27 +99,42 @@ public sealed class ImportSchemaBundleCommandHandler
 
         foreach (var group in bundle.Groups)
         {
-            var canonicalEntityTypeKey = _entityTypes.Get(group.EntityTypeKey)?.Key ?? group.EntityTypeKey;
+            var canonicalEntityTypeKey =
+                _entityTypes.Get(group.EntityTypeKey)?.Key ?? group.EntityTypeKey;
 
-            if (await _groups.StableKeyExistsAsync(canonicalEntityTypeKey, group.StableKey, null, ct))
-            {
-                outcomes.Add(new ImportedGroupResult(
-                    group.EntityTypeKey,
+            if (
+                await _groups.StableKeyExistsAsync(
+                    canonicalEntityTypeKey,
                     group.StableKey,
-                    ImportedGroupOutcome.Skipped,
-                    _l["customFields.groups.stableKeyExists", new { key = group.StableKey }],
-                    0));
+                    null,
+                    ct
+                )
+            )
+            {
+                outcomes.Add(
+                    new ImportedGroupResult(
+                        group.EntityTypeKey,
+                        group.StableKey,
+                        ImportedGroupOutcome.Skipped,
+                        _l["customFields.groups.stableKeyExists", new { key = group.StableKey }],
+                        0
+                    )
+                );
                 continue;
             }
 
             if (!_entityTypes.IsRegistered(group.EntityTypeKey))
             {
-                outcomes.Add(Fail(group, _l["customFields.unknownEntityType", new { key = group.EntityTypeKey }]));
+                outcomes.Add(
+                    Fail(
+                        group,
+                        _l["customFields.unknownEntityType", new { key = group.EntityTypeKey }]
+                    )
+                );
                 continue;
             }
 
-            if (group.IsGlobal
-                && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
+            if (group.IsGlobal && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
             {
                 outcomes.Add(Fail(group, _l["customFields.groups.globalRequiresSuperAdmin"]));
                 continue;
@@ -117,13 +142,21 @@ public sealed class ImportSchemaBundleCommandHandler
 
             var groupTenantId = isPlatformAuthoringContext ? null : _currentUser.TenantId;
 
-            var groupDefinitions = bundle.Definitions
-                .Where(d => d.EntityTypeKey == group.EntityTypeKey && d.GroupStableKey == group.StableKey)
+            var groupDefinitions = bundle
+                .Definitions.Where(d =>
+                    d.EntityTypeKey == group.EntityTypeKey && d.GroupStableKey == group.StableKey
+                )
                 .ToList();
 
             var (failReason, prepared) = await _validator.ValidateAndPrepareFieldsAsync(
-                group, canonicalEntityTypeKey, groupTenantId, isPlatformAuthoringContext,
-                groupDefinitions, stagedFieldKeys, ct);
+                group,
+                canonicalEntityTypeKey,
+                groupTenantId,
+                isPlatformAuthoringContext,
+                groupDefinitions,
+                stagedFieldKeys,
+                ct
+            );
             if (failReason is not null)
             {
                 outcomes.Add(Fail(group, failReason));
@@ -149,8 +182,15 @@ public sealed class ImportSchemaBundleCommandHandler
                 stagedFieldKeys.Add((field.CanonicalEntityTypeKey, field.Source.Key));
             }
 
-            outcomes.Add(new ImportedGroupResult(
-                group.EntityTypeKey, group.StableKey, ImportedGroupOutcome.Created, null, prepared.Count));
+            outcomes.Add(
+                new ImportedGroupResult(
+                    group.EntityTypeKey,
+                    group.StableKey,
+                    ImportedGroupOutcome.Created,
+                    null,
+                    prepared.Count
+                )
+            );
         }
 
         try
@@ -158,9 +198,19 @@ public sealed class ImportSchemaBundleCommandHandler
             await _unitOfWork.SaveChangesAsync(ct);
         }
         catch (DbUpdateException dbEx)
-            when (dbEx.InnerException?.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) == true
-               || dbEx.InnerException?.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase) == true
-               || dbEx.InnerException?.Message.Contains("unique constraint", StringComparison.OrdinalIgnoreCase) == true)
+            when (dbEx.InnerException?.Message.Contains(
+                    "UNIQUE",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+                || dbEx.InnerException?.Message.Contains(
+                    "duplicate",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+                || dbEx.InnerException?.Message.Contains(
+                    "unique constraint",
+                    StringComparison.OrdinalIgnoreCase
+                ) == true
+            )
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l["customFields.import.saveConflict"]);
         }

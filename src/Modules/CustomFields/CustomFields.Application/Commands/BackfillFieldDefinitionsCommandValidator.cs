@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for BackfillFieldDefinitionsCommand.
 /// </summary>
-public sealed class BackfillFieldDefinitionsCommandValidator : AbstractValidator<BackfillFieldDefinitionsCommand>
+public sealed class BackfillFieldDefinitionsCommandValidator
+    : AbstractValidator<BackfillFieldDefinitionsCommand>
 {
     public BackfillFieldDefinitionsCommandValidator()
     {

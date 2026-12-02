@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -16,20 +17,20 @@ public sealed class GetEmploymentRecordByIdQueryHandler
 {
     private readonly IEmploymentRecordRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
     private readonly IStaffMemberRepository? _staffMemberRepository;
 
     public GetEmploymentRecordByIdQueryHandler(
         IEmploymentRecordRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
+        SecureIdMapper ids,
         ILocalizer localizer,
         IStaffMemberRepository? staffMemberRepository = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
         _staffMemberRepository = staffMemberRepository;
     }
@@ -53,7 +54,7 @@ public sealed class GetEmploymentRecordByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("employmentRecord"));
         }
 
-        var response = _mapper.Map<EmploymentRecordResponse>(entity);
+        var response = entity.ToResponse(_ids);
         if (_staffMemberRepository != null && !string.IsNullOrWhiteSpace(entity.StaffMemberId))
         {
             var sid = _idEncryption.TryDecrypt(entity.StaffMemberId)

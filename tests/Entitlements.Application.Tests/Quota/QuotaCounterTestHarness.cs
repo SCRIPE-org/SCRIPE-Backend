@@ -56,12 +56,12 @@ public sealed class QuotaCounterTestHarness : IAsyncDisposable
     /// filter is production behaviour, so the harness satisfies it rather than bypassing it with
     /// IgnoreQueryFilters — these tests should run through the same tenant fence the real callers do.
     /// </summary>
-    public EntitlementsDbContext CreateContext(
-        Guid tenantId,
-        params IInterceptor[] interceptors)
+    public EntitlementsDbContext CreateContext(Guid tenantId, params IInterceptor[] interceptors)
     {
-        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>()
-            .UseSqlite(_connectionString);
+        var optionsBuilder =
+            new DbContextOptionsBuilder<PostgreSqlEntitlementsDbContext>().UseSqlite(
+                _connectionString
+            );
 
         if (interceptors.Length > 0)
         {
@@ -81,7 +81,8 @@ public sealed class QuotaCounterTestHarness : IAsyncDisposable
         return new PostgreSqlEntitlementsDbContext(
             options,
             new DatabaseOptions { Provider = "PostgreSql" },
-            currentUser);
+            currentUser
+        );
     }
 
     /// <summary>Schema creation only — needs no tenant, and must not depend on one.</summary>
@@ -99,7 +100,8 @@ public sealed class QuotaCounterTestHarness : IAsyncDisposable
         int max = -1,
         Guid? poolRootTenantId = null,
         int poolMax = -1,
-        DateTime? usagePeriodStartUtc = null)
+        DateTime? usagePeriodStartUtc = null
+    )
     {
         await using var ctx = CreateContext(tenantId);
         var counter = new QuotaCounter
@@ -123,8 +125,8 @@ public sealed class QuotaCounterTestHarness : IAsyncDisposable
     public async Task<QuotaCounter?> ReadAsync(Guid tenantId, string resourceType)
     {
         await using var ctx = CreateContext(tenantId);
-        return await ctx.QuotaCounters
-            .AsNoTracking()
+        return await ctx
+            .QuotaCounters.AsNoTracking()
             .FirstOrDefaultAsync(q => q.TenantId == tenantId && q.ResourceType == resourceType);
     }
 

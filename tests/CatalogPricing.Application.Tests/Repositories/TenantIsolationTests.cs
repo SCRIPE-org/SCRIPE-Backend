@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -25,34 +25,48 @@ public class TenantIsolationTests
         var tenantB = Guid.NewGuid();
         var itemId = Guid.NewGuid();
 
-        await using (var writerContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(dbName, tenantA))
+        await using (
+            var writerContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(
+                dbName,
+                tenantA
+            )
+        )
         {
             var writerRepo = new CatalogItemRepository(writerContext);
-            await writerRepo.AddAsync(new CatalogItem
-            {
-                Id = itemId,
-                TenantId = tenantA,
-                Name = "Tenant A's Item",
-                Code = "TENANT-A-ITEM",
-                Status = CatalogItemStatus.Active,
-            });
+            await writerRepo.AddAsync(
+                new CatalogItem
+                {
+                    Id = itemId,
+                    TenantId = tenantA,
+                    Name = "Tenant A's Item",
+                    Code = "TENANT-A-ITEM",
+                    Status = CatalogItemStatus.Active,
+                }
+            );
             await writerContext.SaveChangesAsync();
         }
 
-        await using (var tenantBContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(dbName, tenantB))
+        await using (
+            var tenantBContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(
+                dbName,
+                tenantB
+            )
+        )
         {
             var tenantBRepo = new CatalogItemRepository(tenantBContext);
-            (await tenantBRepo.GetByIdAsync(itemId)).Should().BeNull(
-                "the ambient tenant filter must hide another tenant's row, not merely fail to track it");
-            (await tenantBRepo.CodeExistsAsync("TENANT-A-ITEM")).Should().BeFalse(
-                "a validation lookup must not leak another tenant's code as \"taken\"");
+            (await tenantBRepo.GetByIdAsync(itemId)).Should().BeNull();
+            (await tenantBRepo.CodeExistsAsync("TENANT-A-ITEM")).Should().BeFalse();
         }
 
-        await using (var tenantAContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(dbName, tenantA))
+        await using (
+            var tenantAContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(
+                dbName,
+                tenantA
+            )
+        )
         {
             var tenantARepo = new CatalogItemRepository(tenantAContext);
-            (await tenantARepo.GetByIdAsync(itemId)).Should().NotBeNull(
-                "the owning tenant must still see its own row");
+            (await tenantARepo.GetByIdAsync(itemId)).Should().NotBeNull();
         }
     }
 
@@ -63,29 +77,37 @@ public class TenantIsolationTests
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
 
-        await using (var writerContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(dbName, tenantA))
+        await using (
+            var writerContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(
+                dbName,
+                tenantA
+            )
+        )
         {
             var writerRepo = new PriceQuoteRepository(writerContext);
-            await writerRepo.AddAsync(new PriceQuote
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantA,
-                QuoteNumber = "Q-SHARED-NUMBER",
-                OfferingId = Guid.NewGuid(),
-                PartyId = Guid.NewGuid(),
-                Quantity = 1,
-                RequestedStartUtc = DateTime.UtcNow,
-                RequestedEndUtc = DateTime.UtcNow.AddHours(1),
-                CurrencyCode = "USD",
-                Status = PriceQuoteStatus.Active,
-                ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
-            });
+            await writerRepo.AddAsync(
+                new PriceQuote
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantA,
+                    QuoteNumber = "Q-SHARED-NUMBER",
+                    OfferingId = Guid.NewGuid(),
+                    PartyId = Guid.NewGuid(),
+                    Quantity = 1,
+                    RequestedStartUtc = DateTime.UtcNow,
+                    RequestedEndUtc = DateTime.UtcNow.AddHours(1),
+                    CurrencyCode = "USD",
+                    Status = PriceQuoteStatus.Active,
+                    ExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
+                }
+            );
             await writerContext.SaveChangesAsync();
         }
 
         // The Architecture Map §13.1 uniqueness is (TenantId, QuoteNumber), NOT QuoteNumber alone --
         // tenant B must be free to use the identical human-readable quote number.
-        await using var tenantBContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(dbName, tenantB);
+        await using var tenantBContext =
+            CatalogPricingTestDbContextFactory.CreateForExistingDatabase(dbName, tenantB);
         var tenantBRepo = new PriceQuoteRepository(tenantBContext);
 
         (await tenantBRepo.QuoteNumberExistsAsync("Q-SHARED-NUMBER")).Should().BeFalse();
@@ -99,21 +121,29 @@ public class TenantIsolationTests
         var tenantB = Guid.NewGuid();
         var catalogItemId = Guid.NewGuid();
 
-        await using (var writerContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(dbName, tenantA))
+        await using (
+            var writerContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(
+                dbName,
+                tenantA
+            )
+        )
         {
             var writerRepo = new OfferingRepository(writerContext);
-            await writerRepo.AddAsync(new Offering
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantA,
-                CatalogItemId = catalogItemId,
-                Name = "Tenant A Offering",
-                DefaultCurrencyCode = "USD",
-            });
+            await writerRepo.AddAsync(
+                new Offering
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantA,
+                    CatalogItemId = catalogItemId,
+                    Name = "Tenant A Offering",
+                    DefaultCurrencyCode = "USD",
+                }
+            );
             await writerContext.SaveChangesAsync();
         }
 
-        await using var tenantBContext = CatalogPricingTestDbContextFactory.CreateForExistingDatabase(dbName, tenantB);
+        await using var tenantBContext =
+            CatalogPricingTestDbContextFactory.CreateForExistingDatabase(dbName, tenantB);
         var tenantBRepo = new OfferingRepository(tenantBContext);
 
         (await tenantBRepo.GetByCatalogItemIdAsync(catalogItemId)).Should().BeEmpty();

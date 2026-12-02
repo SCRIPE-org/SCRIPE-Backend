@@ -1,13 +1,14 @@
-using Entitlements.Application.Abstractions;
-using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
-using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.EditionVersions.PublishEditionVersion;
+using Entitlements.Application.Commands.Features.DirectApplyEditionFeatures;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -32,6 +33,8 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly ITenantHierarchyService _hierarchyService;
     private readonly ILogger<DirectApplyEditionFeaturesCommandHandler> _logger;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public DirectApplyEditionFeaturesCommandHandler(
         IEditionRepository editionRepo,
@@ -44,7 +47,9 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         ILocalizer localizer,
         ICurrentUser currentUser,
         ITenantHierarchyService hierarchyService,
-        ILogger<DirectApplyEditionFeaturesCommandHandler> logger
+        ILogger<DirectApplyEditionFeaturesCommandHandler> logger,
+        IFeatureOverrideRepository? overrideRepo = null,
+        ITenantInfoResolver? tenantInfoResolver = null
     )
     {
         _editionRepo = editionRepo;
@@ -58,6 +63,8 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         _currentUser = currentUser;
         _hierarchyService = hierarchyService;
         _logger = logger;
+        _overrideRepo = overrideRepo;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(
@@ -77,15 +84,22 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
 
-        // Resolve featureName → featureId from loaded features
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
+
+        // Resolve featureName → featureId from loaded features (including soft-deleted rows so
+        // re-enabling does not violate the unfiltered (EditionId, FeatureId) unique index).
         var nameToFeature = edition
-            .Features.Where(f => !f.IsDeleted && f.Feature != null)
-            .ToDictionary(f => f.Feature.Name, f => f);
+            .Features.Where(f => f.Feature != null)
+            .GroupBy(f => f.Feature.Name)
+            .ToDictionary(g => g.Key, g => g.FirstOrDefault(f => !f.IsDeleted) ?? g.First());
 
         // GAP-E1 FIX: If any requested features are not yet assigned to this edition,
         // load active catalog features and instantiate new EditionFeature records.
-        var allTargetNames = request.FeatureValues.Keys
-            .Union(request.DisplayLabelOverrides?.Keys ?? Enumerable.Empty<string>())
+        var allTargetNames = request
+            .FeatureValues.Keys.Union(
+                request.DisplayLabelOverrides?.Keys ?? Enumerable.Empty<string>()
+            )
             .Union(request.HighlightOverrides?.Keys ?? Enumerable.Empty<string>())
             .Distinct()
             .ToList();
@@ -100,17 +114,37 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
             {
                 if (featuresByName.TryGetValue(name, out var featureDef))
                 {
-                    var newEf = new EditionFeature
+                    var existingRow = edition.Features.FirstOrDefault(f =>
+                        f.FeatureId == featureDef.Id
+                    );
+                    if (existingRow is not null)
                     {
-                        Id = Guid.NewGuid(),
-                        EditionId = edition.Id,
-                        FeatureId = featureDef.Id,
-                        Feature = featureDef,
-                        Value = request.FeatureValues.TryGetValue(name, out var val) ? val : featureDef.DefaultValue,
-                        IsActive = true
-                    };
-                    edition.Features.Add(newEf);
-                    nameToFeature[name] = newEf;
+                        existingRow.Feature ??= featureDef;
+                        existingRow.IsDeleted = false;
+                        existingRow.DeletedAt = null;
+                        existingRow.DeletedBy = null;
+                        existingRow.IsActive = true;
+                        existingRow.Value = request.FeatureValues.TryGetValue(name, out var val)
+                            ? val
+                            : featureDef.DefaultValue;
+                        nameToFeature[name] = existingRow;
+                    }
+                    else
+                    {
+                        var newEf = new EditionFeature
+                        {
+                            Id = Guid.NewGuid(),
+                            EditionId = edition.Id,
+                            FeatureId = featureDef.Id,
+                            Feature = featureDef,
+                            Value = request.FeatureValues.TryGetValue(name, out var val)
+                                ? val
+                                : featureDef.DefaultValue,
+                            IsActive = true,
+                        };
+                        edition.Features.Add(newEf);
+                        nameToFeature[name] = newEf;
+                    }
                 }
             }
         }
@@ -120,6 +154,13 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
         {
             if (nameToFeature.TryGetValue(featureName, out var ef))
             {
+                if (ef.IsDeleted)
+                {
+                    ef.IsDeleted = false;
+                    ef.DeletedAt = null;
+                    ef.DeletedBy = null;
+                    ef.IsActive = true;
+                }
                 ef.Value = value;
             }
         }
@@ -131,6 +172,13 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
             {
                 if (nameToFeature.TryGetValue(featureName, out var ef))
                 {
+                    if (ef.IsDeleted)
+                    {
+                        ef.IsDeleted = false;
+                        ef.DeletedAt = null;
+                        ef.DeletedBy = null;
+                        ef.IsActive = true;
+                    }
                     ef.DisplayLabelEn = string.IsNullOrWhiteSpace(labels.En) ? null : labels.En;
                     ef.DisplayLabelAr = string.IsNullOrWhiteSpace(labels.Ar) ? null : labels.Ar;
                 }
@@ -144,6 +192,13 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
             {
                 if (nameToFeature.TryGetValue(featureName, out var ef))
                 {
+                    if (ef.IsDeleted)
+                    {
+                        ef.IsDeleted = false;
+                        ef.DeletedAt = null;
+                        ef.DeletedBy = null;
+                        ef.IsActive = true;
+                    }
                     ef.IsHighlight = isHighlight;
                     ef.HighlightOrder = highlightOrder;
                 }
@@ -152,65 +207,23 @@ public sealed class DirectApplyEditionFeaturesCommandHandler
 
         await _unitOfWork.SaveChangesAsync(ct);
 
-        // Sync all tenants on this edition
-        var activeSubscriptions = await _subscriptionRepo.GetActiveSubscriptionsByEditionAsync(
-            editionId,
+        await EffectiveFeatureMapBuilder.SyncEditionTenantsAsync(
+            edition,
+            _subscriptionRepo,
+            _editionRepo,
+            _overrideRepo,
+            _featureRepo,
+            _featureCache,
+            _publisher,
+            _tenantInfoResolver,
+            _currentUser.Id ?? Guid.Empty,
             ct
         );
 
-        if (activeSubscriptions.Count > 0)
-        {
-            // Build effective features from updated edition
-            var effectiveFeatures = new Dictionary<string, string>();
-            foreach (var ef in edition.Features.Where(f => !f.IsDeleted))
-            {
-                if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                    effectiveFeatures[ef.Feature.Name] = ef.Value;
-            }
-
-            foreach (var sub in activeSubscriptions)
-            {
-                _featureCache.InvalidateTenant(sub.TenantId);
-
-                await _publisher.Publish(
-                    new DomainEventNotification<SubscriptionChangedEvent>(
-                        new SubscriptionChangedEvent(
-                            TenantId: sub.TenantId,
-                            EditionId: editionId,
-                            EditionName: edition.Name,
-                            EndDate: sub.EndDate,
-                            EffectiveFeatures: effectiveFeatures,
-                            AssignedByAdminId: _currentUser.Id ?? Guid.Empty,
-                            BundleExpansions: null
-                        )
-                    ),
-                    ct
-                );
-
-                // GAP-M3 FIX: Re-provision QuotaCounter rows when features are directly applied.
-                // Matches the fix in PublishEditionVersionCommandHandler (GAP-M2).
-                try
-                {
-                    var parentTenantId = await _hierarchyService.GetParentTenantIdAsync(sub.TenantId, ct);
-                    // VEN-01B: quota provisioning removed from this handler. It now rides the
-                    // SubscriptionChangedEvent published above, handled by SubscriptionQuotaProvisioningHandler,
-                    // so every lifecycle path provisions instead of only the five that remembered to call it.
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex,
-                        "GAP-M3: Failed to re-provision quota counters for tenant {TenantId} after direct feature apply.",
-                        sub.TenantId);
-                    // Non-fatal: permissions will be correct; quotas may lag until next reconciliation.
-                }
-            }
-
-            _logger.LogInformation(
-                "Direct-applied features to edition {EditionId} and synced {Count} tenants",
-                editionId,
-                activeSubscriptions.Count
-            );
-        }
+        _logger.LogInformation(
+            "Direct-applied features to edition {EditionId} and synced active subscribers",
+            editionId
+        );
 
         return Result.Success();
     }

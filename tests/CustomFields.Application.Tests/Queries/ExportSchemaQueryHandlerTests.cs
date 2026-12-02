@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -6,7 +7,6 @@ using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
 using CustomFields.Application.SchemaPortability;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Queries;
@@ -17,7 +17,8 @@ public sealed class ExportSchemaQueryHandlerTests
         "Schema portability is temporarily unavailable while its scope contract is upgraded.";
 
     private readonly ICustomFieldRepository _fields = Substitute.For<ICustomFieldRepository>();
-    private readonly IFieldDefinitionRepository _definitions = Substitute.For<IFieldDefinitionRepository>();
+    private readonly IFieldDefinitionRepository _definitions =
+        Substitute.For<IFieldDefinitionRepository>();
     private readonly IFieldGroupRepository _groups = Substitute.For<IFieldGroupRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly ICustomFieldRestrictionResolver _restrictions =
@@ -29,7 +30,13 @@ public sealed class ExportSchemaQueryHandlerTests
     {
         _localizer[SchemaPortabilityContainment.MessageKey].Returns(SafeMessage);
         _sut = new ExportSchemaQueryHandler(
-            _fields, _definitions, _groups, _entityTypes, _restrictions, _localizer);
+            _fields,
+            _definitions,
+            _groups,
+            _entityTypes,
+            _restrictions,
+            _localizer
+        );
     }
 
     [Theory]
@@ -38,9 +45,13 @@ public sealed class ExportSchemaQueryHandlerTests
     [InlineData("party.person")]
     [InlineData("unregistered-and-untrusted")]
     public async Task Handle_ShouldReturnStableConflictBeforeValidationOrRepositoryAccess(
-        string? entityTypeKey)
+        string? entityTypeKey
+    )
     {
-        var result = await _sut.Handle(new ExportSchemaQuery(entityTypeKey), CancellationToken.None);
+        var result = await _sut.Handle(
+            new ExportSchemaQuery(entityTypeKey),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Type.Should().Be(ErrorType.Conflict);

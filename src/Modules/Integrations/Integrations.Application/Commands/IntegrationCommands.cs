@@ -1,17 +1,20 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Integrations.Application.Commands;
 
 /// <summary>
 /// Create a new integration
 /// </summary>
-public sealed record CreateIntegrationCommand(
-string Name,
-string? Description
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+public sealed record CreateIntegrationCommand(string Name, string? Description)
+    : ICommand<string>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
     public string[] CachePrefixesToInvalidate => ["Integrations:"];
 }
@@ -20,12 +23,14 @@ string? Description
 /// Update an existing integration
 /// </summary>
 public sealed record UpdateIntegrationCommand(
-string Id,
-string Name,
-string? Description,
-bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+    string Id,
+    string Name,
+    string? Description,
+    bool IsActive
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -46,8 +51,13 @@ bool IsActive
 /// <summary>
 /// Delete a integration (soft delete)
 /// </summary>
-public sealed record DeleteIntegrationCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteIntegrationCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Integrations.Enabled";
     public string[] CachePrefixesToInvalidate => ["Integrations:"];
 }

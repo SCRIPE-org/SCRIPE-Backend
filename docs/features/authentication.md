@@ -1,12 +1,12 @@
 ﻿# Authentication & Session Management
 
-> Admin login, JWT tokens, refresh flow, logout, and session tracking.
+> Admin login, HS256 JWT tokens, HttpOnly refresh cookie rotation, ordered security walls, and fail-closed revocation.
 
 ---
 
 ## Overview
 
-The authentication system handles admin login with username/password, issues JWT access tokens + refresh tokens, supports session tracking across devices, and integrates with the 2FA system. All authentication events are audit-logged.
+The authentication pipeline validates admin credentials via `$s2$` SHA-256 Base64 pre-hashed BCrypt (work factor 12), issues lean HMAC-SHA256 JWT access tokens paired with dynamically named `BrandingSettings` `HttpOnly` refresh cookies (`{CookiePrefix}_refresh_token`), enforces `HybridMfaPolicy` and ordered post-login walls (`MustChangePassword` -> `RequireMfaEnrollment`), and enforces instant fail-closed revocation (`scripe_iat_ms` +5ms cutoff & Redis JTI denylist). All authentication events are audit-logged.
 
 ---
 
@@ -14,198 +14,127 @@ The authentication system handles admin login with username/password, issues JWT
 
 ```mermaid
 sequenceDiagram
-    participant Client
+    participant Client as Next.js 16 (useAppStore)
+    participant CookieMW as CookieAuthMiddleware
+    participant JwtEvents as OnTokenValidated / Pipeline
     participant Controller as AdminAuthController
-    participant AstraFlow
-    participant Handler as AdminLoginCommandHandler
-    participant Repo as AdminRepository
-    participant JWT as JwtService
-    participant Cache as PermissionCache
-    participant Audit as AuditService
+    participant Issuer as ISessionIssuerService
+    participant Crypto as PasswordHasher / OtpService
+    participant Revocation as IAccountRevocationCache
 
-    Client->>Controller: POST /api/auth/admin/login
-    Controller->>AstraFlow: Send(AdminLoginCommand)
-    AstraFlow->>Handler: Handle()
-    Handler->>Repo: GetByUsernameAsync()
-    Handler->>Handler: Verify password (bcrypt)
-    Handler->>Handler: Check lockout status
-    alt 2FA Enabled
-        Handler-->>Client: { Requires2FA: true }
-    else No 2FA
-        Handler->>Cache: PrimeCache(permissions, roles)
-        Handler->>JWT: GenerateAdminToken()
-        Handler->>Repo: Create RefreshToken
-        Handler->>Audit: LogLoginAttempt (success)
-        Handler-->>Client: { accessToken, refreshToken, expiresAt }
+    Client->>Controller: POST /api/v1/auth/admin/login
+    Controller->>Crypto: Verify $s2$ + Check LoginLockoutThreshold (5 / 15m)
+    alt HybridMfaPolicy Requires Second Factor
+        Issuer-->>Client: { requires2FA: true, twoFactorPendingToken (5m) }
+    else Authenticated Primary Factor
+        Issuer->>Issuer: Evaluate mcp (MustChangePassword) -> mfa_enroll (RequireMfaEnrollment)
+        Issuer->>Revocation: Bind scripe_iat_ms + jti + MaxConcurrentSessions eviction
+        Issuer-->>CookieMW: TokenResponse (30m default JWT + RefreshToken)
+        CookieMW-->>Client: Set HttpOnly {CookiePrefix}_refresh_token cookie & strip body refreshToken
     end
+    Client->>JwtEvents: Bearer JWT on Protected Endpoint
+    JwtEvents->>Revocation: Verify scripe_iat_ms > revokedAt+5ms, jti & imp not revoked
+    JwtEvents-->>Client: Enforce TrustedCidr -> MustChangePasswordMiddleware -> RequireMfaEnrollmentMiddleware
 ```
 
 ---
 
-## API Endpoints
+## API Endpoints (`/api/v1/auth/admin`)
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| `POST` | `/api/auth/admin/login` | ❌ | Admin login |
-| `POST` | `/api/auth/admin/refresh` | ❌ | Refresh access token |
-| `POST` | `/api/auth/admin/logout` | ✅ | Logout (revoke refresh token) |
-| `GET` | `/api/auth/admin/me` | ✅ | Get current admin profile |
-| `GET` | `/api/auth/admin/sessions` | ✅ | List active sessions |
-| `DELETE` | `/api/auth/admin/sessions/{id}` | ✅ | Revoke specific session |
-| `DELETE` | `/api/auth/admin/sessions` | ✅ | Revoke all other sessions |
-| `GET` | `/api/auth/admin/security-log` | ✅ | Security activity log |
+| `POST` | `/api/v1/auth/admin/login` | ❌ | Admin login (`tenantId` decrypted fail-closed `422`, or workspace discovery) |
+| `POST` | `/api/v1/auth/admin/discover-workspaces` | ❌ | Discover candidate workspaces by email (`.IgnoreQueryFilters()` with active/deleted guards) |
+| `POST` | `/api/v1/auth/admin/refresh` | ❌ | Rotate HttpOnly `{CookiePrefix}_refresh_token` / body token (capped by `AbsoluteExpiresAt`) |
+| `POST` | `/api/v1/auth/admin/logout` | ❌ | `[AllowAnonymous]` Revoke refresh token & evict session cookies (`204 No Content`) |
+| `GET` | `/api/v1/auth/admin/principal` | ✅ | Get current authenticated admin profile & live RBAC/ABAC state |
+| `GET` | `/api/v1/auth/admin/password-policy` | ❌ | `[AllowAnonymous]` Retrieve tenant-aware password complexity requirements |
+| `POST` | `/api/v1/auth/admin/request-password-reset` | ❌ | Uniform `202 Accepted` OTP or magic-link challenge (`password-reset` limiter: `5/15m`) |
+| `POST` | `/api/v1/auth/admin/verify-reset-otp` | ❌ | Validate OTP/magic link & issue single-use `ResetGrantToken` (does not consume OTP) |
+| `POST` | `/api/v1/auth/admin/reset-password` | ❌ | Mutate `$s2$` hash via `ResetGrantToken`, revoke all sessions, return `204 No Content` (no auto-login) |
+| `POST` | `/api/v1/auth/admin/force-change-password` | ✅ | Clear mandatory password rotation (`mcp=true`) and reissue rotated `TokenResponse` |
+| `POST` | `/api/v1/auth/admin/impersonate/{id}` | ✅ + Sudo | Start SuperAdmin impersonation (`8h` hard non-extendable cap) |
+| `POST` | `/api/v1/auth/admin/stop-impersonation` | ❌ / Cookie | Validate original & target revocation before restoring `TokenResponse` |
+| `GET` | `/api/v1/auth/admin/sessions` | ✅ | List active sessions (`DeviceInfo`, `IpAddress`, `ExpiresAt`, `AbsoluteExpiresAt`) |
+| `DELETE` | `/api/v1/auth/admin/sessions/{tokenId}` | ✅ | Revoke specific session by encrypted ID |
+| `POST` | `/api/v1/auth/admin/sessions/revoke-all` | ✅ | Revoke all other active sessions (`scripe_iat_ms` cutoff + refresh family revoke) |
+| `GET` | `/api/v1/auth/admin/security-log` | ✅ | Personal security activity log |
 
 ---
 
 ## Backend Implementation
 
-### Login Flow
+### Login & Pre-Auth Tenant Scoping
 
-1. **Controller** receives `AdminLoginRequest` (username, password, deviceInfo)
-2. **Handler** looks up admin by username via `IAdminRepository`
-3. **Security checks**:
-   - Account exists → `"Invalid username or password"` if not
-   - Account is active → `"Account is deactivated"` if not
-   - Not locked out → `"Account is locked until {date}"` if locked
-4. **Password verification** via `IPasswordHasher.Verify()` (bcrypt)
-   - On failure: increment `FailedLoginAttempts`
-   - If `FailedLoginAttempts >= MaxFailedAttempts`: set `LockoutEnd` (lockout period configurable)
-5. **2FA check**: If `IsTwoFactorEnabled`, return `{ Requires2FA: true }` — no tokens issued
-6. **Token generation**:
-   - Extract roles, permissions, restricted fields via `IAdminSecurityService`
-   - Prime server-side `IAdminPermissionCache` (permissions stored in Redis/memory, not JWT)
-   - Generate lean JWT via `IJwtService` (only identity claims: ID, username, tenantId, hierarchyPath)
-   - Generate refresh token (random, stored in DB)
-7. **Audit**: Log successful login via `IAuditService`
+1. **Controller** receives `AdminLoginRequest` (`identifier`, `password`, optional encrypted `tenantId`, `staySignedIn`, `deviceInfo`, `isPlatformAdmin`).
+2. **Pre-auth decryption**: Non-empty `tenantId` is decrypted via `IIdEncryptionService`; malformed IDs fail closed with `422 InvalidId` (zero `Guid.TryParse` fallback).
+3. **Anonymous lookup guards**: Pre-auth `.IgnoreQueryFilters()` queries explicitly filter `!IsDeleted`, `IsActive`, tenant status, and lockout predicates.
+4. **Password & Lockout check**:
+   - Exceeding `TenantSettings.LoginLockoutThreshold` (default `5`) locks out for `LoginLockoutMinutes` (default `15m`) before password hashing runs.
+   - `PasswordHasher` verifies `$s2$` (SHA-256 Base64 pre-hash + BCrypt wf 12) and seamlessly verifies legacy `$2a$/$2b$/$2y$` hashes.
+5. **Hybrid MFA & Policy Ordering**:
+   - `ISessionIssuerService` checks `HybridMfaPolicy`; when required across password, SSO, SAML, magic-link, or OTP flows, it withholds session JWTs and issues a single-use 5-minute `TwoFactorPendingToken`.
+   - `Verify2FACommandHandler` enforces distributed brute-force locking via `TwoFactorAttemptLockHelper`.
+   - When session tokens issue, `mcp` (`MustChangePassword`) is evaluated strictly before `mfa_enroll` (`RequireMfaEnrollment`).
 
-### JWT Token Claims
+### JWT Token Claims (`JwtService.cs`)
 
-The JWT is intentionally **lean** — no permissions in the token:
+JWTs are intentionally **lean** (HS256 signed, roles/permissions are resolved live from `IAdminPermissionCache` on every request):
 
-```
+```json
 {
-  "sub": "{adminId}",
-  "username": "{username}",
-  "tenantId": "{tenantId}",      // null for system admins
-  "hierarchyPath": "{path}",     // tenant hierarchy for data scoping
-  "iat": 1234567890,
-  "exp": 1234571490               // 1 hour expiry
+  "jti": "c9f1a4d2b8e74f0192b3a4c5d6e7f809",
+  "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier": "{adminId}",
+  "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name": "{username}",
+  "admin": "true",
+  "tenantId": "{tenantId}",
+  "hierarchy_path": "{path}",
+  "mcp": "false",
+  "mfa_enroll": "false",
+  "imp": "{impersonatorAdminId}",
+  "iat": 1795435200,
+  "scripe_iat_ms": 1795435200412,
+  "exp": 1795437000
 }
 ```
 
-Permissions are resolved server-side from `IAdminPermissionCache` on each request.
+- **Default Lifetime**: `30 minutes` (`JwtOptions.ExpiryMinutes = 30`), reconciled per tenant via `SessionPolicyDto`.
+- **Revocation Validation (`OnTokenValidated`)**: Checks `IAccountRevocationCache` for both principal and impersonator (`imp`) using `scripe_iat_ms` against `revokedAt + 5ms`, plus Redis `jti` denylist and `.IgnoreQueryFilters()` live active checks.
 
-### Refresh Token Flow
+### Refresh Token Ceilings & Cookie Transport
 
-1. Client sends expired access token + refresh token
-2. Handler validates refresh token (exists, not expired, not revoked, matches admin)
-3. Generates new access token + new refresh token (rotation)
-4. Old refresh token is revoked
-5. Returns new token pair
-
-### Session Management
-
-Each refresh token represents a **session**:
-- `DeviceInfo` — user agent string
-- `IpAddress` — client IP at login time
-- `CreatedAt` — when the session started
-- `IsActive` — whether the session is valid
-
-Admins can:
-- **List all active sessions** — see all devices where they're logged in
-- **Revoke a specific session** — logout from a specific device
-- **Revoke all sessions** — logout from everywhere except current
-
-### Lockout Policy
-
-Configured via `SecurityOptions`:
-
-```csharp
-public class SecurityOptions
-{
-    public int MaxFailedAttempts { get; set; } = 5;
-    public int LockoutMinutes { get; set; } = 15;
-}
-```
-
-After 5 failed attempts → account locked for 15 minutes. Lockout clears automatically after the period.
+- **Dynamic Cookie Names (`BrandingSettings`)**: `CookieAuthMiddleware` reads/sets `{CookiePrefix}_refresh_token` (`scripe_refresh_token` in Production config, fallback `scr_refresh_token`) across `/login`, `/refresh`, `/force-change-password`, `/change-password`, `/impersonate`, `/stop-impersonation`, and `/logout`.
+- **Immutable `AbsoluteExpiresAt` Bounds (`SessionIssuerService.PolicyHelpers.cs`)**:
+  - Standard non-persistent sessions (`StaySignedIn = false`): rolling `SessionTimeoutMinutes` (fallback `24h`), capped at `AbsoluteExpiresAt = 24h`.
+  - Extended sessions (`StaySignedIn = true`): rolling `RefreshExpiryDays` (default `7d`), capped at `AbsoluteExpiresAt = Max(RefreshExpiryDays * 4, 30) days`.
+  - Impersonation sessions: non-extendable `8h` hard ceiling.
+- **Persistence**: `IdentityDbContext.SaveChangesAsync` automatically hashes `RefreshToken.Token` and `ReplacedByToken` via SHA-256 hex digest.
+- **Concurrency Quota**: `MaxConcurrentSessions` evicts oldest sessions on issuance.
 
 ---
 
-## Frontend Integration
+## Frontend Integration (`SCRIPE-Frontend`)
 
-### Repository
-
-```typescript
-// modules/auth/src/data/repositories/AuthRepository.ts
-async login(username: string, password: string, deviceInfo: string): Promise<TokenResponse> {
-    const response = await api.post('/api/auth/admin/login', {
-        username, password, deviceInfo
-    });
-    return response.data;
-}
-
-async refreshToken(refreshToken: string): Promise<TokenResponse> {
-    const response = await api.post('/api/auth/admin/refresh', { refreshToken });
-    return response.data;
-}
-```
-
-### ViewModel
-
-```typescript
-// modules/auth/src/presentation/viewmodels/useSignInViewModel.ts
-const loginMutation = useMutation({
-    mutationFn: (data) => authRepo.login(data.username, data.password, deviceInfo),
-    onSuccess: (response) => {
-        if (response.requires2FA) {
-            // Navigate to 2FA verify step
-        } else {
-            authStore.login(response.accessToken, response.refreshToken);
-            router.push('/dashboard');
-        }
-    }
-});
-```
-
-### API Interceptor (Auto-Refresh)
-
-The API service automatically refreshes tokens on 401 responses:
-
-```typescript
-// core/network/apiService.ts
-api.interceptors.response.use(
-    response => response,
-    async (error) => {
-        if (error.response?.status === 401 && !error.config._retry) {
-            error.config._retry = true;
-            const newTokens = await authRepo.refreshToken(getRefreshToken());
-            authStore.updateTokens(newTokens);
-            return api(error.config); // Retry original request
-        }
-        throw error;
-    }
-);
-```
+- **Memory-Only Access Tokens**: `useAppStore` (`src/core/store/useAppStore.ts`) stores `accessToken`, `mustChangePassword`, and `requireMfaEnrollment` in memory only (no `localStorage` tokens; no persisted `defaultRedirectPath`).
+- **Shared 401 Mutex (`src/core/services/api-factory.ts`)**: All module `ApiService` clients share `activeRefreshHandler`, `activeLogoutHandler`, and `withCredentials: true` for seamless `HttpOnly` refresh rotation.
+- **Proxy & RouteGuard**: `src/proxy.ts` inspects `scr_auth_state` edge cookie and safe redirect targets; `RouteGuard.tsx` orders `PendingPayment -> mcp -> mfa_enroll` (`MFA_ENROLL_ALLOWED_ROUTES`) and gates SignalR connections until remediation completes.
 
 ---
 
-## Security Features
+## Security Summary
 
 | Feature | Implementation |
-|---------|---------------|
-| **Password Hashing** | bcrypt via `IPasswordHasher` |
-| **Account Lockout** | Configurable max attempts + lockout duration |
-| **Lean JWT** | No permissions in token — server-side cache only |
-| **Token Rotation** | New refresh token on every refresh (old one revoked) |
-| **Device Tracking** | UserAgent + IP stored per session |
-| **Audit Trail** | Every login attempt (success/failure) logged |
-| **2FA Gating** | Login returns challenge instead of tokens when 2FA enabled |
+|---|---|
+| **Password Hashing** | Versioned `$s2$` SHA-256 Base64 pre-hash + BCrypt (work factor 12); legacy `$2a$/$2b$/$2y$` verified transparently |
+| **Password Reuse & Breach Checks** | `PasswordHistory` (default 5, 0-24) + `8,616`-entry breached password denylist |
+| **Account Lockout** | Default `5` failed attempts -> `15 minute` lockout (`TenantSettings` / `Security`) |
+| **OTP & Recovery** | `Verification:VerifierKey` HMAC-SHA256 OTPs + `ResetGrantToken` -> `204 No Content` no-auto-login reset |
+| **Fail-Closed Revocation** | `MarkRevokedAsync` (+5ms cutoff) + Redis `jti` denylist + `imp` impersonator check |
+| **Dynamic Cookies** | `BrandingSettings` `HttpOnly SameSite` cookies managed by `CookieAuthMiddleware` |
 
 ---
 
 ## Related Features
 
-- [Two-Factor Authentication](two-factor-auth.md) — 2FA setup, verify, disable
-- [Session Management](session-management.md) — Active sessions, revoke
-- [Profile Management](profile-management.md) — Update profile, avatar, change password
+- [User Authentication](user-authentication.md) — End-user auth parity & `Require2FA` guards
+- [Profile Management](profile-management.md) — Account Console (`/api/v1/account/*`) & in-place password rotation

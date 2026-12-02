@@ -1,17 +1,16 @@
-
 using API.Extensions;
 using Asp.Versioning;
-using Compliance.Application.Queries.Dashboard;
+using AstraFlow.Mediator;
 using Compliance.Application.DTOs;
+using Compliance.Application.Queries.Dashboard;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -21,10 +20,12 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/dashboard")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_dashboard")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
-public class ComplianceDashboardController(ISender mediator, ICurrentUser currentUser) : ControllerBase
+public class ComplianceDashboardController(ISender mediator, ICurrentUser currentUser)
+    : ControllerBase
 {
     /// <summary>Get compliance dashboard KPIs.</summary>
     [HttpGet]
@@ -32,7 +33,14 @@ public class ComplianceDashboardController(ISender mediator, ICurrentUser curren
     [ProducesResponseType(typeof(ComplianceDashboardResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboard(CancellationToken ct)
     {
-        var tenantId = currentUser.IsSuperAdmin ? (Guid?)null : currentUser.TenantId;
+        var isPlatformCaller =
+            !currentUser.ClaimTenantId.HasValue
+            && !currentUser.EffectiveTenantId.HasValue
+            && !currentUser.IsMembershipContext
+            && (currentUser.IsSystemProtectedAdmin || currentUser.IsSuperAdmin);
+        var tenantId = isPlatformCaller
+            ? (Guid?)null
+            : currentUser.EffectiveTenantId ?? currentUser.TenantId ?? Guid.Empty;
         var result = await mediator.Send(new GetComplianceDashboardQuery(tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -44,7 +52,15 @@ public class ComplianceDashboardController(ISender mediator, ICurrentUser curren
     public Task<IActionResult> ExportDashboard(CancellationToken ct)
     {
         // Dashboard export is a future feature — background PDF generation
-        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status501NotImplemented,
-            new { message = "Dashboard export is not yet available. This feature is planned for a future release." }));
+        return Task.FromResult<IActionResult>(
+            StatusCode(
+                StatusCodes.Status501NotImplemented,
+                new ErrorResponse(
+                    StatusCodes.Status501NotImplemented,
+                    "NOT_IMPLEMENTED",
+                    "Dashboard export is not yet available. This feature is planned for a future release."
+                )
+            )
+        );
     }
 }

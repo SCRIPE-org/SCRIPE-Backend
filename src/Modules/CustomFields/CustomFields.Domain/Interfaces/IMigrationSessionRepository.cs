@@ -12,12 +12,17 @@ public interface IMigrationSessionRepository : IRepository<CustomFieldMigrationS
     /// <summary>
     /// Gets the most recent active or pending migration session for a tenant.
     /// </summary>
-    Task<CustomFieldMigrationSession?> GetActiveSessionAsync(Guid tenantId, CancellationToken ct = default);
+    Task<CustomFieldMigrationSession?> GetActiveSessionAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Gets the most recent active platform-wide migration session.
     /// </summary>
-    Task<CustomFieldMigrationSession?> GetActivePlatformSessionAsync(CancellationToken ct = default);
+    Task<CustomFieldMigrationSession?> GetActivePlatformSessionAsync(
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Gets paginated migration sessions for audit and history tracking.
@@ -26,5 +31,6 @@ public interface IMigrationSessionRepository : IRepository<CustomFieldMigrationS
         Guid? tenantId,
         int page,
         int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

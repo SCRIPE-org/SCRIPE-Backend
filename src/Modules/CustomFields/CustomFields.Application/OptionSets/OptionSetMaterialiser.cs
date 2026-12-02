@@ -39,7 +39,8 @@ public sealed record MaterialisationPlan(
     IReadOnlyList<FieldOption> ToUpdate,
     IReadOnlyList<FieldOption> ToDeactivate,
     IReadOnlyList<FieldOption> Untouched,
-    int PreservedLocalCount)
+    int PreservedLocalCount
+)
 {
     public bool IsNoOp => ToInsert.Count == 0 && ToUpdate.Count == 0 && ToDeactivate.Count == 0;
 }
@@ -87,11 +88,10 @@ public static class OptionSetMaterialiser
     /// </summary>
     public static IReadOnlyList<string> FindLocalKeyCollisions(
         IReadOnlyList<FieldOption> existing,
-        IReadOnlyList<OptionSetItem> items)
+        IReadOnlyList<OptionSetItem> items
+    )
     {
-        var incoming = items
-            .Select(i => i.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var incoming = items.Select(i => i.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         return existing
             .Where(o => o.OptionSetItemId is null)
@@ -122,7 +122,8 @@ public static class OptionSetMaterialiser
         IReadOnlyList<FieldOption> existing,
         IReadOnlyList<OptionSetItem> items,
         Guid fieldVersionId,
-        Guid? tenantId)
+        Guid? tenantId
+    )
     {
         var local = existing.Where(o => o.OptionSetItemId is null).ToList();
         var owned = existing.Where(o => o.OptionSetItemId is not null).ToList();
@@ -139,7 +140,10 @@ public static class OptionSetMaterialiser
 
         // Sort order is taken from the item's own ordering, not from the incoming list order, so a
         // caller passing items in an arbitrary order still produces a deterministic plan.
-        var ordered = items.OrderBy(i => i.SortOrder).ThenBy(i => i.Key, StringComparer.Ordinal).ToList();
+        var ordered = items
+            .OrderBy(i => i.SortOrder)
+            .ThenBy(i => i.Key, StringComparer.Ordinal)
+            .ToList();
 
         foreach (var item in ordered)
         {

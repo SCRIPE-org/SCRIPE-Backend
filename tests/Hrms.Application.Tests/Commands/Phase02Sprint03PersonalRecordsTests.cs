@@ -1,6 +1,6 @@
 using AstraFlow.Mapper;
 using Core.Application.Abstractions;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands.PersonalRecords;
 using Hrms.Application.Commands.StaffDocuments;
@@ -351,7 +351,7 @@ public class Phase02Sprint03PersonalRecordsTests
         masked.Iban.Should().StartWith("EG12");
         masked.Iban.Should().EndWith("1234");
         masked.Iban.Should().HaveLength(26);
-        masked.Iban![4..^4].Should().MatchRegex(@"^\*+$");
+        masked.Iban![4..^4].Should().Be(new string('*', 18));
         masked.TaxId.Should().Be("********321");
         masked.SocialInsuranceNumber.Should().Be("******789");
 

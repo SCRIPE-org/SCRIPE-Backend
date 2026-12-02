@@ -25,7 +25,8 @@ public sealed class RevokeTenantEncryptionKeyCommandHandler
         ITenantInfoResolver tenantResolver,
         ICurrentUser currentUser,
         ICustomFieldsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _keyRepo = keyRepo;
         _tenantResolver = tenantResolver;
@@ -36,7 +37,8 @@ public sealed class RevokeTenantEncryptionKeyCommandHandler
 
     public async Task<Result<bool>> Handle(
         RevokeTenantEncryptionKeyCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         TenantBasicInfo? tenant = null;
 
@@ -51,20 +53,31 @@ public sealed class RevokeTenantEncryptionKeyCommandHandler
 
         if (tenant is null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["customFields.tenantNotFound", "Tenant not found."]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["customFields.tenantNotFound", "Tenant not found."]
+            );
         }
 
-        if (_currentUser.EffectiveTenantId.HasValue &&
-            _currentUser.EffectiveTenantId.Value != tenant.Id &&
-            !_currentUser.IsSuperAdmin)
+        if (
+            _currentUser.EffectiveTenantId.HasValue
+            && _currentUser.EffectiveTenantId.Value != tenant.Id
+            && !_currentUser.IsSuperAdmin
+        )
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.cannotManageOtherTenantKey", "Access denied."]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.cannotManageOtherTenantKey", "Access denied."]
+            );
         }
 
         var key = await _keyRepo.GetByTenantIdAsync(tenant.Id, ct);
         if (key is null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["customFields.keyNotFound", "Tenant encryption key not found."]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["customFields.keyNotFound", "Tenant encryption key not found."]
+            );
         }
 
         key.Status = EncryptionKeyStatus.Revoked;

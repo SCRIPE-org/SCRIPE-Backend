@@ -20,14 +20,17 @@ public sealed class FieldUsageProbe : IFieldUsageProbe
 
     public FieldUsageProbe(
         IEntityFieldValueRepository values,
-        ICustomFieldValueRepository legacyValues)
+        ICustomFieldValueRepository legacyValues
+    )
     {
         _values = values;
         _legacyValues = legacyValues;
     }
 
     public async Task<FieldUsageSnapshot> ProbeCallerScopedAsync(
-        CustomField field, CancellationToken ct = default)
+        CustomField field,
+        CancellationToken ct = default
+    )
     {
         var byEntityType = await _values.CountByEntityTypeForDefinitionAsync(field.Id, ct);
         var legacy = await _legacyValues.CountForFieldAsync(field.Id, ct);
@@ -40,17 +43,24 @@ public sealed class FieldUsageProbe : IFieldUsageProbe
             IsPlatformWideScope: false,
             // Left null rather than set to 1. A caller-scoped probe cannot know how many tenants
             // hold values, and reporting "1" would be a measurement this method never took.
-            AffectedTenantCount: null);
+            AffectedTenantCount: null
+        );
     }
 
     public async Task<FieldUsageSnapshot> ProbePlatformWideAsync(
-        CustomField field, CancellationToken ct = default)
+        CustomField field,
+        CancellationToken ct = default
+    )
     {
         var byEntityType = await _values.CountByEntityTypeForDefinitionIgnoringTenantAsync(
-            field.Id, ct);
+            field.Id,
+            ct
+        );
         var legacy = await _legacyValues.CountForFieldIgnoringTenantAsync(field.Id, ct);
         var tenants = await _values.CountDistinctTenantsForDefinitionIgnoringTenantAsync(
-            field.Id, ct);
+            field.Id,
+            ct
+        );
 
         return new FieldUsageSnapshot(
             TotalValueCount: byEntityType.Sum(r => r.Count),
@@ -58,6 +68,7 @@ public sealed class FieldUsageProbe : IFieldUsageProbe
             LegacyValueCount: legacy,
             IsPlatformOwned: field.TenantId is null,
             IsPlatformWideScope: true,
-            AffectedTenantCount: tenants);
+            AffectedTenantCount: tenants
+        );
     }
 }

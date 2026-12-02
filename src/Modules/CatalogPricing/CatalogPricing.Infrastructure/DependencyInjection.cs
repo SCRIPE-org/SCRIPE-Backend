@@ -1,17 +1,17 @@
-using Core.Domain.Abstractions;
+using CatalogPricing.Application;
+using CatalogPricing.Application.Abstractions;
+using CatalogPricing.Domain.Interfaces;
+using CatalogPricing.Infrastructure.BackgroundJobs;
+using CatalogPricing.Infrastructure.Persistence;
+using CatalogPricing.Infrastructure.Persistence.Repositories;
+using CatalogPricing.Infrastructure.Providers;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
-using CatalogPricing.Application;
-using CatalogPricing.Application.Abstractions;
-using CatalogPricing.Domain.Interfaces;
-using CatalogPricing.Infrastructure.BackgroundJobs;
-using CatalogPricing.Infrastructure.Providers;
-using CatalogPricing.Infrastructure.Persistence;
-using CatalogPricing.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,7 +29,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddCatalogPricingModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddCatalogPricingApplication();
@@ -44,6 +45,9 @@ public static class DependencyInjection
 
         // Register CatalogPricing context in the outbox processing registry
         services.AddOutboxProcessing<CatalogPricingDbContext>();
+
+        // Register CatalogPricing context for durable idempotency receipts
+        services.AddModuleReceiptContext<CatalogPricingDbContext>("CatalogPricing");
 
         // Register UnitOfWork for CatalogPricing context
         services.AddScoped<ICatalogPricingUnitOfWork, CatalogPricingUnitOfWork>();
@@ -64,11 +68,16 @@ public static class DependencyInjection
         services.AddScoped<IPriceQuoteOverrideRepository, PriceQuoteOverrideRepository>();
         services.AddScoped<IPriceSnapshotRepository, PriceSnapshotRepository>();
         services.AddScoped<IPriceSnapshotLineRepository, PriceSnapshotLineRepository>();
+        services.AddScoped<
+            Core.Application.Abstractions.ICatalogPricingContract,
+            CatalogPricing.Infrastructure.Services.CatalogPricingContract
+        >();
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CatalogPricingSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<CatalogPricingSoftDeleteCleanupJob>());
+            sp.GetRequiredService<CatalogPricingSoftDeleteCleanupJob>()
+        );
 
         services.AddScoped<PriceQuoteExpiryJob>();
         services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<PriceQuoteExpiryJob>());

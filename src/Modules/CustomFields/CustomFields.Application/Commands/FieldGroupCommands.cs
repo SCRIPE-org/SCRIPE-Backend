@@ -1,6 +1,7 @@
 ﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace CustomFields.Application.Commands;
 
@@ -22,8 +23,9 @@ public sealed record CreateFieldGroupCommand(
     // independently re-checks IsSuperAdmin before honoring this -- never trust it
     // on its own, it arrives from the client.
     bool IsGlobal = false
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -38,8 +40,9 @@ public sealed record UpdateFieldGroupCommand(
     string? LabelAr,
     int SortOrder,
     byte[]? RowVersion = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -51,8 +54,13 @@ public sealed record UpdateFieldGroupCommand(
 /// DeleteFieldGroupCommandHandler's own doc comment for why this cannot rely on the
 /// FK's DB-level OnDelete(SetNull) action alone.
 /// </summary>
-public sealed record DeleteFieldGroupCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteFieldGroupCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }
@@ -67,8 +75,13 @@ public sealed record DeleteFieldGroupCommand(string Id) : ICommand, IInvalidates
 /// leaving a partially-applied order (safe).
 /// </summary>
 public sealed record ReorderFieldGroupsCommand(IReadOnlyList<FieldGroupReorderItem> Items)
-    : ICommand, IInvalidatesCache, IRequireFeature
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
 }

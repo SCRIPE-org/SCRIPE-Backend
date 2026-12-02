@@ -1,7 +1,8 @@
-using Core.Application.Caching;
-using Core.Application.Abstractions;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.Regulations;
 
@@ -17,8 +18,9 @@ public sealed record UpdateConsentPurposeCommand(
     string LegalBasis,
     bool IsRequired,
     int SortOrder
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["ConsentPurpose:"];

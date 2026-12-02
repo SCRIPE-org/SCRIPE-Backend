@@ -8,6 +8,8 @@ namespace Finance.Domain.Interfaces;
 /// </summary>
 public interface ICustomerInvoiceLineRepository : IRepository<CustomerInvoiceLine, Guid>
 {
-    Task<IReadOnlyList<CustomerInvoiceLine>> GetByInvoiceIdAsync(Guid invoiceId, CancellationToken ct = default);
+    Task<IReadOnlyList<CustomerInvoiceLine>> GetByInvoiceIdAsync(
+        Guid invoiceId,
+        CancellationToken ct = default
+    );
 }
-

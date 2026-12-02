@@ -8,71 +8,108 @@ using Microsoft.Extensions.Logging;
 namespace CustomFields.Infrastructure.Persistence;
 
 /// <summary>
-/// CustomFields module seeder — registered via DI, invoked by the CLI seed runner.
-/// Implements IModuleSeeder so the CLI can discover and run seeders automatically.
-///
-/// To add custom seeding logic:
-///   1. Create seeder classes in the Seeding/ folder
-///   2. Call them from SeedAsync() below
-///   3. No changes needed in Program.cs — it's fully auto-wired!
+/// CustomFields module seeder — registered via DI, invoked by <c>DatabaseSeeder</c>.
+/// Applies migrations, reconciles platform option sets, and backfills tenant encryption keys
+/// across all tenants in bounded paginated batches.
 /// </summary>
 public class CustomFieldsModuleSeeder : IModuleSeeder
 {
+    private const int TenantBackfillPageSize = 200;
+
     public string ModuleName => "CustomFields";
-    public int Order => 100; // Runs after Identity (0) and Entitlements (10)
+    public int Order => 100;
 
     public async Task SeedAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CustomFieldsSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("CustomFieldsSeeder");
 
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<CustomFieldsDbContext>();
 
-        logger.LogInformation("Applying pending CustomFields migrations...");
-        await context.Database.MigrateAsync(ct);
+        if (context.Database.IsRelational())
+        {
+            logger.LogInformation("Applying pending CustomFields migrations...");
+            await context.Database.MigrateAsync(ct);
+        }
 
-        // Platform option sets built from the vendored ISO 3166-1, ISO 4217 and BCP 47 catalogs.
-        // Reconciling rather than insert-if-empty, so a later data revision lands on every existing
-        // deployment instead of only on fresh ones — see PlatformOptionSetSeeder for the rules.
         var clock = scope.ServiceProvider.GetService<IDateTimeProvider>();
         await PlatformOptionSetSeeder.SeedAsync(
-            context, clock?.UtcNow ?? DateTime.UtcNow, logger, ct);
+            context,
+            clock?.UtcNow ?? DateTime.UtcNow,
+            logger,
+            ct
+        );
 
-        // Backfill cryptographic keys for existing tenants that do not have one yet
+        // Backfill cryptographic keys for all existing tenants in bounded batches
         var provisioner = scope.ServiceProvider.GetService<ITenantCryptographicProvisioner>();
         var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
         if (provisioner != null && tenantResolver != null)
         {
-            var tenants = await tenantResolver.SearchAsync(null, 1000, ct);
-            foreach (var tenant in tenants)
-            {
-                var hasKey = await context.CustomFieldTenantEncryptionKeys
-                    .IgnoreQueryFilters()
-                    .AnyAsync(k => k.TenantId == tenant.Id, ct);
+            var page = 1;
+            var processed = 0;
 
-                if (!hasKey)
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                var (tenants, totalCount) = await tenantResolver.GetPagedAsync(
+                    page,
+                    TenantBackfillPageSize,
+                    ct
+                );
+
+                if (tenants.Count == 0)
                 {
-                    logger.LogInformation(
-                        "Auto-provisioning missing encryption key for tenant {TenantCode} ({TenantId})...",
-                        tenant.Code,
-                        tenant.Id
-                    );
-                    await provisioner.ProvisionTenantKeyAsync(tenant.Id, tenant.Code, ct);
+                    break;
                 }
+
+                var pageTenantIds = tenants.Select(t => t.Id).ToList();
+                var existingKeyTenantIds = (
+                    await context
+                        .CustomFieldTenantEncryptionKeys.IgnoreQueryFilters()
+                        .Where(k => k.TenantId.HasValue && pageTenantIds.Contains(k.TenantId.Value))
+                        .Select(k => k.TenantId!.Value)
+                        .ToListAsync(ct)
+                ).ToHashSet();
+
+                foreach (var tenant in tenants)
+                {
+                    if (!existingKeyTenantIds.Contains(tenant.Id))
+                    {
+                        logger.LogInformation(
+                            "Auto-provisioning missing encryption key for tenant {TenantCode} ({TenantId})...",
+                            tenant.Code,
+                            tenant.Id
+                        );
+                        var provisionResult = await provisioner.ProvisionTenantKeyAsync(
+                            tenant.Id,
+                            tenant.Code,
+                            ct
+                        );
+                        if (provisionResult.IsFailure)
+                        {
+                            throw new InvalidOperationException(
+                                $"Failed to provision encryption key for tenant {tenant.Code} ({tenant.Id}): {provisionResult.Error.Message}"
+                            );
+                        }
+                    }
+
+                    processed++;
+                }
+
+                context.ChangeTracker.Clear();
+
+                if (processed >= totalCount || tenants.Count < TenantBackfillPageSize)
+                {
+                    break;
+                }
+
+                page++;
             }
         }
 
         logger.LogInformation("CustomFields seeding complete ✅");
-    }
-
-    public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
-    {
-        await SeedAsync(serviceProvider, ct);
-        var devSeeder = serviceProvider.GetServices<IModuleDevDataSeeder>()
-            .FirstOrDefault(s => s.ModuleName.Equals(ModuleName, StringComparison.OrdinalIgnoreCase));
-        if (devSeeder != null)
-        {
-            await devSeeder.SeedDevAsync(serviceProvider, ct);
-        }
     }
 }

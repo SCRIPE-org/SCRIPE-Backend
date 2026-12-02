@@ -36,34 +36,41 @@ public sealed record GetSignupRecommendationQuery(
 /// Executes read operations to resolve the <see cref="GetSignupRecommendation"/> query.
 /// Fetches target data views from the database repositories, mapping output fields to clean responses.
 /// </summary>
-public sealed class GetSignupRecommendationQueryHandler(
-    IPublicEditionProvider editionProvider
-) : IRequestHandler<GetSignupRecommendationQuery, Result<SignupRecommendationResult>>
+public sealed class GetSignupRecommendationQueryHandler(IPublicEditionProvider editionProvider)
+    : IRequestHandler<GetSignupRecommendationQuery, Result<SignupRecommendationResult>>
 {
     public async Task<Result<SignupRecommendationResult>> Handle(
-        GetSignupRecommendationQuery request, CancellationToken ct)
+        GetSignupRecommendationQuery request,
+        CancellationToken ct
+    )
     {
         // Load live edition catalog — filter by vertical if provided to scope scoring
         var editions = await editionProvider.GetPublicEditionsAsync(
             categoryKey: request.Vertical,
             currency: request.Currency,
             lang: request.Lang,
-            ct: ct);
+            ct: ct
+        );
 
         if (editions == null || editions.Count == 0)
         {
             // Fallback: suggest Pro (tier 1) when catalog is empty
-            return Result<SignupRecommendationResult>.Success(new SignupRecommendationResult(
-                RecommendedTier: "standard",
-                RecommendedEditionName: "Pro",
-                Score: 0,
-                Reason: "catalog_empty",
-                Reasons: ["recommendation.reason.catalog_empty"]));
+            return Result<SignupRecommendationResult>.Success(
+                new SignupRecommendationResult(
+                    RecommendedTier: "standard",
+                    RecommendedEditionName: "Pro",
+                    Score: 0,
+                    Reason: "catalog_empty",
+                    Reasons: ["recommendation.reason.catalog_empty"]
+                )
+            );
         }
 
         // Exclude contact-sales editions — self-service discovery never recommends them
         var scorable = editions
-            .Where(e => !string.Equals(e.CheckoutMode, "contact-sales", StringComparison.OrdinalIgnoreCase))
+            .Where(e =>
+                !string.Equals(e.CheckoutMode, "contact-sales", StringComparison.OrdinalIgnoreCase)
+            )
             .ToList();
 
         if (scorable.Count == 0)
@@ -72,9 +79,10 @@ public sealed class GetSignupRecommendationQueryHandler(
         // Parse priorities list (comma-delimited, e.g. "security,scale")
         var priorityList = string.IsNullOrWhiteSpace(request.Priorities)
             ? (HashSet<string>)[]
-            : request.Priorities.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                        .Select(p => p.Trim().ToLowerInvariant())
-                        .ToHashSet();
+            : request
+                .Priorities.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(p => p.Trim().ToLowerInvariant())
+                .ToHashSet();
 
         // ── Score each edition ──────────────────────────────────────────────
         var scores = new List<(PublicEditionDto Edition, int Score)>();
@@ -108,16 +116,20 @@ public sealed class GetSignupRecommendationQueryHandler(
             // Priority keyword matching against feature names + badge
             if (priorityList.Count > 0)
             {
-                var featureText = string.Join(" ",
-                    edition.AllFeatures.Select(f => $"{f.Name} {f.DisplayLabelEn ?? ""}"))
+                var featureText = string.Join(
+                        " ",
+                        edition.AllFeatures.Select(f => $"{f.Name} {f.DisplayLabelEn ?? ""}")
+                    )
                     .ToLowerInvariant();
 
                 var badgeText = (edition.Badge ?? string.Empty).ToLowerInvariant();
 
                 foreach (var priority in priorityList)
                 {
-                    if (featureText.Contains(priority, StringComparison.Ordinal) ||
-                        badgeText.Contains(priority, StringComparison.Ordinal))
+                    if (
+                        featureText.Contains(priority, StringComparison.Ordinal)
+                        || badgeText.Contains(priority, StringComparison.Ordinal)
+                    )
                         score += 100;
                 }
 
@@ -133,8 +145,14 @@ public sealed class GetSignupRecommendationQueryHandler(
             }
 
             // Vertical match bonus
-            if (!string.IsNullOrWhiteSpace(request.Vertical) &&
-                string.Equals(edition.CategoryKey, request.Vertical, StringComparison.OrdinalIgnoreCase))
+            if (
+                !string.IsNullOrWhiteSpace(request.Vertical)
+                && string.Equals(
+                    edition.CategoryKey,
+                    request.Vertical,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 score += 100;
 
             scores.Add((edition, score));
@@ -157,15 +175,17 @@ public sealed class GetSignupRecommendationQueryHandler(
 
         if (!string.IsNullOrWhiteSpace(request.TeamSize))
         {
-            reasons.Add(request.TeamSize switch
-            {
-                "solo" or "clinic" => "recommendation.reason.team.solo",
-                "2_10" or "lt_100" or "beds_lt_50" => "recommendation.reason.team.small",
-                "11_50" or "100_1k" or "beds_50_200" => "recommendation.reason.team.medium",
-                "51_200" or "1k_5k" or "beds_200_plus" => "recommendation.reason.team.large",
-                "200_plus" or "5k_plus" or "network" => "recommendation.reason.team.enterprise",
-                _ => "recommendation.reason.team.unknown",
-            });
+            reasons.Add(
+                request.TeamSize switch
+                {
+                    "solo" or "clinic" => "recommendation.reason.team.solo",
+                    "2_10" or "lt_100" or "beds_lt_50" => "recommendation.reason.team.small",
+                    "11_50" or "100_1k" or "beds_50_200" => "recommendation.reason.team.medium",
+                    "51_200" or "1k_5k" or "beds_200_plus" => "recommendation.reason.team.large",
+                    "200_plus" or "5k_plus" or "network" => "recommendation.reason.team.enterprise",
+                    _ => "recommendation.reason.team.unknown",
+                }
+            );
         }
 
         if (priorityList.Contains("security") || priorityList.Contains("compliance"))
@@ -177,15 +197,24 @@ public sealed class GetSignupRecommendationQueryHandler(
         if (priorityList.Contains("support"))
             reasons.Add("recommendation.reason.priority.support");
 
-        if (!string.IsNullOrWhiteSpace(request.Vertical) &&
-            string.Equals(best.Edition.CategoryKey, request.Vertical, StringComparison.OrdinalIgnoreCase))
+        if (
+            !string.IsNullOrWhiteSpace(request.Vertical)
+            && string.Equals(
+                best.Edition.CategoryKey,
+                request.Vertical,
+                StringComparison.OrdinalIgnoreCase
+            )
+        )
             reasons.Add("recommendation.reason.vertical_match");
 
-        return Result<SignupRecommendationResult>.Success(new SignupRecommendationResult(
-            RecommendedTier: tierLabel,
-            RecommendedEditionName: best.Edition.Name,
-            Score: best.Score,
-            Reason: "scored",
-            Reasons: [.. reasons]));
+        return Result<SignupRecommendationResult>.Success(
+            new SignupRecommendationResult(
+                RecommendedTier: tierLabel,
+                RecommendedEditionName: best.Edition.Name,
+                Score: best.Score,
+                Reason: "scored",
+                Reasons: [.. reasons]
+            )
+        );
     }
 }

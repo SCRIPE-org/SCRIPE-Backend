@@ -35,5 +35,8 @@ namespace CustomFields.Application.Helpers;
 internal static class CustomFieldOptionsParser
 {
     public static string[] ParseOptions(string? options) =>
-        (options ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        (options ?? string.Empty).Split(
+            '\n',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
 }

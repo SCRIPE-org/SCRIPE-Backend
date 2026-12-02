@@ -1,12 +1,11 @@
-using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
-using Entitlements.Application.Queries.Billing.GetInvoicePdf;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Emails;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-
+using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
+using Entitlements.Application.Queries.Billing.GetInvoicePdf;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 using static Core.Application.Emails.ScripeEmailTheme;
@@ -17,7 +16,8 @@ namespace Entitlements.Application.Commands.Billing.SendInvoiceEmail;
 /// Executes the business operations for processing the <see cref="SendInvoiceEmail"/> command.
 /// Integrates with ID parameter decryption checks, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoiceEmailCommand, Result>
+public sealed class SendInvoiceEmailCommandHandler
+    : IRequestHandler<SendInvoiceEmailCommand, Result>
 {
     private readonly IInvoiceRepository _invoiceRepo;
     private readonly ITenantInfoResolver _tenantInfoResolver;
@@ -38,7 +38,8 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
         ISender mediator,
         ITenantUrlResolver urlResolver,
         ILogger<SendInvoiceEmailCommandHandler> logger,
-        IPermissionChecker permissionChecker)
+        IPermissionChecker permissionChecker
+    )
     {
         _invoiceRepo = invoiceRepo;
         _tenantInfoResolver = tenantInfoResolver;
@@ -79,19 +80,21 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
         {
             var contact = await _contactResolver.ResolveAsync(invoice.TenantId, ct);
             if (contact == null || string.IsNullOrWhiteSpace(contact.Email))
-                return Error.Validation("Invoice.NoAdminEmail",
-                    "No protected admin email found for this tenant. Please provide an override email.");
+                return Error.Validation(
+                    "Invoice.NoAdminEmail",
+                    "No protected admin email found for this tenant. Please provide an override email."
+                );
 
             recipientEmail = contact.Email;
         }
 
         // ── Generate PDF ──
-        var pdfResult = await _mediator.Send(
-            new GetInvoicePdfQuery(request.InvoiceId), ct);
+        var pdfResult = await _mediator.Send(new GetInvoicePdfQuery(request.InvoiceId), ct);
 
         if (!pdfResult.IsSuccess)
-            return Result.Failure(Error.Validation("Invoice.PdfGenerationFailed",
-                "Failed to generate invoice PDF."));
+            return Result.Failure(
+                Error.Validation("Invoice.PdfGenerationFailed", "Failed to generate invoice PDF.")
+            );
 
         // ── Resolve tenant name ──
         var tenantInfo = await _tenantInfoResolver.GetByIdAsync(invoice.TenantId, ct);
@@ -104,35 +107,71 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
         var attachment = new EmailAttachment(
             $"invoice-{invoice.InvoiceNumber}.pdf",
             pdfResult.Value,
-            "application/pdf");
+            "application/pdf"
+        );
 
-        await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(
-            recipient: recipientEmail,
-            subject: subject,
-            body: body,
-            cc: null,
-            bcc: null,
-            attachments: new[] { attachment },
-            cancellationToken: ct);
+        try
+        {
+            await _emailSender
+                .ForRole(EmailSenderRole.Billing)
+                .SendEmailAsync(
+                    recipient: recipientEmail,
+                    subject: subject,
+                    body: body,
+                    cc: null,
+                    bcc: null,
+                    attachments: new[] { attachment },
+                    cancellationToken: ct
+                );
+        }
+        catch (EmailDeliveryException ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to send invoice email for Invoice {InvoiceNumber} via {Provider} (Status: {StatusCode})",
+                invoice.InvoiceNumber,
+                ex.Provider,
+                ex.StatusCode
+            );
+            return Result.Failure(
+                Error.Problem(
+                    "Email.DeliveryFailed",
+                    "Invoice email could not be delivered right now. Please try again later."
+                )
+            );
+        }
 
         _logger.LogInformation(
             "Invoice email sent for Invoice {InvoiceNumber}",
-            invoice.InvoiceNumber);
+            invoice.InvoiceNumber
+        );
 
         return Result.Success();
     }
 
     private static string BuildEmailBody(
-        string tenantName, string invoiceNumber, decimal amount, string? logoUrl)
+        string tenantName,
+        string invoiceNumber,
+        decimal amount,
+        string? logoUrl
+    )
     {
         var content =
-            P($"Hi,<br/>Your payment for {Strong(tenantName)} has been processed successfully. Here are the details:")
-            + Card(Rows(
-                Row("Invoice Number", invoiceNumber),
-                Row("Amount Paid", $"${amount:N2}", highlight: true),
-                Row("Status", Badge("✓ Paid", EmailTone.Success))),
-                "Payment Summary")
-            + Callout("📎 A PDF copy of your invoice is attached to this email for your records.", EmailTone.Success)
+            P(
+                $"Hi,<br/>Your payment for {Strong(tenantName)} has been processed successfully. Here are the details:"
+            )
+            + Card(
+                Rows(
+                    Row("Invoice Number", invoiceNumber),
+                    Row("Amount Paid", $"${amount:N2}", highlight: true),
+                    Row("Status", Badge("✓ Paid", EmailTone.Success))
+                ),
+                "Payment Summary"
+            )
+            + Callout(
+                "📎 A PDF copy of your invoice is attached to this email for your records.",
+                EmailTone.Success
+            )
             + Muted("Questions about billing? Reply to this email and we'll sort it out.");
 
         return Page(
@@ -141,6 +180,7 @@ public sealed class SendInvoiceEmailCommandHandler : IRequestHandler<SendInvoice
             content,
             logoUrl,
             footerNote: "This is an automated payment notification from SCRIPE.",
-            preheader: $"Invoice {invoiceNumber} — payment received.");
+            preheader: $"Invoice {invoiceNumber} — payment received."
+        );
     }
 }

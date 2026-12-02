@@ -18,7 +18,8 @@ public interface ICustomFieldValueRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetByOwnerAsync(
         string entityTypeKey,
         Guid ownerId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Stored values for one owner record ignoring ambient tenant filters, tracked for mutation in-place.
@@ -27,7 +28,8 @@ public interface ICustomFieldValueRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetByOwnerIgnoringTenantAsync(
         string entityTypeKey,
         Guid ownerId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// All stored values for a page's worth of owner records in one query --
@@ -38,7 +40,8 @@ public interface ICustomFieldValueRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetByOwnersAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> ownerIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Stored values for a collection of owner records ignoring ambient tenant filters.
@@ -47,7 +50,8 @@ public interface ICustomFieldValueRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetByOwnersIgnoringTenantAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> ownerIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// How many legacy values one definition holds, tenant-scoped (Wave 6 row 6.3).
@@ -67,5 +71,4 @@ public interface ICustomFieldValueRepository : IRepository<Entity, Guid>
     /// a tenant-scoped count is wrong there.
     /// </summary>
     Task<int> CountForFieldIgnoringTenantAsync(Guid customFieldId, CancellationToken ct = default);
-
 }

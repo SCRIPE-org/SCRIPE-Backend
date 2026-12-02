@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.EditionCategories.UpdateEditionCateg
 /// <summary>
 /// Validator for UpdateEditionCategoryCommand.
 /// </summary>
-public sealed class UpdateEditionCategoryCommandValidator : AbstractValidator<UpdateEditionCategoryCommand>
+public sealed class UpdateEditionCategoryCommandValidator
+    : AbstractValidator<UpdateEditionCategoryCommand>
 {
     public UpdateEditionCategoryCommandValidator()
     {

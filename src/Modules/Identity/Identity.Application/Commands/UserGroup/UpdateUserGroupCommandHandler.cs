@@ -1,14 +1,14 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands;
+using Identity.Application.Services;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.UserGroup;
-
 
 // ═══════════════════════════════════════════════════════════════
 // UPDATE
@@ -16,7 +16,7 @@ namespace Identity.Application.Commands.UserGroup;
 
 /// <summary>
 /// Command handler that coordinates updates to existing User Group definitions.
-/// 
+///
 /// Process Flow:
 /// 1. Decrypts the incoming group identifier using <see cref="IIdEncryptionService"/>.
 /// 2. Validates existence of the group record from the repository, returning a localized not-found error if missing.
@@ -33,7 +33,11 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
+    private readonly IAdminPermissionCache? _permissionCache;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateUserGroupCommandHandler"/>.
+    /// </summary>
     public UpdateUserGroupCommandHandler(
         IUserGroupRepository repo,
         IRoleRepository roleRepository,
@@ -41,7 +45,8 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IAdminPermissionCache? permissionCache = null
     )
     {
         _repo = repo;
@@ -51,8 +56,12 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _l = localizer;
+        _permissionCache = permissionCache;
     }
 
+    /// <summary>
+    /// Updates bilingual metadata, status, and assigned roles for an existing user group.
+    /// </summary>
     public async Task<Result> Handle(UpdateUserGroupCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -70,36 +79,125 @@ public sealed class UpdateUserGroupCommandHandler : IRequestHandler<UpdateUserGr
                 _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
             );
 
+        if (!_currentUser.HasPermissionForTenant("user_groups.update", group.TenantId))
+        {
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["entity.notFound", new { entity = _l.Entity("userGroup") }]
+            );
+        }
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && group.RowVersion is { Length: > 0 }
+            && !group.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user group record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
+
+        if (
+            !request.IsActive
+            && !AccountScopePolicyHelper.IsSystemProtectedAdmin(_currentUser)
+            && _currentUser.Id is Guid callerId
+            && callerId != Guid.Empty
+        )
+        {
+            var details = await _repo.GetByIdWithDetailsAsync(id, ct);
+            if (UserGroupSelfEvasionGuard.IsSelfRestrictingGroup(details, _currentUser))
+                return AccountScopePolicyHelper.Forbidden(_l);
+        }
+
+        // Process roles
+        List<Guid>? resolvedRoleIds = null;
+        if (request.RoleIds != null)
+        {
+            if (
+                !EncryptedIdListResolver.TryResolveAll(
+                    request.RoleIds,
+                    _idEncryption,
+                    out var roleIds
+                )
+            )
+            {
+                return Error.Validation(
+                    ErrorCodes.InvalidId,
+                    _l["entity.invalidId", new { entity = _l.Entity("role") }]
+                );
+            }
+
+            var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
+                _roleRepository,
+                _adminRepository,
+                _currentUser,
+                roleIds,
+                group.TenantId,
+                _l,
+                ct
+            );
+            if (roleValidation.IsFailure)
+                return roleValidation.Error;
+
+            resolvedRoleIds = roleIds;
+        }
+
         group.NameEn = request.NameEn;
         group.NameAr = request.NameAr;
         group.DescriptionEn = request.DescriptionEn;
         group.DescriptionAr = request.DescriptionAr;
         group.IsActive = request.IsActive;
 
-        // Process roles
-        if (request.RoleIds != null)
+        try
         {
-            var roleIds = request
-                .RoleIds.Select(rid => _idEncryption.TryDecrypt(rid))
-                .Where(rid => rid.HasValue && rid.Value != Guid.Empty)
-                .Select(rid => rid!.Value)
-                .ToList();
+            await _unitOfWork.ExecuteInTransactionAsync(
+                async txCt =>
+                {
+                    _repo.Update(group);
+                    group.AdvanceRowVersion();
+                    if (resolvedRoleIds != null)
+                    {
+                        await _repo.SetRolesAsync(group.Id, resolvedRoleIds, txCt);
+                    }
 
-            var roleValidation = await RoleAssignabilityGuard.ValidateRoleIdsAsync(
-                _roleRepository, _adminRepository, _currentUser, roleIds, group.TenantId, _l, ct);
-            if (roleValidation.IsFailure)
-                return roleValidation.Error;
-
-            _repo.Update(group);
-            if (roleIds.Count > 0)
-                await _repo.SetRolesAsync(group.Id, roleIds, ct);
+                    await _unitOfWork.SaveChangesAsync(txCt);
+                },
+                ct
+            );
         }
-        else
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {
-            _repo.Update(group);
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user group record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        if (_permissionCache != null)
+        {
+            var details = await _repo.GetByIdWithDetailsAsync(group.Id, ct);
+            if (details?.AdminUserGroups is { Count: > 0 })
+            {
+                foreach (var member in details.AdminUserGroups)
+                {
+                    _permissionCache.InvalidateAdmin(member.AdminId);
+                }
+            }
+            else
+            {
+                _permissionCache.InvalidateAll();
+            }
+        }
 
         return Result.Success();
     }

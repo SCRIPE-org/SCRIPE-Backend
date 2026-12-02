@@ -1,15 +1,14 @@
 ﻿using System.Security.Cryptography;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.DTOs;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Webhooks.Commands;
-
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 //  REPLAY ALL DEAD LETTERS FOR A SUBSCRIPTION
@@ -51,19 +50,29 @@ public sealed class ReplayAllDeadLettersCommandHandler
         _logger = logger;
     }
 
-    public async Task<Result> Handle(ReplayAllDeadLettersCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        ReplayAllDeadLettersCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var subId = _idEncryption.TryDecrypt(request.SubscriptionId);
         if (subId is null)
-            return Result.Failure(Error.Validation("Webhook.InvalidId", "Invalid subscription ID."));
+            return Result.Failure(
+                Error.Validation("Webhook.InvalidId", "Invalid subscription ID.")
+            );
 
         var sub = await _repo.GetByIdAsync(subId.Value, cancellationToken);
-        if (sub is null || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub))
+        if (
+            sub is null
+            || !CreateWebhookSubscriptionCommandHandler.HasTenantAccess(_currentUser, sub)
+        )
             return Result.Failure(Error.NotFound("Webhook.NotFound", _l.NotFound("webhook")));
 
         var allDeadLetters = await _repo.GetAllDeadLettersAsync(subId.Value, cancellationToken);
         if (allDeadLetters.Count == 0)
-            return Result.Failure(Error.Conflict("Webhook.NoDeadLetters", "No dead-lettered deliveries to replay."));
+            return Result.Failure(
+                Error.Conflict("Webhook.NoDeadLetters", "No dead-lettered deliveries to replay.")
+            );
 
         // LOW-05: Cap replay batch to prevent burst abuse
         var deadLetters = allDeadLetters.Take(MaxReplayBatchSize).ToList();
@@ -80,7 +89,9 @@ public sealed class ReplayAllDeadLettersCommandHandler
 
         _logger.LogInformation(
             "Replayed {Count}/{Total} dead-lettered deliveries for subscription {SubId}",
-            deadLetters.Count, allDeadLetters.Count, subId.Value
+            deadLetters.Count,
+            allDeadLetters.Count,
+            subId.Value
         );
 
         return Result.Success();

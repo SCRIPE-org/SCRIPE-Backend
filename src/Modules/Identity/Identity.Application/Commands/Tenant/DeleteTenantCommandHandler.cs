@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -30,7 +30,13 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly ITenantDomainRepository _tenantDomainRepository;
     private readonly ILocalizer _l;
+    private readonly ITenantGuardianService? _guardianService;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteTenantCommandHandler"/> class.
+    /// </summary>
     public DeleteTenantCommandHandler(
         ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
@@ -46,7 +52,10 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         ITenantQuotaService quotaService,
         ITenantPermissionRepository tenantPermissionRepository,
         ITenantDomainRepository tenantDomainRepository,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantGuardianService? guardianService = null,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -64,8 +73,14 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
         _tenantPermissionRepository = tenantPermissionRepository;
         _tenantDomainRepository = tenantDomainRepository;
         _l = localizer;
+        _guardianService = guardianService;
+        _catalogInvalidator = catalogInvalidator;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
     }
 
+    /// <summary>
+    /// Handles the delete tenant operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteTenantCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -77,6 +92,11 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
             );
         }
         var id = idDecrypted.Value;
+
+        if (!_currentUser.HasPermission("tenants.delete") || !_currentUser.CanAccessTenant(id))
+        {
+            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
+        }
 
         var tenant = await _tenantRepository.GetByIdAsync(id, ["ChildTenants"], ct);
         if (tenant == null || tenant.IsDeleted)
@@ -95,6 +115,18 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("tenant"));
             }
+        }
+
+        if (tenant.IsInternal)
+        {
+            if (_guardianService is not null)
+            {
+                var guardResult = await _guardianService.ValidateTenantDeletion(tenant.Id, ct);
+                if (guardResult.IsFailure)
+                    return guardResult;
+            }
+
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["tenant.internalDeleteForbidden"]);
         }
 
         var deletedBy = _currentUser.UserIdOrDefault;
@@ -139,16 +171,40 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
 
             // CASCADE DELETE: Get all descendant tenant IDs using HierarchyPath
             var descendantIds = await _tenantRepository.GetDescendantIdsAsync(tenant.Id, ct);
-            targetTenantIds.AddRange(descendantIds);
-
-            // Soft delete all descendant tenants (bottom-up for integrity)
+            var descendants = new List<Identity.Domain.Entities.Tenant>();
             foreach (var descendantId in descendantIds.Reverse())
             {
                 var descendant = await _tenantRepository.GetByIdAsync(descendantId, ct);
                 if (descendant != null && !descendant.IsDeleted)
                 {
-                    _tenantRepository.Delete(descendant);
+                    if (descendant.IsInternal)
+                    {
+                        if (_guardianService is not null)
+                        {
+                            var guardResult = await _guardianService.ValidateTenantDeletion(
+                                descendant.Id,
+                                ct
+                            );
+                            if (guardResult.IsFailure)
+                                return guardResult;
+                        }
+
+                        return Error.Forbidden(
+                            ErrorCodes.Forbidden,
+                            _l["tenant.internalDeleteForbidden"]
+                        );
+                    }
+
+                    descendants.Add(descendant);
                 }
+            }
+
+            targetTenantIds.AddRange(descendantIds);
+
+            // Soft delete all descendant tenants (bottom-up for integrity)
+            foreach (var descendant in descendants)
+            {
+                _tenantRepository.Delete(descendant);
             }
         }
 
@@ -206,6 +262,11 @@ public sealed class DeleteTenantCommandHandler : IRequestHandler<DeleteTenantCom
 
         // Invalidate all cached permissions — tenant deletion affects multiple admins
         _permissionCache.InvalidateAll();
+        _catalogInvalidator?.InvalidateTenantActivity();
+        if (_verifiedOriginEvaluator is not null)
+        {
+            await _verifiedOriginEvaluator.EvictAllAsync(ct);
+        }
 
         // Notify quota counter system of the deleted sub-tenant
         if (tenant.ParentTenantId.HasValue)

@@ -38,8 +38,9 @@ public static class ReferenceTargetOwnership
     /// to a target entity type. False (never throws) for a type with no registered handler.
     /// </summary>
     public static bool OwnsTargetEntityType(
-        this IValueTypeHandlerRegistry registry, CustomFieldValueType type) =>
-        registry.TryGet(type, out var handler) && handler is IEntityTargetedValueTypeHandler;
+        this IValueTypeHandlerRegistry registry,
+        CustomFieldValueType type
+    ) => registry.TryGet(type, out var handler) && handler is IEntityTargetedValueTypeHandler;
 
     /// <summary>
     /// The ONE shared definition-time gate, called by both the create and the update handler. Returns
@@ -68,10 +69,13 @@ public static class ReferenceTargetOwnership
         this IValueTypeHandlerRegistry registry,
         CustomFieldValueType valueType,
         string? submittedTargetEntityTypeKey,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
-        if (registry.TryGet(valueType, out var handler)
-            && handler is IEntityTargetedValueTypeHandler targeted)
+        if (
+            registry.TryGet(valueType, out var handler)
+            && handler is IEntityTargetedValueTypeHandler targeted
+        )
         {
             return targeted.NormalizeTargetEntityTypeKey(submittedTargetEntityTypeKey);
         }
@@ -83,7 +87,8 @@ public static class ReferenceTargetOwnership
             ? Result.Success<string?>(null)
             : Error.Validation(
                 ErrorCodes.InvalidFormat,
-                l["customFields.referenceTargetNotAllowed", new { valueType }]);
+                l["customFields.referenceTargetNotAllowed", new { valueType }]
+            );
     }
 
     /// <summary>
@@ -94,9 +99,10 @@ public static class ReferenceTargetOwnership
     public static string? ResolveTargetEntityType(
         this IValueTypeHandlerRegistry registry,
         CustomFieldValueType valueType,
-        string? configuredTargetEntityTypeKey) =>
+        string? configuredTargetEntityTypeKey
+    ) =>
         registry.TryGet(valueType, out var handler)
-            && handler is IEntityTargetedValueTypeHandler targeted
-                ? targeted.ResolveTargetEntityTypeKey(configuredTargetEntityTypeKey)
-                : null;
+        && handler is IEntityTargetedValueTypeHandler targeted
+            ? targeted.ResolveTargetEntityTypeKey(configuredTargetEntityTypeKey)
+            : null;
 }

@@ -20,6 +20,14 @@ public sealed record SiteSummary(Guid SiteId, Guid TenantId, string Name, string
 /// </summary>
 public interface ISiteReader
 {
-    Task<Result<SiteSummary>> GetByIdAsync(Guid tenantId, Guid siteId, CancellationToken ct = default);
-    Task<IReadOnlyList<Result<SiteSummary>>> GetByIdsAsync(Guid tenantId, IEnumerable<Guid> siteIds, CancellationToken ct = default);
+    Task<Result<SiteSummary>> GetByIdAsync(
+        Guid tenantId,
+        Guid siteId,
+        CancellationToken ct = default
+    );
+    Task<IReadOnlyList<Result<SiteSummary>>> GetByIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> siteIds,
+        CancellationToken ct = default
+    );
 }

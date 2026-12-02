@@ -18,5 +18,10 @@ public sealed record RoleResponse(
     DateTime CreatedAt,
     IReadOnlyList<RolePermissionResponse> Permissions,
     IReadOnlyList<string> GroupNamesEn,
-    IReadOnlyList<string> GroupNamesAr
+    IReadOnlyList<string> GroupNamesAr,
+    string? DefaultLandingTarget = null,
+    bool IsLandingEnforced = false,
+    byte[]? RowVersion = null,
+    bool IsTenantSuperAdmin = false,
+    bool IsPermissionLocked = false
 );

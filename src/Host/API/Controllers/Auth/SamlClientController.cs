@@ -1,55 +1,92 @@
-﻿using Asp.Versioning;
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
+using Core.Application.Settings;
 using Core.Infrastructure.Architecture;
 using global::Identity.Application.Abstractions;
 using global::Identity.Application.Commands.Auth;
-using AstraFlow.Mediator;
+using global::Identity.Application.DTOs.Auth;
+using global::Identity.Application.Options;
+using global::Identity.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using API.Extensions;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 
 namespace API.Controllers;
 
 /// <summary>
 /// Controller for handling SAML 2.0 Single Sign-On (SP-Initiated Flow).
 /// Mirrors the exact logic in OidcClientController but utilizes XML AuthnRequests and Assertions.
-/// The ACS endpoint never places access/refresh tokens in the browser-navigated redirect URL —
-/// it mints a short-lived, single-use opaque code (bound to a state value) and the frontend
-/// exchanges that code via <see cref="Callback"/> to receive the JWTs in the response body,
-/// exactly like the OIDC code+state exchange in <c>OidcClientController</c>.
+/// The SAML RelayState is a single-use server-side ticket (never a URL), the ACS callback redirects to the
+/// resolved, validated FRONTEND origin (never a relative path on the API host), and the endpoint never places
+/// access/refresh tokens (or the pending-2FA token) in a URL — it mints a short-lived, single-use opaque code
+/// (bound to a state value) redeemed via <c>POST /api/v1/auth/sso/handoff</c> (unified handoff) or
+/// <see cref="Callback"/> (legacy fallback).
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth/saml")]
 [BelongsToModule("Auth")]
-public class SamlClientController : ControllerBase
+[EnableRateLimiting("Login")]
+public sealed partial class SamlClientController : ControllerBase
 {
-    private readonly ISamlClientService _samlClientService;
-    private readonly ISender _mediator;
-    private readonly IIdEncryptionService _idEncryption;
-    private readonly ICacheService _cache;
-    private readonly ILocalizer _l;
+    private const string FrontendCallbackPath = "/sso/saml/callback";
+    private const string CentralContinuePath = "/sso/continue";
+    private const string CentralCallbackPath = "/sso/callback";
+    private const string FrontendLoginPath = "/login";
+    private const string GenericFailureCode = "saml_callback_failed";
 
     private static readonly TimeSpan SamlLoginCodeLifetime = TimeSpan.FromMinutes(2);
 
+    private readonly ISamlClientService _samlClientService;
+    private readonly ISender _mediator;
+    private readonly ICacheService _cache;
+    private readonly ILocalizer _l;
+    private readonly ITenantUrlResolver _urlResolver;
+    private readonly IExternalRedirectUriValidator _redirectUriValidator;
+    private readonly ILogger<SamlClientController> _logger;
+    private readonly IExternalAuthHandoffStore? _handoffStore;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
+    private readonly IOptions<TenancySettings>? _tenancySettings;
+    private readonly ITenantOriginOwnershipValidator? _tenantOriginOwnershipValidator;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="SamlClientController"/>.
+    /// </summary>
     public SamlClientController(
         ISamlClientService samlClientService,
         ISender mediator,
-        IIdEncryptionService idEncryption,
         ICacheService cache,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ITenantUrlResolver urlResolver,
+        IExternalRedirectUriValidator redirectUriValidator,
+        ILogger<SamlClientController> logger,
+        IExternalAuthHandoffStore? handoffStore = null,
+        IOptions<CentralFederationOptions>? federationOptions = null,
+        IOptions<TenancySettings>? tenancySettings = null,
+        ITenantOriginOwnershipValidator? tenantOriginOwnershipValidator = null
     )
     {
         _samlClientService = samlClientService;
         _mediator = mediator;
-        _idEncryption = idEncryption;
         _cache = cache;
         _l = localizer;
+        _urlResolver = urlResolver;
+        _redirectUriValidator = redirectUriValidator;
+        _logger = logger;
+        _handoffStore = handoffStore;
+        _federationOptions = federationOptions;
+        _tenancySettings = tenancySettings;
+        _tenantOriginOwnershipValidator = tenantOriginOwnershipValidator;
     }
 
     /// <summary>
     /// Initiates the SAML SSO flow by generating an AuthnRequest and redirecting the user to the IdP.
+    /// Validates <c>returnOrigin</c>/<c>redirectUri</c> and captures sanitized <c>returnPath</c>, target tenant,
+    /// and <c>staySignedIn</c> inside the server-side state ticket.
     /// </summary>
     [HttpGet("login")]
     [AllowAnonymous]
@@ -57,178 +94,189 @@ public class SamlClientController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Login(
-        [FromQuery][ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? providerId,
-        [FromQuery] string? redirectUri
+        [FromQuery] [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid? providerId,
+        [FromQuery] string? redirectUri = null,
+        [FromQuery] string? returnOrigin = null,
+        [FromQuery] string? returnPath = null,
+        [FromQuery] string? targetTenantId = null,
+        [FromQuery] string? targetTenantCode = null,
+        [FromQuery] bool staySignedIn = false,
+        [FromQuery] string? browserBindingHash = null,
+        CancellationToken ct = default
     )
     {
         if (providerId == null || providerId == Guid.Empty)
-            return BadRequest(new { error = _l["sso.invalidProviderId"] });
+            return this.BadRequestError(_l["sso.invalidProviderId"]);
 
-        // SECURITY: redirectUri becomes the SAML RelayState, which the IdP echoes back
-        // verbatim on the ACS callback and is then used as the target of a real
-        // Redirect() carrying a live code+state exchange pair (see AssertionConsumerService).
-        // An attacker-supplied absolute/off-origin value would let a victim authenticate
-        // for real and have their session tokens redirected straight to the attacker's
-        // origin — never accept anything but a same-app relative path here.
-        var safeRedirectUri = IsSafeRelativeRedirectTarget(redirectUri) ? redirectUri : null;
+        var useUnified = _federationOptions?.Value.IsUnifiedHandoffActive ?? false;
+        var bindingHash = browserBindingHash?.Trim();
+        if (useUnified && !ExternalAuthTokenHash.IsValidSha256Base64Url(bindingHash))
+        {
+            var safeOrigin = await ResolveSafeInitiationOriginAsync(returnOrigin, redirectUri, ct);
+            return FailureRedirect(safeOrigin, isLink: false, "sso_csrf_failed");
+        }
 
-        try
-        {
-            return await _samlClientService.CreateLoginRequestAsync(providerId.Value, safeRedirectUri);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return NotFound(new { error = ex.Message });
-        }
+        var effectiveBindingHash = useUnified ? bindingHash : null;
+        var hasContext =
+            !string.IsNullOrWhiteSpace(returnOrigin)
+            || !string.IsNullOrWhiteSpace(returnPath)
+            || !string.IsNullOrWhiteSpace(targetTenantId)
+            || !string.IsNullOrWhiteSpace(targetTenantCode)
+            || staySignedIn
+            || effectiveBindingHash is not null;
+
+        var result = hasContext
+            ? await _samlClientService.CreateLoginRequestUrlWithContextAsync(
+                providerId.Value,
+                redirectUri,
+                new ExternalLoginInitiationContext(
+                    ReturnOrigin: returnOrigin,
+                    ReturnPath: returnPath,
+                    TargetTenantId: targetTenantId,
+                    TargetTenantCode: targetTenantCode,
+                    StaySignedIn: staySignedIn,
+                    BrowserBindingHash: effectiveBindingHash
+                ),
+                ct
+            )
+            : await _samlClientService.CreateLoginRequestUrlAsync(
+                providerId.Value,
+                redirectUri,
+                ct
+            );
+        if (!result.IsSuccess)
+            return this.ErrorResult(result.Error);
+
+        return Redirect(result.Value);
     }
 
     /// <summary>
     /// Assertion Consumer Service (ACS) Endpoint.
-    /// The external IdP posts the XML SAML Assertion here after the user authenticates.
-    /// Analyzes the assertion, links accounts, and issues SCRIPE JWT tokens.
+    /// The external IdP posts the XML SAML Assertion (and the RelayState ticket handle) here after the user authenticates.
+    /// Validates the assertion, then either logs in / auto-links (login) or links the identity to the admin recorded in
+    /// the ticket (link) and 302-redirects the browser to the validated frontend origin:
+    /// <list type="bullet">
+    /// <item>login success: <c>{origin}/sso/saml/callback?code=…&amp;state=…</c> (exchange via <c>POST callback</c>)</item>
+    /// <item>link success: <c>{origin}/sso/saml/callback?linked=1</c></item>
+    /// <item>failure: <c>{origin}/login?error=&lt;code&gt;</c> (login) or <c>{origin}/sso/saml/callback?error=&lt;code&gt;</c> (link)</item>
+    /// </list>
     /// </summary>
     [HttpPost("acs/{providerId}")]
     [AllowAnonymous]
     public async Task<IActionResult> AssertionConsumerService(
         [ModelBinder(BinderType = typeof(EncryptedGuidModelBinder))] Guid providerId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
-        string? relayState = null;
-        try
+        if (providerId == Guid.Empty)
+            return this.BadRequestError(_l["sso.invalidProviderId"]);
+
+        var validation = await _samlClientService.ValidateAssertionAsync(providerId, Request, ct);
+        var ticket = validation.Ticket;
+        var isLink = ticket is not null && ticket.Purpose == ExternalAuthPurposes.Link;
+        var origin = await ResolveFrontendOriginAsync(ticket, validation.FallbackOrigin, ct);
+
+        if (!validation.Succeeded || validation.Principal is null || ticket is null)
         {
-            if (providerId == Guid.Empty)
-                return BadRequest(new { error = _l["sso.invalidProviderId"] });
-
-            // 1. Process and validate the SAML assertion
-            var (principal, state) = await _samlClientService.ValidateAssertionAsync(
+            _logger.LogWarning(
+                "SAML ACS rejected for provider {ProviderId}: {Code}",
                 providerId,
-                Request
+                validation.ErrorCode
             );
-            relayState = state;
+            return FailureRedirect(origin, isLink, GenericFailureCode);
+        }
 
-            // 2. Extract standard claims from the validated principal
-            var email =
-                principal.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
-                ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var principal = validation.Principal;
+        if (ticket is null)
+            return FailureRedirect(origin, isLink, GenericFailureCode);
 
-            var name = (principal.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? email) ?? string.Empty;
+        var subject = ExtractSubject(principal);
+        if (string.IsNullOrWhiteSpace(subject))
+            return FailureRedirect(origin, isLink, "saml_missing_claims");
 
-            // NameIdentifier (NameID) is usually the robust unique subject identifier in SAML
-            var subject = principal
-                .FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)
-                ?.Value;
+        var email = ExtractEmail(principal, subject) ?? string.Empty;
+        var name = ExtractDisplayName(principal) ?? (email.Length > 0 ? email : subject);
 
-            if (string.IsNullOrEmpty(subject) || string.IsNullOrEmpty(email))
-            {
-                return BadRequest(new { error = _l["sso.missingClaims"] });
-            }
+        var returnPath = ReturnPathSanitizer.Sanitize(
+            ticket.ReturnPath,
+            isLink ? "/account/security" : "/"
+        );
 
-            // 3. Dispatch the command to handle auto-linking and session creation
-            var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-            var authResult = await _mediator.Send(new AuthenticateExternalSamlUserCommand(
+        var unifiedHandoffActive =
+            (_federationOptions?.Value.IsUnifiedHandoffActive ?? false)
+            && _handoffStore is not null;
+
+        var authResult = await _mediator.Send(
+            new AuthenticateExternalSamlUserCommand(
                 ProviderId: providerId,
                 Subject: subject,
                 Email: email,
                 Name: name,
-                IpAddress: ipAddress
-            ));
+                IpAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
+                MfaSatisfied: validation.MfaSatisfied,
+                Purpose: ticket.Purpose,
+                // Link target comes ONLY from the server-side ticket.
+                LinkAdminId: isLink ? ticket.LinkAdminId : null,
+                LinkTenantId: isLink ? ticket.LinkTenantId : null,
+                StaySignedIn: ticket.StaySignedIn,
+                TargetTenantId: ticket.TargetTenantId,
+                ReturnOrigin: origin,
+                ReturnPath: returnPath,
+                TargetTenantCode: ticket.TargetTenantCode,
+                DeferLinkCommit: unifiedHandoffActive,
+                BrowserBindingHash: isLink ? null : ticket.BrowserBindingHash
+            ),
+            ct
+        );
 
-            if (!authResult.IsSuccess)
+        if (!authResult.IsSuccess)
+            return FailureRedirect(origin, isLink, MapFailureCode(authResult.Error));
+
+        var result = authResult.Value;
+        if (
+            !result.RequiresWorkspaceSelection
+            && Uri.TryCreate(origin, UriKind.Absolute, out var originUri)
+        )
+        {
+            var ownershipError = _tenantOriginOwnershipValidator is not null
+                ? await _tenantOriginOwnershipValidator.ValidateAsync(
+                    originUri,
+                    result.TargetTenantId ?? ticket.TargetTenantId,
+                    result.TargetTenantCode ?? ticket.TargetTenantCode,
+                    ct
+                )
+                : await PostMfaHandoffHelper.ValidateTenantOriginOwnershipAsync(
+                    originUri,
+                    result.TargetTenantId ?? ticket.TargetTenantId,
+                    result.TargetTenantCode ?? ticket.TargetTenantCode,
+                    null,
+                    ct
+                );
+            if (ownershipError is not null)
             {
-                if (authResult.Error.Code == "NO_LINKED_ACCOUNT")
-                {
-                    var errorUrl = IsSafeRelativeRedirectTarget(relayState) ? relayState! : "/login";
-                    return Redirect($"{errorUrl}?error=no_linked_account_saml");
-                }
-                return this.ErrorResult(authResult.Error);
+                var safeFallbackOrigin =
+                    _tenancySettings?.Value.GetEffectiveAuthBaseUrl()
+                    ?? _urlResolver.GetPlatformUrl(string.Empty).TrimEnd('/');
+                return FailureRedirect(safeFallbackOrigin, isLink, "cross_tenant_origin_forbidden");
             }
+        }
 
-            var result = authResult.Value;
-
-            // SECURITY: Never place access/refresh tokens in the browser-navigated redirect URL
-            // (browser history, access logs, CDN/proxy logs, Referer headers). Mint a short-lived,
-            // single-use opaque code bound to a random state value instead — the frontend exchanges
-            // it via POST Callback() to receive the JWTs in the response body, mirroring the OIDC
-            // authorization-code exchange pattern used by OidcClientController.
-            var code = Guid.NewGuid().ToString("N");
-            var exchangeState = Guid.NewGuid().ToString("N");
-            var cacheKey = $"saml-login-code:{code}";
-            await _cache.SetAsync(
-                cacheKey,
-                new global::Identity.Application.DTOs.Auth.SamlPendingLoginData
-                {
-                    State = exchangeState,
-                    AccessToken = result.AccessToken,
-                    RefreshToken = result.RefreshToken,
-                    Type = result.Type,
-                    SubscriptionStatus = result.SubscriptionStatus,
-                    GracePhase = result.GracePhase,
-                    EditionName = result.EditionName
-                },
-                SamlLoginCodeLifetime,
+        if (unifiedHandoffActive)
+        {
+            return await RedirectViaUnifiedHandoffAsync(
+                origin,
+                returnPath,
+                isLink,
+                ticket,
+                result,
                 ct
             );
-
-            var successUrl = IsSafeRelativeRedirectTarget(relayState)
-                ? relayState!
-                : "/sso/saml/callback";
-            return Redirect($"{successUrl}?code={code}&state={exchangeState}");
         }
-        catch (Exception)
-        {
-            var formRelayState = Request.Form["RelayState"].ToString();
-            var candidate = !string.IsNullOrEmpty(relayState) ? relayState : formRelayState;
-            var errorUrl = IsSafeRelativeRedirectTarget(candidate) ? candidate! : "/login";
-            return Redirect($"{errorUrl}?error=saml_callback_failed");
-        }
-    }
 
-    /// <summary>
-    /// True only for a same-app relative path: a single leading '/' not followed by another
-    /// '/' or '\' (both of which browsers/redirect clients normalize to a protocol-relative,
-    /// i.e. off-origin, target). Anything else — an absolute URL, empty, or null — is rejected.
-    /// This endpoint only ever needs to redirect within our own SPA, so "relative only" is
-    /// both the safe default and the only shape a legitimate caller sends.
-    /// </summary>
-    private static bool IsSafeRelativeRedirectTarget(string? path)
-    {
-        if (string.IsNullOrEmpty(path))
-            return false;
+        if (isLink)
+            return Redirect($"{origin}{FrontendCallbackPath}?linked=1");
 
-        return path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal) && !path.StartsWith("/\\", StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// Redeems the short-lived, single-use code minted by <see cref="AssertionConsumerService"/>.
-    /// Returns the JWT access/refresh tokens in the response body only — never in a URL —
-    /// mirroring the OIDC callback exchange in <c>OidcClientController.Callback</c>.
-    /// </summary>
-    [HttpPost("callback")]
-    [AllowAnonymous]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Callback([FromBody] SamlCallbackRequest request, CancellationToken ct)
-    {
-        var result = await _mediator.Send(new CompleteSamlLoginCommand(request.Code, request.State), ct);
-        if (!result.IsSuccess)
-            return this.ErrorResult(result.Error);
-
-        var authResult = result.Value;
-        return Ok(new
-        {
-            type = authResult.Type,
-            accessToken = authResult.AccessToken,
-            refreshToken = authResult.RefreshToken,
-            subscriptionStatus = authResult.SubscriptionStatus,
-            gracePhase = authResult.GracePhase,
-            editionName = authResult.EditionName
-        });
+        // SECURITY: Never place access/refresh tokens (or the pending-2FA token) in the redirect URL.
+        return await IssueLegacyLoginCodeRedirectAsync(origin, result, ct);
     }
 }
-
-// â”€â”€â”€ Request DTOs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-
-/// <summary>
-/// Represents the SamlCallbackRequest type.
-/// </summary>
-public record SamlCallbackRequest(string Code, string State);

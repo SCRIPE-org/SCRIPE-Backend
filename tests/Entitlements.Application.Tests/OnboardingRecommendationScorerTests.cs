@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Services;
-using AwesomeAssertions;
 
 namespace Entitlements.Application.Tests;
 
@@ -20,16 +20,26 @@ public sealed class OnboardingRecommendationScorerTests
     // ── Helpers to build synthetic catalog ────────────────────────────────────────
 
     private static PublicFeatureDto Feature(string name, string category = "General") =>
-        new(Name: name, NameAr: null, Description: null, Category: category,
-            ValueType: "Boolean", Value: "true", SortOrder: 0,
-            DisplayLabelEn: name, DisplayLabelAr: null, IsMarketingOnly: false);
+        new(
+            Name: name,
+            NameAr: null,
+            Description: null,
+            Category: category,
+            ValueType: "Boolean",
+            Value: "true",
+            SortOrder: 0,
+            DisplayLabelEn: name,
+            DisplayLabelAr: null,
+            IsMarketingOnly: false
+        );
 
     private static PublicEditionDto Edition(
         string id,
         string name,
         int tier,
         string checkoutMode,
-        params string[] featureNames) =>
+        params string[] featureNames
+    ) =>
         new(
             Id: id,
             Name: name,
@@ -40,13 +50,16 @@ public sealed class OnboardingRecommendationScorerTests
             MonthlyPrice: tier == 0 ? 0m : tier * 20m,
             AnnualPrice: tier == 0 ? 0m : tier * 200m,
             Currency: "USD",
-            PriceDisplay: checkoutMode == "contact-sales" ? "custom" : (tier == 0 ? "free" : "amount"),
+            PriceDisplay: checkoutMode == "contact-sales"
+                ? "custom"
+                : (tier == 0 ? "free" : "amount"),
             TrialDays: 14,
             Badge: null,
             TopFeatures: featureNames.Select(f => Feature(f)).ToList(),
             AllFeatures: featureNames.Select(f => Feature(f)).ToList(),
             CheckoutMode: checkoutMode,
-            IsRecommended: false);
+            IsRecommended: false
+        );
 
     private static ScoringOption Scale(string value, int signalWeight) =>
         new(value, value, signalWeight);
@@ -56,14 +69,40 @@ public sealed class OnboardingRecommendationScorerTests
 
     /// <summary>A representative four-tier catalog (Free, Pro, Ultra, Enterprise/contact-sales).</summary>
     private static List<PublicEditionDto> FourTierCatalog() =>
-    [
-        Edition("free-id", "Free", tier: 0, "free", "Basic dashboards"),
-        Edition("pro-id", "Pro", tier: 1, "trial", "Advanced analytics", "Workflow automation", "Integrations"),
-        Edition("ultra-id", "Ultra", tier: 2, "checkout",
-            "Compliance and audit logs", "HIPAA compliance", "Audit logs", "SSO", "Interoperability HL7 FHIR", "Security access control"),
-        Edition("ent-id", "Enterprise", tier: 3, "contact-sales",
-            "Dedicated support SLA", "Multi entity consolidation", "Custom security", "Compliance and audit logs"),
-    ];
+        [
+            Edition("free-id", "Free", tier: 0, "free", "Basic dashboards"),
+            Edition(
+                "pro-id",
+                "Pro",
+                tier: 1,
+                "trial",
+                "Advanced analytics",
+                "Workflow automation",
+                "Integrations"
+            ),
+            Edition(
+                "ultra-id",
+                "Ultra",
+                tier: 2,
+                "checkout",
+                "Compliance and audit logs",
+                "HIPAA compliance",
+                "Audit logs",
+                "SSO",
+                "Interoperability HL7 FHIR",
+                "Security access control"
+            ),
+            Edition(
+                "ent-id",
+                "Enterprise",
+                tier: 3,
+                "contact-sales",
+                "Dedicated support SLA",
+                "Multi entity consolidation",
+                "Custom security",
+                "Compliance and audit logs"
+            ),
+        ];
 
     // ── Case 1: small-team general → low / self-service tier ───────────────────────
 
@@ -77,7 +116,8 @@ public sealed class OnboardingRecommendationScorerTests
             Priorities: [Priority("growth", 10)],
             TopPriority: Priority("growth", 10),
             Editions: FourTierCatalog(),
-            Lang: "en");
+            Lang: "en"
+        );
 
         // Act
         var result = _sut.Score(input);
@@ -99,7 +139,8 @@ public sealed class OnboardingRecommendationScorerTests
             Priorities: [],
             TopPriority: null,
             Editions: FourTierCatalog(),
-            Lang: "en");
+            Lang: "en"
+        );
 
         // Act
         var result = _sut.Score(input);
@@ -123,7 +164,8 @@ public sealed class OnboardingRecommendationScorerTests
             Priorities: [Priority("compliance_hipaa", 25), Priority("audit_logs", 20)],
             TopPriority: Priority("compliance_hipaa", 25),
             Editions: FourTierCatalog(),
-            Lang: "en");
+            Lang: "en"
+        );
 
         // Act
         var result = _sut.Score(input);
@@ -131,9 +173,9 @@ public sealed class OnboardingRecommendationScorerTests
         // Assert — Ultra covers HIPAA + audit logs and is the strongest self-service fit.
         result.Edition.Tier.Should().BeGreaterThanOrEqualTo(2);
         // At least one reason references the user's compliance priority.
-        result.Reasons.Should().Contain(r =>
-            r.Key == "onboarding.recommendation.reason.covers"
-            && r.Args != null);
+        result
+            .Reasons.Should()
+            .Contain(r => r.Key == "onboarding.recommendation.reason.covers" && r.Args != null);
     }
 
     // ── Case 3: contact-sales / Enterprise best-fit handled correctly ──────────────
@@ -147,8 +189,15 @@ public sealed class OnboardingRecommendationScorerTests
         {
             Edition("free-id", "Free", 0, "free", "Basic dashboards"),
             Edition("pro-id", "Pro", 1, "trial", "Advanced analytics"),
-            Edition("ent-id", "Enterprise", 3, "contact-sales",
-                "Multi entity consolidation", "Dedicated support SLA", "Custom security"),
+            Edition(
+                "ent-id",
+                "Enterprise",
+                3,
+                "contact-sales",
+                "Multi entity consolidation",
+                "Dedicated support SLA",
+                "Custom security"
+            ),
         };
 
         var input = new OnboardingScoringInput(
@@ -157,7 +206,8 @@ public sealed class OnboardingRecommendationScorerTests
             Priorities: [Priority("multi_entity", 35), Priority("dedicated_support", 25)],
             TopPriority: Priority("multi_entity", 35),
             Editions: editions,
-            Lang: "en");
+            Lang: "en"
+        );
 
         // Act
         var result = _sut.Score(input);
@@ -166,7 +216,9 @@ public sealed class OnboardingRecommendationScorerTests
         // contact-sales reason, so the frontend renders a contact-sales CTA (never auto-select).
         result.Edition.Name.Should().Be("Enterprise");
         result.IsSelfService.Should().BeFalse();
-        result.Reasons.Should().Contain(r => r.Key == "onboarding.recommendation.reason.contact_sales");
+        result
+            .Reasons.Should()
+            .Contain(r => r.Key == "onboarding.recommendation.reason.contact_sales");
     }
 
     [Fact]
@@ -177,10 +229,24 @@ public sealed class OnboardingRecommendationScorerTests
         var editions = new List<PublicEditionDto>
         {
             Edition("free-id", "Free", 0, "free", "Basic dashboards"),
-            Edition("ultra-id", "Ultra", 2, "checkout",
-                "Compliance and audit logs", "HIPAA compliance", "Audit logs"),
-            Edition("ent-id", "Enterprise", 3, "contact-sales",
-                "Compliance and audit logs", "HIPAA compliance", "Audit logs"),
+            Edition(
+                "ultra-id",
+                "Ultra",
+                2,
+                "checkout",
+                "Compliance and audit logs",
+                "HIPAA compliance",
+                "Audit logs"
+            ),
+            Edition(
+                "ent-id",
+                "Enterprise",
+                3,
+                "contact-sales",
+                "Compliance and audit logs",
+                "HIPAA compliance",
+                "Audit logs"
+            ),
         };
 
         var input = new OnboardingScoringInput(
@@ -189,7 +255,8 @@ public sealed class OnboardingRecommendationScorerTests
             Priorities: [Priority("compliance_hipaa", 25), Priority("audit_logs", 20)],
             TopPriority: Priority("compliance_hipaa", 25),
             Editions: editions,
-            Lang: "en");
+            Lang: "en"
+        );
 
         // Act
         var result = _sut.Score(input);
@@ -210,7 +277,8 @@ public sealed class OnboardingRecommendationScorerTests
             Priorities: [],
             TopPriority: null,
             Editions: [],
-            Lang: "en");
+            Lang: "en"
+        );
 
         var act = () => _sut.Score(input);
 

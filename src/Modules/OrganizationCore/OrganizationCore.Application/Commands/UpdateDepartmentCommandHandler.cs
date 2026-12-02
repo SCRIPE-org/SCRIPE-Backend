@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Validation;
@@ -12,7 +12,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Handler for UpdateDepartmentCommand
 /// </summary>
-public sealed class UpdateDepartmentCommandHandler : IRequestHandler<UpdateDepartmentCommand, Result>
+public sealed class UpdateDepartmentCommandHandler
+    : IRequestHandler<UpdateDepartmentCommand, Result>
 {
     private readonly IDepartmentRepository _repository;
     private readonly IBranchRepository _branchRepository;
@@ -27,7 +28,8 @@ public sealed class UpdateDepartmentCommandHandler : IRequestHandler<UpdateDepar
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _branchRepository = branchRepository;
@@ -44,7 +46,8 @@ public sealed class UpdateDepartmentCommandHandler : IRequestHandler<UpdateDepar
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("department") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -63,14 +66,16 @@ public sealed class UpdateDepartmentCommandHandler : IRequestHandler<UpdateDepar
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
         }
 
         var branchId = _idEncryption.TryDecrypt(request.BranchId);
@@ -78,7 +83,8 @@ public sealed class UpdateDepartmentCommandHandler : IRequestHandler<UpdateDepar
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("branch") }]
+            );
         }
 
         var branch = await _branchRepository.GetByIdAsync(branchId.Value, ct);
@@ -129,7 +135,8 @@ public sealed class UpdateDepartmentCommandHandler : IRequestHandler<UpdateDepar
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("department") }]
+                );
             }
 
             var parent = await _repository.GetByIdAsync(parentDepartmentId.Value, ct);
@@ -151,7 +158,10 @@ public sealed class UpdateDepartmentCommandHandler : IRequestHandler<UpdateDepar
             var ancestorIds = await _repository.GetAncestorIdsAsync(parentDepartmentId.Value, ct);
             if (CompositionCycleGuard.WouldCreateCycle(id, parentDepartmentId.Value, ancestorIds))
             {
-                return Error.Validation(ErrorCodes.CompositionCycle, _l["department.compositionCycle"]);
+                return Error.Validation(
+                    ErrorCodes.CompositionCycle,
+                    _l["department.compositionCycle"]
+                );
             }
 
             if (parent.BranchId != branchId.Value)

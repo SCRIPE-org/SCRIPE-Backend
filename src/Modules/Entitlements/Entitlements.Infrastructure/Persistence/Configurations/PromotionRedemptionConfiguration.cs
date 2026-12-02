@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -21,7 +20,7 @@ public class PromotionRedemptionConfiguration : IEntityTypeConfiguration<Promoti
         builder.HasIndex(r => r.TenantId);
         // FirstTimeOnly lookup: "has this email redeemed this promo before?"
         builder.HasIndex(r => new { r.PromotionId, r.EmailHash });
-        builder.HasIndex(r => r.RedeemedAt);   // For 12-month TTL purge query
+        builder.HasIndex(r => r.RedeemedAt); // For 12-month TTL purge query
 
         // ── Navigation already configured on EditionPromotionConfiguration ──
     }

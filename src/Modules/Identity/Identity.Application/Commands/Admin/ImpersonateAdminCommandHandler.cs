@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -31,7 +31,11 @@ public sealed partial class ImpersonateAdminCommandHandler
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
     private readonly ILocalizer _l;
+    private readonly ISessionIssuerService? _sessionIssuerService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ImpersonateAdminCommandHandler"/> class.
+    /// </summary>
     public ImpersonateAdminCommandHandler(
         IAdminRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
@@ -43,7 +47,8 @@ public sealed partial class ImpersonateAdminCommandHandler
         IAdminPermissionCache permissionCache,
         IIdentityUnitOfWork unitOfWork,
         ISubscriptionStatusProvider subscriptionStatusProvider,
-        ILocalizer localizer
+        ILocalizer localizer,
+        ISessionIssuerService? sessionIssuerService = null
     )
     {
         _adminRepository = adminRepository;
@@ -57,20 +62,48 @@ public sealed partial class ImpersonateAdminCommandHandler
         _unitOfWork = unitOfWork;
         _subscriptionStatusProvider = subscriptionStatusProvider;
         _l = localizer;
+        _sessionIssuerService = sessionIssuerService;
     }
 
+    /// <summary>
+    /// Handles the impersonate admin operation.
+    /// </summary>
     public async Task<Result<TokenResponse>> Handle(
         ImpersonateAdminCommand request,
         CancellationToken ct
     )
     {
+        if (_currentUser.IsPersonalAccessToken)
+        {
+            return Identity.Application.Services.AccountScopePolicyHelper.Forbidden(_l);
+        }
+
+        if (_currentUser.IsImpersonating)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                "Nested impersonation is not permitted while an impersonation session is active."
+            );
+        }
+
         // 1. Validate Target Admin
         var decryptedIdOrNull = _idEncryption.TryDecrypt(request.AdminId);
         if (decryptedIdOrNull is null)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["entity.invalidId", new { entity = _l.Entity("admin") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("admin") }]
+            );
         }
         var decryptedId = decryptedIdOrNull.Value;
+
+        if (_currentUser.Id is { } callerId && decryptedId == callerId)
+        {
+            return Error.Validation(
+                ErrorCodes.AdminCannotImpersonate,
+                "Administrators cannot impersonate their own account."
+            );
+        }
 
         // Use GetWithRolesAsync to ensure permissions can be generated
         var admin = await _adminRepository.GetWithRolesAsync(decryptedId, ct);
@@ -93,12 +126,33 @@ public sealed partial class ImpersonateAdminCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin")); // Mask existence
         }
 
-        if (!admin.IsActive)
+        if (!admin.IsActive || !admin.IsAccountActivated || admin.IsDeleted)
         {
             return Error.Validation(
                 ErrorCodes.AdminCannotImpersonate,
                 _l["admin.cannotImpersonateInactive"]
             );
+        }
+
+        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
+        {
+            var minutes = Math.Max(
+                1,
+                (int)Math.Ceiling((admin.LockoutEnd.Value - DateTime.UtcNow).TotalMinutes)
+            );
+            return Error.Validation(
+                ErrorCodes.AdminCannotImpersonate,
+                _l["auth.accountLocked", new { minutes }]
+            );
+        }
+
+        if (admin.Tenant is { IsActive: false } or { IsDeleted: true } or { IsSuspended: true })
+        {
+            var locKey =
+                admin.Tenant.IsSuspended && admin.Tenant.SuspensionType == "Canceled"
+                    ? "auth.tenantCanceled"
+                    : "auth.tenantSuspended";
+            return Error.Validation(ErrorCodes.AdminCannotImpersonate, _l[locKey]);
         }
 
         // 2. Extract token data using the shared security service
@@ -149,35 +203,79 @@ public sealed partial class ImpersonateAdminCommandHandler
             tokenData.IsSystemProtectedAdmin
         );
 
-        // 4. Generate lean JWT (identity claims only)
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath
-        );
-
-        // 5. Generate refresh token and persist
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
+        // 4. Issue impersonation session (8h fixed cap, skips concurrent-session pruning & password-expiry override)
         var impersonatorId = _currentUser.Id;
-
-        var refreshToken = new RefreshToken
+        var effectiveImpersonatorId = impersonatorId != Guid.Empty ? impersonatorId : (Guid?)null;
+        TokenResponse response;
+        if (_sessionIssuerService is not null)
         {
-            Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            ImpersonatorAdminId = impersonatorId != Guid.Empty ? impersonatorId : null,
-            Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddHours(8), // Shorter expiry for impersonation
-            DeviceInfo = _currentUser.UserAgent ?? "Impersonation",
-            IpAddress = _currentUser.IpAddress,
-        };
+            var issued = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    PreloadedAdminWithRoles: admin,
+                    ImpersonatorAdminId: effectiveImpersonatorId,
+                    EnforceConcurrentSessionLimit: false,
+                    CommitUnitOfWork: false,
+                    RecordLoginActivity: false,
+                    DeviceInfo: _currentUser.UserAgent ?? "Impersonation",
+                    IpAddress: _currentUser.IpAddress
+                ),
+                ct
+            );
+            if (issued.IsFailure)
+                return Result.Failure<TokenResponse>(issued.Error);
+            response = issued.Value.Tokens;
+        }
+        else
+        {
+            var now = DateTime.UtcNow;
+            var accessToken = _jwtService.GenerateAdminToken(
+                admin.Id,
+                admin.Username,
+                tokenData.TenantId,
+                tokenData.HierarchyPath,
+                impersonatorAdminId: effectiveImpersonatorId
+            );
+            var refreshTokenValue = _jwtService.GenerateRefreshToken();
+            var refreshToken = new RefreshToken
+            {
+                Id = Guid.NewGuid(),
+                AdminId = admin.Id,
+                ImpersonatorAdminId = effectiveImpersonatorId,
+                Token = refreshTokenValue,
+                CreatedAt = now,
+                ExpiresAt = now.AddHours(8),
+                AbsoluteExpiresAt = now.AddHours(8),
+                DeviceInfo = _currentUser.UserAgent ?? "Impersonation",
+                IpAddress = _currentUser.IpAddress,
+            };
+            await _refreshTokenRepository.AddAsync(refreshToken, ct);
 
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
+            string? subscriptionStatus = null,
+                gracePhase = null,
+                editionName = null;
+            if (admin.TenantId.HasValue)
+            {
+                var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
+                    admin.TenantId.Value,
+                    ct
+                );
+                subscriptionStatus = subInfo?.Status;
+                gracePhase = subInfo?.GracePhase;
+                editionName = subInfo?.EditionName;
+            }
+            response = new TokenResponse(
+                AccessToken: accessToken,
+                RefreshToken: refreshTokenValue,
+                ExpiresAt: JwtExpiryHelper.ComputeAccessExpiresAtUtc(_jwtService, now),
+                SubscriptionStatus: subscriptionStatus,
+                GracePhase: gracePhase,
+                EditionName: editionName
+            );
+        }
 
-        // 6. Log Audit Event
+        // 5. Log Audit Event and persist atomically
         var impersonatorName = _currentUser.Username;
-
         await _auditService.WriteLogAsync(
             new AuditLog
             {
@@ -195,33 +293,6 @@ public sealed partial class ImpersonateAdminCommandHandler
         );
 
         await _unitOfWork.SaveChangesAsync(ct);
-
-        // Query subscription status for the impersonated admin's tenant
-        string? subscriptionStatus = null;
-        string? gracePhase = null;
-        string? editionName = null;
-        if (admin.TenantId.HasValue)
-        {
-            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value, ct);
-            if (subInfo != null)
-            {
-                subscriptionStatus = subInfo.Status;
-                gracePhase = subInfo.GracePhase;
-                editionName = subInfo.EditionName;
-            }
-        }
-
-        // 7. Return full TokenResponse for CookieAuthMiddleware
-        return new TokenResponse(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
-            SubscriptionStatus: subscriptionStatus,
-            GracePhase: gracePhase,
-            EditionName: editionName
-        );
+        return response;
     }
 }
-
-

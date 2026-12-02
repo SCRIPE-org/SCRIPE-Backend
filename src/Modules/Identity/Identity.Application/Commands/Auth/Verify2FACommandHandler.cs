@@ -1,25 +1,24 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-using Core.Domain.Abstractions;
-using Core.Domain.Entities;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Application.Options;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
-using AstraFlow.Mapper;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Handler for verifying 2FA code during login.
-/// Completes the login flow for accounts with 2FA enabled.
-/// Generates lean JWT and primes permission cache.
+/// Handler for verifying 2FA code during login (both password + 2FA and passwordless pending-ticket flows).
+/// Completes the login flow for accounts with 2FA enabled, generates a lean JWT, and primes the permission cache.
 /// </summary>
-public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, Result<Verify2FAResult>>
+public sealed partial class Verify2FACommandHandler
+    : IRequestHandler<Verify2FACommand, Result<Verify2FAResult>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -35,7 +34,20 @@ public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, 
     private readonly IMapper _mapper;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ISubscriptionStatusProvider _subscriptionStatusProvider;
+    private readonly ITwoFactorPendingTicketService _pendingTickets;
+    private readonly ISessionIssuerService? _sessionIssuerService;
+    private readonly ISecurityPolicyService? _securityPolicyService;
+    private readonly IEmailSender? _emailSender;
+    private readonly IDistributedLock? _distributedLock;
+    private readonly IDistributedCache? _distributedCache;
+    private readonly IExternalAuthHandoffStore? _handoffStore;
+    private readonly IExternalRedirectUriValidator? _redirectUriValidator;
+    private readonly ITenantDomainRepository? _tenantDomainRepository;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Verify2FACommandHandler"/> class.
+    /// </summary>
     public Verify2FACommandHandler(
         IAdminRepository adminRepository,
         IRefreshTokenRepository refreshTokenRepository,
@@ -50,7 +62,17 @@ public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, 
         ILocalizer localizer,
         IMapper mapper,
         IIdEncryptionService idEncryption,
-        ISubscriptionStatusProvider subscriptionStatusProvider
+        ISubscriptionStatusProvider subscriptionStatusProvider,
+        ITwoFactorPendingTicketService pendingTickets,
+        ISessionIssuerService? sessionIssuerService = null,
+        ISecurityPolicyService? securityPolicyService = null,
+        IEmailSender? emailSender = null,
+        IDistributedLock? distributedLock = null,
+        IDistributedCache? distributedCache = null,
+        IExternalAuthHandoffStore? handoffStore = null,
+        IExternalRedirectUriValidator? redirectUriValidator = null,
+        ITenantDomainRepository? tenantDomainRepository = null,
+        IOptions<CentralFederationOptions>? federationOptions = null
     )
     {
         _adminRepository = adminRepository;
@@ -67,183 +89,174 @@ public sealed class Verify2FACommandHandler : IRequestHandler<Verify2FACommand, 
         _mapper = mapper;
         _idEncryption = idEncryption;
         _subscriptionStatusProvider = subscriptionStatusProvider;
+        _pendingTickets = pendingTickets;
+        _sessionIssuerService = sessionIssuerService;
+        _securityPolicyService = securityPolicyService;
+        _emailSender = emailSender;
+        _distributedLock = distributedLock;
+        _distributedCache = distributedCache;
+        _handoffStore = handoffStore;
+        _redirectUriValidator = redirectUriValidator;
+        _tenantDomainRepository = tenantDomainRepository;
+        _federationOptions = federationOptions;
     }
 
+    /// <summary>
+    /// Verifies the TOTP or backup code and issues JWT + refresh tokens.
+    /// </summary>
     public async Task<Result<Verify2FAResult>> Handle(
         Verify2FACommand request,
         CancellationToken ct
     )
     {
-        // Decrypt TenantId for deterministic tenant-aware resolution
-        Guid? requestedTenantId = null;
-        if (!string.IsNullOrWhiteSpace(request.TenantId))
+        if (
+            string.IsNullOrWhiteSpace(request.TwoFactorPendingToken)
+            && (
+                !string.IsNullOrWhiteSpace(request.ReturnOrigin)
+                || !string.IsNullOrWhiteSpace(request.ReturnPath)
+            )
+        )
         {
-            requestedTenantId = _idEncryption.TryDecrypt(request.TenantId);
-            if (requestedTenantId == Guid.Empty) requestedTenantId = null;
+            return Error.Forbidden(
+                "HANDOFF_REQUIRES_PENDING_TICKET",
+                "Cross-origin post-MFA handoff requires a pending external authentication ticket."
+            );
         }
 
-        // Find admin using deterministic tenant-aware resolution
-        // Same isolation as login handler: root domain → system admins only, subdomain → tenant admins only
-        var admin = await _adminRepository.GetByIdentifierForLoginAsync(request.Identifier, requestedTenantId, ct);
-        if (admin == null)
-        {
+        var resolved = await ResolveAdminForVerificationAsync(request, ct);
+        if (resolved.Failure is not null)
+            return resolved.Failure;
+
+        var admin = resolved.Admin;
+        if (admin is null)
             return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
-        }
 
-        // Check tenant suspension FIRST (before IsActive)
-        // Suspension deactivates all admins, so show the real reason instead of generic "account deactivated"
-        if (admin.Tenant != null && admin.Tenant.IsSuspended)
-        {
-            var isCanceled = admin.Tenant.SuspensionType == "Canceled";
-            var locKey = isCanceled ? "auth.tenantCanceled" : "auth.tenantSuspended";
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l[locKey]);
-        }
-
-        // Block deactivated admins
-        if (!admin.IsActive)
-        {
-            return Error.Unauthorized(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
-        }
-
-        // Check if locked out
-        if (admin.LockoutEnd.HasValue && admin.LockoutEnd > DateTime.UtcNow)
-        {
-            return Error.Unauthorized(ErrorCodes.AccountLocked, _l["auth.accountLocked"]);
-        }
-
-        // Verify password again for security
-        if (!_passwordHasher.Verify(request.Password, admin.PasswordHash))
-        {
-            admin.FailedLoginAttempts++;
-            if (admin.FailedLoginAttempts >= _securityOptions.MaxFailedAttempts)
-            {
-                admin.LockoutEnd = DateTime.UtcNow.AddMinutes(_securityOptions.LockoutMinutes);
-            }
-            await _unitOfWork.SaveChangesAsync(ct);
-            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
-        }
-
-        // Check if 2FA is enabled
-        if (!admin.IsTwoFactorEnabled || string.IsNullOrEmpty(admin.TwoFactorSecret))
-        {
-            return Error.Validation(ErrorCodes.TwoFactorNotEnabled, _l["twoFactor.notEnabled"]);
-        }
-
-        var isBackupCode = false;
-
-        // 1. Try TOTP code first
-        if (!admin.VerifyTotpCode(request.TwoFactorCode, _tfaService.VerifyCode))
-        {
-            // 2. Fallback: Try valid backup code
-            if (admin.VerifyAndConsumeBackupCode(request.TwoFactorCode, _tfaService.HashBackupCode))
-            {
-                isBackupCode = true;
-            }
-            else
-            {
-                return Error.Validation(
-                    ErrorCodes.TwoFactorInvalidCode,
-                    _l["twoFactor.invalidCode"]
-                );
-            }
-        }
-
-        // Only track TOTP replay if we actually used a TOTP code (not a backup code)
-        if (!isBackupCode)
-        {
-            // Prevent code reuse within 60 seconds for TOTP
-            if (!admin.CheckAndTrackTotpReplay(request.TwoFactorCode, _tfaService.HashCode))
-            {
-                return Error.Validation(
-                    ErrorCodes.TwoFactorCodeAlreadyUsed,
-                    _l["twoFactor.codeAlreadyUsed"]
-                );
-            }
-        }
-
-        // Get admin with roles for token generation
-        var adminWithRoles = await _adminRepository.GetWithRolesAsync(admin.Id, ct);
-        if (adminWithRoles == null)
-            return Error.Unauthorized(ErrorCodes.NotFound, _l.NotFound("admin"));
-
-        // Extract security data using the shared service
-        var tokenData = _adminSecurityService.ExtractTokenData(adminWithRoles);
-
-        // Prime the server-side permission cache
-        _permissionCache.PrimeCache(
+        await using var attemptLock = await TwoFactorAttemptLockHelper.AcquireAsync(
+            "admin",
             admin.Id,
-            tokenData.Roles,
-            tokenData.Permissions,
-            tokenData.RestrictedFields,
-            tokenData.PermissionScopes,
-            tokenData.IsSystemProtectedAdmin
-        );
-
-        // Generate lean JWT (identity claims only — includes mcp claim if forced change needed)
-        var accessToken = _jwtService.GenerateAdminToken(
-            admin.Id,
-            admin.Username,
-            tokenData.TenantId,
-            tokenData.HierarchyPath,
-            admin.MustChangePassword
-        );
-        var refreshTokenValue = _jwtService.GenerateRefreshToken();
-
-        // Create refresh token entity
-        var refreshToken = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            AdminId = admin.Id,
-            Token = refreshTokenValue,
-            CreatedAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-        };
-
-        await _refreshTokenRepository.AddAsync(refreshToken, ct);
-
-        // Update admin login info
-        admin.LastLoginAt = DateTime.UtcNow;
-        admin.FailedLoginAttempts = 0;
-        admin.LockoutEnd = null;
-
-        await _unitOfWork.SaveChangesAsync(ct);
-
-        await _auditService.LogLoginAttemptAsync(
-            admin.Username,
-            true,
-            true, // isAdmin
-            null, // no error
+            _distributedLock,
             ct
         );
-
-        var userProfile = _mapper.Map<Identity.Application.DTOs.Admin.AdminResponse>(adminWithRoles);
-
-        // Enrich with subscription status for tenant admins (same as login handler)
-        string? subscriptionStatus = null;
-        string? gracePhase = null;
-        string? editionName = null;
-
-        if (admin.TenantId.HasValue)
+        var freshAdmin = await _adminRepository.GetByIdIgnoreFiltersAsync(admin.Id, ct);
+        if (freshAdmin is not null && !ReferenceEquals(freshAdmin, admin))
         {
-            var subInfo = await _subscriptionStatusProvider.GetTenantSubscriptionInfoAsync(
-                admin.TenantId.Value, ct);
-            if (subInfo != null)
-            {
-                subscriptionStatus = subInfo.Status;
-                gracePhase = subInfo.GracePhase;
-                editionName = subInfo.EditionName;
-            }
+            admin.IsTwoFactorEnabled = freshAdmin.IsTwoFactorEnabled;
+            admin.TwoFactorSecret = freshAdmin.TwoFactorSecret;
+            admin.BackupCodesJson = freshAdmin.BackupCodesJson;
+            admin.LastTwoFactorCodeUsed = freshAdmin.LastTwoFactorCodeUsed;
+            admin.LastTwoFactorCodeUsedAt = freshAdmin.LastTwoFactorCodeUsedAt;
+            admin.FailedLoginAttempts = freshAdmin.FailedLoginAttempts;
+            admin.LockoutEnd = freshAdmin.LockoutEnd;
         }
 
-        return new Verify2FAResult(
-            AccessToken: accessToken,
-            RefreshToken: refreshTokenValue,
-            ExpiresAt: DateTime.UtcNow.AddHours(1),
-            UserProfile: userProfile,
-            MustChangePassword: admin.MustChangePassword,
-            SubscriptionStatus: subscriptionStatus,
-            GracePhase: gracePhase,
-            EditionName: editionName
+        var eligibilityError = await ValidateAdminEligibilityAsync(admin, ct);
+        if (eligibilityError is not null)
+            return eligibilityError;
+
+        var handoffOriginResult = await ValidateHandoffOriginAsync(
+            request,
+            resolved.IsPendingPath,
+            resolved.Ticket,
+            admin,
+            ct
         );
+        if (handoffOriginResult.IsFailure)
+            return handoffOriginResult.Error;
+        var handoffOrigin = handoffOriginResult.Value;
+
+        if (
+            !resolved.IsPendingPath
+            && !_passwordHasher.Verify(request.Password!, admin.PasswordHash)
+        )
+        {
+            await RecordFailed2FAAttemptAsync(admin, "Invalid password during 2FA", ct);
+            return Error.Unauthorized(ErrorCodes.InvalidCredentials, _l["auth.invalidCredentials"]);
+        }
+
+        var codeError = await VerifyTotpOrBackupCodeAsync(
+            admin,
+            request.TwoFactorCode,
+            resolved.IsPendingPath ? request.TwoFactorPendingToken : null,
+            ct
+        );
+        if (codeError is not null)
+            return codeError;
+
+        // Single use: consume the ticket atomically before issuing any session; replay fails closed.
+        if (
+            resolved.IsPendingPath
+            && await _pendingTickets.ConsumeAsync(request.TwoFactorPendingToken!, ct) is null
+        )
+        {
+            return Error.Unauthorized(ErrorCodes.InvalidToken, _l["auth.sessionExpired"]);
+        }
+
+        var staySignedIn = resolved.IsPendingPath
+            ? resolved.Ticket!.StaySignedIn
+            : request.StaySignedIn;
+        var isExternalSsoFlow =
+            resolved.IsPendingPath
+            && Identity.Application.Services.PostMfaHandoffHelper.IsFederatedSsoSource(
+                resolved.Ticket?.Source
+            );
+
+        if (_sessionIssuerService is not null)
+        {
+            var session = await _sessionIssuerService.IssueAdminSessionAsync(
+                new AdminSessionIssueRequest(
+                    Admin: admin,
+                    StaySignedIn: staySignedIn,
+                    EnforceMfaChallenge: false,
+                    TrustIdpMfa: true,
+                    MfaSatisfied: true,
+                    CheckPasswordExpiry: true,
+                    EnforceConcurrentSessionLimit: true,
+                    CommitUnitOfWork: true,
+                    RecordLoginActivity: true
+                ),
+                ct
+            );
+            if (session.IsFailure)
+                return session.Error;
+
+            await _auditService.LogLoginAttemptAsync(admin.Username, true, true, null, ct);
+            var issued = session.Value.Tokens;
+            var issuedResult = new Verify2FAResult(
+                AccessToken: issued.AccessToken,
+                RefreshToken: issued.RefreshToken,
+                ExpiresAt: issued.ExpiresAt,
+                UserProfile: issued.UserProfile,
+                MustChangePassword: issued.MustChangePassword,
+                SubscriptionStatus: issued.SubscriptionStatus,
+                GracePhase: issued.GracePhase,
+                EditionName: issued.EditionName,
+                StaySignedIn: issued.StaySignedIn,
+                RequireMfaEnrollment: issued.RequireMfaEnrollment,
+                IsExternalSsoFlow: isExternalSsoFlow
+            );
+            return await FinalizeVerify2FAResultAsync(
+                issuedResult,
+                admin,
+                resolved.Ticket,
+                handoffOrigin,
+                ct
+            );
+        }
+
+        var fallbackResult = await IssueFallbackAdmin2FASessionAsync(
+            admin,
+            staySignedIn,
+            resolved.Ticket,
+            handoffOrigin,
+            ct
+        );
+        return fallbackResult.IsSuccess && isExternalSsoFlow
+            ? Result<Verify2FAResult>.Success(
+                fallbackResult.Value with
+                {
+                    IsExternalSsoFlow = true,
+                }
+            )
+            : fallbackResult;
     }
 }

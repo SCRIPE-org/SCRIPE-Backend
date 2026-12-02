@@ -22,14 +22,18 @@ public sealed class UpdateAnswerOptionConditionsCommandHandler
     public UpdateAnswerOptionConditionsCommandHandler(
         IOnboardingAnswerOptionRepository optionRepo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _optionRepo = optionRepo;
         _unitOfWork = unitOfWork;
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result> Handle(UpdateAnswerOptionConditionsCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        UpdateAnswerOptionConditionsCommand request,
+        CancellationToken ct
+    )
     {
         var decryptedOptionId = _idEncryption.TryDecrypt(request.OptionId);
         if (decryptedOptionId is null || decryptedOptionId == Guid.Empty)
@@ -48,17 +52,27 @@ public sealed class UpdateAnswerOptionConditionsCommandHandler
             if (string.IsNullOrWhiteSpace(dto.DependsOnQuestionKey))
                 continue;
 
-            if (!Enum.TryParse<ConditionMatchMode>(dto.MatchMode, ignoreCase: true, out var matchMode))
+            if (
+                !Enum.TryParse<ConditionMatchMode>(
+                    dto.MatchMode,
+                    ignoreCase: true,
+                    out var matchMode
+                )
+            )
                 matchMode = ConditionMatchMode.AnyOf;
 
-            option.Conditions.Add(new OnboardingAnswerOptionCondition
-            {
-                Id = Guid.NewGuid(),
-                AnswerOptionId = optionId,
-                DependsOnQuestionKey = dto.DependsOnQuestionKey.Trim(),
-                MatchValues = dto.MatchValues.Where(v => !string.IsNullOrWhiteSpace(v)).ToList(),
-                MatchMode = matchMode,
-            });
+            option.Conditions.Add(
+                new OnboardingAnswerOptionCondition
+                {
+                    Id = Guid.NewGuid(),
+                    AnswerOptionId = optionId,
+                    DependsOnQuestionKey = dto.DependsOnQuestionKey.Trim(),
+                    MatchValues = dto
+                        .MatchValues.Where(v => !string.IsNullOrWhiteSpace(v))
+                        .ToList(),
+                    MatchMode = matchMode,
+                }
+            );
         }
 
         await _unitOfWork.SaveChangesAsync(ct);

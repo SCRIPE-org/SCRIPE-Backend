@@ -15,5 +15,5 @@ public sealed class SiteSearchSpec : Specification<Site>
     public SiteSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<Site, bool>> ToExpression() =>
-          e => e.Name.ToLower().Contains(_search);
+        e => e.Name.ToLower().Contains(_search);
 }

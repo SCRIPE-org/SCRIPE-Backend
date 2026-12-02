@@ -5,7 +5,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Validator for DeletePartyOrganizationCommand.
 /// </summary>
-public sealed class DeletePartyOrganizationCommandValidator : AbstractValidator<DeletePartyOrganizationCommand>
+public sealed class DeletePartyOrganizationCommandValidator
+    : AbstractValidator<DeletePartyOrganizationCommand>
 {
     public DeletePartyOrganizationCommandValidator()
     {

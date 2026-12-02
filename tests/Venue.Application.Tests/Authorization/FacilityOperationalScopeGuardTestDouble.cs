@@ -23,25 +23,47 @@ public static class FacilityOperationalScopeGuardTestDouble
 
         public TestGuard(bool allow)
             : base(
-            Substitute.For<ICurrentUser>(),
-            Substitute.For<IVenueProfileRepository>(),
-            Substitute.For<IFacilityRepository>(),
-            Substitute.For<IOperationalScopeAccessResolver>(),
-            Substitute.For<ILocalizer>())
+                Substitute.For<ICurrentUser>(),
+                Substitute.For<IVenueProfileRepository>(),
+                Substitute.For<IFacilityRepository>(),
+                Substitute.For<IOperationalScopeAccessResolver>(),
+                Substitute.For<ILocalizer>()
+            )
         {
             _allow = allow;
         }
 
-        public override Task<Result> EnsureCanAccessSiteAsync(Guid tenantId, Guid siteId, CancellationToken ct = default) =>
-            Task.FromResult(_allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found"));
+        public override Task<Result> EnsureCanAccessSiteAsync(
+            Guid tenantId,
+            Guid siteId,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult(
+                _allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found")
+            );
 
-        public override Task<Result> EnsureCanAccessAsync(VenueProfile venue, CancellationToken ct = default) =>
-            Task.FromResult(_allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found"));
+        public override Task<Result> EnsureCanAccessAsync(
+            VenueProfile venue,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult(
+                _allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found")
+            );
 
-        public override Task<Result> EnsureCanAccessAsync(Facility facility, CancellationToken ct = default) =>
-            Task.FromResult(_allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found"));
+        public override Task<Result> EnsureCanAccessAsync(
+            Facility facility,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult(
+                _allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found")
+            );
 
-        public override Task<Result> EnsureCanAccessAsync(FacilityResourceProfile profile, CancellationToken ct = default) =>
-            Task.FromResult(_allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found"));
+        public override Task<Result> EnsureCanAccessAsync(
+            FacilityResourceProfile profile,
+            CancellationToken ct = default
+        ) =>
+            Task.FromResult(
+                _allow ? Result.Success() : Error.NotFound(ErrorCodes.NotFound, "Not found")
+            );
     }
 }

@@ -28,7 +28,8 @@ public sealed record CreateCustomFieldValidatedContext(
     Guid? ResolvedOptionSetVersionId,
     List<OptionSetItem>? OptionSetItems,
     string? ReferenceTargetEntityTypeKey,
-    Guid? ResolvedFieldGroupId);
+    Guid? ResolvedFieldGroupId
+);
 
 /// <summary>
 /// Encapsulates pre-validation, scope resolution, quota verification,
@@ -69,7 +70,8 @@ public sealed class CreateCustomFieldValidator
         IFieldRestrictionQuery fieldRestrictions,
         ILocalizer localizer,
         ITenantEncryptionKeyRepository? tenantKeys = null,
-        IKeyManagementProvider? platformKeyProvider = null)
+        IKeyManagementProvider? platformKeyProvider = null
+    )
     {
         _entityTypes = entityTypes;
         _registry = registry;
@@ -95,20 +97,23 @@ public sealed class CreateCustomFieldValidator
     /// <returns>A successful result containing <see cref="CreateCustomFieldValidatedContext"/>, or a validation error.</returns>
     public async Task<Result<CreateCustomFieldValidatedContext>> ValidateAsync(
         CreateCustomFieldCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!_entityTypes.IsRegistered(request.EntityTypeKey))
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+            );
         }
 
         if (!_registry.TryGet(request.ValueType, out var handler) || handler is null)
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unsupportedValueType", new { valueType = request.ValueType }]);
+                _l["customFields.unsupportedValueType", new { valueType = request.ValueType }]
+            );
         }
 
         var scope = _scopePolicy.ResolveCreateScope(request.Scope, request.IsGlobal);
@@ -122,13 +127,23 @@ public sealed class CreateCustomFieldValidator
 
         if (resolvedTenantId is { } tenantId)
         {
-            var maxFields = await _featureChecker.GetLimitAsync(tenantId, "CustomFields.Fields.MaxPerTenant", ct);
+            var maxFields = await _featureChecker.GetLimitAsync(
+                tenantId,
+                "CustomFields.Fields.MaxPerTenant",
+                ct
+            );
             if (maxFields >= 0)
             {
-                var currentCount = await _repository.CountAsync(x => x.TenantId == tenantId && !x.IsDeleted, ct);
+                var currentCount = await _repository.CountAsync(
+                    x => x.TenantId == tenantId && !x.IsDeleted,
+                    ct
+                );
                 if (currentCount >= maxFields)
                 {
-                    return Error.Validation(ErrorCodes.ValidationFailed, $"Maximum custom fields limit reached ({maxFields}).");
+                    return Error.Validation(
+                        ErrorCodes.ValidationFailed,
+                        $"Maximum custom fields limit reached ({maxFields})."
+                    );
                 }
             }
         }
@@ -140,12 +155,18 @@ public sealed class CreateCustomFieldValidator
         {
             if (!_registry.OwnsOptions(request.ValueType))
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.optionSetNotAllowedForType"]);
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["customFields.optionSetNotAllowedForType"]
+                );
             }
 
             if (_setVersions is null || _sets is null || _items is null)
             {
-                return Error.Validation(ErrorCodes.ValidationFailed, "Option set repositories not available.");
+                return Error.Validation(
+                    ErrorCodes.ValidationFailed,
+                    "Option set repositories not available."
+                );
             }
 
             var decryptedVersionId = _idEncryption.TryDecrypt(request.OptionSetVersionId);
@@ -153,45 +174,77 @@ public sealed class CreateCustomFieldValidator
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity(OptionSets.OptionSetRefusals.VersionEntity) }]);
+                    _l[
+                        "entity.invalidId",
+                        new { entity = _l.Entity(OptionSets.OptionSetRefusals.VersionEntity) }
+                    ]
+                );
             }
 
             var optionSetVersion = await _setVersions.GetByIdAsync(decryptedVersionId.Value, ct);
-            if (optionSetVersion is null || optionSetVersion.IsDeleted || optionSetVersion.Status != FieldVersionStatus.Published)
+            if (
+                optionSetVersion is null
+                || optionSetVersion.IsDeleted
+                || optionSetVersion.Status != FieldVersionStatus.Published
+            )
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSets.OptionSetRefusals.VersionEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSets.OptionSetRefusals.VersionEntity)
+                );
             }
 
             var optionSet = await _sets.GetByIdAsync(optionSetVersion.OptionSetId, ct);
             if (optionSet is null || optionSet.IsDeleted)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSets.OptionSetRefusals.SetEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSets.OptionSetRefusals.SetEntity)
+                );
             }
 
             if (resolvedTenantId is null && optionSet.TenantId is not null)
             {
                 return Error.Validation(
                     ErrorCodes.ValidationFailed,
-                    _l["customFields.platformFieldCannotBindTenantOptionSet"]);
+                    _l["customFields.platformFieldCannotBindTenantOptionSet"]
+                );
             }
 
-            if (resolvedTenantId is not null && optionSet.TenantId is not null && optionSet.TenantId != resolvedTenantId)
+            if (
+                resolvedTenantId is not null
+                && optionSet.TenantId is not null
+                && optionSet.TenantId != resolvedTenantId
+            )
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSets.OptionSetRefusals.SetEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSets.OptionSetRefusals.SetEntity)
+                );
             }
 
             resolvedOptionSetVersionId = optionSetVersion.Id;
-            var fetchedItems = await _items.GetByVersionIdAsync(resolvedOptionSetVersionId.Value, ct);
+            var fetchedItems = await _items.GetByVersionIdAsync(
+                resolvedOptionSetVersionId.Value,
+                ct
+            );
             if (fetchedItems.Count == 0)
             {
-                return Error.Validation(ErrorCodes.Required, _l["customFields.optionSets.itemsRequired"]);
+                return Error.Validation(
+                    ErrorCodes.Required,
+                    _l["customFields.optionSets.itemsRequired"]
+                );
             }
             optionSetItems = fetchedItems.ToList();
         }
 
         if (resolvedOptionSetVersionId is null)
         {
-            var optionsError = _registry.ValidateOptionsOwnership(request.ValueType, request.Options, _l);
+            var optionsError = _registry.ValidateOptionsOwnership(
+                request.ValueType,
+                request.Options,
+                _l
+            );
             if (optionsError is not null)
             {
                 return optionsError;
@@ -199,21 +252,30 @@ public sealed class CreateCustomFieldValidator
         }
 
         var validatorError = ValidatorKindOwnership.ValidateValidator(
-            request.ValueType, request.ValidatorKind, request.ValidatorParam, _l);
+            request.ValueType,
+            request.ValidatorKind,
+            request.ValidatorParam,
+            _l
+        );
         if (validatorError is not null)
         {
             return validatorError;
         }
 
         var referenceTarget = _registry.NormalizeTargetEntityType(
-            request.ValueType, request.ReferenceTargetEntityTypeKey, _l);
+            request.ValueType,
+            request.ReferenceTargetEntityTypeKey,
+            _l
+        );
         if (referenceTarget.IsFailure)
         {
             return referenceTarget.Error;
         }
 
-        if (isGloballyAvailable
-            && await _repository.TenantKeyExistsAsync(request.EntityTypeKey, request.Key, ct))
+        if (
+            isGloballyAvailable
+            && await _repository.TenantKeyExistsAsync(request.EntityTypeKey, request.Key, ct)
+        )
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("customField"));
         }
@@ -228,12 +290,15 @@ public sealed class CreateCustomFieldValidator
             if (resource is not null)
             {
                 var restrictedElsewhere = await _fieldRestrictions.GetFieldsRestrictedByAnyoneAsync(
-                    resource, ct);
+                    resource,
+                    ct
+                );
                 if (restrictedElsewhere.Contains(request.Key))
                 {
                     return Error.Validation(
                         ErrorCodes.ValidationFailed,
-                        _l["customFields.requiredFieldIsRestricted", new { key = request.Key }]);
+                        _l["customFields.requiredFieldIsRestricted", new { key = request.Key }]
+                    );
                 }
             }
         }
@@ -249,7 +314,11 @@ public sealed class CreateCustomFieldValidator
                     {
                         return Error.Validation(
                             "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED",
-                            _l["customFields.encryptionKeyRequired", "Tenant encryption key must be initialized and active before creating confidential or secret custom fields."]);
+                            _l[
+                                "customFields.encryptionKeyRequired",
+                                "Tenant encryption key must be initialized and active before creating confidential or secret custom fields."
+                            ]
+                        );
                     }
                 }
             }
@@ -257,7 +326,11 @@ public sealed class CreateCustomFieldValidator
             {
                 return Error.Validation(
                     "PLATFORM_ENCRYPTION_KEY_REQUIRED",
-                    _l["customFields.platformKeyRequired", "Platform encryption key must be active before creating global confidential or secret custom fields."]);
+                    _l[
+                        "customFields.platformKeyRequired",
+                        "Platform encryption key must be active before creating global confidential or secret custom fields."
+                    ]
+                );
             }
         }
 
@@ -269,7 +342,8 @@ public sealed class CreateCustomFieldValidator
             {
                 return Error.NotFound(
                     ErrorCodes.InvalidId,
-                    _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]);
+                    _l["entity.invalidId", new { entity = _l.Entity("fieldGroup") }]
+                );
             }
 
             var group = await _fieldGroups.GetByIdAsync(decryptedGroupId.Value, ct);
@@ -285,7 +359,10 @@ public sealed class CreateCustomFieldValidator
 
             if (group.EntityTypeKey != request.EntityTypeKey)
             {
-                return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.groups.entityTypeMismatch"]);
+                return Error.Validation(
+                    ErrorCodes.InvalidFormat,
+                    _l["customFields.groups.entityTypeMismatch"]
+                );
             }
 
             resolvedFieldGroupId = group.Id;
@@ -297,6 +374,7 @@ public sealed class CreateCustomFieldValidator
             resolvedOptionSetVersionId,
             optionSetItems,
             referenceTarget.Value,
-            resolvedFieldGroupId);
+            resolvedFieldGroupId
+        );
     }
 }

@@ -1,5 +1,5 @@
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
@@ -7,14 +7,14 @@ using Core.Infrastructure.Database;
 using Core.Infrastructure.Persistence;
 using Integrations.Application;
 using Integrations.Application.Abstractions;
+using Integrations.Domain.Entities;
 using Integrations.Domain.Interfaces;
 using Integrations.Infrastructure.BackgroundJobs;
-using Integrations.Infrastructure.Providers;
 using Integrations.Infrastructure.Persistence;
 using Integrations.Infrastructure.Persistence.Repositories;
+using Integrations.Infrastructure.Providers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Integrations.Domain.Entities;
 
 namespace Integrations.Infrastructure;
 
@@ -30,7 +30,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddIntegrationsModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddIntegrationsApplication();
@@ -46,45 +47,59 @@ public static class DependencyInjection
         // Register Integrations context in the outbox processing registry
         services.AddOutboxProcessing<IntegrationsDbContext>();
 
+        // Register Integrations context for durable idempotency receipts
+        services.AddModuleReceiptContext<IntegrationsDbContext>("Integrations");
+
         // Register UnitOfWork for Integrations context
         services.AddScoped<IIntegrationsUnitOfWork, IntegrationsUnitOfWork>();
 
         // Register repositories
         services.AddScoped<IIntegrationRepository, IntegrationRepository>();
-        services.AddScoped<Core.Domain.Abstractions.IWebhookRepository, Integrations.Infrastructure.Persistence.Repositories.WebhookRepository>();
-        services.AddScoped<IRepository<ApiKey, Guid>>(sp =>
-            new Repository<ApiKey, Guid>(sp.GetRequiredService<IntegrationsDbContext>()));
+        services.AddScoped<
+            Core.Domain.Abstractions.IWebhookRepository,
+            Integrations.Infrastructure.Persistence.Repositories.WebhookRepository
+        >();
+        services.AddScoped<IRepository<ApiKey, Guid>>(sp => new Repository<ApiKey, Guid>(
+            sp.GetRequiredService<IntegrationsDbContext>()
+        ));
 
-        services.AddScoped<IRepository<ApiKeyUsageLog, Guid>>(sp =>
-            new Repository<ApiKeyUsageLog, Guid>(sp.GetRequiredService<IntegrationsDbContext>()));
+        services.AddScoped<IRepository<ApiKeyUsageLog, Guid>>(sp => new Repository<
+            ApiKeyUsageLog,
+            Guid
+        >(sp.GetRequiredService<IntegrationsDbContext>()));
 
-        services.AddScoped<IRepository<ApiKeyDailyStats, Guid>>(sp =>
-            new Repository<ApiKeyDailyStats, Guid>(sp.GetRequiredService<IntegrationsDbContext>()));
+        services.AddScoped<IRepository<ApiKeyDailyStats, Guid>>(sp => new Repository<
+            ApiKeyDailyStats,
+            Guid
+        >(sp.GetRequiredService<IntegrationsDbContext>()));
 
-        services.AddScoped<IRepository<ApiKeyScopeChangeLog, Guid>>(sp =>
-            new Repository<ApiKeyScopeChangeLog, Guid>(sp.GetRequiredService<IntegrationsDbContext>()));
+        services.AddScoped<IRepository<ApiKeyScopeChangeLog, Guid>>(sp => new Repository<
+            ApiKeyScopeChangeLog,
+            Guid
+        >(sp.GetRequiredService<IntegrationsDbContext>()));
 
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<IntegrationsSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<IntegrationsSoftDeleteCleanupJob>());
+            sp.GetRequiredService<IntegrationsSoftDeleteCleanupJob>()
+        );
 
         // Register new API Key background jobs (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<ApiKeyStatsAggregatorJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<ApiKeyStatsAggregatorJob>());
+            sp.GetRequiredService<ApiKeyStatsAggregatorJob>()
+        );
 
         services.AddScoped<ApiKeyUsageLogCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<ApiKeyUsageLogCleanupJob>());
+            sp.GetRequiredService<ApiKeyUsageLogCleanupJob>()
+        );
 
         services.AddScoped<ApiKeyQuotaResetJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<ApiKeyQuotaResetJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<ApiKeyQuotaResetJob>());
 
         services.AddScoped<ApiKeyQuotaAlertJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<ApiKeyQuotaAlertJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<ApiKeyQuotaAlertJob>());
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new IntegrationsModuleRegistration());

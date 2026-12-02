@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -7,7 +8,6 @@ using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Providers;
-using AwesomeAssertions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
@@ -23,9 +23,12 @@ namespace CustomFields.Application.Tests.Commands;
 /// </summary>
 public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
 {
-    private readonly ICustomFieldRepository _customFields = Substitute.For<ICustomFieldRepository>();
-    private readonly IFieldDefinitionRepository _fieldDefinitions = Substitute.For<IFieldDefinitionRepository>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldRepository _customFields =
+        Substitute.For<ICustomFieldRepository>();
+    private readonly IFieldDefinitionRepository _fieldDefinitions =
+        Substitute.For<IFieldDefinitionRepository>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly SweepOrphanedFieldDefinitionTwinsCommandHandler _handler;
@@ -33,37 +36,52 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
     public SweepOrphanedFieldDefinitionTwinsCommandHandlerTests()
     {
         _handler = new SweepOrphanedFieldDefinitionTwinsCommandHandler(
-            _customFields, _fieldDefinitions, _unitOfWork, _currentUser, _l);
+            _customFields,
+            _fieldDefinitions,
+            _unitOfWork,
+            _currentUser,
+            _l
+        );
 
         _currentUser.IsSuperAdmin.Returns(true);
-        _customFields.GetAllDeletedIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllDeletedIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<Guid>());
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldDefinition>());
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(0));
     }
 
-    private static FieldDefinition Twin(Guid id, Guid? tenantId = null) => new()
-    {
-        Id = id,
-        TenantId = tenantId,
-        EntityTypeKey = "party.person",
-        StableKey = "shirt_size",
-        LabelEn = "Shirt Size",
-        Status = FieldDefinitionStatus.Published,
-    };
+    private static FieldDefinition Twin(Guid id, Guid? tenantId = null) =>
+        new()
+        {
+            Id = id,
+            TenantId = tenantId,
+            EntityTypeKey = "party.person",
+            StableKey = "shirt_size",
+            LabelEn = "Shirt Size",
+            Status = FieldDefinitionStatus.Published,
+        };
 
     [Fact]
     public async Task Handle_ShouldReturnForbidden_WhenNotSuperAdmin()
     {
         _currentUser.IsSuperAdmin.Returns(false);
 
-        var result = await _handler.Handle(new SweepOrphanedFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new SweepOrphanedFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _customFields.DidNotReceive().GetAllDeletedIdsIgnoringTenantAsync(Arg.Any<CancellationToken>());
+        await _customFields
+            .DidNotReceive()
+            .GetAllDeletedIdsIgnoringTenantAsync(Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -73,13 +91,20 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
         // deletedSourceIds.Count == 0 is a deliberate short-circuit in the handler --
         // no point calling GetByIdsIgnoringTenantAsync (or SaveChangesAsync) with an
         // empty id set.
-        var result = await _handler.Handle(new SweepOrphanedFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new SweepOrphanedFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsSweptCount.Should().Be(0);
         result.Value.TwinsSweptIds.Should().BeEmpty();
-        await _fieldDefinitions.DidNotReceive().GetByIdsIgnoringTenantAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _fieldDefinitions
+            .DidNotReceive()
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -95,17 +120,24 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
         // everything else [already handled] untouched" rather than erroring on it.
         var orphanedId = Guid.NewGuid();
         var alreadySweptId = Guid.NewGuid();
-        _customFields.GetAllDeletedIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllDeletedIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { orphanedId, alreadySweptId });
 
         var orphanedTwin = Twin(orphanedId);
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
                 Arg.Is<IReadOnlyCollection<Guid>>(ids =>
-                    ids.Count == 2 && ids.Contains(orphanedId) && ids.Contains(alreadySweptId)),
-                Arg.Any<CancellationToken>())
+                    ids.Count == 2 && ids.Contains(orphanedId) && ids.Contains(alreadySweptId)
+                ),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldDefinition> { orphanedTwin });
 
-        var result = await _handler.Handle(new SweepOrphanedFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new SweepOrphanedFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsSweptCount.Should().Be(1);
@@ -119,15 +151,22 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
     {
         var firstId = Guid.NewGuid();
         var secondId = Guid.NewGuid();
-        _customFields.GetAllDeletedIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
+        _customFields
+            .GetAllDeletedIdsIgnoringTenantAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { firstId, secondId });
         var firstTwin = Twin(firstId);
         var secondTwin = Twin(secondId);
-        _fieldDefinitions.GetByIdsIgnoringTenantAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _fieldDefinitions
+            .GetByIdsIgnoringTenantAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldDefinition> { firstTwin, secondTwin });
 
-        var result = await _handler.Handle(new SweepOrphanedFieldDefinitionTwinsCommand(), CancellationToken.None);
+        var result = await _handler.Handle(
+            new SweepOrphanedFieldDefinitionTwinsCommand(),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.TwinsSweptCount.Should().Be(2);
@@ -147,7 +186,8 @@ public sealed class SweepOrphanedFieldDefinitionTwinsCommandHandlerTests
         // misuse, but every tenant's permission catalog would carry an operation that
         // always 403s for them. A dedicated test against the real registration (not
         // just a one-time reviewer read) is what actually prevents this regressing.
-        var permission = new CustomFieldsPermissionProvider().GetPermissions()
+        var permission = new CustomFieldsPermissionProvider()
+            .GetPermissions()
             .Single(p => p.Resource == "custom-fields" && p.Action == "sweep-orphaned-twins");
 
         permission.PlatformOnly.Should().BeTrue();

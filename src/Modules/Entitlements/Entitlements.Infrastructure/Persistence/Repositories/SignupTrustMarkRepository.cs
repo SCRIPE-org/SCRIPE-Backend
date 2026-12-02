@@ -9,7 +9,8 @@ namespace Entitlements.Infrastructure.Persistence.Repositories;
 /// Defines utility methods and parameters for the Signup Trust Mark Repository component within the identity, billing, or system layers.
 /// </summary>
 public class SignupTrustMarkRepository
-    : Repository<SignupTrustMark, Guid>, ISignupTrustMarkRepository
+    : Repository<SignupTrustMark, Guid>,
+        ISignupTrustMarkRepository
 {
     public SignupTrustMarkRepository(EntitlementsDbContext context)
         : base(context) { }
@@ -21,7 +22,8 @@ public class SignupTrustMarkRepository
 
     public async Task<IReadOnlyList<SignupTrustMark>> GetActiveAsync(
         bool realDataOnly,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking().Where(m => m.IsActive);
 

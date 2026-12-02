@@ -9,7 +9,9 @@ namespace Marketplace.Infrastructure.Persistence.Repositories;
 /// EF Core repository implementation for <see cref="DeveloperPayout"/> entities.
 /// Provides paginated retrieval scoped to a specific developer profile for the earnings dashboard.
 /// </summary>
-public class DeveloperPayoutRepository : Repository<DeveloperPayout, Guid>, IDeveloperPayoutRepository
+public class DeveloperPayoutRepository
+    : Repository<DeveloperPayout, Guid>,
+        IDeveloperPayoutRepository
 {
     /// <summary>Initializes the repository with the Marketplace database context.</summary>
     public DeveloperPayoutRepository(MarketplaceDbContext context)
@@ -21,7 +23,11 @@ public class DeveloperPayoutRepository : Repository<DeveloperPayout, Guid>, IDev
     /// Eager-loads the developer profile for display name mapping.
     /// </summary>
     public async Task<(List<DeveloperPayout> Items, int Total)> GetPagedByDeveloperAsync(
-        Guid developerProfileId, int page, int pageSize, CancellationToken ct = default)
+        Guid developerProfileId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking()
             .Include(p => p.DeveloperProfile)

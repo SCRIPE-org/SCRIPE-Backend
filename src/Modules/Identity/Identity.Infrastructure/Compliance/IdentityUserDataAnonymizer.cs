@@ -15,10 +15,17 @@ public class IdentityUserDataAnonymizer(
     ILogger<IdentityUserDataAnonymizer> logger
 ) : IUserDataAnonymizer
 {
+    /// <inheritdoc />
     public string ModuleName => "Identity";
 
+    /// <inheritdoc />
     public async Task<AnonymizationResult> AnonymizeUserDataAsync(
-        Guid subjectId, SubjectType subjectType, string anonymizedToken, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        string anonymizedToken,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         var fieldsAnonymized = 0;
 
@@ -26,49 +33,145 @@ public class IdentityUserDataAnonymizer(
         {
             if (subjectType == SubjectType.Admin)
             {
-                var updated = await context.Admins
-                    .Where(a => a.Id == subjectId && !a.Email.StartsWith("ANONYMIZED-"))
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(a => a.FirstName, anonymizedToken)
-                        .SetProperty(a => a.LastName, anonymizedToken)
-                        .SetProperty(a => a.Email, $"{anonymizedToken}@anonymized.invalid")
-                        .SetProperty(a => a.PhoneNumber, (string?)null),
-                        ct);
+                var targetAdmin = await context
+                    .Admins.AsNoTracking()
+                    .IgnoreQueryFilters()
+                    .Where(a =>
+                        a.Id == subjectId && (!tenantId.HasValue || a.TenantId == tenantId.Value)
+                    )
+                    .Select(a => new { a.IsProtected })
+                    .FirstOrDefaultAsync(ct);
+
+                if (targetAdmin is null)
+                {
+                    return new AnonymizationResult(ModuleName, 0, Success: true);
+                }
+
+                if (targetAdmin.IsProtected)
+                {
+                    return new AnonymizationResult(
+                        ModuleName,
+                        0,
+                        Success: false,
+                        Error: "Protected administrators cannot be anonymized."
+                    );
+                }
+
+                var updated = await context
+                    .Admins.IgnoreQueryFilters()
+                    .Where(a =>
+                        a.Id == subjectId
+                        && !a.IsProtected
+                        && (!tenantId.HasValue || a.TenantId == tenantId.Value)
+                        && !a.Email.StartsWith("ANONYMIZED-")
+                    )
+                    .ExecuteUpdateAsync(
+                        s =>
+                            s.SetProperty(a => a.FirstName, anonymizedToken)
+                                .SetProperty(a => a.LastName, anonymizedToken)
+                                .SetProperty(a => a.Email, $"{anonymizedToken}@anonymized.invalid")
+                                .SetProperty(a => a.PhoneNumber, (string?)null),
+                        ct
+                    );
 
                 fieldsAnonymized += updated * 4;
 
-                // Anonymize IP addresses in refresh tokens
-                var ipUpdated = await context.RefreshTokens
-                    .Where(t => t.AdminId == subjectId && t.IpAddress != null && !t.IpAddress.StartsWith("ANONYMIZED"))
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(t => t.IpAddress, "ANONYMIZED"),
-                        ct);
+                // Anonymize IP addresses and revoke active refresh tokens owned by the home-tenant admin
+                var nowUtc = DateTime.UtcNow;
+                var ipUpdated = await context
+                    .RefreshTokens.IgnoreQueryFilters()
+                    .Where(t =>
+                        t.AdminId == subjectId
+                        && (
+                            !tenantId.HasValue
+                            || (
+                                t.Admin != null
+                                && t.Admin.TenantId == tenantId.Value
+                                && !t.Admin.IsProtected
+                            )
+                        )
+                        && (
+                            (t.IpAddress != null && !t.IpAddress.StartsWith("ANONYMIZED"))
+                            || t.RevokedAt == null
+                        )
+                    )
+                    .ExecuteUpdateAsync(
+                        s =>
+                            s.SetProperty(t => t.IpAddress, "ANONYMIZED")
+                                .SetProperty(t => t.RevokedAt, t => t.RevokedAt ?? nowUtc),
+                        ct
+                    );
 
                 fieldsAnonymized += ipUpdated;
+
+                // Remove linked ExternalLogins (which hold external IdP Email PII) within the verified tenant scope
+                var externalDeleted = await context
+                    .ExternalLogins.IgnoreQueryFilters()
+                    .Where(e =>
+                        e.AdminId == subjectId
+                        && (
+                            !tenantId.HasValue
+                            || (
+                                e.Admin != null
+                                && e.Admin.TenantId == tenantId.Value
+                                && !e.Admin.IsProtected
+                            )
+                        )
+                    )
+                    .ExecuteDeleteAsync(ct);
+
+                fieldsAnonymized += externalDeleted;
             }
             else
             {
-                var updated = await context.Users
-                    .Where(u => u.Id == subjectId && u.Email != null && !u.Email.StartsWith("ANONYMIZED-"))
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(u => u.FirstName, anonymizedToken)
-                        .SetProperty(u => u.LastName, anonymizedToken)
-                        .SetProperty(u => u.Email, $"{anonymizedToken}@anonymized.invalid")
-                        .SetProperty(u => u.PhoneNumber, (string?)null),
-                        ct);
+                var updated = await context
+                    .Users.IgnoreQueryFilters()
+                    .Where(u =>
+                        u.Id == subjectId
+                        && (!tenantId.HasValue || u.TenantId == tenantId.Value)
+                        && u.Email != null
+                        && !u.Email.StartsWith("ANONYMIZED-")
+                    )
+                    .ExecuteUpdateAsync(
+                        s =>
+                            s.SetProperty(u => u.FirstName, anonymizedToken)
+                                .SetProperty(u => u.LastName, anonymizedToken)
+                                .SetProperty(u => u.Email, $"{anonymizedToken}@anonymized.invalid")
+                                .SetProperty(u => u.PhoneNumber, (string?)null),
+                        ct
+                    );
 
                 fieldsAnonymized += updated * 4;
+
+                var userExternalDeleted = await context
+                    .ExternalLogins.IgnoreQueryFilters()
+                    .Where(e =>
+                        e.UserId == subjectId
+                        && (
+                            !tenantId.HasValue
+                            || (e.User != null && e.User.TenantId == tenantId.Value)
+                        )
+                    )
+                    .ExecuteDeleteAsync(ct);
+
+                fieldsAnonymized += userExternalDeleted;
             }
 
             logger.LogInformation(
                 "[Identity] Anonymized {Count} PII fields for subject {SubjectId}",
-                fieldsAnonymized, subjectId);
+                fieldsAnonymized,
+                subjectId
+            );
 
             return new AnonymizationResult(ModuleName, fieldsAnonymized, Success: true);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "[Identity] Anonymization failed for subject {SubjectId}", subjectId);
+            logger.LogError(
+                ex,
+                "[Identity] Anonymization failed for subject {SubjectId}",
+                subjectId
+            );
             return new AnonymizationResult(ModuleName, 0, Success: false, Error: ex.Message);
         }
     }
@@ -92,7 +195,13 @@ public class IdentityUserDataAnonymizer(
     /// policy instead of hiding it behind a plausible number.
     /// </para>
     /// </summary>
-    public async Task<RetentionEnforcementOutcome> EnforceRetentionPolicyAsync(Guid tenantId, string category, int retentionDays, string expiryAction, CancellationToken ct = default)
+    public async Task<RetentionEnforcementOutcome> EnforceRetentionPolicyAsync(
+        Guid tenantId,
+        string category,
+        int retentionDays,
+        string expiryAction,
+        CancellationToken ct = default
+    )
     {
         var cutoffDate = DateTime.UtcNow.AddDays(-retentionDays);
         var recordsProcessed = 0;
@@ -104,17 +213,24 @@ public class IdentityUserDataAnonymizer(
             return RetentionEnforcementOutcome.NotApplicable(
                 category == RetentionCategoryNames.LoginHistory
                     ? "Identity has no login-history table. Login events are AuditLog rows and belong "
-                      + "to the AuditLogs category, not to Identity."
-                    : $"Identity holds no data for category '{category}'.");
+                        + "to the AuditLogs category, not to Identity."
+                    : $"Identity holds no data for category '{category}'."
+            );
         }
 
         try
         {
             {
                 // Soft deleted users past retention period
-                var deletedUsers = await context.Users
-                    .IgnoreQueryFilters()
-                    .Where(u => u.TenantId == tenantId && u.IsDeleted && u.DeletedAt < cutoffDate && u.Email != null && !u.Email.StartsWith("ANONYMIZED-"))
+                var deletedUsers = await context
+                    .Users.IgnoreQueryFilters()
+                    .Where(u =>
+                        u.TenantId == tenantId
+                        && u.IsDeleted
+                        && u.DeletedAt < cutoffDate
+                        && u.Email != null
+                        && !u.Email.StartsWith("ANONYMIZED-")
+                    )
                     .ToListAsync(ct);
 
                 if (deletedUsers.Count != 0)
@@ -123,7 +239,8 @@ public class IdentityUserDataAnonymizer(
                     {
                         foreach (var user in deletedUsers)
                         {
-                            var token = $"ANONYMIZED-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(user.Id.ToByteArray())).ToLowerInvariant()[..16]}";
+                            var token =
+                                $"ANONYMIZED-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(user.Id.ToByteArray())).ToLowerInvariant()[..16]}";
                             user.FirstName = token;
                             user.LastName = token;
                             user.Email = $"{token}@anonymized.invalid";
@@ -142,27 +259,14 @@ public class IdentityUserDataAnonymizer(
             // Logged for context, then RETHROWN. Swallowing it and returning a count reported a failed
             // enforcement as a successful one: RetentionEnforcementJob only marks an execution
             // unsuccessful when an anonymizer THROWS.
-            logger.LogError(ex, "[Identity] Retention enforcement failed for category {Category}", category);
+            logger.LogError(
+                ex,
+                "[Identity] Retention enforcement failed for category {Category}",
+                category
+            );
             throw;
         }
 
         return RetentionEnforcementOutcome.Processed(recordsProcessed);
     }
-}
-
-/// <summary>
-/// The <c>RetentionCategory</c> member names Identity recognises, as strings.
-///
-/// <para>
-/// Identity cannot reference <c>Compliance.Domain</c>, so the vocabulary genuinely cannot be
-/// compiler-checked here — which is exactly how the previous code came to test for a name that was
-/// never a member. Naming them in one place at least makes the coupling visible and greppable, and
-/// <c>RetentionCategoryNameDriftTests</c> pins them against the real enum from a test project that
-/// can see both.
-/// </para>
-/// </summary>
-internal static class RetentionCategoryNames
-{
-    internal const string UserProfile = "UserProfile";
-    internal const string LoginHistory = "LoginHistory";
 }

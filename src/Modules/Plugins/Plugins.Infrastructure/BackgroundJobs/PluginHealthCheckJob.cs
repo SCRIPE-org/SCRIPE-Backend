@@ -41,7 +41,8 @@ public class PluginHealthCheckJob(
     public string JobId => "plugins-health-check";
     public string CronExpression => "*/5 * * * *";
 
-    private readonly PluginHealthCheckOptions _options = options?.Value ?? new PluginHealthCheckOptions();
+    private readonly PluginHealthCheckOptions _options =
+        options?.Value ?? new PluginHealthCheckOptions();
 
     public async Task ExecuteAsync(CancellationToken ct)
     {
@@ -60,28 +61,39 @@ public class PluginHealthCheckJob(
         var tier2 = await installationRepo.GetActiveTier2ForHealthCheckAsync(ct);
 
         // Select candidates due for health check (respecting shard and circuit breaker backoff)
-        var candidates = tier2.Where(i =>
-            IsDueForCheck(i, utcNow, currentShard, shardCount, _options.StaleWindowMinutes)
-        ).ToList();
+        var candidates = tier2
+            .Where(i =>
+                IsDueForCheck(i, utcNow, currentShard, shardCount, _options.StaleWindowMinutes)
+            )
+            .ToList();
 
         if (candidates.Count == 0)
         {
             logger.LogDebug(
                 "PluginHealthCheck: shard {Shard}/{Total} — no candidates due this tick ({TotalTier2} total installations in catalog)",
-                currentShard, shardCount, tier2.Count);
+                currentShard,
+                shardCount,
+                tier2.Count
+            );
             return;
         }
 
         logger.LogInformation(
             "PluginHealthCheck: shard {Shard}/{Total} — probing {Count} of {Total2} Tier 2 installations",
-            currentShard, shardCount, candidates.Count, tier2.Count);
+            currentShard,
+            shardCount,
+            candidates.Count,
+            tier2.Count
+        );
 
         var maxConcurrency = Math.Max(1, _options.MaxConcurrentChecks);
         using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
         var http = httpClientFactory.CreateClient("PluginHealthCheck");
 
         // Step 1: Run HTTP I/O probes concurrently (decoupled from DbContext to guarantee thread safety)
-        var probeTasks = candidates.Select(inst => ProbeOneAsync(inst, http, semaphore, ct)).ToArray();
+        var probeTasks = candidates
+            .Select(inst => ProbeOneAsync(inst, http, semaphore, ct))
+            .ToArray();
         var probeResults = await Task.WhenAll(probeTasks);
 
         // Step 2: Apply updates sequentially to DbContext (100% thread safe)
@@ -107,12 +119,12 @@ public class PluginHealthCheckJob(
         return consecutiveFails switch
         {
             <= 0 => TimeSpan.Zero,
-            1 => TimeSpan.FromMinutes(5),                 // Transient blip: re-verify on next 5-min tick
-            2 => TimeSpan.FromMinutes(10),                // Quick confirmation retry before circuit trips
-            >= 3 and <= 5 => TimeSpan.FromMinutes(30),    // Circuit OPEN: backoff 30 minutes
-            >= 6 and <= 10 => TimeSpan.FromHours(2),      // Circuit OPEN: backoff 2 hours
-            >= 11 and <= 20 => TimeSpan.FromHours(6),     // Circuit OPEN: backoff 6 hours
-            _ => TimeSpan.FromHours(24)                   // Dead host / quarantined: backoff 24 hours
+            1 => TimeSpan.FromMinutes(5), // Transient blip: re-verify on next 5-min tick
+            2 => TimeSpan.FromMinutes(10), // Quick confirmation retry before circuit trips
+            >= 3 and <= 5 => TimeSpan.FromMinutes(30), // Circuit OPEN: backoff 30 minutes
+            >= 6 and <= 10 => TimeSpan.FromHours(2), // Circuit OPEN: backoff 2 hours
+            >= 11 and <= 20 => TimeSpan.FromHours(6), // Circuit OPEN: backoff 6 hours
+            _ => TimeSpan.FromHours(24), // Dead host / quarantined: backoff 24 hours
         };
     }
 
@@ -124,7 +136,8 @@ public class PluginHealthCheckJob(
         DateTime utcNow,
         int currentShard,
         int shardCount,
-        int staleWindowMinutes)
+        int staleWindowMinutes
+    )
     {
         if (installation.LastHealthCheckAt == null)
             return true; // Never checked before
@@ -156,7 +169,8 @@ public class PluginHealthCheckJob(
         PluginInstallation installation,
         HttpClient http,
         SemaphoreSlim semaphore,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         await semaphore.WaitAsync(ct);
         try
@@ -164,7 +178,13 @@ public class PluginHealthCheckJob(
             var rawBaseUrl = installation.PluginDefinition?.BaseUrl;
             if (string.IsNullOrWhiteSpace(rawBaseUrl))
             {
-                return new ProbeResult(installation, false, "BaseUrl is null or empty", null, false);
+                return new ProbeResult(
+                    installation,
+                    false,
+                    "BaseUrl is null or empty",
+                    null,
+                    false
+                );
             }
 
             var url = $"{rawBaseUrl.TrimEnd('/')}/health";
@@ -172,8 +192,22 @@ public class PluginHealthCheckJob(
             // Dev mock simulation check:
             if (_options.SimulateDevMocks && IsMockHost(rawBaseUrl))
             {
-                logger.LogDebug("PluginHealthCheck: Simulated healthy probe for mock development endpoint {Url}", url);
+                logger.LogDebug(
+                    "PluginHealthCheck: Simulated healthy probe for mock development endpoint {Url}",
+                    url
+                );
                 return new ProbeResult(installation, true, null, 200, true);
+            }
+
+            if (!Core.Application.Features.Webhooks.WebhookUrlPolicy.IsStructurallyValid(url))
+            {
+                return new ProbeResult(
+                    installation,
+                    false,
+                    "Blocked non-HTTPS or disallowed plugin health-check URL.",
+                    null,
+                    false
+                );
             }
 
             var timeoutSeconds = Math.Max(1, _options.TimeoutSeconds);
@@ -237,7 +271,9 @@ public class PluginHealthCheckJob(
             {
                 var msg = httpEx.Message;
                 var colonIdx = msg.IndexOf(':');
-                return colonIdx > 0 && colonIdx < msg.Length - 1 ? msg.Substring(colonIdx + 1).Trim() : msg;
+                return colonIdx > 0 && colonIdx < msg.Length - 1
+                    ? msg.Substring(colonIdx + 1).Trim()
+                    : msg;
             }
 
             return "HTTP connection failed";
@@ -251,7 +287,8 @@ public class PluginHealthCheckJob(
         var installation = result.Installation;
         var wasHealthy = installation.HealthCheckPassing;
         var previousFails = installation.ConsecutiveHealthCheckFails;
-        var pluginKey = installation.PluginDefinition?.Key ?? installation.PluginDefinitionId.ToString();
+        var pluginKey =
+            installation.PluginDefinition?.Key ?? installation.PluginDefinitionId.ToString();
 
         installation.HealthCheckPassing = result.IsSuccess;
         installation.LastHealthCheckAt = utcNow;
@@ -264,7 +301,10 @@ public class PluginHealthCheckJob(
             {
                 logger.LogInformation(
                     "Plugin {Key} (Installation {Id}) RECOVERED to healthy state (after {Fails} consecutive failures)",
-                    pluginKey, installation.Id, previousFails);
+                    pluginKey,
+                    installation.Id,
+                    previousFails
+                );
             }
         }
         else
@@ -278,21 +318,36 @@ public class PluginHealthCheckJob(
                 // First failure transition
                 logger.LogWarning(
                     "Plugin {Key} (Installation {Id}) health check probe FAILED: {Reason}. Consecutive fails: {Fails}. Next retry in {Backoff}.",
-                    pluginKey, installation.Id, result.ErrorReason, currentFails, FormatTimeSpan(backoff));
+                    pluginKey,
+                    installation.Id,
+                    result.ErrorReason,
+                    currentFails,
+                    FormatTimeSpan(backoff)
+                );
             }
             else if (currentFails == 3)
             {
                 // Circuit Breaker Tripped to OPEN
                 logger.LogWarning(
                     "Plugin {Key} (Installation {Id}) circuit breaker TRIPPED to OPEN after {Fails} consecutive failures: {Reason}. Backing off for {Backoff}.",
-                    pluginKey, installation.Id, currentFails, result.ErrorReason, FormatTimeSpan(backoff));
+                    pluginKey,
+                    installation.Id,
+                    currentFails,
+                    result.ErrorReason,
+                    FormatTimeSpan(backoff)
+                );
             }
             else
             {
                 // Subsequent failed trial probe during backoff
                 logger.LogWarning(
                     "Plugin {Key} (Installation {Id}) trial probe failed: {Reason} (consecutive fails: {Fails}). Next backoff: {Backoff}.",
-                    pluginKey, installation.Id, result.ErrorReason, currentFails, FormatTimeSpan(backoff));
+                    pluginKey,
+                    installation.Id,
+                    result.ErrorReason,
+                    currentFails,
+                    FormatTimeSpan(backoff)
+                );
             }
         }
 

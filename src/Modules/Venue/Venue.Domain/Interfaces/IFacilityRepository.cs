@@ -1,19 +1,38 @@
-﻿using Core.Domain.Abstractions;
+using Core.Domain.Abstractions;
 using Venue.Domain.Entities;
 
 namespace Venue.Domain.Interfaces;
 
 /// <summary>Facility repository interface.</summary>
-/// <summary>
-/// Represents the IFacilityRepository type.
-/// </summary>
 public interface IFacilityRepository : IRepository<Facility, Guid>
 {
+    /// <summary>Returns a paged list of facilities matching optional scope and search criteria.</summary>
     Task<(IReadOnlyList<Facility> Items, int TotalCount)> GetPagedAsync(
-        int page, int pageSize, string? search = null, IReadOnlyCollection<Guid>? allowedIds = null, CancellationToken ct = default);
+        int page,
+        int pageSize,
+        string? search = null,
+        IReadOnlyCollection<Guid>? allowedIds = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Returns a paged, server-sorted list of facilities using allowlisted column keys.</summary>
+    Task<(IReadOnlyList<Facility> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid>? allowedIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, allowedIds, ct);
 
     /// <summary>Code is unique within its owning venue, not tenant-wide.</summary>
-    Task<bool> CodeExistsAsync(Guid venueProfileId, string code, Guid? excludeId = null, CancellationToken ct = default);
+    Task<bool> CodeExistsAsync(
+        Guid venueProfileId,
+        string code,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>Total non-deleted facilities for the tenant — the Venue.MaxFacilities quota boundary.</summary>
     Task<int> CountForTenantAsync(CancellationToken ct = default);
@@ -21,5 +40,9 @@ public interface IFacilityRepository : IRepository<Facility, Guid>
     /// <summary>Used to block deletion of a facility that still owns non-deleted resource profiles.</summary>
     Task<bool> HasResourceProfilesAsync(Guid facilityId, CancellationToken ct = default);
 
-    Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(Guid tenantId, CancellationToken ct = default);
+    /// <summary>Returns site and facility scope target tuples for authorization indexing within a tenant.</summary>
+    Task<IReadOnlyList<(Guid SiteId, Guid FacilityId, Guid ResourceId)>> GetAllTargetsAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 }

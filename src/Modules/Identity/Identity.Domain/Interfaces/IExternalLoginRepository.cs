@@ -6,7 +6,7 @@ namespace Identity.Domain.Interfaces;
 /// <summary>
 /// Interface detailing the abstract methods and method signatures for handling external login repository actions.
 /// </summary>
-public interface IExternalLoginRepository : IRepository<ExternalLogin, Guid>
+public partial interface IExternalLoginRepository : IRepository<ExternalLogin, Guid>
 {
     /// <summary>
     /// Find an external login by provider name and provider key.

@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
 using Identity.Domain.Enums;
@@ -23,19 +23,27 @@ public sealed class VerifySignupOtpCommandHandler
     private readonly IConfiguration _configuration;
     private readonly ILogger<VerifySignupOtpCommandHandler> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="VerifySignupOtpCommandHandler"/> class.
+    /// </summary>
     public VerifySignupOtpCommandHandler(
         IOtpService otpService,
         IConfiguration configuration,
-        ILogger<VerifySignupOtpCommandHandler> logger)
+        ILogger<VerifySignupOtpCommandHandler> logger
+    )
     {
         _otpService = otpService;
         _configuration = configuration;
         _logger = logger;
     }
 
+    /// <summary>
+    /// Handles the verify signup otp operation.
+    /// </summary>
     public async Task<Result<SignupOtpVerificationResult>> Handle(
         VerifySignupOtpCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var email = request.Email.Trim().ToLowerInvariant();
 
@@ -45,25 +53,31 @@ public sealed class VerifySignupOtpCommandHandler
             email,
             request.Code,
             OtpPurpose.SignupEmailVerification,
-            ct);
+            ct
+        );
 
         if (!result.IsValid)
         {
             _logger.LogWarning(
                 "Signup OTP verification failed for email hash {EmailHash}. Remaining: {Remaining}",
                 email.GetHashCode(),
-                result.RemainingAttempts);
+                result.RemainingAttempts
+            );
 
             return new SignupOtpVerificationResult(
                 IsValid: false,
                 VerificationToken: null,
-                Error: "Invalid or expired verification code");
+                Error: "Invalid or expired verification code"
+            );
         }
 
-        var secret = _configuration["Jwt:Secret"];
+        var secret = _configuration["SignupSecurity:HmacKey"] ?? _configuration["Jwt:Secret"];
         if (string.IsNullOrEmpty(secret))
         {
-            return Error.Problem("jwt_not_configured", "Jwt:Secret not configured");
+            return Error.Problem(
+                "signup_hmac_not_configured",
+                "SignupSecurity:HmacKey or Jwt:Secret not configured"
+            );
         }
 
         // Generate a signed verification token proving email ownership
@@ -72,12 +86,14 @@ public sealed class VerifySignupOtpCommandHandler
 
         _logger.LogInformation(
             "Signup OTP verified for email hash {EmailHash}",
-            email.GetHashCode());
+            email.GetHashCode()
+        );
 
         return new SignupOtpVerificationResult(
             IsValid: true,
             VerificationToken: token,
-            Error: null);
+            Error: null
+        );
     }
 
     /// <summary>
@@ -94,27 +110,44 @@ public sealed class VerifySignupOtpCommandHandler
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
         var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
 
-        var payloadBase64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(payload))
-            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        var hashBase64 = Convert.ToBase64String(hash)
-            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var payloadBase64 = Convert
+            .ToBase64String(Encoding.UTF8.GetBytes(payload))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+        var hashBase64 = Convert
+            .ToBase64String(hash)
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
 
         return $"{payloadBase64}.{hashBase64}";
     }
-
 
     /// <summary>
     /// Verify a previously issued verification token.
     /// Checks HMAC signature, expiry (15 min), and email match.
     /// Used by RegisterTenantSelfServiceCommandHandler.
     /// </summary>
-    public static bool ValidateVerificationToken(
-        string token, string email, string jwtSecret)
+    public static bool ValidateVerificationToken(string token, string email, string jwtSecret) =>
+        TryValidateAndExtractNonce(token, email, jwtSecret, out _);
+
+    /// <summary>
+    /// Verifies a previously issued verification token and outputs its single-use nonce.
+    /// </summary>
+    public static bool TryValidateAndExtractNonce(
+        string token,
+        string email,
+        string jwtSecret,
+        out string nonce
+    )
     {
+        nonce = string.Empty;
         try
         {
             var parts = token.Split('.');
-            if (parts.Length != 2) return false;
+            if (parts.Length != 2)
+                return false;
 
             // Restore base64 padding
             var payloadBase64 = parts[0].Replace('-', '+').Replace('_', '/');
@@ -122,7 +155,7 @@ public sealed class VerifySignupOtpCommandHandler
             {
                 2 => "==",
                 3 => "=",
-                _ => ""
+                _ => "",
             };
 
             var hashBase64 = parts[1].Replace('-', '+').Replace('_', '/');
@@ -130,7 +163,7 @@ public sealed class VerifySignupOtpCommandHandler
             {
                 2 => "==",
                 3 => "=",
-                _ => ""
+                _ => "",
             };
 
             var payload = Encoding.UTF8.GetString(Convert.FromBase64String(payloadBase64));
@@ -145,7 +178,8 @@ public sealed class VerifySignupOtpCommandHandler
 
             // Parse payload
             var segments = payload.Split('|');
-            if (segments.Length != 3) return false;
+            if (segments.Length != 3 || string.IsNullOrWhiteSpace(segments[2]))
+                return false;
 
             var tokenEmail = segments[0];
             var timestamp = long.Parse(segments[1]);
@@ -159,6 +193,7 @@ public sealed class VerifySignupOtpCommandHandler
             if (DateTimeOffset.UtcNow - tokenTime > TimeSpan.FromMinutes(15))
                 return false;
 
+            nonce = segments[2];
             return true;
         }
         catch

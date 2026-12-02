@@ -1,13 +1,13 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Events;
-using AwesomeAssertions;
 using NSubstitute;
+using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Application.Commands;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
-using OrganizationCore.Application.Abstractions;
 
 namespace OrganizationCore.Application.Tests.Commands;
 
@@ -17,7 +17,8 @@ public sealed class DeleteTeamCommandHandlerTests
 {
     private readonly ITeamRepository _repository = Substitute.For<ITeamRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IOrganizationCoreUnitOfWork _unitOfWork = Substitute.For<IOrganizationCoreUnitOfWork>();
+    private readonly IOrganizationCoreUnitOfWork _unitOfWork =
+        Substitute.For<IOrganizationCoreUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly DeleteTeamCommandHandler _handler;
@@ -25,7 +26,13 @@ public sealed class DeleteTeamCommandHandlerTests
 
     public DeleteTeamCommandHandlerTests()
     {
-        _handler = new DeleteTeamCommandHandler(_repository, _idEncryption, _unitOfWork, _l, _currentUser);
+        _handler = new DeleteTeamCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -38,7 +45,9 @@ public sealed class DeleteTeamCommandHandlerTests
 
         _currentUser.TenantId.Returns(_ownTenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -64,12 +73,18 @@ public sealed class DeleteTeamCommandHandlerTests
 
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         await _handler.Handle(command, CancellationToken.None);
 
         existingEntity.DomainEvents.Should().HaveCount(1);
-        var raised = existingEntity.DomainEvents.Single().Should().BeOfType<EntityDeletedEvent>().Subject;
+        var raised = existingEntity
+            .DomainEvents.Single()
+            .Should()
+            .BeOfTypeAndWhich<EntityDeletedEvent>()
+            .Subject;
         raised.EntityTypeKey.Should().Be("organization.team");
         raised.EntityId.Should().Be(decryptedGuid);
         raised.TenantId.Should().Be(tenantId);
@@ -101,7 +116,9 @@ public sealed class DeleteTeamCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act
@@ -128,7 +145,9 @@ public sealed class DeleteTeamCommandHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid, TenantId = entityTenantId };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

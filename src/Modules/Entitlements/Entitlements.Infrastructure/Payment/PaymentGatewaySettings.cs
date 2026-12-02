@@ -1,5 +1,3 @@
-
-
 namespace Entitlements.Infrastructure.Payment;
 
 /// <summary>

@@ -1,7 +1,7 @@
 using Compliance.Domain.Entities;
+using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.Regulations;
 
@@ -9,11 +9,16 @@ namespace Compliance.Application.Commands.Regulations;
 /// Executes the business operations for processing the <see cref="DeleteRegulation"/> command.
 /// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class DeleteRegulationCommandHandler(IComplianceUnitOfWork unitOfWork, IRegulationProfileRepository repository) : IRequestHandler<DeleteRegulationCommand, Result>
+public sealed class DeleteRegulationCommandHandler(
+    IComplianceUnitOfWork unitOfWork,
+    IRegulationProfileRepository repository
+) : IRequestHandler<DeleteRegulationCommand, Result>
 {
-    public async Task<Result> Handle(DeleteRegulationCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        DeleteRegulationCommand request,
+        CancellationToken cancellationToken
+    )
     {
-
         var regulation = await repository.GetByIdAsync(request.Id, cancellationToken);
 
         if (regulation == null)

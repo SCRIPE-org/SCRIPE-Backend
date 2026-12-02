@@ -84,6 +84,8 @@ public interface IAnalyticsRecorder
 /// </summary>
 public sealed class NoOpAnalyticsRecorder : IAnalyticsRecorder
 {
-    public Task<Result<Guid>> RecordAsync(RecordAnalyticsEvent evt, CancellationToken ct = default) =>
-        Task.FromResult(Result.Success(Guid.Empty));
+    public Task<Result<Guid>> RecordAsync(
+        RecordAnalyticsEvent evt,
+        CancellationToken ct = default
+    ) => Task.FromResult(Result.Success(Guid.Empty));
 }

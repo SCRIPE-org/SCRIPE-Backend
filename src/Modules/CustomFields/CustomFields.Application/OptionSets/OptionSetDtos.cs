@@ -32,7 +32,8 @@ public sealed record OptionSetResponse(
     bool IsPlatformOwned,
     int VersionCount,
     string? PublishedVersionId,
-    int? PublishedVersionNumber);
+    int? PublishedVersionNumber
+);
 
 /// <summary>One version of a set, without its items -- the shape a detail screen lists.</summary>
 /// <summary>
@@ -43,7 +44,8 @@ public sealed record OptionSetVersionSummaryResponse(
     int VersionNumber,
     FieldVersionStatus Status,
     DateTime? PublishedAtUtc,
-    int ItemCount);
+    int ItemCount
+);
 
 /// <summary>A set together with its whole version chain.</summary>
 /// <summary>
@@ -51,7 +53,8 @@ public sealed record OptionSetVersionSummaryResponse(
 /// </summary>
 public sealed record OptionSetDetailResponse(
     OptionSetResponse Set,
-    IReadOnlyList<OptionSetVersionSummaryResponse> Versions);
+    IReadOnlyList<OptionSetVersionSummaryResponse> Versions
+);
 
 /// <summary>One item of a version.</summary>
 /// <summary>
@@ -65,7 +68,8 @@ public sealed record OptionSetItemResponse(
     string? Color,
     string? IconKey,
     int SortOrder,
-    FieldOptionStatus Status);
+    FieldOptionStatus Status
+);
 
 /// <summary>One version of a set with its full item list -- what a bind decision is made against.</summary>
 /// <summary>
@@ -77,4 +81,5 @@ public sealed record OptionSetVersionResponse(
     int VersionNumber,
     FieldVersionStatus Status,
     DateTime? PublishedAtUtc,
-    IReadOnlyList<OptionSetItemResponse> Items);
+    IReadOnlyList<OptionSetItemResponse> Items
+);

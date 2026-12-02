@@ -1,6 +1,6 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Services;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
@@ -20,7 +20,8 @@ public class EntityReadAuthorizerTests
     private const string Permission = "staff-members.view";
 
     private readonly IEntityTypeRegistry _entityTypes = new EntityTypeRegistry();
-    private readonly IEntityExistenceRegistry _existence = Substitute.For<IEntityExistenceRegistry>();
+    private readonly IEntityExistenceRegistry _existence =
+        Substitute.For<IEntityExistenceRegistry>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly Guid _id = Guid.NewGuid();
 
@@ -38,12 +39,19 @@ public class EntityReadAuthorizerTests
     private EntityReadAuthorizer Authorizer() =>
         new(_entityTypes, _existence, _currentUser, NullLogger<EntityReadAuthorizer>.Instance);
 
-    private void Permitted(bool value = true) => _currentUser.HasPermission(Permission).Returns(value);
+    private void Permitted(bool value = true) =>
+        _currentUser.HasPermission(Permission).Returns(value);
 
     private void Resolvable(bool canAnswer = true, bool exists = true)
     {
         _existence.CanAnswerFor(Arg.Any<string>()).Returns(canAnswer);
-        _existence.ExistsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+        _existence
+            .ExistsAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(exists);
     }
 
@@ -72,7 +80,8 @@ public class EntityReadAuthorizerTests
 
         (await Authorizer().CanReadAsync(key, _id)).Should().BeFalse();
         (await Authorizer().ExplainAsync(key, _id))
-            .Should().Be(EntityReadDenialReason.UnknownEntityType);
+            .Should()
+            .Be(EntityReadDenialReason.UnknownEntityType);
     }
 
     [Fact]
@@ -92,11 +101,18 @@ public class EntityReadAuthorizerTests
 
         (await Authorizer().CanReadAsync(Key, _id)).Should().BeFalse();
         (await Authorizer().ExplainAsync(Key, _id))
-            .Should().Be(EntityReadDenialReason.MissingPermission);
+            .Should()
+            .Be(EntityReadDenialReason.MissingPermission);
 
         // Ordered cheapest-first on purpose: a denied caller must not cost a database round trip.
-        await _existence.DidNotReceive().ExistsAsync(
-            Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _existence
+            .DidNotReceive()
+            .ExistsAsync(
+                Arg.Any<string>(),
+                Arg.Any<Guid>(),
+                Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -123,7 +139,8 @@ public class EntityReadAuthorizerTests
 
         (await Authorizer().CanReadAsync(Key, _id)).Should().BeFalse();
         (await Authorizer().ExplainAsync(Key, _id))
-            .Should().Be(EntityReadDenialReason.NoCheckerRegistered);
+            .Should()
+            .Be(EntityReadDenialReason.NoCheckerRegistered);
     }
 
     [Fact]
@@ -134,7 +151,8 @@ public class EntityReadAuthorizerTests
 
         (await Authorizer().CanReadAsync(Key, _id)).Should().BeFalse();
         (await Authorizer().ExplainAsync(Key, _id))
-            .Should().Be(EntityReadDenialReason.NotFoundOrForeignTenant);
+            .Should()
+            .Be(EntityReadDenialReason.NotFoundOrForeignTenant);
     }
 
     // ── Tenant scoping is the owning module's job ────────────────────────────────────────────
@@ -150,8 +168,9 @@ public class EntityReadAuthorizerTests
 
         await Authorizer().CanReadAsync(Key, _id);
 
-        await _existence.Received(1).ExistsAsync(
-            Key, _id, Arg.Is<Guid?>(t => t == null), Arg.Any<CancellationToken>());
+        await _existence
+            .Received(1)
+            .ExistsAsync(Key, _id, Arg.Is<Guid?>(t => t == null), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
@@ -40,7 +40,10 @@ public sealed class UpdatePartyRelationshipFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdatePartyRelationshipCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdatePartyRelationshipCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdatePartyRelationshipCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _entityId = Guid.NewGuid();

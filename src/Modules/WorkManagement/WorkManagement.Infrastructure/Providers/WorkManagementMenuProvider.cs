@@ -22,7 +22,7 @@ namespace WorkManagement.Infrastructure.Providers;
 /// The real "WorkManagement.Access" edition feature flag (see
 /// WorkManagementFeatureProvider, actively enforced by EditionSeeder) moved
 /// from the workspace level down to this group's MenuItemDefinition.FeatureFlag.
-/// GetMyMenuQueryHandler enforces both: the outer "hrms" workspace still needs
+/// GetAuthorizedNavigationQueryHandler enforces both: the outer "hrms" workspace still needs
 /// Hrms.Access to be visible/unlocked at all, and this group additionally needs
 /// WorkManagement.Access (per-item FeatureFlag is enforced in IsVisible) — so
 /// tenant entitlement gating for Work Items is preserved, now double-scoped
@@ -36,19 +36,20 @@ public sealed class WorkManagementMenuProvider : IModuleMenuProvider
 {
     public string ModuleName => "WorkManagement";
 
-    public WorkspaceDefinition Workspace => new(
-        Key: "hrms",
-        NameEn: "Staff Management",
-        NameAr: "إدارة الموارد البشرية",
-        Icon: "Users",
-        SortOrder: 10,
-        ColorHue: 179,
-        ColorChroma: 0.18,
-        Type: WorkspaceType.Module,
-        ContextScope: WorkspaceContextScope.TenantOnly,
-        FeatureFlag: "Hrms.Access",
-        HomeRoute: "/hrms"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "hrms",
+            NameEn: "Staff Management",
+            NameAr: "إدارة الموارد البشرية",
+            Icon: "Users",
+            SortOrder: 10,
+            ColorHue: 179,
+            ColorChroma: 0.18,
+            Type: WorkspaceType.Module,
+            ContextScope: WorkspaceContextScope.TenantOnly,
+            FeatureFlag: "Hrms.Access",
+            HomeRoute: null
+        );
 
     public IReadOnlyList<MenuItemDefinition> GetMenuItems() =>
         new List<MenuItemDefinition>
@@ -66,10 +67,15 @@ public sealed class WorkManagementMenuProvider : IModuleMenuProvider
                 FeatureFlag: "WorkManagement.Access",
                 Children: new List<MenuItemDefinition>
                 {
-                    new(Slug: "work-items", NameEn: "Work Items",
+                    new(
+                        Slug: "work-items",
+                        NameEn: "Work Items",
                         NameAr: "عناصر العمل",
-                        Route: "/work-items", Icon: "List", SortOrder: 1,
-                        Resource: "work-items"),
+                        Route: "/work-items",
+                        Icon: "List",
+                        SortOrder: 1,
+                        Resource: "work-items"
+                    ),
                 }.AsReadOnly()
             ),
         }.AsReadOnly();

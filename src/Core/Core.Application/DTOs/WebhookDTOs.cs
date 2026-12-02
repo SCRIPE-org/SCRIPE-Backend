@@ -16,7 +16,7 @@ public sealed record WebhookSubscriptionResponse(
     string? Description,
     string[] Events,
     bool IsActive,
-    string Secret,
+    [property: AstraFlow.Security.AstraSensitive] string Secret,
     bool HasPreviousSecret,
     DateTime? PreviousSecretExpiresAt,
     int MaxRetries,
@@ -206,6 +206,4 @@ public sealed record UpdateWebhookRequest(
 /// <summary>
 /// Request body for bulk toggle operations.
 /// </summary>
-public sealed record BulkToggleWebhookRequest(
-    bool IsActive
-);
+public sealed record BulkToggleWebhookRequest(bool IsActive);

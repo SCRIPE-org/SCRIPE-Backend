@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Handler for DeleteStaffCompetencyCommand
 /// </summary>
-public sealed class DeleteStaffCompetencyCommandHandler : IRequestHandler<DeleteStaffCompetencyCommand, Result>
+public sealed class DeleteStaffCompetencyCommandHandler
+    : IRequestHandler<DeleteStaffCompetencyCommand, Result>
 {
     private readonly IStaffCompetencyRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -22,7 +23,8 @@ public sealed class DeleteStaffCompetencyCommandHandler : IRequestHandler<Delete
         IStaffCompetencyRepository repository,
         IIdEncryptionService idEncryption,
         IHrmsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -37,7 +39,8 @@ public sealed class DeleteStaffCompetencyCommandHandler : IRequestHandler<Delete
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffCompetency") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("staffCompetency") }]
+            );
         }
         var id = decrypted.Value;
 

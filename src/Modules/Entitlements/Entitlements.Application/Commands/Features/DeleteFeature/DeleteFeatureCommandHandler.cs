@@ -1,10 +1,10 @@
-using Entitlements.Application.Commands.Features.DeleteFeature;
-using Entitlements.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Features.DeleteFeature;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Commands.Features.DeleteFeature;
@@ -20,10 +20,10 @@ public sealed class DeleteFeatureCommandHandler : IRequestHandler<DeleteFeatureC
     private readonly ILocalizer _l;
 
     public DeleteFeatureCommandHandler(
-    IFeatureRepository repository,
-    IIdEncryptionService idEncryption,
-    IEntitlementsUnitOfWork unitOfWork,
-    ILocalizer localizer
+        IFeatureRepository repository,
+        IIdEncryptionService idEncryption,
+        IEntitlementsUnitOfWork unitOfWork,
+        ILocalizer localizer
     )
     {
         _repository = repository;
@@ -38,8 +38,8 @@ public sealed class DeleteFeatureCommandHandler : IRequestHandler<DeleteFeatureC
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
-            ErrorCodes.InvalidId,
-            _l["entity.invalidId", new { entity = _l.Entity("feature") }]
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("feature") }]
             );
         }
         var id = decryptedId.Value;

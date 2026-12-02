@@ -98,7 +98,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task Fence_ShouldAcceptAFileOwnedByTheRecordBeingWritten(MediaReferenceHandlerKind kind)
+    public async Task Fence_ShouldAcceptAFileOwnedByTheRecordBeingWritten(
+        MediaReferenceHandlerKind kind
+    )
     {
         // The only shape that is allowed through, and it is asserted to return the SAME instance the
         // synchronous half produced -- not merely "success". A fence that succeeded while substituting
@@ -107,7 +109,12 @@ public sealed class MediaReferenceOwnerFenceTests
         _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, MediaReferenceHarness.RecordId);
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeSameAs(validated);
@@ -116,7 +123,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task Fence_ShouldMatchTheOwnerEntityTypeCaseInsensitively(MediaReferenceHandlerKind kind)
+    public async Task Fence_ShouldMatchTheOwnerEntityTypeCaseInsensitively(
+        MediaReferenceHandlerKind kind
+    )
     {
         // The owner key on the CONTEXT is the registry's canonical casing (the save handler resolves it
         // through IEntityTypeRegistry). The key stored on a media row need not be: a row written before
@@ -124,10 +133,19 @@ public sealed class MediaReferenceOwnerFenceTests
         // only. Refusing over that would be refusing over nothing, and would look to an operator
         // exactly like the cross-tenant refusal -- the one message that must mean only one thing.
         var fileId = Guid.NewGuid();
-        _h.StoreFile(fileId, MediaReferenceHarness.StaffKey.ToUpperInvariant(), MediaReferenceHarness.RecordId);
+        _h.StoreFile(
+            fileId,
+            MediaReferenceHarness.StaffKey.ToUpperInvariant(),
+            MediaReferenceHarness.RecordId
+        );
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -137,7 +155,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task Fence_ShouldRefuseAFileOwnedByADifferentRecordOfTheSameType(MediaReferenceHandlerKind kind)
+    public async Task Fence_ShouldRefuseAFileOwnedByADifferentRecordOfTheSameType(
+        MediaReferenceHandlerKind kind
+    )
     {
         // The id half of the pair, isolated: same entity type, different row. This is the case a check
         // that compared only the TYPE would wave through, and it is the ordinary shape of the attack --
@@ -146,7 +166,12 @@ public sealed class MediaReferenceOwnerFenceTests
         _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, Guid.NewGuid());
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         AssertOwnerMismatch(result);
     }
@@ -154,7 +179,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task Fence_ShouldRefuseAFileOwnedByTheSameIdUnderADifferentEntityType(MediaReferenceHandlerKind kind)
+    public async Task Fence_ShouldRefuseAFileOwnedByTheSameIdUnderADifferentEntityType(
+        MediaReferenceHandlerKind kind
+    )
     {
         // The type half of the pair, isolated: the SAME Guid, owned by identity.user rather than by the
         // staff member being written. A check that compared only the id would wave this through, and
@@ -164,7 +191,12 @@ public sealed class MediaReferenceOwnerFenceTests
         _h.StoreFile(fileId, MediaReferenceHarness.UserKey, MediaReferenceHarness.RecordId);
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         AssertOwnerMismatch(result);
     }
@@ -172,7 +204,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task Fence_ShouldRefuseAFileWithNoOwnerEntityTypeKey(MediaReferenceHandlerKind kind)
+    public async Task Fence_ShouldRefuseAFileWithNoOwnerEntityTypeKey(
+        MediaReferenceHandlerKind kind
+    )
     {
         // THE TENANT-GLOBAL ROW, and the single most important refusal in this file. A media file with
         // no owning record is precisely what MediaFile.TenantId == null describes -- a row the ambient
@@ -182,7 +216,12 @@ public sealed class MediaReferenceOwnerFenceTests
         _h.StoreFile(fileId, null, MediaReferenceHarness.RecordId);
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         AssertOwnerMismatch(result);
     }
@@ -198,7 +237,12 @@ public sealed class MediaReferenceOwnerFenceTests
         _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, null);
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         AssertOwnerMismatch(result);
     }
@@ -206,7 +250,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task Fence_ShouldRefuseAFileWhoseOwnerEntityTypeKeyIsBlank(MediaReferenceHandlerKind kind)
+    public async Task Fence_ShouldRefuseAFileWhoseOwnerEntityTypeKeyIsBlank(
+        MediaReferenceHandlerKind kind
+    )
     {
         // Whitespace, not null -- a distinct branch, because string.Equals would happily compare " "
         // to the owner key and get a clean false, which LOOKS like the same refusal but for the wrong
@@ -216,7 +262,12 @@ public sealed class MediaReferenceOwnerFenceTests
         _h.StoreFile(fileId, "   ", MediaReferenceHarness.RecordId);
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         AssertOwnerMismatch(result);
     }
@@ -224,7 +275,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task Fence_ShouldRefuseWhenBothSidesOfTheOwnerKeyAreBlank(MediaReferenceHandlerKind kind)
+    public async Task Fence_ShouldRefuseWhenBothSidesOfTheOwnerKeyAreBlank(
+        MediaReferenceHandlerKind kind
+    )
     {
         // THE CASE THAT MAKES THE BLANK CHECK LOAD-BEARING RATHER THAN DECORATIVE, and the only one
         // that can. Against a well-formed owner the blank check changes no outcome -- " " simply does
@@ -239,7 +292,12 @@ public sealed class MediaReferenceOwnerFenceTests
         var blankOwner = new ReferenceOwnerContext("   ", MediaReferenceHarness.RecordId);
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), blankOwner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            blankOwner,
+            default
+        );
 
         AssertOwnerMismatch(result);
     }
@@ -258,7 +316,12 @@ public sealed class MediaReferenceOwnerFenceTests
         _h.StoreNothing(fileId);
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -271,7 +334,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task Fence_ShouldRefuseWithoutDisclosingWhoReallyOwnsTheFile(MediaReferenceHandlerKind kind)
+    public async Task Fence_ShouldRefuseWithoutDisclosingWhoReallyOwnsTheFile(
+        MediaReferenceHandlerKind kind
+    )
     {
         // The refusal must not answer a question the caller has no permission to ask. Naming the real
         // owner would turn a fence built to stop cross-tenant reads into a cross-tenant read of its
@@ -288,16 +353,34 @@ public sealed class MediaReferenceOwnerFenceTests
         _h.StoreFile(fileId, MediaReferenceHarness.UserKey, secretOwnerId);
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         AssertOwnerMismatch(result);
 
-        var disclosed = _h.LocalizedArgumentValues("customFields.values.mediaReferenceOwnerMismatch");
-        disclosed.Should().NotBeEmpty(
-            "the refusal must name the FIELD, so there is at least one argument to inspect -- and an " +
-            "assertion over an empty collection would pass while proving nothing");
-        disclosed.Should().OnlyContain(v => !v.Contains(secretOwnerId.ToString(), StringComparison.OrdinalIgnoreCase));
-        disclosed.Should().OnlyContain(v => !v.Contains(MediaReferenceHarness.UserKey, StringComparison.OrdinalIgnoreCase));
+        var disclosed = _h.LocalizedArgumentValues(
+            "customFields.values.mediaReferenceOwnerMismatch"
+        );
+        disclosed
+            .Should()
+            .NotBeEmpty(
+                "the refusal must name the FIELD, so there is at least one argument to inspect -- and an "
+                    + "assertion over an empty collection would pass while proving nothing"
+            );
+        disclosed
+            .Should()
+            .OnlyContain(v =>
+                !v.Contains(secretOwnerId.ToString(), StringComparison.OrdinalIgnoreCase)
+            );
+        disclosed
+            .Should()
+            .OnlyContain(v =>
+                !v.Contains(MediaReferenceHarness.UserKey, StringComparison.OrdinalIgnoreCase)
+            );
         result.Error.Message.Should().NotContain(secretOwnerId.ToString());
         result.Error.Message.Should().NotContain(MediaReferenceHarness.UserKey);
     }
@@ -307,7 +390,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task ReadGate_ShouldRefuseBeforeTheMediaPortIsEverConsulted(MediaReferenceHandlerKind kind)
+    public async Task ReadGate_ShouldRefuseBeforeTheMediaPortIsEverConsulted(
+        MediaReferenceHandlerKind kind
+    )
     {
         // AN ORDERING REGRESSION HERE WOULD LEAK EXISTENCE. If the fence ran first, a caller with no
         // medias.view permission could submit guessed ids and read the outcomes apart: "not found" for
@@ -320,12 +405,20 @@ public sealed class MediaReferenceOwnerFenceTests
         // never-called port proves nothing if the refusal came from somewhere else entirely.
         var fileId = Guid.NewGuid();
         _h.StoreFile(fileId, MediaReferenceHarness.StaffKey, MediaReferenceHarness.RecordId);
-        _h.ReadAuthorizer
-            .CanReadAsync(MediaReferenceHarness.MediaKey, fileId, Arg.Any<CancellationToken>())
+        _h.ReadAuthorizer.CanReadAsync(
+                MediaReferenceHarness.MediaKey,
+                fileId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(false);
 
         var (handler, validated) = _h.Validated(kind, fileId);
-        var result = await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
+        var result = await handler.ValidateReferenceAsync(
+            validated,
+            _h.Definition(kind),
+            _h.Owner,
+            default
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Message.Should().Be("customFields.values.referenceTargetNotReadable");
@@ -335,7 +428,9 @@ public sealed class MediaReferenceOwnerFenceTests
     [Theory]
     [InlineData(MediaReferenceHandlerKind.File)]
     [InlineData(MediaReferenceHandlerKind.Image)]
-    public async Task ReadGate_ShouldStillBeAskedAboutTheMediaFileItself(MediaReferenceHandlerKind kind)
+    public async Task ReadGate_ShouldStillBeAskedAboutTheMediaFileItself(
+        MediaReferenceHandlerKind kind
+    )
     {
         // The fence is an ADDITION, never a replacement, and this is the assertion that keeps it one.
         // A subclass that stopped calling base -- because the owner pair "already proves everything" --
@@ -347,7 +442,8 @@ public sealed class MediaReferenceOwnerFenceTests
         var (handler, validated) = _h.Validated(kind, fileId);
         await handler.ValidateReferenceAsync(validated, _h.Definition(kind), _h.Owner, default);
 
-        await _h.ReadAuthorizer.Received(1)
+        await _h
+            .ReadAuthorizer.Received(1)
             .CanReadAsync(MediaReferenceHarness.MediaKey, fileId, Arg.Any<CancellationToken>());
     }
 
@@ -421,8 +517,10 @@ internal sealed class MediaReferenceHarness
     internal ILocalizer Localizer { get; } = Substitute.For<ILocalizer>();
     internal IEntityTypeRegistry EntityTypes { get; } = new EntityTypeRegistry();
     internal IIdEncryptionService IdEncryption { get; } = Substitute.For<IIdEncryptionService>();
-    internal IEntityReadAuthorizer ReadAuthorizer { get; } = Substitute.For<IEntityReadAuthorizer>();
-    internal IMediaFileOwnershipReader MediaFiles { get; } = Substitute.For<IMediaFileOwnershipReader>();
+    internal IEntityReadAuthorizer ReadAuthorizer { get; } =
+        Substitute.For<IEntityReadAuthorizer>();
+    internal IMediaFileOwnershipReader MediaFiles { get; } =
+        Substitute.For<IMediaFileOwnershipReader>();
 
     internal ReferenceOwnerContext Owner { get; } = new(StaffKey, RecordId);
 
@@ -433,56 +531,83 @@ internal sealed class MediaReferenceHarness
         // media.file registered exactly as MediaEntityTypeCatalog registers it -- the "medias"
         // permission resource and hasFrontendScreen: false -- so the allowlist and the read gate are
         // exercised against the real registration rather than a convenient one.
-        EntityTypes.Register(MediaKey, "Media", "Media File", "ملف الوسائط", "medias", hasFrontendScreen: false);
+        EntityTypes.Register(
+            MediaKey,
+            "Media",
+            "Media File",
+            "ملف الوسائط",
+            "medias",
+            hasFrontendScreen: false
+        );
         EntityTypes.Register(StaffKey, "Hrms", "Staff Member", "الموظف", "staff-members");
         EntityTypes.Register(UserKey, "Identity", "User", "المستخدم", "users");
 
         // Permissive by default, so a test has to opt IN to the denial it is about. The ordering test
         // is the one that opts out, and it is the one that matters.
-        ReadAuthorizer.CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        ReadAuthorizer
+            .CanReadAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         // A transparent, reversible stand-in: the point is that the handler decrypts on the way in AT
         // ALL, not that the cipher works, and "enc:" makes an accidentally-unencrypted id visible in an
         // assertion instead of two indistinguishable Guids.
         IdEncryption.Encrypt(Arg.Any<Guid>()).Returns(c => "enc:" + c.Arg<Guid>());
-        IdEncryption.TryDecrypt(Arg.Any<string>()).Returns(c =>
-        {
-            var raw = c.Arg<string>();
-            return raw is not null && raw.StartsWith("enc:", StringComparison.Ordinal)
-                && Guid.TryParse(raw[4..], out var id)
+        IdEncryption
+            .TryDecrypt(Arg.Any<string>())
+            .Returns(c =>
+            {
+                var raw = c.Arg<string>();
+                return
+                    raw is not null
+                    && raw.StartsWith("enc:", StringComparison.Ordinal)
+                    && Guid.TryParse(raw[4..], out var id)
                     ? id
                     : (Guid?)null;
-        });
+            });
 
-        Localizer[Arg.Any<string>()].Returns(c =>
-        {
-            _localized.Add((c.Arg<string>(), null));
-            return c.Arg<string>();
-        });
-        Localizer[Arg.Any<string>(), Arg.Any<object>()].Returns(c =>
-        {
-            _localized.Add((c.ArgAt<string>(0), c.ArgAt<object>(1)));
-            return c.ArgAt<string>(0);
-        });
+        Localizer[Arg.Any<string>()]
+            .Returns(c =>
+            {
+                _localized.Add((c.Arg<string>(), null));
+                return c.Arg<string>();
+            });
+        Localizer[Arg.Any<string>(), Arg.Any<object>()]
+            .Returns(c =>
+            {
+                _localized.Add((c.ArgAt<string>(0), c.ArgAt<object>(1)));
+                return c.ArgAt<string>(0);
+            });
     }
 
-    internal EntityReferenceValueTypeHandler Create(MediaReferenceHandlerKind kind) => kind switch
-    {
-        MediaReferenceHandlerKind.File =>
-            new FileValueTypeHandler(Localizer, EntityTypes, IdEncryption, ReadAuthorizer, MediaFiles),
-        MediaReferenceHandlerKind.Image =>
-            new ImageValueTypeHandler(Localizer, EntityTypes, IdEncryption, ReadAuthorizer, MediaFiles),
-        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
-    };
+    internal EntityReferenceValueTypeHandler Create(MediaReferenceHandlerKind kind) =>
+        kind switch
+        {
+            MediaReferenceHandlerKind.File => new FileValueTypeHandler(
+                Localizer,
+                EntityTypes,
+                IdEncryption,
+                ReadAuthorizer,
+                MediaFiles
+            ),
+            MediaReferenceHandlerKind.Image => new ImageValueTypeHandler(
+                Localizer,
+                EntityTypes,
+                IdEncryption,
+                ReadAuthorizer,
+                MediaFiles
+            ),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
 
-    internal CustomField Definition(MediaReferenceHandlerKind kind) => new()
-    {
-        Key = "medical_certificate",
-        ValueType = kind is MediaReferenceHandlerKind.File
-            ? CustomFieldValueType.File
-            : CustomFieldValueType.Image,
-    };
+    internal CustomField Definition(MediaReferenceHandlerKind kind) =>
+        new()
+        {
+            Key = "medical_certificate",
+            ValueType =
+                kind is MediaReferenceHandlerKind.File
+                    ? CustomFieldValueType.File
+                    : CustomFieldValueType.Image,
+        };
 
     /// <summary>
     /// Runs the synchronous half for real and hands back its output, because that is the only input
@@ -493,11 +618,17 @@ internal sealed class MediaReferenceHarness
     /// </summary>
     internal (EntityReferenceValueTypeHandler Handler, object? Validated) Validated(
         MediaReferenceHandlerKind kind,
-        Guid mediaFileId)
+        Guid mediaFileId
+    )
     {
         var handler = Create(kind);
-        var validated = handler.Validate(new EntityReferenceInput(MediaKey, "enc:" + mediaFileId), Definition(kind));
-        validated.IsSuccess.Should().BeTrue("the fence can only be reached through a successful Validate");
+        var validated = handler.Validate(
+            new EntityReferenceInput(MediaKey, "enc:" + mediaFileId),
+            Definition(kind)
+        );
+        validated
+            .IsSuccess.Should()
+            .BeTrue("the fence can only be reached through a successful Validate");
         return (handler, validated.Value);
     }
 
@@ -510,14 +641,17 @@ internal sealed class MediaReferenceHarness
         Guid mediaFileId,
         string? ownerEntityTypeKey,
         Guid? ownerEntityId,
-        string contentType = "image/png") =>
-        MediaFiles.GetAsync(mediaFileId, Arg.Any<CancellationToken>())
+        string contentType = "image/png"
+    ) =>
+        MediaFiles
+            .GetAsync(mediaFileId, Arg.Any<CancellationToken>())
             .Returns(new MediaFileDescriptor(ownerEntityTypeKey, ownerEntityId, contentType));
 
     /// <summary>The port finds nothing — set explicitly rather than left to the substitute's default,
     /// so the case reads as a decision instead of an omission.</summary>
     internal void StoreNothing(Guid mediaFileId) =>
-        MediaFiles.GetAsync(mediaFileId, Arg.Any<CancellationToken>())
+        MediaFiles
+            .GetAsync(mediaFileId, Arg.Any<CancellationToken>())
             .Returns((MediaFileDescriptor?)null);
 
     /// <summary>
@@ -526,11 +660,11 @@ internal sealed class MediaReferenceHarness
     /// applied to these.
     /// </summary>
     internal IReadOnlyList<string> LocalizedArgumentValues(string key) =>
-    [
-        .. _localized
-            .Where(entry => entry.Key == key)
-            .SelectMany(entry => ArgumentValues(entry.Args))
-    ];
+        [
+            .. _localized
+                .Where(entry => entry.Key == key)
+                .SelectMany(entry => ArgumentValues(entry.Args)),
+        ];
 
     private static IEnumerable<string> ArgumentValues(object? args) =>
         args is null

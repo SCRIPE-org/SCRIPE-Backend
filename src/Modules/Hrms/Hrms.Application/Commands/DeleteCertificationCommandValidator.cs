@@ -5,7 +5,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Validator for DeleteCertificationCommand.
 /// </summary>
-public sealed class DeleteCertificationCommandValidator : AbstractValidator<DeleteCertificationCommand>
+public sealed class DeleteCertificationCommandValidator
+    : AbstractValidator<DeleteCertificationCommand>
 {
     public DeleteCertificationCommandValidator()
     {

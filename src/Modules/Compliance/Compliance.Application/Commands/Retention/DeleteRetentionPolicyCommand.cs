@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Compliance.Application.Commands.Retention;
 
@@ -12,8 +13,10 @@ namespace Compliance.Application.Commands.Retention;
 public sealed record DeleteRetentionPolicyCommand(Guid TenantId, Guid PolicyId)
     : ICommand,
         IInvalidatesCache,
-        IRequireFeature
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["RetentionPolicy:"];
     public string RequiredFeatureName => "Compliance.Enabled";
 }

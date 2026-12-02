@@ -1,12 +1,11 @@
-using Entitlements.Application.Queries.Commissions.GetTopTenants;
-using Entitlements.Application.Queries.Connect;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.Exceptions;
-
+using Entitlements.Application.Queries.Commissions.GetTopTenants;
+using Entitlements.Application.Queries.Connect;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Commissions.GetTopTenants;
@@ -35,14 +34,18 @@ public sealed class GetTopTenantsQueryHandler
     )
     {
         var topTenants = await _commissionRepo.GetTopTenantsAsync(
-            request.Top, request.FromDate, ct
+            request.Top,
+            request.FromDate,
+            ct
         );
 
-        var result = topTenants.Select(t => new TopTenantResponse(
-            TenantId: _idEncryption.Encrypt(t.TenantId),
-            TotalCommission: t.TotalCommission,
-            TransactionCount: t.TransactionCount
-        )).ToList();
+        var result = topTenants
+            .Select(t => new TopTenantResponse(
+                TenantId: _idEncryption.Encrypt(t.TenantId),
+                TotalCommission: t.TotalCommission,
+                TransactionCount: t.TransactionCount
+            ))
+            .ToList();
 
         return result;
     }

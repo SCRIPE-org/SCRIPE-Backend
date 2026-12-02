@@ -1,11 +1,11 @@
+using System.Runtime.CompilerServices;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
-using System.Runtime.CompilerServices;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// AstraFlow v1.6.0 <see cref="IStreamPipelineBehavior{TRequest,TResponse}"/> that
+/// AstraFlow <see cref="IStreamPipelineBehavior{TRequest,TResponse}"/> that
 /// logs stream request initiation and yields-to completion with item count tracking.
 ///
 /// <para>
@@ -31,7 +31,8 @@ public sealed class StreamLoggingBehavior<TRequest, TResponse>
     public async IAsyncEnumerable<TResponse> Handle(
         TRequest request,
         StreamHandlerDelegate<TResponse> next,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    )
     {
         var requestType = typeof(TRequest).Name;
         var startedAt = DateTime.UtcNow;
@@ -49,6 +50,9 @@ public sealed class StreamLoggingBehavior<TRequest, TResponse>
 
         _logger.LogDebug(
             "[Stream] Completed {RequestType} — {ItemCount} items in {ElapsedMs}ms",
-            requestType, itemCount, elapsed.TotalMilliseconds);
+            requestType,
+            itemCount,
+            elapsed.TotalMilliseconds
+        );
     }
 }

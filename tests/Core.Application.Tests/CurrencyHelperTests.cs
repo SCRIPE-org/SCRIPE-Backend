@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using Core.Application.Helpers;
-using AwesomeAssertions;
 
 namespace Core.Application.Tests;
 
@@ -48,16 +48,20 @@ public sealed class CurrencyHelperTests
 
         foreach (var code in threeDecimal)
         {
-            CurrencyHelper.GetMinorUnitDigits(code).Should().Be(
-                3, $"ISO 4217 assigns three minor units to {code}");
+            CurrencyHelper
+                .GetMinorUnitDigits(code)
+                .Should()
+                .Be(3, $"ISO 4217 assigns three minor units to {code}");
         }
 
         // A spread of currencies the standard assigns two, including the ones most likely to be
         // mistaken for members: regional neighbours of the seven above.
         foreach (var code in new[] { "AED", "EGP", "MAD", "QAR", "SAR", "USD", "EUR", "GBP" })
         {
-            CurrencyHelper.GetMinorUnitDigits(code).Should().Be(
-                2, $"ISO 4217 assigns two minor units to {code}");
+            CurrencyHelper
+                .GetMinorUnitDigits(code)
+                .Should()
+                .Be(2, $"ISO 4217 assigns two minor units to {code}");
         }
     }
 
@@ -73,7 +77,8 @@ public sealed class CurrencyHelperTests
     public void ToSmallestUnit_UsesCurrencyPrecisionAndAwayFromZeroRounding(
         decimal amount,
         string currency,
-        long expected)
+        long expected
+    )
     {
         CurrencyHelper.ToSmallestUnit(amount, currency).Should().Be(expected);
     }
@@ -85,7 +90,8 @@ public sealed class CurrencyHelperTests
     public void FromSmallestUnit_UsesCurrencyPrecision(
         long amount,
         string currency,
-        decimal expected)
+        decimal expected
+    )
     {
         CurrencyHelper.FromSmallestUnit(amount, currency).Should().Be(expected);
     }

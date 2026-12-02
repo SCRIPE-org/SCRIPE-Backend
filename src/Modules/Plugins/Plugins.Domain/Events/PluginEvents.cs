@@ -7,7 +7,8 @@
 /// <summary>
 /// Represents the PluginInstalledEvent type.
 /// </summary>
-public record PluginInstalledEvent(Guid InstallationId, Guid PluginDefinitionId, Guid TenantId) : DomainEvent;
+public record PluginInstalledEvent(Guid InstallationId, Guid PluginDefinitionId, Guid TenantId)
+    : DomainEvent;
 
 /// <summary>Raised when a plugin is uninstalled from a tenant.</summary>
 /// <param name="InstallationId">The plugin installation record ID.</param>
@@ -16,7 +17,8 @@ public record PluginInstalledEvent(Guid InstallationId, Guid PluginDefinitionId,
 /// <summary>
 /// Represents the PluginUninstalledEvent type.
 /// </summary>
-public record PluginUninstalledEvent(Guid InstallationId, Guid PluginDefinitionId, Guid TenantId) : DomainEvent;
+public record PluginUninstalledEvent(Guid InstallationId, Guid PluginDefinitionId, Guid TenantId)
+    : DomainEvent;
 
 /// <summary>Raised when a plugin installation transitions to Active status.</summary>
 /// <param name="InstallationId">The plugin installation record ID.</param>
@@ -42,4 +44,9 @@ public record PluginDeactivatedEvent(Guid InstallationId, Guid TenantId) : Domai
 /// <summary>
 /// Represents the PluginVersionUpgradedEvent type.
 /// </summary>
-public record PluginVersionUpgradedEvent(Guid InstallationId, Guid TenantId, Guid OldVersionId, Guid NewVersionId) : DomainEvent;
+public record PluginVersionUpgradedEvent(
+    Guid InstallationId,
+    Guid TenantId,
+    Guid OldVersionId,
+    Guid NewVersionId
+) : DomainEvent;

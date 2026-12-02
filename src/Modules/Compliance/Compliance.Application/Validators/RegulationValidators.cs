@@ -18,7 +18,9 @@ public sealed class CreateRegulationCommandValidator : AbstractValidator<CreateR
         RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Jurisdiction).MaximumLength(200).When(v => v.Jurisdiction != null);
-        RuleFor(v => v.DefaultRetentionJson).MaximumLength(200).When(v => v.DefaultRetentionJson != null);
+        RuleFor(v => v.DefaultRetentionJson)
+            .MaximumLength(200)
+            .When(v => v.DefaultRetentionJson != null);
         RuleFor(v => v.ReferenceUrl).MaximumLength(200).When(v => v.ReferenceUrl != null);
     }
 }
@@ -34,7 +36,9 @@ public sealed class UpdateRegulationCommandValidator : AbstractValidator<UpdateR
         RuleFor(v => v.Code).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Name).NotEmpty().MaximumLength(200);
         RuleFor(v => v.Jurisdiction).MaximumLength(200).When(v => v.Jurisdiction != null);
-        RuleFor(v => v.DefaultRetentionJson).MaximumLength(200).When(v => v.DefaultRetentionJson != null);
+        RuleFor(v => v.DefaultRetentionJson)
+            .MaximumLength(200)
+            .When(v => v.DefaultRetentionJson != null);
         RuleFor(v => v.ReferenceUrl).MaximumLength(200).When(v => v.ReferenceUrl != null);
     }
 }
@@ -57,7 +61,8 @@ public sealed class AddConsentPurposeCommandValidator : AbstractValidator<AddCon
 /// <summary>
 /// Validator for UpdateConsentPurposeCommand.
 /// </summary>
-public sealed class UpdateConsentPurposeCommandValidator : AbstractValidator<UpdateConsentPurposeCommand>
+public sealed class UpdateConsentPurposeCommandValidator
+    : AbstractValidator<UpdateConsentPurposeCommand>
 {
     public UpdateConsentPurposeCommandValidator()
     {

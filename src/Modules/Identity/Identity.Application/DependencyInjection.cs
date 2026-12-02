@@ -1,6 +1,9 @@
 using System.Reflection;
 using Core.Application.Abstractions;
-using Identity.Application.Projections;
+using Core.Application.Caching;
+using Core.Application.Common;
+using Identity.Application.DTOs.Menu;
+using Identity.Application.Queries.Menu;
 using Identity.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,11 +17,37 @@ public static class DependencyInjection
     /// <summary>
     /// Add Identity Application services (for mediator assembly scanning)
     /// </summary>
-    public static IServiceCollection AddIdentityApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddIdentityApplication(this IServiceCollection services)
     {
         // Register role audit service
         services.AddScoped<IRoleAuditService, RoleAuditService>();
+        services.AddScoped<LandingTargetValidator>();
+        services.AddScoped<AdminLandingResolutionService>();
+        services.AddScoped<IWorkspaceEntryDiagnosticsService, WorkspaceEntryDiagnosticsService>();
+        services.AddScoped<
+            Identity.Application.Queries.Menu.IMenuAccessEvaluator,
+            Identity.Application.Queries.Menu.MenuAccessEvaluator
+        >();
+        services.AddScoped<
+            Identity.Application.Queries.Menu.IMenuAccessEvaluationService,
+            Identity.Application.Queries.Menu.MenuAccessEvaluationService
+        >();
+        services.AddScoped<
+            ICachePostProcessor<GetAuthorizedNavigationQuery, Result<AuthorizedNavigationResponse>>,
+            NavigationRedirectPostProcessor
+        >();
+        services.AddScoped<
+            Identity.Application.Behaviors.ISovereignAccountSecurityEvaluator,
+            Identity.Application.Behaviors.SovereignAccountSecurityEvaluator
+        >();
+        services.AddScoped<
+            Identity.Application.Abstractions.IAccountPrincipalContextResolver,
+            Identity.Application.Services.AccountPrincipalContextResolver
+        >();
+        services.AddTransient(
+            typeof(AstraFlow.Mediator.IPipelineBehavior<,>),
+            typeof(Identity.Application.Behaviors.SovereignAccountSecurityBehavior<,>)
+        );
 
         // Register account setup & activation service (cooldown, rate limiting, token dispatch)
         services.AddScoped<IAccountSetupService, AccountSetupService>();
@@ -46,10 +75,6 @@ public static class DependencyInjection
 
         // ── Tier 1 field-level security (cross-module, R6) ──────────────────────
         services.AddScoped<IFieldRestrictionQuery, FieldRestrictionQueryService>();
-
-        // ── AstraFlow Projections ──────────────────────────────────────────────
-        // Registered as scoped so they can be injected into query handlers.
-        services.AddScoped<PermissionListProjection>();
 
         return services;
     }

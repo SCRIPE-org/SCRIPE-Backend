@@ -1,4 +1,3 @@
-
 using Core.Domain.Enums;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -18,34 +17,48 @@ public class TenantPaymentGatewayRepository : ITenantPaymentGatewayRepository
         _dbContext = dbContext;
     }
 
-    public async Task<List<TenantPaymentGateway>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<List<TenantPaymentGateway>> GetByTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.Set<TenantPaymentGateway>()
+        return await _dbContext
+            .Set<TenantPaymentGateway>()
             .AsNoTracking()
             .Where(x => x.TenantId == tenantId)
             .ToListAsync(ct);
     }
 
-    public async Task<TenantPaymentGateway?> GetByTenantAndGatewayAsync(Guid tenantId, PaymentGatewayType gateway, CancellationToken ct = default)
+    public async Task<TenantPaymentGateway?> GetByTenantAndGatewayAsync(
+        Guid tenantId,
+        PaymentGatewayType gateway,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.Set<TenantPaymentGateway>()
+        return await _dbContext
+            .Set<TenantPaymentGateway>()
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.Gateway == gateway, ct);
     }
 
-    public async Task<TenantPaymentGateway?> GetDefaultForTenantAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<TenantPaymentGateway?> GetDefaultForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
-        return await _dbContext.Set<TenantPaymentGateway>()
+        return await _dbContext
+            .Set<TenantPaymentGateway>()
             .AsNoTracking()
             .Where(x => x.TenantId == tenantId && x.IsEnabled)
             .OrderByDescending(x => x.IsDefault) // Prefer explicit default first
-            .ThenByDescending(x => x.CreatedAt)  // Then newest configured
+            .ThenByDescending(x => x.CreatedAt) // Then newest configured
             .FirstOrDefaultAsync(ct);
     }
 
     public async Task<TenantPaymentGateway?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
-        return await _dbContext.Set<TenantPaymentGateway>()
+        return await _dbContext
+            .Set<TenantPaymentGateway>()
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }

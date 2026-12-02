@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CatalogPricing.Domain.PricingEngine;
 using static CatalogPricing.Domain.Tests.PricingEngine.PricingEngineTestFixtures;
 
@@ -24,7 +24,13 @@ public sealed class PricingEngineRoundingTests
         var request = Request(_offeringId, _partyId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 10.005m, currency: "USD") };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.Amount.Should().Be(10.01m); // NOT 10.00m, which banker's/ToEven rounding would give.
     }
@@ -35,7 +41,13 @@ public sealed class PricingEngineRoundingTests
         var request = Request(_offeringId, _partyId, currency: "JPY");
         var books = new[] { PriceBook(_offeringId, 1500.5m, currency: "JPY") };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.Amount.Should().Be(1501m);
     }
@@ -46,7 +58,13 @@ public sealed class PricingEngineRoundingTests
         var request = Request(_offeringId, _partyId, currency: "KWD");
         var books = new[] { PriceBook(_offeringId, 10.1235m, currency: "KWD") };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.Amount.Should().Be(10.124m);
     }
@@ -57,7 +75,13 @@ public sealed class PricingEngineRoundingTests
         var request = Request(_offeringId, _partyId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 10.005m, currency: "USD") };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.RoundingAdjustment.Should().Be(0.005m);
     }
@@ -68,8 +92,20 @@ public sealed class PricingEngineRoundingTests
         var request = Request(_offeringId, _partyId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 33.335m, currency: "USD") };
 
-        var first = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
-        var second = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
+        var first = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
+        var second = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         first.Amount.Should().Be(second.Amount);
         first.Amount.Should().Be(33.34m);
@@ -86,11 +122,27 @@ public sealed class PricingEngineRoundingTests
         var books = new[] { PriceBook(_offeringId, 100m, currency: "USD") };
         var discounts = new[]
         {
-            AmountDiscount(_offeringId, 33.335m, priority: 10, stackingPolicy: StackingPolicy.Cumulative),
-            AmountDiscount(_offeringId, 0.005m, priority: 5, stackingPolicy: StackingPolicy.Cumulative),
+            AmountDiscount(
+                _offeringId,
+                33.335m,
+                priority: 10,
+                stackingPolicy: StackingPolicy.Cumulative
+            ),
+            AmountDiscount(
+                _offeringId,
+                0.005m,
+                priority: 5,
+                stackingPolicy: StackingPolicy.Cumulative
+            ),
         };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            discounts
+        );
 
         result.Amount.Should().Be(66.66m);
     }

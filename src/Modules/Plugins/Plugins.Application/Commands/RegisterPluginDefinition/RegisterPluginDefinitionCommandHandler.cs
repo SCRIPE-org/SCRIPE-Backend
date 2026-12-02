@@ -1,7 +1,7 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Plugins.Application.Abstractions;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.RegisterPluginDefinition;
 
@@ -15,10 +15,15 @@ public sealed class RegisterPluginDefinitionCommandHandler(
     IPluginsUnitOfWork uow
 ) : IRequestHandler<RegisterPluginDefinitionCommand, Result<Guid>>
 {
-    public async Task<Result<Guid>> Handle(RegisterPluginDefinitionCommand request, CancellationToken ct)
+    public async Task<Result<Guid>> Handle(
+        RegisterPluginDefinitionCommand request,
+        CancellationToken ct
+    )
     {
         if (await pluginRepo.KeyExistsAsync(request.Key, null, ct))
-            return Result.Failure<Guid>(Error.Conflict($"Plugin key '{request.Key}' already exists"));
+            return Result.Failure<Guid>(
+                Error.Conflict($"Plugin key '{request.Key}' already exists")
+            );
 
         // G13: Validate manifest JSON structure
         if (!string.IsNullOrWhiteSpace(request.ManifestJson))
@@ -30,16 +35,22 @@ public sealed class RegisterPluginDefinitionCommandHandler(
             }
             catch (JsonException ex)
             {
-                return Result.Failure<Guid>(Error.Validation($"ManifestJson is not valid JSON: {ex.Message}"));
+                return Result.Failure<Guid>(
+                    Error.Validation($"ManifestJson is not valid JSON: {ex.Message}")
+                );
             }
 
             // Validate required fields: 'name' and 'version' must be present
             var root = manifest.RootElement;
             if (!root.TryGetProperty("name", out _))
-                return Result.Failure<Guid>(Error.Validation("ManifestJson is missing required field 'name'."));
+                return Result.Failure<Guid>(
+                    Error.Validation("ManifestJson is missing required field 'name'.")
+                );
 
             if (!root.TryGetProperty("version", out _))
-                return Result.Failure<Guid>(Error.Validation("ManifestJson is missing required field 'version'."));
+                return Result.Failure<Guid>(
+                    Error.Validation("ManifestJson is missing required field 'version'.")
+                );
 
             manifest.Dispose();
         }

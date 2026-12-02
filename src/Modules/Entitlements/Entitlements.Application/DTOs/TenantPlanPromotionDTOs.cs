@@ -1,6 +1,4 @@
-﻿
-
-namespace Entitlements.Application.DTOs;
+﻿namespace Entitlements.Application.DTOs;
 
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // TENANT PLAN PROMOTION DTOs
@@ -91,13 +89,12 @@ public sealed record UpdateTenantPlanPromotionRequest(
     bool IsAutoApplied,
     bool IsStackable
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>Request body for validating a promo code (end-user facing).</summary>
 /// <summary>
 /// Represents the ValidatePromotionCodeRequest type.
 /// </summary>
-public sealed record ValidatePromotionCodeRequest(
-    string Code,
-    string? TenantPlanId = null
-);
+public sealed record ValidatePromotionCodeRequest(string Code, string? TenantPlanId = null);

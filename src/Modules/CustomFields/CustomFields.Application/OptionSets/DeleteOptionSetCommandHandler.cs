@@ -41,7 +41,8 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sets = sets;
         _versions = versions;
@@ -58,7 +59,8 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.SetEntity) }]);
+                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.SetEntity) }]
+            );
         }
 
         var set = await _sets.GetByIdAsync(decrypted.Value, ct);
@@ -72,7 +74,10 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
         {
             if (set.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.SetEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
@@ -90,7 +95,8 @@ public sealed class DeleteOptionSetCommandHandler : IRequestHandler<DeleteOption
         {
             return Error.Conflict(
                 ErrorCodes.HasDependentChildren,
-                _l["customFields.optionSets.inUse", new { count = boundFields }]);
+                _l["customFields.optionSets.inUse", new { count = boundFields }]
+            );
         }
 
         _sets.Delete(set);

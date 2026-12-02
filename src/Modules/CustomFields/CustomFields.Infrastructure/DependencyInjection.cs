@@ -1,5 +1,5 @@
-using Core.Domain.Abstractions;
 using Core.Application.Abstractions.Seeding;
+using Core.Domain.Abstractions;
 using Core.Infrastructure;
 using Core.Infrastructure.Architecture;
 using Core.Infrastructure.BackgroundJobs;
@@ -10,10 +10,10 @@ using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.BackgroundJobs;
-using CustomFields.Infrastructure.Providers;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
 using CustomFields.Infrastructure.Persistence.Seeding;
+using CustomFields.Infrastructure.Providers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -31,7 +31,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddCustomFieldsModule(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         // Register Application services (mapping rules)
         services.AddCustomFieldsApplication();
@@ -41,7 +42,9 @@ public static class DependencyInjection
         // IFeatureChecker's own fail-open behavior. Defaults to Enabled = false when
         // the section is absent, since Configure<T> binds against an empty
         // configuration section by leaving POCO defaults untouched.
-        services.Configure<CustomFieldsCutoverOptions>(configuration.GetSection("CustomFields:Cutover"));
+        services.Configure<CustomFieldsCutoverOptions>(
+            configuration.GetSection("CustomFields:Cutover")
+        );
 
         // Multi-Database Architecture
         services.AddModuleMultiProviderDatabase<
@@ -53,6 +56,9 @@ public static class DependencyInjection
 
         // Register CustomFields context in the outbox processing registry
         services.AddOutboxProcessing<CustomFieldsDbContext>();
+
+        // Register CustomFields context for durable idempotency receipts
+        services.AddModuleReceiptContext<CustomFieldsDbContext>("CustomFields");
 
         // Register UnitOfWork for CustomFields context
         services.AddScoped<ICustomFieldsUnitOfWork, CustomFieldsUnitOfWork>();
@@ -107,12 +113,12 @@ public static class DependencyInjection
         // Register soft-delete cleanup background job (IAutoRegisteredJob — auto-discovered by all providers)
         services.AddScoped<CustomFieldsSoftDeleteCleanupJob>();
         services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<CustomFieldsSoftDeleteCleanupJob>());
+            sp.GetRequiredService<CustomFieldsSoftDeleteCleanupJob>()
+        );
 
         // Register tenant key rewrap background job for zero-downtime ciphertext migrations
         services.AddScoped<TenantKeyRewrapJob>();
-        services.AddScoped<IAutoRegisteredJob>(sp =>
-            sp.GetRequiredService<TenantKeyRewrapJob>());
+        services.AddScoped<IAutoRegisteredJob>(sp => sp.GetRequiredService<TenantKeyRewrapJob>());
 
         // Register module in the Module Registry
         services.AddSingleton<IModuleRegistration>(new CustomFieldsModuleRegistration());
@@ -135,37 +141,56 @@ public static class DependencyInjection
         // Wave 6 row 6.4. Scoped rather than Singleton only for consistency with its neighbours --
         // the writer is stateless and holds no dependencies. It lives in Infrastructure because
         // ClosedXML is an infrastructure concern; the Application layer sees only the interface.
-        services.AddScoped<CustomFields.Application.Abstractions.ICustomFieldDefinitionExportService,
-            Services.CustomFieldDefinitionExportService>();
+        services.AddScoped<
+            CustomFields.Application.Abstractions.ICustomFieldDefinitionExportService,
+            Services.CustomFieldDefinitionExportService
+        >();
 
         // Wave 6 row 6.4's completion: the VALUE export's own writer, sibling of the one above and
         // registered the same way for the same reason (stateless, ClosedXML is infrastructure).
         // A separate registration for a separate interface -- see CustomFieldValueExportService's own
         // doc comment for why this is not an overload folded into the definitions writer.
-        services.AddScoped<CustomFields.Application.Abstractions.ICustomFieldValueExportService,
-            Services.CustomFieldValueExportService>();
+        services.AddScoped<
+            CustomFields.Application.Abstractions.ICustomFieldValueExportService,
+            Services.CustomFieldValueExportService
+        >();
 
         // Wave 4 row 4.5. The write half of the EntityReference/UserReference lifecycle: clears a
         // reference whose target row was deleted. Scoped, because it writes through the module's
         // request-scoped DbContext -- which is also the scope OutboxProcessorJob creates per batch,
         // so EntityDeletedEventHandler resolves it correctly when driven from the outbox.
-        services.AddScoped<CustomFields.Application.Abstractions.IEntityReferenceCleanupService,
-            Services.EntityReferenceCleanupService>();
+        services.AddScoped<
+            CustomFields.Application.Abstractions.IEntityReferenceCleanupService,
+            Services.EntityReferenceCleanupService
+        >();
 
         // Authenticated AES-256-GCM encryption at rest for sensitive/restricted custom fields.
-        services.AddSingleton<CustomFields.Application.Abstractions.IKeyManagementProvider,
-            Providers.LocalKeyManagementProvider>();
-        services.AddSingleton<CustomFields.Application.Abstractions.IFieldEncryptionService,
-            Services.FieldEncryptionService>();
+        services.AddSingleton<
+            CustomFields.Application.Abstractions.IKeyManagementProvider,
+            Providers.LocalKeyManagementProvider
+        >();
+        services.AddSingleton<
+            CustomFields.Application.Abstractions.IFieldEncryptionService,
+            Services.FieldEncryptionService
+        >();
 
         // Finding F-5: CustomFields registered NO DSR participant, so a data-subject access request
         // returned nothing from custom fields and an erasure request left every value row intact --
         // while the DSR machinery reported success. DsrModuleExecution is keyed by module name, so
         // adding a participant is idempotent per module and needs no change to the orchestrator.
-        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataProvider,
-            Compliance.CustomFieldsUserDataProvider>();
-        services.AddScoped<Core.Application.Abstractions.Compliance.IUserDataAnonymizer,
-            Compliance.CustomFieldsUserDataAnonymizer>();
+        services.AddScoped<
+            Core.Application.Abstractions.Compliance.IUserDataProvider,
+            Compliance.CustomFieldsUserDataProvider
+        >();
+        services.AddScoped<
+            Core.Application.Abstractions.Compliance.IUserDataAnonymizer,
+            Compliance.CustomFieldsUserDataAnonymizer
+        >();
+
+        services.AddScoped<
+            Core.Application.DataExchange.ICustomFieldBatchDataExchangeBridge,
+            Services.CustomFieldBatchDataExchangeBridge
+        >();
 
         return services;
     }

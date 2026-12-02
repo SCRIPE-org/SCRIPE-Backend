@@ -1,6 +1,6 @@
-using Core.Application.Abstractions;
 using Analytics.Application.Queries;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using Core.Application.Abstractions;
 
 namespace Analytics.Application.Tests.Queries;
 
@@ -27,7 +27,11 @@ public sealed class AnalyticsQueriesFeatureGateTests
     [Fact]
     public void GetDailyMetricsQuery_RequiresAnalyticsEnabledFeature()
     {
-        var query = new GetDailyMetricsQuery("booking.created", DateTime.UtcNow.Date, DateTime.UtcNow.Date);
+        var query = new GetDailyMetricsQuery(
+            "booking.created",
+            DateTime.UtcNow.Date,
+            DateTime.UtcNow.Date
+        );
 
         query.Should().BeAssignableTo<IRequireFeature>();
         ((IRequireFeature)query).RequiredFeatureName.Should().Be("Analytics.Enabled");

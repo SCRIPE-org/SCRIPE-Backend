@@ -1,4 +1,3 @@
-
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
@@ -13,10 +12,9 @@ public sealed class SqlServerEntitlementsDbContext : EntitlementsDbContext
     public SqlServerEntitlementsDbContext(
         DbContextOptions<SqlServerEntitlementsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -27,10 +25,9 @@ public sealed class OracleEntitlementsDbContext : EntitlementsDbContext
     public OracleEntitlementsDbContext(
         DbContextOptions<OracleEntitlementsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -41,8 +38,7 @@ public sealed class PostgreSqlEntitlementsDbContext : EntitlementsDbContext
     public PostgreSqlEntitlementsDbContext(
         DbContextOptions<PostgreSqlEntitlementsDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

@@ -1,6 +1,6 @@
-
 using Core.Application.Abstractions;
 using Entitlements.Domain.Entities;
+using Entitlements.Domain.Enums;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Services;
@@ -13,15 +13,71 @@ namespace Entitlements.Application.Services;
 public class SubscriptionDashboardProviderImpl : ISubscriptionDashboardProvider
 {
     private readonly ISubscriptionRepository _subscriptionRepo;
+    private readonly ICurrentUser _currentUser;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
-    public SubscriptionDashboardProviderImpl(ISubscriptionRepository subscriptionRepo)
+    public SubscriptionDashboardProviderImpl(
+        ISubscriptionRepository subscriptionRepo,
+        ICurrentUser currentUser,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _subscriptionRepo = subscriptionRepo;
+        _currentUser = currentUser;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
-    public async Task<SubscriptionKpiDto> GetKpisAsync(CancellationToken ct = default)
+    public async Task<SubscriptionKpiDto> GetKpisAsync(
+        IReadOnlyCollection<Guid>? tenantIds = null,
+        CancellationToken ct = default
+    )
     {
-        var allActive = await _subscriptionRepo.GetAllActiveAsync(ct);
+        IReadOnlyList<TenantSubscription> allActive;
+        if (tenantIds is not null)
+        {
+            if (tenantIds.Count == 0)
+            {
+                return new SubscriptionKpiDto(0m, 0, 0);
+            }
+
+            allActive = await _subscriptionRepo.GetActiveByTenantIdsAsync(tenantIds, ct);
+        }
+        else
+        {
+            Guid? resolvedTenantId =
+                _currentUser.ContextTenantId
+                ?? _currentUser.EffectiveTenantId
+                ?? _currentUser.TenantId;
+
+            if (resolvedTenantId.HasValue)
+            {
+                allActive = await _subscriptionRepo.GetActiveByTenantIdsAsync(
+                    [resolvedTenantId.Value],
+                    ct
+                );
+            }
+            else if (
+                _currentUser.IsSystemProtectedAdmin
+                || _currentUser.HasPermission("dashboard.view_system")
+            )
+            {
+                allActive = await _subscriptionRepo.GetAllActiveAsync(ct);
+            }
+            else
+            {
+                return new SubscriptionKpiDto(0m, 0, 0);
+            }
+        }
+
+        var internalIds =
+            _tenantInfoResolver != null
+                ? await _tenantInfoResolver.GetInternalTenantIdsAsync(ct)
+                : new HashSet<Guid>();
+        allActive = allActive
+            .Where(s =>
+                s.Edition?.Scope != EditionScope.Internal && !internalIds.Contains(s.TenantId)
+            )
+            .ToList();
 
         var paidActive = allActive.Where(s => s.Status == SubscriptionStatus.Active).ToList();
 

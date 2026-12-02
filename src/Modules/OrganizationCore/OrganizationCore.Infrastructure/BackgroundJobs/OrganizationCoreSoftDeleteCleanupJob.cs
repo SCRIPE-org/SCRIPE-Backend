@@ -1,7 +1,7 @@
 using Core.Infrastructure.BackgroundJobs;
-using OrganizationCore.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OrganizationCore.Infrastructure.Persistence;
 
 namespace OrganizationCore.Infrastructure.BackgroundJobs;
 
@@ -22,10 +22,9 @@ public class OrganizationCoreSoftDeleteCleanupJob : SoftDeleteCleanupJob<Organiz
     public OrganizationCoreSoftDeleteCleanupJob(
         OrganizationCoreDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<OrganizationCoreSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<OrganizationCoreSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "organization-core-soft-delete-cleanup";
 

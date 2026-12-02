@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Interfaces;
@@ -16,7 +16,7 @@ using Entity = Hrms.Domain.Entities.StaffCompetency;
 
 /// <summary>
 /// Proves <see cref="FieldRestrictionEnforcementBehavior{TRequest,TResponse}"/> correctly guards
-/// <see cref="UpdateStaffCompetencyCommand"/> ("staffcompetencies" resource, restriction
+/// <see cref="UpdateStaffCompetencyCommand"/> ("staff-competencies" resource, restriction
 /// candidate: <c>CompetencyName</c>), per
 /// <c>SCRIPE_FieldLevelSecurity_Tier2_Rollout_Plan_2026-08-27.md</c> Wave 1.
 ///
@@ -27,7 +27,8 @@ using Entity = Hrms.Domain.Entities.StaffCompetency;
 /// </summary>
 public sealed class UpdateStaffCompetencyFieldRestrictionTests
 {
-    private readonly IStaffCompetencyRepository _repository = Substitute.For<IStaffCompetencyRepository>();
+    private readonly IStaffCompetencyRepository _repository =
+        Substitute.For<IStaffCompetencyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -37,7 +38,10 @@ public sealed class UpdateStaffCompetencyFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateStaffCompetencyCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateStaffCompetencyCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateStaffCompetencyCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -64,7 +68,13 @@ public sealed class UpdateStaffCompetencyFieldRestrictionTests
         _repository.GetByIdAsync(_id, Arg.Any<CancellationToken>()).Returns(_entity);
 
         _handler = new UpdateStaffCompetencyCommandHandler(
-            _repository, _idEncryption, _unitOfWork, _staffReader, _localizer, _currentUser);
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _localizer,
+            _currentUser
+        );
 
         _behavior = new FieldRestrictionEnforcementBehavior<UpdateStaffCompetencyCommand, Result>(
             _restrictedFieldsResolver,
@@ -91,9 +101,14 @@ public sealed class UpdateStaffCompetencyFieldRestrictionTests
     [Fact]
     public async Task Handle_CompetencyNameNotRestricted_RealValueSent_UpdatesCompetencyName()
     {
-        SetRestrictedFields("staffcompetencies"); // nothing restricted for "staffcompetencies"
+        SetRestrictedFields("staff-competencies"); // nothing restricted for "staff-competencies"
 
-        var command = new UpdateStaffCompetencyCommand(EncryptedId, "stf_1", "Tactical Analysis", "Advanced");
+        var command = new UpdateStaffCompetencyCommand(
+            EncryptedId,
+            "stf_1",
+            "Tactical Analysis",
+            "Advanced"
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -106,9 +121,14 @@ public sealed class UpdateStaffCompetencyFieldRestrictionTests
     [Fact]
     public async Task Handle_CompetencyNameRestricted_RealValueSent_ReturnsForbidden_AndLeavesEntityUnchanged()
     {
-        SetRestrictedFields("staffcompetencies", "CompetencyName");
+        SetRestrictedFields("staff-competencies", "CompetencyName");
 
-        var command = new UpdateStaffCompetencyCommand(EncryptedId, "stf_1", "Tactical Analysis", "Advanced");
+        var command = new UpdateStaffCompetencyCommand(
+            EncryptedId,
+            "stf_1",
+            "Tactical Analysis",
+            "Advanced"
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -123,17 +143,22 @@ public sealed class UpdateStaffCompetencyFieldRestrictionTests
     }
 
     // (c) CompetencyName restricted, but the resolver's restriction is keyed on a DIFFERENT
-    // resource ("staffmembers", not this handler's "staffcompetencies") -> passes through
+    // resource ("staff-members", not this handler's "staff-competencies") -> passes through
     // unaffected, proving the resource-key scoping actually matters.
     [Fact]
     public async Task Handle_CompetencyNameRestrictedForDifferentResource_PassesThrough()
     {
-        SetRestrictedFields("staffmembers", "CompetencyName");
+        SetRestrictedFields("staff-members", "CompetencyName");
         _restrictedFieldsResolver
-            .GetRestrictedFieldsAsync("staffcompetencies", Arg.Any<CancellationToken>())
+            .GetRestrictedFieldsAsync("staff-competencies", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
 
-        var command = new UpdateStaffCompetencyCommand(EncryptedId, "stf_1", "Tactical Analysis", "Advanced");
+        var command = new UpdateStaffCompetencyCommand(
+            EncryptedId,
+            "stf_1",
+            "Tactical Analysis",
+            "Advanced"
+        );
 
         var result = await RunThroughBehavior(command);
 

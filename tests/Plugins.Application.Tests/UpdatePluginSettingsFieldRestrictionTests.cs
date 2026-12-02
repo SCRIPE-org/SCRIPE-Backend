@@ -2,17 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using NSubstitute;
 using Plugins.Application.Abstractions;
 using Plugins.Application.Commands.UpdatePluginSettings;
 using Plugins.Domain.Entities;
 using Plugins.Domain.Enums;
 using Plugins.Domain.Interfaces;
-using NSubstitute;
 using TestCommon.Helpers;
 using Xunit;
 
@@ -34,14 +34,18 @@ namespace Plugins.Application.Tests;
 /// </summary>
 public sealed class UpdatePluginSettingsFieldRestrictionTests
 {
-    private readonly IPluginInstallationRepository _installationRepo = Substitute.For<IPluginInstallationRepository>();
+    private readonly IPluginInstallationRepository _installationRepo =
+        Substitute.For<IPluginInstallationRepository>();
     private readonly IPluginsUnitOfWork _uow = Substitute.For<IPluginsUnitOfWork>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdatePluginSettingsCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdatePluginSettingsCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdatePluginSettingsCommand,
+        Result
+    > _behavior;
     private readonly PluginInstallation _installation;
 
     private readonly Guid _installationId = Guid.NewGuid();
@@ -61,7 +65,9 @@ public sealed class UpdatePluginSettingsFieldRestrictionTests
             Status = InstallationStatus.Active,
             SettingsJson = OriginalSettingsJson,
         };
-        _installationRepo.GetByIdAsync(_installationId, Arg.Any<CancellationToken>()).Returns(_installation);
+        _installationRepo
+            .GetByIdAsync(_installationId, Arg.Any<CancellationToken>())
+            .Returns(_installation);
 
         _handler = new UpdatePluginSettingsCommandHandler(_installationRepo, _uow);
 
@@ -100,7 +106,11 @@ public sealed class UpdatePluginSettingsFieldRestrictionTests
     {
         SetRestrictedFields(); // nothing restricted for "plugincatalog"
 
-        var command = new UpdatePluginSettingsCommand(_installationId, _tenantId, "{\"apiKey\":\"new-secret\"}");
+        var command = new UpdatePluginSettingsCommand(
+            _installationId,
+            _tenantId,
+            "{\"apiKey\":\"new-secret\"}"
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -115,7 +125,11 @@ public sealed class UpdatePluginSettingsFieldRestrictionTests
     {
         SetRestrictedFields("SettingsJson");
 
-        var command = new UpdatePluginSettingsCommand(_installationId, _tenantId, "{\"apiKey\":\"attacker-secret\"}");
+        var command = new UpdatePluginSettingsCommand(
+            _installationId,
+            _tenantId,
+            "{\"apiKey\":\"attacker-secret\"}"
+        );
 
         var result = await RunThroughBehavior(command);
 
@@ -136,7 +150,11 @@ public sealed class UpdatePluginSettingsFieldRestrictionTests
         SetRestrictedFields(); // "plugincatalog" itself has no restriction configured
         SetRestrictedFieldsForOtherResource("plugindatastore", "SettingsJson");
 
-        var command = new UpdatePluginSettingsCommand(_installationId, _tenantId, "{\"apiKey\":\"new-secret\"}");
+        var command = new UpdatePluginSettingsCommand(
+            _installationId,
+            _tenantId,
+            "{\"apiKey\":\"new-secret\"}"
+        );
 
         var result = await RunThroughBehavior(command);
 

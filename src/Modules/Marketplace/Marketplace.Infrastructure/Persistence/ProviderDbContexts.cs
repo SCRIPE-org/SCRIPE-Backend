@@ -15,10 +15,9 @@ public sealed class SqlServerMarketplaceDbContext : MarketplaceDbContext
     public SqlServerMarketplaceDbContext(
         DbContextOptions<SqlServerMarketplaceDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -32,10 +31,9 @@ public sealed class OracleMarketplaceDbContext : MarketplaceDbContext
     public OracleMarketplaceDbContext(
         DbContextOptions<OracleMarketplaceDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -49,8 +47,7 @@ public sealed class PostgreSqlMarketplaceDbContext : MarketplaceDbContext
     public PostgreSqlMarketplaceDbContext(
         DbContextOptions<PostgreSqlMarketplaceDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

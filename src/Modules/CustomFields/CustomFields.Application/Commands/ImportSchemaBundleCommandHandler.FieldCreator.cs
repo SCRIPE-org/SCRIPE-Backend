@@ -34,7 +34,8 @@ internal sealed class ImportSchemaBundleFieldCreator
         IFieldVersionRepository fieldVersions,
         IFieldOptionRepository fieldOptions,
         IFieldDefinitionBundleBuilder bundleBuilder,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry
+    )
     {
         _fields = fields;
         _fieldDefinitions = fieldDefinitions;
@@ -70,7 +71,9 @@ internal sealed class ImportSchemaBundleFieldCreator
             Options = _registry.OwnsOptions(def.ValueType) ? def.Options : null,
             OptionsAr = _registry.OwnsOptions(def.ValueType) ? def.OptionsAr : null,
             ValidatorKind = def.ValidatorKind,
-            ValidatorParam = string.IsNullOrWhiteSpace(def.ValidatorParam) ? null : def.ValidatorParam,
+            ValidatorParam = string.IsNullOrWhiteSpace(def.ValidatorParam)
+                ? null
+                : def.ValidatorParam,
             ReferenceTargetEntityTypeKey = field.NormalizedReferenceTarget,
             SortOrder = def.SortOrder,
             IsActive = def.IsActive,

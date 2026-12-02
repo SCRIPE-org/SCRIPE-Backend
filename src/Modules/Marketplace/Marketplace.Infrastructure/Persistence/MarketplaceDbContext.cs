@@ -21,10 +21,9 @@ public abstract class MarketplaceDbContext : BaseDbContext
     public MarketplaceDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -55,7 +54,8 @@ public abstract class MarketplaceDbContext : BaseDbContext
     // ─── Financial ───────────────────────────────────────────────
     public DbSet<AppPurchase> AppPurchases => Set<AppPurchase>();
     public DbSet<DeveloperPayout> DeveloperPayouts => Set<DeveloperPayout>();
-    public DbSet<MarketplaceCommissionSettings> MarketplaceCommissionSettings => Set<MarketplaceCommissionSettings>();
+    public DbSet<MarketplaceCommissionSettings> MarketplaceCommissionSettings =>
+        Set<MarketplaceCommissionSettings>();
 
     // ─── Analytics ───────────────────────────────────────────────
     public DbSet<AppInstallCount> AppInstallCounts => Set<AppInstallCount>();

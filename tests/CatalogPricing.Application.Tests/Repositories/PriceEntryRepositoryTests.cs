@@ -1,7 +1,7 @@
+using AstraFlow.Assertions;
 using CatalogPricing.Application.Tests.TestSupport;
 using CatalogPricing.Domain.Entities;
 using CatalogPricing.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Repositories;
 
@@ -45,8 +45,28 @@ public class PriceEntryRepositoryTests
         var offeringA = Guid.NewGuid();
         var offeringB = Guid.NewGuid();
 
-        await repo.AddAsync(new PriceEntry { Id = Guid.NewGuid(), TenantId = TenantId, PriceBookVersionId = versionId, OfferingId = offeringA, UnitPrice = 10m, CurrencyCode = "USD" });
-        await repo.AddAsync(new PriceEntry { Id = Guid.NewGuid(), TenantId = TenantId, PriceBookVersionId = versionId, OfferingId = offeringB, UnitPrice = 20m, CurrencyCode = "USD" });
+        await repo.AddAsync(
+            new PriceEntry
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceBookVersionId = versionId,
+                OfferingId = offeringA,
+                UnitPrice = 10m,
+                CurrencyCode = "USD",
+            }
+        );
+        await repo.AddAsync(
+            new PriceEntry
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceBookVersionId = versionId,
+                OfferingId = offeringB,
+                UnitPrice = 20m,
+                CurrencyCode = "USD",
+            }
+        );
         await context.SaveChangesAsync();
 
         var found = await repo.GetByVersionAndOfferingAsync(versionId, offeringA);
@@ -63,9 +83,39 @@ public class PriceEntryRepositoryTests
         var repo = new PriceEntryRepository(context);
         var versionId = Guid.NewGuid();
 
-        await repo.AddAsync(new PriceEntry { Id = Guid.NewGuid(), TenantId = TenantId, PriceBookVersionId = versionId, OfferingId = Guid.NewGuid(), UnitPrice = 10m, CurrencyCode = "USD" });
-        await repo.AddAsync(new PriceEntry { Id = Guid.NewGuid(), TenantId = TenantId, PriceBookVersionId = versionId, OfferingId = Guid.NewGuid(), UnitPrice = 20m, CurrencyCode = "USD" });
-        await repo.AddAsync(new PriceEntry { Id = Guid.NewGuid(), TenantId = TenantId, PriceBookVersionId = Guid.NewGuid(), OfferingId = Guid.NewGuid(), UnitPrice = 30m, CurrencyCode = "USD" });
+        await repo.AddAsync(
+            new PriceEntry
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceBookVersionId = versionId,
+                OfferingId = Guid.NewGuid(),
+                UnitPrice = 10m,
+                CurrencyCode = "USD",
+            }
+        );
+        await repo.AddAsync(
+            new PriceEntry
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceBookVersionId = versionId,
+                OfferingId = Guid.NewGuid(),
+                UnitPrice = 20m,
+                CurrencyCode = "USD",
+            }
+        );
+        await repo.AddAsync(
+            new PriceEntry
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                PriceBookVersionId = Guid.NewGuid(),
+                OfferingId = Guid.NewGuid(),
+                UnitPrice = 30m,
+                CurrencyCode = "USD",
+            }
+        );
         await context.SaveChangesAsync();
 
         var results = await repo.GetByPriceBookVersionIdAsync(versionId);

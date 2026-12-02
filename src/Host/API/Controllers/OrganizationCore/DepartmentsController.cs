@@ -1,8 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("OrganizationCore")]
+[API.Filters.Resource("departments")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class DepartmentsController : ControllerBase
@@ -72,8 +73,9 @@ public class DepartmentsController : ControllerBase
     [HttpPost]
     [PermissionRequired("departments.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateDepartmentRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateDepartmentRequest request,
+        CancellationToken ct = default
+    )
     {
         var effectiveName = !string.IsNullOrWhiteSpace(request.Name)
             ? request.Name
@@ -96,7 +98,11 @@ public class DepartmentsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -105,9 +111,10 @@ public class DepartmentsController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("departments.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateDepartmentRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateDepartmentRequest request,
+        CancellationToken ct = default
+    )
     {
         var effectiveName = !string.IsNullOrWhiteSpace(request.Name)
             ? request.Name

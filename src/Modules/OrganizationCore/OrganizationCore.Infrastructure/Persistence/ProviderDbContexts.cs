@@ -14,10 +14,9 @@ public sealed class SqlServerOrganizationCoreDbContext : OrganizationCoreDbConte
     public SqlServerOrganizationCoreDbContext(
         DbContextOptions<SqlServerOrganizationCoreDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -30,10 +29,9 @@ public sealed class OracleOrganizationCoreDbContext : OrganizationCoreDbContext
     public OracleOrganizationCoreDbContext(
         DbContextOptions<OracleOrganizationCoreDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }
 
 /// <summary>
@@ -48,8 +46,7 @@ public sealed class PostgreSqlOrganizationCoreDbContext : OrganizationCoreDbCont
     public PostgreSqlOrganizationCoreDbContext(
         DbContextOptions<PostgreSqlOrganizationCoreDbContext> options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 }

@@ -25,11 +25,16 @@ namespace Venue.Application.Tests.BackgroundJobs;
 /// </summary>
 public sealed class BookingQuotaReconciliationJobTests
 {
-    private readonly IBookingStatusHistoryRepository _historyRepository = Substitute.For<IBookingStatusHistoryRepository>();
-    private readonly IBookingHoldRepository _holdRepository = Substitute.For<IBookingHoldRepository>();
-    private readonly IQuotaCounterService _quotaCounterService = Substitute.For<IQuotaCounterService>();
+    private readonly IBookingStatusHistoryRepository _historyRepository =
+        Substitute.For<IBookingStatusHistoryRepository>();
+    private readonly IBookingHoldRepository _holdRepository =
+        Substitute.For<IBookingHoldRepository>();
+    private readonly IQuotaCounterService _quotaCounterService =
+        Substitute.For<IQuotaCounterService>();
     private readonly IDateTimeProvider _clock = Substitute.For<IDateTimeProvider>();
-    private readonly ILogger<BookingQuotaReconciliationJob> _logger = Substitute.For<ILogger<BookingQuotaReconciliationJob>>();
+    private readonly ILogger<BookingQuotaReconciliationJob> _logger = Substitute.For<
+        ILogger<BookingQuotaReconciliationJob>
+    >();
     private readonly BookingQuotaReconciliationJob _job;
 
     private readonly Guid _tenantA = Guid.NewGuid();
@@ -43,24 +48,44 @@ public sealed class BookingQuotaReconciliationJobTests
     {
         _clock.UtcNow.Returns(Now);
 
-        _historyRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _historyRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantA });
-        _holdRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _holdRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
 
-        _historyRepository.CountTransitionsForTenantAsync(
-                Arg.Any<Guid>(), "T06", PeriodStart, PeriodEnd, Arg.Any<CancellationToken>())
+        _historyRepository
+            .CountTransitionsForTenantAsync(
+                Arg.Any<Guid>(),
+                "T06",
+                PeriodStart,
+                PeriodEnd,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(0);
-        _holdRepository.CountActiveForTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _holdRepository
+            .CountActiveForTenantAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(0);
 
-        _quotaCounterService.ReconcileAsync(
-                Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(),
-                Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _quotaCounterService
+            .ReconcileAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(true);
 
         _job = new BookingQuotaReconciliationJob(
-            _historyRepository, _holdRepository, _quotaCounterService, _clock, _logger);
+            _historyRepository,
+            _holdRepository,
+            _quotaCounterService,
+            _clock,
+            _logger
+        );
     }
 
     // ─────────────────── period calculation ───────────────────
@@ -70,8 +95,15 @@ public sealed class BookingQuotaReconciliationJobTests
     {
         await _job.ExecuteAsync(CancellationToken.None);
 
-        await _historyRepository.Received().CountTransitionsForTenantAsync(
-            _tenantA, "T06", PeriodStart, PeriodEnd, Arg.Any<CancellationToken>());
+        await _historyRepository
+            .Received()
+            .CountTransitionsForTenantAsync(
+                _tenantA,
+                "T06",
+                PeriodStart,
+                PeriodEnd,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -81,9 +113,16 @@ public sealed class BookingQuotaReconciliationJobTests
         // every sweep look like a new period to the next one, defeating the roll-forward guard.
         await _job.ExecuteAsync(CancellationToken.None);
 
-        await _quotaCounterService.Received().ReconcileAsync(
-            _tenantA, QuotaResourceTypes.Reservation, Arg.Any<int>(), Arg.Any<int>(),
-            PeriodStart, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received()
+            .ReconcileAsync(
+                _tenantA,
+                QuotaResourceTypes.Reservation,
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                PeriodStart,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -94,9 +133,16 @@ public sealed class BookingQuotaReconciliationJobTests
         var janStart = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         await _job.ExecuteAsync(CancellationToken.None);
 
-        await _quotaCounterService.Received().ReconcileAsync(
-            _tenantA, QuotaResourceTypes.Reservation, Arg.Any<int>(), Arg.Any<int>(),
-            decStart, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received()
+            .ReconcileAsync(
+                _tenantA,
+                QuotaResourceTypes.Reservation,
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                decStart,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ─────────────────── counts pushed ───────────────────
@@ -107,15 +153,31 @@ public sealed class BookingQuotaReconciliationJobTests
         // Models a skewed counter: whatever the counter currently holds, the sweep pushes the
         // authoritative pair. Convergence of the counter itself is proven by
         // QuotaReconciliationTests in the Entitlements suite; this asserts the inputs are right.
-        _historyRepository.CountTransitionsForTenantAsync(
-                _tenantA, "T06", PeriodStart, PeriodEnd, Arg.Any<CancellationToken>())
+        _historyRepository
+            .CountTransitionsForTenantAsync(
+                _tenantA,
+                "T06",
+                PeriodStart,
+                PeriodEnd,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(42);
-        _holdRepository.CountActiveForTenantAsync(_tenantA, Arg.Any<CancellationToken>()).Returns(3);
+        _holdRepository
+            .CountActiveForTenantAsync(_tenantA, Arg.Any<CancellationToken>())
+            .Returns(3);
 
         await _job.ExecuteAsync(CancellationToken.None);
 
-        await _quotaCounterService.Received(1).ReconcileAsync(
-            _tenantA, QuotaResourceTypes.Reservation, 42, 3, PeriodStart, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReconcileAsync(
+                _tenantA,
+                QuotaResourceTypes.Reservation,
+                42,
+                3,
+                PeriodStart,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -124,31 +186,62 @@ public sealed class BookingQuotaReconciliationJobTests
         // The VEN-11A.3 recovery path. That handler commits the booking, then confirms quota outside
         // the transaction and only logs on failure — leaving Reserved one too high and Used one too
         // low. The sweep recomputes both from source and repairs it without any retry bookkeeping.
-        _historyRepository.CountTransitionsForTenantAsync(
-                _tenantA, "T06", PeriodStart, PeriodEnd, Arg.Any<CancellationToken>())
-            .Returns(11);                                   // the confirmation IS in history
-        _holdRepository.CountActiveForTenantAsync(_tenantA, Arg.Any<CancellationToken>())
-            .Returns(0);                                    // its hold IS converted
+        _historyRepository
+            .CountTransitionsForTenantAsync(
+                _tenantA,
+                "T06",
+                PeriodStart,
+                PeriodEnd,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(11); // the confirmation IS in history
+        _holdRepository
+            .CountActiveForTenantAsync(_tenantA, Arg.Any<CancellationToken>())
+            .Returns(0); // its hold IS converted
 
         await _job.ExecuteAsync(CancellationToken.None);
 
-        await _quotaCounterService.Received(1).ReconcileAsync(
-            _tenantA, QuotaResourceTypes.Reservation, 11, 0, PeriodStart, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReconcileAsync(
+                _tenantA,
+                QuotaResourceTypes.Reservation,
+                11,
+                0,
+                PeriodStart,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task RepeatedSweeps_AreIdempotent()
     {
-        _historyRepository.CountTransitionsForTenantAsync(
-                _tenantA, "T06", PeriodStart, PeriodEnd, Arg.Any<CancellationToken>())
+        _historyRepository
+            .CountTransitionsForTenantAsync(
+                _tenantA,
+                "T06",
+                PeriodStart,
+                PeriodEnd,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(7);
-        _holdRepository.CountActiveForTenantAsync(_tenantA, Arg.Any<CancellationToken>()).Returns(1);
+        _holdRepository
+            .CountActiveForTenantAsync(_tenantA, Arg.Any<CancellationToken>())
+            .Returns(1);
 
         await _job.ExecuteAsync(CancellationToken.None);
         await _job.ExecuteAsync(CancellationToken.None);
 
-        await _quotaCounterService.Received(2).ReconcileAsync(
-            _tenantA, QuotaResourceTypes.Reservation, 7, 1, PeriodStart, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(2)
+            .ReconcileAsync(
+                _tenantA,
+                QuotaResourceTypes.Reservation,
+                7,
+                1,
+                PeriodStart,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ─────────────────── tenant enumeration ───────────────────
@@ -158,46 +251,86 @@ public sealed class BookingQuotaReconciliationJobTests
     {
         // A tenant may have confirmations, open holds, or both. Either alone is reason to reconcile;
         // having both must not cause two sweeps of the same counter.
-        _historyRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _historyRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantA, _tenantB });
-        _holdRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _holdRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantB });
 
         await _job.ExecuteAsync(CancellationToken.None);
 
-        await _quotaCounterService.Received(1).ReconcileAsync(
-            _tenantA, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
-        await _quotaCounterService.Received(1).ReconcileAsync(
-            _tenantB, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReconcileAsync(
+                _tenantA,
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _quotaCounterService
+            .Received(1)
+            .ReconcileAsync(
+                _tenantB,
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task ReconcilesTenantsWithHoldsButNoConfirmations()
     {
-        _historyRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _historyRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
-        _holdRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _holdRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantB });
-        _holdRepository.CountActiveForTenantAsync(_tenantB, Arg.Any<CancellationToken>()).Returns(2);
+        _holdRepository
+            .CountActiveForTenantAsync(_tenantB, Arg.Any<CancellationToken>())
+            .Returns(2);
 
         await _job.ExecuteAsync(CancellationToken.None);
 
-        await _quotaCounterService.Received(1).ReconcileAsync(
-            _tenantB, QuotaResourceTypes.Reservation, 0, 2, PeriodStart, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReconcileAsync(
+                _tenantB,
+                QuotaResourceTypes.Reservation,
+                0,
+                2,
+                PeriodStart,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task DoesNothing_WhenNoTenantHasActivity()
     {
-        _historyRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _historyRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
-        _holdRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _holdRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
 
         await _job.ExecuteAsync(CancellationToken.None);
 
-        await _quotaCounterService.DidNotReceive().ReconcileAsync(
-            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .DidNotReceive()
+            .ReconcileAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ─────────────────── failure isolation ───────────────────
@@ -207,44 +340,85 @@ public sealed class BookingQuotaReconciliationJobTests
     {
         // A batch job that dies on the first bad tenant leaves every later tenant unreconciled, and
         // does so silently until someone reads the logs. Each tenant is its own unit of failure.
-        _historyRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _historyRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantA, _tenantB });
-        _historyRepository.CountTransitionsForTenantAsync(
-                _tenantA, "T06", PeriodStart, PeriodEnd, Arg.Any<CancellationToken>())
+        _historyRepository
+            .CountTransitionsForTenantAsync(
+                _tenantA,
+                "T06",
+                PeriodStart,
+                PeriodEnd,
+                Arg.Any<CancellationToken>()
+            )
             .Throws(new InvalidOperationException("history read failed"));
-        _holdRepository.CountActiveForTenantAsync(_tenantB, Arg.Any<CancellationToken>()).Returns(4);
+        _holdRepository
+            .CountActiveForTenantAsync(_tenantB, Arg.Any<CancellationToken>())
+            .Returns(4);
 
         await _job.Invoking(j => j.ExecuteAsync(CancellationToken.None)).Should().NotThrowAsync();
 
-        await _quotaCounterService.Received(1).ReconcileAsync(
-            _tenantB, QuotaResourceTypes.Reservation, 0, 4, PeriodStart, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReconcileAsync(
+                _tenantB,
+                QuotaResourceTypes.Reservation,
+                0,
+                4,
+                PeriodStart,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task ReconcileFailure_ForOneTenant_DoesNotAbortTheSweep()
     {
-        _historyRepository.GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
+        _historyRepository
+            .GetDistinctTenantIdsWithActivityAsync(Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { _tenantA, _tenantB });
-        _quotaCounterService.ReconcileAsync(
-                _tenantA, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _quotaCounterService
+            .ReconcileAsync(
+                _tenantA,
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
             .Throws(new InvalidOperationException("counter store unavailable"));
 
         await _job.Invoking(j => j.ExecuteAsync(CancellationToken.None)).Should().NotThrowAsync();
 
-        await _quotaCounterService.Received(1).ReconcileAsync(
-            _tenantB, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReconcileAsync(
+                _tenantB,
+                Arg.Any<string>(),
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
     public async Task LogsAnError_WhenATenantFails()
     {
-        _historyRepository.CountTransitionsForTenantAsync(
-                _tenantA, "T06", PeriodStart, PeriodEnd, Arg.Any<CancellationToken>())
+        _historyRepository
+            .CountTransitionsForTenantAsync(
+                _tenantA,
+                "T06",
+                PeriodStart,
+                PeriodEnd,
+                Arg.Any<CancellationToken>()
+            )
             .Throws(new InvalidOperationException("history read failed"));
 
         await _job.ExecuteAsync(CancellationToken.None);
 
-        _logger.ReceivedWithAnyArgs().Log<object>(LogLevel.Error, default, default!, default, default!);
+        _logger
+            .ReceivedWithAnyArgs()
+            .Log<object>(LogLevel.Error, default, default!, default, default!);
     }
 
     [Fact]
@@ -252,7 +426,9 @@ public sealed class BookingQuotaReconciliationJobTests
     {
         await _job.ExecuteAsync(CancellationToken.None);
 
-        _logger.ReceivedWithAnyArgs().Log<object>(LogLevel.Information, default, default!, default, default!);
+        _logger
+            .ReceivedWithAnyArgs()
+            .Log<object>(LogLevel.Information, default, default!, default, default!);
     }
 
     // ─────────────────── job registration contract ───────────────────
@@ -277,23 +453,31 @@ public sealed class BookingQuotaReconciliationJobTests
     public void ModuleRegistersTheJobForBackgroundJobDiscovery()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["Database:Provider"] = "SqlServer",
-                ["Database:ConnectionString"] =
-                    "Server=(localdb)\\MSSQLLocalDB;Database=ScripeVenueJobRegistration;Trusted_Connection=True;",
-            })
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>
+                {
+                    ["Database:Provider"] = "SqlServer",
+                    ["Database:ConnectionString"] =
+                        "Server=(localdb)\\MSSQLLocalDB;Database=ScripeVenueJobRegistration;Trusted_Connection=True;",
+                }
+            )
             .Build();
         var services = new ServiceCollection();
 
         services.AddVenueModule(configuration);
 
-        services.Should().Contain(descriptor =>
-            descriptor.ServiceType == typeof(BookingQuotaReconciliationJob)
-            && descriptor.Lifetime == ServiceLifetime.Scoped);
-        services.Where(descriptor =>
+        services
+            .Should()
+            .Contain(descriptor =>
+                descriptor.ServiceType == typeof(BookingQuotaReconciliationJob)
+                && descriptor.Lifetime == ServiceLifetime.Scoped
+            );
+        services
+            .Where(descriptor =>
                 descriptor.ServiceType == typeof(IAutoRegisteredJob)
-                && descriptor.ImplementationFactory is not null)
-            .Should().HaveCount(3, "cleanup, hold-expiry, and quota-reconciliation are discoverable");
+                && descriptor.ImplementationFactory is not null
+            )
+            .Should()
+            .HaveCount(3, "cleanup, hold-expiry, and quota-reconciliation are discoverable");
     }
 }

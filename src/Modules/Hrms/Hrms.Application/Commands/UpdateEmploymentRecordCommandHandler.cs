@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Handler for UpdateEmploymentRecordCommand
 /// </summary>
-public sealed class UpdateEmploymentRecordCommandHandler : IRequestHandler<UpdateEmploymentRecordCommand, Result>
+public sealed class UpdateEmploymentRecordCommandHandler
+    : IRequestHandler<UpdateEmploymentRecordCommand, Result>
 {
     private readonly IEmploymentRecordRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -26,7 +27,8 @@ public sealed class UpdateEmploymentRecordCommandHandler : IRequestHandler<Updat
         IHrmsUnitOfWork unitOfWork,
         IStaffReader staffReader,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -43,7 +45,8 @@ public sealed class UpdateEmploymentRecordCommandHandler : IRequestHandler<Updat
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("employmentRecord") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("employmentRecord") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -60,12 +63,17 @@ public sealed class UpdateEmploymentRecordCommandHandler : IRequestHandler<Updat
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("staffMember") }]
+            );
         }
 
         if (_currentUser.TenantId.HasValue)
         {
-            var staffResult = await _staffReader.GetByIdAsync(_currentUser.TenantId.Value, staffMemberId.Value, ct);
+            var staffResult = await _staffReader.GetByIdAsync(
+                _currentUser.TenantId.Value,
+                staffMemberId.Value,
+                ct
+            );
             if (staffResult.IsFailure)
             {
                 return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("staffMember"));

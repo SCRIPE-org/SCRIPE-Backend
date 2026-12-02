@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.History;
 using CustomFields.Domain.Interfaces;
@@ -91,7 +91,8 @@ public sealed class GetFieldHistoryQueryHandler
         ICurrentUser currentUser,
         IDataScopeService dataScope,
         IServiceProvider services,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customFields = customFields;
         _versions = versions;
@@ -105,14 +106,17 @@ public sealed class GetFieldHistoryQueryHandler
     }
 
     public async Task<Result<FieldHistoryResponse>> Handle(
-        GetFieldHistoryQuery request, CancellationToken ct)
+        GetFieldHistoryQuery request,
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("customField") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("customField") }]
+            );
         }
 
         // Including soft-deleted, on purpose: "who deleted this field?" is the question a history
@@ -127,7 +131,8 @@ public sealed class GetFieldHistoryQueryHandler
         {
             return Error.Forbidden(
                 ErrorCodes.Forbidden,
-                _l["customFields.history.platformFieldSuperAdminOnly"]);
+                _l["customFields.history.platformFieldSuperAdminOnly"]
+            );
         }
 
         // Resolved through the service provider because IAuditLogRepository is registered by
@@ -144,7 +149,8 @@ public sealed class GetFieldHistoryQueryHandler
             // answers are opposites to anyone asking an audit question.
             return Error.Problem(
                 ErrorCodes.ModuleDependencyUnavailable,
-                _l["customFields.history.auditUnavailable"]);
+                _l["customFields.history.auditUnavailable"]
+            );
         }
 
         var entityIds = await CollectAuditableIdsAsync(field.Id, ct);
@@ -173,18 +179,19 @@ public sealed class GetFieldHistoryQueryHandler
                     .ToString(),
                 Part: FieldHistoryClassifier.PartFor(log.EntityType),
                 ChangedProperties: FieldHistoryClassifier.ParseChangedProperties(
-                    log.ChangedProperties),
+                    log.ChangedProperties
+                ),
                 PerformedBy: log.Username,
                 // Encrypted, like every other id crossing the API boundary. Null stays null rather
                 // than becoming ciphertext of Guid.Empty, which would read as a real actor.
-                PerformedById: log.UserId.HasValue
-                    ? _idEncryption.Encrypt(log.UserId.Value)
-                    : null,
-                CorrelationId: log.CorrelationId))
+                PerformedById: log.UserId.HasValue ? _idEncryption.Encrypt(log.UserId.Value) : null,
+                CorrelationId: log.CorrelationId
+            ))
             .ToList();
 
         return Result<FieldHistoryResponse>.Success(
-            new FieldHistoryResponse(items, result.TotalCount, page, pageSize));
+            new FieldHistoryResponse(items, result.TotalCount, page, pageSize)
+        );
     }
 
     /// <summary>
@@ -203,7 +210,9 @@ public sealed class GetFieldHistoryQueryHandler
     /// </para>
     /// </summary>
     private async Task<IReadOnlyList<string>> CollectAuditableIdsAsync(
-        Guid fieldId, CancellationToken ct)
+        Guid fieldId,
+        CancellationToken ct
+    )
     {
         var ids = new List<Guid> { fieldId };
 

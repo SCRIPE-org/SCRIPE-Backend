@@ -1,4 +1,4 @@
-using CustomFields.Application.Helpers;
+﻿using CustomFields.Application.Helpers;
 
 namespace CustomFields.Application.Tests.Services;
 
@@ -16,12 +16,11 @@ namespace CustomFields.Application.Tests.Services;
 /// <c>^[a-z][a-z0-9_]*$</c> the create request enforces, because a backfilled key and a hand-authored
 /// one land in the same column and are compared with each other.
 /// </summary>
-public sealed class StableKeySlugifierTests
+public sealed partial class StableKeySlugifierTests
 {
     private const string Seed = "0123456789abcdef";
 
-    private static bool MatchesGrammar(string value) =>
-        System.Text.RegularExpressions.Regex.IsMatch(value, "^[a-z][a-z0-9_]*$");
+    private static bool MatchesGrammar(string value) => MyRegex().IsMatch(value);
 
     // ── The grammar ─────────────────────────────────────────────────────────────────────────────
 
@@ -122,8 +121,9 @@ public sealed class StableKeySlugifierTests
         var previous = System.Globalization.CultureInfo.CurrentCulture;
         try
         {
-            System.Globalization.CultureInfo.CurrentCulture =
-                new System.Globalization.CultureInfo("tr-TR");
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo(
+                "tr-TR"
+            );
 
             StableKeySlugifier.Slugify("ID Number", Seed).Should().Be("id_number");
         }
@@ -180,7 +180,9 @@ public sealed class StableKeySlugifierTests
     public void SuccessiveCollisions_ShouldCountUp()
     {
         var taken = new HashSet<string>(
-            ["contact_details", "contact_details_2", "contact_details_3"], StringComparer.Ordinal);
+            ["contact_details", "contact_details_2", "contact_details_3"],
+            StringComparer.Ordinal
+        );
 
         StableKeySlugifier.MakeUnique("contact_details", taken).Should().Be("contact_details_4");
     }
@@ -210,4 +212,7 @@ public sealed class StableKeySlugifierTests
 
         StableKeySlugifier.MakeUnique("contact_details", taken).Should().Be("contact_details");
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[a-z][a-z0-9_]*$")]
+    private static partial System.Text.RegularExpressions.Regex MyRegex();
 }

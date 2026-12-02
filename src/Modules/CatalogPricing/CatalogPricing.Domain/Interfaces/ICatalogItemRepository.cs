@@ -1,5 +1,5 @@
-﻿using Core.Domain.Abstractions;
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace CatalogPricing.Domain.Interfaces;
 

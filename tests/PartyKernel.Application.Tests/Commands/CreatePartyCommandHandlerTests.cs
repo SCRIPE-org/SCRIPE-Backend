@@ -20,44 +20,68 @@ public sealed class CreatePartyCommandHandlerTests
         var partyId = Guid.NewGuid();
         var adminId = Guid.NewGuid();
         var userId = Guid.NewGuid();
-        _sender.Send(Arg.Any<CreatePersonCommand>(), Arg.Any<CancellationToken>())
+        _sender
+            .Send(Arg.Any<CreatePersonCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(partyId));
 
         var result = await _handler.Handle(
             new CreatePartyCommand(PartyType.Person, "ليان", adminId, userId, "stable-key"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal(partyId, result.Value);
-        await _sender.Received(1).Send(
-            Arg.Is<CreatePersonCommand>(command =>
-                command.FullName == "ليان" && command.DisplayName == "ليان" &&
-                command.LinkedAdminId == adminId && command.LinkedUserId == userId &&
-                command.IdempotencyKey == "stable-key"),
-            Arg.Any<CancellationToken>());
-        await _sender.DidNotReceive().Send(Arg.Any<CreateOrganizationCommand>(), Arg.Any<CancellationToken>());
+        await _sender
+            .Received(1)
+            .Send(
+                Arg.Is<CreatePersonCommand>(command =>
+                    command.FullName == "ليان"
+                    && command.DisplayName == "ليان"
+                    && command.LinkedAdminId == adminId
+                    && command.LinkedUserId == userId
+                    && command.IdempotencyKey == "stable-key"
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        await _sender
+            .DidNotReceive()
+            .Send(Arg.Any<CreateOrganizationCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task LegacyOrganizationCreate_ForwardsEnteredNameAsSeparateLegalAndDisplayFields()
     {
         var partyId = Guid.NewGuid();
-        _sender.Send(Arg.Any<CreateOrganizationCommand>(), Arg.Any<CancellationToken>())
+        _sender
+            .Send(Arg.Any<CreateOrganizationCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(partyId));
 
         var result = await _handler.Handle(
-            new CreatePartyCommand(PartyType.Organization, "Northstar Sports", null, null, "stable-key"),
-            CancellationToken.None);
+            new CreatePartyCommand(
+                PartyType.Organization,
+                "Northstar Sports",
+                null,
+                null,
+                "stable-key"
+            ),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal(partyId, result.Value);
-        await _sender.Received(1).Send(
-            Arg.Is<CreateOrganizationCommand>(command =>
-                command.LegalName == "Northstar Sports" &&
-                command.DisplayName == "Northstar Sports" &&
-                command.IdempotencyKey == "stable-key"),
-            Arg.Any<CancellationToken>());
-        await _sender.DidNotReceive().Send(Arg.Any<CreatePersonCommand>(), Arg.Any<CancellationToken>());
+        await _sender
+            .Received(1)
+            .Send(
+                Arg.Is<CreateOrganizationCommand>(command =>
+                    command.LegalName == "Northstar Sports"
+                    && command.DisplayName == "Northstar Sports"
+                    && command.IdempotencyKey == "stable-key"
+                ),
+                Arg.Any<CancellationToken>()
+            );
+        await _sender
+            .DidNotReceive()
+            .Send(Arg.Any<CreatePersonCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -65,7 +89,8 @@ public sealed class CreatePartyCommandHandlerTests
     {
         var result = await _handler.Handle(
             new CreatePartyCommand((PartyType)42, "Name", null, null),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.ValidationFailed, result.Error.Code);

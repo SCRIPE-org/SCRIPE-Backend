@@ -1,4 +1,4 @@
-
+using Core.Application.Abstractions;
 using Core.Infrastructure.Hubs;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -17,6 +17,12 @@ public static class SignalRConfiguration
     /// </summary>
     public static IServiceCollection AddSignalRConfiguration(this IServiceCollection services)
     {
+        services.AddSingleton<AuditHubSubscriptionRegistry>();
+        services.AddSingleton<IAuditHubSubscriptionRegistry>(sp =>
+            sp.GetRequiredService<AuditHubSubscriptionRegistry>()
+        );
+        services.AddHostedService(sp => sp.GetRequiredService<AuditHubSubscriptionRegistry>());
+
         services.AddSignalR(options =>
         {
             // Connection limits
@@ -40,8 +46,22 @@ public static class SignalRConfiguration
     /// </summary>
     public static IEndpointRouteBuilder MapSignalRHubs(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapHub<AuditHub>("/hubs/audit");
-        endpoints.MapHub<NotificationHub>("/hubs/notifications");
+        endpoints.MapHub<AuditHub>(
+            "/hubs/audit",
+            options =>
+            {
+                // Permission invalidation also removes tracked AuditHub groups. Closing at token
+                // expiry remains the backstop for the authenticated principal on long-lived sockets.
+                options.CloseOnAuthenticationExpiration = true;
+            }
+        );
+        endpoints.MapHub<NotificationHub>(
+            "/hubs/notifications",
+            options =>
+            {
+                options.CloseOnAuthenticationExpiration = true;
+            }
+        );
 
         // Future hubs can be added here:
         // endpoints.MapHub<ChatHub>("/hubs/chat");

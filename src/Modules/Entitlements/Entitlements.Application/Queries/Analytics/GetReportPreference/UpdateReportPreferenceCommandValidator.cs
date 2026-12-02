@@ -5,7 +5,8 @@ namespace Entitlements.Application.Queries.Analytics.GetReportPreference;
 /// <summary>
 /// Validator for UpdateReportPreferenceCommand.
 /// </summary>
-public sealed class UpdateReportPreferenceCommandValidator : AbstractValidator<UpdateReportPreferenceCommand>
+public sealed class UpdateReportPreferenceCommandValidator
+    : AbstractValidator<UpdateReportPreferenceCommand>
 {
     public UpdateReportPreferenceCommandValidator()
     {

@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.Auth;
 /// </summary>
 public sealed class RefreshTokenCommandValidator : AbstractValidator<RefreshTokenCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RefreshTokenCommandValidator"/> class.
+    /// </summary>
     public RefreshTokenCommandValidator()
     {
         RuleFor(v => v.RefreshToken).NotEmpty().MaximumLength(200);

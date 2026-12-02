@@ -12,24 +12,47 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDomainRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantDomainRepository"/>.
+    /// </summary>
     public TenantDomainRepository(IdentityDbContext context)
         : base(context) { }
 
     /// <inheritdoc />
     public async Task<TenantDomain?> GetByDomainAsync(string domain, CancellationToken ct = default)
     {
-        var normalized = domain.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(domain))
+            return null;
+
         return await AsNoTrackingIgnoreFilters()
             .Include(d => d.Tenant)
                 .ThenInclude(t => t.Settings)
             .Where(new TenantDomainByDomainSpec(domain))
-            .Where(d => !d.Tenant.IsDeleted)
+            .Where(d => d.Tenant != null && !d.Tenant.IsDeleted)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<TenantDomain?> GetActiveVerifiedByDomainAsync(
+        string domain,
+        CancellationToken ct = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(domain))
+            return null;
+
+        return await AsNoTrackingIgnoreFilters()
+            .Include(d => d.Tenant)
+                .ThenInclude(t => t.Settings)
+            .Where(new ActiveVerifiedTenantDomainByDomainSpec(domain))
             .FirstOrDefaultAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<TenantDomain>> GetByTenantIdAsync(
-        Guid tenantId, CancellationToken ct = default)
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTrackingIgnoreFilters()
             .Where(new TenantDomainByTenantSpec(tenantId))
@@ -40,10 +63,12 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
 
     /// <inheritdoc />
     public async Task<bool> DomainExistsAsync(
-        string domain, Guid? excludeId = null, CancellationToken ct = default)
+        string domain,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    )
     {
-        var query = AsNoTrackingIgnoreFilters()
-            .Where(new TenantDomainByDomainSpec(domain));
+        var query = AsNoTrackingIgnoreFilters().Where(new TenantDomainByDomainSpec(domain));
 
         if (excludeId.HasValue)
         {
@@ -54,7 +79,10 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     }
 
     /// <inheritdoc />
-    public async Task<TenantDomain?> GetAnyByDomainAsync(string domain, CancellationToken ct = default)
+    public async Task<TenantDomain?> GetAnyByDomainAsync(
+        string domain,
+        CancellationToken ct = default
+    )
     {
         var normalized = domain.Trim().ToLowerInvariant();
         return await DbSet
@@ -72,7 +100,10 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
     }
 
     /// <inheritdoc />
-    public async Task<int> SoftDeleteAllForTenantAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<int> SoftDeleteAllForTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         // GAP-M6: Soft-delete all domains for the tenant so domain names are freed.
         // Must use DbSet (tracked) — not AsNoTracking — so IsDeleted mutations persist.
@@ -89,5 +120,27 @@ public class TenantDomainRepository : Repository<TenantDomain, Guid>, ITenantDom
         }
 
         return domains.Count;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TenantDomain>> GetActiveVerifiedCustomDomainsAsync(
+        CancellationToken ct = default
+    )
+    {
+        return await DbSet
+            .IgnoreQueryFilters()
+            .Include(d => d.Tenant)
+            .Where(d =>
+                d.Type != "auto"
+                && d.IsVerified
+                && d.IsActive
+                && !d.IsDeleted
+                && d.Tenant != null
+                && d.Tenant.IsActive
+                && !d.Tenant.IsDeleted
+                && !d.Tenant.IsSuspended
+            )
+            .OrderBy(d => d.LastRevalidatedAt ?? d.VerifiedAt ?? d.CreatedAt)
+            .ToListAsync(ct);
     }
 }

@@ -17,7 +17,8 @@ public sealed class FieldVisibilityRuleLoader : IFieldVisibilityRuleLoader
 
     public FieldVisibilityRuleLoader(
         IFieldVersionRepository fieldVersions,
-        IFieldVisibilityRuleRepository rules)
+        IFieldVisibilityRuleRepository rules
+    )
     {
         _fieldVersions = fieldVersions;
         _rules = rules;
@@ -26,14 +27,16 @@ public sealed class FieldVisibilityRuleLoader : IFieldVisibilityRuleLoader
     public async Task<IReadOnlyList<FieldVisibilityRuleInput>> LoadAsync(
         IReadOnlyList<CustomField> definitions,
         IReadOnlyDictionary<Guid, FieldVersion>? versionsByDefinitionId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (definitions is null || definitions.Count == 0)
         {
             return None;
         }
 
-        var versions = versionsByDefinitionId ?? await ResolvePublishedVersionsAsync(definitions, ct);
+        var versions =
+            versionsByDefinitionId ?? await ResolvePublishedVersionsAsync(definitions, ct);
         if (versions.Count == 0)
         {
             // No Published FieldVersion twin means no rules can exist: ruling R2a refuses rule creation
@@ -72,8 +75,15 @@ public sealed class FieldVisibilityRuleLoader : IFieldVisibilityRuleLoader
                 continue;
             }
 
-            inputs.Add(new FieldVisibilityRuleInput(
-                targetKey, rule.ExpressionJson, rule.Priority, rule.Id, rule.RuleType));
+            inputs.Add(
+                new FieldVisibilityRuleInput(
+                    targetKey,
+                    rule.ExpressionJson,
+                    rule.Priority,
+                    rule.Id,
+                    rule.RuleType
+                )
+            );
         }
 
         return inputs.Count == 0 ? None : inputs;
@@ -94,7 +104,9 @@ public sealed class FieldVisibilityRuleLoader : IFieldVisibilityRuleLoader
     /// several versions per definition even though only one is minted today.
     /// </summary>
     private async Task<IReadOnlyDictionary<Guid, FieldVersion>> ResolvePublishedVersionsAsync(
-        IReadOnlyList<CustomField> definitions, CancellationToken ct)
+        IReadOnlyList<CustomField> definitions,
+        CancellationToken ct
+    )
     {
         var definitionIds = definitions.Select(d => d.Id).ToList();
         return (await _fieldVersions.GetByDefinitionIdsAsync(definitionIds, ct))

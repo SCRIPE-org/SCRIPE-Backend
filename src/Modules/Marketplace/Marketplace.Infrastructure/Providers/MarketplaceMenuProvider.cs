@@ -37,17 +37,18 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
     /// <summary>
     /// Defines utility methods and parameters for the public component within the identity, billing, or system layers.
     /// </summary>
-    public WorkspaceDefinition Workspace => new(
-        Key: "marketplace",
-        NameEn: "Marketplace",
-        NameAr: "المتجر",
-        Icon: "Store",
-        SortOrder: 10,
-        ColorHue: 220,
-        ColorChroma: 0.18,
-        HomeRoute: "/marketplace/my-profile",
-        PlatformHomeRoute: "/marketplace"
-    );
+    public WorkspaceDefinition Workspace =>
+        new(
+            Key: "marketplace",
+            NameEn: "Marketplace",
+            NameAr: "المتجر",
+            Icon: "Store",
+            SortOrder: 10,
+            ColorHue: 220,
+            ColorChroma: 0.18,
+            HomeRoute: "/marketplace/my-profile",
+            PlatformHomeRoute: "/marketplace"
+        );
 
     /// <summary>
     /// Returns the complete menu structure for the Marketplace workspace.
@@ -110,7 +111,6 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
-
             // ═══════════════════════════════════════════════════════════════════
             //  PLATFORM CONTEXT: Developers
             // ═══════════════════════════════════════════════════════════════════
@@ -148,7 +148,6 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
-
             // ═══════════════════════════════════════════════════════════════════
             //  PLATFORM CONTEXT: Financials
             // ═══════════════════════════════════════════════════════════════════
@@ -175,7 +174,6 @@ public sealed class MarketplaceMenuProvider : IModuleMenuProvider
                     ),
                 }.AsReadOnly()
             ),
-
             // ═══════════════════════════════════════════════════════════════════
             //  TENANT CONTEXT: Vendor Portal
             //  Visible only when a tenant is selected — Enterprise vendors only

@@ -7,7 +7,11 @@ public sealed class MultilingualSearchMatcherTests
     [Theory]
     [InlineData("cairo", "cairp", 8_000)]
     [InlineData("القاهرة", "القاهزة", 8_571)]
-    public void Scores_one_typo_using_unicode_runes(string candidate, string query, int expectedScore)
+    public void Scores_one_typo_using_unicode_runes(
+        string candidate,
+        string query,
+        int expectedScore
+    )
     {
         Assert.True(MultilingualSearchMatcher.TryScore([query], [candidate], out var score));
 
@@ -17,10 +21,10 @@ public sealed class MultilingualSearchMatcherTests
     [Fact]
     public void Requires_each_query_token_to_match_a_distinct_candidate_token()
     {
-        Assert.False(MultilingualSearchMatcher.TryScore(
-            ["cairo", "cairo"], ["cairo", "branch"], out _));
-        Assert.False(MultilingualSearchMatcher.TryScore(
-            ["cairo", "branch"], ["cairo"], out _));
+        Assert.False(
+            MultilingualSearchMatcher.TryScore(["cairo", "cairo"], ["cairo", "branch"], out _)
+        );
+        Assert.False(MultilingualSearchMatcher.TryScore(["cairo", "branch"], ["cairo"], out _));
     }
 
     [Fact]
@@ -28,8 +32,9 @@ public sealed class MultilingualSearchMatcherTests
     {
         // "abcd" is an exact match for query token "abcd", but "abxd" is the only candidate
         // that can cover "abcd" once "abce" is also assigned. Both valid matches score 7,500.
-        Assert.True(MultilingualSearchMatcher.TryScore(
-            ["abcd", "abce"], ["abcd", "abxd"], out var score));
+        Assert.True(
+            MultilingualSearchMatcher.TryScore(["abcd", "abce"], ["abcd", "abxd"], out var score)
+        );
 
         Assert.Equal(7_500, score);
     }
@@ -46,12 +51,15 @@ public sealed class MultilingualSearchMatcherTests
     [Fact]
     public void Rejects_token_lists_outside_normalizer_budgets()
     {
-        var tooManyTokens = Enumerable.Repeat("cairo", MultilingualSearchNormalizer.MaximumTokenCount + 1).ToArray();
+        var tooManyTokens = Enumerable
+            .Repeat("cairo", MultilingualSearchNormalizer.MaximumTokenCount + 1)
+            .ToArray();
         var overlongToken = new string('c', MultilingualSearchNormalizer.MaximumInputLength + 1);
         var overlongValue = new NormalizedSearchText(
             MultilingualSearchNormalizer.CurrentProfileVersion,
             overlongToken,
-            ["c"]);
+            ["c"]
+        );
 
         Assert.False(MultilingualSearchMatcher.TryScore(tooManyTokens, tooManyTokens, out _));
         Assert.False(MultilingualSearchMatcher.TryScore([overlongToken], [overlongToken], out _));
@@ -67,7 +75,8 @@ public sealed class MultilingualSearchMatcherTests
         string queryText,
         string candidateText,
         MultilingualSearchMatchKind expectedKind,
-        int expectedScore)
+        int expectedScore
+    )
     {
         Assert.True(MultilingualSearchNormalizer.TryNormalize(queryText, out var query));
         Assert.True(MultilingualSearchNormalizer.TryNormalize(candidateText, out var candidate));
@@ -94,21 +103,39 @@ public sealed class MultilingualSearchMatcherTests
     [Fact]
     public void Rejects_query_and_candidate_normalized_with_different_profiles()
     {
-        Assert.True(MultilingualSearchNormalizer.TryNormalize(
-            "ى", out var legacyQuery, MultilingualSearchNormalizer.LegacyProfileVersion));
-        Assert.True(MultilingualSearchNormalizer.TryNormalize(
-            "ي", out var currentCandidate, MultilingualSearchNormalizer.CurrentProfileVersion));
+        Assert.True(
+            MultilingualSearchNormalizer.TryNormalize(
+                "ى",
+                out var legacyQuery,
+                MultilingualSearchNormalizer.LegacyProfileVersion
+            )
+        );
+        Assert.True(
+            MultilingualSearchNormalizer.TryNormalize(
+                "ي",
+                out var currentCandidate,
+                MultilingualSearchNormalizer.CurrentProfileVersion
+            )
+        );
 
         Assert.False(MultilingualSearchMatcher.TryMatch(legacyQuery, currentCandidate, out _));
         var unsupportedProfile = new NormalizedSearchText(
-            MultilingualSearchNormalizer.PreviousProfileVersion, "cairo", ["cairo"]);
-        Assert.False(MultilingualSearchMatcher.TryMatch(unsupportedProfile, unsupportedProfile, out _));
+            MultilingualSearchNormalizer.PreviousProfileVersion,
+            "cairo",
+            ["cairo"]
+        );
+        Assert.False(
+            MultilingualSearchMatcher.TryMatch(unsupportedProfile, unsupportedProfile, out _)
+        );
     }
 
     [Theory]
     [InlineData("القاهره", "القاهرة")]
     [InlineData("مصطفي", "مصطفى")]
-    public void Does_not_fuzzy_equate_protected_arabic_letter_pairs(string queryText, string candidateText)
+    public void Does_not_fuzzy_equate_protected_arabic_letter_pairs(
+        string queryText,
+        string candidateText
+    )
     {
         Assert.False(MultilingualSearchMatcher.TryScore([queryText], [candidateText], out _));
         Assert.True(MultilingualSearchNormalizer.TryNormalize(queryText, out var query));
@@ -119,8 +146,13 @@ public sealed class MultilingualSearchMatcherTests
     [Fact]
     public void Legacy_normalized_text_is_not_accepted_for_scoring()
     {
-        Assert.True(MultilingualSearchNormalizer.TryNormalize(
-            "مصطفى", out var legacy, MultilingualSearchNormalizer.LegacyProfileVersion));
+        Assert.True(
+            MultilingualSearchNormalizer.TryNormalize(
+                "مصطفى",
+                out var legacy,
+                MultilingualSearchNormalizer.LegacyProfileVersion
+            )
+        );
 
         Assert.False(MultilingualSearchMatcher.TryMatch(legacy, legacy, out _));
     }

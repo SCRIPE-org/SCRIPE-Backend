@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AstraFlow.Mediator;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Enums;
@@ -23,6 +23,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
     private readonly ILocalizer _localizer;
     private readonly IAdminReader? _adminReader;
     private readonly IUserReader? _userReader;
+    private readonly IQuotaCounterService? _quotaCounterService;
 
     public CreatePersonCommandHandler(
         IPartyRepository parties,
@@ -34,7 +35,9 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         IFeatureChecker featureChecker,
         ILocalizer localizer,
         IAdminReader? adminReader = null,
-        IUserReader? userReader = null)
+        IUserReader? userReader = null,
+        IQuotaCounterService? quotaCounterService = null
+    )
     {
         _parties = parties;
         _people = people;
@@ -46,6 +49,7 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         _localizer = localizer;
         _adminReader = adminReader;
         _userReader = userReader;
+        _quotaCounterService = quotaCounterService;
     }
 
     public async Task<Result<Guid>> Handle(CreatePersonCommand request, CancellationToken ct)
@@ -62,30 +66,45 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             if (existing is not null)
             {
                 return existing.RequestHash == request.RequestHash
-                    ? existing.PartyId
-                    : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+                    ? Result.Replay(existing.PartyId)
+                    : Error.Conflict(
+                        ErrorCodes.AlreadyExists,
+                        "Idempotency-Key was already used for a different request."
+                    );
             }
         }
 
-        var linkedAdminError = await ValidateLinkedAdminAsync(tenantId.Value, request.LinkedAdminId, ct);
+        var linkedAdminError = await ValidateLinkedAdminAsync(
+            tenantId.Value,
+            request.LinkedAdminId,
+            ct
+        );
         if (linkedAdminError is not null)
         {
             return linkedAdminError;
         }
 
-        var linkedUserError = await ValidateLinkedUserAsync(tenantId.Value, request.LinkedUserId, ct);
+        var linkedUserError = await ValidateLinkedUserAsync(
+            tenantId.Value,
+            request.LinkedUserId,
+            ct
+        );
         if (linkedUserError is not null)
         {
             return linkedUserError;
         }
 
         var maxParties = await _featureChecker.GetLimitAsync(
-            tenantId.Value, "PartyKernel.Parties.MaxPerTenant", ct);
+            tenantId.Value,
+            "PartyKernel.Parties.MaxPerTenant",
+            ct
+        );
         if (!await _partyUsage.TryReserveAsync(tenantId.Value, maxParties, ct))
         {
             return Error.Validation(
                 ErrorCodes.QuotaExceeded,
-                $"Maximum party profiles limit reached ({maxParties}).");
+                $"Maximum party profiles limit reached ({maxParties})."
+            );
         }
 
         var partyId = Guid.NewGuid();
@@ -94,9 +113,11 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             Id = partyId,
             TenantId = tenantId.Value,
             Type = PartyType.Person,
-            DisplayName = string.IsNullOrWhiteSpace(request.DisplayName) ? request.FullName : request.DisplayName,
+            DisplayName = string.IsNullOrWhiteSpace(request.DisplayName)
+                ? request.FullName
+                : request.DisplayName,
             LinkedAdminId = request.LinkedAdminId,
-            LinkedUserId = request.LinkedUserId
+            LinkedUserId = request.LinkedUserId,
         };
         var person = new PartyPerson
         {
@@ -107,19 +128,22 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             MiddleNames = NullIfWhiteSpace(request.MiddleNames),
             FamilyName = NullIfWhiteSpace(request.FamilyName),
             DateOfBirth = NormalizeUtc(request.DateOfBirth),
-            IsMinor = request.IsMinor
+            IsMinor = request.IsMinor,
         };
         await _parties.AddAsync(party, ct);
         await _people.AddAsync(person, ct);
         if (request.KeyHash is not null)
         {
-            await _receipts.AddAsync(new PartyPersonCreateReceipt
-            {
-                TenantId = tenantId.Value,
-                KeyHash = request.KeyHash,
-                RequestHash = request.RequestHash,
-                PartyId = partyId
-            }, ct);
+            await _receipts.AddAsync(
+                new PartyPersonCreateReceipt
+                {
+                    TenantId = tenantId.Value,
+                    KeyHash = request.KeyHash,
+                    RequestHash = request.RequestHash,
+                    PartyId = partyId,
+                },
+                ct
+            );
         }
         // All repositories use the same scoped PartyKernelDbContext. One SaveChanges call is
         // wrapped in EF Core's relational transaction, so root, child and receipt commit together.
@@ -135,12 +159,19 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
             // database failures still propagate without logging request PII.
             if (request.KeyHash is not null && !ct.IsCancellationRequested)
             {
-                var winner = await _receipts.FindAsync(tenantId.Value, request.KeyHash, CancellationToken.None);
+                var winner = await _receipts.FindAsync(
+                    tenantId.Value,
+                    request.KeyHash,
+                    CancellationToken.None
+                );
                 if (winner is not null)
                 {
                     return winner.RequestHash == request.RequestHash
-                        ? winner.PartyId
-                        : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+                        ? Result.Replay(winner.PartyId)
+                        : Error.Conflict(
+                            ErrorCodes.AlreadyExists,
+                            "Idempotency-Key was already used for a different request."
+                        );
                 }
             }
 
@@ -157,14 +188,27 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
                 if (winner is not null)
                 {
                     return winner.RequestHash == request.RequestHash
-                        ? winner.PartyId
-                        : Error.Conflict(ErrorCodes.AlreadyExists, "Idempotency-Key was already used for a different request.");
+                        ? Result.Replay(winner.PartyId)
+                        : Error.Conflict(
+                            ErrorCodes.AlreadyExists,
+                            "Idempotency-Key was already used for a different request."
+                        );
                 }
             }
 
             return Error.Validation(
                 ErrorCodes.QuotaExceeded,
-                "The maximum party profiles limit was reached by a concurrent create.");
+                "The maximum party profiles limit was reached by a concurrent create."
+            );
+        }
+
+        if (_quotaCounterService is not null)
+        {
+            await _quotaCounterService.IncrementUsedAsync(
+                tenantId.Value,
+                QuotaResourceTypes.Party,
+                ct
+            );
         }
 
         return partyId;
@@ -172,15 +216,21 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
 
     private static DateTime? NormalizeUtc(DateTime? value) =>
         value.HasValue
-            ? (value.Value.Kind == DateTimeKind.Unspecified
-                ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc)
-                : value.Value.ToUniversalTime())
+            ? (
+                value.Value.Kind == DateTimeKind.Unspecified
+                    ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc)
+                    : value.Value.ToUniversalTime()
+            )
             : null;
 
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private async Task<Error?> ValidateLinkedAdminAsync(Guid tenantId, Guid? adminId, CancellationToken ct)
+    private async Task<Error?> ValidateLinkedAdminAsync(
+        Guid tenantId,
+        Guid? adminId,
+        CancellationToken ct
+    )
     {
         if (!adminId.HasValue)
         {
@@ -193,10 +243,16 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         }
 
         var result = await _adminReader.GetByIdAsync(tenantId, adminId.Value, ct);
-        return result.IsSuccess ? null : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("admin"));
+        return result.IsSuccess
+            ? null
+            : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("admin"));
     }
 
-    private async Task<Error?> ValidateLinkedUserAsync(Guid tenantId, Guid? userId, CancellationToken ct)
+    private async Task<Error?> ValidateLinkedUserAsync(
+        Guid tenantId,
+        Guid? userId,
+        CancellationToken ct
+    )
     {
         if (!userId.HasValue)
         {
@@ -209,6 +265,8 @@ public sealed class CreatePersonCommandHandler : IRequestHandler<CreatePersonCom
         }
 
         var result = await _userReader.GetByIdAsync(tenantId, userId.Value, ct);
-        return result.IsSuccess ? null : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("user"));
+        return result.IsSuccess
+            ? null
+            : Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("user"));
     }
 }

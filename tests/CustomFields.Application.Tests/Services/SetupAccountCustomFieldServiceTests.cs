@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
@@ -6,7 +7,6 @@ using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Xunit;
@@ -16,10 +16,15 @@ namespace CustomFields.Application.Tests.Services;
 public sealed class SetupAccountCustomFieldServiceTests
 {
     private readonly ICustomFieldRepository _definitions = Substitute.For<ICustomFieldRepository>();
-    private readonly ICustomFieldValueRepository _values = Substitute.For<ICustomFieldValueRepository>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
-    private readonly IValueTypeHandlerRegistry _registry = Substitute.For<IValueTypeHandlerRegistry>();
-    private readonly ILogger<SetupAccountCustomFieldService> _logger = Substitute.For<ILogger<SetupAccountCustomFieldService>>();
+    private readonly ICustomFieldValueRepository _values =
+        Substitute.For<ICustomFieldValueRepository>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly IValueTypeHandlerRegistry _registry =
+        Substitute.For<IValueTypeHandlerRegistry>();
+    private readonly ILogger<SetupAccountCustomFieldService> _logger = Substitute.For<
+        ILogger<SetupAccountCustomFieldService>
+    >();
 
     private readonly SetupAccountCustomFieldService _service;
     private readonly Guid _ownerId = Guid.NewGuid();
@@ -32,7 +37,8 @@ public sealed class SetupAccountCustomFieldServiceTests
         var textLogger = Substitute.For<ILogger<TextValueTypeHandler>>();
         var textHandler = new TextValueTypeHandler(localizer, textLogger);
 
-        _registry.TryGet(CustomFieldValueType.Text, out Arg.Any<IValueTypeHandler>()!)
+        _registry
+            .TryGet(CustomFieldValueType.Text, out Arg.Any<IValueTypeHandler>()!)
             .Returns(x =>
             {
                 x[1] = textHandler;
@@ -44,7 +50,8 @@ public sealed class SetupAccountCustomFieldServiceTests
             _values,
             _unitOfWork,
             _registry,
-            _logger);
+            _logger
+        );
     }
 
     [Fact]
@@ -61,8 +68,8 @@ public sealed class SetupAccountCustomFieldServiceTests
                 ValueType = CustomFieldValueType.Text,
                 IsRequired = true,
                 Sensitivity = FieldSensitivity.Confidential,
-                SortOrder = 1
-            }
+                SortOrder = 1,
+            },
         };
 
         var storedValues = new List<CustomFieldValue>
@@ -74,13 +81,19 @@ public sealed class SetupAccountCustomFieldServiceTests
                 OwnerEntityId = _ownerId,
                 TenantId = _tenantId,
                 EntityTypeKey = "identity.admin",
-                ValueText = "Egyptian"
-            }
+                ValueText = "Egyptian",
+            },
         };
 
-        _definitions.GetActiveForTenantOrGlobalAsync("identity.admin", _tenantId, Arg.Any<CancellationToken>())
+        _definitions
+            .GetActiveForTenantOrGlobalAsync(
+                "identity.admin",
+                _tenantId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(definitions);
-        _values.GetByOwnerIgnoringTenantAsync("identity.admin", _ownerId, Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnerIgnoringTenantAsync("identity.admin", _ownerId, Arg.Any<CancellationToken>())
             .Returns(storedValues);
 
         var result = await _service.GetFieldsForSetupAsync("identity.admin", _ownerId, _tenantId);
@@ -107,21 +120,29 @@ public sealed class SetupAccountCustomFieldServiceTests
                 LabelEn = "National ID",
                 ValueType = CustomFieldValueType.Text,
                 IsRequired = true,
-                Sensitivity = FieldSensitivity.Restricted
-            }
+                Sensitivity = FieldSensitivity.Restricted,
+            },
         };
 
-        _definitions.GetActiveForTenantOrGlobalAsync("identity.admin", _tenantId, Arg.Any<CancellationToken>())
+        _definitions
+            .GetActiveForTenantOrGlobalAsync(
+                "identity.admin",
+                _tenantId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(definitions);
-        _values.GetByOwnerIgnoringTenantAsync("identity.admin", _ownerId, Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnerIgnoringTenantAsync("identity.admin", _ownerId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomFieldValue>());
 
-        var values = new Dictionary<string, object?>
-        {
-            ["other_field"] = "value"
-        };
+        var values = new Dictionary<string, object?> { ["other_field"] = "value" };
 
-        var result = await _service.SaveFieldsFromSetupAsync("identity.admin", _ownerId, _tenantId, values);
+        var result = await _service.SaveFieldsFromSetupAsync(
+            "identity.admin",
+            _ownerId,
+            _tenantId,
+            values
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error.Message.Should().Contain("National ID");
@@ -140,27 +161,41 @@ public sealed class SetupAccountCustomFieldServiceTests
                 LabelEn = "National ID",
                 ValueType = CustomFieldValueType.Text,
                 IsRequired = true,
-                Sensitivity = FieldSensitivity.Restricted
-            }
+                Sensitivity = FieldSensitivity.Restricted,
+            },
         };
 
-        _definitions.GetActiveForTenantOrGlobalAsync("identity.admin", _tenantId, Arg.Any<CancellationToken>())
+        _definitions
+            .GetActiveForTenantOrGlobalAsync(
+                "identity.admin",
+                _tenantId,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(definitions);
-        _values.GetByOwnerIgnoringTenantAsync("identity.admin", _ownerId, Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnerIgnoringTenantAsync("identity.admin", _ownerId, Arg.Any<CancellationToken>())
             .Returns(new List<CustomFieldValue>());
 
-        var values = new Dictionary<string, object?>
-        {
-            ["national_id"] = "1234567890"
-        };
+        var values = new Dictionary<string, object?> { ["national_id"] = "1234567890" };
 
-        var result = await _service.SaveFieldsFromSetupAsync("identity.admin", _ownerId, _tenantId, values);
+        var result = await _service.SaveFieldsFromSetupAsync(
+            "identity.admin",
+            _ownerId,
+            _tenantId,
+            values
+        );
 
         result.IsSuccess.Should().BeTrue();
-        await _values.Received(1).AddAsync(Arg.Is<CustomFieldValue>(v =>
-            v.CustomFieldId == fieldId &&
-            v.OwnerEntityId == _ownerId &&
-            v.ValueText == "1234567890"), Arg.Any<CancellationToken>());
+        await _values
+            .Received(1)
+            .AddAsync(
+                Arg.Is<CustomFieldValue>(v =>
+                    v.CustomFieldId == fieldId
+                    && v.OwnerEntityId == _ownerId
+                    && v.ValueText == "1234567890"
+                ),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

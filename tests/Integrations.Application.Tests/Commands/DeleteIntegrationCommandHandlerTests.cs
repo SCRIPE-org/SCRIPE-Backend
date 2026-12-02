@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using Integrations.Application.Abstractions;
 using Integrations.Application.Commands;
 using Integrations.Domain.Entities;
 using Integrations.Domain.Interfaces;
-using Integrations.Application.Abstractions;
+using NSubstitute;
 
 namespace Integrations.Application.Tests.Commands;
 
@@ -16,7 +16,8 @@ public sealed class DeleteIntegrationCommandHandlerTests
 {
     private readonly IIntegrationRepository _repository = Substitute.For<IIntegrationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IIntegrationsUnitOfWork _unitOfWork = Substitute.For<IIntegrationsUnitOfWork>();
+    private readonly IIntegrationsUnitOfWork _unitOfWork =
+        Substitute.For<IIntegrationsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly DeleteIntegrationCommandHandler _handler;
 
@@ -34,7 +35,9 @@ public sealed class DeleteIntegrationCommandHandlerTests
         var existingEntity = new Entity { Id = decryptedGuid };
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -72,7 +75,9 @@ public sealed class DeleteIntegrationCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
 
         _idEncryption.TryDecrypt(command.Id).Returns(decryptedGuid);
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

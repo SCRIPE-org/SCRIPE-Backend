@@ -14,7 +14,8 @@ public interface IPluginDataStore
         Guid installationId,
         string dataNamespace,
         string key,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Creates or updates a JSON value in the plugin's namespace.
@@ -25,33 +26,32 @@ public interface IPluginDataStore
         string dataNamespace,
         string key,
         string valueJson,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Deletes a specific key from the plugin's namespace.</summary>
     Task<Result> DeleteAsync(
         Guid installationId,
         string dataNamespace,
         string key,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Lists all entries in a plugin namespace.</summary>
     Task<Result<IReadOnlyList<PluginDataEntry>>> ListAsync(
         Guid installationId,
         string dataNamespace,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>
     /// Returns total storage consumed (bytes) by a tenant across all its plugin installations.
     /// Used for quota enforcement at the tenant edition level.
     /// </summary>
-    Task<Result<long>> GetTenantTotalSizeBytesAsync(
-        Guid tenantId,
-        CancellationToken ct = default);
+    Task<Result<long>> GetTenantTotalSizeBytesAsync(Guid tenantId, CancellationToken ct = default);
 
     /// <summary>Removes all data belonging to an uninstalled plugin installation.</summary>
-    Task<Result> PurgeInstallationDataAsync(
-        Guid installationId,
-        CancellationToken ct = default);
+    Task<Result> PurgeInstallationDataAsync(Guid installationId, CancellationToken ct = default);
 }
 
 /// <summary>A single key-value entry in the plugin data store.</summary>
@@ -63,4 +63,5 @@ public record PluginDataEntry(
     string Key,
     string ValueJson,
     long SizeBytes,
-    DateTime UpdatedAt);
+    DateTime UpdatedAt
+);

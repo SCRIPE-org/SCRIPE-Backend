@@ -55,4 +55,55 @@ public class NoOpQuotaCounterService : IQuotaCounterService
         string resourceType,
         CancellationToken ct = default
     ) => Task.FromResult<QuotaPoolStatus?>(null);
+
+    public Task<QuotaReservationLeaseResult> TryReserveSlotsAsync(
+        Guid tenantId,
+        string resourceType,
+        int count,
+        TimeSpan ttl,
+        string correlationKey,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult(
+            new QuotaReservationLeaseResult(
+                Allowed: true,
+                LeaseId: count > 0 ? Guid.NewGuid() : null,
+                ReservedCount: count,
+                RemainingSlots: int.MaxValue,
+                MaxLimit: -1,
+                DenialReason: null
+            )
+        );
+
+    public Task ReconcileReservationLeaseAsync(
+        Guid leaseId,
+        int actualConfirmedCount,
+        CancellationToken ct = default
+    ) => Task.CompletedTask;
+
+    public Task<int> ReleaseExpiredReservationLeasesAsync(CancellationToken ct = default) =>
+        Task.FromResult(0);
+
+    public Task<QuotaStatusSnapshot> GetQuotaStatusAsync(
+        Guid tenantId,
+        string resourceType,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult(
+            new QuotaStatusSnapshot(
+                IsEnforced: false,
+                Used: 0,
+                Reserved: 0,
+                MaxLimit: -1,
+                RemainingSlots: int.MaxValue
+            )
+        );
+
+    public Task EnsureCounterAsync(
+        Guid tenantId,
+        string resourceType,
+        int maxLimit,
+        int currentUsed,
+        CancellationToken ct = default
+    ) => Task.CompletedTask;
 }

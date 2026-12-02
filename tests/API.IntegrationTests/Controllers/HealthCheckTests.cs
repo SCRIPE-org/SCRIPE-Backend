@@ -1,12 +1,14 @@
 using System.Net;
-using AwesomeAssertions;
+using System.Text.Json;
+using AstraFlow.Assertions;
 using Xunit;
 
 namespace API.IntegrationTests.Controllers;
 
 public class HealthCheckTests : BaseIntegrationTest
 {
-    public HealthCheckTests(TestWebApplicationFactory factory) : base(factory) { }
+    public HealthCheckTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task HealthLive_Endpoint_ReturnsOkWithoutDependencyChecks()
@@ -27,5 +29,20 @@ public class HealthCheckTests : BaseIntegrationTest
     {
         var response = await Client.GetAsync("/health/ready");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task HealthReady_Endpoint_ExposesAggregateStatusWithoutCheckDetails()
+    {
+        var response = await Client.GetAsync("/health/ready");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = payload.RootElement;
+
+        root.TryGetProperty("status", out _).Should().BeTrue();
+        root.TryGetProperty("duration", out _).Should().BeTrue();
+        root.TryGetProperty("checks", out _).Should().BeFalse();
+        root.ToString().Should().NotContainEquivalentOf("astraflow");
     }
 }

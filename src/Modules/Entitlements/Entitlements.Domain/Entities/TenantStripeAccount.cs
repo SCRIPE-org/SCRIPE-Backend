@@ -27,7 +27,8 @@ public class TenantStripeAccount : AuditableEntity<Guid>
     // ── Onboarding Status ──
 
     /// <summary>Current onboarding lifecycle status.</summary>
-    public ConnectOnboardingStatus OnboardingStatus { get; set; } = ConnectOnboardingStatus.NotStarted;
+    public ConnectOnboardingStatus OnboardingStatus { get; set; } =
+        ConnectOnboardingStatus.NotStarted;
 
     /// <summary>Whether the account can accept charges (set by Stripe via webhook).</summary>
     public bool ChargesEnabled { get; set; }
@@ -78,6 +79,6 @@ public class TenantStripeAccount : AuditableEntity<Guid>
     // ── Computed Helpers (not persisted) ──
 
     /// <summary>True if the account is fully onboarded and can accept payments.</summary>
-    public bool IsFullyOnboarded => OnboardingStatus == ConnectOnboardingStatus.Complete
-                                    && ChargesEnabled && PayoutsEnabled;
+    public bool IsFullyOnboarded =>
+        OnboardingStatus == ConnectOnboardingStatus.Complete && ChargesEnabled && PayoutsEnabled;
 }

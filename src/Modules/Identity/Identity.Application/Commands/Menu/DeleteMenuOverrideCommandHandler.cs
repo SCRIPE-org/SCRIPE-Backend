@@ -1,38 +1,48 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="DeleteMenuOverride"/> command.
+/// Executes the business operations for processing the <see cref="DeleteMenuOverrideCommand"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class DeleteMenuOverrideCommandHandler : IRequestHandler<DeleteMenuOverrideCommand, Result>
+public sealed class DeleteMenuOverrideCommandHandler
+    : IRequestHandler<DeleteMenuOverrideCommand, Result>
 {
     private readonly ITenantMenuOverrideRepository _overrideRepository;
     private readonly ICurrentUser _currentUser;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DeleteMenuOverrideCommandHandler"/> class.
+    /// </summary>
     public DeleteMenuOverrideCommandHandler(
         ITenantMenuOverrideRepository overrideRepository,
         ICurrentUser currentUser,
         IIdentityUnitOfWork unitOfWork,
-        ILocalizer localizer
+        ILocalizer localizer,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _overrideRepository = overrideRepository;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _l = localizer;
+        _navCacheStampService = navCacheStampService;
     }
 
+    /// <summary>
+    /// Handles the delete menu override operation.
+    /// </summary>
     public async Task<Result> Handle(DeleteMenuOverrideCommand request, CancellationToken ct)
     {
         var existing = await _overrideRepository.GetByIdAsync(request.Id, ct);
@@ -72,6 +82,20 @@ public sealed class DeleteMenuOverrideCommandHandler : IRequestHandler<DeleteMen
 
         _overrideRepository.Delete(existing);
         await _unitOfWork.SaveChangesAsync(ct);
+
+        if (_navCacheStampService is not null)
+        {
+            if (existing.Scope == MenuOverrideScope.User && existing.AdminId is Guid adminId)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
+            else if (
+                existing.Scope == MenuOverrideScope.Tenant
+                && existing.TenantId is Guid tenantId
+            )
+                await _navCacheStampService.BumpTenantAsync(tenantId, ct);
+            else
+                await _navCacheStampService.BumpGlobalAsync(ct);
+        }
+
         return Result.Success();
     }
 }

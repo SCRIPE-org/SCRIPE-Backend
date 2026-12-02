@@ -1,8 +1,7 @@
-
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using Core.Application.Common;
 
 namespace Entitlements.Application.Services;
 

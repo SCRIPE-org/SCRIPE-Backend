@@ -1,5 +1,5 @@
 using API.Security;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 
 namespace API.IntegrationTests.Security;
 
@@ -17,7 +17,8 @@ public class CloudflareOriginVerifierTests
     {
         CloudflareOriginVerifier
             .Decide(enforce: false, "/api/v1/anything", presentedSecret: null, expectedSecret: "")
-            .Should().Be(OriginVerificationDecision.Allowed);
+            .Should()
+            .Be(OriginVerificationDecision.Allowed);
     }
 
     [Theory]
@@ -28,7 +29,8 @@ public class CloudflareOriginVerifierTests
     {
         CloudflareOriginVerifier
             .Decide(enforce: true, path, presentedSecret: null, expectedSecret: Secret)
-            .Should().Be(OriginVerificationDecision.Bypassed);
+            .Should()
+            .Be(OriginVerificationDecision.Bypassed);
     }
 
     [Fact]
@@ -37,7 +39,8 @@ public class CloudflareOriginVerifierTests
         // Misconfiguration must never silently allow traffic.
         CloudflareOriginVerifier
             .Decide(enforce: true, "/api/v1/x", presentedSecret: "anything", expectedSecret: "")
-            .Should().Be(OriginVerificationDecision.Rejected);
+            .Should()
+            .Be(OriginVerificationDecision.Rejected);
     }
 
     [Fact]
@@ -45,15 +48,22 @@ public class CloudflareOriginVerifierTests
     {
         CloudflareOriginVerifier
             .Decide(enforce: true, "/api/v1/x", presentedSecret: null, expectedSecret: Secret)
-            .Should().Be(OriginVerificationDecision.Rejected);
+            .Should()
+            .Be(OriginVerificationDecision.Rejected);
     }
 
     [Fact]
     public void Decide_WrongSecret_Rejected()
     {
         CloudflareOriginVerifier
-            .Decide(enforce: true, "/api/v1/x", presentedSecret: "wrong-value", expectedSecret: Secret)
-            .Should().Be(OriginVerificationDecision.Rejected);
+            .Decide(
+                enforce: true,
+                "/api/v1/x",
+                presentedSecret: "wrong-value",
+                expectedSecret: Secret
+            )
+            .Should()
+            .Be(OriginVerificationDecision.Rejected);
     }
 
     [Fact]
@@ -61,7 +71,8 @@ public class CloudflareOriginVerifierTests
     {
         CloudflareOriginVerifier
             .Decide(enforce: true, "/api/v1/x", presentedSecret: Secret, expectedSecret: Secret)
-            .Should().Be(OriginVerificationDecision.Allowed);
+            .Should()
+            .Be(OriginVerificationDecision.Allowed);
     }
 
     [Fact]

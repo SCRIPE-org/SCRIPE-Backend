@@ -1,5 +1,4 @@
-﻿
-using Core.Application.Abstractions;
+﻿using Core.Application.Abstractions;
 using Entitlements.Application.Abstractions;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
@@ -27,12 +26,20 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
     /// asserted by a test — this map and the reserving modules are the two halves of an agreement
     /// nothing else checks.
     /// </summary>
-    public static readonly IReadOnlyDictionary<string, string> QuotaFeatureMap = new Dictionary<string, string>
+    public static readonly IReadOnlyDictionary<string, string> QuotaFeatureMap = new Dictionary<
+        string,
+        string
+    >
     {
         ["Identity.Admins.MaxPerTenant"] = QuotaResourceTypes.Admin,
+        ["Identity.Users.MaxPerTenant"] = QuotaResourceTypes.User,
         ["Identity.Roles.MaxPerTenant"] = QuotaResourceTypes.Role,
         ["Tenancy.MaxDirectChildren"] = QuotaResourceTypes.SubTenant,
         ["Identity.UserGroups.MaxPerTenant"] = QuotaResourceTypes.UserGroup,
+        ["CRM.MaxLeads"] = QuotaResourceTypes.CrmLead,
+        ["CRM.MaxOpportunities"] = QuotaResourceTypes.CrmOpportunity,
+        ["PartyKernel.Parties.MaxPerTenant"] = QuotaResourceTypes.Party,
+        ["Integrations.ApiKeys.MaxPerTenant"] = QuotaResourceTypes.ApiKey,
 
         // VEN-01B. Absent until now, which is why booking quota was never enforced: no counter row
         // was ever created for this pair, and TryReserveSlotAsync grants when it finds none.
@@ -102,7 +109,13 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
                 ApplyPoolMode(limits, adminPoolMode, tenantId, parentTenantId, effectiveFeatures);
 
                 await repo.UpsertLimitsAsync(
-                    tenantId, resourceType, limits.Max, limits.PoolRootTenantId, limits.PoolMax, ct);
+                    tenantId,
+                    resourceType,
+                    limits.Max,
+                    limits.PoolRootTenantId,
+                    limits.PoolMax,
+                    ct
+                );
 
                 _logger.LogDebug(
                     "Provisioned QuotaCounter for Tenant {TenantId}: {ResourceType} Max={Max}, PoolRoot={PoolRoot}, PoolMax={PoolMax}",
@@ -151,7 +164,9 @@ public sealed class QuotaCounterProvisioner : IQuotaCounterProvisioner
 
             _logger.LogInformation(
                 "QuotaCounterProvisioner: revoked {Count} quota counters for Tenant {TenantId} (Max=0, usage retained)",
-                zeroed, tenantId);
+                zeroed,
+                tenantId
+            );
         }
         catch (Exception ex)
         {

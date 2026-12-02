@@ -2,7 +2,7 @@ using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Domain.Interfaces;

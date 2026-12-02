@@ -29,9 +29,21 @@ public interface ITemplateRenderer
     /// <param name="data">Placeholder data dictionary.</param>
     /// <returns>Rendered subject and body.</returns>
     RenderedMessage RenderRaw(string? subject, string body, Dictionary<string, object>? data);
+
+    /// <summary>
+    /// Evicts cached template entries when a template is created, updated, archived, published,
+    /// reset, or deleted.
+    /// </summary>
+    void InvalidateCache(string key, string language, Guid? tenantId = null) { }
 }
 
 /// <summary>
 /// Result of rendering a message template.
 /// </summary>
-public sealed record RenderedMessage(string? Subject, string Body);
+/// <param name="Subject">Rendered email subject, if any.</param>
+/// <param name="Body">Rendered HTML or plain-text body.</param>
+/// <param name="IsPlatformTemplate">
+/// True when rendered from a trusted platform-global (<c>TenantId == null</c>) template
+/// whose dark-mode/mobile stylesheet wrapper should be preserved after placeholder encoding.
+/// </param>
+public sealed record RenderedMessage(string? Subject, string Body, bool IsPlatformTemplate = false);

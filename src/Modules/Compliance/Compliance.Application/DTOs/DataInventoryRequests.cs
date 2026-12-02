@@ -27,5 +27,6 @@ public record UpdateDataInventoryRequest(
     bool IsExportable,
     string LegalBasis
 )
-{ public byte[]? RowVersion { get; set; } }
-
+{
+    public byte[]? RowVersion { get; set; }
+}

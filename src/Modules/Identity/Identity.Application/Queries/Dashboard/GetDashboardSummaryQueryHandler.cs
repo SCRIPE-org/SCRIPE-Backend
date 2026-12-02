@@ -1,11 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Dashboard;
-
 
 /// <summary>
 /// Handler for GetDashboardSummaryQuery - returns KPI counts.
@@ -21,6 +20,16 @@ public sealed class GetDashboardSummaryQueryHandler
     private readonly IDataScopeService _dataScopeService;
     private readonly ISubscriptionDashboardProvider _subscriptionDashboard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetDashboardSummaryQueryHandler"/>.
+    /// </summary>
+    /// <param name="adminRepository">Repository for querying administrator entities.</param>
+    /// <param name="userRepository">Repository for querying user entities.</param>
+    /// <param name="tenantRepository">Repository for querying tenant aggregates and hierarchy relationships.</param>
+    /// <param name="roleRepository">Repository for querying role and role-permission assignments.</param>
+    /// <param name="auditLogRepository">Repository for querying audit log entries.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
+    /// <param name="subscriptionDashboard">Provider for subscription dashboard metrics and KPI summaries.</param>
     public GetDashboardSummaryQueryHandler(
         IAdminRepository adminRepository,
         IUserRepository userRepository,
@@ -40,6 +49,12 @@ public sealed class GetDashboardSummaryQueryHandler
         _subscriptionDashboard = subscriptionDashboard;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetDashboardSummaryQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<DashboardSummaryResponse>> Handle(
         GetDashboardSummaryQuery request,
         CancellationToken ct
@@ -52,8 +67,14 @@ public sealed class GetDashboardSummaryQueryHandler
         var activeAdmins = await _adminRepository.CountAsync(true, tenantIds, false, ct);
         var totalUsers = await _userRepository.CountAsync(null, tenantIds, ct);
         var activeUsers = await _userRepository.CountAsync(true, tenantIds, ct);
-        var totalTenants = await _tenantRepository.CountAsync(tenantIds, ct);
-        var activeTenants = totalTenants; // All non-deleted tenants are active
+        var totalTenants =
+            tenantIds == null
+                ? await _tenantRepository.CountCustomerTenantsAsync(null, false, ct)
+                : await _tenantRepository.CountAsync(tenantIds, ct);
+        var activeTenants =
+            tenantIds == null
+                ? await _tenantRepository.CountCustomerTenantsAsync(null, true, ct)
+                : totalTenants; // Scoped workspace count
         var totalRoles = await _roleRepository.CountAsync(tenantIds, ct);
 
         // Login counts from audit logs
@@ -66,7 +87,7 @@ public sealed class GetDashboardSummaryQueryHandler
             .Sum(s => s.Count);
 
         // ── Subscription KPIs (from Entitlements via Core interface) ──
-        var subKpis = await _subscriptionDashboard.GetKpisAsync(ct);
+        var subKpis = await _subscriptionDashboard.GetKpisAsync(tenantIds, ct);
 
         return new DashboardSummaryResponse(
             TotalAdmins: totalAdmins,

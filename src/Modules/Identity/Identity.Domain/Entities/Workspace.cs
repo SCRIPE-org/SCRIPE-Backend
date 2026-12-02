@@ -1,32 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 
 namespace Identity.Domain.Entities;
-
-/// <summary>
-/// Classifies a workspace as a platform admin control plane or an enterprise module workspace.
-/// </summary>
-public enum WorkspaceType
-{
-    /// <summary>Admin workspaces: Identity, Tenants, Settings, Analytics, Compliance.</summary>
-    Admin = 0,
-    /// <summary>Module workspaces: CRM, HRMS, Finance, ERP — rendered as colored pills in the primary rail.</summary>
-    Module = 1,
-}
-
-/// <summary>
-/// Controls workspace visibility based on the current navigation context.
-/// Mirrors Core.Application.Abstractions.Seeding.WorkspaceContextScope
-/// (separate enum to avoid cross-layer dependency).
-/// </summary>
-public enum WorkspaceContextScope
-{
-    /// <summary>Visible in both platform and tenant contexts.</summary>
-    Both = 0,
-    /// <summary>Visible only at platform level (no tenant drilled into).</summary>
-    PlatformOnly = 1,
-    /// <summary>Visible only when drilled into a tenant or as a native tenant admin.</summary>
-    TenantOnly = 2,
-}
 
 /// <summary>
 /// A workspace is a top-level navigation context in the Nexus dual-rail layout.
@@ -39,7 +14,7 @@ public enum WorkspaceContextScope
 /// IsSystem = true → seeded by a provider. Can be renamed/reordered but NOT deleted.
 /// IsSystem = false → created by SuperAdmin. Fully deletable.
 /// </summary>
-public class Workspace : AuditableEntity<Guid>
+public class Workspace : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>
     /// Stable lowercase identifier used as the natural sync key.
@@ -152,6 +127,16 @@ public class Workspace : AuditableEntity<Guid>
     public string? RequiredPermission { get; set; }
 
     // Navigation
+    /// <summary>Menu items belonging to this workspace.</summary>
     public virtual ICollection<MenuItem> MenuItems { get; set; } = [];
-}
 
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
+}

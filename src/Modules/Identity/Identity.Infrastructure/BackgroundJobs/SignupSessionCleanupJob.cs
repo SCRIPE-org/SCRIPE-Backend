@@ -23,9 +23,13 @@ public class SignupSessionCleanupJob(
     ILogger<SignupSessionCleanupJob> logger
 ) : IAutoRegisteredJob
 {
+    /// <inheritdoc />
     public string JobId => "identity-signup-session-cleanup";
+
+    /// <inheritdoc />
     public string CronExpression => "0 * * * *"; // Every hour
 
+    /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var retentionDays = configuration.GetValue<int>("Signup:SessionRetentionDays", 7);
@@ -34,7 +38,10 @@ public class SignupSessionCleanupJob(
         var terminal = await sessions.GetTerminalOlderThanAsync(cutoff, ct);
         if (terminal.Count == 0)
         {
-            logger.LogDebug("SignupSessionCleanupJob: no terminal sessions older than {Days} days", retentionDays);
+            logger.LogDebug(
+                "SignupSessionCleanupJob: no terminal sessions older than {Days} days",
+                retentionDays
+            );
             return;
         }
 
@@ -47,6 +54,8 @@ public class SignupSessionCleanupJob(
 
         logger.LogInformation(
             "SignupSessionCleanupJob: hard-deleted {Count} terminal signup sessions older than {Days} days",
-            deleted, retentionDays);
+            deleted,
+            retentionDays
+        );
     }
 }

@@ -5,8 +5,12 @@ namespace Identity.Application.Commands.Auth;
 /// <summary>
 /// Validator for CompleteOidcWorkspaceSelectionCommand.
 /// </summary>
-public sealed class CompleteOidcWorkspaceSelectionCommandValidator : AbstractValidator<CompleteOidcWorkspaceSelectionCommand>
+public sealed class CompleteOidcWorkspaceSelectionCommandValidator
+    : AbstractValidator<CompleteOidcWorkspaceSelectionCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CompleteOidcWorkspaceSelectionCommandValidator"/> class.
+    /// </summary>
     public CompleteOidcWorkspaceSelectionCommandValidator()
     {
         RuleFor(v => v.Token).NotEmpty().MaximumLength(200);

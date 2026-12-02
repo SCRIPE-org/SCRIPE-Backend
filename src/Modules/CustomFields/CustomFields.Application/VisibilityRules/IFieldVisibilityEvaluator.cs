@@ -29,7 +29,8 @@ public sealed record FieldVisibilityRuleInput(
     string ExpressionJson,
     int Priority,
     Guid RuleId,
-    FieldVisibilityRuleType RuleType = FieldVisibilityRuleType.Context);
+    FieldVisibilityRuleType RuleType = FieldVisibilityRuleType.Context
+);
 
 /// <summary>Why one field ended up hidden, or why a rule could not be evaluated.</summary>
 /// <param name="FieldKey">The target field.</param>
@@ -49,12 +50,14 @@ public sealed record FieldVisibilityDiagnostic(string FieldKey, Guid RuleId, str
 /// </summary>
 public sealed record FieldVisibilityResult(
     IReadOnlySet<string> HiddenFieldKeys,
-    IReadOnlyList<FieldVisibilityDiagnostic> Diagnostics)
+    IReadOnlyList<FieldVisibilityDiagnostic> Diagnostics
+)
 {
     /// <summary>The "no rules apply" answer, allocated once — the overwhelmingly common case.</summary>
     public static readonly FieldVisibilityResult NothingHidden = new(
         new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-        Array.Empty<FieldVisibilityDiagnostic>());
+        Array.Empty<FieldVisibilityDiagnostic>()
+    );
 }
 
 /// <summary>
@@ -128,5 +131,6 @@ public interface IFieldVisibilityEvaluator
     /// </remarks>
     FieldVisibilityResult Evaluate(
         IReadOnlyList<FieldVisibilityRuleInput> rules,
-        IReadOnlyDictionary<string, object?> valuesByFieldKey);
+        IReadOnlyDictionary<string, object?> valuesByFieldKey
+    );
 }

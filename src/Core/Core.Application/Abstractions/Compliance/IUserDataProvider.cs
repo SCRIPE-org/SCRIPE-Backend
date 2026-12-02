@@ -11,12 +11,14 @@ public interface IUserDataProvider
     string ModuleName { get; }
 
     /// <summary>
-    /// Exports all PII data this module holds for the given subject.
+    /// Exports all PII data this module holds for the given subject within the specified tenant scope.
+    /// When <paramref name="tenantId"/> is non-null, implementations MUST restrict all queries to that tenant.
     /// Must be read-only and safe to call concurrently.
     /// </summary>
     Task<UserDataExportSection> ExportUserDataAsync(
         Guid subjectId,
         SubjectType subjectType,
+        Guid? tenantId,
         CancellationToken ct = default
     );
 }

@@ -157,6 +157,12 @@ public class StaffMember : AggregateRoot<Guid>, ITenantAwareEntity
     /// </para>
     /// </summary>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
-            "hrms.staff-member", Id, TenantId, wasSoftDeleted));
+        AddDomainEvent(
+            new Core.Domain.Events.EntityDeletedEvent(
+                "hrms.staff-member",
+                Id,
+                TenantId,
+                wasSoftDeleted
+            )
+        );
 }

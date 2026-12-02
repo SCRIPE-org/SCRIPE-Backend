@@ -17,5 +17,6 @@ public interface IEncryptionAuditLogRepository : IRepository<CustomFieldEncrypti
         string? actorId,
         int page,
         int pageSize,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

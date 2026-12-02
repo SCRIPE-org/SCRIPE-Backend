@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Commands;
 using Hrms.Application.Abstractions;
+using Hrms.Application.Commands;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -14,7 +14,8 @@ using Entity = Hrms.Domain.Entities.StaffCompetency;
 
 public sealed class UpdateStaffCompetencyCommandHandlerTests
 {
-    private readonly IStaffCompetencyRepository _repository = Substitute.For<IStaffCompetencyRepository>();
+    private readonly IStaffCompetencyRepository _repository =
+        Substitute.For<IStaffCompetencyRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -24,7 +25,14 @@ public sealed class UpdateStaffCompetencyCommandHandlerTests
 
     public UpdateStaffCompetencyCommandHandlerTests()
     {
-        _handler = new UpdateStaffCompetencyCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+        _handler = new UpdateStaffCompetencyCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -45,7 +53,12 @@ public sealed class UpdateStaffCompetencyCommandHandlerTests
         _idEncryption.TryDecrypt("stf_1").Returns(Guid.NewGuid());
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var command = new UpdateStaffCompetencyCommand("enc-id", "stf_1", "Goalkeeper Coaching", "Advanced");
+        var command = new UpdateStaffCompetencyCommand(
+            "enc-id",
+            "stf_1",
+            "Goalkeeper Coaching",
+            "Advanced"
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -63,7 +76,12 @@ public sealed class UpdateStaffCompetencyCommandHandlerTests
     {
         // Arrange
         _idEncryption.TryDecrypt("bad").Returns(Guid.Empty);
-        var command = new UpdateStaffCompetencyCommand("bad", "stf_1", "Goalkeeper Coaching", "Advanced");
+        var command = new UpdateStaffCompetencyCommand(
+            "bad",
+            "stf_1",
+            "Goalkeeper Coaching",
+            "Advanced"
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -84,7 +102,12 @@ public sealed class UpdateStaffCompetencyCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("nf");
 
-        var command = new UpdateStaffCompetencyCommand("enc-id", "stf_1", "Goalkeeper Coaching", "Advanced");
+        var command = new UpdateStaffCompetencyCommand(
+            "enc-id",
+            "stf_1",
+            "Goalkeeper Coaching",
+            "Advanced"
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -113,7 +136,12 @@ public sealed class UpdateStaffCompetencyCommandHandlerTests
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
 
-        var command = new UpdateStaffCompetencyCommand("enc-id", "not-a-real-token", "Goalkeeper Coaching", "Advanced");
+        var command = new UpdateStaffCompetencyCommand(
+            "enc-id",
+            "not-a-real-token",
+            "Goalkeeper Coaching",
+            "Advanced"
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -121,7 +149,9 @@ public sealed class UpdateStaffCompetencyCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        existing
+            .StaffMemberId.Should()
+            .Be("stf_1", "a failed validation must not mutate the entity");
         await _staffReader.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default, default);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -146,11 +176,19 @@ public sealed class UpdateStaffCompetencyCommandHandlerTests
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
         _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
-        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _staffReader
+            .GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(
+                Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found.")
+            );
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
-        var command = new UpdateStaffCompetencyCommand("enc-id", "stf_foreign", "Goalkeeper Coaching", "Advanced");
+        var command = new UpdateStaffCompetencyCommand(
+            "enc-id",
+            "stf_foreign",
+            "Goalkeeper Coaching",
+            "Advanced"
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -158,7 +196,9 @@ public sealed class UpdateStaffCompetencyCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        existing.StaffMemberId.Should().Be("stf_1", "a failed validation must not mutate the entity");
+        existing
+            .StaffMemberId.Should()
+            .Be("stf_1", "a failed validation must not mutate the entity");
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

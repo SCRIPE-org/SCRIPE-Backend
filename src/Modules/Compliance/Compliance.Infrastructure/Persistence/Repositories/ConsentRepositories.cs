@@ -15,7 +15,8 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Represents the ConsentPurposeRepository type.
 /// </summary>
 public class ConsentPurposeRepository(ComplianceDbContext context)
-    : Repository<ConsentPurpose, Guid>(context), IConsentPurposeRepository
+    : Repository<ConsentPurpose, Guid>(context),
+        IConsentPurposeRepository
 {
     /// <summary>
     /// Retrieves all active consent purposes registered under a specific regulation profile.
@@ -23,8 +24,11 @@ public class ConsentPurposeRepository(ComplianceDbContext context)
     /// <param name="regulationProfileId">The unique identifier of the parent regulation profile.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of active consent purpose entities ordered by key.</returns>
-    public async Task<List<ConsentPurpose>> GetByRegulationAsync(Guid regulationProfileId, CancellationToken ct = default)
-        => await AsNoTracking()
+    public async Task<List<ConsentPurpose>> GetByRegulationAsync(
+        Guid regulationProfileId,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
             .Where(p => p.RegulationProfileId == regulationProfileId && p.IsActive)
             .OrderBy(p => p.Key)
             .ToListAsync(ct);
@@ -36,9 +40,16 @@ public class ConsentPurposeRepository(ComplianceDbContext context)
     /// <param name="regulationProfileId">The unique identifier of the parent regulation profile.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The matching consent purpose entity, or null if not found.</returns>
-    public async Task<ConsentPurpose?> GetByKeyAsync(string key, Guid regulationProfileId, CancellationToken ct = default)
-        => await AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Key == key && p.RegulationProfileId == regulationProfileId, ct);
+    public async Task<ConsentPurpose?> GetByKeyAsync(
+        string key,
+        Guid regulationProfileId,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
+            .FirstOrDefaultAsync(
+                p => p.Key == key && p.RegulationProfileId == regulationProfileId,
+                ct
+            );
 }
 
 /// <summary>
@@ -49,14 +60,18 @@ public class ConsentPurposeRepository(ComplianceDbContext context)
 /// Represents the ConsentRecordRepository type.
 /// </summary>
 public class ConsentRecordRepository(ComplianceDbContext context)
-    : Repository<ConsentRecord, Guid>(context), IConsentRecordRepository
+    : Repository<ConsentRecord, Guid>(context),
+        IConsentRecordRepository
 {
     /// <summary>
     /// Appends multiple consent action records in a single database roundtrip.
     /// </summary>
     /// <param name="records">The consent records to persist.</param>
     /// <param name="ct">Cancellation token.</param>
-    public async Task BulkInsertAsync(IEnumerable<ConsentRecord> records, CancellationToken ct = default)
+    public async Task BulkInsertAsync(
+        IEnumerable<ConsentRecord> records,
+        CancellationToken ct = default
+    )
     {
         await context.Set<ConsentRecord>().AddRangeAsync(records, ct);
     }
@@ -68,8 +83,12 @@ public class ConsentRecordRepository(ComplianceDbContext context)
     /// <param name="subjectType">The classification type of the subject.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of consent event records ordered with newest first.</returns>
-    public async Task<List<ConsentRecord>> GetHistoryAsync(Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
-        => await AsNoTracking()
+    public async Task<List<ConsentRecord>> GetHistoryAsync(
+        Guid subjectId,
+        SubjectType subjectType,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
             .Where(r => r.SubjectId == subjectId && r.SubjectType == subjectType)
             .OrderByDescending(r => r.RecordedAt)
             .ToListAsync(ct);
@@ -84,7 +103,8 @@ public class ConsentRecordRepository(ComplianceDbContext context)
 /// Represents the ConsentSnapshotRepository type.
 /// </summary>
 public class ConsentSnapshotRepository(ComplianceDbContext context)
-    : Repository<ConsentSnapshot, Guid>(context), IConsentSnapshotRepository
+    : Repository<ConsentSnapshot, Guid>(context),
+        IConsentSnapshotRepository
 {
     /// <summary>
     /// Retrieves all active consent snapshots recorded for a data subject across purposes.
@@ -93,8 +113,12 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
     /// <param name="subjectType">The classification type of the subject.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of consent snapshots for the subject.</returns>
-    public async Task<List<ConsentSnapshot>> GetBySubjectAsync(Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
-        => await AsNoTracking()
+    public async Task<List<ConsentSnapshot>> GetBySubjectAsync(
+        Guid subjectId,
+        SubjectType subjectType,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
             .Where(s => s.SubjectId == subjectId && s.SubjectType == subjectType)
             .ToListAsync(ct);
 
@@ -105,10 +129,15 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
     /// <param name="ct">Cancellation token.</param>
     public async Task UpsertAsync(ConsentSnapshot snapshot, CancellationToken ct = default)
     {
-        var existing = await context.Set<ConsentSnapshot>()
-            .FirstOrDefaultAsync(s => s.SubjectId == snapshot.SubjectId
-                                   && s.PurposeId == snapshot.PurposeId
-                                   && s.TenantId == snapshot.TenantId, ct);
+        var existing = await context
+            .Set<ConsentSnapshot>()
+            .FirstOrDefaultAsync(
+                s =>
+                    s.SubjectId == snapshot.SubjectId
+                    && s.PurposeId == snapshot.PurposeId
+                    && s.TenantId == snapshot.TenantId,
+                ct
+            );
         if (existing is null)
         {
             await context.Set<ConsentSnapshot>().AddAsync(snapshot, ct);
@@ -128,7 +157,10 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
     /// <param name="tenantId">The unique tenant organization identifier.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Dictionary mapping purpose ID string to total granted count.</returns>
-    public async Task<Dictionary<string, int>> GetOptInRatesAsync(Guid tenantId, CancellationToken ct = default)
+    public async Task<Dictionary<string, int>> GetOptInRatesAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         var snapshots = await AsNoTracking()
             .Where(s => s.TenantId == tenantId && s.CurrentAction == ConsentAction.Granted)
@@ -149,8 +181,11 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
     /// <param name="tenantId">The unique tenant organization identifier.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of subject GUIDs requiring re-consent.</returns>
-    public async Task<List<Guid>> GetSubjectsRequiringReConsentAsync(Guid tenantId, CancellationToken ct = default)
-        => await AsNoTracking()
+    public async Task<List<Guid>> GetSubjectsRequiringReConsentAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
             .Where(s => s.TenantId == tenantId && s.RequiresReConsent)
             .Select(s => s.SubjectId)
             .Distinct()
@@ -167,12 +202,16 @@ public class ConsentSnapshotRepository(ComplianceDbContext context)
     public async Task<List<ConsentSnapshot>> GetSnapshotsWithStaleVersionAsync(
         Guid purposeId,
         string currentVersion,
-        CancellationToken ct = default)
-        => await context.Set<ConsentSnapshot>()
+        CancellationToken ct = default
+    ) =>
+        await context
+            .Set<ConsentSnapshot>()
             .IgnoreQueryFilters()
-            .Where(s => s.PurposeId == purposeId
-                     && s.CurrentAction == ConsentAction.Granted
-                     && s.ConsentVersion != currentVersion
-                     && !s.RequiresReConsent)
+            .Where(s =>
+                s.PurposeId == purposeId
+                && s.CurrentAction == ConsentAction.Granted
+                && s.ConsentVersion != currentVersion
+                && !s.RequiresReConsent
+            )
             .ToListAsync(ct);
 }

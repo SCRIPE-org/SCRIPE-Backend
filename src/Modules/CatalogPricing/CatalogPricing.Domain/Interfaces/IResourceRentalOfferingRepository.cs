@@ -1,5 +1,5 @@
-﻿using Core.Domain.Abstractions;
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
+using Core.Domain.Abstractions;
 
 namespace CatalogPricing.Domain.Interfaces;
 
@@ -17,12 +17,18 @@ public interface IResourceRentalOfferingRepository : IRepository<Entity, Guid>
 
     /// <summary>Rental offerings referencing a given cross-module
     /// <c>ResourceSchedulingBooking.SchedulableResource</c> id.</summary>
-    Task<IReadOnlyList<Entity>> GetByResourceIdAsync(Guid resourceId, CancellationToken ct = default);
+    Task<IReadOnlyList<Entity>> GetByResourceIdAsync(
+        Guid resourceId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Loads rental offerings for an operational configuration mutation. The returned entities are
     /// tracked so EF preserves their persisted <see cref="Entity.Version"/> as the optimistic
     /// concurrency predicate when a caller advances it.
     /// </summary>
-    Task<IReadOnlyList<Entity>> GetByResourceIdForUpdateAsync(Guid resourceId, CancellationToken ct = default);
+    Task<IReadOnlyList<Entity>> GetByResourceIdForUpdateAsync(
+        Guid resourceId,
+        CancellationToken ct = default
+    );
 }

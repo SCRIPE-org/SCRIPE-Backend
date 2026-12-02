@@ -2,6 +2,7 @@
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Domain.Enums;
@@ -23,8 +24,12 @@ namespace CustomFields.Application.TypeChange;
 /// Represents the RollbackFieldTypeChangeCommand type.
 /// </summary>
 public sealed record RollbackFieldTypeChangeCommand(Guid JobRunId)
-    : ICommand<RollbackFieldTypeChangeResult>, IInvalidatesCache, IRequireFeature
+    : ICommand<RollbackFieldTypeChangeResult>,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "CustomFields.Enabled";
 
     public string[] CachePrefixesToInvalidate => ["CustomFields:"];
@@ -55,7 +60,8 @@ public sealed record RollbackFieldTypeChangeResult(
     int Restored,
     int ValuesGone,
     int Unreadable,
-    bool TypeReverted);
+    bool TypeReverted
+);
 
 /// <summary>
 /// Reads the P-9 snapshots for one job run and writes each prior state back.
@@ -87,7 +93,8 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         IFieldVersionRepository versions,
         ICustomFieldsUnitOfWork uow,
         ICurrentUser currentUser,
-        ILogger<RollbackFieldTypeChangeCommandHandler> logger)
+        ILogger<RollbackFieldTypeChangeCommandHandler> logger
+    )
     {
         _snapshots = snapshots;
         _values = values;
@@ -100,11 +107,16 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
     }
 
     public async Task<Result<RollbackFieldTypeChangeResult>> Handle(
-        RollbackFieldTypeChangeCommand request, CancellationToken ct)
+        RollbackFieldTypeChangeCommand request,
+        CancellationToken ct
+    )
     {
         if (!_currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, "Rolling back a field type change requires a Super Admin.");
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Rolling back a field type change requires a Super Admin."
+            );
         }
 
         // Cross-tenant by necessity: this command runs with no tenant context, so reading through the
@@ -118,7 +130,8 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
             // existed.
             return Error.NotFound(
                 ErrorCodes.NotFound,
-                "No restorable snapshots exist for that run. It may have expired.");
+                "No restorable snapshots exist for that run. It may have expired."
+            );
         }
 
         var restored = 0;
@@ -133,8 +146,10 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
                 unreadable++;
                 _logger.LogError(
                     "Snapshot {SnapshotId} for run {JobRunId} could not be read. The value it covers "
-                    + "has NOT been restored.",
-                    snapshot.Id, request.JobRunId);
+                        + "has NOT been restored.",
+                    snapshot.Id,
+                    request.JobRunId
+                );
                 continue;
             }
 
@@ -154,8 +169,10 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
                 valuesGone++;
                 _logger.LogWarning(
                     "Value {ValueId} from run {JobRunId} no longer exists; its prior state cannot be "
-                    + "restored.",
-                    snapshot.EntityFieldValueId, request.JobRunId);
+                        + "restored.",
+                    snapshot.EntityFieldValueId,
+                    request.JobRunId
+                );
                 continue;
             }
 
@@ -178,16 +195,23 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
         {
             _logger.LogError(
                 "Rollback of run {JobRunId} restored none of its {Found} values ({Gone} rows gone, "
-                + "{Unreadable} snapshots unreadable). The declared type was NOT reverted, because "
-                + "reverting it without the data would leave the field unreadable.",
-                request.JobRunId, snapshots.Count, valuesGone, unreadable);
+                    + "{Unreadable} snapshots unreadable). The declared type was NOT reverted, because "
+                    + "reverting it without the data would leave the field unreadable.",
+                request.JobRunId,
+                snapshots.Count,
+                valuesGone,
+                unreadable
+            );
 
-            return Result.Success(new RollbackFieldTypeChangeResult(
-                SnapshotsFound: snapshots.Count,
-                Restored: 0,
-                ValuesGone: valuesGone,
-                Unreadable: unreadable,
-                TypeReverted: false));
+            return Result.Success(
+                new RollbackFieldTypeChangeResult(
+                    SnapshotsFound: snapshots.Count,
+                    Restored: 0,
+                    ValuesGone: valuesGone,
+                    Unreadable: unreadable,
+                    TypeReverted: false
+                )
+            );
         }
 
         // The declared type has to go back too, or the restored values sit in columns the field no
@@ -199,15 +223,23 @@ public sealed partial class RollbackFieldTypeChangeCommandHandler
 
         _logger.LogWarning(
             "Rollback of run {JobRunId}: {Restored} of {Found} values restored, {Gone} rows gone, "
-            + "{Unreadable} snapshots unreadable, type reverted: {Reverted}.",
-            request.JobRunId, restored, snapshots.Count, valuesGone, unreadable, typeReverted);
+                + "{Unreadable} snapshots unreadable, type reverted: {Reverted}.",
+            request.JobRunId,
+            restored,
+            snapshots.Count,
+            valuesGone,
+            unreadable,
+            typeReverted
+        );
 
-        return Result.Success(new RollbackFieldTypeChangeResult(
-            SnapshotsFound: snapshots.Count,
-            Restored: restored,
-            ValuesGone: valuesGone,
-            Unreadable: unreadable,
-            TypeReverted: typeReverted));
+        return Result.Success(
+            new RollbackFieldTypeChangeResult(
+                SnapshotsFound: snapshots.Count,
+                Restored: restored,
+                ValuesGone: valuesGone,
+                Unreadable: unreadable,
+                TypeReverted: typeReverted
+            )
+        );
     }
 }
-

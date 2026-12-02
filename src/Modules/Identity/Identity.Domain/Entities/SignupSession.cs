@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Core.Domain.Enums;
 
 namespace Identity.Domain.Entities;
@@ -16,12 +17,53 @@ namespace Identity.Domain.Entities;
 ///   - Ref is NOT the Stripe session ID and is NEVER sent to Stripe (R9).
 ///   - Single-use consumption via atomic conditional UPDATE (§3.1 / G16).
 ///   - HmacKey from config (SignupSecurity:HmacKey) — never committed.
-///   - Hard-delete exemption: inherits Entity<Guid>, NOT AuditableEntity.
-///
-/// Cleanup: identity-signup-session-cleanup (hourly) hard-deletes terminal rows >7 days.
+///   - Hard-delete cleanup retains audit trail until purged; inherits AuditableEntity<Guid>.
 /// </summary>
-public class SignupSession : Entity<Guid>
+public class SignupSession : AuditableEntity<Guid>
 {
+    /// <summary>
+    /// Initializes a new <see cref="SignupSession"/> instance for EF Core materialization.
+    /// </summary>
+    protected SignupSession()
+    {
+        CreatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// Creates a new <see cref="SignupSession"/> for tracking a self-service signup flow.
+    /// </summary>
+    public static SignupSession Create(
+        Guid? id = null,
+        string sessionRef = "",
+        Guid? tenantId = null,
+        string email = "",
+        Guid editionId = default,
+        int billingCycle = 0,
+        int currency = 0,
+        string defaultLocale = "en",
+        SignupSessionStatus status = SignupSessionStatus.Pending,
+        DateTime? expiresAt = null,
+        DateTime? createdAt = null,
+        string? activeCheckoutSessionId = null
+    )
+    {
+        return new SignupSession
+        {
+            Id = id ?? Guid.NewGuid(),
+            Ref = sessionRef,
+            TenantId = tenantId,
+            Email = email,
+            EditionId = editionId,
+            BillingCycle = billingCycle,
+            Currency = currency,
+            DefaultLocale = string.IsNullOrWhiteSpace(defaultLocale) ? "en" : defaultLocale,
+            Status = status,
+            ExpiresAt = expiresAt ?? DateTime.UtcNow,
+            CreatedAt = createdAt ?? DateTime.UtcNow,
+            ActiveCheckoutSessionId = activeCheckoutSessionId,
+        };
+    }
+
     // ── Identity ──
 
     /// <summary>
@@ -30,6 +72,7 @@ public class SignupSession : Entity<Guid>
     /// NOT the Stripe Checkout Session ID.
     /// </summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(128)]
     public string Ref { get; set; } = string.Empty;
 
@@ -49,6 +92,7 @@ public class SignupSession : Entity<Guid>
 
     /// <summary>Email address of the signing-up user.</summary>
     [Required]
+    [AuditRedacted]
     [MaxLength(256)]
     public string Email { get; set; } = string.Empty;
 
@@ -85,6 +129,7 @@ public class SignupSession : Entity<Guid>
     /// The webhook guard checks incoming session IDs against this value (R3).
     /// Null until Stripe session is created.
     /// </summary>
+    [AuditRedacted]
     [MaxLength(255)]
     public string? ActiveCheckoutSessionId { get; set; }
 
@@ -100,41 +145,10 @@ public class SignupSession : Entity<Guid>
     /// </summary>
     public DateTime ExpiresAt { get; set; }
 
-    /// <summary>UTC timestamp of session creation.</summary>
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
     /// <summary>
     /// Optimistic concurrency token.
     /// CAS transitions in background jobs use this to prevent double-processing (G9).
     /// </summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
-}
-
-/// <summary>
-/// Status progression for a self-service signup session.
-/// Terminal states: Active (successful), Failed, Consumed, Abandoned.
-/// </summary>
-public enum SignupSessionStatus
-{
-    /// <summary>Session created; initial tenant and admin provisioned; payment session not yet created.</summary>
-    Pending = 1,
-
-    /// <summary>Stripe Checkout Session created; waiting for payment/trial confirmation from webhook.</summary>
-    AwaitingPayment = 2,
-
-    /// <summary>
-    /// Webhook confirmed checkout complete; subscription is Active/Trialing.
-    /// Ref is now consumable by POST /signup/complete-session (atomic single-use).
-    /// </summary>
-    Active = 3,
-
-    /// <summary>Checkout session expired; Stripe never received payment; tenant was soft-deleted by reaper.</summary>
-    Failed = 4,
-
-    /// <summary>Ref was atomically consumed — JWT issued; this session can never be consumed again.</summary>
-    Consumed = 5,
-
-    /// <summary>User explicitly chose "Start fresh"; tenant soft-deleted; Stripe session expired.</summary>
-    Abandoned = 6,
 }

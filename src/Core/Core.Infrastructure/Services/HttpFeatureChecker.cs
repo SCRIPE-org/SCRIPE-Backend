@@ -20,35 +20,45 @@ public class HttpFeatureChecker : IFeatureChecker
         _httpClient = httpClient;
     }
 
-    public async Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default)
+    public async Task<bool> IsEnabledAsync(
+        Guid tenantId,
+        string featureName,
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<bool>(
                 $"api/v1/Features/internal/check-enabled?tenantId={tenantId}&featureName={Uri.EscapeDataString(featureName)}",
-                ct);
+                ct
+            );
             return response;
         }
         catch
         {
-            // Default fallback if service is down
-            return true;
+            // Fail closed when Entitlements service is unreachable
+            return false;
         }
     }
 
-    public async Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default)
+    public async Task<int> GetLimitAsync(
+        Guid tenantId,
+        string featureName,
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<int>(
                 $"api/v1/Features/internal/limit?tenantId={tenantId}&featureName={Uri.EscapeDataString(featureName)}",
-                ct);
+                ct
+            );
             return response;
         }
         catch
         {
-            // Default fallback (unlimited)
-            return -1;
+            // Fail closed when Entitlements service is unreachable
+            return 0;
         }
     }
 
@@ -58,7 +68,8 @@ public class HttpFeatureChecker : IFeatureChecker
         {
             var response = await _httpClient.GetFromJsonAsync<int>(
                 $"api/v1/Features/internal/tier?tenantId={tenantId}",
-                ct);
+                ct
+            );
             return response;
         }
         catch

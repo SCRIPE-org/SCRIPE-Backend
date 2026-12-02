@@ -29,7 +29,8 @@ public enum CommissionStripeChargeOutcome
 public sealed record CommissionStripeChargeResult(
     CommissionStripeChargeOutcome Outcome,
     string? PaymentIntentId,
-    string? FailureReason);
+    string? FailureReason
+);
 
 /// <summary>Stripe operations required by durable commission charging.</summary>
 /// <summary>
@@ -47,20 +48,22 @@ public interface ICommissionStripeChargeClient
         string customerId,
         string idempotencyKey,
         int attemptSequence,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 
     /// <summary>Reads a known PaymentIntent without initiating another charge.</summary>
     Task<CommissionStripeChargeResult> GetStatusAsync(
         string paymentIntentId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }
 
 /// <summary>
 /// Stripe client for off-session commission collection. Every create request carries a
 /// stable idempotency key; transport failures remain unknown until read-back or same-key replay.
 /// </summary>
-public sealed class CommissionStripeChargeClient(
-    ILogger<CommissionStripeChargeClient> logger) : ICommissionStripeChargeClient
+public sealed class CommissionStripeChargeClient(ILogger<CommissionStripeChargeClient> logger)
+    : ICommissionStripeChargeClient
 {
     private const string FlowMetadataKey = "scripe_flow";
     private const string InvoiceMetadataKey = "scripe_commission_invoice_id";
@@ -78,7 +81,8 @@ public sealed class CommissionStripeChargeClient(
         string customerId,
         string idempotencyKey,
         int attemptSequence,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var currencyCode = currency.ToString().ToLowerInvariant();
         var options = new PaymentIntentCreateOptions
@@ -105,7 +109,8 @@ public sealed class CommissionStripeChargeClient(
             var paymentIntent = await new PaymentIntentService().CreateAsync(
                 options,
                 new RequestOptions { IdempotencyKey = idempotencyKey },
-                cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken
+            );
             return Map(paymentIntent);
         }
         catch (StripeException exception) when (IsConfirmedDecline(exception))
@@ -113,81 +118,96 @@ public sealed class CommissionStripeChargeClient(
             return new(
                 CommissionStripeChargeOutcome.Declined,
                 exception.StripeError?.PaymentIntent?.Id,
-                SanitizeFailure(exception));
+                SanitizeFailure(exception)
+            );
         }
         catch (StripeException exception)
         {
             logger.LogWarning(
                 "Stripe commission charge outcome uncertain. InvoiceId={InvoiceId}, StripeCode={StripeCode}",
                 invoiceId,
-                exception.StripeError?.Code);
+                exception.StripeError?.Code
+            );
             return new(
                 CommissionStripeChargeOutcome.Unknown,
                 exception.StripeError?.PaymentIntent?.Id,
-                "Stripe charge outcome unavailable; reconciliation required.");
+                "Stripe charge outcome unavailable; reconciliation required."
+            );
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        catch (Exception exception)
+            when (exception is HttpRequestException or TaskCanceledException)
         {
             logger.LogWarning(
                 "Stripe commission charge transport outcome uncertain. InvoiceId={InvoiceId}",
-                invoiceId);
+                invoiceId
+            );
             return new(
                 CommissionStripeChargeOutcome.Unknown,
                 null,
-                "Stripe charge response unavailable; reconciliation required.");
+                "Stripe charge response unavailable; reconciliation required."
+            );
         }
     }
 
     /// <inheritdoc />
     public async Task<CommissionStripeChargeResult> GetStatusAsync(
         string paymentIntentId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
             var paymentIntent = await new PaymentIntentService().GetAsync(
                 paymentIntentId,
-                cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken
+            );
             return Map(paymentIntent);
         }
-        catch (Exception exception) when (exception is StripeException or HttpRequestException or TaskCanceledException)
+        catch (Exception exception)
+            when (exception is StripeException or HttpRequestException or TaskCanceledException)
         {
             logger.LogWarning(
                 "Stripe commission reconciliation unavailable. PaymentIntentId={PaymentIntentId}",
-                paymentIntentId);
+                paymentIntentId
+            );
             return new(
                 CommissionStripeChargeOutcome.Unknown,
                 paymentIntentId,
-                "Stripe payment status unavailable; reconciliation required.");
+                "Stripe payment status unavailable; reconciliation required."
+            );
         }
     }
 
     private static CommissionStripeChargeResult Map(PaymentIntent paymentIntent) =>
         paymentIntent.Status switch
         {
-            "succeeded" => new(
-                CommissionStripeChargeOutcome.Succeeded,
-                paymentIntent.Id,
-                null),
+            "succeeded" => new(CommissionStripeChargeOutcome.Succeeded, paymentIntent.Id, null),
             "canceled" or "requires_payment_method" => new(
                 CommissionStripeChargeOutcome.Declined,
                 paymentIntent.Id,
-                SanitizeFailure(paymentIntent.LastPaymentError)),
+                SanitizeFailure(paymentIntent.LastPaymentError)
+            ),
             _ => new(
                 CommissionStripeChargeOutcome.Unknown,
                 paymentIntent.Id,
-                $"Stripe payment remains {paymentIntent.Status}; reconciliation required."),
+                $"Stripe payment remains {paymentIntent.Status}; reconciliation required."
+            ),
         };
 
     private static bool IsConfirmedDecline(StripeException exception) =>
-        exception.HttpStatusCode == HttpStatusCode.PaymentRequired ||
-        string.Equals(exception.StripeError?.Type, "card_error", StringComparison.OrdinalIgnoreCase);
+        exception.HttpStatusCode == HttpStatusCode.PaymentRequired
+        || string.Equals(
+            exception.StripeError?.Type,
+            "card_error",
+            StringComparison.OrdinalIgnoreCase
+        );
 
     private static string SanitizeFailure(StripeException exception) =>
         FirstNonEmpty(
             exception.StripeError?.DeclineCode,
             exception.StripeError?.Code,
-            "Payment declined by Stripe.");
+            "Payment declined by Stripe."
+        );
 
     private static string SanitizeFailure(StripeError? error) =>
         FirstNonEmpty(error?.DeclineCode, error?.Code, "Payment declined by Stripe.");

@@ -1,15 +1,15 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Commands;
-using CustomFields.Application.VisibilityRules;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
-using Microsoft.Extensions.Logging.Abstractions;
+using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
 namespace CustomFields.Application.Tests.Commands;
@@ -78,28 +78,39 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     };
 
     private static IValueTypeHandlerRegistry BuildRegistry(ILocalizer l) =>
-        new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(l, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(l),
-            new BooleanValueTypeHandler(l),
-            new DateValueTypeHandler(l),
-            new SelectValueTypeHandler(l),
-        });
+        new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(l, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(l),
+                new BooleanValueTypeHandler(l),
+                new DateValueTypeHandler(l),
+                new SelectValueTypeHandler(l),
+            }
+        );
 
     private static ILocalizer BuildLocalizer()
     {
         var l = Substitute.For<ILocalizer>();
         l["customFields.optionsRequired"].Returns("Options are required for a Select field.");
-        l["customFields.optionsNotAllowed"].Returns("Options are not allowed for a non-Select field.");
-        l["customFields.unsupportedValidatorKind", Arg.Any<object>()].Returns("Unsupported validator kind.");
-        l["customFields.validatorKindNotAllowed", Arg.Any<object>()].Returns("Validator not allowed on this value type.");
-        l["customFields.validatorParamRequired", Arg.Any<object>()].Returns("Validator param required.");
-        l["customFields.validatorParamNotAllowed", Arg.Any<object>()].Returns("Validator param not allowed.");
-        l["customFields.postalCodeCountryUnsupported", Arg.Any<object>()].Returns("Unsupported PostalCode country.");
-        l["customFields.postalCodeCountryUaeUnsupported"].Returns("The UAE has no national postal-code system.");
-        l["customFields.validatorRangeParamInvalid", Arg.Any<object>()].Returns("Malformed range parameter.");
-        l["customFields.validatorRangeParamHasNoBound", Arg.Any<object>()].Returns("Range parameter sets no bound.");
+        l["customFields.optionsNotAllowed"]
+            .Returns("Options are not allowed for a non-Select field.");
+        l["customFields.unsupportedValidatorKind", Arg.Any<object>()]
+            .Returns("Unsupported validator kind.");
+        l["customFields.validatorKindNotAllowed", Arg.Any<object>()]
+            .Returns("Validator not allowed on this value type.");
+        l["customFields.validatorParamRequired", Arg.Any<object>()]
+            .Returns("Validator param required.");
+        l["customFields.validatorParamNotAllowed", Arg.Any<object>()]
+            .Returns("Validator param not allowed.");
+        l["customFields.postalCodeCountryUnsupported", Arg.Any<object>()]
+            .Returns("Unsupported PostalCode country.");
+        l["customFields.postalCodeCountryUaeUnsupported"]
+            .Returns("The UAE has no national postal-code system.");
+        l["customFields.validatorRangeParamInvalid", Arg.Any<object>()]
+            .Returns("Malformed range parameter.");
+        l["customFields.validatorRangeParamHasNoBound", Arg.Any<object>()]
+            .Returns("Range parameter sets no bound.");
         return l;
     }
 
@@ -109,7 +120,8 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         ValidatorKind? validatorKind,
         string? validatorParam,
         ILocalizer l,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry
+    )
     {
         var entityTypes = Substitute.For<IEntityTypeRegistry>();
         entityTypes.IsRegistered(EntityTypeKey).Returns(true);
@@ -117,7 +129,9 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         // check in Handle) never short-circuits before the check this test
         // exists to pin -- same convention CustomFieldOptionsOwnershipDriftTests uses.
         var featureChecker = Substitute.For<IFeatureChecker>();
-        featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         var handler = new CreateCustomFieldCommandHandler(
             Substitute.For<ICustomFieldRepository>(),
@@ -138,11 +152,24 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
             registry,
             Substitute.For<IFieldGroupRepository>(),
             Substitute.For<IFieldRestrictionQuery>(),
-            CustomFieldScopePolicyTestDouble.AllowManagement());
+            CustomFieldScopePolicyTestDouble.AllowManagement()
+        );
 
         var command = new CreateCustomFieldCommand(
-            EntityTypeKey, FieldKey, "Shirt Size", null, null, null, valueType, false, options, 0, false,
-            validatorKind, validatorParam);
+            EntityTypeKey,
+            FieldKey,
+            "Shirt Size",
+            null,
+            null,
+            null,
+            valueType,
+            false,
+            options,
+            0,
+            false,
+            validatorKind,
+            validatorParam
+        );
 
         return await handler.Handle(command, CancellationToken.None);
     }
@@ -153,7 +180,8 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         ValidatorKind? validatorKind,
         string? validatorParam,
         ILocalizer l,
-        IValueTypeHandlerRegistry registry)
+        IValueTypeHandlerRegistry registry
+    )
     {
         var repository = Substitute.For<ICustomFieldRepository>();
         var existingId = Guid.NewGuid();
@@ -183,15 +211,26 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
             Substitute.For<IEntityTypeRegistry>(),
             Substitute.For<IFieldRestrictionQuery>(),
             Substitute.For<IFieldVisibilityRuleLoader>(),
-            CustomFieldScopePolicyTestDouble.AllowManagement());
+            CustomFieldScopePolicyTestDouble.AllowManagement()
+        );
 
         // Deliberately: UpdateCustomFieldCommand has NO ValueType parameter.
         // The handler must derive the value type it gates against from the
         // entity loaded via repository.GetByIdAsync above, not from anything
         // on this command.
         var command = new UpdateCustomFieldCommand(
-            "encrypted-id", "Shirt Size", null, null, null, false, options, 0, true,
-            validatorKind, validatorParam);
+            "encrypted-id",
+            "Shirt Size",
+            null,
+            null,
+            null,
+            false,
+            options,
+            0,
+            true,
+            validatorKind,
+            validatorParam
+        );
 
         return await handler.Handle(command, CancellationToken.None);
     }
@@ -209,8 +248,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         // not a TryGet-a-handler pattern.
         var undefinedKind = (ValidatorKind)999;
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, undefinedKind, null, l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, undefinedKind, null, l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            undefinedKind,
+            null,
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            undefinedKind,
+            null,
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         updateResult.IsSuccess.Should().BeFalse();
@@ -223,7 +276,10 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     [InlineData(CustomFieldValueType.Boolean, null)]
     [InlineData(CustomFieldValueType.Date, null)]
     [InlineData(CustomFieldValueType.Select, "Small\nMedium")]
-    public async Task Rejects_AValidatorOnANonTextValueType(CustomFieldValueType valueType, string? options)
+    public async Task Rejects_AValidatorOnANonTextValueType(
+        CustomFieldValueType valueType,
+        string? options
+    )
     {
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
@@ -231,8 +287,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         // D4: validators are Text-only. Iban is a real, defined, non-parameterized
         // kind -- this proves the value-type gate rejects it on its own, independent
         // of membership/param checks.
-        var createResult = await RunCreateAsync(valueType, options, ValidatorKind.Iban, null, l, registry);
-        var updateResult = await RunUpdateAsync(valueType, options, ValidatorKind.Iban, null, l, registry);
+        var createResult = await RunCreateAsync(
+            valueType,
+            options,
+            ValidatorKind.Iban,
+            null,
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            valueType,
+            options,
+            ValidatorKind.Iban,
+            null,
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         updateResult.IsSuccess.Should().BeFalse();
@@ -254,7 +324,13 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         var registry = BuildRegistry(l);
 
         var updateResult = await RunUpdateAsync(
-            CustomFieldValueType.Number, null, ValidatorKind.Iban, null, l, registry);
+            CustomFieldValueType.Number,
+            null,
+            ValidatorKind.Iban,
+            null,
+            l,
+            registry
+        );
 
         updateResult.IsSuccess.Should().BeFalse();
         updateResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -267,8 +343,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, "unexpected-param", l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, "unexpected-param", l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            "unexpected-param",
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            "unexpected-param",
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         updateResult.IsSuccess.Should().BeFalse();
@@ -285,8 +375,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
 
         // Whitespace-only, not just null -- TRAP 5: the gate must use
         // IsNullOrWhiteSpace, and this theory proves it does.
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, "   ", l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, "   ", l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            "   ",
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            "   ",
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         updateResult.IsSuccess.Should().BeFalse();
@@ -300,7 +404,10 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     [InlineData(CustomFieldValueType.Boolean, null)]
     [InlineData(CustomFieldValueType.Date, null)]
     [InlineData(CustomFieldValueType.Select, "Small\nMedium")]
-    public async Task Accepts_ANullValidatorOnAnyValueType(CustomFieldValueType valueType, string? options)
+    public async Task Accepts_ANullValidatorOnAnyValueType(
+        CustomFieldValueType valueType,
+        string? options
+    )
     {
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
@@ -318,13 +425,30 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     // rejecting everything regardless of input.
     [InlineData(ValidatorKind.NumericRange, "1,10")]
     [InlineData(ValidatorKind.Iban, null)]
-    public async Task Accepts_ACorrectlyConfiguredValidatorOnATextField(ValidatorKind kind, string? param)
+    public async Task Accepts_ACorrectlyConfiguredValidatorOnATextField(
+        ValidatorKind kind,
+        string? param
+    )
     {
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeTrue();
         updateResult.IsSuccess.Should().BeTrue();
@@ -352,8 +476,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "XX", l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "XX", l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            ValidatorKind.PostalCode,
+            "XX",
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            ValidatorKind.PostalCode,
+            "XX",
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         updateResult.IsSuccess.Should().BeFalse();
@@ -362,11 +500,14 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
 
         // Both Create and Update went through the gate, so the key was
         // called twice, each time carrying "XX" and the full supported list.
-        _ = l.Received(2)["customFields.postalCodeCountryUnsupported",
+        _ = l.Received(2)[
+            "customFields.postalCodeCountryUnsupported",
             Arg.Is<object>(a =>
                 (string)a.GetType().GetProperty("supportedCountries")!.GetValue(a)!
-                    == ValidatorPresets.SupportedPostalCodeCountriesDisplay &&
-                (string)a.GetType().GetProperty("country")!.GetValue(a)! == "XX")];
+                    == ValidatorPresets.SupportedPostalCodeCountriesDisplay
+                && (string)a.GetType().GetProperty("country")!.GetValue(a)! == "XX"
+            )
+        ];
     }
 
     // AE gets its OWN dedicated rejection, distinct from the generic
@@ -388,8 +529,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "AE", l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "AE", l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            ValidatorKind.PostalCode,
+            "AE",
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            ValidatorKind.PostalCode,
+            "AE",
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         updateResult.IsSuccess.Should().BeFalse();
@@ -412,7 +567,14 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "ae", l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            ValidatorKind.PostalCode,
+            "ae",
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         createResult.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -430,8 +592,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, country, l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, country, l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            ValidatorKind.PostalCode,
+            country,
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            ValidatorKind.PostalCode,
+            country,
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         updateResult.IsSuccess.Should().BeFalse();
@@ -450,8 +626,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "eg", l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, ValidatorKind.PostalCode, "eg", l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            ValidatorKind.PostalCode,
+            "eg",
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            ValidatorKind.PostalCode,
+            "eg",
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeTrue();
         updateResult.IsSuccess.Should().BeTrue();
@@ -516,8 +706,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         updateResult.IsSuccess.Should().BeFalse();
@@ -543,19 +747,39 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         // parse, so the rejection below can only come from the no-bound gate.
         if (kind == ValidatorKind.LengthRange)
         {
-            ValidatorPresets.TryParseLengthRange(param, out var lengthMin, out var lengthMax).Should().BeTrue();
+            ValidatorPresets
+                .TryParseLengthRange(param, out var lengthMin, out var lengthMax)
+                .Should()
+                .BeTrue();
             lengthMin.Should().BeNull();
             lengthMax.Should().BeNull();
         }
         else
         {
-            ValidatorPresets.TryParseNumericRange(param, out var numericMin, out var numericMax).Should().BeTrue();
+            ValidatorPresets
+                .TryParseNumericRange(param, out var numericMin, out var numericMax)
+                .Should()
+                .BeTrue();
             numericMin.Should().BeNull();
             numericMax.Should().BeNull();
         }
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeFalse();
         updateResult.IsSuccess.Should().BeFalse();
@@ -579,13 +803,30 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
     [InlineData(ValidatorKind.LengthRange, ",15")]
     [InlineData(ValidatorKind.LengthRange, "0,1")]
     [InlineData(ValidatorKind.LengthRange, "4,4")]
-    public async Task Accepts_AWellFormedRangeParamWithAtLeastOneBound(ValidatorKind kind, string param)
+    public async Task Accepts_AWellFormedRangeParamWithAtLeastOneBound(
+        ValidatorKind kind,
+        string param
+    )
     {
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeTrue();
         updateResult.IsSuccess.Should().BeTrue();
@@ -605,8 +846,22 @@ public sealed class CustomFieldValidatorOwnershipDriftTests
         var l = BuildLocalizer();
         var registry = BuildRegistry(l);
 
-        var createResult = await RunCreateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
-        var updateResult = await RunUpdateAsync(CustomFieldValueType.Text, null, kind, param, l, registry);
+        var createResult = await RunCreateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
+        var updateResult = await RunUpdateAsync(
+            CustomFieldValueType.Text,
+            null,
+            kind,
+            param,
+            l,
+            registry
+        );
 
         createResult.IsSuccess.Should().BeTrue();
         updateResult.IsSuccess.Should().BeTrue();

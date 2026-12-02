@@ -19,7 +19,11 @@ public class AppPurchaseRepository : Repository<AppPurchase, Guid>, IAppPurchase
     /// Checks whether a tenant has already purchased the given listing.
     /// Used to enforce the one-purchase-per-tenant-per-app rule.
     /// </summary>
-    public async Task<AppPurchase?> GetByTenantAndListingAsync(Guid tenantId, Guid appListingId, CancellationToken ct = default)
+    public async Task<AppPurchase?> GetByTenantAndListingAsync(
+        Guid tenantId,
+        Guid appListingId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.AppListingId == appListingId, ct);
@@ -30,11 +34,13 @@ public class AppPurchaseRepository : Repository<AppPurchase, Guid>, IAppPurchase
     /// Sorted by purchase date descending. Eager-loads the associated listing.
     /// </summary>
     public async Task<(List<AppPurchase> Items, int Total)> GetPagedAsync(
-        int page, int pageSize, Guid? tenantId, CancellationToken ct = default)
+        int page,
+        int pageSize,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
-        var query = AsNoTracking()
-            .Include(p => p.AppListing)
-            .AsQueryable();
+        var query = AsNoTracking().Include(p => p.AppListing).AsQueryable();
 
         if (tenantId.HasValue)
             query = query.Where(p => p.TenantId == tenantId.Value);

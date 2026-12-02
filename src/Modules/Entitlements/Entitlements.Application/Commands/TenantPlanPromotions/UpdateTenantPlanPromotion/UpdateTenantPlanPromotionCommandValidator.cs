@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.TenantPlanPromotions.UpdateTenantPla
 /// <summary>
 /// Validator for UpdateTenantPlanPromotionCommand.
 /// </summary>
-public sealed class UpdateTenantPlanPromotionCommandValidator : AbstractValidator<UpdateTenantPlanPromotionCommand>
+public sealed class UpdateTenantPlanPromotionCommandValidator
+    : AbstractValidator<UpdateTenantPlanPromotionCommand>
 {
     public UpdateTenantPlanPromotionCommandValidator()
     {

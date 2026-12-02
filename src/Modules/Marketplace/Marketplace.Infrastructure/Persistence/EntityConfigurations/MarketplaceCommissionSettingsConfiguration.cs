@@ -7,7 +7,8 @@ namespace Marketplace.Infrastructure.Persistence.EntityConfigurations;
 /// <summary>
 /// EF Core configuration for the <see cref="MarketplaceCommissionSettings"/> singleton.
 /// </summary>
-public class MarketplaceCommissionSettingsConfiguration : IEntityTypeConfiguration<MarketplaceCommissionSettings>
+public class MarketplaceCommissionSettingsConfiguration
+    : IEntityTypeConfiguration<MarketplaceCommissionSettings>
 {
     public void Configure(EntityTypeBuilder<MarketplaceCommissionSettings> builder)
     {

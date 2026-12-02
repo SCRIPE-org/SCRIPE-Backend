@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Onboarding.Questions.DeleteOnboardin
 /// <summary>
 /// Validator for DeleteOnboardingQuestionCommand.
 /// </summary>
-public sealed class DeleteOnboardingQuestionCommandValidator : AbstractValidator<DeleteOnboardingQuestionCommand>
+public sealed class DeleteOnboardingQuestionCommandValidator
+    : AbstractValidator<DeleteOnboardingQuestionCommand>
 {
     public DeleteOnboardingQuestionCommandValidator()
     {

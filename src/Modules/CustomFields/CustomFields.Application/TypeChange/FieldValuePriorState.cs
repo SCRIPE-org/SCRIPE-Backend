@@ -109,7 +109,8 @@ public sealed record FieldValuePriorState
     public static FieldValuePriorState Capture(
         EntityFieldValue value,
         IReadOnlyList<Guid> selectedOptionIds,
-        CustomFieldValueType priorValueType) =>
+        CustomFieldValueType priorValueType
+    ) =>
         new()
         {
             FieldVersionId = value.FieldVersionId,

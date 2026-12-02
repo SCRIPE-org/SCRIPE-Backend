@@ -55,4 +55,3 @@ public interface IEmailSender
 /// Represents an email attachment.
 /// </summary>
 public sealed record EmailAttachment(string FileName, byte[] Content, string ContentType);
-

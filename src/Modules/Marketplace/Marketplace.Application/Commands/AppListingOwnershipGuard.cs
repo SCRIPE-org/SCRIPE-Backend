@@ -31,10 +31,14 @@ internal static class AppListingOwnershipGuard
         AppListing listing,
         ICurrentUser currentUser,
         IDeveloperProfileRepository devRepo,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!currentUser.TenantId.HasValue)
-            return Error.Forbidden("Forbidden", "A tenant context is required to manage app listings.");
+            return Error.Forbidden(
+                "Forbidden",
+                "A tenant context is required to manage app listings."
+            );
 
         var callerProfile = await devRepo.GetByTenantIdAsync(currentUser.TenantId.Value, ct);
         if (callerProfile is null || callerProfile.Id != listing.DeveloperProfileId)

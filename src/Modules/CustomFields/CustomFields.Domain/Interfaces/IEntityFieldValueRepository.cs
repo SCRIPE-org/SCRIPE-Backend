@@ -22,7 +22,8 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetByOwnerAsync(
         string entityTypeKey,
         Guid ownerId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// All stored values for a page's worth of owner records in one query --
@@ -36,7 +37,8 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetByOwnersAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> ownerIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Stored values for a collection of owner records ignoring ambient tenant filters.
@@ -45,7 +47,8 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     Task<IReadOnlyList<Entity>> GetByOwnersIgnoringTenantAsync(
         string entityTypeKey,
         IReadOnlyCollection<Guid> ownerIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every EntityFieldValue.Id currently in the table, across ALL tenants
@@ -76,14 +79,20 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     /// </para>
     /// </summary>
     Task<IReadOnlyList<Entity>> GetPageByDefinitionIgnoringTenantAsync(
-        Guid fieldDefinitionId, int skip, int take, CancellationToken ct = default);
+        Guid fieldDefinitionId,
+        int skip,
+        int take,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// How many values exist for a definition across all tenants. Read once before the job starts, so
     /// the paging loop has a known end and can report progress honestly.
     /// </summary>
     Task<int> CountByDefinitionIgnoringTenantAsync(
-        Guid fieldDefinitionId, CancellationToken ct = default);
+        Guid fieldDefinitionId,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// One value row by id, across all tenants, TRACKED so the caller can write to it.
@@ -120,7 +129,8 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     /// </summary>
     Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeForDefinitionAsync(
         Guid fieldDefinitionId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// The same breakdown across EVERY tenant (Wave 6 row 6.3).
@@ -141,7 +151,8 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     /// </summary>
     Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeForDefinitionIgnoringTenantAsync(
         Guid fieldDefinitionId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// How many distinct tenants hold a value for one definition, across every tenant
@@ -156,8 +167,8 @@ public interface IEntityFieldValueRepository : IRepository<Entity, Guid>
     /// </summary>
     Task<int> CountDistinctTenantsForDefinitionIgnoringTenantAsync(
         Guid fieldDefinitionId,
-        CancellationToken ct = default);
-
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>

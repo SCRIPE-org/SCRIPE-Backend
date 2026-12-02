@@ -14,6 +14,7 @@ public class Certification : AuditableEntity<Guid>, ITenantAwareEntity
     public string Name { get; set; } = null!;
     public string? Issuer { get; set; }
     public DateTime IssuedOn { get; set; }
+
     /// <summary>Null when the certification does not expire.</summary>
     public DateTime? ExpiresOn { get; set; }
 }

@@ -1,188 +1,265 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Auth;
+using Identity.Application.Services;
+using Identity.Domain.Entities;
 using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace Identity.Application.Commands.Auth;
 
 /// <summary>
-/// Sends password reset instructions to an Admin account.
-/// Supports two delivery methods:
-///   - "otp"        → 6-digit OTP code sent by email (default)
-///   - "magic-link" → Passwordless link sent by email
-///
-/// Unlike RequestPasswordResetCommandHandler, this targets the Admins table —
-/// admins are separate entities from users.
-///
-/// When TenantId is provided (encrypted), the admin lookup is scoped to that tenant only.
-/// Anti-enumeration: always returns success regardless of whether admin exists.
+/// Initiates an administrator password reset via 6-digit OTP or single-use magic-link reset token.
+/// Persists multi-workspace / tenant-scoped recovery grants in <see cref="PasswordResetToken"/> without
+/// creating phantom OTP rows or revealing account existence / rate-limit state in HTTP status codes.
 /// </summary>
-public sealed class AdminRequestPasswordResetCommandHandler
+public sealed partial class AdminRequestPasswordResetCommandHandler
     : IRequestHandler<AdminRequestPasswordResetCommand, Result<OtpSendResponse>>
 {
+    private static readonly OtpSendResponse UniformAcceptedResponse = new(true, null, null);
+
     private readonly IOtpService _otpService;
     private readonly IEmailSender _emailSender;
     private readonly IAdminRepository _adminRepository;
+    private readonly IPasswordResetTokenRepository _passwordResetTokenRepository;
+    private readonly ITenantUrlResolver _tenantUrlResolver;
+    private readonly ISecurityPolicyService _securityPolicyService;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IConfiguration _configuration;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILogger<AdminRequestPasswordResetCommandHandler> _logger;
+    private readonly ITenantRepository? _tenantRepository;
 
-    private static readonly TimeSpan MagicLinkTokenTtl = TimeSpan.FromMinutes(10);
-
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AdminRequestPasswordResetCommandHandler"/> class.
+    /// </summary>
     public AdminRequestPasswordResetCommandHandler(
         IOtpService otpService,
         IEmailSender emailSender,
         IAdminRepository adminRepository,
+        IPasswordResetTokenRepository passwordResetTokenRepository,
+        ITenantUrlResolver tenantUrlResolver,
+        ISecurityPolicyService securityPolicyService,
         IIdEncryptionService idEncryption,
-        IConfiguration configuration,
         IIdentityUnitOfWork unitOfWork,
-        ILogger<AdminRequestPasswordResetCommandHandler> logger
+        ILogger<AdminRequestPasswordResetCommandHandler> logger,
+        ITenantRepository? tenantRepository = null
     )
     {
         _otpService = otpService;
         _emailSender = emailSender;
         _adminRepository = adminRepository;
+        _passwordResetTokenRepository = passwordResetTokenRepository;
+        _tenantUrlResolver = tenantUrlResolver;
+        _securityPolicyService = securityPolicyService;
         _idEncryption = idEncryption;
-        _configuration = configuration;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _tenantRepository = tenantRepository;
     }
 
+    /// <summary>
+    /// Handles <see cref="AdminRequestPasswordResetCommand"/> with uniform anti-enumeration semantics.
+    /// </summary>
     public async Task<Result<OtpSendResponse>> Handle(
         AdminRequestPasswordResetCommand request,
         CancellationToken ct
     )
     {
-        // Resolve tenant scope — decrypt the encrypted tenantId if provided
-        Guid? tenantId = null;
+        var normalizedEmail = PasswordRecoveryHelpers.NormalizeEmail(request.Email);
+
+        Guid? scopedTenantId = null;
         if (!string.IsNullOrWhiteSpace(request.TenantId))
         {
-            tenantId = _idEncryption.TryDecrypt(request.TenantId);
-            if (tenantId == Guid.Empty) tenantId = null;
+            scopedTenantId = _idEncryption.TryDecrypt(request.TenantId);
+            if (!scopedTenantId.HasValue)
+            {
+                return UniformAcceptedResponse;
+            }
         }
 
-        // Find admin by email — bypasses global tenant filter so tenant admins are visible
-        // on anonymous requests (where CurrentTenantId is null and the normal filter would hide them).
-        var admin = await _adminRepository.GetByEmailForPasswordResetAsync(request.Email, tenantId, ct);
-        if (admin is null)
+        var candidates = await _adminRepository.FindByEmailAcrossTenantsAsync(normalizedEmail, ct);
+        var eligibleAdmins = candidates
+            .Where(PasswordRecoveryHelpers.IsEligibleAdmin)
+            .Where(a =>
+                !scopedTenantId.HasValue
+                || (
+                    scopedTenantId.Value == Guid.Empty
+                        ? !a.TenantId.HasValue
+                        : a.TenantId == scopedTenantId.Value
+                )
+            )
+            .ToList();
+
+        if (eligibleAdmins.Count == 0)
         {
-            // Anti-enumeration: always return "sent" even if no account found
-            return new OtpSendResponse(true, null, null);
+            return UniformAcceptedResponse;
         }
 
-        // Rate limiting
-        var canSend = await _otpService.CanSendOtpAsync(request.Email, OtpPurpose.PasswordReset, ct);
-        if (!canSend.CanSend)
+        // PWD-03: Exclude workspaces that enforce SsoOnly so local password recovery cannot bypass SSO.
+        var hybridEligibleAdmins = new List<Domain.Entities.Admin>(eligibleAdmins.Count);
+        foreach (var candidate in eligibleAdmins)
         {
-            return new OtpSendResponse(false, canSend.Message, canSend.RetryAfterSeconds);
+            if (
+                !await TenantSsoPolicyHelper.IsSsoOnlyTenantAsync(
+                    candidate.Tenant,
+                    candidate.TenantId,
+                    _securityPolicyService,
+                    _tenantRepository,
+                    ct
+                )
+            )
+            {
+                hybridEligibleAdmins.Add(candidate);
+            }
+        }
+        eligibleAdmins = hybridEligibleAdmins;
+        if (eligibleAdmins.Count == 0)
+        {
+            return UniformAcceptedResponse;
         }
 
-        var method = request.Method?.ToLowerInvariant() ?? "otp";
+        var primaryAdmin = eligibleAdmins[0];
+        var tokenScopeTenantId =
+            scopedTenantId.HasValue && scopedTenantId.Value != Guid.Empty
+                ? scopedTenantId
+                : (eligibleAdmins.Count == 1 ? primaryAdmin.TenantId : null);
 
-        if (method == "magic-link")
+        var policy = await _securityPolicyService.GetEffectivePolicyAsync(tokenScopeTenantId, ct);
+        var verification = policy.Verification;
+        var ttlMinutes = Math.Max(1, verification.PasswordResetExpirationMinutes);
+        var now = DateTime.UtcNow;
+        var cooldownWindowStart = now.AddMinutes(-Math.Max(1, verification.ResendWindowMinutes));
+
+        var otpCheck = await _otpService.CanSendOtpAsync(
+            normalizedEmail,
+            OtpPurpose.PasswordReset,
+            ct
+        );
+        var recentMagicLinks = await _passwordResetTokenRepository.CountRecentByEmailAsync(
+            normalizedEmail,
+            PasswordResetToken.PurposeMagicLink,
+            cooldownWindowStart,
+            scopedTenantId: null,
+            ct
+        );
+
+        // Enforce unified cooldown across OTP + magic-link without killing active OTP rows.
+        if (
+            otpCheck is not null
+            && (!otpCheck.CanSend || recentMagicLinks >= otpCheck.AttemptsRemaining)
+        )
         {
-            // SF-OTP-URL: the "magic-link" method used to reuse the same 6-digit numeric
-            // OtpPurpose.PasswordReset code the "otp" method emails for manual entry, embedded
-            // straight in the URL. A 10^6 keyspace bearer credential in a URL leaks via browser
-            // history, Referer headers, and any proxy/CDN access log — weaker than an actual
-            // magic link. Mirror RequestMagicLinkLoginCommandHandler instead: a cryptographically
-            // random 32-byte token, stored only as its SHA256 hash, single-use, 10-minute TTL.
-            // This never touches the shared OtpCode table — other purposes (2FA, phone login)
-            // still get the short human-typeable code untouched.
-            var rawBytes = RandomNumberGenerator.GetBytes(32);
-            var rawToken = Convert.ToBase64String(rawBytes)
-                .TrimEnd('=')
-                .Replace('+', '-')
-                .Replace('/', '_');
+            return UniformAcceptedResponse;
+        }
 
-            var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
+        // Revoke stale prior reset links/grants/scopes without resetting CreatedAt cooldown counts.
+        await _passwordResetTokenRepository.InvalidateActiveByEmailAsync(
+            normalizedEmail,
+            PasswordResetToken.PurposeMagicLink,
+            now,
+            tokenScopeTenantId,
+            ct
+        );
+        await _passwordResetTokenRepository.InvalidateActiveByEmailAsync(
+            normalizedEmail,
+            PasswordResetToken.PurposeResetGrant,
+            now,
+            tokenScopeTenantId,
+            ct
+        );
+        await _passwordResetTokenRepository.InvalidateActiveByEmailAsync(
+            normalizedEmail,
+            PasswordRecoveryHelpers.PurposeOtpScope,
+            now,
+            tokenScopeTenantId,
+            ct
+        );
 
-            // This method makes no OtpCode row of its own, so CanSendOtpAsync's recentCount
-            // (which counts OtpCode rows) would never see magic-link sends and the per-email
-            // throttle above would silently stop applying to this delivery method — the only
-            // remaining backstop would be the per-IP rate limiter, which a distributed sender
-            // (multiple IPs) sails past. GenerateOtpAsync's own code is never emailed or checked
-            // here; it exists solely so this send counts toward the same window as the "otp"
-            // method, keeping one shared throttle across both delivery methods for this email.
-            _ = await _otpService.GenerateOtpAsync(
-                null, admin.Id, request.Email, null, OtpPurpose.PasswordReset, ct);
+        var allowedTenantIdsJson = PasswordRecoveryHelpers.SerializeAllowedTenantIds(
+            eligibleAdmins.Select(a => a.TenantId)
+        );
+        var method = request.Method?.Trim().ToLowerInvariant() ?? "otp";
 
-            // GetByEmailForPasswordResetAsync returns a tracked entity (see its doc comment) —
-            // safe to mutate and persist directly via the unit of work, same as GetAllByEmailForPasswordResetAsync
-            // is used for tracked writes elsewhere in the sibling reset handlers.
-            admin.PasswordResetTokenHash = tokenHash;
-            admin.PasswordResetTokenExpiry = DateTime.UtcNow.Add(MagicLinkTokenTtl);
+        if (method == PasswordResetToken.PurposeMagicLink)
+        {
+            var rawToken = PasswordRecoveryHelpers.GenerateUrlSafeToken();
+            var resetToken = new PasswordResetToken
+            {
+                Id = Guid.NewGuid(),
+                NormalizedEmail = normalizedEmail,
+                TokenHash = PasswordRecoveryHelpers.ComputeLowerSha256Hex(rawToken),
+                Purpose = PasswordResetToken.PurposeMagicLink,
+                ScopedTenantId = tokenScopeTenantId,
+                AllowedTenantIdsJson = allowedTenantIdsJson,
+                ExpiresAt = now.AddMinutes(ttlMinutes),
+            };
+
+            await _passwordResetTokenRepository.AddAsync(resetToken, ct);
             await _unitOfWork.SaveChangesAsync(ct);
 
-            // Build reset link. Query param renamed "otp" -> "token" so the raw magic-link
-            // token can never be confused with the shared, human-typeable OTP code. Verified
-            // against ResetPasswordView.tsx: it already reads "?token=" as a fallback param
-            // ("otp = searchParams.get('otp') || token"), so this needs no frontend change for
-            // the URL itself — see this handler's summary for the one gap that DOES remain
-            // (the intermediate peek-verify step still validates against the OTP table only).
-            var baseUrl = _configuration["App:FrontendUrl"]?.TrimEnd('/') ?? "https://admin.scripe.org";
-            var encodedEmail = Uri.EscapeDataString(request.Email);
-            var resetLink = $"{baseUrl}/reset-password?token={rawToken}&email={encodedEmail}";
+            var baseResetUrl = await ResolveResetBaseUrlAsync(eligibleAdmins, scopedTenantId, ct);
+            var resetLink =
+                $"{baseResetUrl}#token={rawToken}&email={Uri.EscapeDataString(normalizedEmail)}";
 
-            try
-            {
-                await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                    request.Email,
-                    "PasswordResetMagicLink",
-                    new Dictionary<string, string>
-                    {
-                        { "ResetLink", resetLink },
-                        { "UserName", admin.FirstName ?? admin.Username },
-                        { "ExpiresInMinutes", "10" }
-                    },
-                    ct
-                );
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to send admin password reset magic-link email");
-            }
+            await SendTemplateSafelyAsync(
+                normalizedEmail,
+                "PasswordResetMagicLink",
+                new Dictionary<string, string>
+                {
+                    { "ResetLink", resetLink },
+                    { "ResetUrl", resetLink },
+                    { "UserName", primaryAdmin.FirstName ?? primaryAdmin.Username },
+                    { "ExpiresInMinutes", ttlMinutes.ToString() },
+                },
+                "magic-link",
+                ct
+            );
         }
         else
         {
-            // Default: OTP code
-            var code = await _otpService.GenerateOtpAsync(
-                null,      // userId — null because this is an Admin, not a User
-                admin.Id,  // adminId
-                request.Email,
+            var issued = await _otpService.GenerateOtpWithMetadataAsync(
+                null,
+                primaryAdmin.Id,
+                normalizedEmail,
                 null,
                 OtpPurpose.PasswordReset,
                 ct
             );
 
-            try
+            var otpScope = new PasswordResetToken
             {
-                await _emailSender.ForRole(EmailSenderRole.Auth).SendTemplatedEmailAsync(
-                    request.Email,
-                    "PasswordReset",
-                    new Dictionary<string, string>
-                    {
-                        { "Code", code },
-                        { "UserName", admin.FirstName ?? admin.Username }
-                    },
-                    ct
-                );
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to send admin password reset OTP email");
-            }
+                Id = Guid.NewGuid(),
+                NormalizedEmail = normalizedEmail,
+                TokenHash = PasswordRecoveryHelpers.ComputeLowerSha256Hex(
+                    issued.OtpId.ToString("N")
+                ),
+                Purpose = PasswordRecoveryHelpers.PurposeOtpScope,
+                ScopedTenantId = tokenScopeTenantId,
+                AllowedTenantIdsJson = allowedTenantIdsJson,
+                SourceCredentialId = issued.OtpId,
+                ExpiresAt = now.AddMinutes(ttlMinutes),
+            };
+            await _passwordResetTokenRepository.AddAsync(otpScope, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            await SendTemplateSafelyAsync(
+                normalizedEmail,
+                "PasswordReset",
+                new Dictionary<string, string>
+                {
+                    { "Code", issued.Code },
+                    { "UserName", primaryAdmin.FirstName ?? primaryAdmin.Username },
+                    { "ExpiresInMinutes", ttlMinutes.ToString() },
+                },
+                "OTP",
+                ct
+            );
         }
 
-        return new OtpSendResponse(true, null, null);
+        return UniformAcceptedResponse;
     }
 }

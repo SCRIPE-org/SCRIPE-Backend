@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Common;
 using Entitlements.Application.Queries.Onboarding.GetSignupWelcomeContent;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
 using NSubstitute;
 
@@ -24,53 +24,61 @@ public class GetSignupWelcomeContentQueryHandlerTests
     private readonly ISignupContentSettingsRepository _settingsRepo =
         Substitute.For<ISignupContentSettingsRepository>();
 
-    private static SignupWelcomeContent BuildContent() => new()
-    {
-        Id = Guid.NewGuid(),
-        Key = "default",
-        HeadlineEn = "Build your SCRIPE workspace",
-        HeadlineAr = "أنشئ مساحة عمل SCRIPE",
-        SubcopyEn = "One platform for your whole operation.",
-        SubcopyAr = "منصة واحدة لإدارة عملك بالكامل.",
-        CtaLabelEn = "Get started",
-        CtaLabelAr = "ابدأ الآن",
-        TrustedByCount = 2400,
-        TrustedByLabelEn = "teams run on SCRIPE",
-        TrustedByLabelAr = "فريق يعتمد على SCRIPE",
-        IsActive = true,
-    };
+    private static SignupWelcomeContent BuildContent() =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            Key = "default",
+            HeadlineEn = "Build your SCRIPE workspace",
+            HeadlineAr = "أنشئ مساحة عمل SCRIPE",
+            SubcopyEn = "One platform for your whole operation.",
+            SubcopyAr = "منصة واحدة لإدارة عملك بالكامل.",
+            CtaLabelEn = "Get started",
+            CtaLabelAr = "ابدأ الآن",
+            TrustedByCount = 2400,
+            TrustedByLabelEn = "teams run on SCRIPE",
+            TrustedByLabelAr = "فريق يعتمد على SCRIPE",
+            IsActive = true,
+        };
 
-    private GetSignupWelcomeContentQueryHandler BuildSut(
-        string? configMode,
-        string? dbMode = null)
+    private GetSignupWelcomeContentQueryHandler BuildSut(string? configMode, string? dbMode = null)
     {
         var configValues = configMode is null
             ? new Dictionary<string, string?>()
-            : new Dictionary<string, string?> { [GetSignupWelcomeContentQueryHandler.ModeConfigKey] = configMode };
+            : new Dictionary<string, string?>
+            {
+                [GetSignupWelcomeContentQueryHandler.ModeConfigKey] = configMode,
+            };
 
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(configValues)
-            .Build();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(configValues).Build();
 
         if (dbMode is not null)
         {
-            _settingsRepo.GetDefaultAsync(Arg.Any<CancellationToken>())
+            _settingsRepo
+                .GetDefaultAsync(Arg.Any<CancellationToken>())
                 .Returns(new SignupContentSettings { Key = "default", ContentMode = dbMode });
         }
         else
         {
-            _settingsRepo.GetDefaultAsync(Arg.Any<CancellationToken>())
+            _settingsRepo
+                .GetDefaultAsync(Arg.Any<CancellationToken>())
                 .Returns((SignupContentSettings?)null);
         }
 
         return new GetSignupWelcomeContentQueryHandler(
-            _welcomeRepo, _trustMarkRepo, _logoRepo, _settingsRepo, configuration);
+            _welcomeRepo,
+            _trustMarkRepo,
+            _logoRepo,
+            _settingsRepo,
+            configuration
+        );
     }
 
     [Fact]
     public async Task Handle_NoActiveContent_ReturnsFailure()
     {
-        _welcomeRepo.GetActiveAsync(Arg.Any<CancellationToken>())
+        _welcomeRepo
+            .GetActiveAsync(Arg.Any<CancellationToken>())
             .Returns((SignupWelcomeContent?)null);
 
         var result = await BuildSut("Seeded")
@@ -84,9 +92,11 @@ public class GetSignupWelcomeContentQueryHandlerTests
     public async Task Handle_EnglishLang_ReturnsEnglishCopy()
     {
         _welcomeRepo.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(BuildContent());
-        _trustMarkRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _trustMarkRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupTrustMark>());
-        _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _logoRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupCustomerLogo>());
 
         var result = await BuildSut("Seeded")
@@ -112,9 +122,11 @@ public class GetSignupWelcomeContentQueryHandlerTests
             IsActive = true,
         };
         _welcomeRepo.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(BuildContent());
-        _trustMarkRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _trustMarkRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupTrustMark> { mark });
-        _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _logoRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupCustomerLogo>());
 
         var result = await BuildSut("Seeded")
@@ -133,9 +145,11 @@ public class GetSignupWelcomeContentQueryHandlerTests
     public async Task Handle_SeededMode_RequestsAllActive_NotRealDataOnly()
     {
         _welcomeRepo.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(BuildContent());
-        _trustMarkRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _trustMarkRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupTrustMark>());
-        _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _logoRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupCustomerLogo>());
 
         await BuildSut(configMode: "Seeded")
@@ -149,9 +163,11 @@ public class GetSignupWelcomeContentQueryHandlerTests
     public async Task Handle_UnsetMode_DefaultsToSeeded()
     {
         _welcomeRepo.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(BuildContent());
-        _trustMarkRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _trustMarkRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupTrustMark>());
-        _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _logoRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupCustomerLogo>());
 
         await BuildSut(configMode: null)
@@ -165,9 +181,11 @@ public class GetSignupWelcomeContentQueryHandlerTests
     public async Task Handle_LiveMode_RequestsRealDataOnly()
     {
         _welcomeRepo.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(BuildContent());
-        _trustMarkRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _trustMarkRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupTrustMark>());
-        _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _logoRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupCustomerLogo>());
 
         await BuildSut(configMode: null, dbMode: "Live")
@@ -181,9 +199,11 @@ public class GetSignupWelcomeContentQueryHandlerTests
     public async Task Handle_DbModeTakesPriorityOverConfig()
     {
         _welcomeRepo.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(BuildContent());
-        _trustMarkRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _trustMarkRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupTrustMark>());
-        _logoRepo.GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _logoRepo
+            .GetActiveAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(new List<SignupCustomerLogo>());
 
         // Config says "Seeded" but DB says "Live" — DB wins.

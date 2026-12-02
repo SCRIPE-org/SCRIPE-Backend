@@ -1,13 +1,17 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.ReferenceData;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.IdentityContext;
 using Identity.Application.Commands.Menu;
 using Identity.Application.Commands.Tenant;
+using Identity.Application.Queries.Tenant;
+using Identity.Application.Queries.Workspace;
 using Identity.Domain.Entities;
+using Identity.Domain.Enums;
 using Identity.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Authorization;
 
@@ -67,19 +71,25 @@ public sealed class IdentityAuthorizationRefusalTests
     // ── Tenant cascade delete ───────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteTenantCommandHandler),
-        "tenants.cascade_delete gates destroying a tenant's descendants along with it")]
+    [AuthorizationRefusal(
+        typeof(DeleteTenantCommandHandler),
+        "tenants.cascade_delete gates destroying a tenant's descendants along with it"
+    )]
     public async Task CascadeDeleteTenant_ShouldRefuse_WithoutTheCascadeDeletePermission()
     {
         // Holds tenants.delete, so the plain delete path is open to this caller. The only thing
         // missing is the separate cascade permission -- which is the whole distinction under test.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("tenants.delete");
 
         var result = await BuildDeleteTenantHandler(caller, TenantWithOneChild())
-            .Handle(new DeleteTenantCommand(TenantA.ToString(), CascadeChildren: true), CancellationToken.None);
+            .Handle(
+                new DeleteTenantCommand(TenantA.ToString(), CascadeChildren: true),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -94,13 +104,17 @@ public sealed class IdentityAuthorizationRefusalTests
     public async Task CascadeDeleteTenant_ShouldReachPastTheGate_WithTheCascadeDeletePermission()
     {
         // The positive control. Same caller, same tenant, same command -- one extra permission.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("tenants.delete", "tenants.cascade_delete");
 
         var result = await BuildDeleteTenantHandler(caller, TenantWithOneChild())
-            .Handle(new DeleteTenantCommand(TenantA.ToString(), CascadeChildren: true), CancellationToken.None);
+            .Handle(
+                new DeleteTenantCommand(TenantA.ToString(), CascadeChildren: true),
+                CancellationToken.None
+            );
 
         // Asserting the absence of THIS refusal rather than overall success: past the gate the
         // handler runs on substitute repositories and may well fail further down, which is fine
@@ -115,13 +129,17 @@ public sealed class IdentityAuthorizationRefusalTests
         // side: it shows that holding the adjacent, similarly-named permission is not enough.
         // A gate accidentally rewritten to check "tenants.delete" would pass the test above and
         // fail this one.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("tenants.delete", "tenants.create", "tenants.update", "tenants.view");
 
         var result = await BuildDeleteTenantHandler(caller, TenantWithOneChild())
-            .Handle(new DeleteTenantCommand(TenantA.ToString(), CascadeChildren: true), CancellationToken.None);
+            .Handle(
+                new DeleteTenantCommand(TenantA.ToString(), CascadeChildren: true),
+                CancellationToken.None
+            );
 
         result.Error.Message.Should().Be("tenant.cascadeDeletePermissionRequired");
     }
@@ -129,19 +147,23 @@ public sealed class IdentityAuthorizationRefusalTests
     // ── Device revocation ───────────────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(RevokeDeviceCommandHandler),
-        "a device may only be revoked by its owner, or by the system protected admin")]
+    [AuthorizationRefusal(
+        typeof(RevokeDeviceCommandHandler),
+        "a device may only be revoked by its owner, or by the system protected admin"
+    )]
     public async Task RevokeDevice_ShouldRefuse_WhenTheDeviceBelongsToAnotherAdmin()
     {
         var deviceId = Guid.NewGuid();
         var devices = Substitute.For<IDeviceRegistrationRepository>();
-        devices.GetByIdAsync(deviceId, Arg.Any<CancellationToken>())
+        devices
+            .GetByIdAsync(deviceId, Arg.Any<CancellationToken>())
             .Returns(new DeviceRegistration { Id = deviceId, AdminId = OtherAdminId });
 
         // Deliberately over-endowed except in the one dimension that matters: this caller holds
         // every identity-context permission there is and is a Super Admin. Neither buys access to
         // a device it does not own, because the gate is ownership plus the system protected admin.
-        var caller = FakeCurrentUser.SuperAdmin()
+        var caller = FakeCurrentUser
+            .SuperAdmin()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("identity-context.view", "identity-context.revoke_device");
@@ -205,28 +227,34 @@ public sealed class IdentityAuthorizationRefusalTests
     // ── Menu overrides, per scope ───────────────────────────────────────────────
 
     [Fact]
-    [AuthorizationRefusal(typeof(SaveMenuOverrideCommandHandler),
-        "menus.customize_tenant gates a tenant-wide menu override; menus.customize only covers a personal one")]
+    [AuthorizationRefusal(
+        typeof(SaveMenuOverrideCommandHandler),
+        "menus.customize_tenant gates a tenant-wide menu override; menus.customize only covers a personal one"
+    )]
     public async Task SaveTenantMenuOverride_ShouldRefuse_WhenCallerHoldsOnlyThePersonalScopePermission()
     {
         // The exact confusion a permissive caller hides: two similarly-named permissions guarding
         // two different blast radii. This caller may customize its own menu and is asking to
         // rewrite the menu for the whole tenant.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("menus.customize");
 
-        var result = await BuildSaveMenuOverrideHandler(caller).Handle(
-            new SaveMenuOverrideCommand(
-                MenuItemId: Guid.NewGuid(),
-                Scope: MenuOverrideScope.Tenant,
-                NameEnOverride: "Renamed",
-                NameArOverride: null,
-                OrderOverride: null,
-                ParentMenuItemIdOverride: null,
-                IsHidden: false),
-            CancellationToken.None);
+        var result = await BuildSaveMenuOverrideHandler(caller)
+            .Handle(
+                new SaveMenuOverrideCommand(
+                    MenuItemId: Guid.NewGuid(),
+                    Scope: MenuOverrideScope.Tenant,
+                    NameEnOverride: "Renamed",
+                    NameArOverride: null,
+                    OrderOverride: null,
+                    ParentMenuItemIdOverride: null,
+                    IsHidden: false
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -238,43 +266,53 @@ public sealed class IdentityAuthorizationRefusalTests
     {
         // Same caller, same permission, same handler -- only the scope changes. Together with the
         // test above this pins the gate to the scope rather than to the permission's mere presence.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("menus.customize");
 
-        var result = await BuildSaveMenuOverrideHandler(caller).Handle(
-            new SaveMenuOverrideCommand(
-                MenuItemId: Guid.NewGuid(),
-                Scope: MenuOverrideScope.User,
-                NameEnOverride: "Renamed",
-                NameArOverride: null,
-                OrderOverride: null,
-                ParentMenuItemIdOverride: null,
-                IsHidden: false),
-            CancellationToken.None);
+        var result = await BuildSaveMenuOverrideHandler(caller)
+            .Handle(
+                new SaveMenuOverrideCommand(
+                    MenuItemId: Guid.NewGuid(),
+                    Scope: MenuOverrideScope.User,
+                    NameEnOverride: "Renamed",
+                    NameArOverride: null,
+                    OrderOverride: null,
+                    ParentMenuItemIdOverride: null,
+                    IsHidden: false
+                ),
+                CancellationToken.None
+            );
 
         result.Error?.Message.Should().NotBe("menu.permissionRequired");
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteMenuOverrideCommandHandler),
-        "a personal menu override may only be deleted by the admin it belongs to")]
+    [AuthorizationRefusal(
+        typeof(DeleteMenuOverrideCommandHandler),
+        "a personal menu override may only be deleted by the admin it belongs to"
+    )]
     public async Task DeleteMenuOverride_ShouldRefuse_ForAnotherAdminsPersonalOverride()
     {
         var overrideId = Guid.NewGuid();
         var overrides = Substitute.For<ITenantMenuOverrideRepository>();
-        overrides.GetByIdAsync(overrideId, Arg.Any<CancellationToken>())
-            .Returns(new TenantMenuOverride
-            {
-                Id = overrideId,
-                Scope = MenuOverrideScope.User,
-                AdminId = OtherAdminId,
-                TenantId = TenantA,
-            });
+        overrides
+            .GetByIdAsync(overrideId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantMenuOverride
+                {
+                    Id = overrideId,
+                    Scope = MenuOverrideScope.User,
+                    AdminId = OtherAdminId,
+                    TenantId = TenantA,
+                }
+            );
 
         // Holds the permission the scope requires. The refusal must come from ownership.
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("menus.customize", "menus.customize_tenant");
@@ -292,21 +330,27 @@ public sealed class IdentityAuthorizationRefusalTests
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(DeleteMenuOverrideCommandHandler),
-        "a tenant-scoped menu override may only be deleted from within its own tenant")]
+    [AuthorizationRefusal(
+        typeof(DeleteMenuOverrideCommandHandler),
+        "a tenant-scoped menu override may only be deleted from within its own tenant"
+    )]
     public async Task DeleteMenuOverride_ShouldRefuse_ForAnotherTenantsTenantScopedOverride()
     {
         var overrideId = Guid.NewGuid();
         var overrides = Substitute.For<ITenantMenuOverrideRepository>();
-        overrides.GetByIdAsync(overrideId, Arg.Any<CancellationToken>())
-            .Returns(new TenantMenuOverride
-            {
-                Id = overrideId,
-                Scope = MenuOverrideScope.Tenant,
-                TenantId = TenantB,
-            });
+        overrides
+            .GetByIdAsync(overrideId, Arg.Any<CancellationToken>())
+            .Returns(
+                new TenantMenuOverride
+                {
+                    Id = overrideId,
+                    Scope = MenuOverrideScope.Tenant,
+                    TenantId = TenantB,
+                }
+            );
 
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("menus.customize", "menus.customize_tenant");
@@ -334,7 +378,8 @@ public sealed class IdentityAuthorizationRefusalTests
         var overrides = Substitute.For<ITenantMenuOverrideRepository>();
         overrides.GetByIdAsync(overrideId, Arg.Any<CancellationToken>()).Returns(row);
 
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .WithId(CallerId)
             .ForTenant(TenantA)
             .WithPermissions("menus.customize_tenant");
@@ -358,33 +403,38 @@ public sealed class IdentityAuthorizationRefusalTests
     /// A tenant carrying exactly one child, which is the precondition that makes
     /// <c>DeleteTenantCommandHandler</c> reach its cascade gates at all.
     /// </summary>
-    private static Tenant TenantWithOneChild() => new()
-    {
-        Id = TenantA,
-        HierarchyPath = $"/{TenantA}/",
-        ChildTenants = [new Tenant { Id = Guid.NewGuid() }],
-    };
+    private static Tenant TenantWithOneChild() =>
+        new()
+        {
+            Id = TenantA,
+            HierarchyPath = $"/{TenantA}/",
+            ChildTenants = [new Tenant { Id = Guid.NewGuid() }],
+        };
 
     private DeleteTenantCommandHandler BuildDeleteTenantHandler(ICurrentUser caller, Tenant tenant)
     {
         var tenants = Substitute.For<ITenantRepository>();
-        tenants.GetByIdAsync(tenant.Id, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
+        tenants
+            .GetByIdAsync(tenant.Id, Arg.Any<string[]>(), Arg.Any<CancellationToken>())
             .Returns(tenant);
-        tenants.GetDescendantIdsAsync(tenant.Id, Arg.Any<CancellationToken>())
+        tenants
+            .GetDescendantIdsAsync(tenant.Id, Arg.Any<CancellationToken>())
             .Returns([.. tenant.ChildTenants.Select(c => c.Id)]);
 
         var dataScope = Substitute.For<IDataScopeService>();
         // Null means "all tenants" in this service's contract, so the data-scope check upstream of
         // the gates is a pass. Leaving it as the substitute default (null task result) would refuse
         // for the wrong reason and make the refusal tests below meaningless.
-        dataScope.GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        dataScope
+            .GetAccessibleTenantIdsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((IReadOnlyList<Guid>?)null);
 
         var features = Substitute.For<IFeatureChecker>();
         // The plan feature gate sits immediately BEFORE the permission gate and returns the same
         // error code. Enabling it here is what forces the permission gate to be the refusal the
         // tests observe.
-        features.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        features
+            .IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
         return new DeleteTenantCommandHandler(
@@ -402,25 +452,30 @@ public sealed class IdentityAuthorizationRefusalTests
             Substitute.For<ITenantQuotaService>(),
             Substitute.For<ITenantPermissionRepository>(),
             Substitute.For<ITenantDomainRepository>(),
-            _l);
+            _l
+        );
     }
 
     private RevokeDeviceCommandHandler BuildRevokeDeviceHandler(
-        ICurrentUser caller, IDeviceRegistrationRepository devices) =>
+        ICurrentUser caller,
+        IDeviceRegistrationRepository devices
+    ) =>
         new(
             devices,
             Substitute.For<IIdentityUnitOfWork>(),
             caller,
             _enc,
             Substitute.For<AstraFlow.Mediator.IPublisher>(),
-            _l);
+            _l
+        );
 
     private SaveMenuOverrideCommandHandler BuildSaveMenuOverrideHandler(ICurrentUser caller)
     {
         var menuItems = Substitute.For<IMenuItemRepository>();
         // The handler resolves the menu item before it checks authority, so an unfound item would
         // short-circuit to NotFound and the gate would never be reached.
-        menuItems.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        menuItems
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(callInfo => new MenuItem { Id = callInfo.Arg<Guid>() });
 
         return new SaveMenuOverrideCommandHandler(
@@ -428,10 +483,390 @@ public sealed class IdentityAuthorizationRefusalTests
             menuItems,
             caller,
             Substitute.For<IIdentityUnitOfWork>(),
-            _l);
+            _l
+        );
     }
 
     private DeleteMenuOverrideCommandHandler BuildDeleteMenuOverrideHandler(
-        ICurrentUser caller, ITenantMenuOverrideRepository overrides) =>
-        new(overrides, caller, Substitute.For<IIdentityUnitOfWork>(), _l);
+        ICurrentUser caller,
+        ITenantMenuOverrideRepository overrides
+    ) => new(overrides, caller, Substitute.For<IIdentityUnitOfWork>(), _l);
+
+    // ── Workspace enumeration ──────────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetAllWorkspacesQueryHandler),
+        "menus.view (or SuperAdmin) gates GetAllWorkspacesQueryHandler against unprivileged callers"
+    )]
+    public async Task GetAllWorkspaces_ShouldRefuse_WhenCallerLacksMenusViewPermission()
+    {
+        var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+
+        var workspaces = Substitute.For<IWorkspaceRepository>();
+        var menuItems = Substitute.For<IMenuItemRepository>();
+        var handler = new GetAllWorkspacesQueryHandler(workspaces, menuItems, caller, _enc, _l);
+
+        var result = await handler.Handle(
+            new GetAllWorkspacesQuery(IncludeDisabled: true),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("auth.forbidden");
+        await workspaces.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetAllWorkspaces_ShouldExcludeDisabledWorkspaces_WhenRegularAdminWithMenusViewPassesIncludeDisabled()
+    {
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("menus.view");
+
+        var workspaces = Substitute.For<IWorkspaceRepository>();
+        workspaces.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns(new List<Workspace>());
+        var menuItems = Substitute.For<IMenuItemRepository>();
+        menuItems.GetAllActiveAsync(Arg.Any<CancellationToken>()).Returns(new List<MenuItem>());
+
+        var handler = new GetAllWorkspacesQueryHandler(workspaces, menuItems, caller, _enc, _l);
+
+        var result = await handler.Handle(
+            new GetAllWorkspacesQuery(IncludeDisabled: true),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        await workspaces.Received(1).GetAllEnabledAsync(Arg.Any<CancellationToken>());
+        await workspaces.DidNotReceive().GetAllAsync(Arg.Any<CancellationToken>());
+        await menuItems.Received(1).GetAllActiveAsync(Arg.Any<CancellationToken>());
+        await menuItems.DidNotReceive().GetAllIncludingInactiveAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ── Switchable tenant discovery ────────────────────────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(GetSwitchableTenantsQueryHandler),
+        "tenants.drill_down gates GetSwitchableTenantsQueryHandler against unprivileged callers"
+    )]
+    public async Task GetSwitchableTenants_ShouldRefuse_WhenCallerLacksDrillDownPermission()
+    {
+        var caller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+
+        var tenants = Substitute.For<ITenantRepository>();
+        var hierarchy = Substitute.For<ITenantHierarchyService>();
+        var grants = Substitute.For<IOperationalScopeGrantRepository>();
+        var handler = new GetSwitchableTenantsQueryHandler(
+            tenants,
+            hierarchy,
+            grants,
+            _enc,
+            caller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new GetSwitchableTenantsQuery(null, 1, 50),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        result.Error.Message.Should().Be("auth.forbidden");
+        await tenants
+            .DidNotReceiveWithAnyArgs()
+            .GetSwitchablePagedAsync(default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task GetSwitchableTenants_ShouldReturnEmptyPage_WhenProtectedAdminHasNoActiveGrants()
+    {
+        var caller = FakeCurrentUser.SystemProtectedAdmin().WithId(CallerId);
+
+        var tenants = Substitute.For<ITenantRepository>();
+        var hierarchy = Substitute.For<ITenantHierarchyService>();
+        var grants = Substitute.For<IOperationalScopeGrantRepository>();
+        grants
+            .GetActiveTenantContextTargetIdsAsync(CallerId, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Guid>());
+        var handler = new GetSwitchableTenantsQueryHandler(
+            tenants,
+            hierarchy,
+            grants,
+            _enc,
+            caller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new GetSwitchableTenantsQuery(null, 1, 50),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Items.Should().BeEmpty();
+        result.Value.TotalCount.Should().Be(0);
+    }
+
+    // ── Tenant settings self-edit quota/audit refusal ─────────────────────────
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(UpdateTenantSettingsCommandHandler),
+        "tenants.update and platform ownership guard refuse unauthorized callers and tenant self-edits of quota/audit settings"
+    )]
+    public async Task UpdateTenantSettings_ShouldRefuse_WhenTenantSelfEditsPlatformOwnedQuotaOrAuditFields()
+    {
+        var tenant = new Tenant
+        {
+            Id = TenantA,
+            Code = "ORG_A",
+            Name = "Org A",
+            IsActive = true,
+            Settings = new TenantSettings
+            {
+                TenantId = TenantA,
+                MaxAdmins = 5,
+                AuditEnabled = true,
+                AuditRetentionDays = 90,
+            },
+        };
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants.GetByIdWithSettingsAsync(TenantA, Arg.Any<CancellationToken>()).Returns(tenant);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)[TenantA]);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+
+        // 1. Missing tenants.update refuses before loading the tenant.
+        var noPermCaller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var noPermHandler = new UpdateTenantSettingsCommandHandler(
+            tenants,
+            _enc,
+            dataScope,
+            uow,
+            Substitute.For<AstraFlow.Mediator.IPublisher>(),
+            noPermCaller,
+            _l
+        );
+        var noPermResult = await noPermHandler.Handle(
+            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), CompanyName: "X"),
+            CancellationToken.None
+        );
+        noPermResult.IsSuccess.Should().BeFalse();
+        noPermResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await tenants.DidNotReceiveWithAnyArgs().GetByIdWithSettingsAsync(default, default);
+
+        // 2. Tenant caller WITH tenants.update cannot self-raise quotas or disable audit.
+        var tenantCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.update");
+        var handler = new UpdateTenantSettingsCommandHandler(
+            tenants,
+            _enc,
+            dataScope,
+            uow,
+            Substitute.For<AstraFlow.Mediator.IPublisher>(),
+            tenantCaller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), MaxAdmins: 999),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeFalse();
+        result.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateTenantSettings_ShouldSucceed_WhenPlatformAdminChangesQuotas()
+    {
+        var tenant = new Tenant
+        {
+            Id = TenantA,
+            Code = "ORG_A",
+            Name = "Org A",
+            IsActive = true,
+            Settings = new TenantSettings
+            {
+                TenantId = TenantA,
+                MaxAdmins = 5,
+                AuditEnabled = true,
+                AuditRetentionDays = 90,
+            },
+        };
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants.GetByIdWithSettingsAsync(TenantA, Arg.Any<CancellationToken>()).Returns(tenant);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var platformCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
+            .WithPermissions("tenants.update");
+
+        var handler = new UpdateTenantSettingsCommandHandler(
+            tenants,
+            _enc,
+            dataScope,
+            uow,
+            Substitute.For<AstraFlow.Mediator.IPublisher>(),
+            platformCaller,
+            _l
+        );
+
+        var result = await handler.Handle(
+            new UpdateTenantSettingsCommand(_enc.Encrypt(TenantA), MaxAdmins: 999),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        tenant.Settings.MaxAdmins.Should().Be(999);
+        await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ── Tenant update permission, tenant access & internal deactivation refusal ───
+
+    [Fact]
+    [AuthorizationRefusal(
+        typeof(UpdateTenantCommandHandler),
+        "tenants.update and CanAccessTenant gate tenant updates and refuse deactivating internal workspaces"
+    )]
+    public async Task UpdateTenant_ShouldRefuse_WhenUnauthorizedOrDeactivatingInternalTenant()
+    {
+        var internalTenantId = Guid.NewGuid();
+        var internalTenant = new Tenant
+        {
+            Id = internalTenantId,
+            Code = InternalTenantConstants.ScripeTenantCode,
+            Name = InternalTenantConstants.ScripeTenantName,
+            Kind = TenantKind.Internal,
+            IsActive = true,
+        };
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants
+            .GetByIdAsync(internalTenantId, Arg.Any<CancellationToken>())
+            .Returns(internalTenant);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)null);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var permissionCache = Substitute.For<IAdminPermissionCache>();
+
+        // 1. Missing tenants.update permission refuses before loading tenant.
+        var noPermCaller = FakeCurrentUser.Authenticated().WithId(CallerId).ForTenant(TenantA);
+        var noPermResult = await new UpdateTenantCommandHandler(
+            tenants,
+            _enc,
+            uow,
+            dataScope,
+            permissionCache,
+            noPermCaller,
+            _l
+        ).Handle(
+            new UpdateTenantCommand(_enc.Encrypt(TenantA), "Org A", null, null, true),
+            CancellationToken.None
+        );
+        noPermResult.IsSuccess.Should().BeFalse();
+        noPermResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+
+        // 2. Cross-tenant caller holding tenants.update for TenantA cannot update TenantB.
+        var crossTenantCaller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.update");
+        var crossTenantResult = await new UpdateTenantCommandHandler(
+            tenants,
+            _enc,
+            uow,
+            dataScope,
+            permissionCache,
+            crossTenantCaller,
+            _l
+        ).Handle(
+            new UpdateTenantCommand(_enc.Encrypt(TenantB), "Org B", null, null, true),
+            CancellationToken.None
+        );
+        crossTenantResult.IsSuccess.Should().BeFalse();
+        crossTenantResult.Error.Code.Should().Be(ErrorCodes.NotFound);
+        await tenants.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default);
+
+        // 3. Even a system protected caller with tenants.update cannot deactivate an internal tenant.
+        var protectedCaller = FakeCurrentUser
+            .SystemProtectedAdmin()
+            .WithId(CallerId)
+            .WithPermissions("tenants.update");
+        var internalDeactivateResult = await new UpdateTenantCommandHandler(
+            tenants,
+            _enc,
+            uow,
+            dataScope,
+            permissionCache,
+            protectedCaller,
+            _l
+        ).Handle(
+            new UpdateTenantCommand(_enc.Encrypt(internalTenantId), "SCRIPE", null, null, false),
+            CancellationToken.None
+        );
+        internalDeactivateResult.IsSuccess.Should().BeFalse();
+        internalDeactivateResult.Error.Code.Should().Be(ErrorCodes.Forbidden);
+        internalDeactivateResult.Error.Message.Should().Be("tenant.internalDeactivateForbidden");
+        await uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateTenant_ShouldReachPastGate_WithPermissionAndTenantAccess()
+    {
+        var tenant = new Tenant
+        {
+            Id = TenantA,
+            Code = "ORG_A",
+            Name = "Org A",
+            Kind = TenantKind.Customer,
+            IsActive = true,
+        };
+        var tenants = Substitute.For<ITenantRepository>();
+        tenants.GetByIdAsync(TenantA, Arg.Any<CancellationToken>()).Returns(tenant);
+        var dataScope = Substitute.For<IDataScopeService>();
+        dataScope
+            .GetAccessibleTenantIdsAsync("tenants.update", Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<Guid>?)[TenantA]);
+        var uow = Substitute.For<IIdentityUnitOfWork>();
+        var caller = FakeCurrentUser
+            .Authenticated()
+            .WithId(CallerId)
+            .ForTenant(TenantA)
+            .WithPermissions("tenants.update");
+
+        var result = await new UpdateTenantCommandHandler(
+            tenants,
+            _enc,
+            uow,
+            dataScope,
+            Substitute.For<IAdminPermissionCache>(),
+            caller,
+            _l
+        ).Handle(
+            new UpdateTenantCommand(_enc.Encrypt(TenantA), "Org A Updated", null, null, true),
+            CancellationToken.None
+        );
+
+        result.IsSuccess.Should().BeTrue();
+        tenant.Name.Should().Be("Org A Updated");
+        await uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 }

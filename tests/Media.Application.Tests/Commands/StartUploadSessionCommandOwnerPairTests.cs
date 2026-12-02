@@ -3,11 +3,11 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
-using AwesomeAssertions;
 using Media.Application.Abstractions;
 using Media.Application.Commands;
 using Media.Domain.Entities;
@@ -39,11 +39,15 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
     private const string EncryptedOwnerId = "ENC-owner-id";
 
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
-    private readonly IMediaStorageUsageReader _storageUsage = Substitute.For<IMediaStorageUsageReader>();
-    private readonly IRepository<MediaFolder, Guid> _folders = Substitute.For<IRepository<MediaFolder, Guid>>();
+    private readonly IMediaStorageUsageReader _storageUsage =
+        Substitute.For<IMediaStorageUsageReader>();
+    private readonly IRepository<MediaFolder, Guid> _folders = Substitute.For<
+        IRepository<MediaFolder, Guid>
+    >();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
-    private readonly IEntityExistenceRegistry _existence = Substitute.For<IEntityExistenceRegistry>();
+    private readonly IEntityExistenceRegistry _existence =
+        Substitute.For<IEntityExistenceRegistry>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
     private readonly StartUploadSessionCommandHandler _handler;
@@ -58,21 +62,31 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
         _currentUser.EffectiveTenantId.Returns(_tenantId);
         _currentUser.HasPermission($"{OwnerPermissionResource}.update").Returns(true);
 
-        _entityTypes.Get(Arg.Is<string>(k => string.Equals(k, OwnerTypeKey, StringComparison.OrdinalIgnoreCase)))
-            .Returns(new EntityTypeItem(
-                OwnerTypeKey,
-                "Hrms",
-                "Staff Member",
-                "عضو الفريق",
-                OwnerPermissionResource));
+        _entityTypes
+            .Get(
+                Arg.Is<string>(k =>
+                    string.Equals(k, OwnerTypeKey, StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            .Returns(
+                new EntityTypeItem(
+                    OwnerTypeKey,
+                    "Hrms",
+                    "Staff Member",
+                    "عضو الفريق",
+                    OwnerPermissionResource
+                )
+            );
 
         _idEncryption.TryDecrypt(EncryptedOwnerId).Returns(_ownerId);
-        _existence.ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>())
+        _existence
+            .ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>())
             .Returns(true);
 
         // Unlimited, so the happy-path tests reach the metadata write instead of tripping a
         // quota error unrelated to what this file is testing.
-        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(-1);
 
         _handler = new StartUploadSessionCommandHandler(
@@ -83,7 +97,8 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
             _entityTypes,
             _existence,
             _idEncryption,
-            _localizer);
+            _localizer
+        );
     }
 
     public void Dispose()
@@ -94,13 +109,29 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
         }
     }
 
-    private static StartUploadSessionCommand Command(string? ownerTypeKey = null, string? ownerId = null) =>
-        new(Guid.NewGuid(), "evidence.pdf", "application/pdf", 1024, 1, null, ownerTypeKey, ownerId);
+    private static StartUploadSessionCommand Command(
+        string? ownerTypeKey = null,
+        string? ownerId = null
+    ) =>
+        new(
+            Guid.NewGuid(),
+            "evidence.pdf",
+            "application/pdf",
+            1024,
+            1,
+            null,
+            ownerTypeKey,
+            ownerId
+        );
 
     private async Task<UploadSessionMetadata> ReadPersistedMetadataAsync(Guid sessionId)
     {
         _createdSessionDir = Path.Combine(
-            Directory.GetCurrentDirectory(), "wwwroot", "temp", sessionId.ToString());
+            Directory.GetCurrentDirectory(),
+            "wwwroot",
+            "temp",
+            sessionId.ToString()
+        );
         var json = await File.ReadAllTextAsync(Path.Combine(_createdSessionDir, "metadata.json"));
         return JsonSerializer.Deserialize<UploadSessionMetadata>(json)!;
     }
@@ -123,7 +154,9 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
 
         _entityTypes.DidNotReceiveWithAnyArgs().Get(default!);
         _idEncryption.DidNotReceiveWithAnyArgs().TryDecrypt(default!);
-        await _existence.DidNotReceiveWithAnyArgs().ExistsAsync(default!, default, default, default);
+        await _existence
+            .DidNotReceiveWithAnyArgs()
+            .ExistsAsync(default!, default, default, default);
         _currentUser.DidNotReceiveWithAnyArgs().HasPermission(default!);
     }
 
@@ -139,15 +172,18 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
     {
         // Deliberately mis-cased: IEntityTypeRegistry resolves case-insensitively.
         var result = await _handler.Handle(
-            Command("HRMS.Staff-Member", EncryptedOwnerId), CancellationToken.None);
+            Command("HRMS.Staff-Member", EncryptedOwnerId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         var metadata = await ReadPersistedMetadataAsync(result.Value.SessionId);
         metadata.OwnerEntityTypeKey.Should().Be(OwnerTypeKey);
         metadata.OwnerEntityId.Should().Be(_ownerId);
 
-        await _existence.Received(1).ExistsAsync(
-            OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>());
+        await _existence
+            .Received(1)
+            .ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>());
     }
 
     // ── The supplied pair: refused ──────────────────────────────────────────────────────
@@ -157,7 +193,9 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
     public async Task WithUnregisteredEntityType_IsRefusedBeforeASessionIsCreated()
     {
         var result = await _handler.Handle(
-            Command("not.a.registered.type", EncryptedOwnerId), CancellationToken.None);
+            Command("not.a.registered.type", EncryptedOwnerId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
@@ -169,11 +207,16 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
     {
         _idEncryption.TryDecrypt("garbage").Returns((Guid?)null);
 
-        var result = await _handler.Handle(Command(OwnerTypeKey, "garbage"), CancellationToken.None);
+        var result = await _handler.Handle(
+            Command(OwnerTypeKey, "garbage"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidId);
-        await _existence.DidNotReceiveWithAnyArgs().ExistsAsync(default!, default, default, default);
+        await _existence
+            .DidNotReceiveWithAnyArgs()
+            .ExistsAsync(default!, default, default, default);
     }
 
     /// <summary>An id that decrypts to the all-zero Guid is refused on the same arm.</summary>
@@ -195,10 +238,14 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
     [Fact]
     public async Task WhenTheRecordDoesNotExistForThisCaller_IsRefusedBeforeASessionIsCreated()
     {
-        _existence.ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>())
+        _existence
+            .ExistsAsync(OwnerTypeKey, _ownerId, _tenantId, Arg.Any<CancellationToken>())
             .Returns(false);
 
-        var result = await _handler.Handle(Command(OwnerTypeKey, EncryptedOwnerId), CancellationToken.None);
+        var result = await _handler.Handle(
+            Command(OwnerTypeKey, EncryptedOwnerId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -215,7 +262,10 @@ public sealed class StartUploadSessionCommandOwnerPairTests : IDisposable
     {
         _currentUser.HasPermission($"{OwnerPermissionResource}.update").Returns(false);
 
-        var result = await _handler.Handle(Command(OwnerTypeKey, EncryptedOwnerId), CancellationToken.None);
+        var result = await _handler.Handle(
+            Command(OwnerTypeKey, EncryptedOwnerId),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);

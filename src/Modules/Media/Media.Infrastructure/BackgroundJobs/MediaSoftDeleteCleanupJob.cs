@@ -22,10 +22,9 @@ public class MediaSoftDeleteCleanupJob : SoftDeleteCleanupJob<MediaDbContext>
     public MediaSoftDeleteCleanupJob(
         MediaDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<MediaSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<MediaSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "media-soft-delete-cleanup";
 

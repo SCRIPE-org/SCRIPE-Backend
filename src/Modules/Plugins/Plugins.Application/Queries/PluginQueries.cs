@@ -1,6 +1,6 @@
-﻿using Core.Application.Common;
+﻿using AstraFlow.Mediator;
+using Core.Application.Common;
 using Plugins.Application.DTOs;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Queries;
 
@@ -8,13 +8,15 @@ namespace Plugins.Application.Queries;
 /// <summary>
 /// Represents the GetInstalledPluginsQuery type.
 /// </summary>
-public sealed record GetInstalledPluginsQuery(Guid TenantId) : IQuery<Result<List<PluginInstallationResponse>>>;
+public sealed record GetInstalledPluginsQuery(Guid TenantId)
+    : IQuery<Result<List<PluginInstallationResponse>>>;
 
 /// <summary>Query to retrieve the plugin catalog with installation status for a specific tenant.</summary>
 /// <summary>
 /// Represents the GetPluginCatalogQuery type.
 /// </summary>
-public sealed record GetPluginCatalogQuery(Guid TenantId) : IQuery<Result<List<PluginCatalogItemResponse>>>;
+public sealed record GetPluginCatalogQuery(Guid TenantId)
+    : IQuery<Result<List<PluginCatalogItemResponse>>>;
 
 /// <summary>Query to retrieve all plugin definitions for platform admin management.</summary>
 /// <summary>
@@ -26,14 +28,19 @@ public sealed record GetPluginDefinitionsQuery() : IQuery<Result<List<PluginDefi
 /// <summary>
 /// Represents the GetPluginDetailsQuery type.
 /// </summary>
-public sealed record GetPluginDetailsQuery(Guid PluginDefinitionId) : IQuery<Result<PluginDefinitionResponse>>;
+public sealed record GetPluginDetailsQuery(Guid PluginDefinitionId)
+    : IQuery<Result<PluginDefinitionResponse>>;
 
 /// <summary>Query to retrieve paginated execution logs for a specific plugin installation.</summary>
 /// <summary>
 /// Represents the GetPluginExecutionLogsQuery type.
 /// </summary>
-public sealed record GetPluginExecutionLogsQuery(Guid InstallationId, Guid TenantId, int Page, int PageSize)
-    : IQuery<Result<PagedResult<PluginExecutionLogResponse>>>;
+public sealed record GetPluginExecutionLogsQuery(
+    Guid InstallationId,
+    Guid TenantId,
+    int Page,
+    int PageSize
+) : IQuery<Result<PagedResult<PluginExecutionLogResponse>>>;
 
 /// <summary>
 /// Query to retrieve a page of data store entries within a namespace for a specific

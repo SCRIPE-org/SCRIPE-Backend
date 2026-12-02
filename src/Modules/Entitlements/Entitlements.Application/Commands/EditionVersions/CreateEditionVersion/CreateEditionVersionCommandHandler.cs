@@ -1,12 +1,13 @@
-﻿using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
-using System.Text.Json;
+﻿using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -57,6 +58,9 @@ public sealed class CreateEditionVersionCommandHandler
         var edition = await _editionRepo.GetWithFeaturesAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         // Build feature snapshot: featureId (raw GUID) â†’ value
         Dictionary<string, string> featureSnapshot;

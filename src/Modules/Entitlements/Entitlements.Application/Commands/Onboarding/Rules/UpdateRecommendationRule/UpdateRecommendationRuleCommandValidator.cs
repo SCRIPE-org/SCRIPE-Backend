@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Onboarding.Rules.UpdateRecommendatio
 /// <summary>
 /// Validator for UpdateRecommendationRuleCommand.
 /// </summary>
-public sealed class UpdateRecommendationRuleCommandValidator : AbstractValidator<UpdateRecommendationRuleCommand>
+public sealed class UpdateRecommendationRuleCommandValidator
+    : AbstractValidator<UpdateRecommendationRuleCommand>
 {
     public UpdateRecommendationRuleCommandValidator()
     {

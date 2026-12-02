@@ -1,6 +1,4 @@
-﻿
-
-namespace Entitlements.Application.DTOs;
+﻿namespace Entitlements.Application.DTOs;
 
 // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // TENANT PLAN DTOs (Elevated — Tier 1 parity)
@@ -176,16 +174,15 @@ public sealed record UpdateTenantPlanRequest(
     IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features = null,
     IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices = null
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    public byte[]? RowVersion { get; set; }
+}
 
 /// <summary>Feature assignment request (references a TenantFeatureDefinition by ID).</summary>
 /// <summary>
 /// Represents the UpsertTenantPlanFeatureRequest type.
 /// </summary>
-public sealed record UpsertTenantPlanFeatureRequest(
-    string FeatureDefinitionId,
-    string Value
-);
+public sealed record UpsertTenantPlanFeatureRequest(string FeatureDefinitionId, string Value);
 
 /// <summary>Price point request (currency Ã— cycle Ã— amount).</summary>
 /// <summary>
@@ -275,7 +272,4 @@ public sealed record CreateUserSubscriptionRequest(
 /// <summary>
 /// Represents the SelfSubscribeRequest type.
 /// </summary>
-public sealed record SelfSubscribeRequest(
-    string PlanName,
-    string BillingCycle = "Monthly"
-);
+public sealed record SelfSubscribeRequest(string PlanName, string BillingCycle = "Monthly");

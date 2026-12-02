@@ -40,10 +40,14 @@ public sealed record CandidatePriceBook
         decimal unitPrice,
         string currencyCode,
         DateTime effectiveFromUtc,
-        DateTime? effectiveToUtc = null)
+        DateTime? effectiveToUtc = null
+    )
     {
         if (unitPrice < 0)
-            throw new ArgumentOutOfRangeException(nameof(unitPrice), "Unit price must not be negative.");
+            throw new ArgumentOutOfRangeException(
+                nameof(unitPrice),
+                "Unit price must not be negative."
+            );
         EffectiveWindow.Validate(effectiveFromUtc, effectiveToUtc);
 
         PriceBookId = priceBookId;

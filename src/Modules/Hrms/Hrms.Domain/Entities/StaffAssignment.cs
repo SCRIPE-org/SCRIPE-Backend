@@ -15,6 +15,7 @@ public class StaffAssignment : AuditableEntity<Guid>, ITenantAwareEntity
     public string OrganizationUnitId { get; set; } = null!;
     public string AssignmentType { get; set; } = null!;
     public DateTime ValidFrom { get; set; }
+
     /// <summary>Null while the assignment is open-ended.</summary>
     public DateTime? ValidTo { get; set; }
 }

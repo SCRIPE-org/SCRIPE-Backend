@@ -1,50 +1,69 @@
-using Core.Application.Abstractions;
-using Core.Application.Common;
-using Core.Application.Localization;
 using Analytics.Application.Abstractions;
 using Analytics.Domain.Entities;
 using Analytics.Domain.Interfaces;
 using Analytics.Infrastructure.Recording;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using Core.Application.Abstractions;
+using Core.Application.Common;
+using Core.Application.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using Npgsql;
 
 namespace Analytics.Application.Tests.Recording;
 
 public sealed class AnalyticsRecorderTests
 {
-    private readonly IAnalyticsEventRepository _events = Substitute.For<IAnalyticsEventRepository>();
-    private readonly IAnalyticsDailyMetricRepository _metrics = Substitute.For<IAnalyticsDailyMetricRepository>();
+    private readonly IAnalyticsEventRepository _events =
+        Substitute.For<IAnalyticsEventRepository>();
+    private readonly IAnalyticsDailyMetricRepository _metrics =
+        Substitute.For<IAnalyticsDailyMetricRepository>();
     private readonly IAnalyticsUnitOfWork _unitOfWork = Substitute.For<IAnalyticsUnitOfWork>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly ILogger<AnalyticsRecorder> _logger = Substitute.For<ILogger<AnalyticsRecorder>>();
+    private readonly ILogger<AnalyticsRecorder> _logger = Substitute.For<
+        ILogger<AnalyticsRecorder>
+    >();
     private readonly AnalyticsRecorder _recorder;
 
     public AnalyticsRecorderTests()
     {
         _recorder = new AnalyticsRecorder(
-            _events, _metrics, _unitOfWork, _entityTypes, _currentUser, _l, _logger);
+            _events,
+            _metrics,
+            _unitOfWork,
+            _entityTypes,
+            _currentUser,
+            _l,
+            _logger
+        );
     }
 
     /// <summary>
     /// Builds a PostgreSQL unique violation for one of the explicitly expected Analytics indexes.
     /// </summary>
     private static DbUpdateException UniqueViolation(string constraintName) =>
-        new("Provider rejected the duplicate Analytics key.", new PostgresException(
-            "duplicate key value violates unique constraint", "ERROR", "ERROR",
-            PostgresErrorCodes.UniqueViolation, constraintName: constraintName));
+        new(
+            "Provider rejected the duplicate Analytics key.",
+            new PostgresException(
+                "duplicate key value violates unique constraint",
+                "ERROR",
+                "ERROR",
+                PostgresErrorCodes.UniqueViolation,
+                constraintName: constraintName
+            )
+        );
 
     private static RecordAnalyticsEvent ValidEvent(
         string name = "booking.created",
         string? subjectKey = null,
         decimal? value = null,
         string? idempotencyKey = null,
-        DateTime? occurredAt = null) =>
+        DateTime? occurredAt = null
+    ) =>
         new()
         {
             EventName = name,
@@ -74,7 +93,10 @@ public sealed class AnalyticsRecorderTests
         var tenantId = Guid.NewGuid();
         _currentUser.EffectiveTenantId.Returns(tenantId);
         AnalyticsEvent? captured = null;
-        await _events.AddAsync(Arg.Do<AnalyticsEvent>(e => captured = e), Arg.Any<CancellationToken>());
+        await _events.AddAsync(
+            Arg.Do<AnalyticsEvent>(e => captured = e),
+            Arg.Any<CancellationToken>()
+        );
 
         await _recorder.RecordAsync(ValidEvent(), CancellationToken.None);
 
@@ -87,11 +109,18 @@ public sealed class AnalyticsRecorderTests
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
 
         var result = await _recorder.RecordAsync(
-            ValidEvent() with { EventName = "  " }, CancellationToken.None);
+            ValidEvent() with
+            {
+                EventName = "  ",
+            },
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
-        await _events.DidNotReceive().AddAsync(Arg.Any<AnalyticsEvent>(), Arg.Any<CancellationToken>());
+        await _events
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AnalyticsEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -100,7 +129,12 @@ public sealed class AnalyticsRecorderTests
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
 
         var result = await _recorder.RecordAsync(
-            ValidEvent() with { SourceModule = "" }, CancellationToken.None);
+            ValidEvent() with
+            {
+                SourceModule = "",
+            },
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Required);
@@ -113,11 +147,15 @@ public sealed class AnalyticsRecorderTests
         _entityTypes.IsRegistered("facility.booking").Returns(false);
 
         var result = await _recorder.RecordAsync(
-            ValidEvent(subjectKey: "facility.booking"), CancellationToken.None);
+            ValidEvent(subjectKey: "facility.booking"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.InvalidFormat);
-        await _events.DidNotReceive().AddAsync(Arg.Any<AnalyticsEvent>(), Arg.Any<CancellationToken>());
+        await _events
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AnalyticsEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -127,7 +165,9 @@ public sealed class AnalyticsRecorderTests
         _entityTypes.IsRegistered("facility.booking").Returns(true);
 
         var result = await _recorder.RecordAsync(
-            ValidEvent(subjectKey: "facility.booking"), CancellationToken.None);
+            ValidEvent(subjectKey: "facility.booking"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -140,12 +180,16 @@ public sealed class AnalyticsRecorderTests
         _events.GetByIdempotencyKeyAsync("k-123", Arg.Any<CancellationToken>()).Returns(existing);
 
         var result = await _recorder.RecordAsync(
-            ValidEvent(idempotencyKey: "k-123"), CancellationToken.None);
+            ValidEvent(idempotencyKey: "k-123"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(existing.Id);
         // No new append, no projection fold, no commit on idempotent hit.
-        await _events.DidNotReceive().AddAsync(Arg.Any<AnalyticsEvent>(), Arg.Any<CancellationToken>());
+        await _events
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AnalyticsEvent>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -154,14 +198,20 @@ public sealed class AnalyticsRecorderTests
     {
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
         var occurred = new DateTime(2026, 7, 14, 9, 30, 0, DateTimeKind.Utc);
-        _metrics.GetBucketAsync("booking.created", occurred.Date, Arg.Any<CancellationToken>())
+        _metrics
+            .GetBucketAsync("booking.created", occurred.Date, Arg.Any<CancellationToken>())
             .Returns((AnalyticsDailyMetric?)null);
 
         AnalyticsDailyMetric? bucket = null;
-        await _metrics.AddAsync(Arg.Do<AnalyticsDailyMetric>(b => bucket = b), Arg.Any<CancellationToken>());
+        await _metrics.AddAsync(
+            Arg.Do<AnalyticsDailyMetric>(b => bucket = b),
+            Arg.Any<CancellationToken>()
+        );
 
         await _recorder.RecordAsync(
-            ValidEvent(value: 250m, occurredAt: occurred), CancellationToken.None);
+            ValidEvent(value: 250m, occurredAt: occurred),
+            CancellationToken.None
+        );
 
         bucket.Should().NotBeNull();
         bucket!.Count.Should().Be(1);
@@ -187,11 +237,14 @@ public sealed class AnalyticsRecorderTests
             ValueMax = 60m,
             LastEventAt = occurred.AddHours(-2),
         };
-        _metrics.GetBucketAsync("booking.created", occurred.Date, Arg.Any<CancellationToken>())
+        _metrics
+            .GetBucketAsync("booking.created", occurred.Date, Arg.Any<CancellationToken>())
             .Returns(bucket);
 
         await _recorder.RecordAsync(
-            ValidEvent(value: 30m, occurredAt: occurred), CancellationToken.None);
+            ValidEvent(value: 30m, occurredAt: occurred),
+            CancellationToken.None
+        );
 
         bucket.Count.Should().Be(3);
         bucket.ValueSum.Should().Be(130m);
@@ -248,16 +301,21 @@ public sealed class AnalyticsRecorderTests
         // because it implements TenantId itself, which is exactly the default-interface-method
         // precedence these tests exist to exercise.
         public bool HasPermission(string permission) => false;
+
         public bool HasPermissionForTenant(string permission, Guid? targetTenantId) => false;
+
         public bool CanAccessTenant(Guid? targetTenantId) => false;
+
         public bool HasRole(string role) => false;
+
         public string? GetClaim(string claimType) => null;
     }
 
     private static AnalyticsRecorder BuildRecorderWith(
         ICurrentUser currentUser,
         out IAnalyticsEventRepository events,
-        out IAnalyticsDailyMetricRepository metrics)
+        out IAnalyticsDailyMetricRepository metrics
+    )
     {
         events = Substitute.For<IAnalyticsEventRepository>();
         metrics = Substitute.For<IAnalyticsDailyMetricRepository>();
@@ -265,7 +323,15 @@ public sealed class AnalyticsRecorderTests
         var entityTypes = Substitute.For<IEntityTypeRegistry>();
         var localizer = Substitute.For<ILocalizer>();
         var logger = Substitute.For<ILogger<AnalyticsRecorder>>();
-        return new AnalyticsRecorder(events, metrics, unitOfWork, entityTypes, currentUser, localizer, logger);
+        return new AnalyticsRecorder(
+            events,
+            metrics,
+            unitOfWork,
+            entityTypes,
+            currentUser,
+            localizer,
+            logger
+        );
     }
 
     [Fact]
@@ -273,18 +339,28 @@ public sealed class AnalyticsRecorderTests
     {
         var homeTenantId = Guid.NewGuid();
         var contextTenantId = Guid.NewGuid();
-        var currentUser = new FakeCurrentUser { TenantId = homeTenantId, ContextTenantId = contextTenantId };
+        var currentUser = new FakeCurrentUser
+        {
+            TenantId = homeTenantId,
+            ContextTenantId = contextTenantId,
+        };
         var recorder = BuildRecorderWith(currentUser, out var events, out _);
         AnalyticsEvent? captured = null;
-        await events.AddAsync(Arg.Do<AnalyticsEvent>(e => captured = e), Arg.Any<CancellationToken>());
+        await events.AddAsync(
+            Arg.Do<AnalyticsEvent>(e => captured = e),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await recorder.RecordAsync(ValidEvent(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        captured!.TenantId.Should().Be(
-            contextTenantId,
-            "a system admin acting under X-Tenant-Context must have the analytics event " +
-            "attributed to the tenant they are acting on, not their own home tenant");
+        captured!
+            .TenantId.Should()
+            .Be(
+                contextTenantId,
+                "a system admin acting under X-Tenant-Context must have the analytics event "
+                    + "attributed to the tenant they are acting on, not their own home tenant"
+            );
         captured.TenantId.Should().NotBe(homeTenantId);
     }
 
@@ -295,7 +371,10 @@ public sealed class AnalyticsRecorderTests
         var currentUser = new FakeCurrentUser { TenantId = homeTenantId, ContextTenantId = null };
         var recorder = BuildRecorderWith(currentUser, out var events, out _);
         AnalyticsEvent? captured = null;
-        await events.AddAsync(Arg.Do<AnalyticsEvent>(e => captured = e), Arg.Any<CancellationToken>());
+        await events.AddAsync(
+            Arg.Do<AnalyticsEvent>(e => captured = e),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await recorder.RecordAsync(ValidEvent(), CancellationToken.None);
 
@@ -313,7 +392,9 @@ public sealed class AnalyticsRecorderTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await events.DidNotReceive().AddAsync(Arg.Any<AnalyticsEvent>(), Arg.Any<CancellationToken>());
+        await events
+            .DidNotReceive()
+            .AddAsync(Arg.Any<AnalyticsEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -323,9 +404,13 @@ public sealed class AnalyticsRecorderTests
         // Asserting the contract has no TenantId member (structurally, via reflection)
         // proves no caller — command, DTO, event payload, or neutral cross-module
         // contract — can ever supply one, now or by future accidental addition.
-        typeof(RecordAnalyticsEvent).GetProperty("TenantId").Should().BeNull(
-            "RecordAnalyticsEvent must never carry a caller-supplied TenantId; the " +
-            "recorder derives the tenant exclusively from ICurrentUser.EffectiveTenantId");
+        typeof(RecordAnalyticsEvent)
+            .GetProperty("TenantId")
+            .Should()
+            .BeNull(
+                "RecordAnalyticsEvent must never carry a caller-supplied TenantId; the "
+                    + "recorder derives the tenant exclusively from ICurrentUser.EffectiveTenantId"
+            );
     }
 
     [Fact]
@@ -339,7 +424,9 @@ public sealed class AnalyticsRecorderTests
 
         await recorder.RecordAsync(ValidEvent(idempotencyKey: "k-123"), CancellationToken.None);
 
-        await events.DidNotReceive().GetByIdempotencyKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await events
+            .DidNotReceive()
+            .GetByIdempotencyKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     // -- Concurrent-write race regression tests (idempotency-key race / daily-bucket
@@ -363,12 +450,17 @@ public sealed class AnalyticsRecorderTests
 
         // Pre-check (before the insert attempt): nothing committed yet.
         // Post-failure recovery lookup: the concurrent winner is now visible.
-        _events.GetByIdempotencyKeyAsync("k-race", Arg.Any<CancellationToken>())
+        _events
+            .GetByIdempotencyKeyAsync("k-race", Arg.Any<CancellationToken>())
             .Returns((AnalyticsEvent?)null, winner);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(
-            UniqueViolation("IX_analytics_events_tenant_id_idempotency_key"));
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(UniqueViolation("IX_analytics_events_tenant_id_idempotency_key"));
 
-        var result = await _recorder.RecordAsync(ValidEvent(idempotencyKey: "k-race"), CancellationToken.None);
+        var result = await _recorder.RecordAsync(
+            ValidEvent(idempotencyKey: "k-race"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(winnerId);
@@ -383,8 +475,11 @@ public sealed class AnalyticsRecorderTests
         // no correctness or tenant-isolation consequence"), this must degrade
         // gracefully -- never fail or propagate into the caller's own operation.
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(
-            UniqueViolation("IX_analytics_daily_metrics_tenant_id_event_name_bucket_date_utc"));
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(
+                UniqueViolation("IX_analytics_daily_metrics_tenant_id_event_name_bucket_date_utc")
+            );
 
         var result = await _recorder.RecordAsync(ValidEvent(), CancellationToken.None);
 
@@ -401,12 +496,19 @@ public sealed class AnalyticsRecorderTests
         // to the same graceful degradation as the no-idempotency-key case, not an
         // exception.
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
-        _events.GetByIdempotencyKeyAsync("k-other", Arg.Any<CancellationToken>())
+        _events
+            .GetByIdempotencyKeyAsync("k-other", Arg.Any<CancellationToken>())
             .Returns((AnalyticsEvent?)null);
-        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(
-            UniqueViolation("IX_analytics_daily_metrics_tenant_id_event_name_bucket_date_utc"));
+        _unitOfWork
+            .SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(
+                UniqueViolation("IX_analytics_daily_metrics_tenant_id_event_name_bucket_date_utc")
+            );
 
-        var result = await _recorder.RecordAsync(ValidEvent(idempotencyKey: "k-other"), CancellationToken.None);
+        var result = await _recorder.RecordAsync(
+            ValidEvent(idempotencyKey: "k-other"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().Be(Guid.Empty);
@@ -420,8 +522,14 @@ public sealed class AnalyticsRecorderTests
         _currentUser.EffectiveTenantId.Returns(Guid.NewGuid());
         var unrelatedFailure = new DbUpdateException(
             "An error occurred while saving the entity changes.",
-            new PostgresException("duplicate key", "ERROR", "ERROR",
-                PostgresErrorCodes.UniqueViolation, constraintName: "IX_analytics_events_unrelated_unique"));
+            new PostgresException(
+                "duplicate key",
+                "ERROR",
+                "ERROR",
+                PostgresErrorCodes.UniqueViolation,
+                constraintName: "IX_analytics_events_unrelated_unique"
+            )
+        );
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(unrelatedFailure);
 
         var act = async () => await _recorder.RecordAsync(ValidEvent(), CancellationToken.None);

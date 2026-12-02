@@ -1,14 +1,13 @@
-
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Entitlements.Application.Abstractions;
+using Core.Application.Common;
 using Core.Domain.Enums;
+using Entitlements.Application.Abstractions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Core.Application.Common;
 
 namespace Entitlements.Infrastructure.Payment;
 
@@ -37,7 +36,8 @@ public class PaymobHttpClient
         HttpClient http,
         IOptions<PaymobSettings> settings,
         ITenantPaymentGatewayContext tenantContext,
-        ILogger<PaymobHttpClient> logger)
+        ILogger<PaymobHttpClient> logger
+    )
     {
         _http = http;
         _settings = settings.Value;
@@ -67,19 +67,26 @@ public class PaymobHttpClient
     }
 
     /// <summary>Send a POST request with explicit auth token in body.</summary>
-    public async Task<T?> PostWithTokenAsync<T>(string endpoint, object body, CancellationToken ct = default)
+    public async Task<T?> PostWithTokenAsync<T>(
+        string endpoint,
+        object body,
+        CancellationToken ct = default
+    )
     {
         var token = await GetAuthTokenAsync(ct);
 
         // Merge auth_token into the body
         var bodyJson = JsonSerializer.SerializeToElement(body, JsonOptions);
-        var dict = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(bodyJson.GetRawText()) ?? new();
+        var dict =
+            JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(bodyJson.GetRawText())
+            ?? new();
         dict["auth_token"] = JsonSerializer.SerializeToElement(token);
 
         var content = new StringContent(
             JsonSerializer.Serialize(dict),
             Encoding.UTF8,
-            "application/json");
+            "application/json"
+        );
         var response = await _http.PostAsync(endpoint, content, ct);
         await EnsureSuccessAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct);
@@ -113,19 +120,24 @@ public class PaymobHttpClient
             var content = new StringContent(
                 JsonSerializer.Serialize(authBody),
                 Encoding.UTF8,
-                "application/json");
+                "application/json"
+            );
 
             var response = await _http.PostAsync("/auth/tokens", content, ct);
             await EnsureSuccessAsync(response, ct);
 
-            var result = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>(
+                cancellationToken: ct
+            );
             _authToken = result.GetProperty("token").GetString();
 
             // Paymob tokens are valid for ~1 hour, refresh at 50 minutes
             _tokenExpiry = DateTime.UtcNow.AddMinutes(50);
 
-            _http.DefaultRequestHeaders.Authorization =
-                new AuthenticationHeaderValue("Bearer", _authToken);
+            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                _authToken
+            );
 
             _logger.LogDebug("Paymob auth token acquired");
         }
@@ -141,21 +153,25 @@ public class PaymobHttpClient
         {
             _logger.LogError(
                 "Paymob API error: {StatusCode} {Endpoint}",
-                (int)response.StatusCode, response.RequestMessage?.RequestUri);
+                (int)response.StatusCode,
+                response.RequestMessage?.RequestUri
+            );
             throw new HttpRequestException(
                 $"Paymob API returned {(int)response.StatusCode}: {response.ReasonPhrase}",
-                null, response.StatusCode);
+                null,
+                response.StatusCode
+            );
         }
     }
 
-    private string GetApiKey() => _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.Paymob
-        ? _tenantContext.ClientId // For Paymob, ClientId stores the API Key
-        : _settings.ApiKey;
+    private string GetApiKey() =>
+        _tenantContext.HasOverride && _tenantContext.GatewayType == PaymentGatewayType.Paymob
+            ? _tenantContext.ClientId // For Paymob, ClientId stores the API Key
+            : _settings.ApiKey;
 
     public string GetHmac()
     {
-        if (!_tenantContext.HasOverride ||
-            _tenantContext.GatewayType != PaymentGatewayType.Paymob)
+        if (!_tenantContext.HasOverride || _tenantContext.GatewayType != PaymentGatewayType.Paymob)
         {
             return _settings.HmacSecret;
         }

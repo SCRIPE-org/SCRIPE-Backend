@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
 using CustomFields.Application.ValueTypes;
@@ -16,7 +16,8 @@ namespace CustomFields.Application.Commands;
 /// metadata only — the entity-type key and machine key are immutable after
 /// creation to keep already-stored values addressable.
 /// </summary>
-public sealed partial class UpdateCustomFieldCommandHandler : IRequestHandler<UpdateCustomFieldCommand, Result>
+public sealed partial class UpdateCustomFieldCommandHandler
+    : IRequestHandler<UpdateCustomFieldCommand, Result>
 {
     private readonly ICustomFieldRepository _repository;
     private readonly IFieldDefinitionRepository _fieldDefinitions;
@@ -51,7 +52,8 @@ public sealed partial class UpdateCustomFieldCommandHandler : IRequestHandler<Up
         IFieldVisibilityRuleLoader visibilityRules,
         ICustomFieldScopePolicy scopePolicy,
         ITenantEncryptionKeyRepository? tenantKeys = null,
-        IKeyManagementProvider? platformKeyProvider = null)
+        IKeyManagementProvider? platformKeyProvider = null
+    )
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -82,13 +84,15 @@ public sealed partial class UpdateCustomFieldCommandHandler : IRequestHandler<Up
             visibilityRules,
             scopePolicy,
             tenantKeys,
-            platformKeyProvider);
+            platformKeyProvider
+        );
 
         _twinMirror = new UpdateCustomFieldTwinMirror(
             fieldDefinitions,
             fieldVersions,
             fieldOptions,
-            registry);
+            registry
+        );
     }
 
     public async Task<Result> Handle(UpdateCustomFieldCommand request, CancellationToken ct)
@@ -110,7 +114,9 @@ public sealed partial class UpdateCustomFieldCommandHandler : IRequestHandler<Up
         entity.Options = _registry.OwnsOptions(entity.ValueType) ? request.Options : null;
         entity.OptionsAr = _registry.OwnsOptions(entity.ValueType) ? request.OptionsAr : null;
         entity.ValidatorKind = request.ValidatorKind;
-        entity.ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam) ? null : request.ValidatorParam;
+        entity.ValidatorParam = string.IsNullOrWhiteSpace(request.ValidatorParam)
+            ? null
+            : request.ValidatorParam;
         entity.ReferenceTargetEntityTypeKey = validated.ReferenceTargetEntityTypeKey;
         entity.SortOrder = request.SortOrder;
         entity.Sensitivity = request.Sensitivity;

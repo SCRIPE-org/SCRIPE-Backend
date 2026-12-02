@@ -34,11 +34,27 @@ public class RestrictedFieldsResolver : IRestrictedFieldsResolver
 
         // Get restricted fields from server-side cache (ICurrentUser.RestrictedFields)
         // This was previously read from JWT claims, which no longer contain this data.
-        if (_currentUser.RestrictedFields.TryGetValue(resource, out var fields))
+        var allRestricted = _currentUser.RestrictedFields;
+        if (allRestricted.TryGetValue(resource, out var fields))
         {
             foreach (var field in fields)
             {
                 restrictedFields.Add(field);
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(resource))
+        {
+            foreach (var kv in allRestricted)
+            {
+                if (!string.Equals(kv.Key, resource, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                foreach (var field in kv.Value)
+                {
+                    restrictedFields.Add(field);
+                }
             }
         }
 

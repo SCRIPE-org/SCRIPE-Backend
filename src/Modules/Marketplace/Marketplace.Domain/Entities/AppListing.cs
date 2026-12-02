@@ -59,7 +59,8 @@ public class AppListing : AuditableEntity<Guid>
     public virtual AppPricing? Pricing { get; set; }
 
     /// <summary>Many-to-many category assignments via the join entity.</summary>
-    public virtual ICollection<AppCategoryMapping> CategoryMappings { get; set; } = new List<AppCategoryMapping>();
+    public virtual ICollection<AppCategoryMapping> CategoryMappings { get; set; } =
+        new List<AppCategoryMapping>();
 
     /// <summary>Gallery screenshots for this listing's detail page.</summary>
     public virtual ICollection<AppScreenshot> Screenshots { get; set; } = new List<AppScreenshot>();
@@ -74,5 +75,6 @@ public class AppListing : AuditableEntity<Guid>
     public virtual ICollection<AppPurchase> Purchases { get; set; } = new List<AppPurchase>();
 
     /// <summary>Daily install count snapshots for analytics dashboards.</summary>
-    public virtual ICollection<AppInstallCount> InstallCounts { get; set; } = new List<AppInstallCount>();
+    public virtual ICollection<AppInstallCount> InstallCounts { get; set; } =
+        new List<AppInstallCount>();
 }

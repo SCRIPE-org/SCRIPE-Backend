@@ -1,17 +1,14 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
 using Venue.Domain.Interfaces;
 
 namespace Venue.Application.Commands;
 
-/// <summary>Handler for UpdateFacilityCommand.</summary>
-/// <summary>
-/// Represents the UpdateFacilityCommandHandler type.
-/// </summary>
+/// <summary>Handler for <see cref="UpdateFacilityCommand"/>.</summary>
 public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilityCommand, Result>
 {
     private readonly IFacilityRepository _repository;
@@ -20,12 +17,16 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateFacilityCommandHandler"/>.
+    /// </summary>
     public UpdateFacilityCommandHandler(
         IFacilityRepository repository,
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -34,6 +35,9 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
         _scopeGuard = scopeGuard;
     }
 
+    /// <summary>
+    /// Updates an existing facility after enforcing scope and concurrency checks.
+    /// </summary>
     public async Task<Result> Handle(UpdateFacilityCommand request, CancellationToken ct)
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
@@ -41,7 +45,8 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("facility") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("facility") }]
+            );
         }
         var id = decryptedId.Value;
 
@@ -55,11 +60,18 @@ public sealed class UpdateFacilityCommandHandler : IRequestHandler<UpdateFacilit
         if (!scopeResult.IsSuccess)
             return scopeResult.Error;
 
-        if (request.RowVersion is not null && request.RowVersion.Length > 0)
+        if (entity.RowVersion is not null && entity.RowVersion.Length > 0)
         {
-            if (entity.RowVersion is not null && entity.RowVersion.Length > 0 && !entity.RowVersion.SequenceEqual(request.RowVersion))
+            if (
+                request.RowVersion is null
+                || request.RowVersion.Length == 0
+                || !entity.RowVersion.SequenceEqual(request.RowVersion)
+            )
             {
-                return Error.Conflict(ErrorCodes.ConcurrencyConflict, _l["venue.concurrencyConflict"]);
+                return Error.Conflict(
+                    ErrorCodes.ConcurrencyConflict,
+                    _l["venue.concurrencyConflict"]
+                );
             }
             _unitOfWork.SetOriginalRowVersion(entity, request.RowVersion);
         }

@@ -27,7 +27,8 @@ public sealed class CommissionChargeAttemptConfiguration
         builder.Property(x => x.FailureReason).HasMaxLength(1000);
         builder.Property(x => x.ConcurrencyStamp).IsConcurrencyToken();
 
-        builder.HasOne(x => x.CommissionInvoice)
+        builder
+            .HasOne(x => x.CommissionInvoice)
             .WithMany()
             .HasForeignKey(x => x.CommissionInvoiceId)
             .OnDelete(DeleteBehavior.Restrict);

@@ -15,7 +15,13 @@ public sealed partial class TextValueTypeHandler
     /// </summary>
     private Error? RunNumericRange(string text, CustomField definition)
     {
-        if (!ValidatorPresets.TryParseNumericRange(definition.ValidatorParam, out var min, out var max))
+        if (
+            !ValidatorPresets.TryParseNumericRange(
+                definition.ValidatorParam,
+                out var min,
+                out var max
+            )
+        )
         {
             return NumericRangeError(definition);
         }
@@ -34,32 +40,50 @@ public sealed partial class TextValueTypeHandler
     }
 
     private Error NumericRangeError(CustomField definition) =>
-        Error.Validation(ErrorCodes.Range, _l["customFields.values.numericRangeInvalid", new { key = definition.Key }]);
+        Error.Validation(
+            ErrorCodes.Range,
+            _l["customFields.values.numericRangeInvalid", new { key = definition.Key }]
+        );
 
     /// <summary>
     /// Checks character length range from ValidatorParam "{min},{max}".
     /// </summary>
     private Error? RunLengthRange(string text, CustomField definition)
     {
-        if (!ValidatorPresets.TryParseLengthRange(definition.ValidatorParam, out var min, out var max))
+        if (
+            !ValidatorPresets.TryParseLengthRange(
+                definition.ValidatorParam,
+                out var min,
+                out var max
+            )
+        )
         {
             return Error.Validation(
                 ErrorCodes.MaxLength,
-                _l["customFields.values.lengthRangeInvalid", new { key = definition.Key }]);
+                _l["customFields.values.lengthRangeInvalid", new { key = definition.Key }]
+            );
         }
 
         if (max is { } maxLen && text.Length > maxLen)
         {
             return Error.Validation(
                 ErrorCodes.MaxLength,
-                _l["customFields.values.lengthRangeTooLong", new { key = definition.Key, max = maxLen }]);
+                _l[
+                    "customFields.values.lengthRangeTooLong",
+                    new { key = definition.Key, max = maxLen }
+                ]
+            );
         }
 
         if (min is { } minLen && text.Length < minLen)
         {
             return Error.Validation(
                 ErrorCodes.MinLength,
-                _l["customFields.values.lengthRangeTooShort", new { key = definition.Key, min = minLen }]);
+                _l[
+                    "customFields.values.lengthRangeTooShort",
+                    new { key = definition.Key, min = minLen }
+                ]
+            );
         }
 
         return null;
@@ -75,7 +99,8 @@ public sealed partial class TextValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.oneOfListInvalid", new { key = definition.Key }]);
+                _l["customFields.values.oneOfListInvalid", new { key = definition.Key }]
+            );
         }
 
         return null;
@@ -91,7 +116,8 @@ public sealed partial class TextValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.wildcardContainsInvalid", new { key = definition.Key }]);
+                _l["customFields.values.wildcardContainsInvalid", new { key = definition.Key }]
+            );
         }
 
         return null;
@@ -107,7 +133,8 @@ public sealed partial class TextValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.wildcardStartsWithInvalid", new { key = definition.Key }]);
+                _l["customFields.values.wildcardStartsWithInvalid", new { key = definition.Key }]
+            );
         }
 
         return null;

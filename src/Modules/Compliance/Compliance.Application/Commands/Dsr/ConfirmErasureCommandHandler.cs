@@ -1,8 +1,9 @@
+using Compliance.Application.Common;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Interfaces;
-
 using Core.Application.Abstractions;
 using Core.Application.Common;
+
 namespace Compliance.Application.Commands.Dsr;
 
 /// <summary>
@@ -23,12 +24,16 @@ public sealed class ConfirmErasureCommandHandler(
         // also chains into real cross-tenant data anonymization via DsrExecutionJob once
         // ErasureConfirmed is set, so this check matters beyond just this one row.
         var dsr = await dsrRepo.GetWithHistoryForUpdateAsync(request.DsrId, ct);
-        if (dsr is null || dsr.TenantId != currentUser.TenantId)
+        if (dsr is null || !ComplianceTenantScopeHelper.CanAccessDsr(currentUser, dsr.TenantId))
             return Result.Failure(Error.NotFound("DSR not found"));
         if (dsr.RequestType != DsrRequestType.Erasure)
-            return Result.Failure(Error.Validation("Confirmation gate only applies to Erasure DSRs"));
+            return Result.Failure(
+                Error.Validation("Confirmation gate only applies to Erasure DSRs")
+            );
         if (dsr.Status != DsrStatus.Approved)
-            return Result.Failure(Error.Validation("DSR must be approved before confirming erasure"));
+            return Result.Failure(
+                Error.Validation("DSR must be approved before confirming erasure")
+            );
 
         dsr.ErasureConfirmed = true;
         // No dsrRepo.Update() needed — tracked entity, SaveChangesAsync detects changes

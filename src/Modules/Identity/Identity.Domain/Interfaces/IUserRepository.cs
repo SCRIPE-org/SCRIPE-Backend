@@ -8,6 +8,7 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IUserRepository : IRepository<User, Guid>
 {
+    /// <summary>Gets a user by username or email.</summary>
     Task<User?> GetByUsernameOrEmailAsync(string identifier, CancellationToken ct = default);
 
     /// <summary>
@@ -16,14 +17,86 @@ public interface IUserRepository : IRepository<User, Guid>
     /// filter — only safe to call unscoped from a context that has independently verified
     /// the caller may search globally, e.g. a system-wide/platform-managed SSO provider).
     /// </summary>
-    Task<User?> GetByEmailAsync(string email, Guid? tenantId = null, CancellationToken ct = default);
+    Task<User?> GetByEmailAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Loads an untracked user (including soft-deleted rows and Tenant metadata) by ID,
+    /// bypassing ambient tenant query filters. Used by OIDC token/session re-validation.
+    /// </summary>
+    Task<User?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieves a tracked, recovery-eligible user by normalized email across active workspaces,
+    /// including the owning Tenant navigation, for password reset flows.
+    /// </summary>
+    Task<User?> GetByEmailForPasswordResetAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Retrieves a tracked, active user (including owning <see cref="Tenant"/>) by email for
+    /// email-verification workflows, scoped to <paramref name="tenantId"/> when provided and
+    /// prioritizing unverified accounts otherwise.
+    /// </summary>
+    Task<User?> GetByEmailForVerificationAsync(
+        string email,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Retrieves a tracked, active user (including owning <see cref="Tenant"/>) by phone number for
+    /// phone-verification workflows, scoped to <paramref name="tenantId"/> when provided and
+    /// prioritizing unverified accounts otherwise.
+    /// </summary>
+    Task<User?> GetByPhoneForVerificationAsync(
+        string phoneNumber,
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Safely attaches a detached <see cref="User"/> without severing tracked navigations,
+    /// marking only mutated password and lockout scalar fields as modified.
+    /// </summary>
+    void MarkPasswordCredentialsUpdated(User user);
+
+    /// <summary>
+    /// Loads a tracked, non-deleted user together with its owning Tenant by ID,
+    /// bypassing ambient tenant query filters. Used by external login and passwordless 2FA completion.
+    /// </summary>
+    Task<User?> GetByIdTrackedWithTenantAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Finds all tracked, non-deleted users with the given email across all tenants,
+    /// eagerly loading each user's Tenant. Used by built-in external login auto-linking
+    /// to detect cross-tenant email ambiguity before linking.
+    /// </summary>
+    Task<IReadOnlyList<User>> FindByEmailAcrossTenantsAsync(
+        string email,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Gets a user by phone number.</summary>
     Task<User?> GetByPhoneAsync(string phone, CancellationToken ct = default);
+
+    /// <summary>Gets a user matching the specified normalized phone number.</summary>
     Task<User?> GetByPhoneNumberAsync(string phoneNumber, CancellationToken ct = default);
+
+    /// <summary>Checks whether a username is already taken by another user.</summary>
     Task<bool> UsernameExistsAsync(
         string username,
         Guid? excludeId = null,
         CancellationToken ct = default
     );
+
+    /// <summary>Checks whether an email address is already registered to another user.</summary>
     Task<bool> EmailExistsAsync(
         string email,
         Guid? excludeId = null,
@@ -45,6 +118,20 @@ public interface IUserRepository : IRepository<User, Guid>
     );
 
     /// <summary>
+    /// Get paginated, server-sorted list of users using allowlisted column keys.
+    /// </summary>
+    Task<(IReadOnlyList<User> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        string? search,
+        bool? isActive,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) => GetPagedAsync(page, pageSize, search, isActive, accessibleTenantIds, ct);
+
+    /// <summary>
     /// Lookup-only query using the exact tenant set resolved by the shared lookup registry,
     /// including hierarchy tenants beyond the ambient home-tenant filter. Applies optional normalized
     /// email aliases only within the search predicate; it does not persist or treat them as identity keys.
@@ -56,13 +143,22 @@ public interface IUserRepository : IRepository<User, Guid>
         string? search,
         IReadOnlyList<Guid>? accessibleTenantIds,
         CancellationToken ct = default,
-        IReadOnlyList<string>? emailSearchAliases = null);
+        IReadOnlyList<string>? emailSearchAliases = null
+    );
 
     /// <summary>Lookup-only resolution constrained to the exact registry-authorized tenant set.</summary>
     Task<User?> GetLookupByIdAsync(
         Guid userId,
         IReadOnlyList<Guid>? accessibleTenantIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
+
+    /// <summary>Batch-resolves users by natural key (email or username) constrained to the exact registry-authorized tenant set.</summary>
+    Task<IReadOnlyList<User>> GetLookupByNaturalKeysAsync(
+        IReadOnlyList<string> naturalKeys,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Bulk update IsActive status for multiple users

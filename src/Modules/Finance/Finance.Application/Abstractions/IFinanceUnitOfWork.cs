@@ -8,6 +8,7 @@ public enum FinanceUniqueConstraint
 {
     CustomerInvoiceNumber,
     CustomerInvoiceReservation,
+    CustomerInvoiceSourceReference,
     RecordedPaymentIdempotencyKey,
     PaymentAllocationIdempotencyKey,
     PaymentReceiptIdempotencyKey,
@@ -21,7 +22,11 @@ public enum FinanceUniqueConstraint
 public interface IFinanceUnitOfWork : IUnitOfWork
 {
     /// <summary>Checks whether this Finance consumer durably handled the event.</summary>
-    Task<bool> HasConsumedEventAsync(Guid eventId, string consumerName, CancellationToken ct = default);
+    Task<bool> HasConsumedEventAsync(
+        Guid eventId,
+        string consumerName,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Tracks the consumer receipt in the Finance context. The receipt is committed atomically
@@ -30,7 +35,10 @@ public interface IFinanceUnitOfWork : IUnitOfWork
     void RecordConsumedEvent(Guid eventId, string consumerName);
 
     /// <summary>Returns true only when the named Finance uniqueness boundary was violated.</summary>
-    bool IsUniqueConstraintViolation(DbUpdateException exception, FinanceUniqueConstraint constraint);
+    bool IsUniqueConstraintViolation(
+        DbUpdateException exception,
+        FinanceUniqueConstraint constraint
+    );
 
     /// <summary>
     /// Detaches pending entities after a failed save so a replay result cannot leave stale

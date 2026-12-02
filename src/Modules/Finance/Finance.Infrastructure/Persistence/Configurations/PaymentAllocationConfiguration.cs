@@ -19,13 +19,15 @@ public sealed class PaymentAllocationConfiguration : IEntityTypeConfiguration<Pa
         builder.HasIndex(e => new { e.TenantId, e.IdempotencyKey }).IsUnique();
 
         builder.Property(e => e.PaymentId).IsRequired();
-        builder.HasOne<RecordedPayment>()
+        builder
+            .HasOne<RecordedPayment>()
             .WithMany()
             .HasForeignKey(e => e.PaymentId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(e => e.InvoiceId).IsRequired();
-        builder.HasOne<CustomerInvoice>()
+        builder
+            .HasOne<CustomerInvoice>()
             .WithMany()
             .HasForeignKey(e => e.InvoiceId)
             .OnDelete(DeleteBehavior.Restrict);

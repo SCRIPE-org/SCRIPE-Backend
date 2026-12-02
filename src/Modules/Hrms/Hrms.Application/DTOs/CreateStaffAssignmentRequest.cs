@@ -8,22 +8,16 @@ namespace Hrms.Application.DTOs;
 public sealed class CreateStaffAssignmentRequest
 {
     [Required]
-
     public string StaffMemberId { get; set; } = null!;
 
     [Required]
-
     public string OrganizationUnitId { get; set; } = null!;
 
     [Required]
-
     public string AssignmentType { get; set; } = null!;
 
     [Required]
-
     public DateTime ValidFrom { get; set; }
 
-
     public DateTime? ValidTo { get; set; }
-
 }

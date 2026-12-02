@@ -11,7 +11,7 @@ namespace Core.Infrastructure.Persistence.Repositories;
 /// EF Core implementation of IAuditLogRepository.
 /// Queries the AuditLogs table with tenant scoping, filtering, and aggregation.
 /// </summary>
-public sealed class AuditLogRepository : IAuditLogRepository
+public sealed partial class AuditLogRepository : IAuditLogRepository
 {
     private readonly IAuditDbContext _context;
 
@@ -27,11 +27,13 @@ public sealed class AuditLogRepository : IAuditLogRepository
         CancellationToken cancellationToken = default
     )
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 10000);
+
         var query = BuildFilteredQuery(filter);
 
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query
-            .OrderByDescending(a => a.Timestamp)
+        var items = await ApplySort(query, filter.SortBy, filter.SortDirection)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .AsNoTracking()
@@ -40,14 +42,62 @@ public sealed class AuditLogRepository : IAuditLogRepository
         return new PagedResult<AuditLog>(items, totalCount, page, pageSize);
     }
 
-    public async Task<AuditLog?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    private static IOrderedQueryable<AuditLog> ApplySort(
+        IQueryable<AuditLog> query,
+        string? sortBy,
+        string? sortDirection
+    )
     {
-        return await _context.AuditLogs.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+        var descending = !string.Equals(
+            sortDirection?.Trim(),
+            "asc",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        return (sortBy?.Trim().ToLowerInvariant()) switch
+        {
+            "timestamp" => descending
+                ? query.OrderByDescending(a => a.Timestamp).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.Timestamp).ThenBy(a => a.Id),
+            "username" => descending
+                ? query.OrderByDescending(a => a.Username).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.Username).ThenBy(a => a.Id),
+            "eventtype" => descending
+                ? query.OrderByDescending(a => a.EventType).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.EventType).ThenBy(a => a.Id),
+            "entityname" or "entitytype" => descending
+                ? query.OrderByDescending(a => a.EntityType).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.EntityType).ThenBy(a => a.Id),
+            "issuccess" => descending
+                ? query.OrderByDescending(a => a.IsSuccess).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.IsSuccess).ThenBy(a => a.Id),
+            "httpmethod" => descending
+                ? query.OrderByDescending(a => a.HttpMethod).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.HttpMethod).ThenBy(a => a.Id),
+            "ipaddress" => descending
+                ? query.OrderByDescending(a => a.IpAddress).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.IpAddress).ThenBy(a => a.Id),
+            "tenantid" => descending
+                ? query.OrderByDescending(a => a.TenantId).ThenBy(a => a.Id)
+                : query.OrderBy(a => a.TenantId).ThenBy(a => a.Id),
+            _ => query.OrderByDescending(a => a.Timestamp).ThenBy(a => a.Id),
+        };
+    }
+
+    public async Task<AuditLog?> GetByIdAsync(
+        Guid id,
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await _context
+            .AuditLogs.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
     }
 
     public IAsyncEnumerable<AuditLog> StreamAsync(
         AuditLogFilter filter,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return BuildFilteredQuery(filter)
             .OrderByDescending(a => a.Timestamp)
@@ -158,7 +208,10 @@ public sealed class AuditLogRepository : IAuditLogRepository
 
         query = ApplyTenantScope(query, tenantIds);
 
-        return await query.OrderByDescending(a => a.Timestamp).Take(limit).ToListAsync(cancellationToken);
+        return await query
+            .OrderByDescending(a => a.Timestamp)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<BlockedIPSummary>> GetTopBlockedIPsAsync(
@@ -426,8 +479,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
             .Take(limit)
             .ToListAsync(cancellationToken);
 
-        return raw
-            .Select(r => new TopUserActivity(
+        return raw.Select(r => new TopUserActivity(
                 r.UserId,
                 r.Username,
                 r.EventCount,
@@ -455,43 +507,35 @@ public sealed class AuditLogRepository : IAuditLogRepository
         // Apply report-type-specific filters
         query = reportType switch
         {
-            ComplianceReportType.AccessReview
-                => query.Where(a =>
-                    a.EventType == AuditEventTypes.Login
-                    || a.EventType == AuditEventTypes.RoleAssigned
-                    || a.EventType == AuditEventTypes.RoleUnassigned
-                    || a.EventType == AuditEventTypes.PermissionGranted
-                    || a.EventType == AuditEventTypes.PermissionRevoked
-                    || a.EventType == AuditEventTypes.ScopeChanged
-                ),
-            ComplianceReportType.PIIAccessLog
-                => query.Where(a =>
-                    (a.EntityType != null && (a.EntityType == "Admin" || a.EntityType == "User"))
-                    && (
-                        a.EventType == AuditEventTypes.Request
-                        || a.EventType == AuditEventTypes.Update
-                    )
-                ),
-            ComplianceReportType.PrivilegeEscalation
-                => query.Where(a =>
-                    a.EventType == AuditEventTypes.PrivilegeEscalationAttempt
-                    || a.EventType == AuditEventTypes.AccessDenied
-                    || a.EventType == AuditEventTypes.AdminImpersonation
-                ),
-            ComplianceReportType.DataModification
-                => query.Where(a =>
-                    a.EventType == AuditEventTypes.Create
-                    || a.EventType == AuditEventTypes.Update
-                    || a.EventType == AuditEventTypes.Delete
-                ),
-            ComplianceReportType.LoginSessionAnalysis
-                => query.Where(a =>
-                    a.EventType == AuditEventTypes.Login
-                    || a.EventType == AuditEventTypes.LoginFailed
-                    || a.EventType == AuditEventTypes.Logout
-                    || a.EventType == AuditEventTypes.AccountLocked
-                    || a.EventType == AuditEventTypes.SessionRevoked
-                ),
+            ComplianceReportType.AccessReview => query.Where(a =>
+                a.EventType == AuditEventTypes.Login
+                || a.EventType == AuditEventTypes.RoleAssigned
+                || a.EventType == AuditEventTypes.RoleUnassigned
+                || a.EventType == AuditEventTypes.PermissionGranted
+                || a.EventType == AuditEventTypes.PermissionRevoked
+                || a.EventType == AuditEventTypes.ScopeChanged
+            ),
+            ComplianceReportType.PIIAccessLog => query.Where(a =>
+                (a.EntityType != null && (a.EntityType == "Admin" || a.EntityType == "User"))
+                && (a.EventType == AuditEventTypes.Request || a.EventType == AuditEventTypes.Update)
+            ),
+            ComplianceReportType.PrivilegeEscalation => query.Where(a =>
+                a.EventType == AuditEventTypes.PrivilegeEscalationAttempt
+                || a.EventType == AuditEventTypes.AccessDenied
+                || a.EventType == AuditEventTypes.AdminImpersonation
+            ),
+            ComplianceReportType.DataModification => query.Where(a =>
+                a.EventType == AuditEventTypes.Create
+                || a.EventType == AuditEventTypes.Update
+                || a.EventType == AuditEventTypes.Delete
+            ),
+            ComplianceReportType.LoginSessionAnalysis => query.Where(a =>
+                a.EventType == AuditEventTypes.Login
+                || a.EventType == AuditEventTypes.LoginFailed
+                || a.EventType == AuditEventTypes.Logout
+                || a.EventType == AuditEventTypes.AccountLocked
+                || a.EventType == AuditEventTypes.SessionRevoked
+            ),
             _ => query,
         };
 
@@ -528,11 +572,7 @@ public sealed class AuditLogRepository : IAuditLogRepository
                 entries.Count,
                 highRisk,
                 entries.Select(e => e.UserId).Where(u => u.HasValue).Distinct().Count(),
-                entries
-                    .Select(e => e.EntityType)
-                    .Where(e => e != null)
-                    .Distinct()
-                    .Count(),
+                entries.Select(e => e.EntityType).Where(e => e != null).Distinct().Count(),
                 highRisk > entries.Count * 0.1 ? "Elevated Risk" : "Normal"
             ),
             entries
@@ -559,16 +599,12 @@ public sealed class AuditLogRepository : IAuditLogRepository
     private static string GetReportTitle(ComplianceReportType type) =>
         type switch
         {
-            ComplianceReportType.AccessReview
-                => "SOC 2 — User Access Review Report",
-            ComplianceReportType.PIIAccessLog
-                => "GDPR Art. 30 — PII Access Log",
-            ComplianceReportType.PrivilegeEscalation
-                => "ISO 27001 / SOC 2 — Privilege Escalation Report",
-            ComplianceReportType.DataModification
-                => "GDPR / HIPAA — Data Modification Trail",
-            ComplianceReportType.LoginSessionAnalysis
-                => "SOC 2 — Login & Session Analysis",
+            ComplianceReportType.AccessReview => "SOC 2 — User Access Review Report",
+            ComplianceReportType.PIIAccessLog => "GDPR Art. 30 — PII Access Log",
+            ComplianceReportType.PrivilegeEscalation =>
+                "ISO 27001 / SOC 2 — Privilege Escalation Report",
+            ComplianceReportType.DataModification => "GDPR / HIPAA — Data Modification Trail",
+            ComplianceReportType.LoginSessionAnalysis => "SOC 2 — Login & Session Analysis",
             _ => "Compliance Report",
         };
 
@@ -641,4 +677,3 @@ public sealed class AuditLogRepository : IAuditLogRepository
         return query.Where(new AuditByTenantScopeSpec(tenantIds));
     }
 }
-

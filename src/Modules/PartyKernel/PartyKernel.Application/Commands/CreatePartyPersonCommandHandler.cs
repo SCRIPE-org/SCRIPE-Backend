@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Entities;
@@ -13,7 +13,8 @@ namespace PartyKernel.Application.Commands;
 /// <summary>
 /// Handler for CreatePartyPersonCommand
 /// </summary>
-public sealed class CreatePartyPersonCommandHandler : IRequestHandler<CreatePartyPersonCommand, Result<Guid>>
+public sealed class CreatePartyPersonCommandHandler
+    : IRequestHandler<CreatePartyPersonCommand, Result<Guid>>
 {
     private readonly IPartyPersonRepository _repository;
     private readonly IPartyRepository _partyRepository;
@@ -26,7 +27,8 @@ public sealed class CreatePartyPersonCommandHandler : IRequestHandler<CreatePart
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _partyRepository = partyRepository;
@@ -61,7 +63,8 @@ public sealed class CreatePartyPersonCommandHandler : IRequestHandler<CreatePart
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Only a party of type Person can have a PartyPerson record.");
+                "Only a party of type Person can have a PartyPerson record."
+            );
         }
 
         // Pre-empt the DB's real unique index on PartyId (PartyPersonConfiguration.cs) with a

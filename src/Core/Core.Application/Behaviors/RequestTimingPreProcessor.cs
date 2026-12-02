@@ -1,11 +1,11 @@
+using System.Diagnostics;
 using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
-using System.Diagnostics;
 
 namespace Core.Application.Behaviors;
 
 /// <summary>
-/// AstraFlow v1.6.0 <see cref="IRequestPreProcessor{TRequest}"/> that starts a
+/// AstraFlow <see cref="IRequestPreProcessor{TRequest}"/> that starts a
 /// high-resolution timer and logs request initiation with structured metadata.
 ///
 /// <para>
@@ -32,7 +32,8 @@ public sealed class RequestTimingPreProcessor<TRequest> : IRequestPreProcessor<T
         _logger.LogDebug(
             "[Pre] Initiating {RequestType} — at {Timestamp:O}",
             typeof(TRequest).Name,
-            DateTime.UtcNow);
+            DateTime.UtcNow
+        );
 
         return Task.CompletedTask;
     }

@@ -4,6 +4,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using OrganizationCore.Application.DTOs;
+using OrganizationCore.Application.Mapping;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Queries;
@@ -15,25 +16,26 @@ public sealed class GetDepartmentsQueryHandler
     : IRequestHandler<GetDepartmentsQuery, Result<PagedResult<DepartmentListResponse>>>
 {
     private readonly IDepartmentRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
 
     public GetDepartmentsQueryHandler(
         IDepartmentRepository repository,
-        IMapper mapper,
+        SecureIdMapper ids,
         IIdEncryptionService idEncryption,
         ILocalizer localizer)
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
         _idEncryption = idEncryption;
         _l = localizer;
     }
 
     public async Task<Result<PagedResult<DepartmentListResponse>>> Handle(
         GetDepartmentsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? branchId = null;
         if (!string.IsNullOrWhiteSpace(request.BranchId))
@@ -55,11 +57,12 @@ public sealed class GetDepartmentsQueryHandler
             request.IsActive,
             ct);
 
-        var dtos = _mapper.Map<List<DepartmentListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<DepartmentListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

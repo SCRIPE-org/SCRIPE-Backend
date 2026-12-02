@@ -7,9 +7,15 @@ namespace CustomFields.Application.DTOs;
 /// Request DTO for creating a custom-field definition.
 /// </summary>
 public sealed record CreateCustomFieldRequest(
-    [Required][MaxLength(100)] string EntityTypeKey,
-    [Required][MaxLength(100)][RegularExpression("^[a-z][a-z0-9_]*$", ErrorMessage = "Key must start with a lowercase letter and contain only lowercase letters, numbers, and underscores (e.g. 'national_id').")] string Key,
-    [Required][MaxLength(200)] string LabelEn,
+    [Required] [MaxLength(100)] string EntityTypeKey,
+    [Required]
+    [MaxLength(100)]
+    [RegularExpression(
+        "^[a-z][a-z0-9_]*$",
+        ErrorMessage = "Key must start with a lowercase letter and contain only lowercase letters, numbers, and underscores (e.g. 'national_id')."
+    )]
+        string Key,
+    [Required] [MaxLength(200)] string LabelEn,
     [MaxLength(200)] string? LabelAr,
     [MaxLength(200)] string? PlaceholderEn,
     [MaxLength(200)] string? PlaceholderAr,
@@ -74,4 +80,3 @@ public sealed record CreateCustomFieldRequest(
     /// </summary>
     string? OptionSetVersionId = null
 );
-

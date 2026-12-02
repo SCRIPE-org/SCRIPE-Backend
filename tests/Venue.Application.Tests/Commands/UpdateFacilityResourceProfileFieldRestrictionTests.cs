@@ -1,15 +1,15 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
+using NSubstitute;
+using TestCommon.Helpers;
 using Venue.Application.Abstractions;
 using Venue.Application.Commands;
 using Venue.Application.DTOs;
 using Venue.Domain.Entities;
 using Venue.Domain.Interfaces;
-using NSubstitute;
-using TestCommon.Helpers;
 using Xunit;
 
 namespace Venue.Application.Tests.Commands;
@@ -43,7 +43,10 @@ public sealed class UpdateFacilityResourceProfileFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateFacilityResourceProfileCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateFacilityResourceProfileCommand, Result> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateFacilityResourceProfileCommand,
+        Result
+    > _behavior;
     private readonly Entity _entity;
 
     private readonly Guid _id = Guid.NewGuid();
@@ -71,17 +74,35 @@ public sealed class UpdateFacilityResourceProfileFieldRestrictionTests
             .CodeExistsAsync(_facilityId, Arg.Any<string>(), _id, Arg.Any<CancellationToken>())
             .Returns(false);
 
-        _handler = new UpdateFacilityResourceProfileCommandHandler(_repository, _idEncryption, _unitOfWork, _localizer, FacilityOperationalScopeGuardTestDouble.Allow());
-
-        _behavior = new FieldRestrictionEnforcementBehavior<UpdateFacilityResourceProfileCommand, Result>(
-            _restrictedFieldsResolver,
-            _localizer
+        _handler = new UpdateFacilityResourceProfileCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _localizer,
+            FacilityOperationalScopeGuardTestDouble.Allow()
         );
+
+        _behavior = new FieldRestrictionEnforcementBehavior<
+            UpdateFacilityResourceProfileCommand,
+            Result
+        >(_restrictedFieldsResolver, _localizer);
     }
 
     private static UpdateFacilityResourceProfileCommand ValidCommand(string? description) =>
-        new(EncryptedId, "PITCH-1", "New Name", description, "Pitch",
-            null, OperatingDays.None, null, null, 0, 0, Array.Empty<UsageTypeInput>());
+        new(
+            EncryptedId,
+            "PITCH-1",
+            "New Name",
+            description,
+            "Pitch",
+            null,
+            OperatingDays.None,
+            null,
+            null,
+            0,
+            0,
+            Array.Empty<UsageTypeInput>()
+        );
 
     private void SetRestrictedFields(string resource, params string[] fields)
     {

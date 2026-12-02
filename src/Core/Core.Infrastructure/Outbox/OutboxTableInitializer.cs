@@ -1,5 +1,9 @@
+// EF1002: only schema identifiers are interpolated; they are validated by SqlIdentifier.Require (DDL identifiers cannot be parameterized).
+#pragma warning disable EF1002
 using Core.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -22,7 +26,8 @@ public class OutboxTableInitializer : IHostedService
     public OutboxTableInitializer(
         IServiceScopeFactory scopeFactory,
         OutboxContextRegistry registry,
-        ILogger<OutboxTableInitializer> logger)
+        ILogger<OutboxTableInitializer> logger
+    )
     {
         _scopeFactory = scopeFactory;
         _registry = registry;
@@ -36,15 +41,29 @@ public class OutboxTableInitializer : IHostedService
             try
             {
                 using var scope = _scopeFactory.CreateScope();
-                var dbContext = (BaseDbContext)scope.ServiceProvider.GetRequiredService(contextType);
+                var dbContext = (BaseDbContext)
+                    scope.ServiceProvider.GetRequiredService(contextType);
 
-                // When the context owns outbox migrations (e.g. Identity),
-                // outbox and inbox tables are provisioned through migrations.
-                if (dbContext.OwnsOutboxMigrations)
+                // When the context owns outbox migrations (explicitly via IncludeOutboxInMigrations or
+                // because its EF Core migrations include OutboxMessage), skip pre-creating tables to avoid
+                // colliding with initial migrations (e.g., PostgreSQL 42P07 relation already exists).
+                var migrationOwned =
+                    dbContext.OwnsOutboxMigrations
+                    || (
+                        dbContext.Database.IsRelational()
+                        && dbContext.Database.GetMigrations().Any()
+                        && dbContext
+                            .GetInfrastructure()
+                            .GetService<IDesignTimeModel>()
+                            ?.Model.FindEntityType(typeof(OutboxMessage))
+                            ?.IsTableExcludedFromMigrations() != true
+                    );
+                if (migrationOwned)
                 {
                     _logger.LogDebug(
                         "Skipping outbox table initialization for {ContextType}; schema is migration-owned.",
-                        contextType.Name);
+                        contextType.Name
+                    );
                     continue;
                 }
 
@@ -54,9 +73,10 @@ public class OutboxTableInitializer : IHostedService
             {
                 _logger.LogWarning(
                     ex,
-                    "Could not ensure outbox tables for {ContextType}. " +
-                    "Tables will be created by migrations or on next startup.",
-                    contextType.Name);
+                    "Could not ensure outbox tables for {ContextType}. "
+                        + "Tables will be created by migrations or on next startup.",
+                    contextType.Name
+                );
             }
         }
     }
@@ -75,18 +95,22 @@ public class OutboxTableInitializer : IHostedService
     private async Task EnsureTablesAsync(
         BaseDbContext dbContext,
         string contextName,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var providerName = dbContext.Database.ProviderName ?? string.Empty;
-        var schema = dbContext.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema()
-                     ?? dbContext.Model.GetDefaultSchema();
+        var schema =
+            dbContext.Model.FindEntityType(typeof(OutboxMessage))?.GetSchema()
+            ?? dbContext.Model.GetDefaultSchema();
 
         if (providerName.Contains("SqlServer", StringComparison.OrdinalIgnoreCase))
         {
             await EnsureSqlServerTablesAsync(dbContext, contextName, schema, ct);
         }
-        else if (providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
-                 || providerName.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase))
+        else if (
+            providerName.Contains("Npgsql", StringComparison.OrdinalIgnoreCase)
+            || providerName.Contains("PostgreSQL", StringComparison.OrdinalIgnoreCase)
+        )
         {
             await EnsurePostgreSqlTablesAsync(dbContext, contextName, schema, ct);
         }
@@ -98,22 +122,33 @@ public class OutboxTableInitializer : IHostedService
         {
             _logger.LogWarning(
                 "Unknown database provider '{Provider}' for {Context}. Skipping outbox table initialization.",
-                providerName, contextName);
+                providerName,
+                contextName
+            );
         }
     }
 
-    private async Task EnsureSqlServerTablesAsync(BaseDbContext db, string ctx, string? schema, CancellationToken ct)
+    private async Task EnsureSqlServerTablesAsync(
+        BaseDbContext db,
+        string ctx,
+        string? schema,
+        CancellationToken ct
+    )
     {
-        var schemaName = schema ?? "dbo";
+        var schemaName = SqlIdentifier.Require(schema ?? "dbo");
 
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             IF NOT EXISTS (SELECT 1 FROM sys.schemas WHERE name = '{schemaName}')
             BEGIN
                 EXEC('CREATE SCHEMA [{schemaName}]');
             END
-            """, ct);
+            """,
+            ct
+        );
 
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             IF OBJECT_ID('[{schemaName}].[OutboxMessages]', 'U') IS NULL
             BEGIN
                 CREATE TABLE [{schemaName}].[OutboxMessages] (
@@ -128,9 +163,12 @@ public class OutboxTableInitializer : IHostedService
                 );
                 CREATE INDEX [IX_{schemaName}_OutboxMessages_ProcessedOn] ON [{schemaName}].[OutboxMessages] ([ProcessedOn]);
             END
-            """, ct);
+            """,
+            ct
+        );
 
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             IF OBJECT_ID('[{schemaName}].[InboxMessages]', 'U') IS NULL
             BEGIN
                 CREATE TABLE [{schemaName}].[InboxMessages] (
@@ -141,24 +179,41 @@ public class OutboxTableInitializer : IHostedService
                 );
                 CREATE INDEX [IX_{schemaName}_InboxMessages_ProcessedOn] ON [{schemaName}].[InboxMessages] ([ProcessedOn]);
             END
-            """, ct);
+            """,
+            ct
+        );
 
-        _logger.LogDebug("Outbox tables ensured for {Context} in schema '{Schema}' (SqlServer)", ctx, schemaName);
+        _logger.LogDebug(
+            "Outbox tables ensured for {Context} in schema '{Schema}' (SqlServer)",
+            ctx,
+            schemaName
+        );
     }
 
-    private async Task EnsurePostgreSqlTablesAsync(BaseDbContext db, string ctx, string? schema, CancellationToken ct)
+    private async Task EnsurePostgreSqlTablesAsync(
+        BaseDbContext db,
+        string ctx,
+        string? schema,
+        CancellationToken ct
+    )
     {
-        var schemaName = !string.IsNullOrWhiteSpace(schema) ? schema : "public";
+        var schemaName = SqlIdentifier.Require(
+            !string.IsNullOrWhiteSpace(schema) ? schema : "public"
+        );
         var tableQualifier = $"\"{schemaName}\".";
         var indexPrefix = $"IX_{schemaName}_";
 
         if (!string.IsNullOrWhiteSpace(schema))
         {
-            await db.Database.ExecuteSqlRawAsync($"CREATE SCHEMA IF NOT EXISTS \"{schemaName}\";", ct);
+            await db.Database.ExecuteSqlRawAsync(
+                $"CREATE SCHEMA IF NOT EXISTS \"{schemaName}\";",
+                ct
+            );
         }
 
         // Rename legacy PascalCase tables/columns if they exist in the target schema
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             DO $$
             BEGIN
                 IF to_regclass('"{schemaName}"."OutboxMessages"') IS NOT NULL
@@ -241,9 +296,12 @@ public class OutboxTableInitializer : IHostedService
                     ALTER TABLE {tableQualifier}"inbox_messages" RENAME COLUMN "ProcessedOn" TO processed_on;
                 END IF;
             END $$;
-            """, ct);
+            """,
+            ct
+        );
 
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             CREATE TABLE IF NOT EXISTS {tableQualifier}"outbox_messages" (
                 "id"           UUID            NOT NULL,
                 "type"         VARCHAR(500)    NOT NULL,
@@ -255,9 +313,12 @@ public class OutboxTableInitializer : IHostedService
                 CONSTRAINT "PK_{schemaName}_OutboxMessages" PRIMARY KEY ("id")
             );
             CREATE INDEX IF NOT EXISTS "{indexPrefix}OutboxMessages_ProcessedOn" ON {tableQualifier}"outbox_messages" ("processed_on");
-            """, ct);
+            """,
+            ct
+        );
 
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             CREATE TABLE IF NOT EXISTS {tableQualifier}"inbox_messages" (
                 "event_id"     UUID            NOT NULL,
                 "handler_name" VARCHAR(500)    NOT NULL,
@@ -265,18 +326,31 @@ public class OutboxTableInitializer : IHostedService
                 CONSTRAINT "PK_{schemaName}_InboxMessages" PRIMARY KEY ("event_id", "handler_name")
             );
             CREATE INDEX IF NOT EXISTS "{indexPrefix}InboxMessages_ProcessedOn" ON {tableQualifier}"inbox_messages" ("processed_on");
-            """, ct);
+            """,
+            ct
+        );
 
-        _logger.LogDebug("Outbox tables ensured for {Context} in schema '{Schema}' (PostgreSql)", ctx, schemaName);
+        _logger.LogDebug(
+            "Outbox tables ensured for {Context} in schema '{Schema}' (PostgreSql)",
+            ctx,
+            schemaName
+        );
     }
 
-    private async Task EnsureOracleTablesAsync(BaseDbContext db, string ctx, string? schema, CancellationToken ct)
+    private async Task EnsureOracleTablesAsync(
+        BaseDbContext db,
+        string ctx,
+        string? schema,
+        CancellationToken ct
+    )
     {
+        schema = SqlIdentifier.RequireOptional(schema);
         var schemaClause = !string.IsNullOrWhiteSpace(schema) ? $"\"{schema}\"." : string.Empty;
         var schemaPrefix = !string.IsNullOrWhiteSpace(schema) ? $"{schema}_" : string.Empty;
 
         // Oracle: use EXECUTE IMMEDIATE with exception handling for IF NOT EXISTS
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             BEGIN
                 EXECUTE IMMEDIATE '
                     CREATE TABLE {schemaClause}"OUTBOX_MESSAGES" (
@@ -292,18 +366,24 @@ public class OutboxTableInitializer : IHostedService
             EXCEPTION WHEN OTHERS THEN
                 IF SQLCODE != -955 THEN RAISE; END IF;
             END;
-            """, ct);
+            """,
+            ct
+        );
 
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             BEGIN
                 EXECUTE IMMEDIATE '
                     CREATE INDEX "IX_{schemaPrefix}OUTBOX_PROC" ON {schemaClause}"OUTBOX_MESSAGES" ("PROCESSED_ON")';
             EXCEPTION WHEN OTHERS THEN
                 IF SQLCODE != -955 AND SQLCODE != -1408 THEN RAISE; END IF;
             END;
-            """, ct);
+            """,
+            ct
+        );
 
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             BEGIN
                 EXECUTE IMMEDIATE '
                     CREATE TABLE {schemaClause}"INBOX_MESSAGES" (
@@ -315,17 +395,26 @@ public class OutboxTableInitializer : IHostedService
             EXCEPTION WHEN OTHERS THEN
                 IF SQLCODE != -955 THEN RAISE; END IF;
             END;
-            """, ct);
+            """,
+            ct
+        );
 
-        await db.Database.ExecuteSqlRawAsync($"""
+        await db.Database.ExecuteSqlRawAsync(
+            $"""
             BEGIN
                 EXECUTE IMMEDIATE '
                     CREATE INDEX "IX_{schemaPrefix}INBOX_PROC" ON {schemaClause}"INBOX_MESSAGES" ("PROCESSED_ON")';
             EXCEPTION WHEN OTHERS THEN
                 IF SQLCODE != -955 AND SQLCODE != -1408 THEN RAISE; END IF;
             END;
-            """, ct);
+            """,
+            ct
+        );
 
-        _logger.LogDebug("Outbox tables ensured for {Context} in schema '{Schema}' (Oracle)", ctx, schema ?? "default");
+        _logger.LogDebug(
+            "Outbox tables ensured for {Context} in schema '{Schema}' (Oracle)",
+            ctx,
+            schema ?? "default"
+        );
     }
 }

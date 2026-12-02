@@ -1,10 +1,10 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Identity.Application.Abstractions;
 using Identity.Application.Commands.OAuthApplication;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AwesomeAssertions;
 using NSubstitute;
 using OpenIddict.Abstractions;
 
@@ -20,10 +20,12 @@ namespace Identity.Application.Tests;
 /// </summary>
 public sealed class RegenerateOAuthSecretCommandHandlerTests
 {
-    private readonly IOpenIddictApplicationManager _applicationManager = Substitute.For<IOpenIddictApplicationManager>();
+    private readonly IOpenIddictApplicationManager _applicationManager =
+        Substitute.For<IOpenIddictApplicationManager>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IOAuthApplicationRepository _repository = Substitute.For<IOAuthApplicationRepository>();
+    private readonly IOAuthApplicationRepository _repository =
+        Substitute.For<IOAuthApplicationRepository>();
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly RegenerateOAuthSecretCommandHandler _handler;
 
@@ -36,7 +38,12 @@ public sealed class RegenerateOAuthSecretCommandHandlerTests
         _idEncryption.TryDecrypt("app-id").Returns(AppId);
 
         _handler = new RegenerateOAuthSecretCommandHandler(
-            _applicationManager, _idEncryption, _l, _repository, _unitOfWork);
+            _applicationManager,
+            _idEncryption,
+            _l,
+            _repository,
+            _unitOfWork
+        );
     }
 
     private static RegenerateOAuthSecretCommand BuildCommand() => new(Id: "app-id");
@@ -48,16 +55,30 @@ public sealed class RegenerateOAuthSecretCommandHandlerTests
         // GetByIdAsync is tenant-filtered and returns null for either case. Before the fix, the
         // handler would still have rotated ANY tenant's live client_secret on OpenIddict's
         // unfiltered store and handed the new plaintext secret back to this caller.
-        _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>()).Returns((OAuthApplication?)null);
+        _repository
+            .GetByIdAsync(AppId, Arg.Any<CancellationToken>())
+            .Returns((OAuthApplication?)null);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
-        await _applicationManager.DidNotReceive().FindByIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _applicationManager.DidNotReceive().PopulateAsync(
-            Arg.Any<OpenIddictApplicationDescriptor>(), Arg.Any<object>(), Arg.Any<CancellationToken>());
-        await _applicationManager.DidNotReceive().UpdateAsync(
-            Arg.Any<object>(), Arg.Any<OpenIddictApplicationDescriptor>(), Arg.Any<CancellationToken>());
+        await _applicationManager
+            .DidNotReceive()
+            .FindByIdAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _applicationManager
+            .DidNotReceive()
+            .PopulateAsync(
+                Arg.Any<OpenIddictApplicationDescriptor>(),
+                Arg.Any<object>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _applicationManager
+            .DidNotReceive()
+            .UpdateAsync(
+                Arg.Any<object>(),
+                Arg.Any<OpenIddictApplicationDescriptor>(),
+                Arg.Any<CancellationToken>()
+            );
         _repository.DidNotReceive().Update(Arg.Any<OAuthApplication>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -65,9 +86,18 @@ public sealed class RegenerateOAuthSecretCommandHandlerTests
     [Fact]
     public async Task Handle_SameTenantApplication_ButMissingFromOpenIddictStore_ReturnsNotFound()
     {
-        _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>())
-            .Returns(new OAuthApplication { Id = AppId, DisplayName = "App", ClientId = "client-1" });
-        _applicationManager.FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
+        _repository
+            .GetByIdAsync(AppId, Arg.Any<CancellationToken>())
+            .Returns(
+                new OAuthApplication
+                {
+                    Id = AppId,
+                    DisplayName = "App",
+                    ClientId = "client-1",
+                }
+            );
+        _applicationManager
+            .FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
             .Returns((object?)null);
 
         var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
@@ -90,9 +120,17 @@ public sealed class RegenerateOAuthSecretCommandHandlerTests
         var appHandle = new object();
 
         _repository.GetByIdAsync(AppId, Arg.Any<CancellationToken>()).Returns(customApp);
-        _applicationManager.FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>()).Returns(appHandle);
         _applicationManager
-            .When(m => m.PopulateAsync(Arg.Any<OpenIddictApplicationDescriptor>(), appHandle, Arg.Any<CancellationToken>()))
+            .FindByIdAsync(AppId.ToString(), Arg.Any<CancellationToken>())
+            .Returns(appHandle);
+        _applicationManager
+            .When(m =>
+                m.PopulateAsync(
+                    Arg.Any<OpenIddictApplicationDescriptor>(),
+                    appHandle,
+                    Arg.Any<CancellationToken>()
+                )
+            )
             .Do(ci =>
             {
                 var descriptor = ci.Arg<OpenIddictApplicationDescriptor>();
@@ -111,8 +149,13 @@ public sealed class RegenerateOAuthSecretCommandHandlerTests
         customApp.ClientSecretHash.Should().NotContain(result.Value.NewClientSecret);
 
         _repository.Received(1).Update(customApp);
-        await _applicationManager.Received(1).UpdateAsync(
-            appHandle, Arg.Any<OpenIddictApplicationDescriptor>(), Arg.Any<CancellationToken>());
+        await _applicationManager
+            .Received(1)
+            .UpdateAsync(
+                appHandle,
+                Arg.Any<OpenIddictApplicationDescriptor>(),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

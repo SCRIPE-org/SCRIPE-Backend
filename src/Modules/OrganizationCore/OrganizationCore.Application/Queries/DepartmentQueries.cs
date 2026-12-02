@@ -1,7 +1,7 @@
-using Core.Application.Common;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
+using Core.Application.Common;
 using OrganizationCore.Application.DTOs;
 
 namespace OrganizationCore.Application.Queries;
@@ -20,7 +20,9 @@ public sealed record GetDepartmentsQuery(
 /// <summary>
 /// Get department by ID — cached for 10 minutes
 /// </summary>
-public sealed record GetDepartmentByIdQuery(string Id) : IQuery<Result<DepartmentResponse>>, ICacheable
+public sealed record GetDepartmentByIdQuery(string Id)
+    : IQuery<Result<DepartmentResponse>>,
+        ICacheable
 {
     public string CacheKey => $"Departments:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);

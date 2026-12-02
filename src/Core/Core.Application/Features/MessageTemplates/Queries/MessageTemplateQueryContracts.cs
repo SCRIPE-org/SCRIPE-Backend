@@ -1,6 +1,6 @@
-﻿using Core.Application.Abstractions;
+﻿using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 
 namespace Core.Application.Features.MessageTemplates.Queries;
@@ -53,4 +53,5 @@ public sealed record GetMessageTemplatesQuery(
 /// <summary>
 /// Represents the GetMessageTemplateByIdQuery type.
 /// </summary>
-public sealed record GetMessageTemplateByIdQuery(string Id) : IQuery<Result<MessageTemplateResponse>>;
+public sealed record GetMessageTemplateByIdQuery(string Id)
+    : IQuery<Result<MessageTemplateResponse>>;

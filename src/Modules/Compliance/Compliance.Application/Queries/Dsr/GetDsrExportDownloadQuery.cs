@@ -1,5 +1,5 @@
-using Compliance.Application.DTOs;
 using AstraFlow.Mediator;
+using Compliance.Application.DTOs;
 using Core.Application.Common;
 
 namespace Compliance.Application.Queries.Dsr;
@@ -9,4 +9,5 @@ namespace Compliance.Application.Queries.Dsr;
 /// TenantId is null only for superadmin callers -- DataSubjectRequest is not
 /// ITenantAwareEntity, so this must be checked explicitly (see GetDsrByIdQuery).
 /// </summary>
-public sealed record GetDsrExportDownloadQuery(Guid DsrId, Guid? TenantId) : IQuery<Result<ReportFileDownload>>;
+public sealed record GetDsrExportDownloadQuery(Guid DsrId, Guid? TenantId)
+    : IQuery<Result<ReportFileDownload>>;

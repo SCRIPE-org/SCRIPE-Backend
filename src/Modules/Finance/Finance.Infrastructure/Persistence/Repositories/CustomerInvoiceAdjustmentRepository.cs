@@ -9,12 +9,16 @@ namespace Finance.Infrastructure.Persistence.Repositories;
 /// Represents the CustomerInvoiceAdjustmentRepository type.
 /// </summary>
 public sealed class CustomerInvoiceAdjustmentRepository(FinanceDbContext context)
-    : Repository<CustomerInvoiceAdjustment, Guid>(context), ICustomerInvoiceAdjustmentRepository
+    : Repository<CustomerInvoiceAdjustment, Guid>(context),
+        ICustomerInvoiceAdjustmentRepository
 {
     public async Task<CustomerInvoiceAdjustment?> GetByReplacementPriceSnapshotIdAsync(
         Guid replacementPriceSnapshotId,
-        CancellationToken ct = default) =>
-        await AsNoTracking().FirstOrDefaultAsync(
-            entity => entity.ReplacementPriceSnapshotId == replacementPriceSnapshotId,
-            ct);
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
+            .FirstOrDefaultAsync(
+                entity => entity.ReplacementPriceSnapshotId == replacementPriceSnapshotId,
+                ct
+            );
 }

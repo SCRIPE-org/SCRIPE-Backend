@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using CatalogPricing.Infrastructure.Providers;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Application.Tests.Providers;
 
@@ -36,10 +36,17 @@ public class CatalogPricingPermissionProviderTests
         {
             var key = $"{def.Resource}.{def.Action}";
 
-            key.Should().StartWith("catalog-pricing.",
-                $"'{key}' must be namespaced under the catalog-pricing module prefix (D-02)");
-            key.Should().MatchRegex(@"^catalog-pricing\.[a-z][a-z-]*\.(view|manage)$",
-                $"'{key}' must be exactly {{module-kebab}}.{{capability}}.{{view|manage}} — no generic CRUD verbs");
+            key.Should()
+                .StartWith(
+                    "catalog-pricing.",
+                    $"'{key}' must be namespaced under the catalog-pricing module prefix (D-02)"
+                );
+            key.Should()
+                .MatchRegex(
+                    @"^catalog-pricing\.[a-z][a-z-]*\.(view|manage)$",
+                    TimeSpan.FromSeconds(1),
+                    $"'{key}' must be exactly {{module-kebab}}.{{capability}}.{{view|manage}} — no generic CRUD verbs"
+                );
             def.RequiredModule.Should().Be("CatalogPricing");
         }
     }
@@ -48,7 +55,8 @@ public class CatalogPricingPermissionProviderTests
     public void CalculateQuote_IsView_MatchingJourney2sLiteralPermissionLine()
     {
         // Product Journey and Experience Map, Journey 2: "catalog-pricing.calculate-quote.view".
-        var def = _sut.GetPermissions().Single(d => d.Resource == "catalog-pricing.calculate-quote");
+        var def = _sut.GetPermissions()
+            .Single(d => d.Resource == "catalog-pricing.calculate-quote");
         def.Action.Should().Be("view");
     }
 
@@ -65,11 +73,14 @@ public class CatalogPricingPermissionProviderTests
     [InlineData("catalog-pricing.retire-offering", "manage")]
     [InlineData("catalog-pricing.override-price", "manage")]
     [InlineData("catalog-pricing.view-commercials", "view")]
-    public void EachArchitectureMapCapability_ResolvesToItsExactExpectedKey(string resource, string action)
+    public void EachArchitectureMapCapability_ResolvesToItsExactExpectedKey(
+        string resource,
+        string action
+    )
     {
         var def = _sut.GetPermissions().SingleOrDefault(d => d.Resource == resource);
 
-        def.Should().NotBeNull($"capability '{resource}' from Architecture Map §10.1 must be declared");
+        def.Should().NotBeNull();
         def!.Action.Should().Be(action);
         $"{def.Resource}.{def.Action}".Should().Be($"{resource}.{action}");
     }
@@ -94,7 +105,10 @@ public class CatalogPricingPermissionProviderTests
         // Action: "view"/"create"/"update"/"delete"). None of these four generic verbs should
         // appear as this module's Action.
         var genericCrudVerbs = new[] { "create", "update", "delete" };
-        _sut.GetPermissions().Select(d => d.Action).Should().NotContain(a => genericCrudVerbs.Contains(a));
+        _sut.GetPermissions()
+            .Select(d => d.Action)
+            .Should()
+            .NotContain(a => genericCrudVerbs.Contains(a));
     }
 
     [Fact]

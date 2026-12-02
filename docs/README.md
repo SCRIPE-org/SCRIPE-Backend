@@ -30,7 +30,7 @@
 | [Authorization System](authorization.md) | Dynamic RBAC, permission flow, guards | Deep |
 | [Specification Pattern](specification-pattern.md) | Query encapsulation, composable specs | Deep |
 | [Cloud Storage](cloud-storage-abstraction.md) | Multi-provider blob storage | Deep |
-| [Database Seeder](database-seeder-architecture.md) | Seed data architecture, DevSeeder | Deep |
+| [Database Seeder](database-seeder-architecture.md) | Two-tier production & dev seeding architecture | Deep |
 | [Messaging Center](messaging-communication-center.md) | Email queues, notification hubs | Deep |
 | [Webhook System](webhook-system.md) | Subscriptions, HMAC, retry policies | Very deep |
 

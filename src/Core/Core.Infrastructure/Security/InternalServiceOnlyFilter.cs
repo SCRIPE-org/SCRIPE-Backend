@@ -1,7 +1,9 @@
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Configuration;
@@ -52,48 +54,61 @@ public sealed class InternalServiceOnlyFilter : IAsyncAuthorizationFilter
 
     // Maximum clock skew allowed between caller and receiver (industry standard: 5 minutes)
     private static readonly TimeSpan MaxClockSkew = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan NonceTtl = TimeSpan.FromMinutes(10);
 
     // IConfiguration key for the shared HMAC secret
     public const string InternalApiKeyConfigPath = "Security:InternalApiKey";
 
-    // Clearly labeled dev default — never silently swallows misconfiguration in production
-    private const string DevelopmentDefault = "SCRIPE_DEV_INTERNAL_KEY_not_for_production";
-
     private readonly ILogger<InternalServiceOnlyFilter> _logger;
+    private readonly ICacheService? _cache;
 
-    public InternalServiceOnlyFilter(ILogger<InternalServiceOnlyFilter> logger)
+    public InternalServiceOnlyFilter(
+        ILogger<InternalServiceOnlyFilter> logger,
+        ICacheService? cache = null
+    )
     {
         _logger = logger;
+        _cache = cache;
     }
 
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
         // Only apply to endpoints decorated with [InternalServiceOnly]
-        var hasAttribute = context.ActionDescriptor.EndpointMetadata
-            .Any(em => em is InternalServiceOnlyAttribute);
+        var hasAttribute = context.ActionDescriptor.EndpointMetadata.Any(em =>
+            em is InternalServiceOnlyAttribute
+        );
 
         if (!hasAttribute)
         {
             return;
         }
 
-        var configuration = context.HttpContext.RequestServices.GetRequiredService<IConfiguration>();
-        var sharedSecret = configuration[InternalApiKeyConfigPath];
-
-        if (string.IsNullOrEmpty(sharedSecret))
+        var configuration =
+            context.HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+        string sharedSecret;
+        try
         {
-            _logger.LogWarning(
-                "Security:InternalApiKey is not configured. Using development default. " +
-                "DO NOT deploy to production without setting this secret in your secrets manager.");
-            sharedSecret = DevelopmentDefault;
+            sharedSecret = InternalApiKeyProvider.Resolve(configuration);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Fail closed: never accept internal calls signed with a missing or publicly known key.
+            _logger.LogError(ex, "Internal API key misconfigured; rejecting internal request.");
+            Reject(context, "Internal service authentication is not available.");
+            return;
         }
 
         // Extract all three required headers
-        if (!context.HttpContext.Request.Headers.TryGetValue(HmacHeader, out var providedHmac) ||
-            !context.HttpContext.Request.Headers.TryGetValue(TimestampHeader, out var providedTs) ||
-            !context.HttpContext.Request.Headers.TryGetValue(NonceHeader, out var providedNonce))
+        if (
+            !context.HttpContext.Request.Headers.TryGetValue(HmacHeader, out var providedHmac)
+            || !context.HttpContext.Request.Headers.TryGetValue(TimestampHeader, out var providedTs)
+            || !context.HttpContext.Request.Headers.TryGetValue(NonceHeader, out var providedNonce)
+        )
         {
-            Reject(context, "Missing required internal security headers (X-Internal-Key, X-Internal-Ts, X-Internal-Nonce).");
+            Reject(
+                context,
+                "Missing required internal security headers (X-Internal-Key, X-Internal-Ts, X-Internal-Nonce)."
+            );
             return;
         }
 
@@ -109,44 +124,130 @@ public sealed class InternalServiceOnlyFilter : IAsyncAuthorizationFilter
         {
             _logger.LogWarning(
                 "Internal request rejected: clock skew {Skew:g} exceeded ±{Max:g}. Source={Source} Path={Path}",
-                skew, MaxClockSkew,
+                skew,
+                MaxClockSkew,
                 context.HttpContext.Connection.RemoteIpAddress,
-                context.HttpContext.Request.Path);
-            Reject(context, "Request timestamp is outside the acceptable window. Possible replay attack.");
+                context.HttpContext.Request.Path
+            );
+            Reject(
+                context,
+                "Request timestamp is outside the acceptable window. Possible replay attack."
+            );
             return;
         }
 
-        // 2. Build canonical string: METHOD + PATH + NONCE + TIMESTAMP
-        //    Including method+path prevents a signed GET /permissions being replayed against POST /features.
-        //    This is the same principle as AWS Signature V4 canonical request construction.
+        // 2. Build canonical string: METHOD + PATH_AND_QUERY + BODY_SHA256 + NONCE + TIMESTAMP
         var method = context.HttpContext.Request.Method.ToUpperInvariant();
-        var path = context.HttpContext.Request.Path.Value ?? "/";
-        var canonical = BuildCanonical(method, path, providedNonce!, providedTs!);
+        var pathAndQuery =
+            (context.HttpContext.Request.Path.Value ?? "/")
+            + (context.HttpContext.Request.QueryString.Value ?? string.Empty);
+        var bodySha256 = await ComputeBodySha256Async(
+            context.HttpContext.Request,
+            context.HttpContext.RequestAborted
+        );
+        var canonical = BuildCanonical(
+            method,
+            pathAndQuery,
+            bodySha256,
+            providedNonce!,
+            providedTs!
+        );
 
         // 3. Compute expected HMAC and compare using constant-time equality (prevents timing attacks)
         var expectedHmac = ComputeHmac(sharedSecret!, canonical);
 
-        if (!CryptographicOperations.FixedTimeEquals(
+        if (
+            !CryptographicOperations.FixedTimeEquals(
                 Encoding.UTF8.GetBytes(providedHmac!),
-                Encoding.UTF8.GetBytes(expectedHmac)))
+                Encoding.UTF8.GetBytes(expectedHmac)
+            )
+        )
         {
             _logger.LogWarning(
                 "Internal request rejected: HMAC mismatch. Source={Source} Method={Method} Path={Path}",
                 context.HttpContext.Connection.RemoteIpAddress,
-                method, path);
+                method,
+                pathAndQuery
+            );
             Reject(context, "Invalid internal request signature.");
             return;
         }
 
-        // Signature valid — request is authenticated as an internal service call
+        // 4. Atomically claim single-use nonce to defeat intra-window replay attacks
+        var nonce = providedNonce.ToString();
+        if (string.IsNullOrWhiteSpace(nonce))
+        {
+            Reject(context, "Missing internal request nonce.");
+            return;
+        }
+
+        var cache = _cache ?? context.HttpContext.RequestServices.GetService<ICacheService>();
+        if (cache is null)
+        {
+            _logger.LogError("ICacheService is not registered; rejecting internal request.");
+            Reject(context, "Internal replay protection cache is unavailable.");
+            return;
+        }
+
+        var claimed = await cache.TryAddAsync(
+            $"internal-nonce:{nonce}",
+            "1",
+            NonceTtl,
+            context.HttpContext.RequestAborted
+        );
+        if (!claimed)
+        {
+            _logger.LogWarning(
+                "Internal request rejected: replayed nonce. Source={Source} Method={Method} Path={Path}",
+                context.HttpContext.Connection.RemoteIpAddress,
+                method,
+                pathAndQuery
+            );
+            Reject(context, "Internal request nonce has already been used.");
+            return;
+        }
+
+        // Signature valid and nonce claimed — request is authenticated as an internal service call
     }
 
     /// <summary>
     /// Builds the canonical string to sign, in the same spirit as AWS Signature V4.
-    /// Format: "METHOD\nPATH\nNONCE\nTIMESTAMP"
+    /// Format: "METHOD\nPATH_AND_QUERY\nBODY_SHA256\nNONCE\nTIMESTAMP"
     /// </summary>
-    internal static string BuildCanonical(string method, string path, string nonce, string timestamp)
-        => $"{method}\n{path}\n{nonce}\n{timestamp}";
+    internal static string BuildCanonical(
+        string method,
+        string pathAndQuery,
+        string bodySha256,
+        string nonce,
+        string timestamp
+    ) => $"{method}\n{pathAndQuery}\n{bodySha256}\n{nonce}\n{timestamp}";
+
+    private static async Task<string> ComputeBodySha256Async(
+        HttpRequest request,
+        CancellationToken ct
+    )
+    {
+        request.EnableBuffering();
+        if (request.Body.CanSeek)
+        {
+            request.Body.Position = 0;
+        }
+
+        using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[8192];
+        int read;
+        while ((read = await request.Body.ReadAsync(buffer.AsMemory(), ct)) > 0)
+        {
+            sha256.AppendData(buffer, 0, read);
+        }
+
+        if (request.Body.CanSeek)
+        {
+            request.Body.Position = 0;
+        }
+
+        return Convert.ToHexString(sha256.GetHashAndReset()).ToLowerInvariant();
+    }
 
     private static string ComputeHmac(string secret, string message)
     {

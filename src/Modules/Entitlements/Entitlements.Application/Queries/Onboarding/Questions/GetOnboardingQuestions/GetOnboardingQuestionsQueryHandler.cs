@@ -12,21 +12,27 @@ namespace Entitlements.Application.Queries.Onboarding.Questions.GetOnboardingQue
 /// Handler for retrieving a paginated list of OnboardingQuestions for admin management.
 /// </summary>
 public sealed class GetOnboardingQuestionsQueryHandler
-    : IRequestHandler<GetOnboardingQuestionsQuery, Result<PagedResult<AdminOnboardingQuestionListResponse>>>
+    : IRequestHandler<
+        GetOnboardingQuestionsQuery,
+        Result<PagedResult<AdminOnboardingQuestionListResponse>>
+    >
 {
     private readonly IOnboardingQuestionRepository _questionRepo;
     private readonly IIdEncryptionService _idEncryption;
 
     public GetOnboardingQuestionsQueryHandler(
         IOnboardingQuestionRepository questionRepo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _questionRepo = questionRepo;
         _idEncryption = idEncryption;
     }
 
     public async Task<Result<PagedResult<AdminOnboardingQuestionListResponse>>> Handle(
-        GetOnboardingQuestionsQuery request, CancellationToken ct)
+        GetOnboardingQuestionsQuery request,
+        CancellationToken ct
+    )
     {
         // Decrypt optional CategoryId
         Guid? categoryId = null;
@@ -45,28 +51,32 @@ public sealed class GetOnboardingQuestionsQueryHandler
             request.Search,
             categoryId,
             request.IncludeInactive,
-            ct);
+            ct
+        );
 
-        var dtos = items.Select(q => new AdminOnboardingQuestionListResponse(
-            Id: _idEncryption.Encrypt(q.Id),
-            Key: q.Key,
-            EditionCategoryId: q.EditionCategoryId.HasValue
-                ? _idEncryption.Encrypt(q.EditionCategoryId.Value)
-                : null,
-            QuestionType: q.QuestionType.ToString(),
-            SortOrder: q.SortOrder,
-            LabelEn: q.LabelEn,
-            LabelAr: q.LabelAr,
-            IsRequired: q.IsRequired,
-            IsSystem: q.IsSystem,
-            IsActive: q.IsActive,
-            CreatedAt: q.CreatedAt
-        )).ToList();
+        var dtos = items
+            .Select(q => new AdminOnboardingQuestionListResponse(
+                Id: _idEncryption.Encrypt(q.Id),
+                Key: q.Key,
+                EditionCategoryId: q.EditionCategoryId.HasValue
+                    ? _idEncryption.Encrypt(q.EditionCategoryId.Value)
+                    : null,
+                QuestionType: q.QuestionType.ToString(),
+                SortOrder: q.SortOrder,
+                LabelEn: q.LabelEn,
+                LabelAr: q.LabelAr,
+                IsRequired: q.IsRequired,
+                IsSystem: q.IsSystem,
+                IsActive: q.IsActive,
+                CreatedAt: q.CreatedAt
+            ))
+            .ToList();
 
         return new PagedResult<AdminOnboardingQuestionListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

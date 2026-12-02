@@ -7,5 +7,5 @@ public enum TemplateStatus
 {
     Draft = 0,
     Active = 1,
-    Archived = 2
+    Archived = 2,
 }

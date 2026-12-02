@@ -16,6 +16,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class ColorValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private ColorValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
@@ -109,7 +110,11 @@ public sealed class ColorValueTypeHandlerTests
     [InlineData("red")] // a CSS named colour, not hex
     public void Validate_Rejects_MalformedGrammar(string color)
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Color, Key = "brandColor" };
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Color,
+            Key = "brandColor",
+        };
         _localizer["customFields.values.colorInvalid", Arg.Any<object>()].Returns("Invalid color");
 
         var result = CreateHandler().Validate(color, definition);
@@ -132,12 +137,31 @@ public sealed class ColorValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetTextColumnOnly()
     {
-        string? text = null; decimal? number = 1; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        string? text = null;
+        decimal? number = 1;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write("#aabbcc", new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                "#aabbcc",
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         text.Should().Be("#aabbcc");
         number.Should().BeNull();
@@ -151,8 +175,23 @@ public sealed class ColorValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnTextColumn() =>
-        CreateHandler().Project(new ValueColumnReader("#aabbcc", null, null, null, null, null, null, null, null, null))
-            .Should().Be("#aabbcc");
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(
+                    "#aabbcc",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                )
+            )
+            .Should()
+            .Be("#aabbcc");
 
     [Fact]
     public void IsEmpty_ShouldBeTrue_ForNullOrWhitespace()

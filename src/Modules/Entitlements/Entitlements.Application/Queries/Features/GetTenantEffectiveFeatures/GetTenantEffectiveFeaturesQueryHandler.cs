@@ -1,9 +1,11 @@
-using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Authorization;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Features.GetTenantEffectiveFeatures;
@@ -21,6 +23,7 @@ public sealed class GetTenantEffectiveFeaturesQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
     private readonly ILocalizer _l;
+    private readonly IPermissionChecker? _permissionChecker;
 
     public GetTenantEffectiveFeaturesQueryHandler(
         ISubscriptionRepository subscriptionRepo,
@@ -28,7 +31,8 @@ public sealed class GetTenantEffectiveFeaturesQueryHandler
         IFeatureRepository featureRepo,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IPermissionChecker? permissionChecker = null
     )
     {
         _subscriptionRepo = subscriptionRepo;
@@ -37,6 +41,7 @@ public sealed class GetTenantEffectiveFeaturesQueryHandler
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _l = localizer;
+        _permissionChecker = permissionChecker;
     }
 
     public async Task<Result<List<TenantEffectiveFeatureResponse>>> Handle(
@@ -52,6 +57,15 @@ public sealed class GetTenantEffectiveFeaturesQueryHandler
             if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
                 return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.");
             tenantId = decryptedTenantId.Value;
+
+            var accessError = await EntitlementsTenantAccessGuard.EnsureCanAccessTenantAsync(
+                tenantId,
+                _permissionChecker,
+                _currentUser,
+                ct
+            );
+            if (accessError is not null)
+                return accessError;
         }
         else
         {

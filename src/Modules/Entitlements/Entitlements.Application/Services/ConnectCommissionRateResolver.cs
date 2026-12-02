@@ -24,7 +24,11 @@ public sealed class ConnectCommissionRateResolver : IConnectCommissionRateResolv
         _settingsRepo = settingsRepo;
     }
 
-    public async Task<decimal> ResolveAsync(TenantStripeAccount account, Guid tenantId, CancellationToken ct = default)
+    public async Task<decimal> ResolveAsync(
+        TenantStripeAccount account,
+        Guid tenantId,
+        CancellationToken ct = default
+    )
     {
         // Level 1: Tenant override
         if (account.CommissionRate.HasValue)

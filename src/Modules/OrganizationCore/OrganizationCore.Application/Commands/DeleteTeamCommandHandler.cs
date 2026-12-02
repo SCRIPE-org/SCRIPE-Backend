@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Interfaces;
@@ -24,7 +24,8 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -40,7 +41,8 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("team") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("team") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -59,14 +61,16 @@ public sealed class DeleteTeamCommandHandler : IRequestHandler<DeleteTeamCommand
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("team") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("team") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("team") }]
+            );
         }
 
         // Raised BEFORE Delete and inside the same unit of work, so the "organization.team deleted"

@@ -1,7 +1,7 @@
 using Core.Application.Abstractions;
 using Core.Infrastructure.Database;
-using WorkManagement.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using WorkManagement.Domain.Entities;
 
 namespace WorkManagement.Infrastructure.Persistence;
 
@@ -15,12 +15,11 @@ public abstract class WorkManagementDbContext : BaseDbContext
     protected override bool IncludeOutboxInMigrations => true;
 
     public WorkManagementDbContext(
-    DbContextOptions options,
-    DatabaseOptions databaseOptions,
-    ICurrentUser? currentUser = null)
-    : base(options, databaseOptions, currentUser)
-    {
-    }
+        DbContextOptions options,
+        DatabaseOptions databaseOptions,
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.

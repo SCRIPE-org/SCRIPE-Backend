@@ -1,6 +1,7 @@
-﻿using Core.Application.Caching;
-using AstraFlow.Mediator;
+﻿using AstraFlow.Mediator;
+using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 
 namespace Entitlements.Application.Commands.SignupContent.DeleteSignupCustomerLogo;
 
@@ -8,7 +9,11 @@ namespace Entitlements.Application.Commands.SignupContent.DeleteSignupCustomerLo
 /// <summary>
 /// Represents the DeleteSignupCustomerLogoCommand type.
 /// </summary>
-public sealed record DeleteSignupCustomerLogoCommand(string Id) : ICommand, IInvalidatesCache
+public sealed record DeleteSignupCustomerLogoCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["SignupCustomerLogo:"];
 }

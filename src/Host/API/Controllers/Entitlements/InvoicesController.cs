@@ -1,17 +1,16 @@
-﻿using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
+﻿using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
+using Core.Application.DataExchange;
+using Core.Infrastructure.Architecture;
+using Entitlements.Application.Commands.Billing.SendInvoiceEmail;
+using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Billing.GetInvoiceById;
 using Entitlements.Application.Queries.Billing.GetInvoicePdf;
 using Entitlements.Application.Queries.Billing.GetInvoices;
 using Entitlements.Application.Queries.Commissions.GetTransactionsByTenant;
-using API.Extensions;
-using Asp.Versioning;
-using Core.Application.Authorization;
-using Core.Application.Common;
-using Core.Infrastructure.Architecture;
-
-using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -26,6 +25,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("invoices")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -50,12 +50,15 @@ public class InvoicesController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? status = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
 
         var result = await _mediator.Send(
-            new GetInvoicesQuery(tenantId, page, pageSize, status), ct);
+            new GetInvoicesQuery(tenantId, page, pageSize, status),
+            ct
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -78,18 +81,22 @@ public class InvoicesController : ControllerBase
     /// Get paginated payment transactions for a specific tenant.
     /// </summary>
     [HttpGet("transactions")]
+    [API.Filters.Resource("transactions")]
     [PermissionRequired("transactions.view")]
     [ProducesResponseType(typeof(PagedResult<PaymentTransactionResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTransactions(
         [FromQuery] string tenantId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
 
         var result = await _mediator.Send(
-            new GetTransactionsByTenantQuery(tenantId, page, pageSize), ct);
+            new GetTransactionsByTenantQuery(tenantId, page, pageSize),
+            ct
+        );
 
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
@@ -108,6 +115,7 @@ public class InvoicesController : ControllerBase
         if (!result.IsSuccess)
             return this.ErrorResult(result.Error);
 
+        HttpContext.Items[FieldLevelSecurityKeys.SelfEnforced] = true;
         return File(result.Value, "application/pdf", $"invoice-{id}.pdf");
     }
 
@@ -122,10 +130,13 @@ public class InvoicesController : ControllerBase
     public async Task<IActionResult> SendInvoiceEmail(
         string id,
         [FromBody] SendInvoiceEmailRequest? request = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(
-            new SendInvoiceEmailCommand(id, request?.OverrideEmail), ct);
+            new SendInvoiceEmailCommand(id, request?.OverrideEmail),
+            ct
+        );
 
         return result.IsSuccess
             ? Ok(new { message = "Invoice email sent successfully." })

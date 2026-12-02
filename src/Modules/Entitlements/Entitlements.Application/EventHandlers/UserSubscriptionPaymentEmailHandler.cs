@@ -2,13 +2,12 @@
 
 using System.Net;
 using System.Text.RegularExpressions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Events;
 using Entitlements.Application.Emails;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
-
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -88,7 +87,8 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
         IEmailSender emailSender,
         ITenantUrlResolver urlResolver,
         ICurrentUser currentUser,
-        ILogger<UserSubscriptionPaymentEmailHandler> logger)
+        ILogger<UserSubscriptionPaymentEmailHandler> logger
+    )
     {
         _userInfoResolver = userInfoResolver;
         _tenantInfoResolver = tenantInfoResolver;
@@ -101,7 +101,8 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
 
     public async Task Handle(
         DomainEventNotification<UserSubscriptionActivatedByPaymentEvent> notification,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var @event = notification.Event;
 
@@ -109,7 +110,10 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
         {
             _logger.LogInformation(
                 "Processing subscription email for Sub {SubId} (User: {UserId}, Tenant: {TenantId})",
-                @event.UserSubscriptionId, @event.UserId, @event.TenantId);
+                @event.UserSubscriptionId,
+                @event.UserId,
+                @event.TenantId
+            );
 
             // ── 1. Resolve user info ──
             var userInfo = await _userInfoResolver.GetByIdAsync(@event.UserId, ct);
@@ -138,7 +142,11 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
             // inside their own authenticated request. The common path here is a Stripe/Stripe
             // Connect webhook, which is unauthenticated, so this resolves to its "en" fallback in
             // that case. This is a best-effort signal, not a real user-locale-preference lookup.
-            var rtl = string.Equals(_currentUser.Language, "ar", StringComparison.OrdinalIgnoreCase);
+            var rtl = string.Equals(
+                _currentUser.Language,
+                "ar",
+                StringComparison.OrdinalIgnoreCase
+            );
 
             // ── 3. Resolve plan info ──
             var plan = await _planRepo.GetByIdAsync(@event.TenantPlanId, ct);
@@ -150,10 +158,11 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
                 "Monthly" => "Monthly",
                 "Yearly" => "Annual",
                 "Lifetime" => "One-Time (Lifetime)",
-                _ => @event.BillingCycle
+                _ => @event.BillingCycle,
             };
 
-            var receiptNumber = $"RCT-{DateTime.UtcNow:yyyyMMdd}-{@event.UserSubscriptionId.ToString()[..8].ToUpperInvariant()}";
+            var receiptNumber =
+                $"RCT-{DateTime.UtcNow:yyyyMMdd}-{@event.UserSubscriptionId.ToString()[..8].ToUpperInvariant()}";
             var currency = @event.Currency.ToUpperInvariant();
             var amountFormatted = $"{@event.AmountPaid:N2}";
             var paymentDate = DateTime.UtcNow;
@@ -167,55 +176,110 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
             };
 
             // Build the TENANT's client-facing app URL (NOT the admin portal)
-            var dashboardUrl = tenantInfo != null
-                ? await _urlResolver.GetTenantUrlAsync(@event.TenantId, tenantCode, "dashboard", ct)
-                : _urlResolver.GetPlatformUrl("dashboard");
+            var dashboardUrl =
+                tenantInfo != null
+                    ? await _urlResolver.GetTenantUrlAsync(
+                        @event.TenantId,
+                        tenantCode,
+                        "dashboard",
+                        ct
+                    )
+                    : _urlResolver.GetPlatformUrl("dashboard");
 
             // ── 5. Generate PDF receipt ──
             byte[]? pdfBytes = null;
             try
             {
                 pdfBytes = GeneratePdfReceipt(
-                    receiptNumber, paymentDate, userInfo.Name, userInfo.Email,
-                    brandName, logoUrl, primaryColor, primaryForeground, planName, billingCycleDisplay,
-                    @event.AmountPaid, currency, nextRenewalDate, @event.PaymentIntentId, rtl);
+                    receiptNumber,
+                    paymentDate,
+                    userInfo.Name,
+                    userInfo.Email,
+                    brandName,
+                    logoUrl,
+                    primaryColor,
+                    primaryForeground,
+                    planName,
+                    billingCycleDisplay,
+                    @event.AmountPaid,
+                    currency,
+                    nextRenewalDate,
+                    @event.PaymentIntentId,
+                    rtl
+                );
             }
             catch (Exception pdfEx)
             {
-                _logger.LogWarning(pdfEx, "PDF generation failed for Sub {SubId}", @event.UserSubscriptionId);
+                _logger.LogWarning(
+                    pdfEx,
+                    "PDF generation failed for Sub {SubId}",
+                    @event.UserSubscriptionId
+                );
             }
 
             // ── 6. Build and send email ──
             // MailMessage.Subject rejects CR/LF outright, so an unfolded plan name would throw
             // into the outer catch and silently cost the user their confirmation entirely.
             var subject = $"Subscription Confirmed — Welcome to {SingleLine(planName)}!";
-            var brand = new TenantBrandPalette(primaryColor, secondaryColor, primaryForeground, logoUrl, Html(brandName));
+            var brand = new TenantBrandPalette(
+                primaryColor,
+                secondaryColor,
+                primaryForeground,
+                logoUrl,
+                Html(brandName)
+            );
             var body = BuildConfirmationEmail(
-                userInfo.Name, brand, planName, billingCycleDisplay, amountFormatted, currency,
-                nextRenewalDate, receiptNumber, dashboardUrl, paymentDate, rtl);
+                userInfo.Name,
+                brand,
+                planName,
+                billingCycleDisplay,
+                amountFormatted,
+                currency,
+                nextRenewalDate,
+                receiptNumber,
+                dashboardUrl,
+                paymentDate,
+                rtl
+            );
 
             // A brand written entirely in a non-Latin script sanitizes to nothing, so the brand
             // segment is dropped rather than emitting a leading separator.
             var fileNameBrand = SafeFileNameBrand(brandName);
-            var attachmentName = fileNameBrand.Length > 0
-                ? $"{fileNameBrand}-Receipt-{receiptNumber}.pdf"
-                : $"Receipt-{receiptNumber}.pdf";
+            var attachmentName =
+                fileNameBrand.Length > 0
+                    ? $"{fileNameBrand}-Receipt-{receiptNumber}.pdf"
+                    : $"Receipt-{receiptNumber}.pdf";
 
-            var attachments = pdfBytes != null
-                ? new[] { new EmailAttachment(attachmentName, pdfBytes, "application/pdf") }
-                : Array.Empty<EmailAttachment>();
+            var attachments =
+                pdfBytes != null
+                    ? new[] { new EmailAttachment(attachmentName, pdfBytes, "application/pdf") }
+                    : Array.Empty<EmailAttachment>();
 
-            await _emailSender.ForRole(EmailSenderRole.Billing).SendEmailAsync(
-                recipient: userInfo.Email, subject: subject, body: body,
-                cc: null, bcc: null, attachments: attachments, cancellationToken: ct);
+            await _emailSender
+                .ForRole(EmailSenderRole.Billing)
+                .SendEmailAsync(
+                    recipient: userInfo.Email,
+                    subject: subject,
+                    body: body,
+                    cc: null,
+                    bcc: null,
+                    attachments: attachments,
+                    cancellationToken: ct
+                );
 
             _logger.LogInformation(
                 "Subscription email sent for subscription {SubscriptionId} (Receipt: {Receipt})",
-                @event.UserSubscriptionId, receiptNumber);
+                @event.UserSubscriptionId,
+                receiptNumber
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed subscription email for Sub {SubId}", @event.UserSubscriptionId);
+            _logger.LogError(
+                ex,
+                "Failed subscription email for Sub {SubId}",
+                @event.UserSubscriptionId
+            );
         }
     }
 
@@ -236,11 +300,18 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
     /// which performs no sanitization of its own.
     /// </remarks>
     private static string BuildConfirmationEmail(
-        string userName, TenantBrandPalette brand,
-        string planName, string billingCycle,
-        string amount, string currency, string? nextRenewalDate,
-        string receiptNumber, string dashboardUrl, DateTime paymentDate,
-        bool rtl)
+        string userName,
+        TenantBrandPalette brand,
+        string planName,
+        string billingCycle,
+        string amount,
+        string currency,
+        string? nextRenewalDate,
+        string receiptNumber,
+        string dashboardUrl,
+        DateTime paymentDate,
+        bool rtl
+    )
     {
         // The card interior is a light surface, so the brand colour cannot be used as text there.
         var primaryOnLight = TextOnLight(brand.PrimaryColor);
@@ -256,25 +327,49 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
         var detailRows = new List<string>
         {
             TenantBrandedEmailTheme.Row("Plan", safePlanName, rtl, isLast: false),
-            TenantBrandedEmailTheme.Row("Billing Cycle", safeBillingCycle, rtl, isLast: nextRenewalDate == null),
+            TenantBrandedEmailTheme.Row(
+                "Billing Cycle",
+                safeBillingCycle,
+                rtl,
+                isLast: nextRenewalDate == null
+            ),
         };
         if (nextRenewalDate != null)
-            detailRows.Add(TenantBrandedEmailTheme.Row("Next Renewal", Html(nextRenewalDate), rtl, isLast: true));
+            detailRows.Add(
+                TenantBrandedEmailTheme.Row(
+                    "Next Renewal",
+                    Html(nextRenewalDate),
+                    rtl,
+                    isLast: true
+                )
+            );
 
         var detailsCard = TenantBrandedEmailTheme.Card(
             TenantBrandedEmailTheme.Rows([.. detailRows]),
             heading: "Subscription Details",
             headingColor: primaryOnLight,
-            rtl: rtl);
+            rtl: rtl
+        );
 
         var paymentSummary = TenantBrandedEmailTheme.PaymentSummary(
-            $"Receipt {safeReceiptNumber}", $"{safeCurrency} {safeAmount}", "✓ Paid",
-            paymentDate.ToString("MMM dd, yyyy"), rtl);
+            $"Receipt {safeReceiptNumber}",
+            $"{safeCurrency} {safeAmount}",
+            "✓ Paid",
+            paymentDate.ToString("MMM dd, yyyy"),
+            rtl
+        );
 
-        var cta = TenantBrandedEmailTheme.Button(safeDashboardUrl, "Go to My Account →", brand, rtl);
+        var cta = TenantBrandedEmailTheme.Button(
+            safeDashboardUrl,
+            "Go to My Account →",
+            brand,
+            rtl
+        );
 
         var notice = TenantBrandedEmailTheme.Notice(
-            "📎 Your payment receipt is attached to this email.", rtl);
+            "📎 Your payment receipt is attached to this email.",
+            rtl
+        );
 
         var intro = TenantBrandedEmailTheme.P(
             $"""
@@ -283,7 +378,8 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
             {TenantBrandedEmailTheme.Em(safePlanName, primaryOnLight)} plan with
             {TenantBrandedEmailTheme.Strong(brand.BrandName)} is now fully active.
             """,
-            rtl);
+            rtl
+        );
 
         var contentHtml = string.Concat(intro, detailsCard, paymentSummary, cta, notice);
 
@@ -293,7 +389,8 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
             tagline: $"Your {safePlanName} plan is now active",
             contentHtml: contentHtml,
             rtl: rtl,
-            footerNote: $"Questions? Contact {TenantBrandedEmailTheme.Strong(brand.BrandName)} support.");
+            footerNote: $"Questions? Contact {TenantBrandedEmailTheme.Strong(brand.BrandName)} support."
+        );
     }
 
     // ════════════════════════════════════════════════════════════════════════════
@@ -304,12 +401,22 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
     // ════════════════════════════════════════════════════════════════════════════
 
     private static byte[] GeneratePdfReceipt(
-        string receiptNumber, DateTime paymentDate,
-        string userName, string userEmail,
-        string brandName, string? logoUrl, string primaryColor, string primaryForeground,
-        string planName, string billingCycle,
-        decimal amount, string currency, string? nextRenewalDate,
-        string paymentIntentId, bool rtl)
+        string receiptNumber,
+        DateTime paymentDate,
+        string userName,
+        string userEmail,
+        string brandName,
+        string? logoUrl,
+        string primaryColor,
+        string primaryForeground,
+        string planName,
+        string billingCycle,
+        decimal amount,
+        string currency,
+        string? nextRenewalDate,
+        string paymentIntentId,
+        bool rtl
+    )
     {
         // Derive a darker shade for headers (simple approach: use primary as-is)
         var headerBg = primaryColor;
@@ -322,183 +429,407 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
         var headerFgMuted = $"#B3{primaryForeground[1..]}";
         var headerFgFaint = $"#99{primaryForeground[1..]}";
 
-        return Document.Create(container =>
-        {
-            container.Page(page =>
+        return Document
+            .Create(container =>
             {
-                page.Size(PageSizes.A4);
-                page.Margin(0);
-                page.PageColor(Colors.White);
-
-                // ContentFromRightToLeft mirrors row order and default text alignment for the
-                // whole page, per QuestPDF's own content-direction contract. It does NOT flip the
-                // explicit .AlignRight()/.AlignLeft() calls used throughout this method for
-                // "trailing edge of the row" columns (amount, date, badge) — those stay visually
-                // on the right even in RTL unless each one is converted to a direction-aware
-                // helper, which is a larger, higher-risk rewrite left as follow-up work.
-                if (rtl)
-                    page.ContentFromRightToLeft();
-
-                // The default font here (QuestPDF's bundled Lato) carries no Arabic glyphs. These
-                // are common Windows-shipped families with Arabic coverage — see
-                // ArabicCapablePdfFontFamilies for why this is a best-effort choice, not a
-                // guaranteed one, on non-Windows hosts.
-                page.DefaultTextStyle(x =>
+                container.Page(page =>
                 {
-                    var style = x.FontSize(10).FontColor(TextPrimary);
-                    return rtl ? style.FontFamily(ArabicCapablePdfFontFamilies) : style;
-                });
+                    page.Size(PageSizes.A4);
+                    page.Margin(0);
+                    page.PageColor(Colors.White);
 
-                // ── Header — Tenant branded ──
-                page.Header().Background(headerBg).Padding(30).Row(row =>
-                {
-                    row.RelativeItem().Column(column =>
+                    // ContentFromRightToLeft mirrors row order and default text alignment for the
+                    // whole page, per QuestPDF's own content-direction contract. It does NOT flip the
+                    // explicit .AlignRight()/.AlignLeft() calls used throughout this method for
+                    // "trailing edge of the row" columns (amount, date, badge) — those stay visually
+                    // on the right even in RTL unless each one is converted to a direction-aware
+                    // helper, which is a larger, higher-risk rewrite left as follow-up work.
+                    if (rtl)
+                        page.ContentFromRightToLeft();
+
+                    // The default font here (QuestPDF's bundled Lato) carries no Arabic glyphs. These
+                    // are common Windows-shipped families with Arabic coverage — see
+                    // ArabicCapablePdfFontFamilies for why this is a best-effort choice, not a
+                    // guaranteed one, on non-Windows hosts.
+                    page.DefaultTextStyle(x =>
                     {
-                        // Tenant brand name (not SCRIPE)
-                        column.Item().Text(brandName).FontSize(22).Bold().FontColor(primaryForeground);
-                        column.Item().PaddingTop(2).Text("Payment Receipt").FontSize(10).FontColor(headerFgMuted);
-                        column.Item().PaddingTop(14).Text($"Receipt #{receiptNumber}")
-                            .FontSize(15).SemiBold().FontColor(primaryForeground);
+                        var style = x.FontSize(10).FontColor(TextPrimary);
+                        return rtl ? style.FontFamily(ArabicCapablePdfFontFamilies) : style;
                     });
 
-                    row.ConstantItem(130).AlignRight().AlignTop().Column(column =>
-                    {
-                        column.Item()
-                            .Background("#D1FAE5").Padding(6).PaddingHorizontal(14)
-                            .AlignCenter().Text("PAID").FontSize(11).Bold().FontColor("#065F46");
-                        column.Item().PaddingTop(10).AlignRight().Text(text =>
+                    // ── Header — Tenant branded ──
+                    page.Header()
+                        .Background(headerBg)
+                        .Padding(30)
+                        .Row(row =>
                         {
-                            text.Span("Date: ").FontColor(headerFgFaint).FontSize(9);
-                            text.Span($"{paymentDate:MMM dd, yyyy}").FontColor(primaryForeground).FontSize(9);
+                            row.RelativeItem()
+                                .Column(column =>
+                                {
+                                    // Tenant brand name (not SCRIPE)
+                                    column
+                                        .Item()
+                                        .Text(brandName)
+                                        .FontSize(22)
+                                        .Bold()
+                                        .FontColor(primaryForeground);
+                                    column
+                                        .Item()
+                                        .PaddingTop(2)
+                                        .Text("Payment Receipt")
+                                        .FontSize(10)
+                                        .FontColor(headerFgMuted);
+                                    column
+                                        .Item()
+                                        .PaddingTop(14)
+                                        .Text($"Receipt #{receiptNumber}")
+                                        .FontSize(15)
+                                        .SemiBold()
+                                        .FontColor(primaryForeground);
+                                });
+
+                            row.ConstantItem(130)
+                                .AlignRight()
+                                .AlignTop()
+                                .Column(column =>
+                                {
+                                    column
+                                        .Item()
+                                        .Background("#D1FAE5")
+                                        .Padding(6)
+                                        .PaddingHorizontal(14)
+                                        .AlignCenter()
+                                        .Text("PAID")
+                                        .FontSize(11)
+                                        .Bold()
+                                        .FontColor("#065F46");
+                                    column
+                                        .Item()
+                                        .PaddingTop(10)
+                                        .AlignRight()
+                                        .Text(text =>
+                                        {
+                                            text.Span("Date: ")
+                                                .FontColor(headerFgFaint)
+                                                .FontSize(9);
+                                            text.Span($"{paymentDate:MMM dd, yyyy}")
+                                                .FontColor(primaryForeground)
+                                                .FontSize(9);
+                                        });
+                                });
                         });
-                    });
-                });
 
-                // ── Content ──
-                page.Content().Padding(30).Column(column =>
-                {
-                    column.Spacing(8);
-
-                    // Billed To & Payment Details
-                    column.Item().Row(row =>
-                    {
-                        row.RelativeItem().Background(BgLight).Border(1).BorderColor(BorderColor).Padding(16).Column(col =>
+                    // ── Content ──
+                    page.Content()
+                        .Padding(30)
+                        .Column(column =>
                         {
-                            col.Item().Text("BILLED TO").FontSize(8).Bold().FontColor(headerOnLight).LetterSpacing(1);
-                            col.Item().PaddingTop(6).Text(userName).FontSize(12).SemiBold();
-                            col.Item().PaddingTop(2).Text(userEmail).FontSize(9).FontColor(TextSecondary);
-                        });
+                            column.Spacing(8);
 
-                        row.ConstantItem(20);
+                            // Billed To & Payment Details
+                            column
+                                .Item()
+                                .Row(row =>
+                                {
+                                    row.RelativeItem()
+                                        .Background(BgLight)
+                                        .Border(1)
+                                        .BorderColor(BorderColor)
+                                        .Padding(16)
+                                        .Column(col =>
+                                        {
+                                            col.Item()
+                                                .Text("BILLED TO")
+                                                .FontSize(8)
+                                                .Bold()
+                                                .FontColor(headerOnLight)
+                                                .LetterSpacing(1);
+                                            col.Item()
+                                                .PaddingTop(6)
+                                                .Text(userName)
+                                                .FontSize(12)
+                                                .SemiBold();
+                                            col.Item()
+                                                .PaddingTop(2)
+                                                .Text(userEmail)
+                                                .FontSize(9)
+                                                .FontColor(TextSecondary);
+                                        });
 
-                        row.RelativeItem().Background(BgLight).Border(1).BorderColor(BorderColor).Padding(16).Column(col =>
-                        {
-                            col.Item().Text("FROM").FontSize(8).Bold().FontColor(headerOnLight).LetterSpacing(1);
-                            col.Item().PaddingTop(6).Text(brandName).FontSize(12).SemiBold();
-                            col.Item().PaddingTop(3).Row(r =>
+                                    row.ConstantItem(20);
+
+                                    row.RelativeItem()
+                                        .Background(BgLight)
+                                        .Border(1)
+                                        .BorderColor(BorderColor)
+                                        .Padding(16)
+                                        .Column(col =>
+                                        {
+                                            col.Item()
+                                                .Text("FROM")
+                                                .FontSize(8)
+                                                .Bold()
+                                                .FontColor(headerOnLight)
+                                                .LetterSpacing(1);
+                                            col.Item()
+                                                .PaddingTop(6)
+                                                .Text(brandName)
+                                                .FontSize(12)
+                                                .SemiBold();
+                                            col.Item()
+                                                .PaddingTop(3)
+                                                .Row(r =>
+                                                {
+                                                    r.RelativeItem()
+                                                        .Text("Payment Method")
+                                                        .FontSize(9)
+                                                        .FontColor(TextSecondary);
+                                                    r.RelativeItem()
+                                                        .AlignRight()
+                                                        .Text("Online Payment")
+                                                        .FontSize(9)
+                                                        .SemiBold();
+                                                });
+                                        });
+                                });
+
+                            column.Item().PaddingTop(12);
+
+                            // Line Items Table
+                            column
+                                .Item()
+                                .Table(table =>
+                                {
+                                    table.ColumnsDefinition(columns =>
+                                    {
+                                        columns.ConstantColumn(35);
+                                        columns.RelativeColumn(4);
+                                        columns.RelativeColumn();
+                                        columns.RelativeColumn(1.2f);
+                                    });
+
+                                    table.Header(header =>
+                                    {
+                                        header
+                                            .Cell()
+                                            .Background(headerBg)
+                                            .Padding(8)
+                                            .Text("#")
+                                            .FontSize(9)
+                                            .Bold()
+                                            .FontColor(primaryForeground);
+                                        header
+                                            .Cell()
+                                            .Background(headerBg)
+                                            .Padding(8)
+                                            .Text("Description")
+                                            .FontSize(9)
+                                            .Bold()
+                                            .FontColor(primaryForeground);
+                                        header
+                                            .Cell()
+                                            .Background(headerBg)
+                                            .Padding(8)
+                                            .AlignRight()
+                                            .Text("Billing Cycle")
+                                            .FontSize(9)
+                                            .Bold()
+                                            .FontColor(primaryForeground);
+                                        header
+                                            .Cell()
+                                            .Background(headerBg)
+                                            .Padding(8)
+                                            .AlignRight()
+                                            .Text("Amount")
+                                            .FontSize(9)
+                                            .Bold()
+                                            .FontColor(primaryForeground);
+                                    });
+
+                                    table
+                                        .Cell()
+                                        .BorderBottom(1)
+                                        .BorderColor(BorderColor)
+                                        .Padding(8)
+                                        .Text("1")
+                                        .FontSize(9);
+                                    table
+                                        .Cell()
+                                        .BorderBottom(1)
+                                        .BorderColor(BorderColor)
+                                        .Padding(8)
+                                        .Text($"{planName} Subscription")
+                                        .FontSize(9);
+                                    table
+                                        .Cell()
+                                        .BorderBottom(1)
+                                        .BorderColor(BorderColor)
+                                        .Padding(8)
+                                        .AlignRight()
+                                        .Text(billingCycle)
+                                        .FontSize(9);
+                                    table
+                                        .Cell()
+                                        .BorderBottom(1)
+                                        .BorderColor(BorderColor)
+                                        .Padding(8)
+                                        .AlignRight()
+                                        .Text($"{currency} {amount:N2}")
+                                        .FontSize(9)
+                                        .SemiBold();
+                                });
+
+                            column.Item().PaddingTop(10);
+
+                            // Total
+                            column
+                                .Item()
+                                .AlignRight()
+                                .Width(240)
+                                .Column(totalsCol =>
+                                {
+                                    totalsCol
+                                        .Item()
+                                        .PaddingVertical(4)
+                                        .LineHorizontal(1)
+                                        .LineColor(BorderColor);
+                                    totalsCol
+                                        .Item()
+                                        .Background(headerBg)
+                                        .Padding(10)
+                                        .Row(r =>
+                                        {
+                                            r.RelativeItem()
+                                                .Text($"TOTAL ({currency})")
+                                                .FontSize(11)
+                                                .Bold()
+                                                .FontColor(primaryForeground);
+                                            r.ConstantItem(100)
+                                                .AlignRight()
+                                                .Text($"{amount:N2}")
+                                                .FontSize(14)
+                                                .Bold()
+                                                .FontColor(primaryForeground);
+                                        });
+                                });
+
+                            // Next Renewal
+                            if (nextRenewalDate != null)
                             {
-                                r.RelativeItem().Text("Payment Method").FontSize(9).FontColor(TextSecondary);
-                                r.RelativeItem().AlignRight().Text("Online Payment").FontSize(9).SemiBold();
-                            });
+                                column
+                                    .Item()
+                                    .PaddingTop(16)
+                                    .Background("#FFFBEB")
+                                    .Border(1)
+                                    .BorderColor("#FDE68A")
+                                    .Padding(14)
+                                    .Row(r =>
+                                    {
+                                        r.ConstantItem(24).AlignMiddle().Text("📅").FontSize(14);
+                                        r.RelativeItem()
+                                            .AlignMiddle()
+                                            .PaddingLeft(8)
+                                            .Column(c =>
+                                            {
+                                                c.Item()
+                                                    .Text("Next Renewal")
+                                                    .FontSize(11)
+                                                    .SemiBold()
+                                                    .FontColor("#92400E");
+                                                c.Item()
+                                                    .PaddingTop(2)
+                                                    .Text(
+                                                        $"Your subscription will automatically renew on {nextRenewalDate}."
+                                                    )
+                                                    .FontSize(9)
+                                                    .FontColor("#78350F");
+                                            });
+                                    });
+                            }
+
+                            // Payment Confirmation
+                            column
+                                .Item()
+                                .PaddingTop(16)
+                                .Background("#F0FDF4")
+                                .Border(1)
+                                .BorderColor("#BBF7D0")
+                                .Padding(14)
+                                .Row(r =>
+                                {
+                                    r.ConstantItem(24)
+                                        .AlignMiddle()
+                                        .Text("✓")
+                                        .FontSize(16)
+                                        .FontColor(SuccessGreen);
+                                    r.RelativeItem()
+                                        .AlignMiddle()
+                                        .PaddingLeft(8)
+                                        .Column(c =>
+                                        {
+                                            c.Item()
+                                                .Text("Payment Successful")
+                                                .FontSize(11)
+                                                .SemiBold()
+                                                .FontColor("#065F46");
+                                            c.Item()
+                                                .PaddingTop(2)
+                                                .Text(
+                                                    $"Processed on {paymentDate:MMM dd, yyyy}. Thank you for subscribing."
+                                                )
+                                                .FontSize(9)
+                                                .FontColor("#166534");
+                                        });
+                                });
+
+                            column
+                                .Item()
+                                .PaddingTop(12)
+                                .Text(text =>
+                                {
+                                    text.Span("Reference: ").FontSize(8).FontColor(TextMuted);
+                                    text.Span(paymentIntentId).FontSize(8).FontColor(TextSecondary);
+                                });
                         });
-                    });
 
-                    column.Item().PaddingTop(12);
-
-                    // Line Items Table
-                    column.Item().Table(table =>
-                    {
-                        table.ColumnsDefinition(columns =>
+                    // ── Footer — Tenant branded ──
+                    page.Footer()
+                        .BorderTop(1)
+                        .BorderColor(BorderColor)
+                        .Padding(16)
+                        .PaddingHorizontal(30)
+                        .Row(row =>
                         {
-                            columns.ConstantColumn(35);
-                            columns.RelativeColumn(4);
-                            columns.RelativeColumn();
-                            columns.RelativeColumn(1.2f);
+                            row.RelativeItem()
+                                .Column(col =>
+                                {
+                                    col.Item()
+                                        .Text($"{brandName} — Payment Receipt")
+                                        .FontSize(8)
+                                        .SemiBold()
+                                        .FontColor(headerOnLight);
+                                    col.Item()
+                                        .PaddingTop(2)
+                                        .Text(
+                                            "This is a system-generated receipt. No signature required."
+                                        )
+                                        .FontSize(7)
+                                        .FontColor(TextMuted);
+                                });
+                            row.ConstantItem(80)
+                                .AlignRight()
+                                .AlignBottom()
+                                .Text(text =>
+                                {
+                                    text.Span("Page ").FontSize(8).FontColor(TextMuted);
+                                    text.CurrentPageNumber().FontSize(8).FontColor(TextSecondary);
+                                    text.Span(" / ").FontSize(8).FontColor(TextMuted);
+                                    text.TotalPages().FontSize(8).FontColor(TextSecondary);
+                                });
                         });
-
-                        table.Header(header =>
-                        {
-                            header.Cell().Background(headerBg).Padding(8).Text("#").FontSize(9).Bold().FontColor(primaryForeground);
-                            header.Cell().Background(headerBg).Padding(8).Text("Description").FontSize(9).Bold().FontColor(primaryForeground);
-                            header.Cell().Background(headerBg).Padding(8).AlignRight().Text("Billing Cycle").FontSize(9).Bold().FontColor(primaryForeground);
-                            header.Cell().Background(headerBg).Padding(8).AlignRight().Text("Amount").FontSize(9).Bold().FontColor(primaryForeground);
-                        });
-
-                        table.Cell().BorderBottom(1).BorderColor(BorderColor).Padding(8).Text("1").FontSize(9);
-                        table.Cell().BorderBottom(1).BorderColor(BorderColor).Padding(8).Text($"{planName} Subscription").FontSize(9);
-                        table.Cell().BorderBottom(1).BorderColor(BorderColor).Padding(8).AlignRight().Text(billingCycle).FontSize(9);
-                        table.Cell().BorderBottom(1).BorderColor(BorderColor).Padding(8).AlignRight()
-                            .Text($"{currency} {amount:N2}").FontSize(9).SemiBold();
-                    });
-
-                    column.Item().PaddingTop(10);
-
-                    // Total
-                    column.Item().AlignRight().Width(240).Column(totalsCol =>
-                    {
-                        totalsCol.Item().PaddingVertical(4).LineHorizontal(1).LineColor(BorderColor);
-                        totalsCol.Item().Background(headerBg).Padding(10).Row(r =>
-                        {
-                            r.RelativeItem().Text($"TOTAL ({currency})").FontSize(11).Bold().FontColor(primaryForeground);
-                            r.ConstantItem(100).AlignRight().Text($"{amount:N2}").FontSize(14).Bold().FontColor(primaryForeground);
-                        });
-                    });
-
-                    // Next Renewal
-                    if (nextRenewalDate != null)
-                    {
-                        column.Item().PaddingTop(16).Background("#FFFBEB").Border(1).BorderColor("#FDE68A")
-                            .Padding(14).Row(r =>
-                        {
-                            r.ConstantItem(24).AlignMiddle().Text("📅").FontSize(14);
-                            r.RelativeItem().AlignMiddle().PaddingLeft(8).Column(c =>
-                            {
-                                c.Item().Text("Next Renewal").FontSize(11).SemiBold().FontColor("#92400E");
-                                c.Item().PaddingTop(2).Text($"Your subscription will automatically renew on {nextRenewalDate}.")
-                                    .FontSize(9).FontColor("#78350F");
-                            });
-                        });
-                    }
-
-                    // Payment Confirmation
-                    column.Item().PaddingTop(16).Background("#F0FDF4").Border(1).BorderColor("#BBF7D0")
-                        .Padding(14).Row(r =>
-                    {
-                        r.ConstantItem(24).AlignMiddle().Text("✓").FontSize(16).FontColor(SuccessGreen);
-                        r.RelativeItem().AlignMiddle().PaddingLeft(8).Column(c =>
-                        {
-                            c.Item().Text("Payment Successful").FontSize(11).SemiBold().FontColor("#065F46");
-                            c.Item().PaddingTop(2).Text($"Processed on {paymentDate:MMM dd, yyyy}. Thank you for subscribing.")
-                                .FontSize(9).FontColor("#166534");
-                        });
-                    });
-
-                    column.Item().PaddingTop(12).Text(text =>
-                    {
-                        text.Span("Reference: ").FontSize(8).FontColor(TextMuted);
-                        text.Span(paymentIntentId).FontSize(8).FontColor(TextSecondary);
-                    });
                 });
-
-                // ── Footer — Tenant branded ──
-                page.Footer().BorderTop(1).BorderColor(BorderColor).Padding(16).PaddingHorizontal(30).Row(row =>
-                {
-                    row.RelativeItem().Column(col =>
-                    {
-                        col.Item().Text($"{brandName} — Payment Receipt").FontSize(8).SemiBold().FontColor(headerOnLight);
-                        col.Item().PaddingTop(2).Text("This is a system-generated receipt. No signature required.")
-                            .FontSize(7).FontColor(TextMuted);
-                    });
-                    row.ConstantItem(80).AlignRight().AlignBottom().Text(text =>
-                    {
-                        text.Span("Page ").FontSize(8).FontColor(TextMuted);
-                        text.CurrentPageNumber().FontSize(8).FontColor(TextSecondary);
-                        text.Span(" / ").FontSize(8).FontColor(TextMuted);
-                        text.TotalPages().FontSize(8).FontColor(TextSecondary);
-                    });
-                });
-            });
-        }).GeneratePdf();
+            })
+            .GeneratePdf();
     }
 
     // ════════════════════════════════════════════════════════════════════════════
@@ -580,11 +911,12 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
         return (lighter + 0.05) / (darker + 0.05);
     }
 
-    private static (int R, int G, int B) ParseHex(string hex) => (
-        Convert.ToInt32(hex.Substring(1, 2), 16),
-        Convert.ToInt32(hex.Substring(3, 2), 16),
-        Convert.ToInt32(hex.Substring(5, 2), 16)
-    );
+    private static (int R, int G, int B) ParseHex(string hex) =>
+        (
+            Convert.ToInt32(hex.Substring(1, 2), 16),
+            Convert.ToInt32(hex.Substring(3, 2), 16),
+            Convert.ToInt32(hex.Substring(5, 2), 16)
+        );
 
     private static double ContrastOnWhite(int r, int g, int b) =>
         1.05 / (RelativeLuminance(r, g, b) + 0.05);
@@ -612,10 +944,11 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
         if (string.IsNullOrWhiteSpace(value))
             return null;
 
-        return Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri)
+        return
+            Uri.TryCreate(value.Trim(), UriKind.Absolute, out var uri)
             && uri.Scheme == Uri.UriSchemeHttps
-                ? uri.AbsoluteUri
-                : null;
+            ? uri.AbsoluteUri
+            : null;
     }
 
     /// <summary>
@@ -633,8 +966,7 @@ public sealed partial class UserSubscriptionPaymentEmailHandler
             : collapsed;
     }
 
-    private static string SingleLine(string value) =>
-        WhitespaceRegex().Replace(value, " ").Trim();
+    private static string SingleLine(string value) => WhitespaceRegex().Replace(value, " ").Trim();
 
     [GeneratedRegex(@"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")]
     private static partial Regex HexColorRegex();

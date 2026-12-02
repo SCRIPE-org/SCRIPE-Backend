@@ -1,19 +1,20 @@
+using System;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
-using System;
 
 namespace PartyKernel.Application.Commands;
 
 /// <summary>
 /// Handler for UpdatePartyOrganizationCommand
 /// </summary>
-public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<UpdatePartyOrganizationCommand, Result>
+public sealed class UpdatePartyOrganizationCommandHandler
+    : IRequestHandler<UpdatePartyOrganizationCommand, Result>
 {
     private readonly IPartyOrganizationRepository _repository;
     private readonly IPartyRepository _partyRepository;
@@ -24,7 +25,8 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
         IPartyOrganizationRepository repository,
         IPartyRepository partyRepository,
         IPartyKernelUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _partyRepository = partyRepository;
@@ -38,7 +40,8 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("partyOrganization") }]
+            );
         }
         var id = request.Id;
 
@@ -61,28 +64,37 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "Only a party of type Organization can have a PartyOrganization record.");
+                "Only a party of type Organization can have a PartyOrganization record."
+            );
         }
 
         if (request.PartyId != entity.PartyId)
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, "An Organization profile cannot be reassigned to another Party.");
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                "An Organization profile cannot be reassigned to another Party."
+            );
         }
 
         if (!MatchesCurrentVersion(party.RowVersion, request.RowVersion))
         {
-            return Error.Conflict(ErrorCodes.ConcurrencyConflict,
-                "The Party was changed after it was read. Reload the profile and retry the update.");
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "The Party was changed after it was read. Reload the profile and retry the update."
+            );
         }
 
         // Pre-empt the DB's real unique index on PartyId (PartyOrganizationConfiguration.cs)
         // with a clean Conflict instead of an unhandled DbUpdateException at SaveChanges.
         // Excludes this entity's own id so re-saving the same PartyId isn't a false conflict.
-        if (await _repository.PartyIdExistsAsync(
+        if (
+            await _repository.PartyIdExistsAsync(
                 request.PartyId,
                 entity.TenantId ?? Guid.Empty,
                 entity.Id,
-                ct))
+                ct
+            )
+        )
         {
             return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("partyOrganization"));
         }
@@ -94,8 +106,10 @@ public sealed class UpdatePartyOrganizationCommandHandler : IRequestHandler<Upda
         var outcome = await _unitOfWork.SavePartyUpdateChangesAsync(ct);
         return outcome == PartyUpdateSaveOutcome.Saved
             ? Result.Success()
-            : Error.Conflict(ErrorCodes.ConcurrencyConflict,
-                "The Party was changed by another update. Reload the profile and retry.");
+            : Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "The Party was changed by another update. Reload the profile and retry."
+            );
     }
 
     private static bool MatchesCurrentVersion(byte[]? current, byte[]? requested) =>

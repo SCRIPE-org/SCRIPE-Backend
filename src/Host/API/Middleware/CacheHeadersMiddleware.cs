@@ -1,79 +1,176 @@
-
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 
 namespace API.Middleware;
 
 /// <summary>
-/// Middleware to add cache control headers.
+/// Enforces RFC 6749 §5.1 / OWASP ASVS V3.4 &amp; V8.1 cache-control headers across API, OIDC, and
+/// OpenIddict endpoints, guaranteeing token-bearing <c>GET</c>/<c>POST</c> responses emit
+/// <c>Cache-Control: no-store, no-cache</c> and <c>Pragma: no-cache</c> and preventing private
+/// tenant media paths from ever receiving <c>Cache-Control: public</c>.
 /// </summary>
-public sealed class CacheHeadersMiddleware
+public sealed partial class CacheHeadersMiddleware
 {
+    private static readonly string[] PrivateMediaPrefixes =
+    [
+        "/api/files/images",
+        "/api/files/videos",
+        "/api/files/pdfs",
+        "/api/files/profile-images",
+        "/api/files/admin-images",
+    ];
+
+    private static readonly string[] SessionCookieNames =
+    [
+        "scr_refresh_token",
+        "scripe_refresh_token",
+        "scr.oidc.session",
+        "scripe.oidc.session",
+        "scripe_sudo_token",
+        "scr_guest_session",
+    ];
+
     private readonly RequestDelegate _next;
     private readonly CacheHeadersOptions _options;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CacheHeadersMiddleware"/> class.
+    /// </summary>
+    /// <param name="next">The next middleware delegate in the HTTP pipeline.</param>
+    /// <param name="options">Optional cache rule configuration.</param>
     public CacheHeadersMiddleware(RequestDelegate next, CacheHeadersOptions? options = null)
     {
         _next = next;
         _options = options ?? new CacheHeadersOptions();
     }
 
+    /// <summary>
+    /// Registers a <see cref="HttpResponse.OnStarting(Func{Task})"/> callback to apply strict
+    /// cache-prevention headers before response headers are flushed to the transport.
+    /// </summary>
+    /// <param name="context">The active <see cref="HttpContext"/>.</param>
     public async Task InvokeAsync(HttpContext context)
     {
-        // Headers must be set BEFORE the response starts.
-        // We can hook into OnStarting to ensure we catch it before headers are sent.
         context.Response.OnStarting(() =>
         {
-            // Don't cache non-GET requests
-            if (context.Request.Method != HttpMethod.Get.Method)
-            {
-                return Task.CompletedTask;
-            }
-
-            // Don't cache error responses
-            if (context.Response.StatusCode >= 400)
-            {
-                return Task.CompletedTask;
-            }
-
-            // Check if path matches any cached patterns
-            var path = context.Request.Path.Value ?? "";
-
-            foreach (var rule in _options.Rules)
-            {
-                if (path.StartsWith(rule.PathPrefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    context.Response.Headers.CacheControl = $"public, max-age={rule.MaxAgeSeconds}";
-                    return Task.CompletedTask;
-                }
-            }
-
-            // Default: no-store for API responses
-            if (path.StartsWith("/api/"))
-            {
-                context.Response.Headers.CacheControl = "no-store";
-            }
-
+            ApplyCacheHeaders(context);
             return Task.CompletedTask;
         });
 
         await _next(context);
     }
-}
 
-/// <summary>
-/// Options for cache headers middleware.
-/// </summary>
-public sealed class CacheHeadersOptions
-{
-    public List<CacheRule> Rules { get; set; } =
-    [
-        new CacheRule("/api/files/images", 86400), // 1 day
-        new CacheRule("/api/files/videos", 86400),
-        new CacheRule("/api/files/pdfs", 3600), // 1 hour
-    ];
-}
+    private void ApplyCacheHeaders(HttpContext context)
+    {
+        var path = context.Request.Path.Value ?? string.Empty;
 
-/// <summary>
-/// A cache rule for a path prefix.
-/// </summary>
-public sealed record CacheRule(string PathPrefix, int MaxAgeSeconds);
+        if (IsStrictNoStoreAuthOrIdentityPath(path) || HasAmbientAuthCredentials(context.Request))
+        {
+            context.Response.Headers.CacheControl = "no-store, no-cache";
+            context.Response.Headers.Pragma = "no-cache";
+            return;
+        }
+
+        var isReadMethod =
+            HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method);
+
+        if (
+            isReadMethod
+            && context.Response.StatusCode < StatusCodes.Status400BadRequest
+            && !IsPrivateMediaOrDownloadPath(path)
+        )
+        {
+            foreach (var rule in _options.Rules)
+            {
+                if (path.StartsWith(rule.PathPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    var visibility =
+                        rule.AllowPublicCache && !HasAmbientAuthCredentials(context.Request)
+                            ? "public"
+                            : "private";
+                    context.Response.Headers.CacheControl =
+                        $"{visibility}, max-age={Math.Max(0, rule.MaxAgeSeconds)}";
+                    return;
+                }
+            }
+        }
+
+        if (IsApiOrPrivateMediaPath(path))
+        {
+            var existingCacheControl = context.Response.Headers.CacheControl.ToString();
+            if (string.IsNullOrWhiteSpace(existingCacheControl))
+            {
+                context.Response.Headers.CacheControl = "no-store";
+            }
+            else if (
+                IsPrivateMediaOrDownloadPath(path)
+                && (
+                    existingCacheControl.Contains("public", StringComparison.OrdinalIgnoreCase)
+                    || (
+                        !existingCacheControl.Contains(
+                            "no-store",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                        && !existingCacheControl.Contains(
+                            "private",
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                )
+            )
+            {
+                context.Response.Headers.CacheControl = "no-store";
+            }
+        }
+    }
+
+    private static bool IsStrictNoStoreAuthOrIdentityPath(string path) =>
+        path.StartsWith("/connect/", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(path, "/connect", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/oidc/", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(path, "/oidc", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith("/plugin-api/", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(path, "/plugin-api", StringComparison.OrdinalIgnoreCase)
+        || AuthAccountOrGuestApiRegex().IsMatch(path)
+        || AdminChangePasswordPathRegex().IsMatch(path);
+
+    private static bool IsPrivateMediaOrDownloadPath(string path) =>
+        Array.Exists(
+            PrivateMediaPrefixes,
+            prefix => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        ) || DownloadsApiRegex().IsMatch(path);
+
+    private static bool IsApiOrPrivateMediaPath(string path) =>
+        path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(path, "/api", StringComparison.OrdinalIgnoreCase)
+        || IsPrivateMediaOrDownloadPath(path);
+
+    private static bool HasAmbientAuthCredentials(HttpRequest request) =>
+        request.Headers.ContainsKey("Authorization")
+        || request.Headers.ContainsKey("X-API-Key")
+        || request.Headers.ContainsKey("X-Guest-Session")
+        || request.Headers.ContainsKey("Cookie")
+        || request.Cookies.Count > 0
+        || Array.Exists(SessionCookieNames, name => request.Cookies.ContainsKey(name));
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?(?:auth|account|venue/guest)(?:/|$)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex AuthAccountOrGuestApiRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?admins/[^/]+/change-password(?:/|$)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex AdminChangePasswordPathRegex();
+
+    [GeneratedRegex(
+        @"^/api/(?:v\d+/)?downloads(?:/|$)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        "en-US"
+    )]
+    private static partial Regex DownloadsApiRegex();
+}

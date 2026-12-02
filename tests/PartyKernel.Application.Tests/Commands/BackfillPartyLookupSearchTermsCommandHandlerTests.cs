@@ -17,7 +17,10 @@ public sealed class BackfillPartyLookupSearchTermsCommandHandlerTests
         currentUser.IsSuperAdmin.Returns(false);
         var handler = new BackfillPartyLookupSearchTermsCommandHandler(reader, currentUser);
 
-        var result = await handler.Handle(new BackfillPartyLookupSearchTermsCommand(200), CancellationToken.None);
+        var result = await handler.Handle(
+            new BackfillPartyLookupSearchTermsCommand(200),
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.TenantAccessDenied, result.Error.Code);
@@ -34,7 +37,10 @@ public sealed class BackfillPartyLookupSearchTermsCommandHandlerTests
         currentUser.IsSuperAdmin.Returns(true);
         var handler = new BackfillPartyLookupSearchTermsCommandHandler(reader, currentUser);
 
-        var result = await handler.Handle(new BackfillPartyLookupSearchTermsCommand(batchSize), CancellationToken.None);
+        var result = await handler.Handle(
+            new BackfillPartyLookupSearchTermsCommand(batchSize),
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.ValidationFailed, result.Error.Code);
@@ -50,7 +56,10 @@ public sealed class BackfillPartyLookupSearchTermsCommandHandlerTests
         currentUser.IsSuperAdmin.Returns(true);
         var handler = new BackfillPartyLookupSearchTermsCommandHandler(reader, currentUser);
 
-        var result = await handler.Handle(new BackfillPartyLookupSearchTermsCommand(200), CancellationToken.None);
+        var result = await handler.Handle(
+            new BackfillPartyLookupSearchTermsCommand(200),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal(17, result.Value);

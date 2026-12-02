@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using OrganizationCore.Application.Commands;
 
 namespace OrganizationCore.Application.Tests.Commands;

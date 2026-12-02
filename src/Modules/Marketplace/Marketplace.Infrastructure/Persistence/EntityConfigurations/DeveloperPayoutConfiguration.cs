@@ -30,7 +30,8 @@ public class DeveloperPayoutConfiguration : IEntityTypeConfiguration<DeveloperPa
 
         // A developer can receive separate payouts per currency for the same period, but
         // the database must prevent concurrent batch instances from creating duplicates.
-        builder.HasIndex(x => new
+        builder
+            .HasIndex(x => new
             {
                 x.DeveloperProfileId,
                 x.PeriodStart,
@@ -40,7 +41,8 @@ public class DeveloperPayoutConfiguration : IEntityTypeConfiguration<DeveloperPa
             .IsUnique()
             .HasDatabaseName("IX_DeveloperPayouts_Profile_Period_Currency");
 
-        builder.HasOne(x => x.DeveloperProfile)
+        builder
+            .HasOne(x => x.DeveloperProfile)
             .WithMany(x => x.Payouts)
             .HasForeignKey(x => x.DeveloperProfileId)
             .OnDelete(DeleteBehavior.Restrict);

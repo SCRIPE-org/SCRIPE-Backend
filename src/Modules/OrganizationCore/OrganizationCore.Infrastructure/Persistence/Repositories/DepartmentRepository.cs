@@ -1,10 +1,10 @@
 using Core.Domain.Specifications;
 using Core.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using OrganizationCore.Domain.Entities;
 using OrganizationCore.Domain.Interfaces;
 using OrganizationCore.Domain.Specifications;
 using OrganizationCore.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace OrganizationCore.Infrastructure.Persistence.Repositories;
 
@@ -14,7 +14,7 @@ namespace OrganizationCore.Infrastructure.Persistence.Repositories;
 public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRepository
 {
     public DepartmentRepository(OrganizationCoreDbContext context)
-    : base(context) { }
+        : base(context) { }
 
     public async Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedAsync(
         int page,
@@ -27,8 +27,10 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         // Clamp paging before Skip/Take. The controller only caps the upper bound of
         // pageSize; an unclamped page<=0 (negative OFFSET) or pageSize<=0 (invalid Take)
         // is rejected by SQL Server/PostgreSQL/Oracle and would surface as a 500.
-        if (page < 1) page = 1;
-        if (pageSize < 1) pageSize = 1;
+        if (page < 1)
+            page = 1;
+        if (pageSize < 1)
+            pageSize = 1;
 
         var query = AsNoTracking()
             .Include(d => d.BranchNavigation)
@@ -143,7 +145,8 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
             return true;
         }
 
-        return await Context.Set<Team>()
+        return await Context
+            .Set<Team>()
             .AnyAsync(e => e.DepartmentId == departmentId && !e.IsDeleted, ct);
     }
 }

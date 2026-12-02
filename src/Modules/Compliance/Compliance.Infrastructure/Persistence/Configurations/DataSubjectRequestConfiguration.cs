@@ -20,7 +20,8 @@ public class DataSubjectRequestConfiguration : IEntityTypeConfiguration<DataSubj
         builder.HasIndex(x => x.TenantId);
         builder.HasIndex(x => x.Status);
 
-        builder.HasOne(x => x.RegulationProfile)
+        builder
+            .HasOne(x => x.RegulationProfile)
             .WithMany()
             .HasForeignKey(x => x.RegulationProfileId)
             .OnDelete(DeleteBehavior.Restrict);

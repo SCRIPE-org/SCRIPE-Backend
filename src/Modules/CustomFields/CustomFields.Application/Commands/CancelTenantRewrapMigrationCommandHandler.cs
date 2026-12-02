@@ -23,7 +23,8 @@ public sealed class CancelTenantRewrapMigrationCommandHandler
         IMigrationSessionRepository sessionRepo,
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sessionRepo = sessionRepo;
         _idEncryption = idEncryption;
@@ -33,21 +34,31 @@ public sealed class CancelTenantRewrapMigrationCommandHandler
 
     public async Task<Result<bool>> Handle(
         CancelTenantRewrapMigrationCommand request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var sessionId = _idEncryption.TryDecrypt(request.SessionId);
         if (sessionId is null || sessionId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId, _l["customFields.invalidSessionId", "Invalid session identifier."]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["customFields.invalidSessionId", "Invalid session identifier."]
+            );
         }
 
         var session = await _sessionRepo.GetByIdAsync(sessionId.Value, ct);
         if (session is null)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l["customFields.sessionNotFound", "Migration session not found."]);
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l["customFields.sessionNotFound", "Migration session not found."]
+            );
         }
 
-        if (session.Status == MigrationSessionStatus.Completed || session.Status == MigrationSessionStatus.Cancelled)
+        if (
+            session.Status == MigrationSessionStatus.Completed
+            || session.Status == MigrationSessionStatus.Cancelled
+        )
         {
             return true;
         }

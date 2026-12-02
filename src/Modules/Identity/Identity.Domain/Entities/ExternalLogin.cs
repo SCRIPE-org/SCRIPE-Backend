@@ -72,7 +72,12 @@ public class ExternalLogin : AuditableEntity<Guid>
     public DateTime? LastUsedAt { get; set; }
 
     // Navigation
+    /// <summary>Navigation property to the linked administrator, if any.</summary>
     public virtual Admin? Admin { get; set; }
+
+    /// <summary>Navigation property to the linked end user, if any.</summary>
     public virtual User? User { get; set; }
+
+    /// <summary>Navigation property to the external identity provider configuration.</summary>
     public virtual IdentityProvider? IdentityProvider { get; set; }
 }

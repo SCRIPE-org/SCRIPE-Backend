@@ -21,13 +21,17 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         _httpClient = httpClient;
     }
 
-    public async Task<HashSet<string>> GetPermissionsAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<HashSet<string>> GetPermissionsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<HashSet<string>>(
                 $"api/v1/Permissions/internal/admin/{adminId}/permissions",
-                ct);
+                ct
+            );
             return response ?? new HashSet<string>();
         }
         catch
@@ -36,13 +40,17 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
-    public async Task<IReadOnlyList<string>> GetRolesAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> GetRolesAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<List<string>>(
                 $"api/v1/Permissions/internal/admin/{adminId}/roles",
-                ct);
+                ct
+            );
             return response ?? new List<string>();
         }
         catch
@@ -51,13 +59,17 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
-    public async Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<string, List<string>>> GetRestrictedFieldsAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<Dictionary<string, List<string>>>(
                 $"api/v1/Permissions/internal/admin/{adminId}/restricted-fields",
-                ct);
+                ct
+            );
             return response ?? new Dictionary<string, List<string>>();
         }
         catch
@@ -66,13 +78,17 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
-    public async Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<IReadOnlyDictionary<string, string>> GetPermissionScopesAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<Dictionary<string, string>>(
                 $"api/v1/Permissions/internal/admin/{adminId}/permission-scopes",
-                ct);
+                ct
+            );
             return response ?? new Dictionary<string, string>();
         }
         catch
@@ -81,13 +97,17 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
-    public async Task<bool> GetIsSystemProtectedAdminAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<bool> GetIsSystemProtectedAdminAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<bool>(
                 $"api/v1/Permissions/internal/admin/{adminId}/is-system-protected",
-                ct);
+                ct
+            );
             return response;
         }
         catch
@@ -96,13 +116,16 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
-    public async Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(CancellationToken ct = default)
+    public async Task<HashSet<string>> GetPlatformOnlyPermissionCodesAsync(
+        CancellationToken ct = default
+    )
     {
         try
         {
             var response = await _httpClient.GetFromJsonAsync<HashSet<string>>(
                 "api/v1/Permissions/internal/platform-only-codes",
-                ct);
+                ct
+            );
             return response ?? new HashSet<string>();
         }
         catch
@@ -120,7 +143,8 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         {
             var response = await _httpClient.GetFromJsonAsync<Guid?>(
                 "api/v1/Permissions/internal/default-tenant-id",
-                ct);
+                ct
+            );
             return response;
         }
         catch
@@ -129,9 +153,19 @@ public class HttpAdminPermissionCache : IAdminPermissionCache
         }
     }
 
-    public void PrimeCache(Guid adminId, IReadOnlyList<string> roles, IReadOnlyList<string> permissions, IReadOnlyDictionary<string, List<string>>? restrictedFields = null, IReadOnlyDictionary<string, string>? permissionScopes = null, bool isSystemProtectedAdmin = false) { }
+    public void PrimeCache(
+        Guid adminId,
+        IReadOnlyList<string> roles,
+        IReadOnlyList<string> permissions,
+        IReadOnlyDictionary<string, List<string>>? restrictedFields = null,
+        IReadOnlyDictionary<string, string>? permissionScopes = null,
+        bool isSystemProtectedAdmin = false
+    ) { }
+
     public void InvalidateAdmin(Guid adminId) { }
+
     public void InvalidateByRole(Guid roleId) { }
+
     public void InvalidateAll() { }
 
     public bool TryGetCachedPermissions(Guid adminId, out HashSet<string>? permissions)

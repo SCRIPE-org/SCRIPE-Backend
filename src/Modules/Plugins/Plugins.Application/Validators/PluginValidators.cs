@@ -76,7 +76,8 @@ public sealed class UpgradePluginCommandValidator : AbstractValidator<UpgradePlu
 /// <summary>
 /// Validator for RegisterPluginDefinitionCommand.
 /// </summary>
-public sealed class RegisterPluginDefinitionCommandValidator : AbstractValidator<RegisterPluginDefinitionCommand>
+public sealed class RegisterPluginDefinitionCommandValidator
+    : AbstractValidator<RegisterPluginDefinitionCommand>
 {
     public RegisterPluginDefinitionCommandValidator()
     {
@@ -130,7 +131,8 @@ public sealed class DeletePluginDataCommandValidator : AbstractValidator<DeleteP
 /// <summary>
 /// Validator for UpdatePluginSettingsCommand.
 /// </summary>
-public sealed class UpdatePluginSettingsCommandValidator : AbstractValidator<UpdatePluginSettingsCommand>
+public sealed class UpdatePluginSettingsCommandValidator
+    : AbstractValidator<UpdatePluginSettingsCommand>
 {
     public UpdatePluginSettingsCommandValidator()
     {

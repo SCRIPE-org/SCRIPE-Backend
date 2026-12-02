@@ -31,7 +31,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "View CustomFields",
                 NameAr: "عرض CustomFields",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-fields",
@@ -41,7 +42,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create CustomField",
                 NameAr: "إنشاء CustomField",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-fields",
@@ -51,7 +53,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update CustomField",
                 NameAr: "تعديل CustomField",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-fields",
@@ -61,7 +64,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete CustomField",
                 NameAr: "حذف CustomField",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-fields",
@@ -72,6 +76,7 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameAr: "ترحيل بيانات CustomFields",
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled",
                 PlatformOnly: true
             ),
             new(
@@ -83,6 +88,7 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameAr: "ترحيل قيم CustomFields",
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled",
                 PlatformOnly: true
             ),
             new(
@@ -94,6 +100,7 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameAr: "عرض تقرير تسوية CustomFields",
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled",
                 PlatformOnly: true
             ),
             new(
@@ -105,6 +112,7 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameAr: "تنظيف نسخ CustomFields اليتيمة",
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled",
                 PlatformOnly: true
             ),
             new(
@@ -116,6 +124,7 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameAr: "إصلاح نسخ CustomFields",
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled",
                 PlatformOnly: true
             ),
             new(
@@ -127,9 +136,9 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameAr: "نقل قيم التاريخ في CustomFields",
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled",
                 PlatformOnly: true
             ),
-
             new(
                 Resource: "custom-fields",
                 Action: "view-history",
@@ -138,7 +147,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "View CustomField History",
                 NameAr: "عرض سجل تغييرات الحقل المخصص",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-fields",
@@ -148,7 +158,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Sensitive CustomField Values",
                 NameAr: "عرض قيم الحقول المخصصة الحساسة",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-fields",
@@ -158,9 +169,9 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Manage CustomField Encryption Keys",
                 NameAr: "إدارة مفاتيح تشفير الحقول المخصصة",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
-
             new(
                 Resource: "custom-fields",
                 Action: "view-usage",
@@ -169,9 +180,9 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "View CustomField Usage",
                 NameAr: "عرض استخدام الحقل المخصص",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
-
             new(
                 Resource: "custom-fields",
                 Action: "export",
@@ -180,9 +191,9 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Export CustomField Definitions",
                 NameAr: "تصدير تعريفات الحقول المخصصة",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
-
             new(
                 Resource: "custom-fields",
                 Action: "backfill-field-group-keys",
@@ -192,9 +203,9 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameAr: "ترحيل مفاتيح مجموعات الحقول",
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled",
                 PlatformOnly: true
             ),
-
             // The field-version lifecycle (P-10): mint a draft of a definition's live schema, then
             // publish it. ONE permission covering both halves, not two -- a draft exists only to be
             // published and a publish needs a draft, so "may draft but not publish" and its inverse
@@ -215,9 +226,9 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameAr: "نشر إصدارات الحقل المخصص",
                 Category: "CustomFields Management",
                 RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled",
                 PlatformOnly: true
             ),
-
             // ── Field Group Management (Wave 5 row 5.2) ──
             new(
                 Resource: "custom-field-groups",
@@ -227,7 +238,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Field Groups",
                 NameAr: "عرض مجموعات الحقول",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-groups",
@@ -237,7 +249,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Field Group",
                 NameAr: "إنشاء مجموعة حقول",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-groups",
@@ -247,7 +260,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Field Group",
                 NameAr: "تعديل مجموعة الحقول",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-groups",
@@ -257,7 +271,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Field Group",
                 NameAr: "حذف مجموعة الحقول",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-groups",
@@ -267,9 +282,9 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Reorder Field Groups",
                 NameAr: "إعادة ترتيب مجموعات الحقول",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
-
             // -- Field Visibility Rules (Wave 5 row 5.3) --
             new(
                 Resource: "custom-field-visibility-rules",
@@ -279,7 +294,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Visibility Rules",
                 NameAr: "عرض قواعد الإظهار",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-visibility-rules",
@@ -289,7 +305,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Create Visibility Rule",
                 NameAr: "إنشاء قاعدة إظهار",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-visibility-rules",
@@ -299,7 +316,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Update Visibility Rule",
                 NameAr: "تعديل قاعدة الإظهار",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
             new(
                 Resource: "custom-field-visibility-rules",
@@ -309,7 +327,8 @@ public sealed class CustomFieldsPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete Visibility Rule",
                 NameAr: "حذف قاعدة الإظهار",
                 Category: "CustomFields Management",
-                RequiredModule: "CustomFields"
+                RequiredModule: "CustomFields",
+                RequiredFeature: "CustomFields.Enabled"
             ),
         }.AsReadOnly();
 }

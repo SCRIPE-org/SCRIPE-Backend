@@ -27,13 +27,15 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
 
     public Result<CustomFieldScopeDecision> ResolveCreateScope(
         CustomFieldScope? requestedScope,
-        bool? legacyIsGlobal)
+        bool? legacyIsGlobal
+    )
     {
         if (HasLegacyConflict(requestedScope, legacyIsGlobal))
         {
             return Error.Validation(
                 CustomFieldScopeErrorCodes.Conflict,
-                _localizer["customFields.scope.conflict"]);
+                _localizer["customFields.scope.conflict"]
+            );
         }
 
         if (!IsAuthenticatedActor)
@@ -43,8 +45,10 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
 
         if (_currentUser.TenantId is { } tenantId)
         {
-            if (legacyIsGlobal == true
-                || requestedScope is CustomFieldScope.PlatformOnly or CustomFieldScope.Global)
+            if (
+                legacyIsGlobal == true
+                || requestedScope is CustomFieldScope.PlatformOnly or CustomFieldScope.Global
+            )
             {
                 return ScopeForbidden();
             }
@@ -54,7 +58,8 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
                 tenantId,
                 IsGloballyAvailable: false,
                 CanManage: _currentUser.HasPermission(ManagePermission),
-                IsInherited: false);
+                IsInherited: false
+            );
         }
 
         if (!IsTrustedPlatformSuperAdmin)
@@ -74,7 +79,8 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
 
             return Error.Validation(
                 CustomFieldScopeErrorCodes.Required,
-                _localizer["customFields.scope.required"]);
+                _localizer["customFields.scope.required"]
+            );
         }
 
         if (requestedScope == CustomFieldScope.Tenant)
@@ -87,17 +93,16 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
 
     public CustomFieldScopeDecision ResolveExistingScope(Entity field)
     {
-        var scope = CustomFieldScopeContract.FromSource(
-            field.TenantId,
-            field.IsGloballyAvailable);
-        var isInherited = IsAuthenticatedActor
+        var scope = CustomFieldScopeContract.FromSource(field.TenantId, field.IsGloballyAvailable);
+        var isInherited =
+            IsAuthenticatedActor
             && _currentUser.TenantId.HasValue
             && scope == CustomFieldScope.Global;
-        var canManage = _currentUser.HasPermission(ManagePermission)
+        var canManage =
+            _currentUser.HasPermission(ManagePermission)
             && scope switch
             {
-                CustomFieldScope.Tenant =>
-                    IsAuthenticatedActor
+                CustomFieldScope.Tenant => IsAuthenticatedActor
                     && _currentUser.TenantId.HasValue
                     && _currentUser.TenantId == field.TenantId,
                 CustomFieldScope.PlatformOnly or CustomFieldScope.Global =>
@@ -110,13 +115,15 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
             field.TenantId,
             CustomFieldScopeContract.IsGloballyAvailable(scope),
             canManage,
-            isInherited);
+            isInherited
+        );
     }
 
     public Result ValidateUpdateScope(
         Entity field,
         CustomFieldScope? requestedScope,
-        bool? legacyIsGlobal)
+        bool? legacyIsGlobal
+    )
     {
         if (requestedScope is null && legacyIsGlobal is null)
         {
@@ -127,24 +134,26 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
         {
             return Error.Validation(
                 CustomFieldScopeErrorCodes.Conflict,
-                _localizer["customFields.scope.conflict"]);
+                _localizer["customFields.scope.conflict"]
+            );
         }
 
         var existing = ResolveExistingScope(field);
-        if ((requestedScope.HasValue && requestedScope.Value != existing.Scope)
-            || (legacyIsGlobal.HasValue
-                && legacyIsGlobal.Value != existing.IsGloballyAvailable))
+        if (
+            (requestedScope.HasValue && requestedScope.Value != existing.Scope)
+            || (legacyIsGlobal.HasValue && legacyIsGlobal.Value != existing.IsGloballyAvailable)
+        )
         {
             return Error.Validation(
                 CustomFieldScopeErrorCodes.Immutable,
-                _localizer["customFields.scope.immutable"]);
+                _localizer["customFields.scope.immutable"]
+            );
         }
 
         return Result.Success();
     }
 
-    private bool IsAuthenticatedActor =>
-        _currentUser.IsAuthenticated && _currentUser.Id.HasValue;
+    private bool IsAuthenticatedActor => _currentUser.IsAuthenticated && _currentUser.Id.HasValue;
 
     private bool IsTrustedPlatformSuperAdmin =>
         IsAuthenticatedActor
@@ -155,22 +164,24 @@ public sealed class CustomFieldScopePolicy : ICustomFieldScopePolicy
         && !_currentUser.ClaimTenantId.HasValue
         && !_currentUser.ContextTenantId.HasValue;
 
-    private static bool HasLegacyConflict(
-        CustomFieldScope? requestedScope,
-        bool? legacyIsGlobal) =>
+    private static bool HasLegacyConflict(CustomFieldScope? requestedScope, bool? legacyIsGlobal) =>
         requestedScope.HasValue
         && legacyIsGlobal.HasValue
         && legacyIsGlobal.Value
             != CustomFieldScopeContract.IsGloballyAvailable(requestedScope.Value);
 
-    private CustomFieldScopeDecision PlatformDecision(CustomFieldScope scope) => new(
-        scope,
-        TenantId: null,
-        IsGloballyAvailable: CustomFieldScopeContract.IsGloballyAvailable(scope),
-        CanManage: _currentUser.HasPermission(ManagePermission),
-        IsInherited: false);
+    private CustomFieldScopeDecision PlatformDecision(CustomFieldScope scope) =>
+        new(
+            scope,
+            TenantId: null,
+            IsGloballyAvailable: CustomFieldScopeContract.IsGloballyAvailable(scope),
+            CanManage: _currentUser.HasPermission(ManagePermission),
+            IsInherited: false
+        );
 
-    private Error ScopeForbidden() => Error.Forbidden(
-        CustomFieldScopeErrorCodes.Forbidden,
-        _localizer["customFields.scope.forbidden"]);
+    private Error ScopeForbidden() =>
+        Error.Forbidden(
+            CustomFieldScopeErrorCodes.Forbidden,
+            _localizer["customFields.scope.forbidden"]
+        );
 }

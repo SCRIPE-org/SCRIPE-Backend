@@ -10,5 +10,5 @@ public enum DeliveryStatus
     Delivered = 2,
     Failed = 3,
     Bounced = 4,
-    Unsubscribed = 5
+    Unsubscribed = 5,
 }

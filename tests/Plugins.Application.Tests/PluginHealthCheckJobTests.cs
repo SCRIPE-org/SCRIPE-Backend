@@ -4,7 +4,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -19,24 +19,30 @@ namespace Plugins.Application.Tests;
 
 public sealed class PluginHealthCheckJobTests
 {
-    private readonly IPluginInstallationRepository _installationRepo = Substitute.For<IPluginInstallationRepository>();
+    private readonly IPluginInstallationRepository _installationRepo =
+        Substitute.For<IPluginInstallationRepository>();
     private readonly IPluginsUnitOfWork _uow = Substitute.For<IPluginsUnitOfWork>();
     private readonly IHttpClientFactory _httpClientFactory = Substitute.For<IHttpClientFactory>();
-    private readonly ILogger<PluginHealthCheckJob> _logger = Substitute.For<ILogger<PluginHealthCheckJob>>();
+    private readonly ILogger<PluginHealthCheckJob> _logger = Substitute.For<
+        ILogger<PluginHealthCheckJob>
+    >();
 
     [Theory]
     [InlineData(0, 0)]
-    [InlineData(1, 5)]       // 5m
-    [InlineData(2, 10)]      // 10m
-    [InlineData(3, 30)]      // 30m
-    [InlineData(5, 30)]      // 30m
-    [InlineData(6, 120)]     // 2h
-    [InlineData(10, 120)]    // 2h
-    [InlineData(11, 360)]    // 6h
-    [InlineData(20, 360)]    // 6h
-    [InlineData(21, 1440)]   // 24h
-    [InlineData(50, 1440)]   // 24h
-    public void GetBackoffDuration_ShouldReturnCorrectExponentialTiers(int fails, int expectedMinutes)
+    [InlineData(1, 5)] // 5m
+    [InlineData(2, 10)] // 10m
+    [InlineData(3, 30)] // 30m
+    [InlineData(5, 30)] // 30m
+    [InlineData(6, 120)] // 2h
+    [InlineData(10, 120)] // 2h
+    [InlineData(11, 360)] // 6h
+    [InlineData(20, 360)] // 6h
+    [InlineData(21, 1440)] // 24h
+    [InlineData(50, 1440)] // 24h
+    public void GetBackoffDuration_ShouldReturnCorrectExponentialTiers(
+        int fails,
+        int expectedMinutes
+    )
     {
         var duration = PluginHealthCheckJob.GetBackoffDuration(fails);
         duration.TotalMinutes.Should().Be(expectedMinutes);
@@ -49,7 +55,7 @@ public sealed class PluginHealthCheckJobTests
         {
             Id = Guid.NewGuid(),
             LastHealthCheckAt = null,
-            ConsecutiveHealthCheckFails = 0
+            ConsecutiveHealthCheckFails = 0,
         };
 
         var isDue = PluginHealthCheckJob.IsDueForCheck(installation, DateTime.UtcNow, 0, 6, 25);
@@ -64,26 +70,35 @@ public sealed class PluginHealthCheckJobTests
         {
             Id = Guid.NewGuid(),
             LastHealthCheckAt = utcNow.AddMinutes(-10),
-            ConsecutiveHealthCheckFails = 0
+            ConsecutiveHealthCheckFails = 0,
         };
 
         var matchingShard = Math.Abs(installation.Id.GetHashCode() % 6);
         var nonMatchingShard = (matchingShard + 1) % 6;
 
         // 1. Within stale window (10m < 25m), matching shard -> due
-        PluginHealthCheckJob.IsDueForCheck(installation, utcNow, matchingShard, 6, 25).Should().BeTrue();
+        PluginHealthCheckJob
+            .IsDueForCheck(installation, utcNow, matchingShard, 6, 25)
+            .Should()
+            .BeTrue();
 
         // 2. Within stale window (10m < 25m), non-matching shard -> NOT due
-        PluginHealthCheckJob.IsDueForCheck(installation, utcNow, nonMatchingShard, 6, 25).Should().BeFalse();
+        PluginHealthCheckJob
+            .IsDueForCheck(installation, utcNow, nonMatchingShard, 6, 25)
+            .Should()
+            .BeFalse();
 
         // 3. Stale window exceeded (30m >= 25m), non-matching shard -> due
         var staleInstallation = new PluginInstallation
         {
             Id = installation.Id,
             LastHealthCheckAt = utcNow.AddMinutes(-30),
-            ConsecutiveHealthCheckFails = 0
+            ConsecutiveHealthCheckFails = 0,
         };
-        PluginHealthCheckJob.IsDueForCheck(staleInstallation, utcNow, nonMatchingShard, 6, 25).Should().BeTrue();
+        PluginHealthCheckJob
+            .IsDueForCheck(staleInstallation, utcNow, nonMatchingShard, 6, 25)
+            .Should()
+            .BeTrue();
     }
 
     [Fact]
@@ -93,7 +108,7 @@ public sealed class PluginHealthCheckJobTests
         var installation = new PluginInstallation
         {
             Id = Guid.NewGuid(),
-            ConsecutiveHealthCheckFails = 3 // 30 min backoff
+            ConsecutiveHealthCheckFails = 3, // 30 min backoff
         };
 
         // 10 minutes elapsed: circuit is OPEN, should NOT probe
@@ -125,20 +140,25 @@ public sealed class PluginHealthCheckJobTests
                 Key = "scripe.tactics-board-pro",
                 Name = "Tactics Board AI Pro",
                 Tier = PluginTier.Tier2,
-                BaseUrl = "https://tactics-board-ai.scripe.io/api"
-            }
+                BaseUrl = "https://tactics-board-ai.scripe.io/api",
+            },
         };
 
-        _installationRepo.GetActiveTier2ForHealthCheckAsync(Arg.Any<CancellationToken>())
+        _installationRepo
+            .GetActiveTier2ForHealthCheckAsync(Arg.Any<CancellationToken>())
             .Returns(new List<PluginInstallation> { installation });
 
-        var options = Options.Create(new PluginHealthCheckOptions
-        {
-            Enabled = true,
-            SimulateDevMocks = true
-        });
+        var options = Options.Create(
+            new PluginHealthCheckOptions { Enabled = true, SimulateDevMocks = true }
+        );
 
-        var job = new PluginHealthCheckJob(_installationRepo, _uow, _httpClientFactory, _logger, options);
+        var job = new PluginHealthCheckJob(
+            _installationRepo,
+            _uow,
+            _httpClientFactory,
+            _logger,
+            options
+        );
 
         // Act
         await job.ExecuteAsync(CancellationToken.None);
@@ -157,12 +177,20 @@ public sealed class PluginHealthCheckJobTests
     {
         // Arrange
         var options = Options.Create(new PluginHealthCheckOptions { Enabled = false });
-        var job = new PluginHealthCheckJob(_installationRepo, _uow, _httpClientFactory, _logger, options);
+        var job = new PluginHealthCheckJob(
+            _installationRepo,
+            _uow,
+            _httpClientFactory,
+            _logger,
+            options
+        );
 
         // Act
         await job.ExecuteAsync(CancellationToken.None);
 
         // Assert
-        await _installationRepo.DidNotReceive().GetActiveTier2ForHealthCheckAsync(Arg.Any<CancellationToken>());
+        await _installationRepo
+            .DidNotReceive()
+            .GetActiveTier2ForHealthCheckAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -24,7 +24,8 @@ public sealed class UpdateOptionSetCommandHandler : IRequestHandler<UpdateOption
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _sets = sets;
         _enc = idEncryption;
@@ -40,7 +41,8 @@ public sealed class UpdateOptionSetCommandHandler : IRequestHandler<UpdateOption
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.SetEntity) }]);
+                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.SetEntity) }]
+            );
         }
 
         var set = await _sets.GetByIdAsync(decrypted.Value, ct);
@@ -56,7 +58,10 @@ public sealed class UpdateOptionSetCommandHandler : IRequestHandler<UpdateOption
         {
             if (set.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.SetEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.SetEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)

@@ -5,18 +5,25 @@ using Venue.Domain.Interfaces;
 
 namespace Venue.Infrastructure.Persistence.Repositories;
 
-public class GuestReservationAccessRepository : Repository<GuestReservationAccess, Guid>, IGuestReservationAccessRepository
+/// <summary>
+/// Persistence repository for managing <see cref="GuestReservationAccess"/> records.
+/// </summary>
+public class GuestReservationAccessRepository
+    : Repository<GuestReservationAccess, Guid>,
+        IGuestReservationAccessRepository
 {
+    /// <summary>Initializes a new instance of the <see cref="GuestReservationAccessRepository"/> class.</summary>
     public GuestReservationAccessRepository(VenueDbContext context)
-        : base(context)
-    {
-    }
+        : base(context) { }
 
     /// <summary>
     /// Looks up a credential by its unique SHA-256 token hash ignoring the ambient tenant filter
     /// (the guest arrives unauthenticated without tenant ambient context).
     /// </summary>
-    public async Task<GuestReservationAccess?> GetByTokenHashAsync(string tokenHash, CancellationToken ct = default)
+    public async Task<GuestReservationAccess?> GetByTokenHashAsync(
+        string tokenHash,
+        CancellationToken ct = default
+    )
     {
         if (string.IsNullOrWhiteSpace(tokenHash))
             return null;
@@ -28,11 +35,20 @@ public class GuestReservationAccessRepository : Repository<GuestReservationAcces
     /// <summary>
     /// Finds the current unrevoked, unexpired access credential for a reservation within a tenant.
     /// </summary>
-    public async Task<GuestReservationAccess?> GetActiveByReservationIdAsync(Guid tenantId, Guid reservationId, CancellationToken ct = default)
+    public async Task<GuestReservationAccess?> GetActiveByReservationIdAsync(
+        Guid tenantId,
+        Guid reservationId,
+        CancellationToken ct = default
+    )
     {
         var nowUtc = DateTime.UtcNow;
         return await AsQueryable()
-            .Where(x => x.TenantId == tenantId && x.ReservationId == reservationId && !x.IsRevoked && x.ExpiresAtUtc > nowUtc)
+            .Where(x =>
+                x.TenantId == tenantId
+                && x.ReservationId == reservationId
+                && !x.IsRevoked
+                && x.ExpiresAtUtc > nowUtc
+            )
             .OrderByDescending(x => x.CreatedAt)
             .FirstOrDefaultAsync(ct);
     }
@@ -40,7 +56,11 @@ public class GuestReservationAccessRepository : Repository<GuestReservationAcces
     /// <summary>
     /// Retrieves all access grants for a reservation within a tenant.
     /// </summary>
-    public async Task<IReadOnlyList<GuestReservationAccess>> GetAllByReservationIdAsync(Guid tenantId, Guid reservationId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<GuestReservationAccess>> GetAllByReservationIdAsync(
+        Guid tenantId,
+        Guid reservationId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTracking()
             .Where(x => x.TenantId == tenantId && x.ReservationId == reservationId)

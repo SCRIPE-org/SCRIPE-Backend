@@ -15,7 +15,8 @@ public class MediaFolderConfiguration : IEntityTypeConfiguration<MediaFolder>
 
         builder.Property(x => x.Name).HasMaxLength(200).IsRequired();
 
-        builder.HasOne(x => x.ParentFolder)
+        builder
+            .HasOne(x => x.ParentFolder)
             .WithMany(x => x.SubFolders)
             .HasForeignKey(x => x.ParentFolderId)
             .OnDelete(DeleteBehavior.Restrict);

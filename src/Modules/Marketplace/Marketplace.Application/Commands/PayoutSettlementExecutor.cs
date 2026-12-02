@@ -38,7 +38,8 @@ internal static class PayoutSettlementExecutor
         IMarketplaceUnitOfWork uow,
         IDomainEventPublisher eventPublisher,
         ILogger logger,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         // Transition: <current> → Processing.
         payout.Status = PayoutStatus.Processing;
@@ -58,8 +59,11 @@ internal static class PayoutSettlementExecutor
         {
             logger.LogInformation(
                 "Concurrent payout claim rejected; another request already moved payout {PayoutId} out of its claimable state.",
-                payout.Id);
-            return Result.Failure<bool>(Error.Conflict("Payout is already being processed by another request"));
+                payout.Id
+            );
+            return Result.Failure<bool>(
+                Error.Conflict("Payout is already being processed by another request")
+            );
         }
 
         try
@@ -73,9 +77,11 @@ internal static class PayoutSettlementExecutor
         }
         catch (Exception ex)
         {
-            logger.LogError(ex,
+            logger.LogError(
+                ex,
                 "Payout processing failed after being claimed; marking Failed. PayoutId={PayoutId}",
-                payout.Id);
+                payout.Id
+            );
 
             payout.Status = PayoutStatus.Failed;
             payout.ConcurrencyStamp = Guid.NewGuid();
@@ -93,19 +99,27 @@ internal static class PayoutSettlementExecutor
                 // Processing with no recorded reason, reproducing the exact bug this module's
                 // Pending/Failed handling was meant to close. Surface it as a loud, actionable
                 // failure instead so it is logged and returned, never swallowed.
-                logger.LogCritical(persistEx,
-                    "Payout {PayoutId} failed settlement AND the fallback Failed-status persist itself " +
-                    "failed. The row is still DB-committed at Processing and requires manual reconciliation.",
-                    payout.Id);
-                return Result.Failure<bool>(Error.Problem(
-                    $"Payout processing failed and the failure could not be recorded ({persistEx.Message}). " +
-                    "Manual reconciliation required."));
+                logger.LogCritical(
+                    persistEx,
+                    "Payout {PayoutId} failed settlement AND the fallback Failed-status persist itself "
+                        + "failed. The row is still DB-committed at Processing and requires manual reconciliation.",
+                    payout.Id
+                );
+                return Result.Failure<bool>(
+                    Error.Problem(
+                        $"Payout processing failed and the failure could not be recorded ({persistEx.Message}). "
+                            + "Manual reconciliation required."
+                    )
+                );
             }
 
             return Result.Failure<bool>(Error.Problem($"Payout processing failed: {ex.Message}"));
         }
 
-        await eventPublisher.PublishAsync(new PayoutProcessedEvent(payout.Id, payout.DeveloperProfileId, payout.Amount), ct);
+        await eventPublisher.PublishAsync(
+            new PayoutProcessedEvent(payout.Id, payout.DeveloperProfileId, payout.Amount),
+            ct
+        );
 
         return Result.Success(true);
     }

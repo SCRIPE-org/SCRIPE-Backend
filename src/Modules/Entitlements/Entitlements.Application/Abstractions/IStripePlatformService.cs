@@ -1,5 +1,3 @@
-
-
 namespace Entitlements.Application.Abstractions;
 
 /// <summary>
@@ -16,7 +14,10 @@ public interface IStripePlatformService
     Task<PlatformBalanceInfo> GetBalanceAsync(CancellationToken ct = default);
 
     /// <summary>Get the most recent balance transactions.</summary>
-    Task<List<PlatformBalanceTransaction>> GetRecentTransactionsAsync(int limit = 10, CancellationToken ct = default);
+    Task<List<PlatformBalanceTransaction>> GetRecentTransactionsAsync(
+        int limit = 10,
+        CancellationToken ct = default
+    );
 
     /// <summary>Get the most recent payouts.</summary>
     Task<List<PlatformPayout>> GetRecentPayoutsAsync(int limit = 5, CancellationToken ct = default);

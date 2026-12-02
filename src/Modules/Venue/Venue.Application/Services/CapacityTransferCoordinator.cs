@@ -12,9 +12,6 @@ namespace Venue.Application.Services;
 /// acquired as one globally ordered set, which prevents A->B and B->A moves taking locks in an
 /// opposing order. The surrounding RSB transaction rolls every applied delta back if the later
 /// guarded reservation mutation loses its race.</summary>
-/// <summary>
-/// Represents the CapacityTransferCoordinator type.
-/// </summary>
 public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
 {
     private const int MaxAttempts = 3;
@@ -29,47 +26,74 @@ public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
     private readonly IResourceCapacityBucketRepository _buckets;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CapacityTransferCoordinator"/>.
+    /// </summary>
     public CapacityTransferCoordinator(
         IReservationRepository reservations,
         IResourceCapacityBucketRepository buckets,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _reservations = reservations;
         _buckets = buckets;
         _l = localizer;
     }
 
+    /// <summary>
+    /// Attempts to atomically release source capacity and allocate target capacity for a reservation move.
+    /// </summary>
     public async Task<Result<CapacityTransferOutcome>> TryTransferAsync(
         Guid tenantId,
         Reservation reservation,
         SchedulableResource targetResource,
         TimeInterval targetInterval,
         AvailabilityProjection targetAvailability,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var sourceInterval = new TimeInterval(reservation.RequestedStartUtc, reservation.RequestedEndUtc);
-        var sourceKeys = ConflictEvaluator.DeriveLockOrder([reservation.ResourceId], sourceInterval);
+        var sourceInterval = new TimeInterval(
+            reservation.RequestedStartUtc,
+            reservation.RequestedEndUtc
+        );
+        var sourceKeys = ConflictEvaluator.DeriveLockOrder(
+            [reservation.ResourceId],
+            sourceInterval
+        );
         var targetKeys = ConflictEvaluator.DeriveLockOrder([targetResource.Id], targetInterval);
         var sourceSet = sourceKeys.ToHashSet();
         var targetSet = targetKeys.ToHashSet();
         var lockOrder = sourceSet.Union(targetSet).OrderBy(key => key).ToArray();
-        var request = new AllocationRequest(targetResource.Id, reservation.Quantity, targetInterval);
+        var request = new AllocationRequest(
+            targetResource.Id,
+            reservation.Quantity,
+            targetInterval
+        );
         var graph = ResourceGraph.ForLeaf(targetResource.Id);
         var policies = new[] { targetResource.Capacity! };
 
         async Task<ConflictEvaluation> EvaluateTargetAsync()
         {
             var active = await _reservations.GetActiveAllocationsOverlappingAsync(
-                targetResource.Id, targetInterval.StartUtc, targetInterval.EndUtc, reservation.Id, ct);
+                targetResource.Id,
+                targetInterval.StartUtc,
+                targetInterval.EndUtc,
+                reservation.Id,
+                ct
+            );
             return ConflictEvaluator.Evaluate(
                 graph,
                 policies,
                 targetAvailability,
-                active.Select(row => new ActiveAllocation(
-                    row.ResourceId,
-                    row.Quantity,
-                    new TimeInterval(row.RequestedStartUtc, row.RequestedEndUtc))).ToList(),
-                request);
+                active
+                    .Select(row => new ActiveAllocation(
+                        row.ResourceId,
+                        row.Quantity,
+                        new TimeInterval(row.RequestedStartUtc, row.RequestedEndUtc)
+                    ))
+                    .ToList(),
+                request
+            );
         }
 
         async Task RevertAsync(List<(ResourceBucketKey Key, int Quantity, int Version)> applied)
@@ -77,7 +101,13 @@ public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
             foreach (var item in Enumerable.Reverse(applied))
             {
                 await _buckets.TryApplyDeltaAsync(
-                    tenantId, item.Key.ResourceId, item.Key.BucketStartUtc, item.Quantity, item.Version, ct);
+                    tenantId,
+                    item.Key.ResourceId,
+                    item.Key.BucketStartUtc,
+                    item.Quantity,
+                    item.Version,
+                    ct
+                );
             }
         }
 
@@ -85,14 +115,19 @@ public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
         {
             if (attempt > 0)
             {
-                await Task.Delay(Backoff[Math.Min(attempt - 1, Backoff.Length - 1)] +
-                    TimeSpan.FromMilliseconds(Random.Shared.Next(0, 15)), ct);
+                await Task.Delay(
+                    Backoff[Math.Min(attempt - 1, Backoff.Length - 1)]
+                        + TimeSpan.FromMilliseconds(Random.Shared.Next(0, 15)),
+                    ct
+                );
             }
 
             var evaluation = await EvaluateTargetAsync();
             if (!evaluation.IsAllowed)
             {
-                return Result.Success(new CapacityTransferOutcome(evaluation, sourceKeys, targetKeys));
+                return Result.Success(
+                    new CapacityTransferOutcome(evaluation, sourceKeys, targetKeys)
+                );
             }
 
             var applied = new List<(ResourceBucketKey Key, int Quantity, int Version)>();
@@ -102,19 +137,39 @@ public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
                 var source = sourceSet.Contains(key);
                 var target = targetSet.Contains(key);
                 var bucket = source
-                    ? await _buckets.GetExistingAsync(tenantId, key.ResourceId, key.BucketStartUtc, ct)
-                    : await _buckets.GetOrCreateAsync(tenantId, key.ResourceId, key.BucketStartUtc, ct);
+                    ? await _buckets.GetExistingAsync(
+                        tenantId,
+                        key.ResourceId,
+                        key.BucketStartUtc,
+                        ct
+                    )
+                    : await _buckets.GetOrCreateAsync(
+                        tenantId,
+                        key.ResourceId,
+                        key.BucketStartUtc,
+                        ct
+                    );
 
                 if (bucket is null || (source && bucket.ConsumedQuantity < reservation.Quantity))
                 {
-                    return Error.Conflict(ErrorCodes.OperationConflict, _l["booking.capacityReleaseInconsistent"]);
+                    return Error.Conflict(
+                        ErrorCodes.OperationConflict,
+                        _l["booking.capacityReleaseInconsistent"]
+                    );
                 }
 
-                var newQuantity = bucket.ConsumedQuantity +
-                    (target ? reservation.Quantity : 0) -
-                    (source ? reservation.Quantity : 0);
+                var newQuantity =
+                    bucket.ConsumedQuantity
+                    + (target ? reservation.Quantity : 0)
+                    - (source ? reservation.Quantity : 0);
                 var rows = await _buckets.TryApplyDeltaAsync(
-                    tenantId, key.ResourceId, key.BucketStartUtc, newQuantity, bucket.Version, ct);
+                    tenantId,
+                    key.ResourceId,
+                    key.BucketStartUtc,
+                    newQuantity,
+                    bucket.Version,
+                    ct
+                );
                 if (rows == 0)
                 {
                     stale = true;
@@ -133,7 +188,9 @@ public sealed class CapacityTransferCoordinator : ICapacityTransferCoordinator
             var confirmed = await EvaluateTargetAsync();
             if (confirmed.IsAllowed)
             {
-                return Result.Success(new CapacityTransferOutcome(confirmed, sourceKeys, targetKeys));
+                return Result.Success(
+                    new CapacityTransferOutcome(confirmed, sourceKeys, targetKeys)
+                );
             }
 
             await RevertAsync(applied);

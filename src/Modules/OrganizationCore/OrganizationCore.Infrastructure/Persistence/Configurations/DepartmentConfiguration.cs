@@ -37,7 +37,8 @@ public class DepartmentConfiguration : IEntityTypeConfiguration<Department>
             .WithMany()
             .HasForeignKey(e => e.BranchId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne(e => e.ParentDepartmentNavigation)
+        builder
+            .HasOne(e => e.ParentDepartmentNavigation)
             .WithMany()
             .HasForeignKey(e => e.ParentDepartmentId)
             .OnDelete(DeleteBehavior.Restrict);

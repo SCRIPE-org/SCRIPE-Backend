@@ -8,16 +8,14 @@ namespace CustomFields.Application.Queries;
 /// <summary>
 /// Retrieves the cryptographic health, version state, and value distribution for a tenant.
 /// </summary>
-public sealed record GetTenantEncryptionStatusQuery(
-    string? TenantCode = null
-) : IQuery<Result<TenantEncryptionStatusDto>>;
+public sealed record GetTenantEncryptionStatusQuery(string? TenantCode = null)
+    : IQuery<Result<TenantEncryptionStatusDto>>;
 
 /// <summary>
 /// Retrieves current progress and status of a rewrap migration session.
 /// </summary>
-public sealed record GetMigrationSessionProgressQuery(
-    string SessionId
-) : IQuery<Result<MigrationSessionDto>>;
+public sealed record GetMigrationSessionProgressQuery(string SessionId)
+    : IQuery<Result<MigrationSessionDto>>;
 
 /// <summary>
 /// Retrieves paginated cryptographic audit events for a tenant.

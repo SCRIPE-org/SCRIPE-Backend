@@ -1,6 +1,6 @@
+using AstraFlow.Assertions;
 using CustomFields.Domain.Entities;
 using CustomFields.Infrastructure.Persistence;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Xunit;
@@ -64,9 +64,15 @@ public class OptionSetModelConfigurationTests
     {
         var entity = Model().FindEntityType(typeof(FieldOption))!;
 
-        var index = entity.GetIndexes().Single(i =>
-            i.Properties.Select(p => p.Name).SequenceEqual(
-                [nameof(FieldOption.FieldVersionId), nameof(FieldOption.OptionSetItemId)]));
+        var index = entity
+            .GetIndexes()
+            .Single(i =>
+                i.Properties.Select(p => p.Name)
+                    .SequenceEqual([
+                        nameof(FieldOption.FieldVersionId),
+                        nameof(FieldOption.OptionSetItemId),
+                    ])
+            );
 
         index.IsUnique.Should().BeTrue();
     }
@@ -78,10 +84,14 @@ public class OptionSetModelConfigurationTests
         // depends on.
         var entity = Model().FindEntityType(typeof(FieldOption))!;
 
-        entity.GetIndexes()
-            .Single(i => i.Properties.Select(p => p.Name).SequenceEqual(
-                [nameof(FieldOption.FieldVersionId), nameof(FieldOption.Key)]))
-            .IsUnique.Should().BeTrue();
+        entity
+            .GetIndexes()
+            .Single(i =>
+                i.Properties.Select(p => p.Name)
+                    .SequenceEqual([nameof(FieldOption.FieldVersionId), nameof(FieldOption.Key)])
+            )
+            .IsUnique.Should()
+            .BeTrue();
     }
 
     [Theory]
@@ -107,10 +117,14 @@ public class OptionSetModelConfigurationTests
         // protection -- the same trap row 6.5 fell into.
         var entity = Model().FindEntityType(typeof(OptionSet))!;
 
-        entity.GetIndexes()
-            .Single(i => i.Properties.Select(p => p.Name).SequenceEqual(
-                [nameof(OptionSet.TenantId), nameof(OptionSet.StableKey)]))
-            .IsUnique.Should().BeTrue();
+        entity
+            .GetIndexes()
+            .Single(i =>
+                i.Properties.Select(p => p.Name)
+                    .SequenceEqual([nameof(OptionSet.TenantId), nameof(OptionSet.StableKey)])
+            )
+            .IsUnique.Should()
+            .BeTrue();
 
         // The leading column being nullable is precisely why the protection is partial.
         entity.FindProperty(nameof(OptionSet.TenantId))!.IsNullable.Should().BeTrue();
@@ -128,8 +142,9 @@ public class OptionSetModelConfigurationTests
 
         foreach (var name in new[] { "Key", "LabelEn", "LabelAr", "Color", "IconKey" })
         {
-            item.FindProperty(name)!.GetMaxLength()
-                .Should().Be(option.FindProperty(name)!.GetMaxLength(), name);
+            (item.FindProperty(name)!.GetMaxLength() == option.FindProperty(name)!.GetMaxLength())
+                .Should()
+                .BeTrue(name);
         }
     }
 }

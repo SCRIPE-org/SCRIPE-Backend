@@ -35,5 +35,7 @@ public sealed record TenantResponse(
     string? AdminEmail = null,
     // ── Geographic Location & Timezone (Approach 1) ──
     string? CountryCode = null,
-    string? TimeZone = null
+    string? TimeZone = null,
+    // ── Workspace Classification ──
+    string? TenantKind = null
 );

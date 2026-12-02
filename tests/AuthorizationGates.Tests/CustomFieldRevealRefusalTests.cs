@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Application.Localization;
@@ -36,24 +36,36 @@ public sealed class CustomFieldRevealRefusalTests
             Substitute.For<IFieldEncryptionService>(),
             Substitute.For<IAuditService>(),
             _l,
-            new CustomFieldRestrictionResolver(caller, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                caller,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             Substitute.For<IValueTypeHandlerRegistry>(),
             Options.Create(new CustomFieldsCutoverOptions()),
             Substitute.For<IFeatureChecker>(),
             [],
-            NullLogger<RevealCustomFieldValueCommandHandler>.Instance);
+            NullLogger<RevealCustomFieldValueCommandHandler>.Instance
+        );
     }
 
     [Fact]
-    [AuthorizationRefusal(typeof(RevealCustomFieldValueCommandHandler),
-        "viewing sensitive custom field values requires resource view or custom-fields.view-sensitive permission")]
+    [AuthorizationRefusal(
+        typeof(RevealCustomFieldValueCommandHandler),
+        "viewing sensitive custom field values requires resource view or custom-fields.view-sensitive permission"
+    )]
     public async Task Reveal_ShouldRefuse_WhenCallerHoldsNoPermissionAtAll()
     {
         var caller = FakeCurrentUser.Authenticated().ForTenant(TenantA);
 
-        var result = await BuildHandler(caller).Handle(
-            new RevealCustomFieldValueCommand(TwoModuleEntityTypeRegistry.PartyPersonKey, "enc-id", "field1"),
-            CancellationToken.None);
+        var result = await BuildHandler(caller)
+            .Handle(
+                new RevealCustomFieldValueCommand(
+                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    "enc-id",
+                    "field1"
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -62,13 +74,20 @@ public sealed class CustomFieldRevealRefusalTests
     [Fact]
     public async Task Reveal_ShouldReachPastTheGate_WhenCallerHoldsResourceViewPermission()
     {
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantA)
             .WithPermissions($"{TwoModuleEntityTypeRegistry.PartyPersonResource}.view");
 
-        var result = await BuildHandler(caller).Handle(
-            new RevealCustomFieldValueCommand(TwoModuleEntityTypeRegistry.PartyPersonKey, "enc-id", "field1"),
-            CancellationToken.None);
+        var result = await BuildHandler(caller)
+            .Handle(
+                new RevealCustomFieldValueCommand(
+                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    "enc-id",
+                    "field1"
+                ),
+                CancellationToken.None
+            );
 
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }
@@ -76,13 +95,20 @@ public sealed class CustomFieldRevealRefusalTests
     [Fact]
     public async Task Reveal_ShouldReachPastTheGate_WhenCallerHoldsSensitiveViewPermission()
     {
-        var caller = FakeCurrentUser.Authenticated()
+        var caller = FakeCurrentUser
+            .Authenticated()
             .ForTenant(TenantA)
             .WithPermissions("custom-fields.view-sensitive");
 
-        var result = await BuildHandler(caller).Handle(
-            new RevealCustomFieldValueCommand(TwoModuleEntityTypeRegistry.PartyPersonKey, "enc-id", "field1"),
-            CancellationToken.None);
+        var result = await BuildHandler(caller)
+            .Handle(
+                new RevealCustomFieldValueCommand(
+                    TwoModuleEntityTypeRegistry.PartyPersonKey,
+                    "enc-id",
+                    "field1"
+                ),
+                CancellationToken.None
+            );
 
         result.Error.Code.Should().NotBe(ErrorCodes.Forbidden);
     }

@@ -16,14 +16,18 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("Venue")]
+[API.Filters.Resource("reservations")]
 [Authorize]
 [AdminOnly]
+[EnableRateLimiting("per-user")]
 public sealed class OperationsCalendarController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>Initializes a new instance of <see cref="OperationsCalendarController"/>.</summary>
     public OperationsCalendarController(ISender mediator) => _mediator = mediator;
 
+    /// <summary>Gets the bounded operator day calendar for the requested local date, time zone, and optional resource filter.</summary>
     [HttpGet]
     [PermissionRequired("reservations.view")]
     [ProducesResponseType(typeof(OperationsCalendarResponse), StatusCodes.Status200OK)]
@@ -33,12 +37,17 @@ public sealed class OperationsCalendarController : ControllerBase
         [FromQuery] DateOnly? dateLocal,
         [FromQuery] string? timeZoneId,
         [FromQuery] string? resourceIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var boundedResources = (resourceIds ?? string.Empty)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var result = await _mediator.Send(new GetOperationsCalendarQuery(
-            dateLocal, timeZoneId ?? string.Empty, boundedResources), ct);
+        var boundedResources = (resourceIds ?? string.Empty).Split(
+            ',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+        var result = await _mediator.Send(
+            new GetOperationsCalendarQuery(dateLocal, timeZoneId ?? string.Empty, boundedResources),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Core.Application.Abstractions;
+using Core.Application.DataExchange;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Events;
@@ -19,7 +20,9 @@ namespace Core.Infrastructure.Persistence;
 /// </summary>
 public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 {
-    private static readonly JsonSerializerOptions AuditJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions AuditJsonOptions = new(
+        JsonSerializerDefaults.Web
+    );
     private static readonly JsonSerializerOptions OutboxJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -40,7 +43,8 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (eventData.Context is not null)
             CapturePendingChanges(eventData.Context);
@@ -50,7 +54,8 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
-        InterceptionResult<int> result)
+        InterceptionResult<int> result
+    )
     {
         if (eventData.Context is not null)
             CapturePendingChanges(eventData.Context);
@@ -60,7 +65,7 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
     {
-        if (SeedingScope.IsActive)
+        if (SeedingScope.IsActive || BulkAuditScope.IsActive)
             return base.SavedChanges(eventData, result);
 
         if (eventData.Context is not null)
@@ -76,9 +81,10 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
     public override async ValueTask<int> SavedChangesAsync(
         SaveChangesCompletedEventData eventData,
         int result,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
-        if (SeedingScope.IsActive)
+        if (SeedingScope.IsActive || BulkAuditScope.IsActive)
             return await base.SavedChangesAsync(eventData, result, cancellationToken);
 
         if (eventData.Context is not null)
@@ -100,12 +106,16 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     public override Task SaveChangesFailedAsync(
         DbContextErrorEventData eventData,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         return base.SaveChangesFailedAsync(eventData, cancellationToken);
     }
 
-    internal Task FlushCommittedChangesAsync(DbContext context, CancellationToken cancellationToken = default)
+    internal Task FlushCommittedChangesAsync(
+        DbContext context,
+        CancellationToken cancellationToken = default
+    )
     {
         if (!_pendingByContext.TryGetValue(context, out var batch))
             return Task.CompletedTask;
@@ -127,26 +137,34 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     private void CapturePendingChanges(DbContext context)
     {
-        if (SeedingScope.IsActive)
+        if (SeedingScope.IsActive || BulkAuditScope.IsActive)
             return;
 
         if (context.Model.FindEntityType(typeof(OutboxMessage)) is null)
             return;
 
-        var changes = context.ChangeTracker
-            .Entries<IAuditable>()
-            .Where(entry => entry.Entity is not AuditLog &&
-                            entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+        var changes = context
+            .ChangeTracker.Entries<IAuditable>()
+            .Where(entry =>
+                entry.Entity is not AuditLog
+                && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+            )
             .ToList();
         var batch = _pendingByContext.GetValue(context, static _ => new PendingAuditBatch());
         var actor = CaptureActor();
 
         lock (batch)
         {
-            var changedEntities = new HashSet<object>(changes.Select(entry => entry.Entity), ReferenceEqualityComparer.Instance);
+            var changedEntities = new HashSet<object>(
+                changes.Select(entry => entry.Entity),
+                ReferenceEqualityComparer.Instance
+            );
             foreach (var pending in batch.CurrentAttempt.ToArray())
             {
-                if (changedEntities.Contains(pending.Key) && context.Entry(pending.Value).State == EntityState.Added)
+                if (
+                    changedEntities.Contains(pending.Key)
+                    && context.Entry(pending.Value).State == EntityState.Added
+                )
                     continue;
 
                 DetachMessages(context, [pending.Value]);
@@ -173,19 +191,25 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
                     var retryEvent = new EntityChangeAuditCommittedEvent(
                         pendingMessage.Id,
                         pendingMessage.OccurredOn,
-                        auditLog);
-                    pendingMessage.Content = JsonSerializer.Serialize(retryEvent, OutboxJsonOptions);
+                        auditLog
+                    );
+                    pendingMessage.Content = JsonSerializer.Serialize(
+                        retryEvent,
+                        OutboxJsonOptions
+                    );
                     continue;
                 }
 
                 var auditEvent = new EntityChangeAuditCommittedEvent(
                     auditLog.Id,
                     auditLog.Timestamp,
-                    auditLog);
+                    auditLog
+                );
                 var outboxMessage = new OutboxMessage
                 {
                     Id = auditEvent.EventId,
-                    Type = typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                    Type =
+                        typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
                         ?? typeof(EntityChangeAuditCommittedEvent).FullName!,
                     Content = JsonSerializer.Serialize(auditEvent, OutboxJsonOptions),
                     OccurredOn = auditEvent.OccurredOn,
@@ -211,7 +235,10 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         }
     }
 
-    private Task WriteCommittedAuditLogsAsync(DbContext context, CancellationToken cancellationToken = default)
+    private Task WriteCommittedAuditLogsAsync(
+        DbContext context,
+        CancellationToken cancellationToken = default
+    )
     {
         if (!_pendingByContext.TryGetValue(context, out var batch))
             return Task.CompletedTask;
@@ -263,30 +290,34 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
             currentUser?.IsAdmin ?? false,
             httpContextInfo?.IpAddress,
             httpContextInfo?.UserAgent,
-            httpContextInfo?.CorrelationId);
+            httpContextInfo?.CorrelationId
+        );
     }
 
-    private static AuditLog CreateAuditLog(AuditChange change, AuditActor actor) => new()
-    {
-        Id = Guid.NewGuid(),
-        EventType = change.EventType,
-        EntityType = change.EntityType,
-        EntityId = change.EntityId,
-        OldValues = change.OldValues,
-        NewValues = change.NewValues,
-        ChangedProperties = change.ChangedProperties,
-        UserId = actor.UserId,
-        TenantId = actor.TenantId,
-        Username = actor.Username,
-        IsAdmin = actor.IsAdmin,
-        IpAddress = actor.IpAddress,
-        UserAgent = actor.UserAgent,
-        CorrelationId = actor.CorrelationId,
-        IsSuccess = true,
-        Timestamp = DateTime.UtcNow,
-    };
+    private static AuditLog CreateAuditLog(AuditChange change, AuditActor actor) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            EventType = change.EventType,
+            EntityType = change.EntityType,
+            EntityId = change.EntityId,
+            OldValues = change.OldValues,
+            NewValues = change.NewValues,
+            ChangedProperties = change.ChangedProperties,
+            UserId = actor.UserId,
+            TenantId = actor.TenantId,
+            Username = actor.Username,
+            IsAdmin = actor.IsAdmin,
+            IpAddress = actor.IpAddress,
+            UserAgent = actor.UserAgent,
+            CorrelationId = actor.CorrelationId,
+            IsSuccess = true,
+            Timestamp = DateTime.UtcNow,
+        };
 
-    private static AuditChange? CreateAuditChange(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<IAuditable> entry)
+    private static AuditChange? CreateAuditChange(
+        Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<IAuditable> entry
+    )
     {
         var entity = entry.Entity;
         var entityType = entity.GetType().Name;
@@ -296,27 +327,54 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         {
             var newValues = entry.CurrentValues.Properties.ToDictionary(
                 property => property.Name,
-                property => GetAuditSafeValue(property, entry.CurrentValues[property]));
-            return new AuditChange(AuditEventTypes.Create, entityType, entityId, null, SerializeValues(newValues), null);
+                property => GetAuditSafeValue(property, entry.CurrentValues[property])
+            );
+            return new AuditChange(
+                AuditEventTypes.Create,
+                entityType,
+                entityId,
+                null,
+                SerializeValues(newValues),
+                null
+            );
         }
 
         if (entry.State == EntityState.Deleted)
         {
             var oldValues = entry.OriginalValues.Properties.ToDictionary(
                 property => property.Name,
-                property => GetAuditSafeValue(property, entry.OriginalValues[property]));
-            return new AuditChange(AuditEventTypes.Delete, entityType, entityId, SerializeValues(oldValues), null, null);
+                property => GetAuditSafeValue(property, entry.OriginalValues[property])
+            );
+            return new AuditChange(
+                AuditEventTypes.Delete,
+                entityType,
+                entityId,
+                SerializeValues(oldValues),
+                null,
+                null
+            );
         }
 
         if (entry.State != EntityState.Modified)
             return null;
 
-        if (entity is ISoftDeletable softDeletable && softDeletable.IsDeleted &&
-            entry.OriginalValues.Properties.Any(property =>
-                property.Name == nameof(ISoftDeletable.IsDeleted) &&
-                Equals(entry.OriginalValues[property], false)))
+        if (
+            entity is ISoftDeletable softDeletable
+            && softDeletable.IsDeleted
+            && entry.OriginalValues.Properties.Any(property =>
+                property.Name == nameof(ISoftDeletable.IsDeleted)
+                && Equals(entry.OriginalValues[property], false)
+            )
+        )
         {
-            return new AuditChange(AuditEventTypes.Delete, entityType, entityId, "Soft Deleted", null, nameof(ISoftDeletable.IsDeleted));
+            return new AuditChange(
+                AuditEventTypes.Delete,
+                entityType,
+                entityId,
+                "Soft Deleted",
+                null,
+                nameof(ISoftDeletable.IsDeleted)
+            );
         }
 
         var oldValuesForUpdate = new Dictionary<string, object?>();
@@ -342,10 +400,14 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
                 entityId,
                 SerializeValues(oldValuesForUpdate),
                 SerializeValues(newValuesForUpdate),
-                string.Join(", ", changedProperties));
+                string.Join(", ", changedProperties)
+            );
     }
 
-    private static object? GetAuditSafeValue(Microsoft.EntityFrameworkCore.Metadata.IProperty property, object? value) =>
+    private static object? GetAuditSafeValue(
+        Microsoft.EntityFrameworkCore.Metadata.IProperty property,
+        object? value
+    ) =>
         property.PropertyInfo?.IsDefined(typeof(AuditRedactedAttribute), inherit: true) == true
             ? "[REDACTED]"
             : value;
@@ -364,15 +426,20 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
 
     private static string? GetEntityId(object entity)
     {
-        var idProperty = entity.GetType().GetProperties()
-            .FirstOrDefault(property => property.Name.Equals("Id", StringComparison.OrdinalIgnoreCase));
+        var idProperty = entity
+            .GetType()
+            .GetProperties()
+            .FirstOrDefault(property =>
+                property.Name.Equals("Id", StringComparison.OrdinalIgnoreCase)
+            );
         return idProperty?.GetValue(entity)?.ToString();
     }
 
     private sealed class PendingAuditBatch
     {
         public List<OutboxMessage> Changes { get; } = [];
-        public Dictionary<object, OutboxMessage> CurrentAttempt { get; } = new(ReferenceEqualityComparer.Instance);
+        public Dictionary<object, OutboxMessage> CurrentAttempt { get; } =
+            new(ReferenceEqualityComparer.Instance);
     }
 
     private sealed record AuditActor(
@@ -382,7 +449,8 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         bool IsAdmin,
         string? IpAddress,
         string? UserAgent,
-        string? CorrelationId);
+        string? CorrelationId
+    );
 
     private sealed record AuditChange(
         string EventType,
@@ -390,5 +458,6 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
         string? EntityId,
         string? OldValues,
         string? NewValues,
-        string? ChangedProperties);
+        string? ChangedProperties
+    );
 }

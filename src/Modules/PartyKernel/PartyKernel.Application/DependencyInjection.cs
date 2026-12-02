@@ -13,8 +13,7 @@ public static class DependencyInjection
     /// <summary>
     /// Add PartyKernel Application services.
     /// </summary>
-    public static IServiceCollection AddPartyKernelApplication(
-        this IServiceCollection services)
+    public static IServiceCollection AddPartyKernelApplication(this IServiceCollection services)
     {
         // NOTE: All IObjectMappingRule implementations in this assembly are
         // auto-discovered by AddAstraFlowMapper via assembly scanning.

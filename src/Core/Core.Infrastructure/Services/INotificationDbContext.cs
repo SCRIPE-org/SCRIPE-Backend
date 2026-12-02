@@ -12,6 +12,7 @@ public interface INotificationDbContext
 {
     DbSet<UserNotification> UserNotifications { get; }
     DbSet<NotificationPreference> NotificationPreferences { get; }
+    DbSet<NotificationDispatchRecord> NotificationDispatchRecords { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -43,4 +44,10 @@ public interface INotificationDbContext
     /// Resolve all user IDs for broadcast notifications.
     /// </summary>
     Task<List<Guid>> GetAllUserIdsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Resolve recipient email address for outbound email notification routing.
+    /// </summary>
+    Task<string?> GetRecipientEmailAsync(Guid recipientId, CancellationToken ct = default) =>
+        Task.FromResult<string?>(null);
 }

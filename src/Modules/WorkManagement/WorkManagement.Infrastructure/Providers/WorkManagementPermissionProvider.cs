@@ -31,7 +31,8 @@ public sealed class WorkManagementPermissionProvider : IModulePermissionProvider
                 NameEn: "View WorkItems",
                 NameAr: "عرض WorkItems",
                 Category: "WorkManagement Management",
-                RequiredModule: "WorkManagement"
+                RequiredModule: "WorkManagement",
+                RequiredFeature: "WorkManagement.Enabled"
             ),
             new(
                 Resource: "work-items",
@@ -41,7 +42,8 @@ public sealed class WorkManagementPermissionProvider : IModulePermissionProvider
                 NameEn: "Create WorkItem",
                 NameAr: "إنشاء WorkItem",
                 Category: "WorkManagement Management",
-                RequiredModule: "WorkManagement"
+                RequiredModule: "WorkManagement",
+                RequiredFeature: "WorkManagement.Enabled"
             ),
             new(
                 Resource: "work-items",
@@ -51,7 +53,8 @@ public sealed class WorkManagementPermissionProvider : IModulePermissionProvider
                 NameEn: "Update WorkItem",
                 NameAr: "تعديل WorkItem",
                 Category: "WorkManagement Management",
-                RequiredModule: "WorkManagement"
+                RequiredModule: "WorkManagement",
+                RequiredFeature: "WorkManagement.Enabled"
             ),
             new(
                 Resource: "work-items",
@@ -61,7 +64,8 @@ public sealed class WorkManagementPermissionProvider : IModulePermissionProvider
                 NameEn: "Delete WorkItem",
                 NameAr: "حذف WorkItem",
                 Category: "WorkManagement Management",
-                RequiredModule: "WorkManagement"
+                RequiredModule: "WorkManagement",
+                RequiredFeature: "WorkManagement.Enabled"
             ),
         }.AsReadOnly();
 }

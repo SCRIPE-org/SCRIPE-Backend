@@ -43,7 +43,8 @@ public class OutboxProcessorJob : IAutoRegisteredJob
         IServiceScopeFactory scopeFactory,
         OutboxContextRegistry registry,
         IDistributedLock distributedLock,
-        ILogger<OutboxProcessorJob> logger)
+        ILogger<OutboxProcessorJob> logger
+    )
     {
         _scopeFactory = scopeFactory;
         _registry = registry;
@@ -60,10 +61,14 @@ public class OutboxProcessorJob : IAutoRegisteredJob
         await using var dispatchLock = await _distributedLock.TryAcquireAsync(
             DispatchLockKey,
             DispatchLockLease,
-            cancellationToken);
+            cancellationToken
+        );
         if (dispatchLock is null)
         {
-            _logger.LogInformation("[{JobId}] Another worker owns the outbox dispatch lock; skipping this run.", JobId);
+            _logger.LogInformation(
+                "[{JobId}] Another worker owns the outbox dispatch lock; skipping this run.",
+                JobId
+            );
             return;
         }
 
@@ -83,7 +88,8 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                     "[{JobId}] Error processing outbox for context {ContextType} ({ExceptionType})",
                     JobId,
                     contextType.Name,
-                    GetSafeExceptionType(ex));
+                    GetSafeExceptionType(ex)
+                );
             }
         }
     }
@@ -94,8 +100,7 @@ public class OutboxProcessorJob : IAutoRegisteredJob
         var dbContext = (BaseDbContext)scope.ServiceProvider.GetRequiredService(contextType);
 
         var messages = await dbContext
-            .OutboxMessages
-            .Where(m => m.ProcessedOn == null && m.RetryCount < MaxRetries)
+            .OutboxMessages.Where(m => m.ProcessedOn == null && m.RetryCount < MaxRetries)
             .OrderBy(m => m.OccurredOn)
             .Take(BatchSize)
             .ToListAsync(cancellationToken);
@@ -105,7 +110,10 @@ public class OutboxProcessorJob : IAutoRegisteredJob
 
         _logger.LogInformation(
             "[{JobId}] Processing {Count} outbox messages from {Context}",
-            JobId, messages.Count, contextType.Name);
+            JobId,
+            messages.Count,
+            contextType.Name
+        );
 
         foreach (var message in messages)
         {
@@ -116,7 +124,8 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 {
                     _logger.LogError(
                         "Cannot resolve the event type for outbox message {MessageId}. Marking as dead-letter.",
-                        message.Id);
+                        message.Id
+                    );
                     message.Error = "UnresolvableEventType";
                     message.RetryCount = MaxRetries; // Dead-letter
                     continue;
@@ -127,7 +136,8 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 {
                     _logger.LogError(
                         "Outbox message {MessageId} contained a null event payload; marking it as dead-letter.",
-                        message.Id);
+                        message.Id
+                    );
                     message.Error = "NullOutboxPayload";
                     message.RetryCount = MaxRetries;
                     continue;
@@ -151,7 +161,8 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                         .GetMethod(nameof(Application.Events.IDomainEventPublisher.PublishAsync))!
                         .MakeGenericMethod(eventType);
 
-                    var task = (Task)publishMethod.Invoke(domainEventPublisher, [@event, cancellationToken])!;
+                    var task = (Task)
+                        publishMethod.Invoke(domainEventPublisher, [@event, cancellationToken])!;
                     await task;
                 }
 
@@ -161,7 +172,8 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                 _logger.LogDebug(
                     "Processed outbox message {MessageId} ({EventType})",
                     message.Id,
-                    message.Type);
+                    message.Type
+                );
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -179,7 +191,8 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                         "Outbox message {MessageId} failed with {ExceptionType}; exceeded max retries ({MaxRetries}). Dead-lettered.",
                         message.Id,
                         exceptionType,
-                        MaxRetries);
+                        MaxRetries
+                    );
                 }
                 else
                 {
@@ -188,7 +201,8 @@ public class OutboxProcessorJob : IAutoRegisteredJob
                         message.Id,
                         exceptionType,
                         message.RetryCount,
-                        MaxRetries);
+                        MaxRetries
+                    );
                 }
             }
         }
@@ -202,7 +216,8 @@ public class OutboxProcessorJob : IAutoRegisteredJob
             JobId,
             contextType.Name,
             processed,
-            failed);
+            failed
+        );
     }
 
     private static string GetSafeExceptionType(Exception exception)

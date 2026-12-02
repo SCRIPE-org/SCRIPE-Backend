@@ -55,7 +55,10 @@ public class ObservabilityMiddleware
             // Correlation ID (set by CorrelationIdMiddleware upstream)
             if (context.Items.TryGetValue("CorrelationId", out var correlationId))
             {
-                activity.SetTag($"{ScripeDiagnostics.MetricsPrefix}.correlation_id", correlationId?.ToString());
+                activity.SetTag(
+                    $"{ScripeDiagnostics.MetricsPrefix}.correlation_id",
+                    correlationId?.ToString()
+                );
             }
         }
 
@@ -80,9 +83,11 @@ public class ObservabilityMiddleware
                 }
 
                 var tenantId =
-                    context.User?.FindFirst("TenantId")?.Value
-                    ?? context.Request.Headers["X-Tenant-ID"].FirstOrDefault();
-                if (tenantId != null)
+                    context.User?.Identity?.IsAuthenticated == true
+                        ? context.User.FindFirst("tenantId")?.Value
+                            ?? context.User.FindFirst("TenantId")?.Value
+                        : null;
+                if (!string.IsNullOrWhiteSpace(tenantId))
                 {
                     activity.SetTag($"{ScripeDiagnostics.MetricsPrefix}.tenant_id", tenantId);
                 }

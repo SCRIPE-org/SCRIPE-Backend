@@ -11,15 +11,19 @@ namespace Venue.Domain.Entities;
 /// </summary>
 public class AvailabilityWindow : AuditableEntity<Guid>, ITenantAwareEntity
 {
+    /// <summary>Owning tenant identifier.</summary>
     public Guid? TenantId { get; set; }
 
     /// <summary>Same-module reference to the governed resource, denormalized from <see cref="AvailabilityCalendarId"/> for direct querying.</summary>
     public Guid ResourceId { get; set; }
 
+    /// <summary>Foreign key of the parent <see cref="AvailabilityCalendar"/>.</summary>
     public Guid AvailabilityCalendarId { get; set; }
 
+    /// <summary>Navigation property to the owning <see cref="AvailabilityCalendar"/>.</summary>
     public virtual AvailabilityCalendar? AvailabilityCalendarNavigation { get; set; }
 
+    /// <summary>Local day of the week on which this recurring window applies.</summary>
     public DayOfWeek DayOfWeek { get; set; }
 
     /// <summary>Local wall-clock start time, in the owning calendar's <see cref="AvailabilityCalendar.TimeZoneId"/>.</summary>
@@ -31,6 +35,7 @@ public class AvailabilityWindow : AuditableEntity<Guid>, ITenantAwareEntity
     /// <summary>Optional capacity override for this specific window; null means the resource's own CapacityPolicy applies.</summary>
     public int? CapacityOverride { get; set; }
 
+    /// <summary>Optimistic concurrency row version token.</summary>
     [Timestamp]
     public byte[] RowVersion { get; set; } = [];
 }

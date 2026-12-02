@@ -20,9 +20,10 @@ public class ApiKeyScopeChangeLogConfiguration : IEntityTypeConfiguration<ApiKey
 
         builder.HasIndex(x => new { x.ApiKeyId, x.ChangedAt });
 
-        builder.HasOne(x => x.ApiKey)
-               .WithMany(x => x.ScopeChangeLogs)
-               .HasForeignKey(x => x.ApiKeyId)
-               .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasOne(x => x.ApiKey)
+            .WithMany(x => x.ScopeChangeLogs)
+            .HasForeignKey(x => x.ApiKeyId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -1,8 +1,8 @@
 using API.Extensions;
 using Asp.Versioning;
-using Core.Application.Common;
-using Core.Application.Authorization;
 using AstraFlow.Mediator;
+using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +20,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/[controller]")]
 [BelongsToModule("OrganizationCore")]
+[API.Filters.Resource("business-units")]
 [Authorize]
 [EnableRateLimiting("per-user")]
 public class BusinessUnitsController : ControllerBase
@@ -37,10 +38,11 @@ public class BusinessUnitsController : ControllerBase
     [HttpGet]
     [PermissionRequired("business-units.view")]
     public async Task<IActionResult> GetAll(
-          [FromQuery] int page = 1,
-          [FromQuery] int pageSize = 20,
-          [FromQuery] string? search = null,
-          CancellationToken ct = default)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null,
+        CancellationToken ct = default
+    )
     {
         // P5.3: Cap pageSize to prevent abuse
         pageSize = Math.Min(pageSize, 100);
@@ -70,13 +72,14 @@ public class BusinessUnitsController : ControllerBase
     [HttpPost]
     [PermissionRequired("business-units.create")]
     public async Task<IActionResult> Create(
-          [FromBody] CreateBusinessUnitRequest request,
-          CancellationToken ct = default)
+        [FromBody] CreateBusinessUnitRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new CreateBusinessUnitCommand(
-        request.Name,
-        request.LegalEntityId,
-        request.ParentBusinessUnitId
+            request.Name,
+            request.LegalEntityId,
+            request.ParentBusinessUnitId
         );
         var result = await _mediator.Send(command, ct);
 
@@ -85,7 +88,11 @@ public class BusinessUnitsController : ControllerBase
             return this.ErrorResult(result.Error);
         }
 
-        return CreatedAtAction(nameof(GetById), new { id = result.Value }, new { id = result.Value });
+        return CreatedAtAction(
+            nameof(GetById),
+            new { id = result.Value },
+            new { id = result.Value }
+        );
     }
 
     /// <summary>
@@ -94,15 +101,16 @@ public class BusinessUnitsController : ControllerBase
     [HttpPut("{id}")]
     [PermissionRequired("business-units.update")]
     public async Task<IActionResult> Update(
-          string id,
-          [FromBody] UpdateBusinessUnitRequest request,
-          CancellationToken ct = default)
+        string id,
+        [FromBody] UpdateBusinessUnitRequest request,
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateBusinessUnitCommand(
-        id,
-        request.Name,
-        request.LegalEntityId,
-        request.ParentBusinessUnitId
+            id,
+            request.Name,
+            request.LegalEntityId,
+            request.ParentBusinessUnitId
         );
         var result = await _mediator.Send(command, ct);
 

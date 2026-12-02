@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using Compliance.Domain.Enums;
 using Compliance.Infrastructure.Persistence;
 using Compliance.Infrastructure.Providers;
@@ -46,7 +46,9 @@ public sealed class RetentionEnforcementHonestyTests
         var context = new SqlServerComplianceDbContext(options, new DatabaseOptions(), currentUser);
 
         return new ComplianceUserDataAnonymizer(
-            context, NullLogger<ComplianceUserDataAnonymizer>.Instance);
+            context,
+            NullLogger<ComplianceUserDataAnonymizer>.Instance
+        );
     }
 
     // ── The two categories whose branches were dead ─────────────────────────────────────────────
@@ -64,7 +66,7 @@ public sealed class RetentionEnforcementHonestyTests
         ComplianceUserDataAnonymizer
             .OwnsCategory(nameof(RetentionCategory.ConsentRecords), out var parsed, out var reason)
             .Should()
-            .BeTrue("the ConsentRecords branch must be reachable from the string the job actually passes");
+            .BeTrue();
 
         parsed.Should().Be(RetentionCategory.ConsentRecords);
         reason.Should().BeNull();
@@ -91,8 +93,11 @@ public sealed class RetentionEnforcementHonestyTests
         // If someone reintroduces the old literals, they must fail visibly rather than return the
         // silent zero that hid this for as long as it did.
         ComplianceUserDataAnonymizer.OwnsCategory(dead, out _, out var reason).Should().BeFalse();
-        reason.Should().NotBeNullOrWhiteSpace(
-            "a declined category must say why, or an operator learns nothing from a failed execution");
+        reason
+            .Should()
+            .NotBeNullOrWhiteSpace(
+                "a declined category must say why, or an operator learns nothing from a failed execution"
+            );
         reason.Should().Contain(dead);
     }
 
@@ -106,8 +111,11 @@ public sealed class RetentionEnforcementHonestyTests
         // missing when the two literals drifted.
         foreach (var category in Enum.GetValues<RetentionCategory>())
         {
-            var owned = ComplianceUserDataAnonymizer
-                .OwnsCategory(category.ToString(), out var parsed, out var reason);
+            var owned = ComplianceUserDataAnonymizer.OwnsCategory(
+                category.ToString(),
+                out var parsed,
+                out var reason
+            );
 
             if (owned)
             {
@@ -116,8 +124,9 @@ public sealed class RetentionEnforcementHonestyTests
             }
             else
             {
-                reason.Should().NotBeNullOrWhiteSpace(
-                    $"category {category} was declined without a reason");
+                reason
+                    .Should()
+                    .NotBeNullOrWhiteSpace($"category {category} was declined without a reason");
             }
         }
     }
@@ -127,8 +136,8 @@ public sealed class RetentionEnforcementHonestyTests
     {
         // The decline path DOES run end to end -- it returns before any query -- so this exercises the
         // real method and pins that a decline never reports work.
-        var outcome = await Sut().EnforceRetentionPolicyAsync(
-            TenantId, "ConsentHistory", 30, "Anonymize");
+        var outcome = await Sut()
+            .EnforceRetentionPolicyAsync(TenantId, "ConsentHistory", 30, "Anonymize");
 
         outcome.Handled.Should().BeFalse();
         outcome.RecordsProcessed.Should().Be(0);
@@ -140,8 +149,13 @@ public sealed class RetentionEnforcementHonestyTests
     {
         // UserProfile is Identity's. Compliance must say "not mine" rather than return a zero the
         // job would read as "handled, nothing to do".
-        var outcome = await Sut().EnforceRetentionPolicyAsync(
-            TenantId, nameof(RetentionCategory.UserProfile), 30, "Anonymize");
+        var outcome = await Sut()
+            .EnforceRetentionPolicyAsync(
+                TenantId,
+                nameof(RetentionCategory.UserProfile),
+                30,
+                "Anonymize"
+            );
 
         outcome.Handled.Should().BeFalse();
         outcome.NotHandledReason.Should().Contain("UserProfile");
@@ -150,7 +164,8 @@ public sealed class RetentionEnforcementHonestyTests
     [Fact]
     public async Task AStringThatIsNotACategoryAtAll_ShouldBeDeclined()
     {
-        var outcome = await Sut().EnforceRetentionPolicyAsync(TenantId, "NotACategory", 30, "Anonymize");
+        var outcome = await Sut()
+            .EnforceRetentionPolicyAsync(TenantId, "NotACategory", 30, "Anonymize");
 
         outcome.Handled.Should().BeFalse();
         outcome.NotHandledReason.Should().Contain("NotACategory");
@@ -171,13 +186,16 @@ public sealed class RetentionEnforcementHonestyTests
     {
         // RetentionPolicy.Category is persisted as an int. Inserting the new member anywhere but the
         // end would silently repoint every stored policy row at a different category.
-        ((int)RetentionCategory.UserProfile).Should().Be(0);
+        ((int)RetentionCategory.UserProfile)
+            .Should()
+            .Be(0);
         ((int)RetentionCategory.AuditLogs).Should().Be(1);
         ((int)RetentionCategory.LoginHistory).Should().Be(2);
         ((int)RetentionCategory.ConsentRecords).Should().Be(5);
         ((int)RetentionCategory.AnalyticsData).Should().Be(7);
         ((int)RetentionCategory.DsrRecords).Should().Be(8);
     }
+
     [Fact]
     public async Task AFailedEnforcement_ShouldPropagate_NotBeSwallowedAsSuccess()
     {
@@ -192,10 +210,15 @@ public sealed class RetentionEnforcementHonestyTests
         //
         // It also serves as positive evidence that an owned category actually reaches its body: before
         // the guard was fixed, nothing here could have thrown, because the branch was unreachable.
-        var act = async () => await Sut().EnforceRetentionPolicyAsync(
-            TenantId, nameof(RetentionCategory.ConsentRecords), 30, "Anonymize");
+        var act = async () =>
+            await Sut()
+                .EnforceRetentionPolicyAsync(
+                    TenantId,
+                    nameof(RetentionCategory.ConsentRecords),
+                    30,
+                    "Anonymize"
+                );
 
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
-
 }

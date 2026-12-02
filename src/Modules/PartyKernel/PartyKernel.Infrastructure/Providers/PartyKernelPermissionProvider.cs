@@ -48,7 +48,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "View Contacts",
                 NameAr: "عرض جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "parties",
@@ -58,7 +59,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Create Contacts",
                 NameAr: "إنشاء جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "parties",
@@ -68,7 +70,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Update Contacts",
                 NameAr: "تعديل جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "parties",
@@ -78,7 +81,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Delete Contacts",
                 NameAr: "حذف جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "parties",
@@ -88,9 +92,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Audit Contacts",
                 NameAr: "تدقيق جهات الاتصال",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
-
             // ── Individual Contacts (Party People) ──
             new(
                 Resource: "party-people",
@@ -100,7 +104,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "View Individual Contacts",
                 NameAr: "عرض جهات اتصال الأفراد",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-people",
@@ -110,7 +115,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Create Individual Contacts",
                 NameAr: "إنشاء جهات اتصال الأفراد",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-people",
@@ -120,7 +126,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Update Individual Contacts",
                 NameAr: "تعديل جهات اتصال الأفراد",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-people",
@@ -130,9 +137,9 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Delete Individual Contacts",
                 NameAr: "حذف جهات اتصال الأفراد",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
-
             // ── Organization Contacts (Party Organizations) ──
             new(
                 Resource: "party-organizations",
@@ -142,7 +149,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "View Organization Contacts",
                 NameAr: "عرض جهات اتصال المؤسسات",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-organizations",
@@ -152,7 +160,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Create Organization Contacts",
                 NameAr: "إنشاء جهات اتصال المؤسسات",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-organizations",
@@ -162,7 +171,8 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Update Organization Contacts",
                 NameAr: "تعديل جهات اتصال المؤسسات",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
             new(
                 Resource: "party-organizations",
@@ -172,7 +182,75 @@ public sealed partial class PartyKernelPermissionProvider : IModulePermissionPro
                 NameEn: "Delete Organization Contacts",
                 NameAr: "حذف جهات اتصال المؤسسات",
                 Category: "Contacts Management",
-                RequiredModule: "PartyKernel"
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
+            ),
+            // ── Data Exchange (.import / .export) ──
+            new(
+                Resource: "parties",
+                Action: "import",
+                DescriptionEn: "Bulk import root parties via Data Exchange Studio.",
+                DescriptionAr: "استيراد الأطراف الأساسية بشكل جماعي عبر استوديو تبادل البيانات.",
+                NameEn: "Import Contacts Directory",
+                NameAr: "استيراد دليل جهات الاتصال",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.DataImport"
+            ),
+            new(
+                Resource: "parties",
+                Action: "export",
+                DescriptionEn: "Export root parties via Data Exchange Studio.",
+                DescriptionAr: "تصدير الأطراف الأساسية عبر استوديو تبادل البيانات.",
+                NameEn: "Export Contacts Directory",
+                NameAr: "تصدير دليل جهات الاتصال",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
+            ),
+            new(
+                Resource: "party-people",
+                Action: "import",
+                DescriptionEn: "Bulk import individual person profiles via Data Exchange Studio.",
+                DescriptionAr: "استيراد ملفات الأفراد بشكل جماعي عبر استوديو تبادل البيانات.",
+                NameEn: "Import Individual Contacts",
+                NameAr: "استيراد جهات اتصال الأفراد",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.DataImport"
+            ),
+            new(
+                Resource: "party-people",
+                Action: "export",
+                DescriptionEn: "Export individual person profiles via Data Exchange Studio.",
+                DescriptionAr: "تصدير ملفات الأفراد عبر استوديو تبادل البيانات.",
+                NameEn: "Export Individual Contacts",
+                NameAr: "تصدير جهات اتصال الأفراد",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
+            ),
+            new(
+                Resource: "party-organizations",
+                Action: "import",
+                DescriptionEn: "Bulk import organization profiles via Data Exchange Studio.",
+                DescriptionAr: "استيراد ملفات المؤسسات بشكل جماعي عبر استوديو تبادل البيانات.",
+                NameEn: "Import Organization Contacts",
+                NameAr: "استيراد جهات اتصال المؤسسات",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.DataImport"
+            ),
+            new(
+                Resource: "party-organizations",
+                Action: "export",
+                DescriptionEn: "Export organization profiles via Data Exchange Studio.",
+                DescriptionAr: "تصدير ملفات المؤسسات عبر استوديو تبادل البيانات.",
+                NameEn: "Export Organization Contacts",
+                NameAr: "تصدير جهات اتصال المؤسسات",
+                Category: "Contacts Data Exchange",
+                RequiredModule: "PartyKernel",
+                RequiredFeature: "PartyKernel.Enabled"
             ),
         };
 }

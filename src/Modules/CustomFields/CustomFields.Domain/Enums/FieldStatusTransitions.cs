@@ -26,9 +26,8 @@ namespace CustomFields.Domain.Enums;
 /// </summary>
 public static class FieldStatusTransitions
 {
-    public static bool CanTransition(FieldDefinitionStatus from, FieldDefinitionStatus to)
-        => to >= from;
+    public static bool CanTransition(FieldDefinitionStatus from, FieldDefinitionStatus to) =>
+        to >= from;
 
-    public static bool CanTransition(FieldVersionStatus from, FieldVersionStatus to)
-        => to >= from;
+    public static bool CanTransition(FieldVersionStatus from, FieldVersionStatus to) => to >= from;
 }

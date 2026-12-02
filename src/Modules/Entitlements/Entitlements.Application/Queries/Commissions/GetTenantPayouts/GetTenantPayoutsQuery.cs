@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Commissions.GetTenantPayouts;
-using Entitlements.Application.Queries.Connect;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Commissions.GetTenantPayouts;
+using Entitlements.Application.Queries.Connect;
 
 namespace Entitlements.Application.Queries.Commissions.GetTenantPayouts;
 
@@ -9,8 +9,5 @@ namespace Entitlements.Application.Queries.Commissions.GetTenantPayouts;
 /// <summary>
 /// Represents the GetTenantPayoutsQuery type.
 /// </summary>
-public sealed record GetTenantPayoutsQuery(
-    string TenantId,
-    int Page = 1,
-    int PageSize = 20
-) : IQuery<Result<PayoutHistoryResponse>>;
+public sealed record GetTenantPayoutsQuery(string TenantId, int Page = 1, int PageSize = 20)
+    : IQuery<Result<PayoutHistoryResponse>>;

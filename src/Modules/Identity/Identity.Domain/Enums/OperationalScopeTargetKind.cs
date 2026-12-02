@@ -6,7 +6,28 @@ namespace Identity.Domain.Enums;
 /// </summary>
 public enum OperationalScopeTargetKind
 {
+    /// <summary>
+    /// Physical site target within the operational hierarchy.
+    /// </summary>
     Site = 0,
+
+    /// <summary>
+    /// Facility target within a site.
+    /// </summary>
     Facility = 1,
+
+    /// <summary>
+    /// Individual schedulable or operational resource target.
+    /// </summary>
     Resource = 2,
+
+    /// <summary>
+    /// Whole tenant context target.
+    /// </summary>
+    TenantContext = 3,
+
+    /// <summary>
+    /// Organization branch target within the tenant hierarchy.
+    /// </summary>
+    Branch = 4,
 }

@@ -1,10 +1,11 @@
-using Entitlements.Application.Commands.Editions.SetEditionPrices;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Editions.SetEditionPrices;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -15,7 +16,8 @@ namespace Entitlements.Application.Commands.Editions.SetEditionPrices;
 /// Batch set prices for an edition. Replaces all existing prices for the edition
 /// with the provided set (upsert matching, delete unmentioned).
 /// </summary>
-public sealed class SetEditionPricesCommandHandler : IRequestHandler<SetEditionPricesCommand, Result>
+public sealed class SetEditionPricesCommandHandler
+    : IRequestHandler<SetEditionPricesCommand, Result>
 {
     private readonly IEditionPriceRepository _priceRepo;
     private readonly IEditionRepository _editionRepo;
@@ -51,6 +53,9 @@ public sealed class SetEditionPricesCommandHandler : IRequestHandler<SetEditionP
         var edition = await _editionRepo.GetByIdAsync(editionId, ct);
         if (edition == null || edition.IsDeleted)
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("edition"));
+
+        if (edition.IsInternal)
+            return InternalProtectionGuard.ForbiddenEdition(_l);
 
         // Validate: no duplicate (currency, cycle) pairs
         var duplicates = request

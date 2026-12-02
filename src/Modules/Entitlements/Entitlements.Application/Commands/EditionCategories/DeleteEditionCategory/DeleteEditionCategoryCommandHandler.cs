@@ -1,10 +1,10 @@
-using Entitlements.Application.Commands.EditionCategories.DeleteEditionCategory;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-using Entitlements.Domain.Interfaces;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.EditionCategories.DeleteEditionCategory;
+using Entitlements.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
 namespace Entitlements.Application.Commands.EditionCategories.DeleteEditionCategory;
@@ -12,7 +12,8 @@ namespace Entitlements.Application.Commands.EditionCategories.DeleteEditionCateg
 /// <summary>
 /// Handler for soft-deleting an EditionCategory.
 /// </summary>
-public sealed class DeleteEditionCategoryCommandHandler : IRequestHandler<DeleteEditionCategoryCommand, Result>
+public sealed class DeleteEditionCategoryCommandHandler
+    : IRequestHandler<DeleteEditionCategoryCommand, Result>
 {
     private readonly IEditionCategoryRepository _repository;
     private readonly IEditionRepository _editionRepository;
@@ -25,7 +26,8 @@ public sealed class DeleteEditionCategoryCommandHandler : IRequestHandler<Delete
         IEditionRepository editionRepository,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _editionRepository = editionRepository;
@@ -60,7 +62,8 @@ public sealed class DeleteEditionCategoryCommandHandler : IRequestHandler<Delete
             );
         }
 
-        var hasEditions = await _editionRepository.AsNoTracking()
+        var hasEditions = await _editionRepository
+            .AsNoTracking()
             .AnyAsync(e => e.EditionCategoryId == id && !e.IsDeleted, ct);
         if (hasEditions)
         {

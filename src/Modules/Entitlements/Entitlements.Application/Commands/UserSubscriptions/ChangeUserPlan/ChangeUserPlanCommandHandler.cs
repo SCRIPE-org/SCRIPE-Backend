@@ -1,11 +1,11 @@
-using Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.UserSubscriptions.ChangeUserPlan;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Events;
 using Entitlements.Domain.Interfaces;
@@ -43,18 +43,23 @@ public sealed class ChangeUserPlanCommandHandler
         _publisher = publisher;
     }
 
-    public async Task<Result<string>> Handle(
-        ChangeUserPlanCommand request,
-        CancellationToken ct
-    )
+    public async Task<Result<string>> Handle(ChangeUserPlanCommand request, CancellationToken ct)
     {
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
         var decryptedCurrentSubId = _enc.TryDecrypt(request.CurrentSubscriptionId);
         var decryptedNewPlanId = _enc.TryDecrypt(request.NewTenantPlanId);
-        if (decryptedTenantId is null || decryptedTenantId == Guid.Empty ||
-            decryptedCurrentSubId is null || decryptedCurrentSubId == Guid.Empty ||
-            decryptedNewPlanId is null || decryptedNewPlanId == Guid.Empty)
-            return Error.Validation(ErrorCodes.InvalidId, "Invalid tenant, subscription, or plan ID.");
+        if (
+            decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+            || decryptedCurrentSubId is null
+            || decryptedCurrentSubId == Guid.Empty
+            || decryptedNewPlanId is null
+            || decryptedNewPlanId == Guid.Empty
+        )
+            return Error.Validation(
+                ErrorCodes.InvalidId,
+                "Invalid tenant, subscription, or plan ID."
+            );
         var tenantId = decryptedTenantId.Value;
         var currentSubId = decryptedCurrentSubId.Value;
         var newPlanId = decryptedNewPlanId.Value;
@@ -73,12 +78,13 @@ public sealed class ChangeUserPlanCommandHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("plan"));
 
         if (!newPlan.IsActive)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "plan" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "plan" }]
+            );
 
         if (newPlanId == currentSub.TenantPlanId)
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                "User is already on this plan.");
+            return Error.Validation(ErrorCodes.ValidationFailed, "User is already on this plan.");
 
         // Enforce MaxUsers cap on the destination plan -- mirrors CreateUserSubscriptionCommandHandler.
         // Without this, a plan change was the one write path onto a TenantPlan with zero seat
@@ -88,14 +94,26 @@ public sealed class ChangeUserPlanCommandHandler
         {
             var activeCount = await _subs.CountActiveByPlanAsync(newPlanId, ct);
             if (activeCount >= effectiveMax)
-                return Error.Conflict(ErrorCodes.AlreadyExists,
-                    _l["quota.exceeded", new { resource = _l["entities.plan"], current = activeCount, max = effectiveMax }]);
+                return Error.Conflict(
+                    ErrorCodes.AlreadyExists,
+                    _l[
+                        "quota.exceeded",
+                        new
+                        {
+                            resource = _l["entities.plan"],
+                            current = activeCount,
+                            max = effectiveMax,
+                        }
+                    ]
+                );
         }
 
         // ── Parse billing cycle ──
         if (!Enum.TryParse<PlanBillingCycle>(request.BillingCycle, true, out var billingCycle))
-            return Error.Validation(ErrorCodes.ValidationFailed,
-                _l["validation.invalidValue", new { field = "billingCycle" }]);
+            return Error.Validation(
+                ErrorCodes.ValidationFailed,
+                _l["validation.invalidValue", new { field = "billingCycle" }]
+            );
 
         // ── Cancel current subscription ──
         currentSub.Status = UserSubscriptionStatus.Cancelled;
@@ -114,7 +132,8 @@ public sealed class ChangeUserPlanCommandHandler
             Status = UserSubscriptionStatus.Active,
             StartedAt = DateTime.UtcNow,
             IsAutoRenew = currentSub.IsAutoRenew,
-            Notes = $"Plan changed from previous subscription (sub {currentSubId}). Billing: {billingCycle}",
+            Notes =
+                $"Plan changed from previous subscription (sub {currentSubId}). Billing: {billingCycle}",
             // Set expiry based on billing cycle
             ExpiresAt = billingCycle switch
             {
@@ -123,7 +142,7 @@ public sealed class ChangeUserPlanCommandHandler
                 PlanBillingCycle.Lifetime => null,
                 PlanBillingCycle.Free => null,
                 _ => DateTime.UtcNow.AddMonths(1),
-            }
+            },
         };
 
         // TODO: Version pinning will be added when TenantPlanVersion entity
@@ -146,7 +165,9 @@ public sealed class ChangeUserPlanCommandHandler
                     NewPlanName: newPlan.Name,
                     Reason: request.Reason
                 )
-            ), ct);
+            ),
+            ct
+        );
 
         return Result.Success(encryptedId);
     }

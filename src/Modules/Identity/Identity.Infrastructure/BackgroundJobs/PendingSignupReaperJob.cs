@@ -34,9 +34,13 @@ public class PendingSignupReaperJob(
     ILogger<PendingSignupReaperJob> logger
 ) : IAutoRegisteredJob
 {
+    /// <inheritdoc />
     public string JobId => "identity-pending-signup-reaper";
+
+    /// <inheritdoc />
     public string CronExpression => "30 * * * *"; // :30 of each hour (offset from cleanup at :00)
 
+    /// <inheritdoc />
     public async Task ExecuteAsync(CancellationToken ct = default)
     {
         var pendingTtlHours = configuration.GetValue<int>("Signup:PendingTtlHours", 24);
@@ -57,7 +61,11 @@ public class PendingSignupReaperJob(
             // Safe to mark Failed and release the tenant.
             if (string.IsNullOrEmpty(session.ActiveCheckoutSessionId))
             {
-                await MarkFailedAndCleanupTenant(session, "No Stripe checkout session was created.", ct);
+                await MarkFailedAndCleanupTenant(
+                    session,
+                    "No Stripe checkout session was created.",
+                    ct
+                );
                 reaperFailed++;
                 continue;
             }
@@ -66,21 +74,27 @@ public class PendingSignupReaperJob(
             // The sweep job checks Stripe status and handles compensation safely (R8).
             logger.LogDebug(
                 "PendingSignupReaperJob: session {SessionId} has ActiveCheckoutSessionId — deferring to sweep job",
-                session.Id);
+                session.Id
+            );
             reaperDeferred++;
         }
 
         // ── 2. Orphan Pending sessions (no Stripe session created within OrphanTtlHours) ──
         // These are sessions where initial tenant creation completed but payment session creation failed or timed out.
-        var orphans = (await sessions.GetStaleByStatusAsync(
-                SignupSessionStatus.Pending, orphanCutoff, ct))
+        var orphans = (
+            await sessions.GetStaleByStatusAsync(SignupSessionStatus.Pending, orphanCutoff, ct)
+        )
             .Where(s => string.IsNullOrEmpty(s.ActiveCheckoutSessionId))
             .ToList();
 
         var orphansCleaned = 0;
         foreach (var orphan in orphans)
         {
-            await MarkFailedAndCleanupTenant(orphan, "Phase 2 never completed — orphaned session.", ct);
+            await MarkFailedAndCleanupTenant(
+                orphan,
+                "Phase 2 never completed — orphaned session.",
+                ct
+            );
             orphansCleaned++;
         }
 
@@ -89,12 +103,19 @@ public class PendingSignupReaperJob(
         var reclamationCutoff = DateTime.UtcNow.AddHours(-reclamationTtlHours);
 
         var staleFailed = await sessions.GetStaleByStatusAsync(
-            SignupSessionStatus.Failed, reclamationCutoff, ct);
+            SignupSessionStatus.Failed,
+            reclamationCutoff,
+            ct
+        );
 
         var reapedFailed = 0;
         foreach (var session in staleFailed)
         {
-            await MarkFailedAndCleanupTenant(session, $"Failed signup session exceeded {reclamationTtlHours}-hour reclamation TTL.", ct);
+            await MarkFailedAndCleanupTenant(
+                session,
+                $"Failed signup session exceeded {reclamationTtlHours}-hour reclamation TTL.",
+                ct
+            );
             reapedFailed++;
         }
 
@@ -102,14 +123,19 @@ public class PendingSignupReaperJob(
         {
             logger.LogInformation(
                 "PendingSignupReaperJob: failed={Failed}, deferred={Deferred}, orphans={Orphans}, reapedFailed={ReapedFailed}",
-                reaperFailed, reaperDeferred, orphansCleaned, reapedFailed);
+                reaperFailed,
+                reaperDeferred,
+                orphansCleaned,
+                reapedFailed
+            );
         }
     }
 
     private async Task MarkFailedAndCleanupTenant(
         SignupSession session,
         string reason,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         session.Status = SignupSessionStatus.Failed;
         await sessions.UpdateAsync(session, ct);
@@ -122,7 +148,9 @@ public class PendingSignupReaperJob(
                 tenantRepository.Delete(tenant);
                 logger.LogInformation(
                     "PendingSignupReaperJob: soft-deleted orphan tenant {TenantId}. Reason: {Reason}",
-                    session.TenantId.Value, reason);
+                    session.TenantId.Value,
+                    reason
+                );
             }
         }
 

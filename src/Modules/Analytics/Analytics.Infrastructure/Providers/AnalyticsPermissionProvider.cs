@@ -28,7 +28,8 @@ public sealed class AnalyticsPermissionProvider : IModulePermissionProvider
                 NameEn: "View Analytics Events",
                 NameAr: "عرض أحداث التحليلات",
                 Category: "Analytics Management",
-                RequiredModule: "Analytics"
+                RequiredModule: "Analytics",
+                RequiredFeature: "Analytics.Enabled"
             ),
         }.AsReadOnly();
 }

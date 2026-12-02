@@ -1,7 +1,7 @@
-using Core.Application.Common;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
+using Core.Application.Common;
 using PartyKernel.Application.DTOs;
 
 namespace PartyKernel.Application.Queries;
@@ -10,11 +10,11 @@ namespace PartyKernel.Application.Queries;
 /// Get parties with pagination
 /// </summary>
 public sealed record GetPartiesQuery(
-int Page = 1,
-int PageSize = 20,
-string? Search = null,
-string? Type = null,
-string? SortBy = null
+    int Page = 1,
+    int PageSize = 20,
+    string? Search = null,
+    string? Type = null,
+    string? SortBy = null
 ) : IQuery<Result<PagedResult<PartyListResponse>>>;
 
 /// <summary>

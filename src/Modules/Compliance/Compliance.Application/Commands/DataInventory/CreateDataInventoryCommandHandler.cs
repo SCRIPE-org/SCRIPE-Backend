@@ -1,7 +1,7 @@
 using Compliance.Domain.Entities;
+using Compliance.Domain.Interfaces;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using Compliance.Domain.Interfaces;
 
 namespace Compliance.Application.Commands.DataInventory;
 
@@ -15,7 +15,10 @@ public sealed class CreateDataInventoryCommandHandler(
     ICurrentUser currentUser
 ) : IRequestHandler<CreateDataInventoryCommand, Result<Guid>>
 {
-    public async Task<Result<Guid>> Handle(CreateDataInventoryCommand request, CancellationToken cancellationToken)
+    public async Task<Result<Guid>> Handle(
+        CreateDataInventoryCommand request,
+        CancellationToken cancellationToken
+    )
     {
         // Only a genuine platform-level caller (no ambient tenant) may mint a global reference
         // row (TenantId == null) -- mirrors UpdateDataInventoryCommandHandler's ownership guard.
@@ -38,9 +41,8 @@ public sealed class CreateDataInventoryCommandHandler(
             Description = request.Description,
             IsAnonymizedOnErasure = request.IsErasable,
             IsIncludedInExport = request.IsExportable,
-            LegalBasis = request.LegalBasis
+            LegalBasis = request.LegalBasis,
         };
-
 
         await repository.AddAsync(item, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

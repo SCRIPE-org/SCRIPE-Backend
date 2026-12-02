@@ -7,7 +7,7 @@ namespace Identity.Domain.Entities;
 /// Administrator entity representing a platform or tenant-level administrator account.
 /// Implements aggregate root behavior for identity management and security controls.
 /// </summary>
-public partial class Admin : AggregateRoot<Guid>
+public partial class Admin : AggregateRoot<Guid>, IConcurrencyAwareEntity
 {
     /// <summary>The administrator's first name.</summary>
     [AuditRedacted]
@@ -92,6 +92,9 @@ public partial class Admin : AggregateRoot<Guid>
     /// <summary>Expiry timestamp for the account setup token.</summary>
     public DateTime? AccountSetupTokenExpiry { get; set; }
 
+    /// <summary>Number of failed validation attempts against the current setup token.</summary>
+    public int AccountSetupTokenFailedAttempts { get; set; }
+
     /// <summary>SHA-256 hash of the one-time magic link authentication token.</summary>
     [AuditRedacted]
     [MaxLength(64)]
@@ -131,9 +134,9 @@ public partial class Admin : AggregateRoot<Guid>
     /// <summary>Indicates whether two-factor authentication (TOTP) is enforced for this account.</summary>
     public bool IsTwoFactorEnabled { get; set; }
 
-    /// <summary>Base32 encoded secret key used for TOTP code generation.</summary>
+    /// <summary>Base32 encoded or encrypted (<c>$tfa1$</c>) secret key used for TOTP code generation.</summary>
     [AuditRedacted]
-    [MaxLength(100)]
+    [MaxLength(512)]
     public string? TwoFactorSecret { get; set; }
 
     /// <summary>JSON-serialized list of hashed one-time backup recovery codes.</summary>
@@ -150,11 +153,36 @@ public partial class Admin : AggregateRoot<Guid>
     public DateTime? LastTwoFactorCodeUsedAt { get; set; }
 
     /// <summary>
+    /// When true (set after an administrative MFA reset), forces the administrator through
+    /// MFA enrollment on next login regardless of whether the tenant enforces global Require2FA.
+    /// </summary>
+    public bool RequireMfaReEnrollment { get; set; }
+
+    /// <summary>
     /// Per-admin dashboard and interface preference overrides stored as a JSON document.
     /// </summary>
     [AuditRedacted]
     [MaxLength(10000)]
     public string? AdminSettingsJson { get; set; }
+
+    /// <summary>Unique enterprise staff / employee code (e.g. #SCR-ADM-001).</summary>
+    [MaxLength(50)]
+    public string? StaffCode { get; set; }
+
+    /// <summary>Enterprise administrative biography and role summary.</summary>
+    [MaxLength(1000)]
+    public string? Bio { get; set; }
+
+    /// <summary>Organization or department affiliation display name.</summary>
+    [MaxLength(150)]
+    public string? ClubAffiliation { get; set; }
+
+    /// <summary>Active operational campus or organizational branch name.</summary>
+    [MaxLength(150)]
+    public string? ActiveBranchName { get; set; }
+
+    /// <summary>Operational availability status for B2B escalation and routing.</summary>
+    public bool IsAvailableForOperations { get; set; } = true;
 
     /// <summary>
     /// Indicates whether a Data Subject Request (DSR) restriction is active for this user.
@@ -174,9 +202,32 @@ public partial class Admin : AggregateRoot<Guid>
     /// Transient group restriction rules populated during authorization token generation.
     /// </summary>
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
-    public List<(
+    public IReadOnlyCollection<(
         string PermissionCode,
         string RestrictedFieldsJson
-    )> GroupRestrictions
-    { get; set; } = [];
+    )> GroupRestrictions { get; set; } = [];
+
+    /// <summary>
+    /// Active, non-revoked, non-expired temporary permission codes granted via Vacation Delegation
+    /// or emergency Break-Glass elevation, populated during role-graph hydration.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public IReadOnlyList<string> ActiveDelegatedPermissions { get; set; } = [];
+
+    /// <summary>
+    /// Earliest future UTC boundary at which an active delegation expires or a scheduled delegation
+    /// starts, used to cap permission-cache TTL so temporary grants never outlive their window.
+    /// </summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public DateTime? NearestDelegationBoundaryUtc { get; set; }
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

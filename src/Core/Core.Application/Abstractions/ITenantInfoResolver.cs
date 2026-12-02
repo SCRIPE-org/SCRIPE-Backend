@@ -21,7 +21,10 @@ public interface ITenantInfoResolver
     /// Batch resolves basic info for multiple tenants.
     /// Returns a dictionary keyed by TenantId; missing tenants are omitted.
     /// </summary>
-    Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(IEnumerable<Guid> tenantIds, CancellationToken ct = default);
+    Task<Dictionary<Guid, TenantBasicInfo>> GetByIdsAsync(
+        IEnumerable<Guid> tenantIds,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Search tenants by name or code.
@@ -40,6 +43,22 @@ public interface ITenantInfoResolver
     /// Used by public-facing endpoints (e.g., plan browsing by tenant code).
     /// </summary>
     Task<TenantBasicInfo?> GetByCodeAsync(string code, CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieves a deterministic page of active, non-deleted tenants for batch processing
+    /// and cross-module backfill operations without arbitrary row caps.
+    /// </summary>
+    Task<(IReadOnlyList<TenantBasicInfo> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Returns the set of active internal tenant identifiers (e.g., <c>SCRIPE</c>)
+    /// so cross-module analytics, Connect onboarding, and commercial KPI queries exclude them.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> GetInternalTenantIdsAsync(CancellationToken ct = default);
 }
 
 /// <summary>
@@ -54,5 +73,10 @@ public record TenantBasicInfo(
     string? LogoUrl = null,
     string? PrimaryColor = null,
     string? SecondaryColor = null,
-    string? CompanyName = null
+    string? CompanyName = null,
+    bool IsInternal = false,
+    string? CountryCode = null,
+    bool IsActive = true,
+    bool IsSuspended = false,
+    bool IsDeleted = false
 );

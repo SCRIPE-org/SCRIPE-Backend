@@ -14,7 +14,8 @@ public interface IBackgroundJobService
     /// Hangfire: serialized to Expression — service is resolved from container when dequeued.
     /// Native: resolved from IServiceProvider immediately, executed on background thread.
     /// </summary>
-    string Enqueue<T>(Expression<Func<T, Task>> methodCall) where T : class;
+    string Enqueue<T>(Expression<Func<T, Task>> methodCall)
+        where T : class;
 
     /// <summary>
     /// Enqueue a job with specific arguments (closure-based).

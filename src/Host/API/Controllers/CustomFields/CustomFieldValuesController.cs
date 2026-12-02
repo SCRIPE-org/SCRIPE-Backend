@@ -1,11 +1,11 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using CustomFields.Application.Commands;
 using CustomFields.Application.DTOs;
 using CustomFields.Application.Queries;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -41,9 +41,15 @@ public class CustomFieldValuesController : ControllerBase
     /// Active definitions for an entity type, values unset -- the create-form shape.
     /// </summary>
     [HttpGet("{entityTypeKey}")]
-    [ProducesResponseType(typeof(IReadOnlyList<EntityCustomFieldValueResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<EntityCustomFieldValueResponse>),
+        StatusCodes.Status200OK
+    )]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetDefinitions(string entityTypeKey, CancellationToken ct = default)
+    public async Task<IActionResult> GetDefinitions(
+        string entityTypeKey,
+        CancellationToken ct = default
+    )
     {
         var query = new GetEntityCustomFieldValuesQuery(entityTypeKey, null);
         var result = await _mediator.Send(query, ct);
@@ -55,10 +61,17 @@ public class CustomFieldValuesController : ControllerBase
     /// Active definitions merged with one owner record's stored values -- the edit-form shape.
     /// </summary>
     [HttpGet("{entityTypeKey}/{ownerId}")]
-    [ProducesResponseType(typeof(IReadOnlyList<EntityCustomFieldValueResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<EntityCustomFieldValueResponse>),
+        StatusCodes.Status200OK
+    )]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetValues(string entityTypeKey, string ownerId, CancellationToken ct = default)
+    public async Task<IActionResult> GetValues(
+        string entityTypeKey,
+        string ownerId,
+        CancellationToken ct = default
+    )
     {
         var query = new GetEntityCustomFieldValuesQuery(entityTypeKey, ownerId);
         var result = await _mediator.Send(query, ct);
@@ -73,14 +86,15 @@ public class CustomFieldValuesController : ControllerBase
     /// exceed a comfortable query-string length, not because this mutates
     /// anything.
     /// </summary>
-    [HttpPost("{entityTypeKey}/bulk")]
+    [HttpPost("{entityTypeKey}/bulk"), EnableRateLimiting("mutation-api")]
     [ProducesResponseType(typeof(BulkEntityCustomFieldValuesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> GetBulkValues(
         string entityTypeKey,
         [FromBody] BulkOwnerIdsRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = new GetBulkEntityCustomFieldValuesQuery(entityTypeKey, request.OwnerIds ?? []);
         var result = await _mediator.Send(query, ct);
@@ -101,12 +115,16 @@ public class CustomFieldValuesController : ControllerBase
     /// response in this product gets field-level security from the response-projection middleware.
     /// </para>
     /// </summary>
-    [HttpGet("{entityTypeKey}/export")]
+    [HttpGet("{entityTypeKey}/export"), EnableRateLimiting("export-heavy")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> ExportValues(string entityTypeKey, CancellationToken ct = default)
+    public async Task<IActionResult> ExportValues(
+        string entityTypeKey,
+        CancellationToken ct = default
+    )
     {
+        HttpContext.Items[Core.Application.DataExchange.FieldLevelSecurityKeys.SelfEnforced] = true;
         var result = await _mediator.Send(new ExportCustomFieldValuesQuery(entityTypeKey), ct);
 
         return result.IsSuccess
@@ -126,10 +144,14 @@ public class CustomFieldValuesController : ControllerBase
         string entityTypeKey,
         string ownerId,
         [FromBody] SaveCustomFieldValuesRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new SaveEntityCustomFieldValuesCommand(
-            entityTypeKey, ownerId, request.Values ?? new Dictionary<string, object?>());
+            entityTypeKey,
+            ownerId,
+            request.Values ?? new Dictionary<string, object?>()
+        );
 
         var result = await _mediator.Send(command, ct);
 
@@ -149,7 +171,8 @@ public class CustomFieldValuesController : ControllerBase
         string entityTypeKey,
         string ownerId,
         string fieldKey,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new RevealCustomFieldValueCommand(entityTypeKey, ownerId, fieldKey);
         var result = await _mediator.Send(command, ct);

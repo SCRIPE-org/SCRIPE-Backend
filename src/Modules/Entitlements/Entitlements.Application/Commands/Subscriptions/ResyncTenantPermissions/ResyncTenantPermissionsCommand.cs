@@ -1,10 +1,11 @@
-﻿using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Core.Domain.Enums;
-using Entitlements.Domain.Entities;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Core.Domain.Enums;
+using Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
+using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands.Subscriptions.ResyncTenantPermissions;
 
@@ -12,7 +13,12 @@ namespace Entitlements.Application.Commands.Subscriptions.ResyncTenantPermission
 /// <summary>
 /// Represents the ResyncTenantPermissionsCommand type.
 /// </summary>
-public sealed record ResyncTenantPermissionsCommand(string TenantId) : ICommand, IInvalidatesCache
+public sealed record ResyncTenantPermissionsCommand(string TenantId)
+    : ICommand,
+        IInvalidatesCache,
+        IIdempotentCommand
 {
-    public string[] CachePrefixesToInvalidate => ["Permissions:", "Features:"];
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public string[] CachePrefixesToInvalidate =>
+        ["Permissions:", "Features:", "Roles:", "Tenant:", "AuthorizedNavigation:"];
 }

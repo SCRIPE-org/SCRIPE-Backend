@@ -6,10 +6,15 @@ namespace Identity.Application.DTOs.Role;
 /// Request DTO for updating a role
 /// </summary>
 public sealed record UpdateRoleRequest(
-    [Required][MaxLength(100)] string NameEn,
-    [Required][MaxLength(100)] string NameAr,
+    [Required] [MaxLength(100)] string NameEn,
+    [Required] [MaxLength(100)] string NameAr,
     [MaxLength(500)] string? DescriptionEn,
     [MaxLength(500)] string? DescriptionAr,
-    int Priority
+    int Priority,
+    [MaxLength(128)] string? DefaultLandingTarget = null,
+    bool IsLandingEnforced = false
 )
-{ public byte[]? RowVersion { get; set; } }
+{
+    /// <summary>Gets or sets the optimistic concurrency token for concurrent update protection.</summary>
+    public byte[]? RowVersion { get; set; }
+}

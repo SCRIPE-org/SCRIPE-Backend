@@ -1,9 +1,10 @@
-﻿using Entitlements.Application.Commands.Editions.SetEditionFeature;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.Editions.SetEditionFeature;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.Editions.SetEditionFeature;
 
@@ -37,12 +38,10 @@ public sealed record SetEditionFeatureCommand(
     string? DisplayLabelAr = null,
     bool? IsHighlight = null,
     int? HighlightOrder = null
-)
-    : ICommand,
-        IInvalidatesCache,
-        IWebhookEmitter,
-        IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Editions:", "Features:"];
     public string WebhookEventType => "edition.feature_changed";
     public string RestrictableResource => "editions";

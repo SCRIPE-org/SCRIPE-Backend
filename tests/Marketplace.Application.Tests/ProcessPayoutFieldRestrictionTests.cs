@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
@@ -15,7 +16,6 @@ using Marketplace.Domain.Entities;
 using Marketplace.Domain.Enums;
 using Marketplace.Domain.Events;
 using Marketplace.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using TestCommon.Helpers;
@@ -37,15 +37,23 @@ namespace Marketplace.Application.Tests;
 /// </summary>
 public sealed class ProcessPayoutFieldRestrictionTests
 {
-    private readonly IDeveloperPayoutRepository _payoutRepo = Substitute.For<IDeveloperPayoutRepository>();
+    private readonly IDeveloperPayoutRepository _payoutRepo =
+        Substitute.For<IDeveloperPayoutRepository>();
     private readonly IMarketplaceUnitOfWork _uow = Substitute.For<IMarketplaceUnitOfWork>();
-    private readonly IDomainEventPublisher _eventPublisher = Substitute.For<IDomainEventPublisher>();
-    private readonly ILogger<ProcessPayoutCommandHandler> _logger = Substitute.For<ILogger<ProcessPayoutCommandHandler>>();
+    private readonly IDomainEventPublisher _eventPublisher =
+        Substitute.For<IDomainEventPublisher>();
+    private readonly ILogger<ProcessPayoutCommandHandler> _logger = Substitute.For<
+        ILogger<ProcessPayoutCommandHandler>
+    >();
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
-    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver = Substitute.For<IRestrictedFieldsResolver>();
+    private readonly IRestrictedFieldsResolver _restrictedFieldsResolver =
+        Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly ProcessPayoutCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<ProcessPayoutCommand, Result<bool>> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        ProcessPayoutCommand,
+        Result<bool>
+    > _behavior;
 
     public ProcessPayoutFieldRestrictionTests()
     {
@@ -59,16 +67,17 @@ public sealed class ProcessPayoutFieldRestrictionTests
         );
     }
 
-    private static DeveloperPayout CreatePendingPayout() => new()
-    {
-        Id = Guid.NewGuid(),
-        DeveloperProfileId = Guid.NewGuid(),
-        Amount = 100m,
-        Currency = "USD",
-        PeriodStart = DateTime.UtcNow.AddMonths(-1),
-        PeriodEnd = DateTime.UtcNow,
-        Status = PayoutStatus.Pending,
-    };
+    private static DeveloperPayout CreatePendingPayout() =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            DeveloperProfileId = Guid.NewGuid(),
+            Amount = 100m,
+            Currency = "USD",
+            PeriodStart = DateTime.UtcNow.AddMonths(-1),
+            PeriodEnd = DateTime.UtcNow,
+            Status = PayoutStatus.Pending,
+        };
 
     private void SetRestrictedFields(string resource, params string[] fields)
     {
@@ -106,14 +115,18 @@ public sealed class ProcessPayoutFieldRestrictionTests
         payout.StripeTransferId.Should().BeEmpty();
         _payoutRepo.DidNotReceive().Update(Arg.Any<DeveloperPayout>());
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
 
     // (b) Nothing restricted on "appfinancials" -> unchanged behavior, payout processed normally.
     [Fact]
     public async Task Handle_NothingRestricted_RealValueSent_ProcessesPayoutNormally()
     {
-        SetRestrictedFields("appfinancials" /* nothing restricted */);
+        SetRestrictedFields(
+            "appfinancials" /* nothing restricted */
+        );
         var payout = CreatePendingPayout();
         _payoutRepo.GetByIdAsync(payout.Id, Arg.Any<CancellationToken>()).Returns(payout);
         var command = new ProcessPayoutCommand(payout.Id, "tr_real_123");
@@ -132,7 +145,9 @@ public sealed class ProcessPayoutFieldRestrictionTests
     public async Task Handle_StripeTransferIdRestrictedOnUnrelatedResource_PassesThrough()
     {
         SetRestrictedFields("someotherresource", "StripeTransferId");
-        SetRestrictedFields("appfinancials" /* nothing restricted for the real resource key */);
+        SetRestrictedFields(
+            "appfinancials" /* nothing restricted for the real resource key */
+        );
         var payout = CreatePendingPayout();
         _payoutRepo.GetByIdAsync(payout.Id, Arg.Any<CancellationToken>()).Returns(payout);
         var command = new ProcessPayoutCommand(payout.Id, "tr_real_456");

@@ -15,5 +15,5 @@ public sealed class CertificationSearchSpec : Specification<Certification>
     public CertificationSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<Certification, bool>> ToExpression() =>
-          e => e.Name.ToLower().Contains(_search);
+        e => e.Name.ToLower().Contains(_search);
 }

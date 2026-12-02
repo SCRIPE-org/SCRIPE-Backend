@@ -68,7 +68,9 @@ public class AppCategoryRepository : Repository<AppCategory, Guid>, IAppCategory
     /// Returns all categories with computed app counts, ordered by SortOrder.
     /// Used for the sidebar navigation and category browse page.
     /// </summary>
-    public async Task<List<(AppCategory Category, int AppCount)>> GetAllWithAppCountAsync(CancellationToken ct = default)
+    public async Task<List<(AppCategory Category, int AppCount)>> GetAllWithAppCountAsync(
+        CancellationToken ct = default
+    )
     {
         var results = await AsNoTracking()
             .OrderBy(c => c.SortOrder)

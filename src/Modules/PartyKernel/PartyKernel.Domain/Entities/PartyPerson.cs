@@ -38,23 +38,30 @@ public class PartyPerson : AggregateRoot<Guid>, ITenantAwareEntity
 
     public Guid PartyId { get; init; }
     public virtual Party PartyNavigation { get; set; } = null!;
+
     /// <summary>The exact full name entered by the user; not split or normalized.</summary>
     [AuditRedacted]
     public string? FullName { get; set; }
+
     [AuditRedacted]
     public string? GivenName { get; set; }
+
     [AuditRedacted]
     public string? MiddleNames { get; set; }
+
     [AuditRedacted]
     public string? FamilyName { get; set; }
 
     /// <summary>Legacy structured fields retained without backfill for compatibility.</summary>
     [AuditRedacted]
     public string? FirstName { get; set; }
+
     [AuditRedacted]
     public string? LastName { get; set; }
+
     [AuditRedacted]
     public DateTime? DateOfBirth { get; set; }
+
     [AuditRedacted]
     public bool IsMinor { get; set; }
 
@@ -71,6 +78,7 @@ public class PartyPerson : AggregateRoot<Guid>, ITenantAwareEntity
     /// </para>
     /// </summary>
     public void RaiseDeletedEvent(bool wasSoftDeleted = true) =>
-        AddDomainEvent(new Core.Domain.Events.EntityDeletedEvent(
-            "party.person", Id, TenantId, wasSoftDeleted));
+        AddDomainEvent(
+            new Core.Domain.Events.EntityDeletedEvent("party.person", Id, TenantId, wasSoftDeleted)
+        );
 }

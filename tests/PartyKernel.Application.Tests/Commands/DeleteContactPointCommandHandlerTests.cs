@@ -1,12 +1,12 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
+using PartyKernel.Application.Abstractions;
 using PartyKernel.Application.Commands;
 using PartyKernel.Domain.Entities;
 using PartyKernel.Domain.Interfaces;
-using PartyKernel.Application.Abstractions;
 
 namespace PartyKernel.Application.Tests.Commands;
 
@@ -14,7 +14,8 @@ using Entity = PartyKernel.Domain.Entities.ContactPoint;
 
 public sealed class DeleteContactPointCommandHandlerTests
 {
-    private readonly IContactPointRepository _repository = Substitute.For<IContactPointRepository>();
+    private readonly IContactPointRepository _repository =
+        Substitute.For<IContactPointRepository>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -36,7 +37,9 @@ public sealed class DeleteContactPointCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _repository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -51,7 +54,9 @@ public sealed class DeleteContactPointCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _repository.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _repository
+            .DidNotReceive()
+            .GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         _repository.DidNotReceive().Delete(Arg.Any<Entity>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -64,7 +69,9 @@ public sealed class DeleteContactPointCommandHandlerTests
         var command = new DeleteContactPointCommand(decryptedGuid);
         var existingEntity = new Entity { Id = decryptedGuid };
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns(existingEntity);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -83,7 +90,9 @@ public sealed class DeleteContactPointCommandHandlerTests
         var decryptedGuid = Guid.NewGuid();
         var command = new DeleteContactPointCommand(decryptedGuid);
 
-        _repository.GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns((Entity?)null);
+        _repository
+            .GetByIdAsync(decryptedGuid, Arg.Any<CancellationToken>())
+            .Returns((Entity?)null);
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         // Act

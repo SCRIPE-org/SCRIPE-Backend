@@ -37,23 +37,53 @@ public sealed class ApplyReservationCommercialAdjustmentHandlerTests
         var adjustments = Substitute.For<ICustomerInvoiceAdjustmentRepository>();
         var snapshots = Substitute.For<IPriceSnapshotFinanceReader>();
         var unitOfWork = Substitute.For<IFinanceUnitOfWork>();
-        invoices.GetByReservationIdForTenantAsync(tenantId, reservationId, Arg.Any<CancellationToken>()).Returns(invoice);
-        adjustments.GetByReplacementPriceSnapshotIdAsync(replacementSnapshotId, Arg.Any<CancellationToken>()).Returns((CustomerInvoiceAdjustment?)null);
-        snapshots.GetConfirmedDetailAsync(tenantId, previousSnapshotId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(Detail(previousSnapshotId, tenantId, reservationId, "USD", 100m)));
-        snapshots.GetConfirmedDetailAsync(tenantId, replacementSnapshotId, Arg.Any<CancellationToken>())
-            .Returns(Result.Success(Detail(replacementSnapshotId, tenantId, reservationId, "USD", 80m)));
+        invoices
+            .GetByReservationIdForTenantAsync(tenantId, reservationId, Arg.Any<CancellationToken>())
+            .Returns(invoice);
+        adjustments
+            .GetByReplacementPriceSnapshotIdAsync(
+                replacementSnapshotId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns((CustomerInvoiceAdjustment?)null);
+        snapshots
+            .GetConfirmedDetailAsync(tenantId, previousSnapshotId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(Detail(previousSnapshotId, tenantId, reservationId, "USD", 100m))
+            );
+        snapshots
+            .GetConfirmedDetailAsync(tenantId, replacementSnapshotId, Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(Detail(replacementSnapshotId, tenantId, reservationId, "USD", 80m))
+            );
 
         CustomerInvoiceAdjustment? captured = null;
-        await adjustments.AddAsync(Arg.Do<CustomerInvoiceAdjustment>(item => captured = item), Arg.Any<CancellationToken>());
+        await adjustments.AddAsync(
+            Arg.Do<CustomerInvoiceAdjustment>(item => captured = item),
+            Arg.Any<CancellationToken>()
+        );
         var handler = new ApplyReservationCommercialAdjustmentHandler(
-            invoices, adjustments, unitOfWork, snapshots,
-            Substitute.For<ILogger<ApplyReservationCommercialAdjustmentHandler>>());
+            invoices,
+            adjustments,
+            unitOfWork,
+            snapshots,
+            Substitute.For<ILogger<ApplyReservationCommercialAdjustmentHandler>>()
+        );
         var @event = new ReservationCommercialSnapshotChangedEvent(
-            tenantId, reservationId, previousSnapshotId, replacementSnapshotId,
-            Guid.NewGuid(), Guid.NewGuid(), "T14", Guid.NewGuid());
+            tenantId,
+            reservationId,
+            previousSnapshotId,
+            replacementSnapshotId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "T14",
+            Guid.NewGuid()
+        );
 
-        await handler.Handle(new DomainEventNotification<ReservationCommercialSnapshotChangedEvent>(@event), CancellationToken.None);
+        await handler.Handle(
+            new DomainEventNotification<ReservationCommercialSnapshotChangedEvent>(@event),
+            CancellationToken.None
+        );
 
         captured.Should().NotBeNull();
         captured!.Amount.Should().Be(-20m);
@@ -83,25 +113,82 @@ public sealed class ApplyReservationCommercialAdjustmentHandlerTests
         var adjustments = Substitute.For<ICustomerInvoiceAdjustmentRepository>();
         var snapshots = Substitute.For<IPriceSnapshotFinanceReader>();
         var unitOfWork = Substitute.For<IFinanceUnitOfWork>();
-        adjustments.GetByReplacementPriceSnapshotIdAsync(replacementSnapshotId, Arg.Any<CancellationToken>()).Returns(existing);
+        adjustments
+            .GetByReplacementPriceSnapshotIdAsync(
+                replacementSnapshotId,
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(existing);
         var handler = new ApplyReservationCommercialAdjustmentHandler(
-            invoices, adjustments, unitOfWork, snapshots,
-            Substitute.For<ILogger<ApplyReservationCommercialAdjustmentHandler>>());
+            invoices,
+            adjustments,
+            unitOfWork,
+            snapshots,
+            Substitute.For<ILogger<ApplyReservationCommercialAdjustmentHandler>>()
+        );
         var @event = new ReservationCommercialSnapshotChangedEvent(
-            tenantId, reservationId, previousSnapshotId, replacementSnapshotId,
-            Guid.NewGuid(), Guid.NewGuid(), "T15", Guid.NewGuid());
+            tenantId,
+            reservationId,
+            previousSnapshotId,
+            replacementSnapshotId,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "T15",
+            Guid.NewGuid()
+        );
 
-        await handler.Handle(new DomainEventNotification<ReservationCommercialSnapshotChangedEvent>(@event), CancellationToken.None);
+        await handler.Handle(
+            new DomainEventNotification<ReservationCommercialSnapshotChangedEvent>(@event),
+            CancellationToken.None
+        );
 
-        await invoices.DidNotReceive().GetByReservationIdForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await snapshots.DidNotReceive().GetConfirmedDetailAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await invoices
+            .DidNotReceive()
+            .GetByReservationIdForTenantAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
+        await snapshots
+            .DidNotReceive()
+            .GetConfirmedDetailAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Guid>(),
+                Arg.Any<CancellationToken>()
+            );
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     private static ConfirmedPriceSnapshotDetail Detail(
-        Guid snapshotId, Guid tenantId, Guid reservationId, string currency, decimal total) =>
+        Guid snapshotId,
+        Guid tenantId,
+        Guid reservationId,
+        string currency,
+        decimal total
+    ) =>
         new(
-            new ConfirmedPriceSnapshotSummary(snapshotId, tenantId, reservationId, Guid.NewGuid(), Guid.NewGuid(), currency, total, true),
-            total, 0m, 0m, 0m,
-            [new ConfirmedPriceSnapshotLine(Guid.NewGuid(), "Repriced reservation", CommercialSnapshotLineKind.Charge, total, 1)]);
+            new ConfirmedPriceSnapshotSummary(
+                snapshotId,
+                tenantId,
+                reservationId,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                currency,
+                total,
+                true
+            ),
+            total,
+            0m,
+            0m,
+            0m,
+            [
+                new ConfirmedPriceSnapshotLine(
+                    Guid.NewGuid(),
+                    "Repriced reservation",
+                    CommercialSnapshotLineKind.Charge,
+                    total,
+                    1
+                ),
+            ]
+        );
 }

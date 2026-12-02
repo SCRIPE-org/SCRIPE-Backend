@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Infrastructure.Persistence;
@@ -18,27 +17,35 @@ public class AnalyticsReportPreferenceRepository : IAnalyticsReportPreferenceRep
         _db = db;
     }
 
-    public async Task<AnalyticsReportPreference?> GetByAdminIdAsync(Guid adminId, CancellationToken ct = default)
+    public async Task<AnalyticsReportPreference?> GetByAdminIdAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    )
     {
-        return await _db.AnalyticsReportPreferences
-            .AsNoTracking()
+        return await _db
+            .AnalyticsReportPreferences.AsNoTracking()
             .FirstOrDefaultAsync(p => !p.IsDeleted && p.AdminId == adminId, ct);
     }
 
     public async Task<IReadOnlyList<AnalyticsReportPreference>> GetByCadenceAsync(
-        ReportCadence cadence, CancellationToken ct = default)
+        ReportCadence cadence,
+        CancellationToken ct = default
+    )
     {
-        return await _db.AnalyticsReportPreferences
-            .AsNoTracking()
+        return await _db
+            .AnalyticsReportPreferences.AsNoTracking()
             .Where(p => !p.IsDeleted && p.Cadence == cadence)
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<AnalyticsReportPreference>> GetDueForSendingAsync(
-        ReportCadence cadence, DateTime? lastSentBefore, CancellationToken ct = default)
+        ReportCadence cadence,
+        DateTime? lastSentBefore,
+        CancellationToken ct = default
+    )
     {
-        var query = _db.AnalyticsReportPreferences
-            .AsNoTracking()
+        var query = _db
+            .AnalyticsReportPreferences.AsNoTracking()
             .Where(p => !p.IsDeleted && p.Cadence == cadence);
 
         if (lastSentBefore.HasValue)
@@ -49,10 +56,12 @@ public class AnalyticsReportPreferenceRepository : IAnalyticsReportPreferenceRep
         return await query.ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<AnalyticsReportPreference>> GetAllActiveAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<AnalyticsReportPreference>> GetAllActiveAsync(
+        CancellationToken ct = default
+    )
     {
-        return await _db.AnalyticsReportPreferences
-            .Where(p => !p.IsDeleted && p.Cadence != ReportCadence.None)
+        return await _db
+            .AnalyticsReportPreferences.Where(p => !p.IsDeleted && p.Cadence != ReportCadence.None)
             .ToListAsync(ct);
     }
 

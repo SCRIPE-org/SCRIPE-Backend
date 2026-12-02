@@ -8,16 +8,11 @@ namespace OrganizationCore.Application.DTOs;
 public sealed class CreateBusinessUnitRequest
 {
     [Required]
-
     [MaxLength(200)]
-
     public string Name { get; set; } = null!;
 
     [Required]
-
     public string LegalEntityId { get; set; } = null!;
 
-
     public string? ParentBusinessUnitId { get; set; }
-
 }

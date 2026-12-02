@@ -15,7 +15,8 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Represents the ComplianceReportRepository type.
 /// </summary>
 public class ComplianceReportRepository(ComplianceDbContext context)
-    : Repository<ComplianceReport, Guid>(context), IComplianceReportRepository
+    : Repository<ComplianceReport, Guid>(context),
+        IComplianceReportRepository
 {
     /// <summary>
     /// Retrieves ready compliance reports generated prior to a given expiration threshold.
@@ -24,8 +25,11 @@ public class ComplianceReportRepository(ComplianceDbContext context)
     /// <param name="threshold">Timestamp cutoff for expired reports.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of expired compliance report entities.</returns>
-    public async Task<List<ComplianceReport>> GetExpiredAsync(DateTime threshold, CancellationToken ct = default)
-        => await AsNoTracking()
+    public async Task<List<ComplianceReport>> GetExpiredAsync(
+        DateTime threshold,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
             .Where(r => r.GeneratedAt.HasValue && r.GeneratedAt.Value < threshold && r.IsReady)
             .ToListAsync(ct);
 
@@ -34,8 +38,11 @@ public class ComplianceReportRepository(ComplianceDbContext context)
     /// </summary>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of pending report entities ordered chronologically.</returns>
-    public async Task<List<ComplianceReport>> GetPendingReportsAsync(CancellationToken ct = default)
-        => await context.Set<ComplianceReport>()
+    public async Task<List<ComplianceReport>> GetPendingReportsAsync(
+        CancellationToken ct = default
+    ) =>
+        await context
+            .Set<ComplianceReport>()
             .Where(r => !r.IsReady && !r.IsDeleted)
             .OrderBy(r => r.CreatedAt)
             .Take(50)

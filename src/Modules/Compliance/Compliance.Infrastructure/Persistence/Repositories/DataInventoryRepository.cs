@@ -16,7 +16,8 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Represents the DataInventoryRepository type.
 /// </summary>
 public class DataInventoryRepository(ComplianceDbContext context)
-    : Repository<DataInventoryItem, Guid>(context), IDataInventoryRepository
+    : Repository<DataInventoryItem, Guid>(context),
+        IDataInventoryRepository
 {
     /// <summary>
     /// Retrieves all data inventory items registered for a specific module name.
@@ -24,8 +25,11 @@ public class DataInventoryRepository(ComplianceDbContext context)
     /// <param name="moduleName">The system module name (e.g., Identity, HRMS, CustomFields).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of data inventory items ordered by entity name.</returns>
-    public async Task<List<DataInventoryItem>> GetByModuleAsync(string moduleName, CancellationToken ct = default)
-        => await AsNoTracking()
+    public async Task<List<DataInventoryItem>> GetByModuleAsync(
+        string moduleName,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
             .Where(i => i.ModuleName == moduleName)
             .OrderBy(i => i.EntityName)
             .ToListAsync(ct);
@@ -43,7 +47,8 @@ public class DataInventoryRepository(ComplianceDbContext context)
         ISpecification<DataInventoryItem> spec,
         int page,
         int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var query = AsNoTracking().Where(spec.ToExpression());
         var total = await query.CountAsync(ct);
@@ -61,16 +66,23 @@ public class DataInventoryRepository(ComplianceDbContext context)
     /// </summary>
     /// <param name="items">Collection of data inventory items to synchronize.</param>
     /// <param name="ct">Cancellation token.</param>
-    public async Task BulkUpsertAsync(IEnumerable<DataInventoryItem> items, CancellationToken ct = default)
+    public async Task BulkUpsertAsync(
+        IEnumerable<DataInventoryItem> items,
+        CancellationToken ct = default
+    )
     {
         foreach (var item in items)
         {
-            var existing = await context.Set<DataInventoryItem>()
-                .FirstOrDefaultAsync(i =>
-                    i.TenantId == item.TenantId &&
-                    i.ModuleName == item.ModuleName &&
-                    i.EntityName == item.EntityName &&
-                    i.FieldName == item.FieldName, ct);
+            var existing = await context
+                .Set<DataInventoryItem>()
+                .FirstOrDefaultAsync(
+                    i =>
+                        i.TenantId == item.TenantId
+                        && i.ModuleName == item.ModuleName
+                        && i.EntityName == item.EntityName
+                        && i.FieldName == item.FieldName,
+                    ct
+                );
             if (existing is null)
             {
                 await context.Set<DataInventoryItem>().AddAsync(item, ct);

@@ -24,7 +24,8 @@ public sealed class CreateRecommendationRuleCommandHandler
         IRecommendationRuleRepository rulesRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _rulesRepo = rulesRepo;
         _idEncryption = idEncryption;
@@ -32,16 +33,25 @@ public sealed class CreateRecommendationRuleCommandHandler
         _l = localizer;
     }
 
-    public async Task<Result<string>> Handle(CreateRecommendationRuleCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateRecommendationRuleCommand request,
+        CancellationToken ct
+    )
     {
         // 1. Uniqueness check on Name
         if (await _rulesRepo.NameExistsAsync(request.Name, null, ct))
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, _l.AlreadyExists("recommendation rule"));
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                _l.AlreadyExists("recommendation rule")
+            );
         }
 
         // 2. Validate ConditionJson
-        try { JsonDocument.Parse(request.ConditionJson); }
+        try
+        {
+            JsonDocument.Parse(request.ConditionJson);
+        }
         catch
         {
             return Error.Validation("InvalidConditionJson", "ConditionJson must be valid JSON.");
@@ -72,7 +82,7 @@ public sealed class CreateRecommendationRuleCommandHandler
             ReasonAr = request.ReasonAr.Trim(),
             Priority = request.Priority,
             IsSystem = false,
-            IsActive = true
+            IsActive = true,
         };
 
         // 5. Persist

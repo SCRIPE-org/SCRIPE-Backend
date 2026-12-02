@@ -1,10 +1,10 @@
 // FILE-EXCEPTION: file length
+using Core.Application.Abstractions;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
-using Core.Application.Abstractions;
-using Microsoft.EntityFrameworkCore;
 using Integrations.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Integrations.Infrastructure.Persistence.Repositories;
 
@@ -16,7 +16,10 @@ public sealed class WebhookRepository : IWebhookRepository
     private readonly IntegrationsDbContext _db;
     private readonly ITenantHierarchyService _tenantHierarchyService;
 
-    public WebhookRepository(IntegrationsDbContext db, ITenantHierarchyService tenantHierarchyService)
+    public WebhookRepository(
+        IntegrationsDbContext db,
+        ITenantHierarchyService tenantHierarchyService
+    )
     {
         _db = db;
         _tenantHierarchyService = tenantHierarchyService;
@@ -25,8 +28,14 @@ public sealed class WebhookRepository : IWebhookRepository
     public async Task<WebhookSubscription?> GetByIdAsync(Guid id, CancellationToken ct) =>
         await _db.WebhookSubscriptions.FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
 
-    public async Task<WebhookSubscription?> GetByIdIgnoreFiltersAsync(Guid id, CancellationToken ct = default) =>
-        await _db.WebhookSubscriptions.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
+    public async Task<WebhookSubscription?> GetByIdIgnoreFiltersAsync(
+        Guid id,
+        CancellationToken ct = default
+    ) =>
+        await _db
+            .WebhookSubscriptions.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
+
     public async Task<List<WebhookSubscription>> GetActiveByEventAsync(
         string eventType,
         CancellationToken ct
@@ -35,8 +44,7 @@ public sealed class WebhookRepository : IWebhookRepository
         // Client-side evaluation for Events JSON array filter
         // since EF can't translate JSON array contains natively.
         var allActive = await _db
-            .WebhookSubscriptions
-            .AsNoTracking()
+            .WebhookSubscriptions.AsNoTracking()
             .Where(s => s.IsActive && !s.IsDeleted)
             .ToListAsync(ct);
 
@@ -119,15 +127,21 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
-        await _db.WebhookSubscriptions
-            .Where(s => s.Id == subscription.Id)
-            .ExecuteUpdateAsync(setter => setter
-                .SetProperty(s => s.ConsecutiveFailures, subscription.ConsecutiveFailures)
-                .SetProperty(s => s.LastDeliveryAt, subscription.LastDeliveryAt)
-                .SetProperty(s => s.LastDeliveryStatus, subscription.LastDeliveryStatus)
-                .SetProperty(s => s.IsActive, subscription.IsActive)
-                .SetProperty(s => s.MaxConsecutiveFailures, subscription.MaxConsecutiveFailures),
-            ct);
+        await _db
+            .WebhookSubscriptions.Where(s => s.Id == subscription.Id)
+            .ExecuteUpdateAsync(
+                setter =>
+                    setter
+                        .SetProperty(s => s.ConsecutiveFailures, subscription.ConsecutiveFailures)
+                        .SetProperty(s => s.LastDeliveryAt, subscription.LastDeliveryAt)
+                        .SetProperty(s => s.LastDeliveryStatus, subscription.LastDeliveryStatus)
+                        .SetProperty(s => s.IsActive, subscription.IsActive)
+                        .SetProperty(
+                            s => s.MaxConsecutiveFailures,
+                            subscription.MaxConsecutiveFailures
+                        ),
+                ct
+            );
     }
 
     /// <summary>
@@ -142,16 +156,26 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
-        await _db.WebhookSubscriptions
-            .Where(s => s.Id == subscriptionId)
-            .ExecuteUpdateAsync(setter =>
-                setter
-                    .SetProperty(s => s.TotalDeliveries,
-                        s => incrementTotal ? s.TotalDeliveries + 1 : s.TotalDeliveries)
-                    .SetProperty(s => s.SuccessfulDeliveries,
-                        s => incrementSuccess ? s.SuccessfulDeliveries + 1 : s.SuccessfulDeliveries)
-                    .SetProperty(s => s.FailedDeliveries,
-                        s => incrementFailed ? s.FailedDeliveries + 1 : s.FailedDeliveries),
+        await _db
+            .WebhookSubscriptions.Where(s => s.Id == subscriptionId)
+            .ExecuteUpdateAsync(
+                setter =>
+                    setter
+                        .SetProperty(
+                            s => s.TotalDeliveries,
+                            s => incrementTotal ? s.TotalDeliveries + 1 : s.TotalDeliveries
+                        )
+                        .SetProperty(
+                            s => s.SuccessfulDeliveries,
+                            s =>
+                                incrementSuccess
+                                    ? s.SuccessfulDeliveries + 1
+                                    : s.SuccessfulDeliveries
+                        )
+                        .SetProperty(
+                            s => s.FailedDeliveries,
+                            s => incrementFailed ? s.FailedDeliveries + 1 : s.FailedDeliveries
+                        ),
                 ct
             );
     }
@@ -167,8 +191,10 @@ public sealed class WebhookRepository : IWebhookRepository
         return Task.CompletedTask;
     }
 
-    public async Task<WebhookDeliveryLog?> GetDeliveryLogByIdAsync(Guid logId, CancellationToken ct) =>
-        await _db.WebhookDeliveryLogs.FirstOrDefaultAsync(l => l.Id == logId, ct);
+    public async Task<WebhookDeliveryLog?> GetDeliveryLogByIdAsync(
+        Guid logId,
+        CancellationToken ct
+    ) => await _db.WebhookDeliveryLogs.FirstOrDefaultAsync(l => l.Id == logId, ct);
 
     public async Task<(IReadOnlyList<WebhookDeliveryLog> Items, int Total)> GetDeliveryLogsAsync(
         Guid subscriptionId,
@@ -213,9 +239,11 @@ public sealed class WebhookRepository : IWebhookRepository
         // subscription lookup in this same job (see WebhookRetryJob.cs). This job re-derives
         // and re-checks the subscription itself (via GetByIdIgnoreFiltersAsync) before acting,
         // so bypassing here is safe.
-        return await _db.WebhookDeliveryLogs
-            .IgnoreQueryFilters()
-            .Where(l => l.Status == DeliveryStatus.Retrying && l.NextRetryAt != null && l.NextRetryAt <= now)
+        return await _db
+            .WebhookDeliveryLogs.IgnoreQueryFilters()
+            .Where(l =>
+                l.Status == DeliveryStatus.Retrying && l.NextRetryAt != null && l.NextRetryAt <= now
+            )
             .OrderBy(l => l.NextRetryAt) // Process oldest first
             .Take(batchSize)
             .ToListAsync(ct);
@@ -230,8 +258,9 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
-        var query = _db.WebhookDeliveryLogs
-            .Where(l => l.SubscriptionId == subscriptionId && l.Status == DeliveryStatus.DeadLettered);
+        var query = _db.WebhookDeliveryLogs.Where(l =>
+            l.SubscriptionId == subscriptionId && l.Status == DeliveryStatus.DeadLettered
+        );
 
         var total = await query.CountAsync(ct);
         var items = await query
@@ -248,8 +277,10 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
-        return await _db.WebhookDeliveryLogs
-            .Where(l => l.SubscriptionId == subscriptionId && l.Status == DeliveryStatus.DeadLettered)
+        return await _db
+            .WebhookDeliveryLogs.Where(l =>
+                l.SubscriptionId == subscriptionId && l.Status == DeliveryStatus.DeadLettered
+            )
             .ToListAsync(ct);
     }
 
@@ -265,12 +296,19 @@ public sealed class WebhookRepository : IWebhookRepository
         // EF Core cannot translate GroupBy + DateOnly.FromDateTime + multiple aggregates to SQL.
         // Fetch only the 3 columns needed (server-side filtering + projection), then group in-memory.
         // Dataset is bounded: max 30 days × 1 subscription, so client-side grouping is safe.
-        var rawLogs = await _db.WebhookDeliveryLogs
-            .AsNoTracking()
-            .Where(l => l.SubscriptionId == subscriptionId
-                       && l.CreatedAt >= fromDate
-                       && l.CreatedAt <= toDate)
-            .Select(l => new { l.CreatedAt, l.IsSuccess, l.LatencyMs })
+        var rawLogs = await _db
+            .WebhookDeliveryLogs.AsNoTracking()
+            .Where(l =>
+                l.SubscriptionId == subscriptionId
+                && l.CreatedAt >= fromDate
+                && l.CreatedAt <= toDate
+            )
+            .Select(l => new
+            {
+                l.CreatedAt,
+                l.IsSuccess,
+                l.LatencyMs,
+            })
             .ToListAsync(ct);
 
         return rawLogs
@@ -291,37 +329,36 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
-        var logs = _db.WebhookDeliveryLogs
-            .AsNoTracking()
+        var logs = _db
+            .WebhookDeliveryLogs.AsNoTracking()
             .Where(l => l.SubscriptionId == subscriptionId);
 
         var totalEvents = await logs.CountAsync(ct);
         var delivered = await logs.CountAsync(l => l.Status == DeliveryStatus.Delivered, ct);
-        var failed = await logs.CountAsync(l =>
-            l.Status == DeliveryStatus.DeadLettered, ct);
-        var deadLettered = await logs.CountAsync(l =>
-            l.Status == DeliveryStatus.DeadLettered, ct);
-        var retrying = await logs.CountAsync(l =>
-            l.Status == DeliveryStatus.Retrying, ct);
-        var avgLatency = totalEvents > 0
-            ? await logs.AverageAsync(l => l.LatencyMs, ct)
-            : 0;
+        var failed = await logs.CountAsync(l => l.Status == DeliveryStatus.DeadLettered, ct);
+        var deadLettered = await logs.CountAsync(l => l.Status == DeliveryStatus.DeadLettered, ct);
+        var retrying = await logs.CountAsync(l => l.Status == DeliveryStatus.Retrying, ct);
+        var avgLatency = totalEvents > 0 ? await logs.AverageAsync(l => l.LatencyMs, ct) : 0;
 
         // P95 latency — approximate by sorting and taking 95th percentile position
         var p95Latency = 0.0;
         if (totalEvents > 0)
         {
             var p95Index = (int)Math.Ceiling(totalEvents * 0.95) - 1;
-            p95Latency = await logs
-                .OrderBy(l => l.LatencyMs)
+            p95Latency = await logs.OrderBy(l => l.LatencyMs)
                 .Skip(Math.Max(0, p95Index))
                 .Select(l => l.LatencyMs)
                 .FirstOrDefaultAsync(ct);
         }
 
         return new WebhookAnalyticsSummary(
-            totalEvents, delivered, failed, deadLettered, retrying,
-            avgLatency, p95Latency
+            totalEvents,
+            delivered,
+            failed,
+            deadLettered,
+            retrying,
+            avgLatency,
+            p95Latency
         );
     }
 
@@ -337,8 +374,10 @@ public sealed class WebhookRepository : IWebhookRepository
 
         var activeEndpoints = await subsQuery.CountAsync(s => s.IsActive, ct);
         var disabledEndpoints = await subsQuery.CountAsync(s => !s.IsActive, ct);
-        var autoDisabled = await subsQuery.CountAsync(s =>
-            !s.IsActive && s.LastDeliveryStatus == "Auto-disabled", ct);
+        var autoDisabled = await subsQuery.CountAsync(
+            s => !s.IsActive && s.LastDeliveryStatus == "Auto-disabled",
+            ct
+        );
 
         // Total stats from subscriptions
         var totalSuccess = await subsQuery.SumAsync(s => s.SuccessfulDeliveries, ct);
@@ -355,7 +394,9 @@ public sealed class WebhookRepository : IWebhookRepository
         // — the same class of bug already fixed once for WebhookRetryJob (see
         // GetDueRetriesAsync above) — so it must be bypassed here in both branches.
         var last24h = DateTime.UtcNow.AddHours(-24);
-        var logsQuery = _db.WebhookDeliveryLogs.AsNoTracking().IgnoreQueryFilters()
+        var logsQuery = _db
+            .WebhookDeliveryLogs.AsNoTracking()
+            .IgnoreQueryFilters()
             .Where(l => l.CreatedAt >= last24h);
 
         // Scope logs to tenant's subscriptions
@@ -378,20 +419,27 @@ public sealed class WebhookRepository : IWebhookRepository
             allLogsQuery = allLogsQuery.Where(l => tenantSubIds.Contains(l.SubscriptionId));
         }
 
-        var totalDeadLettered = await allLogsQuery.CountAsync(l =>
-            l.Status == DeliveryStatus.DeadLettered, ct);
-        var totalRetrying = await allLogsQuery.CountAsync(l =>
-            l.Status == DeliveryStatus.Retrying, ct);
+        var totalDeadLettered = await allLogsQuery.CountAsync(
+            l => l.Status == DeliveryStatus.DeadLettered,
+            ct
+        );
+        var totalRetrying = await allLogsQuery.CountAsync(
+            l => l.Status == DeliveryStatus.Retrying,
+            ct
+        );
 
-        var avgLatency = last24hTotal > 0
-            ? await logsQuery.AverageAsync(l => l.LatencyMs, ct)
-            : 0;
+        var avgLatency = last24hTotal > 0 ? await logsQuery.AverageAsync(l => l.LatencyMs, ct) : 0;
 
         return new WebhookHealthSummary(
-            activeEndpoints, disabledEndpoints, autoDisabled,
+            activeEndpoints,
+            disabledEndpoints,
+            autoDisabled,
             Math.Round(successRate, 1),
-            last24hTotal, last24hDelivered, last24hFailed,
-            totalDeadLettered, totalRetrying,
+            last24hTotal,
+            last24hDelivered,
+            last24hFailed,
+            totalDeadLettered,
+            totalRetrying,
             Math.Round(avgLatency, 1)
         );
     }
@@ -410,11 +458,13 @@ public sealed class WebhookRepository : IWebhookRepository
         // ever touch global-scope subscriptions' logs. This job's whole purpose is a
         // system-wide sweep across every tenant, so bypassing here is correct, not just safe.
         // NEVER delete Retrying or DeadLettered — only Delivered and Pending (completed)
-        return await _db.WebhookDeliveryLogs
-            .IgnoreQueryFilters()
-            .Where(l => l.CreatedAt < cutoffDate
-                       && l.Status != DeliveryStatus.Retrying
-                       && l.Status != DeliveryStatus.DeadLettered)
+        return await _db
+            .WebhookDeliveryLogs.IgnoreQueryFilters()
+            .Where(l =>
+                l.CreatedAt < cutoffDate
+                && l.Status != DeliveryStatus.Retrying
+                && l.Status != DeliveryStatus.DeadLettered
+            )
             .OrderBy(l => l.CreatedAt)
             .Take(batchSize)
             .ExecuteDeleteAsync(ct);
@@ -427,7 +477,8 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
-        var logs = _db.WebhookDeliveryLogs.AsNoTracking()
+        var logs = _db
+            .WebhookDeliveryLogs.AsNoTracking()
             .Where(l => l.SubscriptionId == subscriptionId);
 
         var total = await logs.CountAsync(ct);
@@ -459,6 +510,10 @@ public sealed class WebhookRepository : IWebhookRepository
         CancellationToken ct
     )
     {
-        return await _tenantHierarchyService.IsDescendantOrSameAsync(parentTenantId, eventTenantId, ct);
+        return await _tenantHierarchyService.IsDescendantOrSameAsync(
+            parentTenantId,
+            eventTenantId,
+            ct
+        );
     }
 }

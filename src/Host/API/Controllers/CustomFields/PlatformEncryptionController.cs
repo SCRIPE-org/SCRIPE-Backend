@@ -19,6 +19,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/system/security/crypto")]
 [BelongsToModule("CustomFields")]
+[API.Filters.Resource("system.security")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -51,7 +52,8 @@ public class PlatformEncryptionController : ControllerBase
     [ProducesResponseType(typeof(MigrationSessionDto), StatusCodes.Status202Accepted)]
     public async Task<IActionResult> StartClusterRewrap(
         [FromBody] StartClusterRewrapMigrationCommand command,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(command, ct);
         return result.IsSuccess ? Accepted(result.Value) : this.ErrorResult(result.Error);

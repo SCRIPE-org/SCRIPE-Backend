@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.SignupContent.ReorderSignupCustomerL
 /// <summary>
 /// Validator for ReorderSignupCustomerLogosCommand.
 /// </summary>
-public sealed class ReorderSignupCustomerLogosCommandValidator : AbstractValidator<ReorderSignupCustomerLogosCommand>
+public sealed class ReorderSignupCustomerLogosCommandValidator
+    : AbstractValidator<ReorderSignupCustomerLogosCommand>
 {
     public ReorderSignupCustomerLogosCommandValidator()
     {

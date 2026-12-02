@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <!--
     Authorization refusal coverage, and the gate that keeps it complete.
 
@@ -29,7 +28,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0" />
-    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="AstraFlow.Assertions" />
     <PackageReference Include="NSubstitute" Version="6.*" />
   </ItemGroup>
 
@@ -47,5 +46,4 @@
     <ProjectReference Include="..\..\src\Host\API\API.csproj" />
     <ProjectReference Include="..\TestCommon\TestCommon.csproj" />
   </ItemGroup>
-
 </Project>

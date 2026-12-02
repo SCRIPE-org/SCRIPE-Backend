@@ -1,8 +1,8 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using Marketplace.Application.Abstractions;
 using Marketplace.Application.Commands;
 using Marketplace.Domain.Entities;
@@ -39,7 +39,10 @@ public sealed class UpdateAppCategoryFieldRestrictionTests
         Substitute.For<IRestrictedFieldsResolver>();
 
     private readonly UpdateAppCategoryCommandHandler _handler;
-    private readonly FieldRestrictionEnforcementBehavior<UpdateAppCategoryCommand, Result<bool>> _behavior;
+    private readonly FieldRestrictionEnforcementBehavior<
+        UpdateAppCategoryCommand,
+        Result<bool>
+    > _behavior;
     private readonly AppCategory _category;
 
     private readonly Guid _categoryId = Guid.NewGuid();

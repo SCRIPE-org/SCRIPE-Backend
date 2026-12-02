@@ -17,15 +17,16 @@ public sealed class RetryCommissionInvoiceChargeCommandHandler(
     IEntitlementsUnitOfWork unitOfWork,
     IDateTimeProvider clock,
     ICurrentUser currentUser,
-    IIdEncryptionService idEncryption)
-    : IRequestHandler<RetryCommissionInvoiceChargeCommand, Result>
+    IIdEncryptionService idEncryption
+) : IRequestHandler<RetryCommissionInvoiceChargeCommand, Result>
 {
     private const int MaximumChargeAttempts = 3;
 
     /// <inheritdoc />
     public async Task<Result> Handle(
         RetryCommissionInvoiceChargeCommand request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var decryptedInvoiceId = idEncryption.TryDecrypt(request.InvoiceId);
         if (decryptedInvoiceId is null)
@@ -52,32 +53,47 @@ public sealed class RetryCommissionInvoiceChargeCommandHandler(
 
         if (invoice.Status is CommissionInvoiceStatus.Paid or CommissionInvoiceStatus.Waived)
         {
-            return Result.Failure(Error.Validation(
-                "Invoice.InvalidStatus",
-                "Paid or waived invoices cannot be retried."));
+            return Result.Failure(
+                Error.Validation(
+                    "Invoice.InvalidStatus",
+                    "Paid or waived invoices cannot be retried."
+                )
+            );
         }
 
         var latest = await attempts.GetLatestAsync(invoice.Id, cancellationToken);
-        if (latest?.Status is CommissionChargeAttemptStatus.Charging or
-            CommissionChargeAttemptStatus.RequiresReview)
+        if (
+            latest?.Status
+            is CommissionChargeAttemptStatus.Charging
+                or CommissionChargeAttemptStatus.RequiresReview
+        )
         {
-            return Result.Failure(Error.Conflict(
-                "Invoice.ReconciliationRequired",
-                "Payment outcome is unresolved. Reconcile the existing provider attempt before retrying."));
+            return Result.Failure(
+                Error.Conflict(
+                    "Invoice.ReconciliationRequired",
+                    "Payment outcome is unresolved. Reconcile the existing provider attempt before retrying."
+                )
+            );
         }
 
         if (latest?.Status == CommissionChargeAttemptStatus.Succeeded)
         {
-            return Result.Failure(Error.Conflict(
-                "Invoice.PaymentAlreadySucceeded",
-                "Provider payment already succeeded and awaits local reconciliation."));
+            return Result.Failure(
+                Error.Conflict(
+                    "Invoice.PaymentAlreadySucceeded",
+                    "Provider payment already succeeded and awaits local reconciliation."
+                )
+            );
         }
 
         if ((latest?.Sequence ?? invoice.AutoChargeAttempts) >= MaximumChargeAttempts)
         {
-            return Result.Failure(Error.Conflict(
-                "Invoice.RetryPolicyExhausted",
-                "Automatic retry policy is exhausted. Verify provider status and payment method before manual recovery."));
+            return Result.Failure(
+                Error.Conflict(
+                    "Invoice.RetryPolicyExhausted",
+                    "Automatic retry policy is exhausted. Verify provider status and payment method before manual recovery."
+                )
+            );
         }
 
         invoice.Status = CommissionInvoiceStatus.Pending;

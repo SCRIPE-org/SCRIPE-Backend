@@ -15,7 +15,8 @@ public class DeliveryAttemptConfiguration : IEntityTypeConfiguration<DeliveryAtt
 
         builder.Property(a => a.ResultCode).HasMaxLength(50);
 
-        builder.HasOne(a => a.SentEmailLog)
+        builder
+            .HasOne(a => a.SentEmailLog)
             .WithMany()
             .HasForeignKey(a => a.SentEmailLogId)
             .OnDelete(DeleteBehavior.Cascade);

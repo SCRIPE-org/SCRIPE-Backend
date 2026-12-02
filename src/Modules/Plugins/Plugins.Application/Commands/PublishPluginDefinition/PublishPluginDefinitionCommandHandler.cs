@@ -9,7 +9,10 @@ public sealed class PublishPluginDefinitionCommandHandler(
     IPluginsUnitOfWork uow
 ) : IRequestHandler<PublishPluginDefinitionCommand, Result<bool>>
 {
-    public async Task<Result<bool>> Handle(PublishPluginDefinitionCommand request, CancellationToken ct)
+    public async Task<Result<bool>> Handle(
+        PublishPluginDefinitionCommand request,
+        CancellationToken ct
+    )
     {
         var definition = await repo.GetByIdAsync(request.Id, ct);
         if (definition is null)
@@ -19,10 +22,18 @@ public sealed class PublishPluginDefinitionCommandHandler(
             return Result.Failure<bool>(Error.Validation("Plugin definition is already published"));
 
         if (definition.Status == PluginStatus.Deprecated)
-            return Result.Failure<bool>(Error.Validation("Cannot publish a deprecated plugin definition. Create a new version instead."));
+            return Result.Failure<bool>(
+                Error.Validation(
+                    "Cannot publish a deprecated plugin definition. Create a new version instead."
+                )
+            );
 
         if (definition.Status == PluginStatus.Suspended)
-            return Result.Failure<bool>(Error.Validation("Cannot publish a suspended plugin definition. Resolve the suspension first."));
+            return Result.Failure<bool>(
+                Error.Validation(
+                    "Cannot publish a suspended plugin definition. Resolve the suspension first."
+                )
+            );
 
         definition.Status = PluginStatus.Published;
         repo.Update(definition);

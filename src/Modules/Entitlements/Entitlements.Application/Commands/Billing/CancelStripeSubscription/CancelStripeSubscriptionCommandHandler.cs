@@ -1,11 +1,12 @@
-using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
 using Core.Application.Events;
-using AstraFlow.Mediator;
 using Core.Domain.Events;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,9 @@ public sealed class CancelStripeSubscriptionCommandHandler
     private readonly IPublisher _publisher;
     private readonly IEditionRepository _editionRepo;
     private readonly ILogger<CancelStripeSubscriptionCommandHandler> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
+    private readonly IFeatureOverrideRepository? _overrideRepo;
+    private readonly IFeatureRepository? _featureRepo;
 
     public CancelStripeSubscriptionCommandHandler(
         IPaymentGatewayResolver gatewayResolver,
@@ -37,7 +41,11 @@ public sealed class CancelStripeSubscriptionCommandHandler
         IFeatureCache featureCache,
         IPublisher publisher,
         IEditionRepository editionRepo,
-        ILogger<CancelStripeSubscriptionCommandHandler> logger)
+        ILogger<CancelStripeSubscriptionCommandHandler> logger,
+        ITenantInfoResolver? tenantInfoResolver = null,
+        IFeatureOverrideRepository? overrideRepo = null,
+        IFeatureRepository? featureRepo = null
+    )
     {
         _gatewayResolver = gatewayResolver;
         _subscriptionRepo = subscriptionRepo;
@@ -47,42 +55,60 @@ public sealed class CancelStripeSubscriptionCommandHandler
         _publisher = publisher;
         _editionRepo = editionRepo;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
+        _overrideRepo = overrideRepo;
+        _featureRepo = featureRepo;
     }
 
-    public async Task<Result> Handle(
-        CancelStripeSubscriptionCommand request,
-        CancellationToken ct)
+    public async Task<Result> Handle(CancelStripeSubscriptionCommand request, CancellationToken ct)
     {
         var tenantId = _idEncryption.TryDecrypt(request.TenantId);
         if (tenantId == null)
-            return Result.Failure(
-                Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID"));
+            return Result.Failure(Error.Validation("Billing.InvalidTenantId", "Invalid tenant ID"));
+
+        if (
+            await InternalProtectionGuard.IsInternalTenantAsync(
+                tenantId.Value,
+                _tenantInfoResolver,
+                ct
+            )
+        )
+            return InternalProtectionGuard.ForbiddenInternalSubscription();
 
         // Find subscription with a Stripe subscription ID (AsNoTracking — read-only lookup)
         var allSubs = await _subscriptionRepo.GetAllForTenantAsync(tenantId.Value, ct);
-        var match = allSubs
-            .FirstOrDefault(s =>
-                !string.IsNullOrEmpty(s.GatewaySubscriptionId)
-                && !s.IsDeleted
-                && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing));
+        var match = allSubs.FirstOrDefault(s =>
+            !string.IsNullOrEmpty(s.GatewaySubscriptionId)
+            && !s.IsDeleted
+            && (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trialing)
+        );
 
         if (match == null)
         {
             return Result.Failure(
-                Error.NotFound("Billing.NoStripeSubscription",
-                    "No active Stripe subscription found for this tenant."));
+                Error.NotFound(
+                    "Billing.NoStripeSubscription",
+                    "No active Stripe subscription found for this tenant."
+                )
+            );
         }
 
         // Call the correct payment gateway to cancel
         var gateway = _gatewayResolver.Resolve(match.PaymentGateway);
         var success = await gateway.CancelSubscriptionAsync(
-            match.GatewaySubscriptionId!, request.Immediately, ct);
+            match.GatewaySubscriptionId!,
+            request.Immediately,
+            ct
+        );
 
         if (!success)
         {
             return Result.Failure(
-                Error.Problem("Billing.CancelFailed",
-                    "Failed to cancel Stripe subscription. Check gateway logs."));
+                Error.Problem(
+                    "Billing.CancelFailed",
+                    "Failed to cancel Stripe subscription. Check gateway logs."
+                )
+            );
         }
 
         // If immediate, re-fetch with tracking and update local status
@@ -97,28 +123,59 @@ public sealed class CancelStripeSubscriptionCommandHandler
                 tracked.EndDate = DateTime.UtcNow;
                 await _unitOfWork.SaveChangesAsync(ct);
 
-                // M-01 fix: Revoke permissions on immediate cancel
+                // Recompute remaining subscriptions (e.g. Base remains active after AddOn cancel) or wipe fail-closed
                 _featureCache.InvalidateTenant(tenantId.Value);
-                await _publisher.Publish(
-                    new DomainEventNotification<SubscriptionChangedEvent>(
-                        new SubscriptionChangedEvent(
-                            TenantId: tenantId.Value,
-                            EditionId: null,
-                            EditionName: null,
-                            EndDate: DateTime.UtcNow,
-                            EffectiveFeatures: new Dictionary<string, string>(),
-                            SubscriptionStatus: "Canceled",
-                            BundleExpansions: null
-                        )
-                    ),
-                    ct
+                var snapshot = await EffectiveFeatureMapBuilder.BuildTenantEffectiveFeaturesAsync(
+                    tenantId.Value,
+                    _subscriptionRepo,
+                    _editionRepo,
+                    _overrideRepo,
+                    _featureRepo,
+                    ct: ct
                 );
+                if (snapshot.BaseEditionId.HasValue)
+                {
+                    await _publisher.Publish(
+                        new DomainEventNotification<SubscriptionChangedEvent>(
+                            new SubscriptionChangedEvent(
+                                TenantId: tenantId.Value,
+                                EditionId: snapshot.BaseEditionId,
+                                EditionName: snapshot.BaseEditionName,
+                                EndDate: snapshot.BaseEndDate,
+                                EffectiveFeatures: snapshot.EffectiveFeatures,
+                                SubscriptionStatus: snapshot.SubscriptionStatus,
+                                BundleExpansions: null
+                            )
+                        ),
+                        ct
+                    );
+                }
+                else
+                {
+                    await _publisher.Publish(
+                        new DomainEventNotification<SubscriptionChangedEvent>(
+                            new SubscriptionChangedEvent(
+                                TenantId: tenantId.Value,
+                                EditionId: null,
+                                EditionName: null,
+                                EndDate: DateTime.UtcNow,
+                                EffectiveFeatures: new Dictionary<string, string>(),
+                                SubscriptionStatus: "Canceled",
+                                BundleExpansions: null
+                            )
+                        ),
+                        ct
+                    );
+                }
             }
         }
 
         _logger.LogInformation(
             "Stripe subscription {StripeSubId} canceled for Tenant {TenantId} (immediate: {Immediately})",
-            match.GatewaySubscriptionId, tenantId.Value, request.Immediately);
+            match.GatewaySubscriptionId,
+            tenantId.Value,
+            request.Immediately
+        );
 
         return Result.Success();
     }

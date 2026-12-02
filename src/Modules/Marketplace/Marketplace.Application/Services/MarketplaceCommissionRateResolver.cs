@@ -27,7 +27,8 @@ public sealed class MarketplaceCommissionRateResolver
 
     public MarketplaceCommissionRateResolver(
         IFeatureChecker featureChecker,
-        IMarketplaceCommissionSettingsRepository settingsRepo)
+        IMarketplaceCommissionSettingsRepository settingsRepo
+    )
     {
         _featureChecker = featureChecker;
         _settingsRepo = settingsRepo;
@@ -39,13 +40,17 @@ public sealed class MarketplaceCommissionRateResolver
     public async Task<decimal> ResolveRateAsync(
         Guid developerTenantId,
         decimal? developerOverride,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (developerOverride.HasValue)
             return developerOverride.Value;
 
         var editionPercent = await _featureChecker.GetLimitAsync(
-            developerTenantId, "Marketplace.CommissionRatePercent", ct);
+            developerTenantId,
+            "Marketplace.CommissionRatePercent",
+            ct
+        );
         if (editionPercent >= 0)
             return Math.Clamp(editionPercent, 0, 100) / 100m;
 

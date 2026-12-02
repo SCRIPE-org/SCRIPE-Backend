@@ -10,10 +10,10 @@ using Hrms.Application;
 using Hrms.Application.Abstractions;
 using Hrms.Domain.Interfaces;
 using Hrms.Infrastructure.BackgroundJobs;
-using Hrms.Infrastructure.CrossModule;
 using Hrms.Infrastructure.Persistence;
 using Hrms.Infrastructure.Persistence.Repositories;
 using Hrms.Infrastructure.Providers;
+using Hrms.Infrastructure.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -47,6 +47,9 @@ public static class DependencyInjection
 
         // Register Hrms context in the outbox processing registry
         services.AddOutboxProcessing<HrmsDbContext>();
+
+        // Register Hrms context for durable idempotency receipts
+        services.AddModuleReceiptContext<HrmsDbContext>("Hrms");
 
         // Register UnitOfWork for Hrms context
         services.AddScoped<IHrmsUnitOfWork, HrmsUnitOfWork>();

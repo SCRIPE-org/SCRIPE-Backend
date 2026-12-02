@@ -5,7 +5,8 @@ namespace Hrms.Application.Commands;
 /// <summary>
 /// Validator for UpdateStaffAvailabilityCommand.
 /// </summary>
-public sealed class UpdateStaffAvailabilityCommandValidator : AbstractValidator<UpdateStaffAvailabilityCommand>
+public sealed class UpdateStaffAvailabilityCommandValidator
+    : AbstractValidator<UpdateStaffAvailabilityCommand>
 {
     public UpdateStaffAvailabilityCommandValidator()
     {

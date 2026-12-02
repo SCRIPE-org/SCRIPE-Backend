@@ -1,5 +1,3 @@
-
-
 namespace Entitlements.Application.Exceptions;
 
 /// <summary>

@@ -1,18 +1,17 @@
-
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Compliance.Application.Commands.DataInventory;
-using Compliance.Application.Queries.DataInventory;
 using Compliance.Application.DTOs;
+using Compliance.Application.Queries.DataInventory;
 using Core.Application.Abstractions;
 using Core.Application.Authorization;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -24,13 +23,15 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/compliance/data-inventory")]
 [BelongsToModule("Compliance")]
+[API.Filters.Resource("compliance_data_inventory")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
 public class ComplianceDataInventoryController(
     ISender mediator,
     ICurrentUser currentUser,
-    IIdEncryptionService idEnc) : ControllerBase
+    IIdEncryptionService idEnc
+) : ControllerBase
 {
     /// <summary>
     /// Get PII field registry for the current tenant (GDPR Art. 30 RoPA).
@@ -43,11 +44,15 @@ public class ComplianceDataInventoryController(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
         [FromQuery] string? search = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         pageSize = Math.Min(pageSize, 100);
         var tenantId = currentUser.TenantId;
-        var result = await mediator.Send(new GetDataInventoryQuery(tenantId, page, pageSize, search), ct);
+        var result = await mediator.Send(
+            new GetDataInventoryQuery(tenantId, page, pageSize, search),
+            ct
+        );
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
@@ -58,13 +63,23 @@ public class ComplianceDataInventoryController(
     [PermissionRequired("compliance_data_inventory.manage")]
     [ProducesResponseType(typeof(string), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> CreateDataInventoryItem([FromBody] CreateDataInventoryRequest request, CancellationToken ct)
+    public async Task<IActionResult> CreateDataInventoryItem(
+        [FromBody] CreateDataInventoryRequest request,
+        CancellationToken ct
+    )
     {
         var tenantId = currentUser.TenantId ?? Guid.Empty;
         var command = new CreateDataInventoryCommand(
-            tenantId, request.ModuleName, request.EntityName, request.FieldName,
-            request.DataCategory, request.Description,
-            request.IsErasable, request.IsExportable, request.LegalBasis);
+            tenantId,
+            request.ModuleName,
+            request.EntityName,
+            request.FieldName,
+            request.DataCategory,
+            request.Description,
+            request.IsErasable,
+            request.IsExportable,
+            request.LegalBasis
+        );
         var result = await mediator.Send(command, ct);
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetDataInventory), null, idEnc.Encrypt(result.Value))
@@ -78,14 +93,26 @@ public class ComplianceDataInventoryController(
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> UpdateDataInventoryItem(string id, [FromBody] UpdateDataInventoryRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateDataInventoryItem(
+        string id,
+        [FromBody] UpdateDataInventoryRequest request,
+        CancellationToken ct
+    )
     {
         var itemId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (itemId == Guid.Empty)
-            return BadRequest(new { error = "Invalid item ID format." });
+            return this.BadRequestError("Invalid item ID format.");
         var command = new UpdateDataInventoryCommand(
-            itemId, request.ModuleName, request.EntityName, request.FieldName, request.DataCategory,
-            request.Description, request.IsErasable, request.IsExportable, request.LegalBasis);
+            itemId,
+            request.ModuleName,
+            request.EntityName,
+            request.FieldName,
+            request.DataCategory,
+            request.Description,
+            request.IsErasable,
+            request.IsExportable,
+            request.LegalBasis
+        );
         var result = await mediator.Send(command, ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }
@@ -100,7 +127,7 @@ public class ComplianceDataInventoryController(
     {
         var itemId = idEnc.TryDecrypt(id) ?? Guid.Empty;
         if (itemId == Guid.Empty)
-            return BadRequest(new { error = "Invalid item ID format." });
+            return this.BadRequestError("Invalid item ID format.");
         var result = await mediator.Send(new DeleteDataInventoryCommand(itemId), ct);
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
     }

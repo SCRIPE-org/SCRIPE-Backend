@@ -9,7 +9,7 @@ namespace CustomFields.Application.ValueTypes;
 /// <summary>
 /// Handles rich-text formatted content authored in the product's rich-text editor.
 /// Stores sanitized HTML markup in the <c>ValueLongText</c> column.
-/// 
+///
 /// The wire payload is accepted as a JSON object with an "html" property.
 /// Input is capped at 50,000 characters before parsing and sanitization to prevent denial-of-service,
 /// and sanitized using an allowlist to strip dangerous elements (such as script tags or inline tracking).
@@ -26,12 +26,14 @@ public sealed partial class RichTextValueTypeHandler : IValueTypeHandler
     /// Configures descriptor metadata for frontend form rendering.
     /// Maps to the "rich-text" frontend component with placeholder support.
     /// </summary>
-    public ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.richText",
-        BadgeVariant: "secondary",
-        HasPlaceholder: true,
-        HasOptions: false,
-        FieldConfigType: "rich-text");
+    public ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.richText",
+            BadgeVariant: "secondary",
+            HasPlaceholder: true,
+            HasOptions: false,
+            FieldConfigType: "rich-text"
+        );
 
     /// <summary>
     /// Enforces character limits and sanitizes the raw HTML markup.
@@ -44,7 +46,8 @@ public sealed partial class RichTextValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.richTextInvalidShape", new { key = definition.Key }]);
+                _l["customFields.values.richTextInvalidShape", new { key = definition.Key }]
+            );
         }
 
         var html = input.Html;
@@ -53,8 +56,11 @@ public sealed partial class RichTextValueTypeHandler : IValueTypeHandler
         {
             return Error.Validation(
                 ErrorCodes.MaxLength,
-                _l["customFields.values.richTextTooLong",
-                    new { key = definition.Key, max = MaxRichTextLength }]);
+                _l[
+                    "customFields.values.richTextTooLong",
+                    new { key = definition.Key, max = MaxRichTextLength }
+                ]
+            );
         }
 
         return HtmlAllowlistSanitizer.SanitizeRichText(html);

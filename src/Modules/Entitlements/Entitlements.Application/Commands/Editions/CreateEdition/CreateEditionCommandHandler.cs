@@ -1,10 +1,10 @@
-﻿using Entitlements.Application.Commands.Editions.CreateEdition;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Commands.Editions.CreateEdition;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -14,7 +14,8 @@ namespace Entitlements.Application.Commands.Editions.CreateEdition;
 /// <summary>
 /// Represents the CreateEditionCommandHandler type.
 /// </summary>
-public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionCommand, Result<string>>
+public sealed class CreateEditionCommandHandler
+    : IRequestHandler<CreateEditionCommand, Result<string>>
 {
     private readonly IEditionRepository _editionRepo;
     private readonly IFeatureRepository _featureRepo;
@@ -105,25 +106,43 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         if (!string.IsNullOrEmpty(request.EditionCategoryId))
         {
             var resolvedCatId = _idEncryption.TryDecrypt(request.EditionCategoryId);
-            if (resolvedCatId.HasValue && resolvedCatId != Guid.Empty) resolvedCategoryId = resolvedCatId;
+            if (resolvedCatId.HasValue && resolvedCatId != Guid.Empty)
+                resolvedCategoryId = resolvedCatId;
         }
 
         // Detect whether the new edition is free (all billing off).
-        var isFreeEdition = !request.AllowTrial && !request.AllowMonthly && !request.AllowYearly && !request.AllowLifetime;
+        var isFreeEdition =
+            !request.AllowTrial
+            && !request.AllowMonthly
+            && !request.AllowYearly
+            && !request.AllowLifetime;
 
         if (isFreeEdition && resolvedCategoryId.HasValue)
         {
             // Rule 1: Only one free edition per category.
-            var existingFreeCount = await _editionRepo.CountFreeEditionsByCategoryAsync(resolvedCategoryId.Value, null, ct);
+            var existingFreeCount = await _editionRepo.CountFreeEditionsByCategoryAsync(
+                resolvedCategoryId.Value,
+                null,
+                ct
+            );
             if (existingFreeCount > 0)
-                return Error.Conflict("free_edition_exists",
-                    "A free edition already exists in this category. Only one free edition per category is allowed.");
+                return Error.Conflict(
+                    "free_edition_exists",
+                    "A free edition already exists in this category. Only one free edition per category is allowed."
+                );
 
             // Rule 2: Free tier auto-corrected to sit below the lowest paid tier.
-            var minPaidTier = await _editionRepo.GetMinPaidTierLevelByCategoryAsync(resolvedCategoryId.Value, null, ct);
+            var minPaidTier = await _editionRepo.GetMinPaidTierLevelByCategoryAsync(
+                resolvedCategoryId.Value,
+                null,
+                ct
+            );
             if (minPaidTier.HasValue && request.TierLevel >= minPaidTier.Value)
                 // Override: free edition is always forced to TierLevel = minPaidTier - 1 (minimum 0).
-                request = request with { TierLevel = Math.Max(0, minPaidTier.Value - 1) };
+                request = request with
+                {
+                    TierLevel = Math.Max(0, minPaidTier.Value - 1),
+                };
         }
 
         var edition = new Edition
@@ -156,9 +175,11 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
             // â”€â”€ Category â”€â”€ (reuse resolvedCategoryId computed above -- avoid decrypting twice)
             EditionCategoryId = resolvedCategoryId,
             // â”€â”€ Downgrade Policy â”€â”€
-            OverflowPolicy = request.OverflowPolicy != null && Enum.TryParse<OverflowPolicy>(request.OverflowPolicy, true, out var parsedPolicy)
-                ? parsedPolicy
-                : OverflowPolicy.Block,
+            OverflowPolicy =
+                request.OverflowPolicy != null
+                && Enum.TryParse<OverflowPolicy>(request.OverflowPolicy, true, out var parsedPolicy)
+                    ? parsedPolicy
+                    : OverflowPolicy.Block,
             // â”€â”€ Stripe Connect commission override â”€â”€
             ConnectCommissionRate = request.ConnectCommissionRate,
         };
@@ -180,14 +201,19 @@ public sealed class CreateEditionCommandHandler : IRequestHandler<CreateEditionC
         var allFeatures = await _featureRepo.GetAllActiveAsync(ct);
 
         // Build a lookup of explicit overrides from request (value + optional display labels)
-        var overrides = new Dictionary<Guid, (string Value, string? DisplayLabelEn, string? DisplayLabelAr)>();
+        var overrides =
+            new Dictionary<Guid, (string Value, string? DisplayLabelEn, string? DisplayLabelAr)>();
         if (request.Features is { Count: > 0 })
         {
             foreach (var featureReq in request.Features)
             {
                 var featureId = _idEncryption.TryDecrypt(featureReq.FeatureId);
                 if (featureId.HasValue && featureId != Guid.Empty)
-                    overrides[featureId.Value] = (featureReq.Value, featureReq.DisplayLabelEn, featureReq.DisplayLabelAr);
+                    overrides[featureId.Value] = (
+                        featureReq.Value,
+                        featureReq.DisplayLabelEn,
+                        featureReq.DisplayLabelAr
+                    );
             }
         }
 

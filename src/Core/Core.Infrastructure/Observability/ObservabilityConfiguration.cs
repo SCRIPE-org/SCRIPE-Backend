@@ -1,3 +1,4 @@
+using AstraFlow.OpenTelemetry;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry;
@@ -62,8 +63,12 @@ public static class ObservabilityConfiguration
                 new Dictionary<string, object>
                 {
                     ["deployment.environment"] = environment,
-                    [$"{ScripeDiagnostics.MetricsPrefix}.module"] = string.IsNullOrEmpty(moduleName) ? "Monolith" : moduleName,
-                    [$"{ScripeDiagnostics.MetricsPrefix}.architecture"] = string.IsNullOrEmpty(moduleName)
+                    [$"{ScripeDiagnostics.MetricsPrefix}.module"] = string.IsNullOrEmpty(moduleName)
+                        ? "Monolith"
+                        : moduleName,
+                    [$"{ScripeDiagnostics.MetricsPrefix}.architecture"] = string.IsNullOrEmpty(
+                        moduleName
+                    )
                         ? "Monolith"
                         : "Microservice",
                 }
@@ -82,6 +87,7 @@ public static class ObservabilityConfiguration
                         .AddSource(ScripeDiagnostics.ServiceName)
                         .AddSource($"{ScripeDiagnostics.ServiceName}.*") // Module-specific sources
                         .AddSource("SCRIPE.Mediator") // TracingBehavior spans
+                        .AddSource(AstraFlowTelemetryNames.ActivitySourceName) // "AstraFlow" ActivitySource
                         .AddAspNetCoreInstrumentation(opts =>
                         {
                             // Filter out noise: health, swagger, hangfire, static files
@@ -118,7 +124,8 @@ public static class ObservabilityConfiguration
                         .AddEntityFrameworkCoreInstrumentation(opts =>
                         {
                             opts.SetDbStatementForText = true;
-                        });
+                        })
+                        .AddProcessor<SpanUrlQueryRedactionProcessor>();
 
                     ConfigureTraceExporter(tracing, options);
                 });
@@ -134,6 +141,8 @@ public static class ObservabilityConfiguration
                     metrics
                         .SetResourceBuilder(resourceBuilder)
                         .AddMeter(ScripeDiagnostics.ServiceName)
+                        .AddMeter("SCRIPE.Identity.Navigation")
+                        .AddMeter(AstraFlowTelemetryNames.MeterName) // "AstraFlow" Meter
                         .AddAspNetCoreInstrumentation()
                         .AddHttpClientInstrumentation()
                         .AddRuntimeInstrumentation();

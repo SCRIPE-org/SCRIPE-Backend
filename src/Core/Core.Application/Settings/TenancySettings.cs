@@ -31,17 +31,17 @@ public sealed class TenancySettings
 
     /// <summary>
     /// DNS TXT record hostname prefix for domain verification.
-    /// e.g. "_scr-verify" → TXT record: _scr-verify.{domain}
+    /// e.g. "_scripe-verify" → TXT record: _scripe-verify.{domain}
     /// Change when rebranding (e.g. "_myapp-verify").
     /// </summary>
-    public string VerificationPrefix { get; init; } = "_scr-verify";
+    public string VerificationPrefix { get; init; } = "_scripe-verify";
 
     /// <summary>
     /// Prefix for verification tokens.
-    /// e.g. "scr_" → token: scr_abc123...
+    /// e.g. "nxr_" → token: nxr_abc123...
     /// Change when rebranding (e.g. "myapp_").
     /// </summary>
-    public string TokenPrefix { get; init; } = "scr_";
+    public string TokenPrefix { get; init; } = "nxr_";
 
     /// <summary>
     /// Frontend base URL used for building account setup links,
@@ -55,5 +55,16 @@ public sealed class TenancySettings
     /// Default: "http://localhost:3000".
     /// </summary>
     public string DevFrontendBaseUrl { get; init; } = "http://localhost:3000";
-}
 
+    /// <summary>
+    /// Canonical central auth UI base URL (e.g. "https://auth.scripe.org") used for workspace/MFA
+    /// continuation routes (<c>/sso/continue</c>). Falls back to <see cref="FrontendBaseUrl"/> when unset.
+    /// </summary>
+    public string? AuthBaseUrl { get; init; }
+
+    /// <summary>
+    /// Resolves the canonical trimmed base URL for central auth continuation UI routes.
+    /// </summary>
+    public string GetEffectiveAuthBaseUrl() =>
+        (string.IsNullOrWhiteSpace(AuthBaseUrl) ? FrontendBaseUrl : AuthBaseUrl).TrimEnd('/');
+}

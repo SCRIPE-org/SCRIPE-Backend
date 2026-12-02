@@ -5,7 +5,8 @@ namespace CustomFields.Application.Commands;
 /// <summary>
 /// Validator for RevokeTenantEncryptionKeyCommand.
 /// </summary>
-public sealed class RevokeTenantEncryptionKeyCommandValidator : AbstractValidator<RevokeTenantEncryptionKeyCommand>
+public sealed class RevokeTenantEncryptionKeyCommandValidator
+    : AbstractValidator<RevokeTenantEncryptionKeyCommand>
 {
     public RevokeTenantEncryptionKeyCommandValidator()
     {

@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.SignupContent.UpdateSignupWelcomeCon
 /// <summary>
 /// Validator for UpdateSignupWelcomeContentCommand.
 /// </summary>
-public sealed class UpdateSignupWelcomeContentCommandValidator : AbstractValidator<UpdateSignupWelcomeContentCommand>
+public sealed class UpdateSignupWelcomeContentCommandValidator
+    : AbstractValidator<UpdateSignupWelcomeContentCommand>
 {
     public UpdateSignupWelcomeContentCommandValidator()
     {

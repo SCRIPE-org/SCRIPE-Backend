@@ -1,8 +1,8 @@
 using System.Text.Json;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
 using Identity.Application.Abstractions;
@@ -14,20 +14,28 @@ namespace Identity.Application.Commands.Auth;
 /// Handler for enabling 2FA.
 /// Generates secret, QR code, and backup codes.
 /// </summary>
-public sealed class Enable2FACommandHandler : IRequestHandler<Enable2FACommand, Result<Enable2FAResult>>
+public sealed class Enable2FACommandHandler
+    : IRequestHandler<Enable2FACommand, Result<Enable2FAResult>>
 {
     private readonly IAdminRepository _adminRepository;
     private readonly ITfaService _tfaService;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IAuditService _auditService;
     private readonly ILocalizer _l;
+    private readonly IFeatureChecker? _featureChecker;
+    private readonly ICurrentUser? _currentUser;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Enable2FACommandHandler"/> class.
+    /// </summary>
     public Enable2FACommandHandler(
         IAdminRepository adminRepository,
         ITfaService tfaService,
         IIdentityUnitOfWork unitOfWork,
         IAuditService auditService,
-        ILocalizer localizer
+        ILocalizer localizer,
+        IFeatureChecker? featureChecker = null,
+        ICurrentUser? currentUser = null
     )
     {
         _adminRepository = adminRepository;
@@ -35,17 +43,56 @@ public sealed class Enable2FACommandHandler : IRequestHandler<Enable2FACommand, 
         _unitOfWork = unitOfWork;
         _auditService = auditService;
         _l = localizer;
+        _featureChecker = featureChecker;
+        _currentUser = currentUser;
     }
 
+    /// <summary>
+    /// Handles the enable2 f a operation.
+    /// </summary>
     public async Task<Result<Enable2FAResult>> Handle(
         Enable2FACommand request,
         CancellationToken ct
     )
     {
-        var admin = await _adminRepository.GetByIdAsync(request.AdminId, ct);
-        if (admin == null)
+        if (_currentUser?.IsImpersonating == true)
+        {
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                _l["auth.impersonationWriteForbidden"]
+            );
+        }
+
+        if (
+            _currentUser?.Id is { } callerId
+            && callerId != Guid.Empty
+            && callerId != request.AdminId
+        )
+        {
+            return Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"]);
+        }
+
+        var admin =
+            await _adminRepository.GetByIdTrackedIgnoreFiltersAsync(request.AdminId, ct)
+            ?? await _adminRepository.GetByIdAsync(request.AdminId, ct);
+        if (admin == null || admin.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("admin"));
+        }
+
+        if (!admin.IsActive)
+        {
+            return Error.Forbidden(ErrorCodes.AccountDeactivated, _l["auth.accountDeactivated"]);
+        }
+
+        if (
+            admin.TenantId is Guid tid
+            && tid != Guid.Empty
+            && _featureChecker is not null
+            && !await _featureChecker.IsEnabledAsync(tid, "Identity.2FA.Enabled", ct)
+        )
+        {
+            return Error.Forbidden("Entitlements.FeatureDisabled", _l["feature.notAvailable"]);
         }
 
         if (admin.IsTwoFactorEnabled)
@@ -64,8 +111,13 @@ public sealed class Enable2FACommandHandler : IRequestHandler<Enable2FACommand, 
         var backupCodes = _tfaService.GenerateBackupCodes(10);
         var hashedBackupCodes = backupCodes.Select(_tfaService.HashBackupCode).ToList();
 
+        // Protect TOTP secret at rest while returning plaintext setup key/QR once for enrollment.
+        var persistedSecret = _tfaService.ProtectSecret(setupInfo.Secret);
+        if (string.IsNullOrEmpty(persistedSecret))
+            persistedSecret = setupInfo.Secret;
+
         // Store secret and hashed backup codes (NOT enabled yet - user must verify first)
-        admin.EnableTwoFactor(setupInfo.Secret, hashedBackupCodes);
+        admin.EnableTwoFactor(persistedSecret, hashedBackupCodes);
 
         _adminRepository.Update(admin);
         await _unitOfWork.SaveChangesAsync(ct);

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using OrganizationCore.Application.Abstractions;
 using OrganizationCore.Domain.Interfaces;
@@ -11,7 +11,8 @@ namespace OrganizationCore.Application.Commands;
 /// <summary>
 /// Handler for DeleteDepartmentCommand
 /// </summary>
-public sealed class DeleteDepartmentCommandHandler : IRequestHandler<DeleteDepartmentCommand, Result>
+public sealed class DeleteDepartmentCommandHandler
+    : IRequestHandler<DeleteDepartmentCommand, Result>
 {
     private readonly IDepartmentRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -24,7 +25,8 @@ public sealed class DeleteDepartmentCommandHandler : IRequestHandler<DeleteDepar
         IIdEncryptionService idEncryption,
         IOrganizationCoreUnitOfWork unitOfWork,
         ILocalizer localizer,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -40,7 +42,8 @@ public sealed class DeleteDepartmentCommandHandler : IRequestHandler<DeleteDepar
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("department") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("department") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -59,14 +62,16 @@ public sealed class DeleteDepartmentCommandHandler : IRequestHandler<DeleteDepar
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,
-                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(
                 ErrorCodes.TenantAccessDenied,
-                _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                _l["entity.accessDenied", new { entity = _l.Entity("department") }]
+            );
         }
 
         // Soft-delete is an UPDATE, not a real DELETE, so the FK's OnDelete(Restrict) never
@@ -76,7 +81,8 @@ public sealed class DeleteDepartmentCommandHandler : IRequestHandler<DeleteDepar
         {
             return Error.Conflict(
                 ErrorCodes.HasDependentChildren,
-                _l["entity.cannotDelete", new { entity = _l.Entity("department") }]);
+                _l["entity.cannotDelete", new { entity = _l.Entity("department") }]
+            );
         }
 
         _repository.Delete(entity);

@@ -22,10 +22,9 @@ public class FinanceSoftDeleteCleanupJob : SoftDeleteCleanupJob<FinanceDbContext
     public FinanceSoftDeleteCleanupJob(
         FinanceDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<FinanceSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<FinanceSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "finance-soft-delete-cleanup";
 

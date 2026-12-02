@@ -1,6 +1,5 @@
-
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Tests;
@@ -64,18 +63,20 @@ public sealed class ScripeMediatorTests
         var response = await sender.Send(new PingRequest("order"));
 
         response.Should().Be("handled:order");
-        log.Items.Should().Equal(
-            "logging:before",
-            "validation:before",
-            "feature:before",
-            "caching:before",
-            "webhook:before",
-            "handler",
-            "webhook:after",
-            "caching:after",
-            "feature:after",
-            "validation:after",
-            "logging:after");
+        log.Items.Should()
+            .Equal(
+                "logging:before",
+                "validation:before",
+                "feature:before",
+                "caching:before",
+                "webhook:before",
+                "handler",
+                "webhook:after",
+                "caching:after",
+                "feature:after",
+                "validation:after",
+                "logging:after"
+            );
     }
 
     [Fact]
@@ -136,7 +137,8 @@ public sealed class ScripeMediatorTests
     }
 
     private static ServiceCollection CreateServices(
-        NotificationFailurePolicy failurePolicy = NotificationFailurePolicy.FailFast)
+        NotificationFailurePolicy failurePolicy = NotificationFailurePolicy.FailFast
+    )
     {
         var services = new ServiceCollection();
         services.AddSingleton<ExecutionLog>();
@@ -213,14 +215,18 @@ public sealed class ScripeMediatorTests
             _log = log;
         }
 
-        public Task Handle(FailurePolicyNotification notification, CancellationToken cancellationToken)
+        public Task Handle(
+            FailurePolicyNotification notification,
+            CancellationToken cancellationToken
+        )
         {
             _log.Items.Add("notification:failing");
             throw new InvalidOperationException("notification failed");
         }
     }
 
-    public sealed class AfterFailingNotificationHandler : INotificationHandler<FailurePolicyNotification>
+    public sealed class AfterFailingNotificationHandler
+        : INotificationHandler<FailurePolicyNotification>
     {
         private readonly ExecutionLog _log;
 
@@ -229,7 +235,10 @@ public sealed class ScripeMediatorTests
             _log = log;
         }
 
-        public Task Handle(FailurePolicyNotification notification, CancellationToken cancellationToken)
+        public Task Handle(
+            FailurePolicyNotification notification,
+            CancellationToken cancellationToken
+        )
         {
             _log.Items.Add("notification:after-failure");
             return Task.CompletedTask;
@@ -247,7 +256,8 @@ public sealed class ScripeMediatorTests
         public async Task<string> Handle(
             PingRequest request,
             RequestHandlerDelegate<string> next,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             log.Items.Add($"{name}:before");
             var response = await next();
@@ -260,7 +270,8 @@ public sealed class ScripeMediatorTests
 
     public sealed class CachingMarkerBehavior(ExecutionLog log) : MarkerBehavior("caching", log);
 
-    public sealed class ValidationMarkerBehavior(ExecutionLog log) : MarkerBehavior("validation", log);
+    public sealed class ValidationMarkerBehavior(ExecutionLog log)
+        : MarkerBehavior("validation", log);
 
     public sealed class FeatureMarkerBehavior(ExecutionLog log) : MarkerBehavior("feature", log);
 
@@ -278,7 +289,8 @@ public sealed class ScripeMediatorTests
         public Task<string> Handle(
             PingRequest request,
             RequestHandlerDelegate<string> next,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             _log.Items.Add("short-circuit");
             return Task.FromResult("blocked");

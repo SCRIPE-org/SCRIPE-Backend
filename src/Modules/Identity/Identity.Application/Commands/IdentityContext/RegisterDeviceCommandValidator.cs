@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.IdentityContext;
 /// </summary>
 public sealed class RegisterDeviceCommandValidator : AbstractValidator<RegisterDeviceCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RegisterDeviceCommandValidator"/> class.
+    /// </summary>
     public RegisterDeviceCommandValidator()
     {
         RuleFor(v => v.DeviceIdentifier).NotEmpty();

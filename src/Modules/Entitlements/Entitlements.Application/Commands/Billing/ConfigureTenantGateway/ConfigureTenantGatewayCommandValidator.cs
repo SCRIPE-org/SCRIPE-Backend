@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
 /// <summary>
 /// Validator for ConfigureTenantGatewayCommand.
 /// </summary>
-public sealed class ConfigureTenantGatewayCommandValidator : AbstractValidator<ConfigureTenantGatewayCommand>
+public sealed class ConfigureTenantGatewayCommandValidator
+    : AbstractValidator<ConfigureTenantGatewayCommand>
 {
     public ConfigureTenantGatewayCommandValidator()
     {

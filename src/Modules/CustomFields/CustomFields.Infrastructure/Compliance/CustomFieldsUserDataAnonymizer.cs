@@ -44,7 +44,12 @@ public sealed class CustomFieldsUserDataAnonymizer(
     public string ModuleName => "CustomFields";
 
     public async Task<AnonymizationResult> AnonymizeUserDataAsync(
-        Guid subjectId, SubjectType subjectType, string anonymizedToken, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        string anonymizedToken,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         try
         {
@@ -54,35 +59,51 @@ public sealed class CustomFieldsUserDataAnonymizer(
             var ownedValueIds = await context
                 .EntityFieldValues.AsNoTracking()
                 .IgnoreQueryFilters()
-                .Where(v => v.OwnerEntityId == subjectId)
+                .Where(v =>
+                    v.OwnerEntityId == subjectId
+                    && (!tenantId.HasValue || v.TenantId == tenantId.Value)
+                )
                 .Select(v => v.Id)
                 .ToListAsync(ct);
 
-            var optionsDeleted = ownedValueIds.Count == 0
-                ? 0
-                : await context
-                    .EntityFieldValueOptions.IgnoreQueryFilters()
-                    .Where(o => ownedValueIds.Contains(o.EntityFieldValueId))
-                    .ExecuteDeleteAsync(ct);
+            var optionsDeleted =
+                ownedValueIds.Count == 0
+                    ? 0
+                    : await context
+                        .EntityFieldValueOptions.IgnoreQueryFilters()
+                        .Where(o => ownedValueIds.Contains(o.EntityFieldValueId))
+                        .ExecuteDeleteAsync(ct);
 
             var valuesDeleted = await context
                 .EntityFieldValues.IgnoreQueryFilters()
-                .Where(v => v.OwnerEntityId == subjectId)
+                .Where(v =>
+                    v.OwnerEntityId == subjectId
+                    && (!tenantId.HasValue || v.TenantId == tenantId.Value)
+                )
                 .ExecuteDeleteAsync(ct);
 
-            // The legacy pre-Wave-1 table is still dual-written, so a subject's data can live in
+            // The legacy table is still dual-written, so a subject's data can live in
             // either or both. Erasing one and not the other leaves the data recoverable.
             var legacyDeleted = await context
                 .CustomFieldValues.IgnoreQueryFilters()
-                .Where(v => v.OwnerEntityId == subjectId)
+                .Where(v =>
+                    v.OwnerEntityId == subjectId
+                    && (!tenantId.HasValue || v.TenantId == tenantId.Value)
+                )
                 .ExecuteDeleteAsync(ct);
 
             var total = optionsDeleted + valuesDeleted + legacyDeleted;
 
             logger.LogInformation(
                 "[CustomFields] Erased {Total} custom-field rows for subject {SubjectId} ({SubjectType}): "
-                + "{Values} values, {Options} option selections, {Legacy} legacy values",
-                total, subjectId, subjectType, valuesDeleted, optionsDeleted, legacyDeleted);
+                    + "{Values} values, {Options} option selections, {Legacy} legacy values",
+                total,
+                subjectId,
+                subjectType,
+                valuesDeleted,
+                optionsDeleted,
+                legacyDeleted
+            );
 
             return new AnonymizationResult(ModuleName, total, Success: true);
         }
@@ -104,8 +125,16 @@ public sealed class CustomFieldsUserDataAnonymizer(
     /// </para>
     /// </summary>
     public Task<RetentionEnforcementOutcome> EnforceRetentionPolicyAsync(
-        Guid tenantId, string category, int retentionDays, string expiryAction, CancellationToken ct = default) =>
-        Task.FromResult(RetentionEnforcementOutcome.NotApplicable(
-            $"CustomFields enforces no retention category of its own (asked for '{category}'). "
-            + "Custom-field values are erased with the record they belong to."));
+        Guid tenantId,
+        string category,
+        int retentionDays,
+        string expiryAction,
+        CancellationToken ct = default
+    ) =>
+        Task.FromResult(
+            RetentionEnforcementOutcome.NotApplicable(
+                $"CustomFields enforces no retention category of its own (asked for '{category}'). "
+                    + "Custom-field values are erased with the record they belong to."
+            )
+        );
 }

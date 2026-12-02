@@ -21,10 +21,13 @@ public sealed class ListingsBySearchSpec : Specification<AppListing>
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            Query.Where(l => l.Name.Contains(search) || l.Description.Contains(search) || l.Tagline.Contains(search));
+            Query.Where(l =>
+                l.Name.Contains(search)
+                || l.Description.Contains(search)
+                || l.Tagline.Contains(search)
+            );
         }
 
-        Query.OrderByDescending(l => l.IsFeatured)
-             .ThenByDescending(l => l.TotalInstalls);
+        Query.OrderByDescending(l => l.IsFeatured).ThenByDescending(l => l.TotalInstalls);
     }
 }

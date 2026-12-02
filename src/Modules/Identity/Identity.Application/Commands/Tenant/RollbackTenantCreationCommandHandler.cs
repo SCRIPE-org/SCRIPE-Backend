@@ -1,6 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
+using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
@@ -15,7 +16,8 @@ namespace Identity.Application.Commands.Tenant;
 /// just-committed transaction, so it must not depend on the caller separately
 /// holding "tenants.delete".
 /// </summary>
-public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<RollbackTenantCreationCommand, Result>
+public sealed class RollbackTenantCreationCommandHandler
+    : IRequestHandler<RollbackTenantCreationCommand, Result>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IAdminRepository _adminRepository;
@@ -27,7 +29,11 @@ public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<Rollb
     private readonly ITenantQuotaService _quotaService;
     private readonly ITenantPermissionRepository _tenantPermissionRepository;
     private readonly ITenantDomainRepository _tenantDomainRepository;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RollbackTenantCreationCommandHandler"/> class.
+    /// </summary>
     public RollbackTenantCreationCommandHandler(
         ITenantRepository tenantRepository,
         IAdminRepository adminRepository,
@@ -38,7 +44,8 @@ public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<Rollb
         IAdminPermissionCache permissionCache,
         ITenantQuotaService quotaService,
         ITenantPermissionRepository tenantPermissionRepository,
-        ITenantDomainRepository tenantDomainRepository
+        ITenantDomainRepository tenantDomainRepository,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
     )
     {
         _tenantRepository = tenantRepository;
@@ -51,8 +58,12 @@ public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<Rollb
         _quotaService = quotaService;
         _tenantPermissionRepository = tenantPermissionRepository;
         _tenantDomainRepository = tenantDomainRepository;
+        _catalogInvalidator = catalogInvalidator;
     }
 
+    /// <summary>
+    /// Handles the rollback tenant creation operation.
+    /// </summary>
     public async Task<Result> Handle(RollbackTenantCreationCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.TenantId);
@@ -65,18 +76,16 @@ public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<Rollb
         if (tenant == null || tenant.IsDeleted)
             return Result.Success(); // idempotent — already gone
 
+        if (tenant.IsInternal)
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                "Internal company workspaces cannot be rolled back."
+            );
+
         var parentTenantId = tenant.ParentTenantId;
 
-        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync(
-            [id],
-            null,
-            ct
-        );
-        var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync(
-            [id],
-            null,
-            ct
-        );
+        var adminsDeleted = await _adminRepository.BulkSoftDeleteByTenantIdsAsync([id], null, ct);
+        var rolesDeleted = await _roleRepository.BulkSoftDeleteByTenantIdsAsync([id], null, ct);
 
         await _tenantPermissionRepository.RemoveAllDirectAsync(id, ct);
         await _tenantDomainRepository.SoftDeleteAllForTenantAsync(id, ct);
@@ -85,6 +94,7 @@ public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<Rollb
         await _unitOfWork.SaveChangesAsync(ct);
 
         _permissionCache.InvalidateAll();
+        _catalogInvalidator?.InvalidateTenantActivity();
 
         // Reverse the quota counters CreateTenantCommandHandler incremented for this tenant.
         await _quotaService.OnResourceDeletedAsync(id, "admin", ct);
@@ -97,9 +107,9 @@ public sealed class RollbackTenantCreationCommandHandler : IRequestHandler<Rollb
         {
             await _auditService.LogSecurityEventAsync(
                 "tenant.creation_rolled_back",
-                $"Tenant '{tenant.Name}' ({tenant.Code}) auto-rolled-back after edition assignment " +
-                $"failed during creation ({adminsDeleted} admin(s), {rolesDeleted} role(s) removed). " +
-                "No subscription-less tenant was left behind.",
+                $"Tenant '{tenant.Name}' ({tenant.Code}) auto-rolled-back after edition assignment "
+                    + $"failed during creation ({adminsDeleted} admin(s), {rolesDeleted} role(s) removed). "
+                    + "No subscription-less tenant was left behind.",
                 ct
             );
         }

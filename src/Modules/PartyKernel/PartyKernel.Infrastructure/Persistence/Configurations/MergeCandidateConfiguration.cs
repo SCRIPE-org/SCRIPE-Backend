@@ -16,28 +16,23 @@ public class MergeCandidateConfiguration : IEntityTypeConfiguration<MergeCandida
         // Tenant-scoped query index (global tenant filter runs on every read)
         builder.HasIndex(e => e.TenantId);
 
-        builder.Property(e => e.PrimaryPartyId)
-            .IsRequired();
-        builder.HasOne(e => e.PrimaryPartyNavigation)
+        builder.Property(e => e.PrimaryPartyId).IsRequired();
+        builder
+            .HasOne(e => e.PrimaryPartyNavigation)
             .WithMany()
             .HasForeignKey(e => e.PrimaryPartyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Property(e => e.DuplicatePartyId)
-            .IsRequired();
-        builder.HasOne(e => e.DuplicatePartyNavigation)
+        builder.Property(e => e.DuplicatePartyId).IsRequired();
+        builder
+            .HasOne(e => e.DuplicatePartyNavigation)
             .WithMany()
             .HasForeignKey(e => e.DuplicatePartyId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.Property(e => e.Status)
-            .IsRequired();
-        builder.Property(e => e.MatchScore)
-            .IsRequired()
-            .HasPrecision(18, 2);
+        builder.Property(e => e.Status).IsRequired();
+        builder.Property(e => e.MatchScore).IsRequired().HasPrecision(18, 2);
 
-        builder.Property(e => e.Reason)
-            .HasMaxLength(500);
-
+        builder.Property(e => e.Reason).HasMaxLength(500);
     }
 }

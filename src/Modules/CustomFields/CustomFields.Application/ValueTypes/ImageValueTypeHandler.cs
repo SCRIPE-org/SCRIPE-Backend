@@ -83,7 +83,8 @@ public sealed class ImageValueTypeHandler : EntityReferenceValueTypeHandler
         IEntityTypeRegistry entityTypes,
         IIdEncryptionService idEncryption,
         IEntityReadAuthorizer readAuthorizer,
-        IMediaFileOwnershipReader mediaFiles)
+        IMediaFileOwnershipReader mediaFiles
+    )
         : base(localizer, entityTypes, idEncryption, readAuthorizer)
     {
         _l = localizer;
@@ -117,12 +118,14 @@ public sealed class ImageValueTypeHandler : EntityReferenceValueTypeHandler
     /// reference/picker family tone.
     /// </para>
     /// </summary>
-    public override ValueTypeDescriptor Descriptor => new(
-        LabelKey: "customField.valueTypes.image",
-        BadgeVariant: "default",
-        HasPlaceholder: false,
-        HasOptions: false,
-        FieldConfigType: "media-image");
+    public override ValueTypeDescriptor Descriptor =>
+        new(
+            LabelKey: "customField.valueTypes.image",
+            BadgeVariant: "default",
+            HasPlaceholder: false,
+            HasOptions: false,
+            FieldConfigType: "media-image"
+        );
 
     /// <inheritdoc />
     protected override bool IsAllowedTargetType(EntityTypeItem entityType) =>
@@ -150,7 +153,8 @@ public sealed class ImageValueTypeHandler : EntityReferenceValueTypeHandler
         object? validatedScalar,
         CustomField definition,
         ReferenceOwnerContext owner,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var authorized = await base.ValidateReferenceAsync(validatedScalar, definition, owner, ct);
         if (authorized.IsFailure)
@@ -165,11 +169,18 @@ public sealed class ImageValueTypeHandler : EntityReferenceValueTypeHandler
             // unrecognized shape past the fence below.
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.referenceIncomplete", new { key = definition.Key }]);
+                _l["customFields.values.referenceIncomplete", new { key = definition.Key }]
+            );
         }
 
         var owned = await MediaReferenceOwnership.ResolveOwnedFileAsync(
-            _mediaFiles, _l, reference, definition, owner, ct);
+            _mediaFiles,
+            _l,
+            reference,
+            definition,
+            owner,
+            ct
+        );
         if (owned.IsFailure)
         {
             return owned.Error;
@@ -180,12 +191,15 @@ public sealed class ImageValueTypeHandler : EntityReferenceValueTypeHandler
         // "no recorded type" is not evidence of an image, and this is the type whose whole job is to
         // require one.
         var contentType = owned.Value.ContentType;
-        if (string.IsNullOrWhiteSpace(contentType)
-            || !contentType.StartsWith(ImageContentTypePrefix, StringComparison.OrdinalIgnoreCase))
+        if (
+            string.IsNullOrWhiteSpace(contentType)
+            || !contentType.StartsWith(ImageContentTypePrefix, StringComparison.OrdinalIgnoreCase)
+        )
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.values.mediaReferenceNotAnImage", new { key = definition.Key }]);
+                _l["customFields.values.mediaReferenceNotAnImage", new { key = definition.Key }]
+            );
         }
 
         return authorized;

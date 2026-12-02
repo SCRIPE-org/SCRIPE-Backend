@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermission>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<RolePermission> builder)
     {
         builder.HasKey(rp => rp.Id);

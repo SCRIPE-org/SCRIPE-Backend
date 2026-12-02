@@ -20,7 +20,8 @@ public sealed class ReorderSignupTrustMarksCommandHandler
     public ReorderSignupTrustMarksCommandHandler(
         ISignupTrustMarkRepository repo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _repo = repo;
         _unitOfWork = unitOfWork;
@@ -32,10 +33,12 @@ public sealed class ReorderSignupTrustMarksCommandHandler
         for (var i = 0; i < request.OrderedIds.Count; i++)
         {
             var id = _idEncryption.TryDecrypt(request.OrderedIds[i]);
-            if (id is null || id == Guid.Empty) continue;
+            if (id is null || id == Guid.Empty)
+                continue;
 
             var mark = await _repo.GetByIdAsync(id.Value, ct);
-            if (mark is null) continue;
+            if (mark is null)
+                continue;
 
             mark.SortOrder = i;
         }

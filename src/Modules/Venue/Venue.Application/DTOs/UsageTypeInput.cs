@@ -10,4 +10,6 @@ namespace Venue.Application.DTOs;
 /// </summary>
 public sealed record UsageTypeInput(
     [MaxLength(50)] string Code,
-    [MaxLength(200)] string Label);
+    [MaxLength(200)] string Label,
+    string? SportId = null
+);

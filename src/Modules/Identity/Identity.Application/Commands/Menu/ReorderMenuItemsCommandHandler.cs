@@ -1,22 +1,26 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="ReorderMenuItems"/> command.
-/// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
+/// Executes the business operations for processing the <see cref="ReorderMenuItemsCommand"/>.
+/// Integrates with atomic database tracking changes, and localized response codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class ReorderMenuItemsCommandHandler : IRequestHandler<ReorderMenuItemsCommand, Result>
+public sealed class ReorderMenuItemsCommandHandler
+    : IRequestHandler<ReorderMenuItemsCommand, Result>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ReorderMenuItemsCommandHandler"/>.
+    /// </summary>
     public ReorderMenuItemsCommandHandler(
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -28,6 +32,9 @@ public sealed class ReorderMenuItemsCommandHandler : IRequestHandler<ReorderMenu
         _l = localizer;
     }
 
+    /// <summary>
+    /// Updates display order and hierarchy parent references across multiple menu items.
+    /// </summary>
     public async Task<Result> Handle(ReorderMenuItemsCommand request, CancellationToken ct)
     {
         foreach (var item in request.Items)
@@ -43,9 +50,24 @@ public sealed class ReorderMenuItemsCommandHandler : IRequestHandler<ReorderMenu
             menuItem.ModifiedAt = DateTime.UtcNow;
 
             _menuItemRepository.Update(menuItem);
+            menuItem.AdvanceRowVersion();
         }
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "One or more menu items were modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
 
         return Result.Success();
     }

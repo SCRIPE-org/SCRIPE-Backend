@@ -26,26 +26,39 @@ namespace Venue.Application.Tests.Commands;
 public sealed class CreateHoldCommandHandlerTests
 {
     private const string OperationName = "ResourceSchedulingBooking.CreateHold";
+
     // VEN-01B: the shared constant, so this stub cannot drift from what the handler actually
     // reserves against. When it did drift, every quota-dependent test here failed at once — which is
     // the intended behaviour, since a silent drift in production means the quota is never enforced.
     private const string QuotaResourceType = QuotaResourceTypes.Reservation;
 
-    private readonly IReservationRepository _reservationRepository = Substitute.For<IReservationRepository>();
-    private readonly IBookingRequestRepository _bookingRequestRepository = Substitute.For<IBookingRequestRepository>();
-    private readonly IBookingHoldRepository _bookingHoldRepository = Substitute.For<IBookingHoldRepository>();
-    private readonly IBookingIdempotencyRecordRepository _idempotencyRepository = Substitute.For<IBookingIdempotencyRecordRepository>();
-    private readonly IBookingStatusHistoryRepository _historyRepository = Substitute.For<IBookingStatusHistoryRepository>();
-    private readonly ICapacityLedgerEntryRepository _ledgerRepository = Substitute.For<ICapacityLedgerEntryRepository>();
-    private readonly ISchedulableResourceRepository _resourceRepository = Substitute.For<ISchedulableResourceRepository>();
-    private readonly IAvailabilityProjectionResolver _availabilityResolver = Substitute.For<IAvailabilityProjectionResolver>();
-    private readonly ICapacityBucketAllocator _capacityAllocator = Substitute.For<ICapacityBucketAllocator>();
-    private readonly IQuotaCounterService _quotaCounterService = Substitute.For<IQuotaCounterService>();
+    private readonly IReservationRepository _reservationRepository =
+        Substitute.For<IReservationRepository>();
+    private readonly IBookingRequestRepository _bookingRequestRepository =
+        Substitute.For<IBookingRequestRepository>();
+    private readonly IBookingHoldRepository _bookingHoldRepository =
+        Substitute.For<IBookingHoldRepository>();
+    private readonly IBookingIdempotencyRecordRepository _idempotencyRepository =
+        Substitute.For<IBookingIdempotencyRecordRepository>();
+    private readonly IBookingStatusHistoryRepository _historyRepository =
+        Substitute.For<IBookingStatusHistoryRepository>();
+    private readonly ICapacityLedgerEntryRepository _ledgerRepository =
+        Substitute.For<ICapacityLedgerEntryRepository>();
+    private readonly ISchedulableResourceRepository _resourceRepository =
+        Substitute.For<ISchedulableResourceRepository>();
+    private readonly IAvailabilityProjectionResolver _availabilityResolver =
+        Substitute.For<IAvailabilityProjectionResolver>();
+    private readonly ICapacityBucketAllocator _capacityAllocator =
+        Substitute.For<ICapacityBucketAllocator>();
+    private readonly IQuotaCounterService _quotaCounterService =
+        Substitute.For<IQuotaCounterService>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IVenueUnitOfWork _unitOfWork = Substitute.For<IVenueUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly ILogger<CreateHoldCommandHandler> _logger = Substitute.For<ILogger<CreateHoldCommandHandler>>();
+    private readonly ILogger<CreateHoldCommandHandler> _logger = Substitute.For<
+        ILogger<CreateHoldCommandHandler>
+    >();
     private readonly IFeatureChecker _featureChecker = Substitute.For<IFeatureChecker>();
     private readonly CreateHoldCommandHandler _handler;
 
@@ -60,72 +73,133 @@ public sealed class CreateHoldCommandHandlerTests
         _currentUser.Id.Returns(Guid.NewGuid());
         _currentUser.HasPermission("booking-holds.create").Returns(true);
 
-        _idempotencyRepository.GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>())
+        _idempotencyRepository
+            .GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>())
             .Returns((BookingIdempotencyRecord?)null);
 
         _idEncryption.TryDecrypt("encrypted-reservation-id").Returns(_reservationId);
         _idEncryption.Encrypt(_reservationId).Returns("encrypted-reservation-id");
         _idEncryption.Encrypt(Arg.Is<Guid>(g => g != _reservationId)).Returns("encrypted-hold-id");
 
-        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+        _reservationRepository
+            .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
             .Returns(RequestedReservation());
 
         // Default: this command wins the VEN-05 guarded transition. Tests that model losing the
         // race override this explicitly.
-        _reservationRepository.TryTransitionStatusAsync(
-                _reservationId, Arg.Any<ReservationStatus>(), ReservationStatus.Held, Arg.Any<CancellationToken>())
+        _reservationRepository
+            .TryTransitionStatusAsync(
+                _reservationId,
+                Arg.Any<ReservationStatus>(),
+                ReservationStatus.Held,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(1);
 
-        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource
-            {
-                Id = _resourceId,
-                TenantId = _tenantId,
-                Name = "Court 1",
-                IsComposite = false,
-                Capacity = new CapacityPolicy { AllocationMode = ResourceAllocationMode.SingleUnit, MaxConcurrentUsage = 1 },
-            });
+        _resourceRepository
+            .GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new SchedulableResource
+                {
+                    Id = _resourceId,
+                    TenantId = _tenantId,
+                    Name = "Court 1",
+                    IsComposite = false,
+                    Capacity = new CapacityPolicy
+                    {
+                        AllocationMode = ResourceAllocationMode.SingleUnit,
+                        MaxConcurrentUsage = 1,
+                    },
+                }
+            );
 
-        _availabilityResolver.ResolveAsync(_resourceId, Arg.Any<TimeInterval>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new AvailabilityProjection(_resourceId, new[] { new TimeInterval(Utc(9, 0), Utc(10, 0)) })));
+        _availabilityResolver
+            .ResolveAsync(_resourceId, Arg.Any<TimeInterval>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Result.Success(
+                    new AvailabilityProjection(
+                        _resourceId,
+                        new[] { new TimeInterval(Utc(9, 0), Utc(10, 0)) }
+                    )
+                )
+            );
 
-        _quotaCounterService.TryReserveSlotAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>()).Returns(true);
+        _quotaCounterService
+            .TryReserveSlotAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>())
+            .Returns(true);
 
-        _capacityAllocator.TryAllocateAsync(
-                _tenantId, Arg.Any<ResourceGraph>(), Arg.Any<IReadOnlyList<CapacityPolicy>>(),
-                Arg.Any<AvailabilityProjection>(), Arg.Any<AllocationRequest>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new CapacityAllocationOutcome(
-                ConflictEvaluation.Allowed(_resourceId, new TimeInterval(Utc(9, 0), Utc(10, 0)), "free", 1, 0, 1),
-                new List<ResourceBucketKey> { new(_resourceId, Utc(9, 0)) })));
+        _capacityAllocator
+            .TryAllocateAsync(
+                _tenantId,
+                Arg.Any<ResourceGraph>(),
+                Arg.Any<IReadOnlyList<CapacityPolicy>>(),
+                Arg.Any<AvailabilityProjection>(),
+                Arg.Any<AllocationRequest>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new CapacityAllocationOutcome(
+                        ConflictEvaluation.Allowed(
+                            _resourceId,
+                            new TimeInterval(Utc(9, 0), Utc(10, 0)),
+                            "free",
+                            1,
+                            0,
+                            1
+                        ),
+                        new List<ResourceBucketKey> { new(_resourceId, Utc(9, 0)) }
+                    )
+                )
+            );
 
         _l[Arg.Any<string>()].Returns("localized message");
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns("localized message");
 
-        _featureChecker.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
+        _featureChecker
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
 
         _handler = CreateHandler(VenueOperationalScopeGuardTestDouble.Allow());
     }
 
     private CreateHoldCommandHandler CreateHandler(VenueOperationalScopeGuard scope) =>
         new(
-            _reservationRepository, _bookingRequestRepository, _bookingHoldRepository, _idempotencyRepository,
-            _historyRepository, _ledgerRepository, _resourceRepository, _availabilityResolver, _capacityAllocator,
-            _quotaCounterService, _idEncryption, _unitOfWork, _l, _currentUser, _logger, scope, _featureChecker);
+            _reservationRepository,
+            _bookingRequestRepository,
+            _bookingHoldRepository,
+            _idempotencyRepository,
+            _historyRepository,
+            _ledgerRepository,
+            _resourceRepository,
+            _availabilityResolver,
+            _capacityAllocator,
+            _quotaCounterService,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _currentUser,
+            _logger,
+            scope,
+            _featureChecker
+        );
 
-    private static DateTime Utc(int hour, int minute) => new(2026, 1, 1, hour, minute, 0, DateTimeKind.Utc);
+    private static DateTime Utc(int hour, int minute) =>
+        new(2026, 1, 1, hour, minute, 0, DateTimeKind.Utc);
 
     // VEN-05: Status has no public setter, so these walk the lifecycle instead of assigning a state.
     // A reservation starts in Draft (T01), which is exactly what the walk-in fast-path tests want.
-    private Reservation DraftReservation() => new()
-    {
-        Id = _reservationId,
-        TenantId = _tenantId,
-        ResourceId = _resourceId,
-        RequestedStartUtc = Utc(9, 0),
-        RequestedEndUtc = Utc(10, 0),
-        Quantity = 1,
-        ReservationNumber = "RES-20260101-ABC123",
-    };
+    private Reservation DraftReservation() =>
+        new()
+        {
+            Id = _reservationId,
+            TenantId = _tenantId,
+            ResourceId = _resourceId,
+            RequestedStartUtc = Utc(9, 0),
+            RequestedEndUtc = Utc(10, 0),
+            Quantity = 1,
+            ReservationNumber = "RES-20260101-ABC123",
+        };
 
     private Reservation RequestedReservation()
     {
@@ -145,7 +219,9 @@ public sealed class CreateHoldCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotAuthenticated);
-        await _bookingHoldRepository.DidNotReceive().AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
+        await _bookingHoldRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>D-21 A1-A3: revoked permission fails closed, nothing is written, no capacity/quota touched.</summary>
@@ -158,11 +234,22 @@ public sealed class CreateHoldCommandHandlerTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
-        await _quotaCounterService.DidNotReceive().TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _capacityAllocator.DidNotReceive().TryAllocateAsync(
-            Arg.Any<Guid>(), Arg.Any<ResourceGraph>(), Arg.Any<IReadOnlyList<CapacityPolicy>>(),
-            Arg.Any<AvailabilityProjection>(), Arg.Any<AllocationRequest>(), Arg.Any<CancellationToken>());
-        await _bookingHoldRepository.DidNotReceive().AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .DidNotReceive()
+            .TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _capacityAllocator
+            .DidNotReceive()
+            .TryAllocateAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ResourceGraph>(),
+                Arg.Any<IReadOnlyList<CapacityPolicy>>(),
+                Arg.Any<AvailabilityProjection>(),
+                Arg.Any<AllocationRequest>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _bookingHoldRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>D-09/Q8: a duplicate idempotency key returns the original result and re-executes nothing.</summary>
@@ -171,24 +258,48 @@ public sealed class CreateHoldCommandHandlerTests
     {
         var heldReservation = RequestedReservation();
         heldReservation.TransitionTo(ReservationStatus.Held);
-        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(heldReservation);
+        _reservationRepository
+            .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(heldReservation);
 
         var expiry = DateTime.UtcNow.AddMinutes(15);
-        var cached = Result.Success(new CreateHoldResult("encrypted-reservation-id", "encrypted-hold-id", expiry));
-        var record = BookingIdempotencyRecordMapper.ToRecord(_tenantId, OperationName, IdemKey, cached);
-        _idempotencyRepository.GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>()).Returns(record);
+        var cached = Result.Success(
+            new CreateHoldResult("encrypted-reservation-id", "encrypted-hold-id", expiry)
+        );
+        var record = BookingIdempotencyRecordMapper.ToRecord(
+            _tenantId,
+            OperationName,
+            IdemKey,
+            cached
+        );
+        _idempotencyRepository
+            .GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>())
+            .Returns(record);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.ReservationId.Should().Be("encrypted-reservation-id");
         result.Value.BookingHoldId.Should().Be("encrypted-hold-id");
-        await _reservationRepository.Received(1).GetByIdAsync(_reservationId, Arg.Any<CancellationToken>());
-        await _quotaCounterService.DidNotReceive().TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _capacityAllocator.DidNotReceive().TryAllocateAsync(
-            Arg.Any<Guid>(), Arg.Any<ResourceGraph>(), Arg.Any<IReadOnlyList<CapacityPolicy>>(),
-            Arg.Any<AvailabilityProjection>(), Arg.Any<AllocationRequest>(), Arg.Any<CancellationToken>());
-        await _bookingHoldRepository.DidNotReceive().AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .Received(1)
+            .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .DidNotReceive()
+            .TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _capacityAllocator
+            .DidNotReceive()
+            .TryAllocateAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ResourceGraph>(),
+                Arg.Any<IReadOnlyList<CapacityPolicy>>(),
+                Arg.Any<AvailabilityProjection>(),
+                Arg.Any<AllocationRequest>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _bookingHoldRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -198,24 +309,37 @@ public sealed class CreateHoldCommandHandlerTests
             _tenantId,
             OperationName,
             IdemKey,
-            Result.Success(new CreateHoldResult("encrypted-reservation-id", "encrypted-hold-id", DateTime.UtcNow.AddMinutes(10))));
-        _idempotencyRepository.GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>()).Returns(cached);
+            Result.Success(
+                new CreateHoldResult(
+                    "encrypted-reservation-id",
+                    "encrypted-hold-id",
+                    DateTime.UtcNow.AddMinutes(10)
+                )
+            )
+        );
+        _idempotencyRepository
+            .GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>())
+            .Returns(cached);
         var handler = CreateHandler(VenueOperationalScopeGuardTestDouble.Deny());
 
         var result = await handler.Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        await _idempotencyRepository.DidNotReceive().GetAsync(
-            OperationName, IdemKey, Arg.Any<CancellationToken>());
-        await _quotaCounterService.DidNotReceive().TryReserveSlotAsync(
-            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _idempotencyRepository
+            .DidNotReceive()
+            .GetAsync(OperationName, IdemKey, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .DidNotReceive()
+            .TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenReservationDoesNotExist()
     {
-        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns((Reservation?)null);
+        _reservationRepository
+            .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns((Reservation?)null);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
@@ -228,19 +352,25 @@ public sealed class CreateHoldCommandHandlerTests
     {
         var reservation = RequestedReservation();
         reservation.TransitionTo(ReservationStatus.Held); // T03 — already holding capacity
-        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _reservationRepository
+            .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(reservation);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
-        await _quotaCounterService.DidNotReceive().TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .DidNotReceive()
+            .TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldReturnNotFound_WhenResourceDoesNotExist()
     {
-        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>()).Returns((SchedulableResource?)null);
+        _resourceRepository
+            .GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns((SchedulableResource?)null);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
@@ -251,49 +381,84 @@ public sealed class CreateHoldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldReturnValidationError_WhenResourceIsComposite()
     {
-        _resourceRepository.GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResource { Id = _resourceId, TenantId = _tenantId, IsComposite = true, Capacity = null });
+        _resourceRepository
+            .GetByIdAsync(_resourceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new SchedulableResource
+                {
+                    Id = _resourceId,
+                    TenantId = _tenantId,
+                    IsComposite = true,
+                    Capacity = null,
+                }
+            );
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ValidationFailed);
-        await _quotaCounterService.DidNotReceive().TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .DidNotReceive()
+            .TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldPropagateError_WhenAvailabilityResolutionFails()
     {
         var availabilityError = Error.Validation(ErrorCodes.InvalidTimezone, "bad timezone");
-        _availabilityResolver.ResolveAsync(_resourceId, Arg.Any<TimeInterval>(), Arg.Any<CancellationToken>())
+        _availabilityResolver
+            .ResolveAsync(_resourceId, Arg.Any<TimeInterval>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<AvailabilityProjection>(availabilityError));
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Should().Be(availabilityError);
-        await _quotaCounterService.DidNotReceive().TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .DidNotReceive()
+            .TryReserveSlotAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>Q7: no quota slot available → typed quota-exceeded error, capacity never attempted.</summary>
     [Fact]
     public async Task Handle_ShouldReturnQuotaExceeded_AndNeverAttemptCapacity_WhenQuotaReservationFails()
     {
-        _quotaCounterService.TryReserveSlotAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>()).Returns(false);
+        _quotaCounterService
+            .TryReserveSlotAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>())
+            .Returns(false);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.QuotaExceeded);
-        await _capacityAllocator.DidNotReceive().TryAllocateAsync(
-            Arg.Any<Guid>(), Arg.Any<ResourceGraph>(), Arg.Any<IReadOnlyList<CapacityPolicy>>(),
-            Arg.Any<AvailabilityProjection>(), Arg.Any<AllocationRequest>(), Arg.Any<CancellationToken>());
+        await _capacityAllocator
+            .DidNotReceive()
+            .TryAllocateAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<ResourceGraph>(),
+                Arg.Any<IReadOnlyList<CapacityPolicy>>(),
+                Arg.Any<AvailabilityProjection>(),
+                Arg.Any<AllocationRequest>(),
+                Arg.Any<CancellationToken>()
+            );
         // Nothing was reserved, so nothing is released.
-        await _quotaCounterService.DidNotReceive().ReleaseReservationAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _bookingHoldRepository.DidNotReceive().AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .DidNotReceive()
+            .ReleaseReservationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _bookingHoldRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
         // A deterministic business rejection IS cached under the idempotency key.
-        await _idempotencyRepository.Received(1).AddAsync(
-            Arg.Is<BookingIdempotencyRecord>(r => !r.IsSuccess), Arg.Any<CancellationToken>());
+        await _idempotencyRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<BookingIdempotencyRecord>(r => !r.IsSuccess),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>A genuine ConflictEvaluator rejection releases the already-reserved quota slot and rolls back — nothing partially commits.</summary>
@@ -301,21 +466,43 @@ public sealed class CreateHoldCommandHandlerTests
     public async Task Handle_ShouldReleaseQuota_RollBack_AndCacheRejection_WhenCapacityEvaluationIsRejected()
     {
         var rejection = ConflictEvaluation.Rejected(
-            _resourceId, new TimeInterval(Utc(9, 0), Utc(10, 0)), ConflictReasonCode.ExclusiveOverlap, "already booked");
-        _capacityAllocator.TryAllocateAsync(
-                _tenantId, Arg.Any<ResourceGraph>(), Arg.Any<IReadOnlyList<CapacityPolicy>>(),
-                Arg.Any<AvailabilityProjection>(), Arg.Any<AllocationRequest>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success(new CapacityAllocationOutcome(rejection, Array.Empty<ResourceBucketKey>())));
+            _resourceId,
+            new TimeInterval(Utc(9, 0), Utc(10, 0)),
+            ConflictReasonCode.ExclusiveOverlap,
+            "already booked"
+        );
+        _capacityAllocator
+            .TryAllocateAsync(
+                _tenantId,
+                Arg.Any<ResourceGraph>(),
+                Arg.Any<IReadOnlyList<CapacityPolicy>>(),
+                Arg.Any<AvailabilityProjection>(),
+                Arg.Any<AllocationRequest>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                Result.Success(
+                    new CapacityAllocationOutcome(rejection, Array.Empty<ResourceBucketKey>())
+                )
+            );
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.OperationConflict);
         await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
-        await _quotaCounterService.Received(1).ReleaseReservationAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
-        await _bookingHoldRepository.DidNotReceive().AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
-        await _idempotencyRepository.Received(1).AddAsync(
-            Arg.Is<BookingIdempotencyRecord>(r => !r.IsSuccess), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReleaseReservationAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
+        await _bookingHoldRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
+        await _idempotencyRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<BookingIdempotencyRecord>(r => !r.IsSuccess),
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());
     }
 
@@ -324,9 +511,15 @@ public sealed class CreateHoldCommandHandlerTests
     public async Task Handle_ShouldReleaseQuota_RollBack_AndNotCacheIdempotency_WhenCapacityAllocationIsRetryExhausted()
     {
         var casError = Error.Conflict(ErrorCodes.ConcurrencyConflict, "retry exhausted");
-        _capacityAllocator.TryAllocateAsync(
-                _tenantId, Arg.Any<ResourceGraph>(), Arg.Any<IReadOnlyList<CapacityPolicy>>(),
-                Arg.Any<AvailabilityProjection>(), Arg.Any<AllocationRequest>(), Arg.Any<CancellationToken>())
+        _capacityAllocator
+            .TryAllocateAsync(
+                _tenantId,
+                Arg.Any<ResourceGraph>(),
+                Arg.Any<IReadOnlyList<CapacityPolicy>>(),
+                Arg.Any<AvailabilityProjection>(),
+                Arg.Any<AllocationRequest>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(Result.Failure<CapacityAllocationOutcome>(casError));
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
@@ -334,9 +527,13 @@ public sealed class CreateHoldCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.ConcurrencyConflict);
         await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
-        await _quotaCounterService.Received(1).ReleaseReservationAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReleaseReservationAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
         // The one deliberate asymmetry: this outcome is never persisted to the idempotency store.
-        await _idempotencyRepository.DidNotReceive().AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>());
+        await _idempotencyRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<BookingIdempotencyRecord>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>Q2: capacity and quota both succeed atomically; hold/ledger/history/status all commit together.</summary>
@@ -344,17 +541,36 @@ public sealed class CreateHoldCommandHandlerTests
     public async Task Handle_ShouldReserveCapacityAndQuota_AndCommitEverythingTogether_WhenAllowed()
     {
         BookingHold? capturedHold = null;
-        await _bookingHoldRepository.AddAsync(Arg.Do<BookingHold>(h => capturedHold = h), Arg.Any<CancellationToken>());
+        await _bookingHoldRepository.AddAsync(
+            Arg.Do<BookingHold>(h => capturedHold = h),
+            Arg.Any<CancellationToken>()
+        );
         CapacityLedgerEntry? capturedLedger = null;
-        await _ledgerRepository.AddAsync(Arg.Do<CapacityLedgerEntry>(e => capturedLedger = e), Arg.Any<CancellationToken>());
+        await _ledgerRepository.AddAsync(
+            Arg.Do<CapacityLedgerEntry>(e => capturedLedger = e),
+            Arg.Any<CancellationToken>()
+        );
         BookingStatusHistory? capturedHistory = null;
-        await _historyRepository.AddAsync(Arg.Do<BookingStatusHistory>(h => capturedHistory = h), Arg.Any<CancellationToken>());
+        await _historyRepository.AddAsync(
+            Arg.Do<BookingStatusHistory>(h => capturedHistory = h),
+            Arg.Any<CancellationToken>()
+        );
 
         var reservation = RequestedReservation();
-        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _reservationRepository
+            .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(reservation);
         var bookingRequestId = Guid.NewGuid();
-        _bookingRequestRepository.GetByReservationIdAsync(_reservationId, Arg.Any<CancellationToken>())
-            .Returns(new BookingRequest { Id = bookingRequestId, TenantId = _tenantId, ReservationId = _reservationId });
+        _bookingRequestRepository
+            .GetByReservationIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(
+                new BookingRequest
+                {
+                    Id = bookingRequestId,
+                    TenantId = _tenantId,
+                    ReservationId = _reservationId,
+                }
+            );
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
@@ -362,9 +578,23 @@ public sealed class CreateHoldCommandHandlerTests
         result.Value.ReservationId.Should().Be("encrypted-reservation-id");
         result.Value.BookingHoldId.Should().Be("encrypted-hold-id");
 
-        await _quotaCounterService.Received(1).TryReserveSlotAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
-        await _quotaCounterService.DidNotReceive().ReleaseReservationAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _quotaCounterService.DidNotReceive().ConfirmReservationAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .TryReserveSlotAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .DidNotReceive()
+            .ReleaseReservationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _quotaCounterService
+            .DidNotReceive()
+            .ConfirmReservationAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            );
 
         capturedHold.Should().NotBeNull();
         capturedHold!.ReservationId.Should().Be(_reservationId);
@@ -386,8 +616,12 @@ public sealed class CreateHoldCommandHandlerTests
 
         await _unitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().RollbackTransactionAsync(Arg.Any<CancellationToken>());
-        await _idempotencyRepository.Received(1).AddAsync(
-            Arg.Is<BookingIdempotencyRecord>(r => r.IsSuccess), Arg.Any<CancellationToken>());
+        await _idempotencyRepository
+            .Received(1)
+            .AddAsync(
+                Arg.Is<BookingIdempotencyRecord>(r => r.IsSuccess),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     /// <summary>T04 walk-in fast path: Draft → Held directly, no BookingRequest exists, so BookingHold.BookingRequestId is null.</summary>
@@ -395,12 +629,20 @@ public sealed class CreateHoldCommandHandlerTests
     public async Task Handle_ShouldUseT04_AndLeaveBookingRequestIdNull_WhenReservationWasDraft()
     {
         var reservation = DraftReservation();
-        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(reservation);
+        _reservationRepository
+            .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(reservation);
 
         BookingHold? capturedHold = null;
-        await _bookingHoldRepository.AddAsync(Arg.Do<BookingHold>(h => capturedHold = h), Arg.Any<CancellationToken>());
+        await _bookingHoldRepository.AddAsync(
+            Arg.Do<BookingHold>(h => capturedHold = h),
+            Arg.Any<CancellationToken>()
+        );
         BookingStatusHistory? capturedHistory = null;
-        await _historyRepository.AddAsync(Arg.Do<BookingStatusHistory>(h => capturedHistory = h), Arg.Any<CancellationToken>());
+        await _historyRepository.AddAsync(
+            Arg.Do<BookingStatusHistory>(h => capturedHistory = h),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
@@ -408,20 +650,25 @@ public sealed class CreateHoldCommandHandlerTests
         capturedHold!.BookingRequestId.Should().BeNull();
         capturedHistory!.TransitionCode.Should().Be("T04");
         capturedHistory.FromStatus.Should().Be(ReservationStatus.Draft);
-        await _bookingRequestRepository.DidNotReceive().GetByReservationIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _bookingRequestRepository
+            .DidNotReceive()
+            .GetByReservationIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_ShouldRollBackAndReleaseQuota_WhenAnUnexpectedExceptionIsThrownDuringWrites()
     {
-        _bookingHoldRepository.AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>())
+        _bookingHoldRepository
+            .AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>())
             .Throws(new InvalidOperationException("simulated failure"));
 
         Func<Task> act = () => _handler.Handle(Command(), CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
         await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
-        await _quotaCounterService.Received(1).ReleaseReservationAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReleaseReservationAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
     }
 
     // ── VEN-05 regression suite ────────────────────────────────────────────
@@ -443,8 +690,13 @@ public sealed class CreateHoldCommandHandlerTests
     [Fact]
     public async Task Handle_ShouldRollBackAndReleaseQuota_WhenAConcurrentCommandWinsTheStatusTransition()
     {
-        _reservationRepository.TryTransitionStatusAsync(
-                _reservationId, ReservationStatus.Requested, ReservationStatus.Held, Arg.Any<CancellationToken>())
+        _reservationRepository
+            .TryTransitionStatusAsync(
+                _reservationId,
+                ReservationStatus.Requested,
+                ReservationStatus.Held,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(0); // lost the race
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
@@ -454,14 +706,21 @@ public sealed class CreateHoldCommandHandlerTests
 
         await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().CommitTransactionAsync(Arg.Any<CancellationToken>());
-        await _quotaCounterService.Received(1).ReleaseReservationAsync(
-            _tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
+        await _quotaCounterService
+            .Received(1)
+            .ReleaseReservationAsync(_tenantId, QuotaResourceType, Arg.Any<CancellationToken>());
 
         // The transition is attempted before any of the write-side state is built up, so a lost
         // race discards nothing and cannot leave a half-formed hold behind.
-        await _bookingHoldRepository.DidNotReceive().AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
-        await _ledgerRepository.DidNotReceive().AddAsync(Arg.Any<CapacityLedgerEntry>(), Arg.Any<CancellationToken>());
-        await _historyRepository.DidNotReceive().AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
+        await _bookingHoldRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<BookingHold>(), Arg.Any<CancellationToken>());
+        await _ledgerRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<CapacityLedgerEntry>(), Arg.Any<CancellationToken>());
+        await _historyRepository
+            .DidNotReceive()
+            .AddAsync(Arg.Any<BookingStatusHistory>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -475,8 +734,14 @@ public sealed class CreateHoldCommandHandlerTests
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _reservationRepository.Received(1).TryTransitionStatusAsync(
-            _reservationId, ReservationStatus.Requested, ReservationStatus.Held, Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .Received(1)
+            .TryTransitionStatusAsync(
+                _reservationId,
+                ReservationStatus.Requested,
+                ReservationStatus.Held,
+                Arg.Any<CancellationToken>()
+            );
         await _unitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
     }
 
@@ -485,19 +750,38 @@ public sealed class CreateHoldCommandHandlerTests
     public async Task Handle_ShouldGuardTheDraftTransition_OnTheWalkInFastPath()
     {
         var draft = DraftReservation();
-        _reservationRepository.GetByIdAsync(_reservationId, Arg.Any<CancellationToken>()).Returns(draft);
-        _reservationRepository.TryTransitionStatusAsync(
-                _reservationId, ReservationStatus.Draft, ReservationStatus.Held, Arg.Any<CancellationToken>())
+        _reservationRepository
+            .GetByIdAsync(_reservationId, Arg.Any<CancellationToken>())
+            .Returns(draft);
+        _reservationRepository
+            .TryTransitionStatusAsync(
+                _reservationId,
+                ReservationStatus.Draft,
+                ReservationStatus.Held,
+                Arg.Any<CancellationToken>()
+            )
             .Returns(1);
 
         var result = await _handler.Handle(Command(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await _reservationRepository.Received(1).TryTransitionStatusAsync(
-            _reservationId, ReservationStatus.Draft, ReservationStatus.Held, Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .Received(1)
+            .TryTransitionStatusAsync(
+                _reservationId,
+                ReservationStatus.Draft,
+                ReservationStatus.Held,
+                Arg.Any<CancellationToken>()
+            );
         // A Draft reservation must never be guarded against Requested — that would let a walk-in
         // hold overwrite a reservation someone else had already moved to Requested.
-        await _reservationRepository.DidNotReceive().TryTransitionStatusAsync(
-            _reservationId, ReservationStatus.Requested, Arg.Any<ReservationStatus>(), Arg.Any<CancellationToken>());
+        await _reservationRepository
+            .DidNotReceive()
+            .TryTransitionStatusAsync(
+                _reservationId,
+                ReservationStatus.Requested,
+                Arg.Any<ReservationStatus>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -24,8 +23,7 @@ public class TenantPaymentGatewayConfiguration : IEntityTypeConfiguration<Tenant
         // plus an integer literal that Postgres's native boolean column rejects. The real
         // provider-specific filter is layered on in
         // EntitlementsDbContext.ApplyProviderSpecificIndexFilters.
-        builder.HasIndex(e => new { e.TenantId, e.Gateway })
-            .IsUnique();
+        builder.HasIndex(e => new { e.TenantId, e.Gateway }).IsUnique();
 
         // Encrypted fields need ample space
         builder.Property(e => e.EncryptedApiKey).HasMaxLength(2000);

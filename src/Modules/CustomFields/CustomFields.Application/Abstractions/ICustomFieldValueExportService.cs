@@ -67,4 +67,5 @@ public sealed record CustomFieldValueExportRow(
     string? LabelAr,
     string ValueType,
     string Sensitivity,
-    string Value);
+    string Value
+);

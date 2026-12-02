@@ -1,6 +1,6 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -61,8 +61,8 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
         // Execute the handler first
         var response = await next();
 
-        // Only dispatch on success
-        if (response is not Result result || !result.IsSuccess)
+        // Only dispatch on fresh success (never re-dispatch webhooks on idempotent replay)
+        if (response is not Result result || !result.IsSuccess || result.IsReplay())
             return response;
 
         // Resolve the event type
@@ -91,8 +91,8 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
 
             // Build payload with full context
             var payload = BuildPayload(request, response, eventType);
-            payload["tenantId"] = tenantId?.ToString();                   // Subject tenant
-            payload["actorId"] = _currentUser.Id?.ToString();             // Who did this
+            payload["tenantId"] = tenantId?.ToString(); // Subject tenant
+            payload["actorId"] = _currentUser.Id?.ToString(); // Who did this
             payload["actorTenantId"] = _currentUser.TenantId?.ToString(); // Actor's tenant
 
             await webhookService.DispatchAsync(eventType, payload, tenantId, cancellationToken);
@@ -120,7 +120,11 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
     /// Build a serializable payload from the command and its result.
     /// Includes all public properties of the command + the result value if applicable.
     /// </summary>
-    private static Dictionary<string, object?> BuildPayload(TRequest request, TResponse response, string eventType)
+    private static Dictionary<string, object?> BuildPayload(
+        TRequest request,
+        TResponse response,
+        string eventType
+    )
     {
         var payload = new Dictionary<string, object?>
         {
@@ -131,8 +135,14 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
         // Add command properties (excluding sensitive fields)
         var sensitiveFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "Password", "PasswordHash", "Secret", "Token", "CurrentPassword", "NewPassword",
-            "TwoFactorCode", "OtpCode"
+            "Password",
+            "PasswordHash",
+            "Secret",
+            "Token",
+            "CurrentPassword",
+            "NewPassword",
+            "TwoFactorCode",
+            "OtpCode",
         };
 
         foreach (var prop in typeof(TRequest).GetProperties())
@@ -141,8 +151,18 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
                 continue;
 
             // Skip interface implementation properties
-            if (prop.Name is "WebhookEventType" or "CachePrefixesToInvalidate"
-                or "RequiredFeatureName" or "FeatureName" or "CheckType")
+            if (
+                prop.Name
+                is "WebhookEventType"
+                    or "CachePrefixesToInvalidate"
+                    or "RequiredFeatureName"
+                    or "FeatureName"
+                    or "CheckType"
+                    or "IdempotencyKey"
+                    or "UsesModuleReceiptStore"
+                    or "AllowNonceFallback"
+                    or "OperationKey"
+            )
                 continue;
 
             try
@@ -157,8 +177,10 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
 
         // Add result value if it's a Result<T>
         var responseType = typeof(TResponse);
-        if (responseType.IsGenericType &&
-            responseType.GetGenericTypeDefinition() == typeof(Result<>))
+        if (
+            responseType.IsGenericType
+            && responseType.GetGenericTypeDefinition() == typeof(Result<>)
+        )
         {
             var valueProp = responseType.GetProperty("Value");
             if (valueProp != null)
@@ -178,9 +200,7 @@ public sealed class WebhookDispatchBehavior<TRequest, TResponse>
     }
 
     private static string ToCamelCase(string name) =>
-        string.IsNullOrEmpty(name)
-            ? name
-            : char.ToLowerInvariant(name[0]) + name[1..];
+        string.IsNullOrEmpty(name) ? name : char.ToLowerInvariant(name[0]) + name[1..];
 
     private Guid? ResolveEventTenantId(TRequest request)
     {

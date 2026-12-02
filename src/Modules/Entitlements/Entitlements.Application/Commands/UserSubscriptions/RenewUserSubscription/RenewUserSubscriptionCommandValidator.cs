@@ -7,7 +7,8 @@ namespace Entitlements.Application.Commands.UserSubscriptions.RenewUserSubscript
 /// <summary>
 /// Validator for RenewUserSubscriptionCommand.
 /// </summary>
-public sealed class RenewUserSubscriptionCommandValidator : AbstractValidator<RenewUserSubscriptionCommand>
+public sealed class RenewUserSubscriptionCommandValidator
+    : AbstractValidator<RenewUserSubscriptionCommand>
 {
     public RenewUserSubscriptionCommandValidator()
     {

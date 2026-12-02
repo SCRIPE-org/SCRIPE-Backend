@@ -1,4 +1,4 @@
-﻿using API.Extensions;
+using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
@@ -69,6 +69,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/custom-fields/versions")]
 [BelongsToModule("CustomFields")]
+[API.Filters.Resource("custom-fields")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -111,7 +112,8 @@ public class FieldVersionsController : ControllerBase
         // string, never Guid: ids are encrypted on the wire throughout this module, so a Guid
         // parameter would reject every real id.
         string customFieldId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!IsWellFormedId(customFieldId))
         {
@@ -120,9 +122,7 @@ public class FieldVersionsController : ControllerBase
 
         var result = await _mediator.Send(new CreateFieldVersionDraftCommand(customFieldId), ct);
 
-        return result.IsSuccess
-            ? Ok(ToResponse(result.Value))
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(ToResponse(result.Value)) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -151,7 +151,8 @@ public class FieldVersionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> PublishFieldVersion(
         string customFieldId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!IsWellFormedId(customFieldId))
         {
@@ -160,9 +161,7 @@ public class FieldVersionsController : ControllerBase
 
         var result = await _mediator.Send(new PublishFieldVersionCommand(customFieldId), ct);
 
-        return result.IsSuccess
-            ? Ok(ToResponse(result.Value))
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(ToResponse(result.Value)) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -196,7 +195,8 @@ public class FieldVersionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DiscardFieldVersionDraft(
         string customFieldId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!IsWellFormedId(customFieldId))
         {
@@ -205,9 +205,7 @@ public class FieldVersionsController : ControllerBase
 
         var result = await _mediator.Send(new DiscardFieldVersionDraftCommand(customFieldId), ct);
 
-        return result.IsSuccess
-            ? Ok(ToResponse(result.Value))
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(ToResponse(result.Value)) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -245,7 +243,8 @@ public class FieldVersionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetFieldVersions(
         string customFieldId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         if (!IsWellFormedId(customFieldId))
         {
@@ -257,9 +256,7 @@ public class FieldVersionsController : ControllerBase
         // Returned as-is, with no response record of its own: unlike the two command results, this
         // handler already encrypts every id it emits, so there is nothing left for the boundary to
         // translate. A mirror record here would exist only to be copied field for field.
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 
     /// <summary>
@@ -281,32 +278,38 @@ public class FieldVersionsController : ControllerBase
     /// on a submitted field, it is an unusable request line.
     /// </summary>
     private IActionResult InvalidIdResult() =>
-        BadRequest(new ErrorResponse(
-            StatusCodes.Status400BadRequest,
-            ErrorCodes.InvalidId,
-            "The custom field id is invalid."));
+        this.BadRequestError("The custom field id is invalid.", ErrorCodes.InvalidId);
 
-    private FieldVersionDraftResponse ToResponse(FieldVersionDraftResult result) => new(
-        _idEncryption.Encrypt(result.DraftVersionId),
-        result.VersionNumber,
-        result.OptionsCopied,
-        result.RulesCopied,
-        result.TenantsWithRules);
+    private FieldVersionDraftResponse ToResponse(FieldVersionDraftResult result) =>
+        new(
+            _idEncryption.Encrypt(result.DraftVersionId),
+            result.VersionNumber,
+            result.OptionsCopied,
+            result.RulesCopied,
+            result.TenantsWithRules
+        );
 
-    private DiscardFieldVersionDraftResponse ToResponse(DiscardFieldVersionDraftResult result) => new(
-        _idEncryption.Encrypt(result.DiscardedVersionId),
-        result.VersionNumber,
-        result.OptionsRetained,
-        result.RulesRetained);
+    private DiscardFieldVersionDraftResponse ToResponse(DiscardFieldVersionDraftResult result) =>
+        new(
+            _idEncryption.Encrypt(result.DiscardedVersionId),
+            result.VersionNumber,
+            result.OptionsRetained,
+            result.RulesRetained
+        );
 
-    private PublishFieldVersionResponse ToResponse(PublishFieldVersionResult result) => new(
-        _idEncryption.Encrypt(result.PublishedVersionId),
-        result.VersionNumber,
-        // Null stays null. There genuinely was no incumbent when a definition's first version is
-        // published, and encrypting Guid.Empty would hand the caller a resolvable-looking id for a
-        // version that never existed.
-        result.DeprecatedVersionId is { } deprecated ? _idEncryption.Encrypt(deprecated) : null,
-        result.RulesOnPublishedVersion);
+    private PublishFieldVersionResponse ToResponse(PublishFieldVersionResult result) =>
+        new(
+            _idEncryption.Encrypt(result.PublishedVersionId),
+            result.VersionNumber,
+            // Null stays null. There genuinely was no incumbent when a definition's first version is
+            // published, and encrypting Guid.Empty would hand the caller a resolvable-looking id for a
+            // version that never existed.
+            result.DeprecatedVersionId
+                is { } deprecated
+                ? _idEncryption.Encrypt(deprecated)
+                : null,
+            result.RulesOnPublishedVersion
+        );
 }
 
 /// <summary>
@@ -330,7 +333,8 @@ public sealed record FieldVersionDraftResponse(
     int VersionNumber,
     int OptionsCopied,
     int RulesCopied,
-    int TenantsWithRules);
+    int TenantsWithRules
+);
 
 /// <summary>
 /// The outcome of a publish. Mirrors <see cref="PublishFieldVersionResult"/> with encrypted ids, for
@@ -351,7 +355,8 @@ public sealed record PublishFieldVersionResponse(
     string PublishedVersionId,
     int VersionNumber,
     string? DeprecatedVersionId,
-    int RulesOnPublishedVersion);
+    int RulesOnPublishedVersion
+);
 
 /// <summary>
 /// The outcome of a discard. Mirrors <see cref="DiscardFieldVersionDraftResult"/> with the version id
@@ -376,4 +381,5 @@ public sealed record DiscardFieldVersionDraftResponse(
     string DiscardedVersionId,
     int VersionNumber,
     int OptionsRetained,
-    int RulesRetained);
+    int RulesRetained
+);

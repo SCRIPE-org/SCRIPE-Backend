@@ -7,12 +7,21 @@ namespace Identity.Infrastructure.Settings;
 /// </summary>
 public sealed class VerificationSettings
 {
+    /// <summary>
+    /// Configuration section name for OTP verification settings.
+    /// </summary>
     public const string SectionName = "Verification";
 
     /// <summary>
-    /// OTP code length (default 6 digits).
+    /// Dedicated key used to protect short OTPs before persistence. Configure this through
+    /// Verification__VerifierKey in every production environment; do not reuse Jwt:Secret.
     /// </summary>
-    [Range(4, 10)]
+    public string VerifierKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// OTP code length (default 6 digits; strictly 6 to 10 digits).
+    /// </summary>
+    [Range(6, 10)]
     public int CodeLength { get; set; } = 6;
 
     /// <summary>

@@ -1,5 +1,5 @@
-using Core.Infrastructure.BackgroundJobs;
 using Core.Application.Abstractions;
+using Core.Infrastructure.BackgroundJobs;
 using Integrations.Domain.Entities;
 using Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +15,8 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 public class ApiKeyQuotaResetJob(
     IntegrationsDbContext db,
     ICacheService cache,
-    ILogger<ApiKeyQuotaResetJob> logger) : IAutoRegisteredJob
+    ILogger<ApiKeyQuotaResetJob> logger
+) : IAutoRegisteredJob
 {
     public string JobId => "integrations-quota-reset";
     public string CronExpression => "0 0 * * *"; // midnight UTC daily
@@ -29,7 +30,12 @@ public class ApiKeyQuotaResetJob(
         // keys — silently skipping quota resets for every real tenant's API keys.
         var keysToReset = await db.Set<ApiKey>()
             .IgnoreQueryFilters()
-            .Where(k => !k.IsDeleted && k.RevokedAt == null && k.MonthlyQuota != null && k.QuotaResetDay == today)
+            .Where(k =>
+                !k.IsDeleted
+                && k.RevokedAt == null
+                && k.MonthlyQuota != null
+                && k.QuotaResetDay == today
+            )
             .AsNoTracking()
             .Select(k => k.Id)
             .ToListAsync(ct);
@@ -41,6 +47,9 @@ public class ApiKeyQuotaResetJob(
             await cache.RemoveAsync(monthKey, ct);
         }
 
-        logger.LogInformation("ApiKey quota reset: reset counters for {Count} keys", keysToReset.Count);
+        logger.LogInformation(
+            "ApiKey quota reset: reset counters for {Count} keys",
+            keysToReset.Count
+        );
     }
 }

@@ -24,7 +24,8 @@ public sealed class GetEncryptionAuditLogsQueryHandler
         ITenantInfoResolver tenantResolver,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _auditRepo = auditRepo;
         _tenantResolver = tenantResolver;
@@ -35,7 +36,8 @@ public sealed class GetEncryptionAuditLogsQueryHandler
 
     public async Task<Result<PagedResult<EncryptionAuditLogDto>>> Handle(
         GetEncryptionAuditLogsQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         Guid? targetTenantId = null;
 
@@ -44,7 +46,10 @@ public sealed class GetEncryptionAuditLogsQueryHandler
             var tenant = await _tenantResolver.GetByCodeAsync(request.TenantCode, ct);
             if (tenant is null)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l["customFields.tenantNotFound", "Tenant not found."]);
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l["customFields.tenantNotFound", "Tenant not found."]
+                );
             }
             targetTenantId = tenant.Id;
         }
@@ -59,22 +64,30 @@ public sealed class GetEncryptionAuditLogsQueryHandler
             null,
             request.Page,
             request.PageSize,
-            ct);
+            ct
+        );
 
-        var dtos = items.Select(x => new EncryptionAuditLogDto(
-            Id: _idEncryption.Encrypt(x.Id),
-            TenantCode: x.TenantCode,
-            FieldDefinitionId: _idEncryption.Encrypt(x.FieldDefinitionId),
-            EntityId: _idEncryption.Encrypt(x.EntityId),
-            Action: x.Action,
-            PlatformKeyId: (uint)x.PlatformKeyId,
-            TenantKeyVersion: (ushort)x.TenantKeyVersion,
-            ActorId: x.ActorId,
-            IpAddress: x.IpAddress,
-            UserAgent: x.UserAgent,
-            Timestamp: x.Timestamp
-        )).ToList();
+        var dtos = items
+            .Select(x => new EncryptionAuditLogDto(
+                Id: _idEncryption.Encrypt(x.Id),
+                TenantCode: x.TenantCode,
+                FieldDefinitionId: _idEncryption.Encrypt(x.FieldDefinitionId),
+                EntityId: _idEncryption.Encrypt(x.EntityId),
+                Action: x.Action,
+                PlatformKeyId: (uint)x.PlatformKeyId,
+                TenantKeyVersion: (ushort)x.TenantKeyVersion,
+                ActorId: x.ActorId,
+                IpAddress: x.IpAddress,
+                UserAgent: x.UserAgent,
+                Timestamp: x.Timestamp
+            ))
+            .ToList();
 
-        return new PagedResult<EncryptionAuditLogDto>(dtos, totalCount, request.Page, request.PageSize);
+        return new PagedResult<EncryptionAuditLogDto>(
+            dtos,
+            totalCount,
+            request.Page,
+            request.PageSize
+        );
     }
 }

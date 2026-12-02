@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
@@ -21,7 +21,11 @@ public sealed class CreateIdentityProviderCommandHandler
     private readonly ILocalizer _l;
     private readonly ITenantQuotaService _quotaService;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ITenantRepository? _tenantRepository;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateIdentityProviderCommandHandler"/> class.
+    /// </summary>
     public CreateIdentityProviderCommandHandler(
         IIdentityProviderRepository repository,
         IIdentityUnitOfWork unitOfWork,
@@ -29,7 +33,8 @@ public sealed class CreateIdentityProviderCommandHandler
         ICurrentUser currentUser,
         ILocalizer localizer,
         ITenantQuotaService quotaService,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        ITenantRepository? tenantRepository = null
     )
     {
         _repository = repository;
@@ -39,16 +44,40 @@ public sealed class CreateIdentityProviderCommandHandler
         _l = localizer;
         _quotaService = quotaService;
         _featureChecker = featureChecker;
+        _tenantRepository = tenantRepository;
     }
 
+    /// <summary>
+    /// Handles the create identity provider operation.
+    /// </summary>
     public async Task<Result<string>> Handle(
         CreateIdentityProviderCommand request,
         CancellationToken ct
     )
     {
-        var tenantId = _currentUser.TenantId;
+        var (scopeAllowed, tenantId) = IdentityProviderScope.Resolve(
+            _currentUser,
+            request.TargetTenantId
+        );
+        if (!scopeAllowed)
+        {
+            return Result.Failure<string>(
+                Error.Forbidden(ErrorCodes.Forbidden, _l["auth.forbidden"])
+            );
+        }
 
-        if (tenantId.HasValue)
+        if (
+            request.TargetTenantId.HasValue
+            && _tenantRepository is not null
+            && !await _tenantRepository.IsActiveTenantAsync(request.TargetTenantId.Value, ct)
+        )
+        {
+            return Result.Failure<string>(Error.NotFound("NotFound", _l.NotFound("tenant")));
+        }
+
+        // Platform principals govern entitlements themselves; edition feature gates and quotas only
+        // bind tenant principals.
+        if (tenantId.HasValue && !IdentityProviderScope.IsPlatformPrincipal(_currentUser))
         {
             // SF-7: identity_providers.create is RequiredFeature-gated at role-grant time
             // (see IdentityPermissionProvider), but that only controls which roles get the
@@ -58,11 +87,15 @@ public sealed class CreateIdentityProviderCommandHandler
             // SSO providers after the tenant's plan no longer includes them. Enforce the same
             // flag here, mirroring AddTenantDomainCommandHandler's feature gate.
             var isSsoEnabled = await _featureChecker.IsEnabledAsync(
-                tenantId.Value, "Identity.IdentityProviders.Enabled", ct);
+                tenantId.Value,
+                "Identity.IdentityProviders.Enabled",
+                ct
+            );
             if (!isSsoEnabled)
             {
                 return Result.Failure<string>(
-                    Error.Forbidden(ErrorCodes.Forbidden, _l["identityProvider.ssoNotEnabled"]));
+                    Error.Forbidden(ErrorCodes.Forbidden, _l["identityProvider.ssoNotEnabled"])
+                );
             }
 
             var quotaCheck = await _quotaService.CanCreateIdentityProviderAsync(tenantId.Value, ct);
@@ -91,9 +124,10 @@ public sealed class CreateIdentityProviderCommandHandler
             TokenEndpoint = request.TokenEndpoint,
             UserInformationEndpoint = request.UserInformationEndpoint,
             ClientId = request.ClientId,
-            ClientSecretEncrypted = _idEncryption.EncryptString(
-                request.ClientSecret ?? string.Empty
-            ),
+            // A blank secret (public clients, SAML) is stored as NULL - never an encrypted empty string.
+            ClientSecretEncrypted = string.IsNullOrWhiteSpace(request.ClientSecret)
+                ? null
+                : _idEncryption.EncryptString(request.ClientSecret),
             Scopes = request.Scopes ?? "openid profile email",
             RedirectUri = request.RedirectUri,
             SamlIdpEntityId = request.SamlIdpEntityId,
@@ -106,6 +140,8 @@ public sealed class CreateIdentityProviderCommandHandler
             ButtonColor = request.ButtonColor,
             ButtonLabel = request.ButtonLabel,
             DisplayOrder = request.DisplayOrder,
+            IsActive = request.IsActive ?? true,
+            TrustIdpMfa = request.TrustIdpMfa ?? false,
         };
 
         await _repository.AddAsync(provider, ct);

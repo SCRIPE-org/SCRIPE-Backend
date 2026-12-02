@@ -2,6 +2,7 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Plugins.Domain.Enums;
 
 namespace Plugins.Application.Commands.UpdatePluginDefinition;
@@ -45,8 +46,9 @@ public sealed record UpdatePluginDefinitionCommand(
     string? FrontendUrl,
     /// <summary>For webhook plugins: the webhook endpoint to call.</summary>
     string? WebhookUrl
-) : ICommand<bool>, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand<bool>, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["PluginDefinition:"];

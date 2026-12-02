@@ -1,4 +1,3 @@
-
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Entitlements.Domain.Specifications;
@@ -25,8 +24,8 @@ public class TrialNotificationRepository : ITrialNotificationRepository
         CancellationToken ct = default
     )
     {
-        return await _db.TrialNotifications
-            .Where(new TrialNotificationByStageSpec(subscriptionId, stage))
+        return await _db
+            .TrialNotifications.Where(new TrialNotificationByStageSpec(subscriptionId, stage))
             .AnyAsync(ct);
     }
 
@@ -41,8 +40,8 @@ public class TrialNotificationRepository : ITrialNotificationRepository
         CancellationToken ct = default
     )
     {
-        return await _db.TrialNotifications
-            .Where(new TrialNotificationBySubscriptionSpec(subscriptionId))
+        return await _db
+            .TrialNotifications.Where(new TrialNotificationBySubscriptionSpec(subscriptionId))
             .OrderBy(n => n.SentAt)
             .ToListAsync(ct);
     }

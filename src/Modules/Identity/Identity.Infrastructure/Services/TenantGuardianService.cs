@@ -1,11 +1,7 @@
-// FILE-EXCEPTION: file length
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Domain.Entities;
-using Core.Domain.Specifications;
 using Identity.Application.Abstractions;
-using Identity.Domain.Entities;
-using Identity.Domain.Specifications;
 using Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -14,14 +10,20 @@ namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Guardian service implementation for tenant protection rules.
-/// Provides both validation and cached flag management.
+/// Provides validation checks and recalculation of last-super-admin flags.
 /// </summary>
-public class TenantGuardianService : ITenantGuardianService
+public partial class TenantGuardianService : ITenantGuardianService
 {
     private readonly IdentityDbContext _db;
     private readonly ILogger<TenantGuardianService> _logger;
     private readonly IAuditService _auditService;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TenantGuardianService"/> class.
+    /// </summary>
+    /// <param name="db">Identity database context.</param>
+    /// <param name="logger">Structured diagnostic logger.</param>
+    /// <param name="auditService">Security audit logging service.</param>
     public TenantGuardianService(
         IdentityDbContext db,
         ILogger<TenantGuardianService> logger,
@@ -38,12 +40,12 @@ public class TenantGuardianService : ITenantGuardianService
     {
         var admin = await _db
             .Admins.AsNoTracking()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)
             return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
-        // Rule A-001: Protected admin cannot be deleted
         if (admin.IsProtected)
         {
             await LogGuardianBlockedAction(
@@ -61,7 +63,6 @@ public class TenantGuardianService : ITenantGuardianService
             );
         }
 
-        // Rule A-002: Last super admin in tenant cannot be deleted
         if (admin.IsLastSuperAdminInTenant)
         {
             await LogGuardianBlockedAction(
@@ -91,12 +92,12 @@ public class TenantGuardianService : ITenantGuardianService
     {
         var admin = await _db
             .Admins.AsNoTracking()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)
             return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
-        // Rule A-001: Protected admin cannot be transferred
         if (admin.IsProtected)
         {
             await LogGuardianBlockedAction(
@@ -114,7 +115,6 @@ public class TenantGuardianService : ITenantGuardianService
             );
         }
 
-        // Rule A-003: Last super admin cannot be transferred out
         if (admin.IsLastSuperAdminInTenant)
         {
             await LogGuardianBlockedAction(
@@ -142,32 +142,40 @@ public class TenantGuardianService : ITenantGuardianService
         CancellationToken ct = default
     )
     {
-        var admin = await _db
+        var adminInfo = await _db
             .Admins.AsNoTracking()
-            .Include(a => a.AdminRoles)
-            .ThenInclude(ar => ar.Role)
-            .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
+            .IgnoreQueryFilters()
+            .Where(a => a.Id == adminId && !a.IsDeleted)
+            .Select(a => new
+            {
+                a.IsLastSuperAdminInTenant,
+                HasOtherSuperAdminRole = a.AdminRoles.Any(ar =>
+                    !ar.IsDeleted
+                    && ar.RoleId != roleId
+                    && ar.Role != null
+                    && !ar.Role.IsDeleted
+                    && ar.Role.IsTenantSuperAdmin
+                ),
+            })
+            .FirstOrDefaultAsync(ct);
 
-        if (admin == null)
+        if (adminInfo == null)
             return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
-        var role = await _db
+        var isTenantSuperAdminRole = await _db
             .Roles.AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Id == roleId && !r.IsDeleted, ct);
+            .IgnoreQueryFilters()
+            .Where(r => r.Id == roleId && !r.IsDeleted)
+            .Select(r => (bool?)r.IsTenantSuperAdmin)
+            .FirstOrDefaultAsync(ct);
 
-        if (role == null)
+        if (isTenantSuperAdminRole == null)
             return Error.NotFound("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
 
-        // Check if this role is the tenant super admin role
-        if (!role.IsTenantSuperAdmin)
-            return Result.Success(); // Removing non-super-admin role is always allowed
+        if (!isTenantSuperAdminRole.Value)
+            return Result.Success();
 
-        // Rule A-004: Check if admin would no longer have any super admin role
-        var hasSuperAdminRole = admin
-            .AdminRoles.Where(ar => !ar.IsDeleted && ar.RoleId != roleId)
-            .Any(ar => ar.Role?.IsTenantSuperAdmin == true);
-
-        if (!hasSuperAdminRole && admin.IsLastSuperAdminInTenant)
+        if (!adminInfo.HasOtherSuperAdminRole && adminInfo.IsLastSuperAdminInTenant)
             return new Error(
                 "GUARDIAN_LAST_SUPERADMIN",
                 "Cannot remove super admin role from the last super admin in tenant",
@@ -185,12 +193,12 @@ public class TenantGuardianService : ITenantGuardianService
     {
         var admin = await _db
             .Admins.AsNoTracking()
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.Id == adminId && !a.IsDeleted, ct);
 
         if (admin == null)
             return Error.NotFound("GUARDIAN_ADMIN_NOT_FOUND", "Admin not found");
 
-        // Rule A-005: Last active super admin cannot be deactivated
         if (admin.IsLastSuperAdminInTenant)
         {
             await LogGuardianBlockedAction(
@@ -211,145 +219,6 @@ public class TenantGuardianService : ITenantGuardianService
         return Result.Success();
     }
 
-    /// <inheritdoc />
-    public async Task<Result> ValidateRoleDeletion(Guid roleId, CancellationToken ct = default)
-    {
-        var role = await _db
-            .Roles.AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Id == roleId && !r.IsDeleted, ct);
-
-        if (role == null)
-            return Error.NotFound("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
-
-        // Rule R-005: Non-deletable roles cannot be deleted
-        if (!role.IsDeletable)
-        {
-            await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianRoleDeleteBlocked,
-                "Role",
-                roleId,
-                "Non-deletable role",
-                role.TenantId,
-                ct
-            );
-            return new Error(
-                "GUARDIAN_PROTECTED_ROLE",
-                "This role is marked as non-deletable and cannot be removed",
-                ErrorType.Forbidden
-            );
-        }
-
-        // Rule R-001: Super admin role cannot be deleted
-        if (role.IsTenantSuperAdmin)
-        {
-            await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianRoleDeleteBlocked,
-                "Role",
-                roleId,
-                "Super admin role",
-                role.TenantId,
-                ct
-            );
-            return new Error(
-                "GUARDIAN_SUPERADMIN_ROLE",
-                "Cannot delete the super admin role. It is required for tenant operation.",
-                ErrorType.Forbidden
-            );
-        }
-
-        // Rule R-003: Default role cannot be deleted
-        if (role.IsDefaultRole)
-        {
-            await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianRoleDeleteBlocked,
-                "Role",
-                roleId,
-                "Default role",
-                role.TenantId,
-                ct
-            );
-            return new Error(
-                "GUARDIAN_DEFAULT_ROLE",
-                "Cannot delete the default role. It is required for new users.",
-                ErrorType.Forbidden
-            );
-        }
-
-        return Result.Success();
-    }
-
-    /// <inheritdoc />
-    public async Task<Result> ValidateRolePermissionChange(
-        Guid roleId,
-        CancellationToken ct = default
-    )
-    {
-        var role = await _db
-            .Roles.AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Id == roleId && !r.IsDeleted, ct);
-
-        if (role == null)
-            return Error.NotFound("GUARDIAN_ROLE_NOT_FOUND", "Role not found");
-
-        // Rule R-002: Permission-locked roles cannot be modified
-        if (role.IsPermissionLocked)
-        {
-            await LogGuardianBlockedAction(
-                AuditEventTypes.GuardianRolePermissionBlocked,
-                "Role",
-                roleId,
-                $"Locked role: {role.NameEn}",
-                role.TenantId,
-                ct
-            );
-            return new Error(
-                "GUARDIAN_LOCKED_ROLE",
-                $"Cannot modify permissions of {role.NameEn}. This is a protected super admin role.",
-                ErrorType.Forbidden
-            );
-        }
-
-        return Result.Success();
-    }
-
-    /// <inheritdoc />
-    public async Task RecalculateLastSuperAdminFlags(Guid? tenantId, CancellationToken ct = default)
-    {
-        _logger.LogDebug("Recalculating IsLastSuperAdminInTenant for tenant {TenantId}", tenantId);
-
-        // Get all active admins in tenant who have a super admin role
-        var superAdmins = await _db
-            .Admins.Where(new AdminByTenantSpec(tenantId))
-            .Where(new ActiveAndNotDeletedSpec<Admin>())
-            .Where(new AdminWithSuperAdminRoleSpec())
-            .ToListAsync(ct);
-
-        var isLast = superAdmins.Count == 1;
-
-        // Update flags for super admins
-        foreach (var admin in superAdmins)
-        {
-            admin.IsLastSuperAdminInTenant = isLast;
-        }
-
-        // Clear flag for non-super-admin admins in the same tenant
-        await _db
-            .Admins.Where(new AdminByTenantSpec(tenantId))
-            .Where(a => !superAdmins.Select(s => s.Id).Contains(a.Id))
-            .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsLastSuperAdminInTenant, false), ct);
-
-        await _db.SaveChangesAsync(ct);
-
-        _logger.LogDebug(
-            "IsLastSuperAdminInTenant recalculated. SuperAdmin count: {Count}, IsLast: {IsLast}",
-            superAdmins.Count,
-            isLast
-        );
-    }
-
-    /// <summary>
-    /// Logs a guardian blocked action to audit trail.
-    /// </summary>
     private async Task LogGuardianBlockedAction(
         string eventType,
         string entityType,
@@ -386,7 +255,6 @@ public class TenantGuardianService : ITenantGuardianService
         }
         catch (Exception ex)
         {
-            // Don't fail the operation if audit logging fails
             _logger.LogError(ex, "Failed to log guardian audit event: {EventType}", eventType);
         }
     }

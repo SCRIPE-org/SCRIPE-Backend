@@ -1,9 +1,10 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using Media.Application.DTOs;
+using Media.Application.Mapping;
 using Media.Domain.Interfaces;
 
 namespace Media.Application.Queries;
@@ -16,31 +17,34 @@ public sealed class GetMediasByIdQueryHandler
 {
     private readonly IMediasRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
 
     public GetMediasByIdQueryHandler(
         IMediasRepository repository,
         IIdEncryptionService idEncryption,
-        IMapper mapper,
-        ILocalizer localizer)
+        SecureIdMapper ids,
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
-        _mapper = mapper;
+        _ids = ids;
         _l = localizer;
     }
 
     public async Task<Result<MediasResponse>> Handle(
         GetMediasByIdQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decrypted = _idEncryption.TryDecrypt(request.Id);
         if (decrypted is null || decrypted == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("medias") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("medias") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -50,6 +54,6 @@ public sealed class GetMediasByIdQueryHandler
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("medias"));
         }
 
-        return _mapper.Map<MediasResponse>(entity);
+        return entity.ToResponse(_ids);
     }
 }

@@ -39,7 +39,8 @@ public enum PaymobOrderState
 public sealed record PaymobChargeResult(
     PaymobChargeOutcome Outcome,
     string? TransactionId,
-    string? FailureReason)
+    string? FailureReason
+)
 {
     public bool Success => Outcome == PaymobChargeOutcome.Succeeded;
 }
@@ -50,7 +51,8 @@ public sealed record PaymobChargeResult(
 public sealed record PaymobOrderStatus(
     PaymobOrderState State,
     string? TransactionId,
-    string? FailureReason);
+    string? FailureReason
+);
 
 /// <summary>
 /// Interface detailing the abstract methods and method signatures for handling paymob recurring charge client actions.
@@ -61,24 +63,28 @@ public interface IPaymobRecurringChargeClient
         long amountInSmallestUnit,
         string currency,
         string merchantOrderId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<string> CreatePaymentKeyAsync(
         long orderId,
         long amountInSmallestUnit,
         string currency,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<PaymobChargeResult> ChargeTokenAsync(
         string cardToken,
         string paymentToken,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     Task<PaymobOrderStatus> GetOrderStatusAsync(
         long orderId,
         long expectedAmountInSmallestUnit,
         string expectedCurrency,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }
 
 /// <summary>
@@ -105,7 +111,8 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
     public PaymobPlatformCharger(
         HttpClient http,
         IOptions<PaymobSettings> settings,
-        ILogger<PaymobPlatformCharger> logger)
+        ILogger<PaymobPlatformCharger> logger
+    )
     {
         _http = http;
         _settings = settings.Value;
@@ -117,21 +124,31 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
         long amountInSmallestUnit,
         string currency,
         string merchantOrderId,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var authToken = await GetAuthTokenAsync(ct);
-        var order = await PostAsync<JsonElement>("/ecommerce/orders", new
-        {
-            auth_token = authToken,
-            delivery_needed = false,
-            amount_cents = amountInSmallestUnit,
-            currency,
-            merchant_order_id = merchantOrderId,
-            items = Array.Empty<object>(),
-        }, ct);
+        var order = await PostAsync<JsonElement>(
+            "/ecommerce/orders",
+            new
+            {
+                auth_token = authToken,
+                delivery_needed = false,
+                amount_cents = amountInSmallestUnit,
+                currency,
+                merchant_order_id = merchantOrderId,
+                items = Array.Empty<object>(),
+            },
+            ct
+        );
 
-        if (!order.TryGetProperty("id", out var idElement) || !idElement.TryGetInt64(out var orderId))
-            throw new InvalidOperationException("Paymob order response did not contain a valid order id.");
+        if (
+            !order.TryGetProperty("id", out var idElement)
+            || !idElement.TryGetInt64(out var orderId)
+        )
+            throw new InvalidOperationException(
+                "Paymob order response did not contain a valid order id."
+            );
 
         return orderId;
     }
@@ -140,44 +157,53 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
         long orderId,
         long amountInSmallestUnit,
         string currency,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var integrationId = int.TryParse(_settings.IntegrationId, out var id) ? id : 0;
         if (integrationId <= 0)
             throw new InvalidOperationException("Paymob integration id is not configured.");
 
         var authToken = await GetAuthTokenAsync(ct);
-        var payKey = await PostAsync<JsonElement>("/acceptance/payment_keys", new
-        {
-            auth_token = authToken,
-            amount_cents = amountInSmallestUnit,
-            expiration = 3600,
-            order_id = orderId,
-            currency,
-            billing_data = new
+        var payKey = await PostAsync<JsonElement>(
+            "/acceptance/payment_keys",
+            new
             {
-                apartment = "N/A",
-                email = "billing@scripe.org",
-                floor = "N/A",
-                first_name = "SCRIPE",
-                street = "N/A",
-                building = "N/A",
-                phone_number = "N/A",
-                shipping_method = "N/A",
-                postal_code = "N/A",
-                city = "N/A",
-                country = "N/A",
-                last_name = "Billing",
-                state = "N/A",
+                auth_token = authToken,
+                amount_cents = amountInSmallestUnit,
+                expiration = 3600,
+                order_id = orderId,
+                currency,
+                billing_data = new
+                {
+                    apartment = "N/A",
+                    email = "billing@scripe.org",
+                    floor = "N/A",
+                    first_name = "SCRIPE",
+                    street = "N/A",
+                    building = "N/A",
+                    phone_number = "N/A",
+                    shipping_method = "N/A",
+                    postal_code = "N/A",
+                    city = "N/A",
+                    country = "N/A",
+                    last_name = "Billing",
+                    state = "N/A",
+                },
+                integration_id = integrationId,
+                lock_order_when_paid = true,
             },
-            integration_id = integrationId,
-            lock_order_when_paid = true,
-        }, ct);
+            ct
+        );
 
-        if (!payKey.TryGetProperty("token", out var tokenElement) ||
-            string.IsNullOrWhiteSpace(tokenElement.GetString()))
+        if (
+            !payKey.TryGetProperty("token", out var tokenElement)
+            || string.IsNullOrWhiteSpace(tokenElement.GetString())
+        )
         {
-            throw new InvalidOperationException("Paymob payment-key response did not contain a token.");
+            throw new InvalidOperationException(
+                "Paymob payment-key response did not contain a token."
+            );
         }
 
         return tokenElement.GetString()!;
@@ -187,7 +213,8 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
         string cardToken,
         long amountInSmallestUnit,
         string currency,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var merchantOrderId = $"scripe-platform-charge-{Guid.NewGuid():N}";
         var orderId = await CreateOrderAsync(amountInSmallestUnit, currency, merchantOrderId, ct);
@@ -198,15 +225,20 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
     public async Task<PaymobChargeResult> ChargeTokenAsync(
         string cardToken,
         string paymentToken,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         try
         {
-            var response = await PostAsync<JsonElement>("/acceptance/payments/pay", new
-            {
-                source = new { identifier = cardToken, subtype = "TOKEN" },
-                payment_token = paymentToken,
-            }, ct);
+            var response = await PostAsync<JsonElement>(
+                "/acceptance/payments/pay",
+                new
+                {
+                    source = new { identifier = cardToken, subtype = "TOKEN" },
+                    payment_token = paymentToken,
+                },
+                ct
+            );
 
             var transactionId = GetJsonString(response, "id");
             var success = IsTrue(response, "success") && !IsTrue(response, "pending");
@@ -214,26 +246,43 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
                 return new(PaymobChargeOutcome.Succeeded, transactionId, null);
 
             if (IsTrue(response, "pending"))
-                return new(PaymobChargeOutcome.Unknown, transactionId, "Paymob charge remains pending.");
+                return new(
+                    PaymobChargeOutcome.Unknown,
+                    transactionId,
+                    "Paymob charge remains pending."
+                );
 
             return new(
                 PaymobChargeOutcome.Declined,
                 transactionId,
-                SanitizeFailure(GetNestedMessage(response)));
+                SanitizeFailure(GetNestedMessage(response))
+            );
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return new(PaymobChargeOutcome.Unknown, null, "Paymob charge timed out; reconciliation required.");
+            return new(
+                PaymobChargeOutcome.Unknown,
+                null,
+                "Paymob charge timed out; reconciliation required."
+            );
         }
         catch (HttpRequestException ex)
         {
             _logger.LogError(ex, "Paymob token charge returned an uncertain transport outcome");
-            return new(PaymobChargeOutcome.Unknown, null, "Paymob charge response unavailable; reconciliation required.");
+            return new(
+                PaymobChargeOutcome.Unknown,
+                null,
+                "Paymob charge response unavailable; reconciliation required."
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Paymob token charge returned an uncertain outcome");
-            return new(PaymobChargeOutcome.Unknown, null, "Paymob charge outcome unknown; reconciliation required.");
+            return new(
+                PaymobChargeOutcome.Unknown,
+                null,
+                "Paymob charge outcome unknown; reconciliation required."
+            );
         }
     }
 
@@ -241,7 +290,8 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
         long orderId,
         long expectedAmountInSmallestUnit,
         string expectedCurrency,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         try
         {
@@ -252,14 +302,26 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
 
             var orderAmount = TryGetInt64(order, "amount_cents");
             var orderCurrency = GetJsonString(order, "currency");
-            if (orderAmount != expectedAmountInSmallestUnit ||
-                !string.Equals(orderCurrency, expectedCurrency, StringComparison.OrdinalIgnoreCase))
+            if (
+                orderAmount != expectedAmountInSmallestUnit
+                || !string.Equals(
+                    orderCurrency,
+                    expectedCurrency,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
             {
-                return new(PaymobOrderState.Mismatch, null, "Paymob order amount or currency mismatch.");
+                return new(
+                    PaymobOrderState.Mismatch,
+                    null,
+                    "Paymob order amount or currency mismatch."
+                );
             }
 
-            if (!order.TryGetProperty("transactions", out var transactions) ||
-                transactions.ValueKind != JsonValueKind.Array)
+            if (
+                !order.TryGetProperty("transactions", out var transactions)
+                || transactions.ValueKind != JsonValueKind.Array
+            )
             {
                 return new(PaymobOrderState.Open, null, null);
             }
@@ -269,8 +331,14 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
             {
                 var txAmount = TryGetInt64(transaction, "amount_cents");
                 var txCurrency = GetJsonString(transaction, "currency") ?? orderCurrency;
-                if (txAmount != expectedAmountInSmallestUnit ||
-                    !string.Equals(txCurrency, expectedCurrency, StringComparison.OrdinalIgnoreCase))
+                if (
+                    txAmount != expectedAmountInSmallestUnit
+                    || !string.Equals(
+                        txCurrency,
+                        expectedCurrency,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
                 {
                     continue;
                 }
@@ -286,8 +354,11 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
             }
 
             return failed.HasValue
-                ? new(PaymobOrderState.Failed, GetJsonString(failed.Value, "id"),
-                    SanitizeFailure(GetNestedMessage(failed.Value)))
+                ? new(
+                    PaymobOrderState.Failed,
+                    GetJsonString(failed.Value, "id"),
+                    SanitizeFailure(GetNestedMessage(failed.Value))
+                )
                 : new(PaymobOrderState.Open, null, null);
         }
         catch (Exception ex)
@@ -299,7 +370,11 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
 
     private async Task<T> PostAsync<T>(string endpoint, object body, CancellationToken ct)
     {
-        var content = new StringContent(JsonSerializer.Serialize(body, JsonOptions), Encoding.UTF8, "application/json");
+        var content = new StringContent(
+            JsonSerializer.Serialize(body, JsonOptions),
+            Encoding.UTF8,
+            "application/json"
+        );
         var response = await _http.PostAsync(endpoint, content, ct);
         await EnsureSuccessAsync(response, endpoint, ct);
         return (await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct))!;
@@ -319,16 +394,24 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
             var content = new StringContent(
                 JsonSerializer.Serialize(new { api_key = _settings.ApiKey }),
                 Encoding.UTF8,
-                "application/json");
+                "application/json"
+            );
             var response = await _http.PostAsync("/auth/tokens", content, ct);
             await EnsureSuccessAsync(response, "/auth/tokens", ct);
-            var result = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>(
+                cancellationToken: ct
+            );
             _authToken = result.GetProperty("token").GetString();
             if (string.IsNullOrWhiteSpace(_authToken))
-                throw new InvalidOperationException("Paymob authentication response did not contain a token.");
+                throw new InvalidOperationException(
+                    "Paymob authentication response did not contain a token."
+                );
 
             _tokenExpiry = DateTime.UtcNow.AddMinutes(50);
-            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _authToken);
+            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                _authToken
+            );
             return _authToken;
         }
         finally
@@ -337,23 +420,38 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
         }
     }
 
-    private async Task EnsureSuccessAsync(HttpResponseMessage response, string endpoint, CancellationToken ct)
+    private async Task EnsureSuccessAsync(
+        HttpResponseMessage response,
+        string endpoint,
+        CancellationToken ct
+    )
     {
         if (response.IsSuccessStatusCode)
             return;
 
         _ = await response.Content.ReadAsStringAsync(ct);
-        _logger.LogError("Paymob API error: {StatusCode} {Endpoint}", (int)response.StatusCode, endpoint);
+        _logger.LogError(
+            "Paymob API error: {StatusCode} {Endpoint}",
+            (int)response.StatusCode,
+            endpoint
+        );
         throw new HttpRequestException(
             $"Paymob request failed with HTTP {(int)response.StatusCode}.",
             null,
-            response.StatusCode);
+            response.StatusCode
+        );
     }
 
     private static bool IsTrue(JsonElement value, string property) =>
-        value.TryGetProperty(property, out var element) &&
-        (element.ValueKind == JsonValueKind.True ||
-         (element.ValueKind == JsonValueKind.String && bool.TryParse(element.GetString(), out var parsed) && parsed));
+        value.TryGetProperty(property, out var element)
+        && (
+            element.ValueKind == JsonValueKind.True
+            || (
+                element.ValueKind == JsonValueKind.String
+                && bool.TryParse(element.GetString(), out var parsed)
+                && parsed
+            )
+        );
 
     private static long? TryGetInt64(JsonElement value, string property)
     {
@@ -361,7 +459,9 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
             return null;
         if (element.ValueKind == JsonValueKind.Number && element.TryGetInt64(out var number))
             return number;
-        return element.ValueKind == JsonValueKind.String && long.TryParse(element.GetString(), out number)
+        return
+            element.ValueKind == JsonValueKind.String
+            && long.TryParse(element.GetString(), out number)
             ? number
             : null;
     }
@@ -370,11 +470,14 @@ public sealed class PaymobPlatformCharger : IPaymobRecurringChargeClient
     {
         if (!value.TryGetProperty(property, out var element))
             return null;
-        return element.ValueKind == JsonValueKind.String ? element.GetString() : element.GetRawText().Trim('"');
+        return element.ValueKind == JsonValueKind.String
+            ? element.GetString()
+            : element.GetRawText().Trim('"');
     }
 
     private static string? GetNestedMessage(JsonElement value) =>
-        value.TryGetProperty("data", out var data) && data.TryGetProperty("message", out var message)
+        value.TryGetProperty("data", out var data)
+        && data.TryGetProperty("message", out var message)
             ? message.GetString()
             : null;
 

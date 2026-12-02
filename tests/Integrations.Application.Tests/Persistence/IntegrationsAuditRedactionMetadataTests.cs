@@ -17,6 +17,9 @@ public sealed class IntegrationsAuditRedactionMetadataTests
     {
         var property = typeof(ApiKey).GetProperty(propertyName);
         Assert.NotNull(property);
-        Assert.True(property!.IsDefined(typeof(AuditRedactedAttribute), true), $"ApiKey.{propertyName}");
+        Assert.True(
+            property!.IsDefined(typeof(AuditRedactedAttribute), true),
+            $"ApiKey.{propertyName}"
+        );
     }
 }

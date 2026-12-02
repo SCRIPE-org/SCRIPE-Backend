@@ -1,5 +1,5 @@
-using Core.Infrastructure.Persistence;
 using Analytics.Application.Abstractions;
+using Core.Infrastructure.Persistence;
 
 namespace Analytics.Infrastructure.Persistence;
 
@@ -9,7 +9,6 @@ namespace Analytics.Infrastructure.Persistence;
 /// </summary>
 public sealed class AnalyticsUnitOfWork : UnitOfWork, IAnalyticsUnitOfWork
 {
-    public AnalyticsUnitOfWork(AnalyticsDbContext context) : base(context)
-    {
-    }
+    public AnalyticsUnitOfWork(AnalyticsDbContext context)
+        : base(context) { }
 }

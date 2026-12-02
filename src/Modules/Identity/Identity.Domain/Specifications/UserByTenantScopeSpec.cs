@@ -1,0 +1,26 @@
+using System.Linq.Expressions;
+using Core.Domain.Abstractions;
+using Identity.Domain.Entities;
+
+namespace Identity.Domain.Specifications;
+
+/// <summary>
+/// Filters <see cref="User"/> entities by a set of accessible tenant IDs.
+/// </summary>
+public sealed class UserByTenantScopeSpec : Specification<User>
+{
+    private readonly HashSet<Guid> _tenantIds;
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="UserByTenantScopeSpec"/>.
+    /// </summary>
+    /// <param name="tenantIds">The collection of accessible tenant identifiers.</param>
+    public UserByTenantScopeSpec(IEnumerable<Guid> tenantIds) => _tenantIds = tenantIds.ToHashSet();
+
+    /// <summary>
+    /// Builds the predicate expression matching users belonging to any accessible tenant.
+    /// </summary>
+    /// <returns>An expression matching <see cref="User"/> entities within the tenant scope.</returns>
+    public override Expression<Func<User, bool>> ToExpression() =>
+        u => _tenantIds.Contains(u.TenantId);
+}

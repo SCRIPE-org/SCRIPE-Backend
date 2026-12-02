@@ -1,9 +1,9 @@
-﻿using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.EditionVersions.CreateEditionVersion;
 
@@ -13,4 +13,3 @@ namespace Entitlements.Application.Commands.EditionVersions.CreateEditionVersion
 /// Represents the PricingSnapshotItem type.
 /// </summary>
 public sealed record PricingSnapshotItem(string Currency, string BillingCycle, decimal Amount);
-

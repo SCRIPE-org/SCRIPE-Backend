@@ -1,10 +1,13 @@
-
+using System.Diagnostics.Metrics;
+using AstraFlow.Assertions;
+using AstraFlow.FluentValidation;
+using AstraFlow.Mediator;
+using AstraFlow.OpenTelemetry;
 using Core.Application.Behaviors;
 using Core.Application.Common;
-using AwesomeAssertions;
 using FluentValidation;
 using FluentValidation.Results;
-using AstraFlow.Mediator;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using TestCommon.Helpers;
 
@@ -27,6 +30,24 @@ public class ValidationBehaviorTests
         {
             RuleFor(x => x.Name).NotEmpty().WithMessage("Name is required");
             RuleFor(x => x.Email).NotEmpty().EmailAddress().WithMessage("Valid email is required");
+        }
+    }
+
+    private sealed class RecordingValidator : AbstractValidator<TestCommand>
+    {
+        public RecordingValidator(Action onRun, string? errorMessage)
+        {
+            RuleFor(command => command.Name)
+                .Custom(
+                    (_, context) =>
+                    {
+                        onRun();
+                        if (errorMessage is not null)
+                        {
+                            context.AddFailure(errorMessage);
+                        }
+                    }
+                );
         }
     }
 
@@ -134,6 +155,112 @@ public class ValidationBehaviorTests
 
         result.IsFailure.Should().BeTrue();
         result.Error.Message.Should().Contain(";"); // Multiple errors joined
+        await next.DidNotReceive()();
+    }
+
+    [Fact]
+    public async Task Handle_FailFastOption_StopsAfterFirstFailingValidator()
+    {
+        var firstRuns = 0;
+        var secondRuns = 0;
+        var validators = new IValidator<TestCommand>[]
+        {
+            new RecordingValidator(() => firstRuns++, "First validator failed"),
+            new RecordingValidator(() => secondRuns++, "Second validator failed"),
+        };
+        var behavior = new ValidationBehavior<TestCommand, Result<Guid>>(
+            validators,
+            options: Microsoft.Extensions.Options.Options.Create(
+                new AstraFlowValidationOptions { FailFast = true }
+            )
+        );
+        var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+
+        var result = await behavior.Handle(
+            new TestCommand("invalid", "invalid"),
+            next,
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        firstRuns.Should().Be(1);
+        secondRuns.Should().Be(0);
+        result.Error.Message.Should().Contain("First validator failed");
+        result.Error.Message.Should().NotContain("Second validator failed");
+        await next.DidNotReceive()();
+    }
+
+    [Fact]
+    public async Task Handle_LocalizeMessageOption_UsesLocalizedValidationMessage()
+    {
+        var behavior = new ValidationBehavior<TestCommand, Result<Guid>>(
+            [new RecordingValidator(() => { }, "Original validation message")],
+            options: Microsoft.Extensions.Options.Options.Create(
+                new AstraFlowValidationOptions
+                {
+                    LocalizeMessage = failure =>
+                        $"Localized {failure.PropertyName}: {failure.ErrorMessage}",
+                }
+            )
+        );
+        var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+
+        var result = await behavior.Handle(
+            new TestCommand("invalid", "invalid"),
+            next,
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Message.Should().Contain("Localized Name: Original validation message");
+        await next.DidNotReceive()();
+    }
+
+    [Fact]
+    public async Task Handle_InvalidCommand_RecordsAstraFlowValidationFindingMetric()
+    {
+        long recordedFindings = 0;
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, meterListener) =>
+            {
+                if (instrument.Meter.Name == AstraFlowTelemetryNames.MeterName)
+                {
+                    meterListener.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<long>(
+            (instrument, measurement, _, _) =>
+            {
+                if (instrument.Name == AstraFlowTelemetryNames.ValidationFindingMetric)
+                {
+                    Interlocked.Add(ref recordedFindings, measurement);
+                }
+            }
+        );
+        listener.Start();
+
+        using var telemetry = new AstraFlowTelemetry(
+            Microsoft.Extensions.Options.Options.Create(
+                new AstraFlowTelemetryOptions { Enabled = true }
+            ),
+            new AstraFlowDefaultTelemetryRedactor()
+        );
+        var behavior = new ValidationBehavior<TestCommand, Result<Guid>>(
+            [new RecordingValidator(() => { }, "Invalid command")],
+            telemetry: telemetry
+        );
+        var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+
+        var result = await behavior.Handle(
+            new TestCommand("invalid", "invalid"),
+            next,
+            CancellationToken.None
+        );
+
+        result.IsFailure.Should().BeTrue();
+        Interlocked.Read(ref recordedFindings).Should().Be(1);
         await next.DidNotReceive()();
     }
 

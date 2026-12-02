@@ -46,16 +46,24 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class ValidatorKindDispatchSymmetryTests
 {
     private static readonly MethodInfo MaxLengthForMethod =
-        typeof(TextValueTypeHandler).GetMethod("MaxLengthFor", BindingFlags.NonPublic | BindingFlags.Static)
+        typeof(TextValueTypeHandler).GetMethod(
+            "MaxLengthFor",
+            BindingFlags.NonPublic | BindingFlags.Static
+        )
         ?? throw new InvalidOperationException(
-            "TextValueTypeHandler.MaxLengthFor was not found by reflection -- has it been renamed or removed? " +
-            "This symmetry test cannot do its job without it.");
+            "TextValueTypeHandler.MaxLengthFor was not found by reflection -- has it been renamed or removed? "
+                + "This symmetry test cannot do its job without it."
+        );
 
     private static readonly MethodInfo RunValidatorMethod =
-        typeof(TextValueTypeHandler).GetMethod("RunValidator", BindingFlags.NonPublic | BindingFlags.Instance)
+        typeof(TextValueTypeHandler).GetMethod(
+            "RunValidator",
+            BindingFlags.NonPublic | BindingFlags.Instance
+        )
         ?? throw new InvalidOperationException(
-            "TextValueTypeHandler.RunValidator was not found by reflection -- has it been renamed or removed? " +
-            "This symmetry test cannot do its job without it.");
+            "TextValueTypeHandler.RunValidator was not found by reflection -- has it been renamed or removed? "
+                + "This symmetry test cannot do its job without it."
+        );
 
     /// <summary>
     /// The unique sentinel string used to detect "RunValidator fell through
@@ -135,13 +143,17 @@ public sealed class ValidatorKindDispatchSymmetryTests
     private static bool IsDispatched(ValidatorKind kind)
     {
         var localizer = Substitute.For<ILocalizer>();
-        localizer["customFields.unsupportedValidatorKind", Arg.Any<object>()].Returns(DefaultArmSentinel);
+        localizer["customFields.unsupportedValidatorKind", Arg.Any<object>()]
+            .Returns(DefaultArmSentinel);
         // Every other key is deliberately left unconfigured (NSubstitute
         // returns null for an unstubbed string-returning indexer) -- a real
         // preset's own localized message can therefore never coincidentally
         // equal the sentinel above.
 
-        var handler = new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance);
+        var handler = new TextValueTypeHandler(
+            localizer,
+            NullLogger<TextValueTypeHandler>.Instance
+        );
         var definition = new CustomField { ValueType = CustomFieldValueType.Text, Key = "probe" };
 
         var error = (Error?)RunValidatorMethod.Invoke(handler, [kind, "ABCDEFGH", definition]);
@@ -171,11 +183,14 @@ public sealed class ValidatorKindDispatchSymmetryTests
             // AND remember to add a case there" convention has already
             // failed twice on this program (a vacuous exit gate, and an
             // interface member silently dropped in transcription).
-            isDispatched.Should().Be(
-                hasCap,
-                $"{kind}: RunValidator dispatch ({isDispatched}) and MaxLengthFor cap ({hasCap}) must agree " +
-                "for every kind that isn't a permanently-exempt param-shape preset -- see this class's own " +
-                "doc comment");
+            isDispatched
+                .Should()
+                .Be(
+                    hasCap,
+                    $"{kind}: RunValidator dispatch ({isDispatched}) and MaxLengthFor cap ({hasCap}) must agree "
+                        + "for every kind that isn't a permanently-exempt param-shape preset -- see this class's own "
+                        + "doc comment"
+                );
         }
         else
         {
@@ -184,9 +199,12 @@ public sealed class ValidatorKindDispatchSymmetryTests
             // param-shape kind a MaxLengthFor entry, that is worth a
             // deliberate decision (and a doc-comment update), not a quiet,
             // unnoticed drift.
-            hasCap.Should().BeFalse(
-                $"{kind} is a permanently exempt param-shape preset (Task 6) and must never define a " +
-                "MaxLengthFor cap -- it bypasses the regex/checksum harness entirely by design");
+            hasCap
+                .Should()
+                .BeFalse(
+                    $"{kind} is a permanently exempt param-shape preset (Task 6) and must never define a "
+                        + "MaxLengthFor cap -- it bypasses the regex/checksum harness entirely by design"
+                );
         }
 
         // THE SHRINKING HALF: which kinds are actually expected to be live
@@ -195,15 +213,21 @@ public sealed class ValidatorKindDispatchSymmetryTests
         // after shipping, or removing it before shipping, both fail here.
         if (NotYetShipped.Contains(kind))
         {
-            isDispatched.Should().BeFalse(
-                $"{kind} is still listed in NotYetShipped -- if you just implemented it, delete this entry " +
-                "so the allowlist keeps shrinking instead of quietly never noticing");
+            isDispatched
+                .Should()
+                .BeFalse(
+                    $"{kind} is still listed in NotYetShipped -- if you just implemented it, delete this entry "
+                        + "so the allowlist keeps shrinking instead of quietly never noticing"
+                );
         }
         else
         {
-            isDispatched.Should().BeTrue(
-                $"{kind} was removed from NotYetShipped, so RunValidator must actually dispatch to a real " +
-                "case for it, not the rejecting default");
+            isDispatched
+                .Should()
+                .BeTrue(
+                    $"{kind} was removed from NotYetShipped, so RunValidator must actually dispatch to a real "
+                        + "case for it, not the rejecting default"
+                );
         }
     }
 

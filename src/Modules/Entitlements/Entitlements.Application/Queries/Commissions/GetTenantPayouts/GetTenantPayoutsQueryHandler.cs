@@ -1,10 +1,9 @@
-using Entitlements.Application.Queries.Commissions.GetTenantPayouts;
-using Entitlements.Application.Queries.Connect;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
-
+using Entitlements.Application.Queries.Commissions.GetTenantPayouts;
+using Entitlements.Application.Queries.Connect;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -56,15 +55,13 @@ public sealed class GetTenantPayoutsQueryHandler
             tenantId,
             request.Page,
             pageSize,
-            null,   // status filter
-            null,   // fromDate
-            null,   // toDate
+            null, // status filter
+            null, // fromDate
+            null, // toDate
             ct
         );
 
-        var recentCommissions = commissions
-            .Select(c => MapToResponse(c))
-            .ToList();
+        var recentCommissions = commissions.Select(c => MapToResponse(c)).ToList();
 
         return new PayoutHistoryResponse(
             TenantId: _idEncryption.Encrypt(tenantId),
@@ -75,20 +72,23 @@ public sealed class GetTenantPayoutsQueryHandler
         );
     }
 
-    private CommissionResponse MapToResponse(PlatformCommission c) => new(
-        Id: _idEncryption.Encrypt(c.Id),
-        TenantId: _idEncryption.Encrypt(c.TenantId),
-        UserSubscriptionId: c.UserSubscriptionId.HasValue ? _idEncryption.Encrypt(c.UserSubscriptionId.Value) : null,
-        StripePaymentIntentId: c.StripePaymentIntentId,
-        GrossAmount: c.GrossAmount,
-        CommissionAmount: c.CommissionAmount,
-        CommissionRate: c.CommissionRate,
-        NetAmount: c.NetAmount,
-        Currency: c.Currency,
-        Status: c.Status.ToString(),
-        CollectedAt: c.CollectedAt,
-        RefundedAt: c.RefundedAt,
-        RefundedAmount: c.RefundedAmount,
-        CreatedAt: c.CreatedAt
-    );
+    private CommissionResponse MapToResponse(PlatformCommission c) =>
+        new(
+            Id: _idEncryption.Encrypt(c.Id),
+            TenantId: _idEncryption.Encrypt(c.TenantId),
+            UserSubscriptionId: c.UserSubscriptionId.HasValue
+                ? _idEncryption.Encrypt(c.UserSubscriptionId.Value)
+                : null,
+            StripePaymentIntentId: c.StripePaymentIntentId,
+            GrossAmount: c.GrossAmount,
+            CommissionAmount: c.CommissionAmount,
+            CommissionRate: c.CommissionRate,
+            NetAmount: c.NetAmount,
+            Currency: c.Currency,
+            Status: c.Status.ToString(),
+            CollectedAt: c.CollectedAt,
+            RefundedAt: c.RefundedAt,
+            RefundedAmount: c.RefundedAmount,
+            CreatedAt: c.CreatedAt
+        );
 }

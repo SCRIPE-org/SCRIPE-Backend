@@ -7,7 +7,7 @@ namespace WorkManagement.Application.DTOs;
 /// Request DTO for creating a work item (task).
 /// </summary>
 public sealed record CreateWorkItemRequest(
-    [Required][MaxLength(200)] string Title,
+    [Required] [MaxLength(200)] string Title,
     [MaxLength(2000)] string? Description,
     WorkItemStatus Status,
     WorkItemPriority Priority,

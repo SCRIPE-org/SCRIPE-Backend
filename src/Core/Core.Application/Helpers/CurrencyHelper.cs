@@ -10,7 +10,9 @@ public static class CurrencyHelper
     /// ISO 4217 currencies that do NOT use decimal subunits.
     /// For these currencies, the smallest unit IS the main unit (e.g., ¥1000 = 1000 in Stripe).
     /// </summary>
-    private static readonly HashSet<string> ZeroDecimalCurrencies = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> ZeroDecimalCurrencies = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         "BIF", // Burundian Franc
         "CLP", // Chilean Peso
@@ -34,7 +36,9 @@ public static class CurrencyHelper
     /// ISO 4217 currencies whose minor unit has three decimal places.
     /// These currencies are common in MENA and must be converted to fils rather than cents.
     /// </summary>
-    private static readonly HashSet<string> ThreeDecimalCurrencies = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> ThreeDecimalCurrencies = new(
+        StringComparer.OrdinalIgnoreCase
+    )
     {
         "BHD", // Bahraini Dinar
         "IQD", // Iraqi Dinar
@@ -72,8 +76,8 @@ public static class CurrencyHelper
     /// </summary>
     public static bool IsZeroDecimal(string currencyCode)
     {
-        return !string.IsNullOrWhiteSpace(currencyCode) &&
-               ZeroDecimalCurrencies.Contains(currencyCode.Trim());
+        return !string.IsNullOrWhiteSpace(currencyCode)
+            && ZeroDecimalCurrencies.Contains(currencyCode.Trim());
     }
 
     /// <summary>

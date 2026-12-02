@@ -1,5 +1,4 @@
-﻿
-using Hangfire.Dashboard;
+﻿using Hangfire.Dashboard;
 
 namespace API.Extensions;
 

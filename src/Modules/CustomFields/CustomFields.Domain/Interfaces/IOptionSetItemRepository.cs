@@ -16,7 +16,8 @@ public interface IOptionSetItemRepository : IRepository<OptionSetItem, Guid>
     /// </summary>
     Task<IReadOnlyList<OptionSetItem>> GetByVersionIdAsync(
         Guid optionSetVersionId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every non-deleted item across MANY versions, loaded once. What the detail read uses to show
@@ -24,7 +25,8 @@ public interface IOptionSetItemRepository : IRepository<OptionSetItem, Guid>
     /// </summary>
     Task<IReadOnlyList<OptionSetItem>> GetByVersionIdsAsync(
         IReadOnlyCollection<Guid> optionSetVersionIds,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every item of one version INCLUDING soft-deleted ones, TRACKED.
@@ -39,5 +41,6 @@ public interface IOptionSetItemRepository : IRepository<OptionSetItem, Guid>
     /// </summary>
     Task<IReadOnlyList<OptionSetItem>> GetByVersionIdIncludingDeletedAsync(
         Guid optionSetVersionId,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

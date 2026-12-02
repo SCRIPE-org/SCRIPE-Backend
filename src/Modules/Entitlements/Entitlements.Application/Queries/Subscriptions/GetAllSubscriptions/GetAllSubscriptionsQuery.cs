@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 
@@ -9,4 +9,5 @@ namespace Entitlements.Application.Queries.Subscriptions.GetAllSubscriptions;
 /// <summary>
 /// Represents the GetAllSubscriptionsQuery type.
 /// </summary>
-public sealed record GetAllSubscriptionsQuery() : IQuery<Result<List<GlobalSubscriptionItem>>>;
+public sealed record GetAllSubscriptionsQuery(string? SortBy = null, string? SortDirection = null)
+    : IQuery<Result<List<GlobalSubscriptionItem>>>;

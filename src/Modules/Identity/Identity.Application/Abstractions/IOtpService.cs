@@ -1,5 +1,4 @@
 using Identity.Domain.Enums;
-using Core.Application.Common;
 
 namespace Identity.Application.Abstractions;
 
@@ -24,6 +23,30 @@ public interface IOtpService
         string email,
         string? phoneNumber,
         OtpPurpose purpose,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Generates and persists a new OTP code, returning both the raw code and persisted record ID.
+    /// </summary>
+    Task<OtpIssueResult> GenerateOtpWithMetadataAsync(
+        Guid? userId,
+        Guid? adminId,
+        string email,
+        string? phoneNumber,
+        OtpPurpose purpose,
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>
+    /// Atomically consumes a previously verified OTP code within an outer unit-of-work transaction
+    /// without starting a nested transaction. Validates <paramref name="expectedCode"/> when provided.
+    /// </summary>
+    Task<bool> ConsumeByIdAsync(
+        Guid otpId,
+        string email,
+        OtpPurpose purpose,
+        string? expectedCode = null,
         CancellationToken cancellationToken = default
     );
 
@@ -76,22 +99,3 @@ public interface IOtpService
         CancellationToken cancellationToken = default
     );
 }
-
-/// <summary>
-/// Result of OTP verification.
-/// </summary>
-public sealed record OtpVerificationResult(
-    bool IsValid,
-    string? ErrorMessage = null,
-    int RemainingAttempts = 0
-);
-
-/// <summary>
-/// Result of OTP send check.
-/// </summary>
-public sealed record OtpSendCheckResult(
-    bool CanSend,
-    string? Message = null,
-    int? RetryAfterSeconds = null,
-    int AttemptsRemaining = 0
-);

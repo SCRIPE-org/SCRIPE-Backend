@@ -1,5 +1,5 @@
-using Core.Application.Abstractions.Compliance;
 using Compliance.Infrastructure.Persistence;
+using Core.Application.Abstractions.Compliance;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -18,15 +18,23 @@ public class ComplianceUserDataProvider(
     public string ModuleName => "Compliance";
 
     public async Task<UserDataExportSection> ExportUserDataAsync(
-        Guid subjectId, SubjectType subjectType, CancellationToken ct = default)
+        Guid subjectId,
+        SubjectType subjectType,
+        Guid? tenantId,
+        CancellationToken ct = default
+    )
     {
         var data = new Dictionary<string, object?>();
         var domainSubjectType = (global::Compliance.Domain.Enums.SubjectType)subjectType;
 
-        var dsrs = await context.DataSubjectRequests
-            .AsNoTracking()
+        var dsrs = await context
+            .DataSubjectRequests.AsNoTracking()
             .IgnoreQueryFilters()
-            .Where(d => d.SubjectId == subjectId && d.SubjectType == domainSubjectType)
+            .Where(d =>
+                d.SubjectId == subjectId
+                && d.SubjectType == domainSubjectType
+                && (!tenantId.HasValue || d.TenantId == tenantId.Value)
+            )
             .Select(d => new
             {
                 d.Id,
@@ -35,7 +43,7 @@ public class ComplianceUserDataProvider(
                 d.CreatedAt,
                 d.CompletedAt,
                 d.RequesterNotes,
-                d.SubjectEmail
+                d.SubjectEmail,
             })
             .ToListAsync(ct);
 
@@ -44,11 +52,15 @@ public class ComplianceUserDataProvider(
             data["dataSubjectRequests"] = dsrs;
         }
 
-        var consentRecords = await context.ConsentRecords
-            .AsNoTracking()
+        var consentRecords = await context
+            .ConsentRecords.AsNoTracking()
             .IgnoreQueryFilters()
             .Include(c => c.Purpose)
-            .Where(c => c.SubjectId == subjectId && c.SubjectType == domainSubjectType)
+            .Where(c =>
+                c.SubjectId == subjectId
+                && c.SubjectType == domainSubjectType
+                && (!tenantId.HasValue || c.TenantId == tenantId.Value)
+            )
             .Select(c => new
             {
                 c.Id,
@@ -59,7 +71,7 @@ public class ComplianceUserDataProvider(
                 c.UserAgent,
                 c.RegulationBasis,
                 c.CollectionMethod,
-                c.RecordedAt
+                c.RecordedAt,
             })
             .ToListAsync(ct);
 
@@ -68,17 +80,22 @@ public class ComplianceUserDataProvider(
             data["consentRecords"] = consentRecords;
         }
 
-        var consentSnapshots = await context.ConsentSnapshots
-            .AsNoTracking()
+        var consentSnapshots = await context
+            .ConsentSnapshots.AsNoTracking()
             .IgnoreQueryFilters()
             .Include(c => c.Purpose)
-            .Where(c => c.SubjectId == subjectId && c.SubjectType == domainSubjectType)
+            .Where(c =>
+                c.SubjectId == subjectId
+                && c.SubjectType == domainSubjectType
+                && (!tenantId.HasValue || c.TenantId == tenantId.Value)
+            )
             .Select(c => new
             {
                 Purpose = c.Purpose.Name,
-                HasConsent = c.CurrentAction == global::Compliance.Domain.Enums.ConsentAction.Granted,
+                HasConsent = c.CurrentAction
+                    == global::Compliance.Domain.Enums.ConsentAction.Granted,
                 c.LastUpdatedAt,
-                c.RequiresReConsent
+                c.RequiresReConsent,
             })
             .ToListAsync(ct);
 

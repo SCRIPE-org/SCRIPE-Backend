@@ -15,5 +15,5 @@ public sealed class EmploymentRecordSearchSpec : Specification<EmploymentRecord>
     public EmploymentRecordSearchSpec(string search) => _search = search.ToLowerInvariant();
 
     public override Expression<Func<EmploymentRecord, bool>> ToExpression() =>
-          e => e.EmploymentType.ToLower().Contains(_search);
+        e => e.EmploymentType.ToLower().Contains(_search);
 }

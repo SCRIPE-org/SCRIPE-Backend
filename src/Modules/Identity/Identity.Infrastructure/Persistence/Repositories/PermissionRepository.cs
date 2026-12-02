@@ -11,9 +11,13 @@ namespace Identity.Infrastructure.Persistence.Repositories;
 /// </summary>
 public class PermissionRepository : Repository<Permission, Guid>, IPermissionRepository
 {
+    /// <summary>
+    /// Initializes a new instance of <see cref="PermissionRepository"/>.
+    /// </summary>
     public PermissionRepository(IdentityDbContext context)
         : base(context) { }
 
+    /// <inheritdoc />
     public async Task<Permission?> GetByCodeAsync(
         string resource,
         string action,
@@ -25,6 +29,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             .FirstOrDefaultAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Permission>> GetByCategoryAsync(
         string category,
         CancellationToken ct = default
@@ -36,6 +41,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Permission>> GetByRoleIdAsync(
         Guid roleId,
         CancellationToken ct = default
@@ -46,6 +52,43 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Permission>> GetFilteredAsync(
+        string? category,
+        string? search,
+        CancellationToken ct = default
+    )
+    {
+        var query = AsNoTracking().Where(p => !p.IsDeleted);
+
+        if (!string.IsNullOrEmpty(category))
+        {
+            var normalizedCategory = category.ToLowerInvariant();
+            query = query.Where(p =>
+                p.Category != null && p.Category.ToLower() == normalizedCategory
+            );
+        }
+
+        if (!string.IsNullOrEmpty(search))
+        {
+            var s = search.ToLowerInvariant();
+            query = query.Where(p =>
+                p.Resource.ToLower().Contains(s)
+                || p.Action.ToLower().Contains(s)
+                || (p.DescriptionEn != null && p.DescriptionEn.ToLower().Contains(s))
+                || (p.DescriptionAr != null && p.DescriptionAr.ToLower().Contains(s))
+            );
+        }
+
+        return await query
+            .OrderBy(p => p.Category)
+            .ThenBy(p => p.DisplayOrder)
+            .ThenBy(p => p.Resource)
+            .ThenBy(p => p.Action)
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Permission>> GetByIdsAsync(
         IEnumerable<Guid> ids,
         CancellationToken ct = default
@@ -55,11 +98,10 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
         if (distinctIds.Length == 0)
             return Array.Empty<Permission>();
 
-        return await AsNoTracking()
-            .Where(p => distinctIds.Contains(p.Id))
-            .ToListAsync(ct);
+        return await AsNoTracking().Where(p => distinctIds.Contains(p.Id)).ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetIdsByRequiredModuleAsync(
         string requiredModule,
         CancellationToken ct = default
@@ -71,6 +113,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetAllModuleTaggedIdsAsync(
         CancellationToken ct = default
     )
@@ -81,21 +124,64 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<
         IReadOnlyList<(Guid Id, string? RequiredFeature, bool PlatformOnly)>
     > GetByModulesWithFeaturesAsync(IEnumerable<string> modules, CancellationToken ct = default)
     {
         var moduleList = modules.ToList();
+        if (moduleList.Count == 0)
+            return Array.Empty<(Guid Id, string? RequiredFeature, bool PlatformOnly)>();
+
         var results = await AsNoTracking()
             .Where(p =>
                 p.RequiredModule != null && moduleList.Contains(p.RequiredModule) && !p.IsDeleted
             )
-            .Select(p => new { p.Id, p.RequiredFeature, p.PlatformOnly })
+            .Select(p => new
+            {
+                p.Id,
+                p.RequiredFeature,
+                p.PlatformOnly,
+            })
             .ToListAsync(ct);
 
         return results.Select(r => (r.Id, r.RequiredFeature, r.PlatformOnly)).ToList();
     }
 
+    /// <inheritdoc />
+    public async Task<
+        IReadOnlyList<(Guid Id, string Code, string? RequiredFeature, bool PlatformOnly)>
+    > GetByModulesWithCodesAndFeaturesAsync(
+        IEnumerable<string> modules,
+        CancellationToken ct = default
+    )
+    {
+        var moduleList = modules.ToList();
+        if (moduleList.Count == 0)
+            return Array.Empty<(
+                Guid Id,
+                string Code,
+                string? RequiredFeature,
+                bool PlatformOnly
+            )>();
+
+        var results = await AsNoTracking()
+            .Where(p =>
+                p.RequiredModule != null && moduleList.Contains(p.RequiredModule) && !p.IsDeleted
+            )
+            .Select(p => new
+            {
+                p.Id,
+                Code = p.Resource + "." + p.Action,
+                p.RequiredFeature,
+                p.PlatformOnly,
+            })
+            .ToListAsync(ct);
+
+        return results.Select(r => (r.Id, r.Code, r.RequiredFeature, r.PlatformOnly)).ToList();
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetIdsByCodesAsync(
         IEnumerable<string> codes,
         CancellationToken ct = default
@@ -134,6 +220,7 @@ public class PermissionRepository : Repository<Permission, Guid>, IPermissionRep
         return ids;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<string>> GetPlatformOnlyCodesAsync(
         CancellationToken ct = default
     )

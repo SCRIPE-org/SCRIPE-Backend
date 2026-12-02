@@ -1,9 +1,9 @@
+using AstraFlow.Assertions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using CustomFields.Application.ValueTypes;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
-using AwesomeAssertions;
 using NSubstitute;
 using Xunit;
 
@@ -12,6 +12,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class BooleanValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private BooleanValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
@@ -50,8 +51,13 @@ public sealed class BooleanValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldFail_ForNonBooleanString()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Boolean, Key = "isActive" };
-        _localizer["customFields.values.booleanExpected", Arg.Any<object>()].Returns("Boolean expected");
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Boolean,
+            Key = "isActive",
+        };
+        _localizer["customFields.values.booleanExpected", Arg.Any<object>()]
+            .Returns("Boolean expected");
 
         var result = CreateHandler().Validate("not-a-boolean", definition);
 
@@ -62,15 +68,34 @@ public sealed class BooleanValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetBooleanColumnOnly()
     {
-        string? text = "x"; decimal? number = 1m; bool? boolean = false; DateTime? date = DateTime.UtcNow;
+        string? text = "x";
+        decimal? number = 1m;
+        bool? boolean = false;
+        DateTime? date = DateTime.UtcNow;
         // Sentinels for Wave 3.1 Task 2's three new columns -- unchanged since
         // Boolean's Write does not touch them (R9: "the three unused ones simply go
         // unwritten by the five existing handlers").
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write(true, new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                true,
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         boolean.Should().Be(true);
         text.Should().BeNull();
@@ -84,12 +109,15 @@ public sealed class BooleanValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnBooleanColumn() =>
-        CreateHandler().Project(new ValueColumnReader(null, null, true, null, null, null, null, null, null, null))
-            .Should().Be(true);
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(null, null, true, null, null, null, null, null, null, null)
+            )
+            .Should()
+            .Be(true);
 
     [Fact]
-    public void IsEmpty_ShouldBeTrue_ForNull() =>
-        CreateHandler().IsEmpty(null).Should().BeTrue();
+    public void IsEmpty_ShouldBeTrue_ForNull() => CreateHandler().IsEmpty(null).Should().BeTrue();
 
     [Fact]
     public void IsEmpty_ShouldBeTrue_ForWhitespaceString() =>

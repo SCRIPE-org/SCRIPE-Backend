@@ -17,7 +17,9 @@ public interface IFieldGroupRepository : IRepository<FieldGroup, Guid>
     /// (TenantId == null) rows, same inheritance convention as CustomField.
     /// </summary>
     Task<IReadOnlyList<FieldGroup>> GetByEntityTypeAsync(
-        string entityTypeKey, CancellationToken ct = default);
+        string entityTypeKey,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Whether a group with this stable key already exists for the same entity type (Wave 6 row 6.5).
@@ -41,7 +43,8 @@ public interface IFieldGroupRepository : IRepository<FieldGroup, Guid>
         string entityTypeKey,
         string stableKey,
         Guid? excludeId = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every group for one entity type INCLUDING soft-deleted ones, with the tenant filter applied
@@ -49,13 +52,14 @@ public interface IFieldGroupRepository : IRepository<FieldGroup, Guid>
     /// </summary>
     Task<IReadOnlyList<FieldGroup>> GetByEntityTypeIncludingDeletedAsync(
         string entityTypeKey,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Every group across every entity type and every tenant, including soft-deleted ones. Used only
     /// by the one-shot stable-key backfill, which is a platform-wide sweep by definition.
     /// </summary>
     Task<IReadOnlyList<FieldGroup>> GetAllIgnoringTenantIncludingDeletedAsync(
-        CancellationToken ct = default);
-
+        CancellationToken ct = default
+    );
 }

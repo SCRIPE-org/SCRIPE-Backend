@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.Promotions.GetTenantPlanPromotionById;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Promotions.GetTenantPlanPromotionById;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -21,16 +21,29 @@ public sealed class GetTenantPlanPromotionByIdQueryHandler
     private readonly ILocalizer _l;
 
     public GetTenantPlanPromotionByIdQueryHandler(
-        ITenantPlanPromotionRepository promos, IIdEncryptionService enc, ILocalizer l)
-    { _promos = promos; _enc = enc; _l = l; }
+        ITenantPlanPromotionRepository promos,
+        IIdEncryptionService enc,
+        ILocalizer l
+    )
+    {
+        _promos = promos;
+        _enc = enc;
+        _l = l;
+    }
 
     public async Task<Result<TenantPlanPromotionResponse>> Handle(
-        GetTenantPlanPromotionByIdQuery request, CancellationToken ct)
+        GetTenantPlanPromotionByIdQuery request,
+        CancellationToken ct
+    )
     {
         var decryptedId = _enc.TryDecrypt(request.Id);
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
-        if (decryptedId is null || decryptedId == Guid.Empty ||
-            decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+        if (
+            decryptedId is null
+            || decryptedId == Guid.Empty
+            || decryptedTenantId is null
+            || decryptedTenantId == Guid.Empty
+        )
             return Error.NotFound(ErrorCodes.InvalidId, "Invalid promotion or tenant ID.");
         var id = decryptedId.Value;
         var tenantId = decryptedTenantId.Value;
@@ -41,19 +54,31 @@ public sealed class GetTenantPlanPromotionByIdQueryHandler
 
         var now = DateTime.UtcNow;
         return new TenantPlanPromotionResponse(
-            _enc.Encrypt(promo.Id), _enc.Encrypt(promo.TenantId),
+            _enc.Encrypt(promo.Id),
+            _enc.Encrypt(promo.TenantId),
             promo.TenantPlanId != null ? _enc.Encrypt(promo.TenantPlanId.Value) : null,
             promo.TenantPlan?.Name,
-            promo.Code, promo.Description,
-            promo.DiscountType.ToString(), promo.DiscountValue,
-            promo.MaxRedemptions, promo.CurrentRedemptions,
-            promo.StartsAt, promo.ExpiresAt, promo.IsActive,
-            promo.MinimumAmount, promo.ApplicableCycles,
-            promo.IsAutoApplied, promo.IsStackable,
-            IsValid: promo.IsActive && now >= promo.StartsAt
+            promo.Code,
+            promo.Description,
+            promo.DiscountType.ToString(),
+            promo.DiscountValue,
+            promo.MaxRedemptions,
+            promo.CurrentRedemptions,
+            promo.StartsAt,
+            promo.ExpiresAt,
+            promo.IsActive,
+            promo.MinimumAmount,
+            promo.ApplicableCycles,
+            promo.IsAutoApplied,
+            promo.IsStackable,
+            IsValid: promo.IsActive
+                && now >= promo.StartsAt
                 && (promo.ExpiresAt == null || now <= promo.ExpiresAt)
-                && (promo.MaxRedemptions == null || promo.CurrentRedemptions < promo.MaxRedemptions),
-            promo.CreatedAt, promo.ModifiedAt
+                && (
+                    promo.MaxRedemptions == null || promo.CurrentRedemptions < promo.MaxRedemptions
+                ),
+            promo.CreatedAt,
+            promo.ModifiedAt
         );
     }
 }

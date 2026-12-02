@@ -13,9 +13,6 @@
 ///   "isActive": true
 /// }
 /// </example>
-/// <summary>
-/// Represents the UserResponse type.
-/// </summary>
 public sealed record UserResponse(
     string Id,
     string Username,

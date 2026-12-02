@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTenantFeatureDefinitionsGrouped;
@@ -16,14 +16,18 @@ namespace Entitlements.Application.Queries.TenantFeatureDefinitions.GetActiveTen
 /// Single-level grouping: Category → Definitions[] (TenantFeatureDefinitions have no Module layer).
 /// </summary>
 public sealed class GetActiveTenantFeatureDefinitionsGroupedQueryHandler
-    : IRequestHandler<GetActiveTenantFeatureDefinitionsGroupedQuery, Result<IReadOnlyList<TenantFeatureDefinitionCategoryGroupResponse>>>
+    : IRequestHandler<
+        GetActiveTenantFeatureDefinitionsGroupedQuery,
+        Result<IReadOnlyList<TenantFeatureDefinitionCategoryGroupResponse>>
+    >
 {
     private readonly ITenantFeatureDefinitionRepository _repo;
     private readonly IIdEncryptionService _enc;
 
     public GetActiveTenantFeatureDefinitionsGroupedQueryHandler(
         ITenantFeatureDefinitionRepository repo,
-        IIdEncryptionService enc)
+        IIdEncryptionService enc
+    )
     {
         _repo = repo;
         _enc = enc;
@@ -31,7 +35,8 @@ public sealed class GetActiveTenantFeatureDefinitionsGroupedQueryHandler
 
     public async Task<Result<IReadOnlyList<TenantFeatureDefinitionCategoryGroupResponse>>> Handle(
         GetActiveTenantFeatureDefinitionsGroupedQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var decryptedTenantId = _enc.TryDecrypt(request.TenantId);
         if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
@@ -47,18 +52,19 @@ public sealed class GetActiveTenantFeatureDefinitionsGroupedQueryHandler
             .Select(g => new TenantFeatureDefinitionCategoryGroupResponse(
                 g.Key,
                 g.Select(f => new TenantFeatureDefinitionListResponse(
-                    _enc.Encrypt(f.Id),
-                    f.Key,
-                    f.DisplayNameEn,
-                    f.DisplayNameAr,
-                    f.ValueType.ToString(),
-                    f.DefaultValue,
-                    f.Category,
-                    f.SortOrder,
-                    f.IsActive,
-                    0, // No plan count for picker — performance optimization
-                    f.CreatedAt
-                )).ToList()
+                        _enc.Encrypt(f.Id),
+                        f.Key,
+                        f.DisplayNameEn,
+                        f.DisplayNameAr,
+                        f.ValueType.ToString(),
+                        f.DefaultValue,
+                        f.Category,
+                        f.SortOrder,
+                        f.IsActive,
+                        0, // No plan count for picker — performance optimization
+                        f.CreatedAt
+                    ))
+                    .ToList()
             ))
             .ToList();
 

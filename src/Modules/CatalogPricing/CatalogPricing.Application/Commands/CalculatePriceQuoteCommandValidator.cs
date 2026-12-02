@@ -5,7 +5,8 @@ namespace CatalogPricing.Application.Commands;
 /// <summary>
 /// Validator for CalculatePriceQuoteCommand.
 /// </summary>
-public sealed class CalculatePriceQuoteCommandValidator : AbstractValidator<CalculatePriceQuoteCommand>
+public sealed class CalculatePriceQuoteCommandValidator
+    : AbstractValidator<CalculatePriceQuoteCommand>
 {
     public CalculatePriceQuoteCommandValidator()
     {

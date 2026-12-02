@@ -19,7 +19,8 @@ internal sealed record PreparedField(
     string CanonicalEntityTypeKey,
     string? NormalizedReferenceTarget,
     Guid? FieldTenantId,
-    bool IsGloballyAvailable);
+    bool IsGloballyAvailable
+);
 
 /// <summary>
 /// Encapsulates shape validation and field preparation for <see cref="ImportSchemaBundleCommandHandler"/>.
@@ -44,7 +45,8 @@ internal sealed class ImportSchemaBundleValidator
         ICustomFieldRepository fields,
         IValueTypeHandlerRegistry registry,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fields = fields;
         _registry = registry;
@@ -68,18 +70,27 @@ internal sealed class ImportSchemaBundleValidator
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.import.unsupportedFormatVersion", new { version = bundle.FormatVersion }]);
+                _l[
+                    "customFields.import.unsupportedFormatVersion",
+                    new { version = bundle.FormatVersion }
+                ]
+            );
         }
 
         if (bundle.Groups is null || bundle.Definitions is null)
         {
-            return Error.Validation(ErrorCodes.InvalidFormat, _l["customFields.import.malformedBundle"]);
+            return Error.Validation(
+                ErrorCodes.InvalidFormat,
+                _l["customFields.import.malformedBundle"]
+            );
         }
 
         if (bundle.Groups.Count + bundle.Definitions.Count > MaxItems)
         {
             return Error.Validation(
-                ErrorCodes.Range, _l["customFields.import.tooManyRows", new { max = MaxItems }]);
+                ErrorCodes.Range,
+                _l["customFields.import.tooManyRows", new { max = MaxItems }]
+            );
         }
 
         var seenGroupKeys = new HashSet<(string EntityTypeKey, string StableKey)>();
@@ -88,31 +99,44 @@ internal sealed class ImportSchemaBundleValidator
             if (string.IsNullOrWhiteSpace(group.EntityTypeKey) || group.EntityTypeKey.Length > 100)
             {
                 return Error.Validation(
-                    ErrorCodes.Required, _l["customFields.import.groupEntityTypeKeyRequired"]);
+                    ErrorCodes.Required,
+                    _l["customFields.import.groupEntityTypeKeyRequired"]
+                );
             }
 
-            if (!IsValidKey(group.StableKey) || group.StableKey.Length > StableKeySlugifier.MaxLength)
+            if (
+                !IsValidKey(group.StableKey)
+                || group.StableKey.Length > StableKeySlugifier.MaxLength
+            )
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["customFields.import.invalidStableKey", new { key = group.StableKey }]);
+                    _l["customFields.import.invalidStableKey", new { key = group.StableKey }]
+                );
             }
 
             if (string.IsNullOrWhiteSpace(group.LabelEn) || group.LabelEn.Length > 200)
             {
-                return Error.Validation(ErrorCodes.Required, _l["customFields.import.groupLabelRequired"]);
+                return Error.Validation(
+                    ErrorCodes.Required,
+                    _l["customFields.import.groupLabelRequired"]
+                );
             }
 
             if (group.LabelAr is { Length: > 200 })
             {
-                return Error.Validation(ErrorCodes.MaxLength, _l["customFields.import.labelArTooLong"]);
+                return Error.Validation(
+                    ErrorCodes.MaxLength,
+                    _l["customFields.import.labelArTooLong"]
+                );
             }
 
             if (!seenGroupKeys.Add((group.EntityTypeKey, group.StableKey)))
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["customFields.import.duplicateGroupKey", new { key = group.StableKey }]);
+                    _l["customFields.import.duplicateGroupKey", new { key = group.StableKey }]
+                );
             }
         }
 
@@ -121,25 +145,33 @@ internal sealed class ImportSchemaBundleValidator
             if (string.IsNullOrWhiteSpace(def.EntityTypeKey) || def.EntityTypeKey.Length > 100)
             {
                 return Error.Validation(
-                    ErrorCodes.Required, _l["customFields.import.definitionEntityTypeKeyRequired"]);
+                    ErrorCodes.Required,
+                    _l["customFields.import.definitionEntityTypeKeyRequired"]
+                );
             }
 
             if (!IsValidKey(def.Key) || def.Key.Length > 100)
             {
                 return Error.Validation(
-                    ErrorCodes.InvalidFormat, _l["customFields.import.invalidKey", new { key = def.Key }]);
+                    ErrorCodes.InvalidFormat,
+                    _l["customFields.import.invalidKey", new { key = def.Key }]
+                );
             }
 
             if (string.IsNullOrWhiteSpace(def.LabelEn) || def.LabelEn.Length > 200)
             {
-                return Error.Validation(ErrorCodes.Required, _l["customFields.import.definitionLabelRequired"]);
+                return Error.Validation(
+                    ErrorCodes.Required,
+                    _l["customFields.import.definitionLabelRequired"]
+                );
             }
 
             if (!Enum.IsDefined(def.ValueType))
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    _l["customFields.unsupportedValueType", new { valueType = def.ValueType }]);
+                    _l["customFields.unsupportedValueType", new { valueType = def.ValueType }]
+                );
             }
         }
 
@@ -157,14 +189,18 @@ internal sealed class ImportSchemaBundleValidator
     /// <param name="stagedFieldKeys">Set of field keys already staged in the current batch.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A tuple containing failure reason (if any) and the list of prepared field entities.</returns>
-    public async Task<(string? FailReason, List<PreparedField> Prepared)> ValidateAndPrepareFieldsAsync(
+    public async Task<(
+        string? FailReason,
+        List<PreparedField> Prepared
+    )> ValidateAndPrepareFieldsAsync(
         SchemaGroup group,
         string canonicalEntityTypeKey,
         Guid? groupTenantId,
         bool isPlatformAuthoringContext,
         IReadOnlyList<SchemaDefinition> definitions,
         HashSet<(string EntityTypeKey, string Key)> stagedFieldKeys,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var prepared = new List<PreparedField>(definitions.Count);
 
@@ -175,8 +211,7 @@ internal sealed class ImportSchemaBundleValidator
                 return (_l["customFields.groups.entityTypeMismatch"], []);
             }
 
-            if (def.IsGlobal
-                && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
+            if (def.IsGlobal && (!isPlatformAuthoringContext || !_currentUser.IsSuperAdmin))
             {
                 return (_l["customFields.globalRequiresSuperAdmin"], []);
             }
@@ -191,7 +226,10 @@ internal sealed class ImportSchemaBundleValidator
 
             if (!_registry.TryGet(def.ValueType, out var handler) || handler is null)
             {
-                return (_l["customFields.unsupportedValueType", new { valueType = def.ValueType }], []);
+                return (
+                    _l["customFields.unsupportedValueType", new { valueType = def.ValueType }],
+                    []
+                );
             }
 
             var optionsError = _registry.ValidateOptionsOwnership(def.ValueType, def.Options, _l);
@@ -201,31 +239,50 @@ internal sealed class ImportSchemaBundleValidator
             }
 
             var validatorError = ValidatorKindOwnership.ValidateValidator(
-                def.ValueType, def.ValidatorKind, def.ValidatorParam, _l);
+                def.ValueType,
+                def.ValidatorKind,
+                def.ValidatorParam,
+                _l
+            );
             if (validatorError is not null)
             {
                 return (validatorError.Message, []);
             }
 
             var referenceTarget = _registry.NormalizeTargetEntityType(
-                def.ValueType, def.ReferenceTargetEntityTypeKey, _l);
+                def.ValueType,
+                def.ReferenceTargetEntityTypeKey,
+                _l
+            );
             if (referenceTarget.IsFailure)
             {
                 return (referenceTarget.Error.Message, []);
             }
 
-            if (isGloballyAvailable
-                && await _fields.TenantKeyExistsAsync(canonicalEntityTypeKey, def.Key, ct))
+            if (
+                isGloballyAvailable
+                && await _fields.TenantKeyExistsAsync(canonicalEntityTypeKey, def.Key, ct)
+            )
             {
                 return (_l["customFields.import.fieldKeyExists", new { key = def.Key }], []);
             }
-            if (stagedFieldKeys.Contains((canonicalEntityTypeKey, def.Key))
-                || await _fields.KeyExistsAsync(canonicalEntityTypeKey, def.Key, null, ct))
+            if (
+                stagedFieldKeys.Contains((canonicalEntityTypeKey, def.Key))
+                || await _fields.KeyExistsAsync(canonicalEntityTypeKey, def.Key, null, ct)
+            )
             {
                 return (_l["customFields.import.fieldKeyExists", new { key = def.Key }], []);
             }
 
-            prepared.Add(new PreparedField(def, canonicalEntityTypeKey, referenceTarget.Value, fieldTenantId, isGloballyAvailable));
+            prepared.Add(
+                new PreparedField(
+                    def,
+                    canonicalEntityTypeKey,
+                    referenceTarget.Value,
+                    fieldTenantId,
+                    isGloballyAvailable
+                )
+            );
         }
 
         return (null, prepared);

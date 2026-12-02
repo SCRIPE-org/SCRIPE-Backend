@@ -1,12 +1,13 @@
-
 using System.Text.Json;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Events;
 using Core.Infrastructure.BackgroundJobs;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -20,9 +21,7 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<EditionRolloutJob> _logger;
 
-    public EditionRolloutJob(
-        IServiceProvider serviceProvider,
-        ILogger<EditionRolloutJob> logger)
+    public EditionRolloutJob(IServiceProvider serviceProvider, ILogger<EditionRolloutJob> logger)
     {
         _serviceProvider = serviceProvider;
         _logger = logger;
@@ -41,11 +40,25 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         var featureCache = scope.ServiceProvider.GetRequiredService<IFeatureCache>();
         var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IEntitlementsUnitOfWork>();
+        var tenantInfoResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        var overrideRepo = scope.ServiceProvider.GetService<IFeatureOverrideRepository>();
+        var featureRepo = scope.ServiceProvider.GetService<IFeatureRepository>();
 
         var editions = await editionRepo.GetEditionsWithPendingVersionsAsync(ct);
 
         foreach (var edition in editions)
         {
+            if (edition.IsInternal)
+            {
+                _logger.LogInformation(
+                    "[{JobId}] Skipping internal edition {EditionId} ({EditionName}) during rollout.",
+                    JobId,
+                    edition.Id,
+                    edition.Name
+                );
+                continue;
+            }
+
             foreach (
                 var version in edition.Versions.Where(v =>
                     v.Status == RolloutStatus.Pending
@@ -86,8 +99,11 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
                         edition,
                         editionRepo,
                         subscriptionRepo,
+                        overrideRepo,
+                        featureRepo,
                         featureCache,
                         publisher,
+                        tenantInfoResolver,
                         ct
                     );
 
@@ -116,59 +132,29 @@ public sealed class EditionRolloutJob : IAutoRegisteredJob
         Edition edition,
         IEditionRepository editionRepo,
         ISubscriptionRepository subscriptionRepo,
+        IFeatureOverrideRepository? overrideRepo,
+        IFeatureRepository? featureRepo,
         IFeatureCache featureCache,
         IPublisher publisher,
+        ITenantInfoResolver? tenantInfoResolver,
         CancellationToken ct
     )
     {
-        var activeSubscriptions = await subscriptionRepo.GetActiveSubscriptionsByEditionAsync(
-            edition.Id,
-            ct
-        );
-
-        if (activeSubscriptions.Count == 0)
-        {
-            _logger.LogInformation(
-                "No active subscriptions for edition {EditionId}; skipping tenant sync",
-                edition.Id
-            );
+        if (edition.IsInternal)
             return;
-        }
 
-        var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(edition.Id, ct);
-        var effectiveFeatures = new Dictionary<string, string>();
-        if (editionWithFeatures != null)
-        {
-            foreach (var ef in editionWithFeatures.Features.Where(f => !f.IsDeleted))
-            {
-                if (!string.IsNullOrEmpty(ef.Feature?.Name))
-                    effectiveFeatures[ef.Feature.Name] = ef.Value;
-            }
-        }
-
-        foreach (var sub in activeSubscriptions)
-        {
-            featureCache.InvalidateTenant(sub.TenantId);
-
-            await publisher.Publish(
-                new DomainEventNotification<SubscriptionChangedEvent>(
-                    new SubscriptionChangedEvent(
-                        TenantId: sub.TenantId,
-                        EditionId: edition.Id,
-                        EditionName: edition.Name,
-                        EndDate: sub.EndDate,
-                        EffectiveFeatures: effectiveFeatures,
-                        AssignedByAdminId: Guid.Empty,
-                        BundleExpansions: null
-                    )
-                ),
-                ct
-            );
-
-            _logger.LogInformation(
-                "Published SubscriptionChangedEvent for tenant {TenantId} after scheduled rollout",
-                sub.TenantId
-            );
-        }
+        var editionWithFeatures = await editionRepo.GetWithFeaturesAsync(edition.Id, ct) ?? edition;
+        await EffectiveFeatureMapBuilder.SyncEditionTenantsAsync(
+            editionWithFeatures,
+            subscriptionRepo,
+            editionRepo,
+            overrideRepo,
+            featureRepo,
+            featureCache,
+            publisher,
+            tenantInfoResolver,
+            assignedByAdminId: Guid.Empty,
+            ct: ct
+        );
     }
 }

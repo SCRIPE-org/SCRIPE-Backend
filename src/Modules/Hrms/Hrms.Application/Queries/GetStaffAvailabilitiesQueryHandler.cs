@@ -1,8 +1,9 @@
-using Core.Application.Common;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
+using Core.Application.Common;
 using Hrms.Application.DTOs;
+using Hrms.Application.Mapping;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -11,22 +12,27 @@ namespace Hrms.Application.Queries;
 /// Handler for GetStaffAvailabilitiesQuery
 /// </summary>
 public sealed class GetStaffAvailabilitiesQueryHandler
-    : IRequestHandler<GetStaffAvailabilitiesQuery, Result<PagedResult<StaffAvailabilityListResponse>>>
+    : IRequestHandler<
+        GetStaffAvailabilitiesQuery,
+        Result<PagedResult<StaffAvailabilityListResponse>>
+    >
 {
     private readonly IStaffAvailabilityRepository _repository;
-    private readonly IMapper _mapper;
+    private readonly SecureIdMapper _ids;
 
     public GetStaffAvailabilitiesQueryHandler(
         IStaffAvailabilityRepository repository,
-        IMapper mapper)
+        SecureIdMapper ids
+    )
     {
         _repository = repository;
-        _mapper = mapper;
+        _ids = ids;
     }
 
     public async Task<Result<PagedResult<StaffAvailabilityListResponse>>> Handle(
         GetStaffAvailabilitiesQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var (items, totalCount) = await _repository.GetPagedAsync(
             request.Page,
@@ -34,13 +40,15 @@ public sealed class GetStaffAvailabilitiesQueryHandler
             request.Search,
             request.SortBy,
             request.SortDirection,
-            ct);
+            ct
+        );
 
-        var dtos = _mapper.Map<List<StaffAvailabilityListResponse>>(items);
+        var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<StaffAvailabilityListResponse>(
             dtos,
             totalCount,
             request.Page,
-            request.PageSize);
+            request.PageSize
+        );
     }
 }

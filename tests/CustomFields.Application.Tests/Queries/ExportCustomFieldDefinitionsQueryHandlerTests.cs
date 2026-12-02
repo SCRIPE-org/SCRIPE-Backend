@@ -39,40 +39,63 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
 
     /// <summary>What the handler actually handed the writer — the thing under test.</summary>
     private IReadOnlyList<CustomField> Exported =>
-        (IReadOnlyList<CustomField>)_exporter.ReceivedCalls()
-            .Single(c => c.GetMethodInfo().Name == nameof(ICustomFieldDefinitionExportService.BuildWorkbook))
-            .GetArguments()[0]!;
+        (IReadOnlyList<CustomField>)
+            _exporter
+                .ReceivedCalls()
+                .Single(c =>
+                    c.GetMethodInfo().Name
+                    == nameof(ICustomFieldDefinitionExportService.BuildWorkbook)
+                )
+                .GetArguments()[0]!;
 
     public ExportCustomFieldDefinitionsQueryHandlerTests()
     {
         _entityTypes.IsRegistered(Arg.Any<string>()).Returns(true);
-        _entityTypes.Get(Arg.Any<string>()).Returns(call => new EntityTypeItem(
-            call.Arg<string>(), "TestModule", "Display", "Display",
-            permissionResource: call.Arg<string>() + "-resource"));
-        _restrictions.GetRestrictedKeys(Arg.Any<string>())
+        _entityTypes
+            .Get(Arg.Any<string>())
+            .Returns(call => new EntityTypeItem(
+                call.Arg<string>(),
+                "TestModule",
+                "Display",
+                "Display",
+                permissionResource: call.Arg<string>() + "-resource"
+            ));
+        _restrictions
+            .GetRestrictedKeys(Arg.Any<string>())
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         _exporter.BuildWorkbook(Arg.Any<IReadOnlyList<CustomField>>()).Returns([1, 2, 3]);
         _l[Arg.Any<string>()].Returns(c => c.Arg<string>());
         _l[Arg.Any<string>(), Arg.Any<object>()].Returns(c => c.Arg<string>());
 
         _sut = new ExportCustomFieldDefinitionsQueryHandler(
-            _fields, _entityTypes, _restrictions, _exporter, _l);
+            _fields,
+            _entityTypes,
+            _restrictions,
+            _exporter,
+            _l
+        );
     }
 
-    private static CustomField Field(string entityTypeKey, string key, int sortOrder = 0) => new()
-    {
-        Id = Guid.NewGuid(),
-        EntityTypeKey = entityTypeKey,
-        Key = key,
-        LabelEn = key,
-        ValueType = CustomFieldValueType.Text,
-        SortOrder = sortOrder,
-    };
+    private static CustomField Field(string entityTypeKey, string key, int sortOrder = 0) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            EntityTypeKey = entityTypeKey,
+            Key = key,
+            LabelEn = key,
+            ValueType = CustomFieldValueType.Text,
+            SortOrder = sortOrder,
+        };
 
     private void Returns(params CustomField[] definitions) =>
-        _fields.GetPagedAsync(
-                Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<string?>(),
-                Arg.Any<CancellationToken>())
+        _fields
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                Arg.Any<string?>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns((definitions, definitions.Length));
 
     // ── Field-level security ────────────────────────────────────────────────────────────────────
@@ -83,7 +106,8 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
         // THE SECURITY TEST. Without this, the export is a read-around for every configured
         // restriction.
         Returns(Field("staff", "salary"), Field("staff", "jersey_size"));
-        _restrictions.GetRestrictedKeys("staff-resource")
+        _restrictions
+            .GetRestrictedKeys("staff-resource")
             .Returns(new HashSet<string>(["salary"], StringComparer.OrdinalIgnoreCase));
 
         var result = await _sut.Handle(new ExportCustomFieldDefinitionsQuery(), default);
@@ -99,7 +123,8 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
         // middleware compares them OrdinalIgnoreCase. Diverging here would mean a field the UI hides
         // and the spreadsheet shows, decided by capitalisation.
         Returns(Field("staff", "Salary"));
-        _restrictions.GetRestrictedKeys("staff-resource")
+        _restrictions
+            .GetRestrictedKeys("staff-resource")
             .Returns(new HashSet<string>(["salary"], StringComparer.OrdinalIgnoreCase));
 
         await _sut.Handle(new ExportCustomFieldDefinitionsQuery(), default);
@@ -112,12 +137,12 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
     {
         // A restriction on staff must not hide the same-named field on players, and vice versa.
         // Resolving once would do both wrongly in a single run.
-        Returns(
-            Field("staff", "notes"),
-            Field("player", "notes"));
-        _restrictions.GetRestrictedKeys("staff-resource")
+        Returns(Field("staff", "notes"), Field("player", "notes"));
+        _restrictions
+            .GetRestrictedKeys("staff-resource")
             .Returns(new HashSet<string>(["notes"], StringComparer.OrdinalIgnoreCase));
-        _restrictions.GetRestrictedKeys("player-resource")
+        _restrictions
+            .GetRestrictedKeys("player-resource")
             .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase));
 
         await _sut.Handle(new ExportCustomFieldDefinitionsQuery(), default);
@@ -145,8 +170,9 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
     {
         // Same reasoning. An empty resource cannot be resolved against, so it is not trusted.
         Returns(Field("staff", "jersey_size"));
-        _entityTypes.Get("staff").Returns(
-            new EntityTypeItem("staff", "M", "D", "D", permissionResource: ""));
+        _entityTypes
+            .Get("staff")
+            .Returns(new EntityTypeItem("staff", "M", "D", "D", permissionResource: ""));
 
         await _sut.Handle(new ExportCustomFieldDefinitionsQuery(), default);
 
@@ -191,8 +217,9 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
 
         await _sut.Handle(new ExportCustomFieldDefinitionsQuery(), default);
 
-        await _fields.Received(1).GetPagedAsync(
-            1, 10_001, null, null, Arg.Any<CancellationToken>());
+        await _fields
+            .Received(1)
+            .GetPagedAsync(1, 10_001, null, null, Arg.Any<CancellationToken>());
     }
 
     // ── Entity-type filter ──────────────────────────────────────────────────────────────────────
@@ -218,8 +245,15 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
 
         await _sut.Handle(new ExportCustomFieldDefinitionsQuery("staff"), default);
 
-        await _fields.Received(1).GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), null, "staff", Arg.Any<CancellationToken>());
+        await _fields
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                null,
+                "staff",
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -231,8 +265,15 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
 
         await _sut.Handle(new ExportCustomFieldDefinitionsQuery(string.Empty), default);
 
-        await _fields.Received(1).GetPagedAsync(
-            Arg.Any<int>(), Arg.Any<int>(), null, null, Arg.Any<CancellationToken>());
+        await _fields
+            .Received(1)
+            .GetPagedAsync(
+                Arg.Any<int>(),
+                Arg.Any<int>(),
+                null,
+                null,
+                Arg.Any<CancellationToken>()
+            );
     }
 
     // ── Output shape ────────────────────────────────────────────────────────────────────────────
@@ -244,7 +285,8 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
 
         var result = await _sut.Handle(new ExportCustomFieldDefinitionsQuery(), default);
 
-        result.Value.ContentType.Should()
+        result
+            .Value.ContentType.Should()
             .Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         result.Value.FileName.Should().EndWith(".xlsx");
         result.Value.Data.Should().NotBeEmpty();
@@ -268,12 +310,15 @@ public sealed class ExportCustomFieldDefinitionsQueryHandlerTests
         Returns(
             Field("staff", "zebra", sortOrder: 2),
             Field("player", "alpha", sortOrder: 1),
-            Field("staff", "apple", sortOrder: 1));
+            Field("staff", "apple", sortOrder: 1)
+        );
 
         await _sut.Handle(new ExportCustomFieldDefinitionsQuery(), default);
 
-        Exported.Select(d => $"{d.EntityTypeKey}/{d.Key}")
-            .Should().ContainInOrder("player/alpha", "staff/apple", "staff/zebra");
+        Exported
+            .Select(d => $"{d.EntityTypeKey}/{d.Key}")
+            .Should()
+            .ContainInOrder("player/alpha", "staff/apple", "staff/zebra");
     }
 
     [Fact]

@@ -17,9 +17,14 @@ public sealed partial class SetupAccountCustomFieldService
         Guid ownerId,
         Guid? tenantId,
         IReadOnlyDictionary<string, object?> values,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var definitions = await _definitions.GetActiveForTenantOrGlobalAsync(entityTypeKey, tenantId, ct);
+        var definitions = await _definitions.GetActiveForTenantOrGlobalAsync(
+            entityTypeKey,
+            tenantId,
+            ct
+        );
         if (definitions.Count == 0)
         {
             return Result.Success();
@@ -30,13 +35,20 @@ public sealed partial class SetupAccountCustomFieldService
             .GroupBy(v => v.CustomFieldId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.TenantId.HasValue).First());
 
-        var (tenantCode, tenantVersion, tenantSecret) = await ResolveTenantEncryptionContextAsync(tenantId, ct);
+        var (tenantCode, tenantVersion, tenantSecret) = await ResolveTenantEncryptionContextAsync(
+            tenantId,
+            ct
+        );
 
         foreach (var definition in definitions)
         {
             if (!_registry.TryGet(definition.ValueType, out var handler) || handler is null)
             {
-                _logger.LogWarning("Unsupported custom field value type {ValueType} for field {Key}", definition.ValueType, definition.Key);
+                _logger.LogWarning(
+                    "Unsupported custom field value type {ValueType} for field {Key}",
+                    definition.ValueType,
+                    definition.Key
+                );
                 continue;
             }
 
@@ -50,7 +62,8 @@ public sealed partial class SetupAccountCustomFieldService
                 {
                     return Error.Validation(
                         ErrorCodes.InvalidFormat,
-                        $"Invalid format for custom field '{definition.LabelEn}'.");
+                        $"Invalid format for custom field '{definition.LabelEn}'."
+                    );
                 }
                 scalar = extracted;
             }
@@ -63,7 +76,8 @@ public sealed partial class SetupAccountCustomFieldService
             {
                 return Error.Validation(
                     ErrorCodes.Required,
-                    $"Field '{definition.LabelEn}' is required.");
+                    $"Field '{definition.LabelEn}' is required."
+                );
             }
 
             if (!hasIncomingValue && !existingByFieldId.ContainsKey(definition.Id))
@@ -94,13 +108,17 @@ public sealed partial class SetupAccountCustomFieldService
 
             handler.Write(validatedScalar, row.ToWriter());
 
-            if (_fieldEncryption != null && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential)
+            if (
+                _fieldEncryption != null
+                && definition.Sensitivity >= CustomFields.Domain.Enums.FieldSensitivity.Confidential
+            )
             {
                 if (tenantId.HasValue && tenantSecret == null)
                 {
                     return Error.Validation(
                         "CUSTOM_FIELDS_ENCRYPTION_KEY_REQUIRED",
-                        $"Tenant encryption key must be initialized and active before saving sensitive field '{definition.LabelEn}'.");
+                        $"Tenant encryption key must be initialized and active before saving sensitive field '{definition.LabelEn}'."
+                    );
                 }
 
                 if (row.ValueText != null)
@@ -112,7 +130,8 @@ public sealed partial class SetupAccountCustomFieldService
                         ownerId,
                         definition.Id,
                         tenantVersion,
-                        tenantSecret);
+                        tenantSecret
+                    );
                 }
                 if (row.ValueLongText != null)
                 {
@@ -123,7 +142,8 @@ public sealed partial class SetupAccountCustomFieldService
                         ownerId,
                         definition.Id,
                         tenantVersion,
-                        tenantSecret);
+                        tenantSecret
+                    );
                 }
             }
 

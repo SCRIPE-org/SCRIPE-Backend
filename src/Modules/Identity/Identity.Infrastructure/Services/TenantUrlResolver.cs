@@ -23,10 +23,14 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
     private readonly TenancySettings _tenancySettings;
     private readonly IHostEnvironment? _env;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantUrlResolver"/>.
+    /// </summary>
     public TenantUrlResolver(
         ITenantDomainRepository domainRepo,
         IOptions<TenancySettings> tenancySettings,
-        IHostEnvironment? env = null)
+        IHostEnvironment? env = null
+    )
     {
         _domainRepo = domainRepo;
         _tenancySettings = tenancySettings.Value;
@@ -73,14 +77,22 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
     }
 
     /// <inheritdoc />
-    public async Task<string> GetLoginUrlAsync(Guid tenantId, string tenantCode, CancellationToken ct = default)
+    public async Task<string> GetLoginUrlAsync(
+        Guid tenantId,
+        string tenantCode,
+        CancellationToken ct = default
+    )
     {
         return await GetTenantUrlAsync(tenantId, tenantCode, "login", ct);
     }
 
     /// <inheritdoc />
     public async Task<string> GetTenantUrlAsync(
-        Guid tenantId, string tenantCode, string path, CancellationToken ct = default)
+        Guid tenantId,
+        string tenantCode,
+        string path,
+        CancellationToken ct = default
+    )
     {
         path = path.TrimStart('/');
 
@@ -90,8 +102,7 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
             var devBase = !string.IsNullOrWhiteSpace(_tenancySettings.DevFrontendBaseUrl)
                 ? _tenancySettings.DevFrontendBaseUrl.TrimEnd('/')
                 : "http://localhost:3000";
-            var separator = path.Contains('?') ? "&" : "?";
-            return $"{devBase}/{path}{separator}_tenant={tenantCode}";
+            return AppendTenantQueryPreservingFragment($"{devBase}/{path}", tenantCode);
         }
 
         var baseUrl = _tenancySettings.FrontendBaseUrl.TrimEnd('/');
@@ -103,9 +114,17 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
         if (!tenantBaseUrl.Equals(baseUrl, StringComparison.OrdinalIgnoreCase))
             return $"{tenantBaseUrl}/{path}";
 
-        // Fallback: base URL with query param
-        var sep = path.Contains('?') ? "&" : "?";
-        return $"{baseUrl}/{path}{sep}_tenant={tenantCode}";
+        // Fallback: base URL with query param (fragment must always remain at the end)
+        return AppendTenantQueryPreservingFragment($"{baseUrl}/{path}", tenantCode);
+    }
+
+    private static string AppendTenantQueryPreservingFragment(string url, string tenantCode)
+    {
+        var hashIndex = url.IndexOf('#', StringComparison.Ordinal);
+        var beforeHash = hashIndex >= 0 ? url[..hashIndex] : url;
+        var fragment = hashIndex >= 0 ? url[hashIndex..] : string.Empty;
+        var separator = beforeHash.Contains('?', StringComparison.Ordinal) ? "&" : "?";
+        return $"{beforeHash}{separator}_tenant={Uri.EscapeDataString(tenantCode)}{fragment}";
     }
 
     /// <inheritdoc />
@@ -113,9 +132,11 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
     {
         path = path.TrimStart('/');
         var baseUrl = IsDevMode()
-            ? (!string.IsNullOrWhiteSpace(_tenancySettings.DevFrontendBaseUrl)
-                ? _tenancySettings.DevFrontendBaseUrl.TrimEnd('/')
-                : "http://localhost:3000")
+            ? (
+                !string.IsNullOrWhiteSpace(_tenancySettings.DevFrontendBaseUrl)
+                    ? _tenancySettings.DevFrontendBaseUrl.TrimEnd('/')
+                    : "http://localhost:3000"
+            )
             : _tenancySettings.FrontendBaseUrl.TrimEnd('/');
 
         return $"{baseUrl}/{path}";
@@ -131,7 +152,6 @@ public sealed class TenantUrlResolver : ITenantUrlResolver
 
         var baseUrl = _tenancySettings.FrontendBaseUrl;
         return baseUrl.Contains("localhost", StringComparison.OrdinalIgnoreCase)
-               || baseUrl.Contains("127.0.0.1", StringComparison.Ordinal);
+            || baseUrl.Contains("127.0.0.1", StringComparison.Ordinal);
     }
 }
-

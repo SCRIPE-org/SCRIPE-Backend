@@ -34,11 +34,12 @@ public partial class RecycleBinRepository : IRecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Admin>> GetDeletedAdminsAsync(Guid? tenantId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Admin>> GetDeletedAdminsAsync(
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
-        var query = _context
-            .Admins.IgnoreQueryFilters()
-            .Where(new IsDeletedSpec<Admin>());
+        var query = _context.Admins.IgnoreQueryFilters().Where(new IsDeletedSpec<Admin>());
         if (tenantId.HasValue)
         {
             query = query.Where(a => a.TenantId == tenantId.Value);
@@ -50,11 +51,12 @@ public partial class RecycleBinRepository : IRecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<User>> GetDeletedUsersAsync(Guid? tenantId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<User>> GetDeletedUsersAsync(
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
-        var query = _context
-            .Users.IgnoreQueryFilters()
-            .Where(new IsDeletedSpec<User>());
+        var query = _context.Users.IgnoreQueryFilters().Where(new IsDeletedSpec<User>());
         if (tenantId.HasValue)
         {
             query = query.Where(u => u.TenantId == tenantId.Value);
@@ -66,11 +68,12 @@ public partial class RecycleBinRepository : IRecycleBinRepository
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Role>> GetDeletedRolesAsync(Guid? tenantId = null, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Role>> GetDeletedRolesAsync(
+        Guid? tenantId = null,
+        CancellationToken ct = default
+    )
     {
-        var query = _context
-            .Roles.IgnoreQueryFilters()
-            .Where(new IsDeletedSpec<Role>());
+        var query = _context.Roles.IgnoreQueryFilters().Where(new IsDeletedSpec<Role>());
         if (tenantId.HasValue)
         {
             query = query.Where(r => r.TenantId == tenantId.Value);
@@ -87,9 +90,7 @@ public partial class RecycleBinRepository : IRecycleBinRepository
         CancellationToken ct = default
     )
     {
-        var query = _context
-            .UserGroups.IgnoreQueryFilters()
-            .Where(new IsDeletedSpec<UserGroup>());
+        var query = _context.UserGroups.IgnoreQueryFilters().Where(new IsDeletedSpec<UserGroup>());
         if (tenantId.HasValue)
         {
             query = query.Where(g => g.TenantId == tenantId.Value);
@@ -100,4 +101,3 @@ public partial class RecycleBinRepository : IRecycleBinRepository
             .ToListAsync(ct);
     }
 }
-

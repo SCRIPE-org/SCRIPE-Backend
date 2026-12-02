@@ -1,6 +1,6 @@
-﻿using Core.Infrastructure.Persistence;
-using CatalogPricing.Domain.Entities;
+﻿using CatalogPricing.Domain.Entities;
 using CatalogPricing.Domain.Interfaces;
+using Core.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace CatalogPricing.Infrastructure.Persistence.Repositories;
@@ -16,13 +16,19 @@ public class PriceBookVersionRepository : Repository<Entity, Guid>, IPriceBookVe
     public PriceBookVersionRepository(CatalogPricingDbContext context)
         : base(context) { }
 
-    public async Task<IReadOnlyList<Entity>> GetByPriceBookIdAsync(Guid priceBookId, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<Entity>> GetByPriceBookIdAsync(
+        Guid priceBookId,
+        CancellationToken ct = default
+    ) =>
         await AsNoTracking()
             .Where(e => e.PriceBookId == priceBookId)
             .OrderByDescending(e => e.VersionNumber)
             .ToListAsync(ct);
 
-    public async Task<int> GetMaxVersionNumberAsync(Guid priceBookId, CancellationToken ct = default)
+    public async Task<int> GetMaxVersionNumberAsync(
+        Guid priceBookId,
+        CancellationToken ct = default
+    )
     {
         var versions = await AsNoTrackingIgnoreFilters()
             .Where(e => e.PriceBookId == priceBookId)
@@ -32,18 +38,28 @@ public class PriceBookVersionRepository : Repository<Entity, Guid>, IPriceBookVe
         return versions.Count == 0 ? 0 : versions.Max() ?? 0;
     }
 
-    public async Task<Entity?> GetEffectiveVersionAsync(Guid priceBookId, DateTime asOfUtc, CancellationToken ct = default) =>
+    public async Task<Entity?> GetEffectiveVersionAsync(
+        Guid priceBookId,
+        DateTime asOfUtc,
+        CancellationToken ct = default
+    ) =>
         await AsNoTracking()
             .Where(e =>
-                e.PriceBookId == priceBookId &&
-                e.Status == PriceBookVersionStatus.Published &&
-                e.EffectiveFromUtc <= asOfUtc &&
-                (e.EffectiveToUtc == null || asOfUtc < e.EffectiveToUtc))
+                e.PriceBookId == priceBookId
+                && e.Status == PriceBookVersionStatus.Published
+                && e.EffectiveFromUtc <= asOfUtc
+                && (e.EffectiveToUtc == null || asOfUtc < e.EffectiveToUtc)
+            )
             .OrderByDescending(e => e.EffectiveFromUtc)
             .FirstOrDefaultAsync(ct);
 
-    public async Task<Entity?> GetByConfigurationIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default) =>
-        await AsNoTracking().FirstOrDefaultAsync(
-            entity => entity.ConfigurationIdempotencyKey == idempotencyKey,
-            ct);
+    public async Task<Entity?> GetByConfigurationIdempotencyKeyAsync(
+        string idempotencyKey,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
+            .FirstOrDefaultAsync(
+                entity => entity.ConfigurationIdempotencyKey == idempotencyKey,
+                ct
+            );
 }

@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class BookingStatusHistoryConfiguration : IEntityTypeConfiguration<BookingStatusHistory>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="BookingStatusHistory"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="BookingStatusHistory"/>.</param>
     public void Configure(EntityTypeBuilder<BookingStatusHistory> builder)
     {
         builder.ToTable("BookingStatusHistories");
@@ -19,7 +23,8 @@ public class BookingStatusHistoryConfiguration : IEntityTypeConfiguration<Bookin
         builder.HasIndex(e => e.TenantId);
 
         builder.Property(e => e.ReservationId).IsRequired();
-        builder.HasOne<Reservation>()
+        builder
+            .HasOne<Reservation>()
             .WithMany()
             .HasForeignKey(e => e.ReservationId)
             .OnDelete(DeleteBehavior.Restrict);

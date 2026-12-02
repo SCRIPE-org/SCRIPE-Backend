@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
+using Core.Application.Common;
 using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using ITfoxtec.Identity.Saml2;
@@ -8,83 +9,149 @@ using ITfoxtec.Identity.Saml2.Schemas;
 using ITfoxtec.Identity.Saml2.Schemas.Metadata;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Identity.Infrastructure.Services;
 
 /// <summary>
 /// Implements SAML Identity Provider flows using ITfoxtec.Identity.Saml2.
-/// Generates IdP Metadata, parses SP AuthnRequests, and creates Signed XML Assertions.
+/// Generates IdP Metadata, parses and validates SP AuthnRequests against the registered application, and creates signed
+/// XML Assertions using the platform signing certificate (<c>Security:SigningCertificatePfxBase64</c>).
 /// </summary>
-public class SamlServerService : ISamlServerService
+public partial class SamlServerService : ISamlServerService
 {
-    private readonly IHttpContextAccessor _httpContextAccessor;
+    private const string IdpEntityIdConfigKey = "Saml:IdpEntityId";
+    private const string SsoRoute = "/api/v1/auth/saml/sso";
+    private const string MetadataRoute = "/api/v1/auth/saml/metadata";
 
-    public SamlServerService(IHttpContextAccessor httpContextAccessor)
+    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IConfiguration _configuration;
+    private readonly IHostEnvironment _environment;
+    private readonly ILogger<SamlServerService> _logger;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SamlServerService"/> class.
+    /// </summary>
+    /// <param name="httpContextAccessor">Accessor for the current HTTP request context.</param>
+    /// <param name="configuration">Application configuration (signing certificate, entity id).</param>
+    /// <param name="environment">Host environment (controls the Development certificate fallback).</param>
+    /// <param name="logger">Logger for validation failures.</param>
+    public SamlServerService(
+        IHttpContextAccessor httpContextAccessor,
+        IConfiguration configuration,
+        IHostEnvironment environment,
+        ILogger<SamlServerService> logger
+    )
     {
         _httpContextAccessor = httpContextAccessor;
+        _configuration = configuration;
+        _environment = environment;
+        _logger = logger;
     }
 
-    public Task<string?> ExtractIssuerAsync(HttpRequest request)
+    /// <inheritdoc />
+    public async Task<string?> ExtractIssuerAsync(HttpRequest request)
     {
-        var dummyConfig = new Saml2Configuration();
-        var saml2AuthnRequest = new Saml2AuthnRequest(dummyConfig);
-
         try
         {
-            var redirectBinding = new Saml2RedirectBinding();
-            redirectBinding.ReadSamlRequest(request.ToGenericHttpRequest(), saml2AuthnRequest);
-            return Task.FromResult<string?>(saml2AuthnRequest.Issuer?.ToString());
+            var saml2AuthnRequest = new Saml2AuthnRequest(new Saml2Configuration());
+            await ReadRequestAsync(request, saml2AuthnRequest);
+            return saml2AuthnRequest.Issuer?.ToString();
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            try
-            {
-                var postBinding = new Saml2PostBinding();
-                postBinding.ReadSamlRequest(request.ToGenericHttpRequest(), saml2AuthnRequest);
-                return Task.FromResult<string?>(saml2AuthnRequest.Issuer?.ToString());
-            }
-            catch
-            {
-                return Task.FromResult<string?>(null);
-            }
+            return null;
         }
     }
 
-    public Task<SamlAuthnRequestContext> ProcessAuthnRequestAsync(
+    /// <inheritdoc />
+    public async Task<Result<SamlAuthnRequestContext>> ProcessAuthnRequestAsync(
         OAuthApplication application,
         HttpRequest request
     )
     {
-        ValidateApplication(application);
+        var validation = ValidateApplication(application);
+        if (validation is not null)
+            return Result.Failure<SamlAuthnRequestContext>(validation);
 
-        var config = CreateSaml2Configuration(application, request.Host.Value ?? string.Empty, request.Scheme);
-        var saml2AuthnRequest = new Saml2AuthnRequest(config);
+        var configResult = CreateSaml2Configuration(
+            application,
+            request,
+            enforceSpSignatureIfConfigured: true
+        );
+        if (!configResult.IsSuccess)
+            return Result.Failure<SamlAuthnRequestContext>(configResult.Error);
 
-        // Parse either HTTP Redirect (GET) or HTTP POST bindings from the SP
-        var binding = new Saml2RedirectBinding();
         try
         {
-            binding.ReadSamlRequest(request.ToGenericHttpRequest(), saml2AuthnRequest);
-        }
-        catch
-        {
-            var postBinding = new Saml2PostBinding();
-            postBinding.ReadSamlRequest(request.ToGenericHttpRequest(), saml2AuthnRequest);
-        }
+            var config = configResult.Value;
+            var saml2AuthnRequest = new Saml2AuthnRequest(config);
+            var binding = await ReadRequestAsync(request, saml2AuthnRequest);
 
-        return Task.FromResult(
-            new SamlAuthnRequestContext
+            var issuer = saml2AuthnRequest.Issuer?.ToString() ?? string.Empty;
+            if (!string.Equals(issuer, application.SamlSpEntityId, StringComparison.Ordinal))
             {
-                Id =
-                    saml2AuthnRequest.IdAsString
-                    ?? saml2AuthnRequest.Id?.ToString()
-                    ?? string.Empty,
-                RelayState = binding.RelayState,
-                Issuer = saml2AuthnRequest.Issuer?.ToString() ?? string.Empty,
+                return Result.Failure<SamlAuthnRequestContext>(
+                    Error.Validation(
+                        "SAML_ISSUER_MISMATCH",
+                        "The AuthnRequest issuer is not the registered SP."
+                    )
+                );
             }
-        );
+
+            var requestedAcs = saml2AuthnRequest.AssertionConsumerServiceUrl?.AbsoluteUri;
+            if (
+                requestedAcs is not null
+                && !string.Equals(
+                    requestedAcs,
+                    new Uri(application.SamlAcsUrl!).AbsoluteUri,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                return Result.Failure<SamlAuthnRequestContext>(
+                    Error.Validation(
+                        "SAML_ACS_MISMATCH",
+                        "The requested AssertionConsumerServiceURL is not the registered ACS URL."
+                    )
+                );
+            }
+
+            // When the SP registered a certificate its AuthnRequests must be signed: Unbind verifies the signature
+            // (and throws for an unsigned / tampered request). Without a registered certificate the request is accepted
+            // unsigned, which is safe because the assertion only ever goes to the registered ACS URL.
+            if (config.SignatureValidationCertificates.Count > 0)
+                await UnbindAsync(request, binding, saml2AuthnRequest);
+
+            return Result.Success(
+                new SamlAuthnRequestContext
+                {
+                    Id = saml2AuthnRequest.IdAsString ?? string.Empty,
+                    RelayState = binding.RelayState,
+                    Issuer = issuer,
+                    RequestedAcsUrl = requestedAcs,
+                }
+            );
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(
+                "Invalid SAML AuthnRequest for application {ApplicationId}: {ExceptionType}",
+                application.Id,
+                ex.GetType().Name
+            );
+            return Result.Failure<SamlAuthnRequestContext>(
+                Error.Validation(
+                    "SAML_INVALID_REQUEST",
+                    "The SAML AuthnRequest is invalid or its signature could not be verified."
+                )
+            );
+        }
     }
 
+    /// <inheritdoc />
     public Task<IActionResult> GenerateAssertionAsync(
         OAuthApplication application,
         SamlAuthnRequestContext context,
@@ -92,33 +159,51 @@ public class SamlServerService : ISamlServerService
         IDictionary<string, string> userClaims
     )
     {
-        ValidateApplication(application);
+        var validation = ValidateApplication(application);
+        if (validation is not null)
+            throw new ArgumentException(validation.Message);
+
         var request = _httpContextAccessor.HttpContext!.Request;
-        var config = CreateSaml2Configuration(application, request.Host.Value ?? string.Empty, request.Scheme);
+        var configResult = CreateSaml2Configuration(
+            application,
+            request,
+            enforceSpSignatureIfConfigured: false
+        );
+        if (!configResult.IsSuccess)
+            throw new ArgumentException(configResult.Error.Message);
 
-        // Generate SAML Assertion Identity
-        var claims = new List<Claim> { new Claim(ClaimTypes.NameIdentifier, subjectId) };
+        var config = configResult.Value;
+        // Fails fast (InvalidOperationException) when no signing certificate is configured outside Development.
+        config.SigningCertificate = SamlCertificateHelper.GetIdpSigningCertificate(
+            _configuration,
+            _environment
+        );
+        config.SignAuthnRequest = false; // We are signing the Response/Assertion, not a request.
 
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, subjectId) };
         foreach (var kvp in userClaims)
         {
             claims.Add(new Claim(kvp.Key, kvp.Value));
         }
 
-        var identity = new ClaimsIdentity(claims);
-        config.SignAuthnRequest = false; // We are signing the Response, not the Request
-
-        var expiration = TimeSpan.FromMinutes(application.AccessTokenLifetimeMinutes);
-
         var saml2AuthnResponse = new Saml2AuthnResponse(config)
         {
             InResponseToAsString = context.Id,
+            // Always the REGISTERED ACS URL: a URL from the request is never trusted.
             Destination = new Uri(application.SamlAcsUrl!),
             Status = Saml2StatusCodes.Success,
-            ClaimsIdentity = identity,
-            SessionIndex = Guid.NewGuid().ToString(), // Generates a unique session for single-logout tracking
+            ClaimsIdentity = new ClaimsIdentity(claims),
+            SessionIndex = Guid.NewGuid().ToString(), // unique session id for single-logout tracking
         };
 
-        saml2AuthnResponse.CreateSecurityToken(application.SamlAcsUrl);
+        var issuedTokenLifetime =
+            application.AccessTokenLifetimeMinutes > 0
+                ? application.AccessTokenLifetimeMinutes
+                : 60;
+        saml2AuthnResponse.CreateSecurityToken(
+            appliesToAddress: application.SamlSpEntityId!,
+            issuedTokenLifetime: issuedTokenLifetime
+        );
 
         var binding = new Saml2PostBinding();
         if (!string.IsNullOrEmpty(context.RelayState))
@@ -131,34 +216,47 @@ public class SamlServerService : ISamlServerService
         return Task.FromResult<IActionResult>(binding.ToActionResult());
     }
 
+    /// <inheritdoc />
     public IActionResult GetMetadata()
     {
         var request = _httpContextAccessor.HttpContext!.Request;
-        var config = new Saml2Configuration
-        {
-            Issuer = $"{request.Scheme}://{request.Host}/api/v1/auth/saml/metadata",
-        };
+        var baseUrlResult = ResolveIdpBaseUrl(request);
+        if (baseUrlResult.IsFailure)
+            throw new InvalidOperationException(baseUrlResult.Error.Message);
+
+        var idpEntityIdResult = ResolveIdpEntityId(request);
+        if (idpEntityIdResult.IsFailure)
+            throw new InvalidOperationException(idpEntityIdResult.Error.Message);
+
+        var baseUrl = baseUrlResult.Value;
+        var signingCertificate = SamlCertificateHelper.GetIdpSigningCertificate(
+            _configuration,
+            _environment
+        );
+
+        var config = new Saml2Configuration { Issuer = idpEntityIdResult.Value };
+
+        // Publish only the public part so external SPs can verify our assertions.
+        var publicCertificate = X509CertificateLoader.LoadCertificate(signingCertificate.RawData);
 
         var entityDescriptor = new EntityDescriptor(config)
         {
             ValidUntil = 365,
             IdPSsoDescriptor = new IdPSsoDescriptor
             {
+                WantAuthnRequestsSigned = false,
+                SigningCertificates = new List<X509Certificate2> { publicCertificate },
                 SingleSignOnServices = new List<SingleSignOnService>
                 {
-                    new SingleSignOnService
+                    new()
                     {
                         Binding = ProtocolBindings.HttpRedirect,
-                        Location = new Uri(
-                            $"{request.Scheme}://{request.Host}/api/v1/auth/saml/sso"
-                        ),
+                        Location = new Uri(baseUrl + SsoRoute),
                     },
-                    new SingleSignOnService
+                    new()
                     {
                         Binding = ProtocolBindings.HttpPost,
-                        Location = new Uri(
-                            $"{request.Scheme}://{request.Host}/api/v1/auth/saml/sso"
-                        ),
+                        Location = new Uri(baseUrl + SsoRoute),
                     },
                 },
                 NameIDFormats = new List<Uri>
@@ -169,58 +267,6 @@ public class SamlServerService : ISamlServerService
             },
         };
 
-        // Note: For a production IdP, we MUST expose our public X509 certificate in the XML metadata
-        // using KeyDescriptor so external Service Providers can verify the assertions we send them.
-        // Due to the varying deployment environments of SCRIPE, this requires injecting an IOptions<SecuritySettings>
-        // to load the private/public keypair dynamically.
-
         return new Saml2Metadata(entityDescriptor).CreateMetadata().ToActionResult();
-    }
-
-    private Saml2Configuration CreateSaml2Configuration(
-        OAuthApplication application,
-        string host,
-        string scheme
-    )
-    {
-        var config = new Saml2Configuration
-        {
-            Issuer = $"https://{host}",
-            SingleSignOnDestination = new Uri(application.SamlAcsUrl!),
-            SignatureValidationCertificates = new List<X509Certificate2>(),
-            SignAuthnRequest = false,
-            CertificateValidationMode = System
-                .ServiceModel
-                .Security
-                .X509CertificateValidationMode
-                .None,
-            RevocationMode = X509RevocationMode.NoCheck,
-        };
-
-        // In a true enterprise IdP scenario, we must SIGN the SAML Assertion using our PRIVATE key.
-        // ITfoxtec requires setting SigningCertificate.
-        // For development or if no global key is provided, we would generate a temporary cert or load from vault.
-        // config.SigningCertificate = ...
-
-        if (!string.IsNullOrEmpty(application.SamlSpCertificate))
-        {
-            config.SignatureValidationCertificates.Add(
-                X509CertificateLoader.LoadCertificate(Convert.FromBase64String(application.SamlSpCertificate))
-            );
-        }
-
-        return config;
-    }
-
-    private static void ValidateApplication(OAuthApplication application)
-    {
-        if (application.Protocol != Domain.Enums.AuthProvider.Saml.ToString().ToLower())
-            throw new ArgumentException("Application is not configured for SAML.");
-
-        if (string.IsNullOrEmpty(application.SamlAcsUrl))
-            throw new ArgumentException("SAML ACS URL is required for SP configurations.");
-
-        if (string.IsNullOrEmpty(application.SamlSpEntityId))
-            throw new ArgumentException("SAML SP Entity ID is required.");
     }
 }

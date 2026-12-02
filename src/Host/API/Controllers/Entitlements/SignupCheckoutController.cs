@@ -1,10 +1,11 @@
-﻿using AstraFlow.Mediator;
 using API.Extensions;
 using API.Filters;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.CreateSignupCheckoutSession;
 using Entitlements.Application.Queries.Billing.GetSignupCheckoutStatus;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -38,22 +39,23 @@ public class SignupCheckoutController : ControllerBase
     /// Returns the hosted Checkout URL to which the frontend should redirect the user.
     /// </summary>
     [HttpPost("checkout")]
+    [AllowAnonymous]
     public async Task<IActionResult> CreateCheckoutSession(
         [FromBody] CreateSignupCheckoutRequest request,
-        CancellationToken ct)
+        CancellationToken ct = default
+    )
     {
         var cmd = new CreateSignupCheckoutSessionCommand(
             request.EditionId,
             request.BillingCycle,
             request.Currency,
             request.ContactEmail,
-            request.CompanyName);
+            request.CompanyName
+        );
 
         var result = await _sender.Send(cmd, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -61,16 +63,16 @@ public class SignupCheckoutController : ControllerBase
     /// Browser redirect is never treated as proof of payment.
     /// </summary>
     [HttpGet("checkout/status")]
+    [AllowAnonymous]
     [EnableRateLimiting("signup-status")]
     public async Task<IActionResult> GetCheckoutStatus(
         [FromQuery] string sessionId,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var result = await _sender.Send(new GetSignupCheckoutStatusQuery(sessionId), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }
 

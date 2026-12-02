@@ -1,18 +1,20 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Localization;
+using Identity.Application.Abstractions;
 using Identity.Application.DTOs.Menu;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="ToggleWorkspacePin"/> command.
+/// Executes the business operations for processing the <see cref="ToggleWorkspacePinCommand"/>.
 /// Integrates with atomic database tracking changes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWorkspacePinCommand, Result<TogglePinResponse>>
+public sealed class ToggleWorkspacePinCommandHandler
+    : IRequestHandler<ToggleWorkspacePinCommand, Result<TogglePinResponse>>
 {
     private readonly ICurrentUser _currentUser;
     private readonly IWorkspaceRepository _workspaceRepository;
@@ -20,14 +22,21 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IFeatureChecker _featureChecker;
+    private readonly ILocalizer? _l;
+    private readonly INavigationCacheStampService? _navCacheStampService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="ToggleWorkspacePinCommandHandler"/>.
+    /// </summary>
     public ToggleWorkspacePinCommandHandler(
         ICurrentUser currentUser,
         IWorkspaceRepository workspaceRepository,
         IAdminWorkspacePinRepository pinRepository,
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
-        IFeatureChecker featureChecker
+        IFeatureChecker featureChecker,
+        ILocalizer? localizer = null,
+        INavigationCacheStampService? navCacheStampService = null
     )
     {
         _currentUser = currentUser;
@@ -36,13 +45,33 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         _menuItemRepository = menuItemRepository;
         _unitOfWork = unitOfWork;
         _featureChecker = featureChecker;
+        _l = localizer;
+        _navCacheStampService = navCacheStampService;
     }
 
-    public async Task<Result<TogglePinResponse>> Handle(ToggleWorkspacePinCommand request, CancellationToken ct)
+    /// <summary>
+    /// Toggles whether a workspace is pinned for the currently authenticated administrator.
+    /// </summary>
+    public async Task<Result<TogglePinResponse>> Handle(
+        ToggleWorkspacePinCommand request,
+        CancellationToken ct
+    )
     {
         // Guard: must be authenticated as an admin
         if (_currentUser.Id is not Guid adminId)
-            return Error.Forbidden("auth.notAuthenticated", "You must be authenticated to pin workspaces.");
+            return Error.Forbidden(
+                "auth.notAuthenticated",
+                "You must be authenticated to pin workspaces."
+            );
+
+        if (_currentUser.IsImpersonating)
+            return Error.Forbidden(
+                ErrorCodes.ImpersonationWriteForbidden,
+                ResolveText(
+                    "auth.impersonationWriteForbidden",
+                    "Pinned workspaces cannot be modified while impersonating another admin."
+                )
+            );
 
         // 1. Validate the workspace exists
         var workspace = await _workspaceRepository.GetByKeyAsync(request.WorkspaceKey, ct);
@@ -58,17 +87,28 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
 
             // Without tenant context (platform admin before drill-down), all module workspaces
             // are locked — unconditional on FeatureFlag, matching Gate 3 in the other Menu
-            // handlers (GetMyMenuQueryHandler, BootstrapAdminPinsCommandHandler).
+            // handlers (GetAuthorizedNavigationQueryHandler, BootstrapAdminPinsCommandHandler).
             if (!tenantId.HasValue)
-                return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
+                return Error.Forbidden(
+                    "workspace.locked",
+                    "You do not have access to this workspace."
+                );
 
             if (!string.IsNullOrEmpty(workspace.FeatureFlag))
             {
-                var isUnlocked = _currentUser.IsSuperAdmin
-                    || await _featureChecker.IsEnabledAsync(tenantId.Value, workspace.FeatureFlag, ct);
+                var isUnlocked =
+                    _currentUser.IsSystemProtectedAdmin
+                    || await _featureChecker.IsEnabledAsync(
+                        tenantId.Value,
+                        workspace.FeatureFlag,
+                        ct
+                    );
 
                 if (!isUnlocked)
-                    return Error.Forbidden("workspace.locked", "You do not have access to this workspace.");
+                    return Error.Forbidden(
+                        "workspace.locked",
+                        "You do not have access to this workspace."
+                    );
             }
         }
 
@@ -82,7 +122,10 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         if (adminPermissions != null && !string.IsNullOrEmpty(workspace.RequiredPermission))
         {
             if (!adminPermissions.Contains(workspace.RequiredPermission))
-                return Error.Forbidden("workspace.accessDenied", "You do not have access to this workspace.");
+                return Error.Forbidden(
+                    "workspace.accessDenied",
+                    "You do not have access to this workspace."
+                );
         }
 
         // 2c. Gate 5: Auto-compute — admin must have ≥ 1 accessible menu item in the workspace.
@@ -94,23 +137,48 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
             var hasAccessibleItem = allMenuItems
                 .Where(m => m.WorkspaceId == workspace.Id)
                 .Any(m =>
-                    string.IsNullOrEmpty(m.Resource) ||
-                    adminPermissions.Contains($"{m.Resource}.view")
+                    string.IsNullOrEmpty(m.Resource)
+                    || adminPermissions.Contains($"{m.Resource}.view")
                 );
             if (!hasAccessibleItem)
-                return Error.Forbidden("workspace.noAccess", "You do not have access to any items in this workspace.");
+                return Error.Forbidden(
+                    "workspace.noAccess",
+                    "You do not have access to any items in this workspace."
+                );
         }
 
-        // 3. Check current pin state (scoped to current tenant context)
+        // 3. Check current pin state including soft-deleted rows (scoped to current tenant context)
         var tenantContext = _currentUser.TenantId;
-        var existingPin = await _pinRepository.GetAsync(adminId, tenantContext, workspace.Id, ct);
+        var existingPin = await _pinRepository.GetIncludingDeletedAsync(
+            adminId,
+            tenantContext,
+            workspace.Id,
+            ct
+        );
 
-        if (existingPin != null)
+        if (existingPin is { IsDeleted: false })
         {
-            // Unpin — hard delete (pins are ephemeral preferences, not business data)
+            // Unpin — soft-deleted by BaseDbContext on SaveChangesAsync
             _pinRepository.Remove(existingPin);
             await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
             return new TogglePinResponse(IsPinned: false, PinSortOrder: null);
+        }
+
+        if (existingPin is { IsDeleted: true })
+        {
+            // Re-pin — reactivate soft-deleted row in place to satisfy unique index
+            var reactivateSortOrder = await _pinRepository.GetNextSortOrderAsync(
+                adminId,
+                tenantContext,
+                ct
+            );
+            existingPin.Reactivate(reactivateSortOrder);
+            await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
+            return new TogglePinResponse(IsPinned: true, PinSortOrder: reactivateSortOrder);
         }
 
         // Pin — get next sort order and create the pin (scoped to tenant context)
@@ -121,10 +189,17 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         {
             await _pinRepository.AddAsync(newPin, ct);
             await _unitOfWork.SaveChangesAsync(ct);
+            if (_navCacheStampService is not null)
+                await _navCacheStampService.BumpUserAsync(adminId, ct);
         }
         catch (Exception ex) when (IsDuplicateKeyException(ex))
         {
-            var existingAfterRace = await _pinRepository.GetAsync(adminId, tenantContext, workspace.Id, ct);
+            var existingAfterRace = await _pinRepository.GetAsync(
+                adminId,
+                tenantContext,
+                workspace.Id,
+                ct
+            );
             return new TogglePinResponse(
                 IsPinned: true,
                 PinSortOrder: existingAfterRace?.SortOrder
@@ -149,14 +224,29 @@ public sealed class ToggleWorkspacePinCommandHandler : IRequestHandler<ToggleWor
         while (current != null)
         {
             var msg = current.Message;
-            if (msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
+            if (
+                msg.Contains("duplicate", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("unique", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("IX_AdminWorkspacePins", StringComparison.OrdinalIgnoreCase)
                 || msg.Contains("UNIQUE constraint", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase))
+                || msg.Contains("duplicate key", StringComparison.OrdinalIgnoreCase)
+            )
                 return true;
             current = current.InnerException;
         }
         return false;
+    }
+
+    private string ResolveText(string key, string fallback)
+    {
+        if (_l is null)
+            return fallback;
+
+        var localized = _l[key];
+        return
+            string.IsNullOrWhiteSpace(localized)
+            || string.Equals(localized, key, StringComparison.Ordinal)
+            ? fallback
+            : localized;
     }
 }

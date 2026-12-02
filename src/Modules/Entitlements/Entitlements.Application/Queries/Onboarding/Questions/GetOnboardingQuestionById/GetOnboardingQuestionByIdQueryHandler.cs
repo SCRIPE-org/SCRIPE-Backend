@@ -21,7 +21,8 @@ public sealed class GetOnboardingQuestionByIdQueryHandler
     public GetOnboardingQuestionByIdQueryHandler(
         IOnboardingQuestionRepository questionRepo,
         IIdEncryptionService idEncryption,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _questionRepo = questionRepo;
         _idEncryption = idEncryption;
@@ -29,19 +30,24 @@ public sealed class GetOnboardingQuestionByIdQueryHandler
     }
 
     public async Task<Result<AdminOnboardingQuestionResponse>> Handle(
-        GetOnboardingQuestionByIdQuery request, CancellationToken ct)
+        GetOnboardingQuestionByIdQuery request,
+        CancellationToken ct
+    )
     {
         // 1. Decrypt ID
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("onboarding question") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("onboarding question") }]
+            );
         }
         var id = decryptedId.Value;
 
         // 2. Load with options (no-tracking read)
-        var entity = await _questionRepo.AsNoTracking()
+        var entity = await _questionRepo
+            .AsNoTracking()
             .Include(q => q.Options)
             .FirstOrDefaultAsync(q => q.Id == id && !q.IsDeleted, ct);
 
@@ -51,8 +57,8 @@ public sealed class GetOnboardingQuestionByIdQueryHandler
         }
 
         // 3. Map to response DTO
-        var options = entity.Options
-            .Where(o => !o.IsDeleted)
+        var options = entity
+            .Options.Where(o => !o.IsDeleted)
             .OrderBy(o => o.SortOrder)
             .Select(o => new AdminAnswerOptionResponse(
                 Id: _idEncryption.Encrypt(o.Id),

@@ -8,9 +8,16 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IRoleRepository : IRepository<Role, Guid>
 {
+    /// <summary>Gets a role by its unique code within the active tenant scope.</summary>
     Task<Role?> GetByCodeAsync(string code, CancellationToken ct = default);
+
+    /// <summary>Loads a role together with its permission assignments.</summary>
     Task<Role?> GetWithPermissionsAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Lists all roles belonging to the specified tenant or platform scope.</summary>
     Task<IReadOnlyList<Role>> GetByTenantAsync(Guid? tenantId, CancellationToken ct = default);
+
+    /// <summary>Gets the super-admin role configured for the specified tenant or platform scope.</summary>
     Task<Role?> GetTenantSuperAdminRoleAsync(Guid? tenantId, CancellationToken ct = default);
 
     /// <summary>
@@ -19,7 +26,20 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// operate on tenant data from a system admin context (CurrentTenantId = null).
     /// </summary>
     Task<Role?> GetByIdIgnoringFiltersAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Checks whether a role code is already used by another role.</summary>
     Task<bool> CodeExistsAsync(string code, Guid? excludeId = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Checks whether a role code is already used within an explicit tenant scope (or platform scope
+    /// when <paramref name="tenantId"/> is null), bypassing ambient tenant query filters.
+    /// </summary>
+    Task<bool> CodeExistsAsync(
+        string code,
+        Guid? tenantId,
+        Guid? excludeId = null,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns the subset of requested role IDs that currently exists.
@@ -34,10 +54,7 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Retrieves active roles by ID in a single no-tracking query.
     /// Used by assignment flows that need role metadata for validation.
     /// </summary>
-    Task<IReadOnlyList<Role>> GetByIdsAsync(
-        IEnumerable<Guid> ids,
-        CancellationToken ct = default
-    );
+    Task<IReadOnlyList<Role>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken ct = default);
 
     /// <summary>
     /// Get paginated list of roles with server-side filtering.
@@ -54,6 +71,30 @@ public interface IRoleRepository : IRepository<Role, Guid>
         bool strictTenantFilter = false,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Get paginated, server-sorted list of roles using allowlisted column keys.
+    /// </summary>
+    Task<(IReadOnlyList<Role> Items, int TotalCount)> GetPagedAsync(
+        int page,
+        int pageSize,
+        Guid? tenantId,
+        string? search,
+        IReadOnlyList<Guid>? accessibleTenantIds,
+        bool strictTenantFilter,
+        string? sortBy,
+        string? sortDirection,
+        CancellationToken ct = default
+    ) =>
+        GetPagedAsync(
+            page,
+            pageSize,
+            tenantId,
+            search,
+            accessibleTenantIds,
+            strictTenantFilter,
+            ct
+        );
 
     /// <summary>
     /// Count how many admins have this role assigned
@@ -127,4 +168,24 @@ public interface IRoleRepository : IRepository<Role, Guid>
     /// Bulk soft delete roles by their IDs, skipping system and undeletable roles.
     /// </summary>
     Task<int> BulkDeleteAsync(IEnumerable<Guid> roleIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Updates <see cref="Role.DefaultLandingTarget"/> and advances concurrency tokens for all non-deleted roles
+    /// matching <paramref name="oldMenuTarget"/> before unit-of-work persistence.
+    /// </summary>
+    Task<int> UpdateLandingTargetByMenuSlugAsync(
+        string oldMenuTarget,
+        string newMenuTarget,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Retrieves an active non-deleted role matching <paramref name="code"/> for a specific tenant or
+    /// system-wide platform role (preferring the tenant-scoped role), ignoring ambient query filters.
+    /// </summary>
+    Task<Role?> GetByCodeForTenantOrSystemAsync(
+        string code,
+        Guid tenantId,
+        CancellationToken ct = default
+    );
 }

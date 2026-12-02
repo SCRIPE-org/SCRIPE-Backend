@@ -1,8 +1,9 @@
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Events;
 using Core.Domain.Abstractions;
 using Core.Domain.Events;
 using Identity.Domain.Interfaces;
-using AstraFlow.Mediator;
 using Microsoft.Extensions.Logging;
 
 namespace Identity.Application.Events;
@@ -19,18 +20,36 @@ public sealed class SubscriptionCanceledEventHandler
     private readonly ITenantRepository _tenantRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<SubscriptionCanceledEventHandler> _logger;
+    private readonly IVerifiedOriginEvaluator? _verifiedOriginEvaluator;
+    private readonly Core.Application.Abstractions.IAdminPermissionCache? _permissionCache;
+    private readonly Core.Application.Caching.ITenantFeatureCacheInvalidator? _featureCacheInvalidator;
+    private readonly ICacheService? _cacheService;
+    private readonly INavigationCacheStampService? _navCacheStampService;
+    private readonly IStaticNavigationCatalogInvalidator? _staticCatalogInvalidator;
 
     public SubscriptionCanceledEventHandler(
         IAdminRepository adminRepository,
         ITenantRepository tenantRepository,
         IUnitOfWork unitOfWork,
-        ILogger<SubscriptionCanceledEventHandler> logger
+        ILogger<SubscriptionCanceledEventHandler> logger,
+        IVerifiedOriginEvaluator? verifiedOriginEvaluator = null,
+        Core.Application.Abstractions.IAdminPermissionCache? permissionCache = null,
+        Core.Application.Caching.ITenantFeatureCacheInvalidator? featureCacheInvalidator = null,
+        ICacheService? cacheService = null,
+        INavigationCacheStampService? navCacheStampService = null,
+        IStaticNavigationCatalogInvalidator? staticCatalogInvalidator = null
     )
     {
         _adminRepository = adminRepository;
         _tenantRepository = tenantRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _verifiedOriginEvaluator = verifiedOriginEvaluator;
+        _permissionCache = permissionCache;
+        _featureCacheInvalidator = featureCacheInvalidator;
+        _cacheService = cacheService;
+        _navCacheStampService = navCacheStampService;
+        _staticCatalogInvalidator = staticCatalogInvalidator;
     }
 
     public async Task Handle(
@@ -39,6 +58,16 @@ public sealed class SubscriptionCanceledEventHandler
     )
     {
         var @event = notification.Event;
+
+        var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, ct);
+        if (tenant?.IsInternal == true)
+        {
+            _logger.LogWarning(
+                "Ignoring SubscriptionCanceledEvent for internal tenant {TenantId}.",
+                @event.TenantId
+            );
+            return;
+        }
 
         _logger.LogWarning(
             "SubscriptionCanceledEvent received for Tenant {TenantId}. Deactivating all admins permanently. Reason: {Reason}",
@@ -71,7 +100,6 @@ public sealed class SubscriptionCanceledEventHandler
         }
 
         // 2. Set Tenant.IsSuspended = true with reason (type = Canceled)
-        var tenant = await _tenantRepository.GetByIdAsync(@event.TenantId, ct);
         if (tenant != null)
         {
             // H3: Clear stale edition info on cancellation
@@ -126,5 +154,23 @@ public sealed class SubscriptionCanceledEventHandler
         }
 
         await _unitOfWork.SaveChangesAsync(ct);
+        _featureCacheInvalidator?.InvalidateTenant(@event.TenantId);
+        foreach (var childId in descendantIds)
+            _featureCacheInvalidator?.InvalidateTenant(childId);
+        _permissionCache?.InvalidateAll();
+        await SubscriptionCacheInvalidationHelper.InvalidateTenantSubscriptionCachesAsync(
+            @event.TenantId,
+            descendantIds,
+            _cacheService,
+            _navCacheStampService,
+            _staticCatalogInvalidator,
+            ct
+        );
+        if (_verifiedOriginEvaluator is not null)
+            await _verifiedOriginEvaluator.EvictTenantHierarchyAsync(
+                @event.TenantId,
+                descendantIds,
+                ct
+            );
     }
 }

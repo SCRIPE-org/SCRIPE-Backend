@@ -1,10 +1,11 @@
-﻿using Entitlements.Application.Commands.Overrides.SetOverrideCost;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Core.Domain.Enums;
-using Entitlements.Domain.Entities;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Core.Domain.Enums;
+using Entitlements.Application.Commands.Overrides.SetOverrideCost;
+using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands.Overrides.SetOverrideCost;
 
@@ -25,8 +26,11 @@ namespace Entitlements.Application.Commands.Overrides.SetOverrideCost;
 public sealed record SetOverrideCostCommand(string OverrideId, decimal AmountUsd, string? Reason)
     : ICommand,
         IInvalidatesCache,
-        IBlanketRestrictedWrite
+        IBlanketRestrictedWrite,
+        IIdempotentCommand
 {
+    public byte[]? RowVersion { get; set; }
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string[] CachePrefixesToInvalidate => ["Subscriptions:", "Pricing:"];
 
     /// <summary>

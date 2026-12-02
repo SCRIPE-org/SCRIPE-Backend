@@ -1,6 +1,6 @@
 using Analytics.Application.Commands.Events;
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
-using AwesomeAssertions;
 
 namespace Analytics.Application.Tests.Commands;
 

@@ -6,6 +6,4 @@ namespace CustomFields.Application.DTOs;
 /// length limits -- same reasoning as every other "search/bulk-fetch with a
 /// caller-supplied id list" endpoint convention in this codebase.
 /// </summary>
-public sealed record BulkOwnerIdsRequest(
-    IReadOnlyList<string>? OwnerIds
-);
+public sealed record BulkOwnerIdsRequest(IReadOnlyList<string>? OwnerIds);

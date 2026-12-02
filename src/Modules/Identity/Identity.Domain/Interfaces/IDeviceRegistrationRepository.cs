@@ -9,9 +9,21 @@ namespace Identity.Domain.Interfaces;
 /// </summary>
 public interface IDeviceRegistrationRepository : IRepository<DeviceRegistration, Guid>
 {
-    Task<DeviceRegistration?> GetByDeviceIdentifierAsync(string deviceIdentifier, CancellationToken ct = default);
+    /// <summary>Gets a device registration by its unique device identifier.</summary>
+    Task<DeviceRegistration?> GetByDeviceIdentifierAsync(
+        string deviceIdentifier,
+        CancellationToken ct = default
+    );
 
-    Task<IReadOnlyList<DeviceRegistration>> GetActiveForAdminAsync(Guid adminId, CancellationToken ct = default);
+    /// <summary>Lists active device registrations for an administrator.</summary>
+    Task<IReadOnlyList<DeviceRegistration>> GetActiveForAdminAsync(
+        Guid adminId,
+        CancellationToken ct = default
+    );
 
-    Task<IReadOnlyList<DeviceRegistration>> GetActiveForUserAsync(Guid userId, CancellationToken ct = default);
+    /// <summary>Lists active device registrations for a user.</summary>
+    Task<IReadOnlyList<DeviceRegistration>> GetActiveForUserAsync(
+        Guid userId,
+        CancellationToken ct = default
+    );
 }

@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using CustomFields.Application.Abstractions;
 using CustomFields.Application.Services;
@@ -28,7 +28,8 @@ namespace CustomFields.Application.Commands;
 /// endpoint reports, so the number an admin was shown before confirming is the number the server
 /// refused on.
 /// </summary>
-public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCustomFieldCommand, Result>
+public sealed class DeleteCustomFieldCommandHandler
+    : IRequestHandler<DeleteCustomFieldCommand, Result>
 {
     private readonly ICustomFieldRepository _repository;
     private readonly IFieldDefinitionRepository _fieldDefinitions;
@@ -45,7 +46,8 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
         IFieldUsageProbe usage,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _fieldDefinitions = fieldDefinitions;
@@ -80,7 +82,8 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("customField") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("customField") }]
+            );
         }
         var id = decrypted.Value;
 
@@ -123,12 +126,16 @@ public sealed class DeleteCustomFieldCommandHandler : IRequestHandler<DeleteCust
             {
                 return Error.Conflict(
                     ErrorCodes.HasDependentChildren,
-                    _l["customFields.usage.deleteWouldDestroyValues", new
-                    {
-                        key = entity.Key,
-                        values = snapshot.TotalValueCount + snapshot.LegacyValueCount,
-                        entityTypes = snapshot.ByEntityType.Count,
-                    }]);
+                    _l[
+                        "customFields.usage.deleteWouldDestroyValues",
+                        new
+                        {
+                            key = entity.Key,
+                            values = snapshot.TotalValueCount + snapshot.LegacyValueCount,
+                            entityTypes = snapshot.ByEntityType.Count,
+                        }
+                    ]
+                );
             }
         }
 

@@ -14,7 +14,8 @@ namespace Integrations.Infrastructure.BackgroundJobs;
 [JobOwnership("Integrations")]
 public class ApiKeyUsageLogCleanupJob(
     IntegrationsDbContext db,
-    ILogger<ApiKeyUsageLogCleanupJob> logger) : IAutoRegisteredJob
+    ILogger<ApiKeyUsageLogCleanupJob> logger
+) : IAutoRegisteredJob
 {
     public string JobId => "integrations-usage-log-cleanup";
     public string CronExpression => "0 2 * * *"; // 02:00 UTC daily
@@ -34,6 +35,8 @@ public class ApiKeyUsageLogCleanupJob(
 
         logger.LogInformation(
             "ApiKey log cleanup: deleted {Logs} usage logs and {Stats} daily stats",
-            logsDeleted, statsDeleted);
+            logsDeleted,
+            statsDeleted
+        );
     }
 }

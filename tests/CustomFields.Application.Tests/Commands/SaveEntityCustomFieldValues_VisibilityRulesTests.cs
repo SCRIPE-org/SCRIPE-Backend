@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -9,7 +10,6 @@ using CustomFields.Application.VisibilityRules;
 using CustomFields.Domain.Entities;
 using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -35,15 +35,20 @@ using ValueEntity = CustomFields.Domain.Entities.CustomFieldValue;
 public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
 {
     private readonly ICustomFieldRepository _definitions = Substitute.For<ICustomFieldRepository>();
-    private readonly ICustomFieldValueRepository _values = Substitute.For<ICustomFieldValueRepository>();
+    private readonly ICustomFieldValueRepository _values =
+        Substitute.For<ICustomFieldValueRepository>();
     private readonly IEntityTypeRegistry _entityTypes = Substitute.For<IEntityTypeRegistry>();
-    private readonly IEntityExistenceRegistry _existence = Substitute.For<IEntityExistenceRegistry>();
+    private readonly IEntityExistenceRegistry _existence =
+        Substitute.For<IEntityExistenceRegistry>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly ICustomFieldsUnitOfWork _unitOfWork = Substitute.For<ICustomFieldsUnitOfWork>();
+    private readonly ICustomFieldsUnitOfWork _unitOfWork =
+        Substitute.For<ICustomFieldsUnitOfWork>();
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
-    private readonly IFieldVersionRepository _fieldVersions = Substitute.For<IFieldVersionRepository>();
-    private readonly IFieldOptionRepository _fieldOptions = Substitute.For<IFieldOptionRepository>();
+    private readonly IFieldVersionRepository _fieldVersions =
+        Substitute.For<IFieldVersionRepository>();
+    private readonly IFieldOptionRepository _fieldOptions =
+        Substitute.For<IFieldOptionRepository>();
     private readonly IEntityFieldValueRepository _entityFieldValues =
         Substitute.For<IEntityFieldValueRepository>();
     private readonly IEntityFieldValueOptionRepository _entityFieldValueOptions =
@@ -62,65 +67,112 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
 
     public SaveEntityCustomFieldValues_VisibilityRulesTests()
     {
-        var registry = new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(_l),
-            new BooleanValueTypeHandler(_l),
-            new DateValueTypeHandler(_l),
-            new SelectValueTypeHandler(_l),
-            new MultiSelectValueTypeHandler(_l),
-        });
+        var registry = new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(_l, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(_l),
+                new BooleanValueTypeHandler(_l),
+                new DateValueTypeHandler(_l),
+                new SelectValueTypeHandler(_l),
+                new MultiSelectValueTypeHandler(_l),
+            }
+        );
 
         _handler = new SaveEntityCustomFieldValuesCommandHandler(
-            _definitions, _values, _entityTypes, _existence, _currentUser, _idEncryption, _unitOfWork,
-            _l, _fieldVersions, _fieldOptions, _entityFieldValues, _entityFieldValueOptions, registry,
+            _definitions,
+            _values,
+            _entityTypes,
+            _existence,
+            _currentUser,
+            _idEncryption,
+            _unitOfWork,
+            _l,
+            _fieldVersions,
+            _fieldOptions,
+            _entityFieldValues,
+            _entityFieldValueOptions,
+            registry,
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
             new CustomFieldRestrictionResolver(
-                _currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+                _currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             // The REAL loader over the substituted repositories, so these tests still exercise
             // the FieldVersion -> CustomField.Key translation rather than mocking it away.
             new FieldVisibilityRuleLoader(_fieldVersions, _rules),
             // The REAL evaluator. It is a pure function, so substituting it would make every
             // assertion below a statement about the mock rather than about the behaviour.
-            new FieldVisibilityEvaluator());
+            new FieldVisibilityEvaluator()
+        );
 
-        _entityTypes.Get("party.person").Returns(
-            new EntityTypeItem("party.person", "PartyKernel", "Party Person", "الشخص", "party-people"));
+        _entityTypes
+            .Get("party.person")
+            .Returns(
+                new EntityTypeItem(
+                    "party.person",
+                    "PartyKernel",
+                    "Party Person",
+                    "الشخص",
+                    "party-people"
+                )
+            );
         _currentUser.HasPermission("party-people.update").Returns(true);
         _currentUser.TenantId.Returns(TenantId);
         _currentUser.EffectiveTenantId.Returns(TenantId);
         _idEncryption.TryDecrypt("encrypted-owner-id").Returns(OwnerId);
-        _existence.ExistsAsync("party.person", OwnerId, TenantId, Arg.Any<CancellationToken>())
+        _existence
+            .ExistsAsync("party.person", OwnerId, TenantId, Arg.Any<CancellationToken>())
             .Returns(true);
 
         // Both fields have a Published FieldVersion twin. Rules hang off FieldVersion, so a twin is a
         // precondition for a rule to exist at all -- ruling R2a refuses rule creation without one.
         _fieldVersions
-            .GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new List<FieldVersion>
-            {
-                new()
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(
+                new List<FieldVersion>
                 {
-                    Id = ReasonVersionId, FieldDefinitionId = ReasonFieldId, VersionNumber = 1,
-                    Status = FieldVersionStatus.Published, ValueType = CustomFieldValueType.Text,
-                },
-                new()
-                {
-                    Id = StatusVersionId, FieldDefinitionId = StatusFieldId, VersionNumber = 1,
-                    Status = FieldVersionStatus.Published, ValueType = CustomFieldValueType.Text,
-                },
-            });
+                    new()
+                    {
+                        Id = ReasonVersionId,
+                        FieldDefinitionId = ReasonFieldId,
+                        VersionNumber = 1,
+                        Status = FieldVersionStatus.Published,
+                        ValueType = CustomFieldValueType.Text,
+                    },
+                    new()
+                    {
+                        Id = StatusVersionId,
+                        FieldDefinitionId = StatusFieldId,
+                        VersionNumber = 1,
+                        Status = FieldVersionStatus.Published,
+                        ValueType = CustomFieldValueType.Text,
+                    },
+                }
+            );
         _fieldOptions
-            .GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldOption>());
-        _entityFieldValues.GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _entityFieldValues
+            .GetByOwnerAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new List<EntityFieldValue>());
         _entityFieldValueOptions
             .GetByEntityFieldValueIdsAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<EntityFieldValueOption>());
-        _rules.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _rules
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVisibilityRule>());
     }
 
@@ -130,29 +182,43 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
     /// <summary>"status" (the operand) and "reason" (the rule's target), both optional Text.</summary>
     private void SetUpFields(bool reasonRequired = false)
     {
-        _definitions.GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
-            .Returns(new List<Entity>
-            {
-                new()
+        _definitions
+            .GetActiveByEntityTypeAsync("party.person", Arg.Any<CancellationToken>())
+            .Returns(
+                new List<Entity>
                 {
-                    Id = StatusFieldId, EntityTypeKey = "party.person", Key = "status",
-                    LabelEn = "Status", ValueType = CustomFieldValueType.Text, IsActive = true,
-                    // SortOrder puts the OPERAND first, which is the ordering that would expose an
-                    // inline (non-pre-pass) evaluation reading an already-mutated row.
-                    SortOrder = 0,
-                },
-                new()
-                {
-                    Id = ReasonFieldId, EntityTypeKey = "party.person", Key = "reason",
-                    LabelEn = "Termination Reason", ValueType = CustomFieldValueType.Text,
-                    IsActive = true, IsRequired = reasonRequired, SortOrder = 1,
-                },
-            });
+                    new()
+                    {
+                        Id = StatusFieldId,
+                        EntityTypeKey = "party.person",
+                        Key = "status",
+                        LabelEn = "Status",
+                        ValueType = CustomFieldValueType.Text,
+                        IsActive = true,
+                        // SortOrder puts the OPERAND first, which is the ordering that would expose an
+                        // inline (non-pre-pass) evaluation reading an already-mutated row.
+                        SortOrder = 0,
+                    },
+                    new()
+                    {
+                        Id = ReasonFieldId,
+                        EntityTypeKey = "party.person",
+                        Key = "reason",
+                        LabelEn = "Termination Reason",
+                        ValueType = CustomFieldValueType.Text,
+                        IsActive = true,
+                        IsRequired = reasonRequired,
+                        SortOrder = 1,
+                    },
+                }
+            );
     }
 
     /// <summary>Seeds stored values for both fields and returns the two tracked rows.</summary>
     private (ValueEntity Status, ValueEntity Reason) SetUpStoredValues(
-        string? status, string? reason)
+        string? status,
+        string? reason
+    )
     {
         var statusRow = new ValueEntity
         {
@@ -168,7 +234,8 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
             TenantId = TenantId,
             ValueText = reason,
         };
-        _values.GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
+        _values
+            .GetByOwnerAsync("party.person", OwnerId, Arg.Any<CancellationToken>())
             .Returns(new List<ValueEntity> { statusRow, reasonRow });
         return (statusRow, reasonRow);
     }
@@ -176,21 +243,29 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
     /// <summary>A rule making "reason" visible only when "status" equals the given value.</summary>
     private void RuleReasonVisibleWhenStatusEquals(string comparand)
     {
-        SetRules(new FieldVisibilityRule
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            FieldVersionId = ReasonVersionId,
-            RuleType = FieldVisibilityRuleType.Context,
-            ExpressionJson =
-                "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"status\",\"operator\":\"equals\","
-                + "\"value\":\"" + comparand + "\"}}",
-            Priority = 0,
-        });
+        SetRules(
+            new FieldVisibilityRule
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                FieldVersionId = ReasonVersionId,
+                RuleType = FieldVisibilityRuleType.Context,
+                ExpressionJson =
+                    "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"status\",\"operator\":\"equals\","
+                    + "\"value\":\""
+                    + comparand
+                    + "\"}}",
+                Priority = 0,
+            }
+        );
     }
 
     private void SetRules(params FieldVisibilityRule[] rules) =>
-        _rules.GetByVersionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+        _rules
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(rules.ToList());
 
     // ── The three ways a client reaches a hidden field. All three must preserve. ────────────────
@@ -205,7 +280,9 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         RuleReasonVisibleWhenStatusEquals("terminated");
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "active" }), CancellationToken.None);
+            Command(new() { ["status"] = "active" }),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         reason.ValueText.Should().Be("resigned");
@@ -223,7 +300,9 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         RuleReasonVisibleWhenStatusEquals("terminated");
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "active", ["reason"] = null }), CancellationToken.None);
+            Command(new() { ["status"] = "active", ["reason"] = null }),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         reason.ValueText.Should().Be("resigned");
@@ -242,7 +321,8 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
 
         var result = await _handler.Handle(
             Command(new() { ["status"] = "active", ["reason"] = "attacker value" }),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         // A success Result in this codebase still carries a default Error instance, so IsFailure is
         // the meaningful assertion -- and SaveChanges proves the request COMMITTED rather than being
@@ -267,7 +347,8 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
 
         var result = await _handler.Handle(
             Command(new() { ["status"] = "terminated", ["reason"] = "redundancy" }),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         status.ValueText.Should().Be("terminated");
@@ -285,7 +366,9 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         RuleReasonVisibleWhenStatusEquals("terminated");
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "active" }), CancellationToken.None);
+            Command(new() { ["status"] = "active" }),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         status.ValueText.Should().Be("active");
@@ -302,7 +385,9 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         RuleReasonVisibleWhenStatusEquals("terminated");
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "terminated" }), CancellationToken.None);
+            Command(new() { ["status"] = "terminated" }),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         // Visible and omitted -> cleared. The user saw an empty field and saved it empty.
@@ -338,7 +423,9 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         var (_, reason) = SetUpStoredValues(status: "active", reason: "resigned");
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "active" }), CancellationToken.None);
+            Command(new() { ["status"] = "active" }),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         reason.ValueText.Should().BeNull();
@@ -351,18 +438,22 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         // ignoring would silently show a field an administrator asked to hide.
         SetUpFields();
         var (_, reason) = SetUpStoredValues(status: "active", reason: "resigned");
-        SetRules(new FieldVisibilityRule
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            FieldVersionId = ReasonVersionId,
-            RuleType = FieldVisibilityRuleType.Context,
-            ExpressionJson = "{ not json",
-            Priority = 0,
-        });
+        SetRules(
+            new FieldVisibilityRule
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                FieldVersionId = ReasonVersionId,
+                RuleType = FieldVisibilityRuleType.Context,
+                ExpressionJson = "{ not json",
+                Priority = 0,
+            }
+        );
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "active" }), CancellationToken.None);
+            Command(new() { ["status"] = "active" }),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         reason.ValueText.Should().Be("resigned");
@@ -376,11 +467,16 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         SetUpFields();
         var (_, reason) = SetUpStoredValues(status: "active", reason: "resigned");
         _fieldVersions
-            .GetByDefinitionIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .GetByDefinitionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(new List<FieldVersion>());
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "active" }), CancellationToken.None);
+            Command(new() { ["status"] = "active" }),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         // Visible, omitted, therefore cleared -- the pre-wave behaviour.
@@ -389,8 +485,12 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         // definition has a Published version, so a twin-less entity type costs zero rule queries. Safe
         // because ruling R2a refuses rule creation for a twin-less field, making "no version" a
         // provable "no rules can exist" rather than an assumption.
-        await _rules.DidNotReceive().GetByVersionIdsAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _rules
+            .DidNotReceive()
+            .GetByVersionIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Fact]
@@ -403,10 +503,13 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         var (_, reason) = SetUpStoredValues(status: "active", reason: "resigned");
         RuleReasonVisibleWhenStatusEquals("terminated");
         _currentUser.RestrictedFields.Returns(
-            new Dictionary<string, List<string>> { ["party-people"] = new() { "reason" } });
+            new Dictionary<string, List<string>> { ["party-people"] = new() { "reason" } }
+        );
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "active", ["reason"] = "x" }), CancellationToken.None);
+            Command(new() { ["status"] = "active", ["reason"] = "x" }),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.Forbidden);
@@ -427,7 +530,9 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         RuleReasonVisibleWhenStatusEquals("terminated");
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "active" }), CancellationToken.None);
+            Command(new() { ["status"] = "active" }),
+            CancellationToken.None
+        );
 
         result.IsFailure.Should().BeTrue();
         result.Error!.Type.Should().Be(ErrorType.Validation);
@@ -443,7 +548,9 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         RuleReasonVisibleWhenStatusEquals("terminated");
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "on leave" }), CancellationToken.None);
+            Command(new() { ["status"] = "on leave" }),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         status.ValueText.Should().Be("on leave");
@@ -457,20 +564,24 @@ public sealed class SaveEntityCustomFieldValues_VisibilityRulesTests
         // is a VALID Context payload that WOULD be satisfied, so this fails if the type is ignored.
         SetUpFields();
         var (_, reason) = SetUpStoredValues(status: "active", reason: "resigned");
-        SetRules(new FieldVisibilityRule
-        {
-            Id = Guid.NewGuid(),
-            TenantId = TenantId,
-            FieldVersionId = ReasonVersionId,
-            RuleType = FieldVisibilityRuleType.Permission,
-            ExpressionJson =
-                "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"status\",\"operator\":\"equals\","
-                + "\"value\":\"active\"}}",
-            Priority = 0,
-        });
+        SetRules(
+            new FieldVisibilityRule
+            {
+                Id = Guid.NewGuid(),
+                TenantId = TenantId,
+                FieldVersionId = ReasonVersionId,
+                RuleType = FieldVisibilityRuleType.Permission,
+                ExpressionJson =
+                    "{\"version\":1,\"visibleWhen\":{\"fieldKey\":\"status\",\"operator\":\"equals\","
+                    + "\"value\":\"active\"}}",
+                Priority = 0,
+            }
+        );
 
         var result = await _handler.Handle(
-            Command(new() { ["status"] = "active" }), CancellationToken.None);
+            Command(new() { ["status"] = "active" }),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         reason.ValueText.Should().Be("resigned");

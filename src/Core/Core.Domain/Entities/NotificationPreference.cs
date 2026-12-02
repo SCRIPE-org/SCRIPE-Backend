@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Domain.Abstractions;
 using Core.Domain.Enums;
+using Core.Domain.Primitives;
 
 namespace Core.Domain.Entities;
 
@@ -7,10 +9,8 @@ namespace Core.Domain.Entities;
 /// User-level notification delivery preference per channel and category.
 /// Allows users to mute specific categories or set quiet hours.
 /// </summary>
-public class NotificationPreference
+public class NotificationPreference : AuditableEntity<Guid>, IConcurrencyAwareEntity
 {
-    public Guid Id { get; set; }
-
     /// <summary>
     /// The user who owns this preference.
     /// </summary>
@@ -40,4 +40,14 @@ public class NotificationPreference
     /// Optional quiet hours end time (e.g., 08:00).
     /// </summary>
     public TimeSpan? QuietHoursEnd { get; set; }
+
+    /// <summary>
+    /// Portable optimistic concurrency token across PostgreSQL, SQL Server, and Oracle.
+    /// </summary>
+    public byte[]? RowVersion { get; private set; } = Guid.NewGuid().ToByteArray();
+
+    /// <summary>
+    /// Advances the optimistic concurrency token on mutation.
+    /// </summary>
+    public void AdvanceRowVersion() => RowVersion = Guid.NewGuid().ToByteArray();
 }

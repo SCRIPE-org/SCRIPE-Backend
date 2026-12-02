@@ -17,10 +17,9 @@ public abstract class IntegrationsDbContext : BaseDbContext
     protected IntegrationsDbContext(
         DbContextOptions options,
         DatabaseOptions databaseOptions,
-        ICurrentUser? currentUser = null)
-        : base(options, databaseOptions, currentUser)
-    {
-    }
+        ICurrentUser? currentUser = null
+    )
+        : base(options, databaseOptions, currentUser) { }
 
     /// <summary>
     /// The logical module name used for schema and connection resolution.
@@ -35,8 +34,10 @@ public abstract class IntegrationsDbContext : BaseDbContext
     // ── DbSets ──────────────────────────────────────────────
     public DbSet<Integration> Integrations => Set<Integration>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
-    public DbSet<Core.Domain.Entities.WebhookSubscription> WebhookSubscriptions => Set<Core.Domain.Entities.WebhookSubscription>();
-    public DbSet<Core.Domain.Entities.WebhookDeliveryLog> WebhookDeliveryLogs => Set<Core.Domain.Entities.WebhookDeliveryLog>();
+    public DbSet<Core.Domain.Entities.WebhookSubscription> WebhookSubscriptions =>
+        Set<Core.Domain.Entities.WebhookSubscription>();
+    public DbSet<Core.Domain.Entities.WebhookDeliveryLog> WebhookDeliveryLogs =>
+        Set<Core.Domain.Entities.WebhookDeliveryLog>();
     public DbSet<ApiKeyUsageLog> ApiKeyUsageLogs => Set<ApiKeyUsageLog>();
     public DbSet<ApiKeyDailyStats> ApiKeyDailyStats => Set<ApiKeyDailyStats>();
     public DbSet<ApiKeyScopeChangeLog> ApiKeyScopeChangeLogs => Set<ApiKeyScopeChangeLog>();
@@ -48,29 +49,19 @@ public abstract class IntegrationsDbContext : BaseDbContext
         ApplyTenantFilters(modelBuilder);
 
         // WebhookDeliveryLog carries no literal "TenantId" property of its own — it has
-        // EventTenantId instead, a deliberately different concept (the SUBJECT tenant an
-        // event is about, not an owning tenant; see WebhookDeliveryLog.cs), so the generic
-        // reflection-based ApplyTenantFilters sweep above cannot and does not pick it up.
-        // Every current read path re-derives and checks the parent WebhookSubscription's
-        // tenant manually before returning a log to a caller, which is correct today, but
-        // leaves the repository itself with zero structural protection (WebhookRepository.
-        // GetDeliveryLogByIdAsync applies no filter of its own at all). Add an explicit
-        // ambient filter through the owning subscription so this is safe by construction
-        // instead of by caller discipline — same "tenantId == null || tenantId == current"
-        // shape ApplyTenantFilterForEntity uses, just resolved via the FK navigation instead
-        // of a direct column since WebhookDeliveryLog doesn't own a real tenant column.
-        //
-        // Background jobs that legitimately need to see delivery logs across every tenant
-        // (WebhookRetryJob's due-retry poll, WebhookLogCleanupJob's retention sweep) run with
-        // no ambient tenant context, so CurrentTenantId is null there — WITHOUT an explicit
-        // .IgnoreQueryFilters() they would silently collapse to "subscription.TenantId ==
-        // null" only, i.e. global-scope subscriptions, permanently starving every real
-        // tenant's retries/cleanup. This is the exact "NEW-P0-4" failure shape already fixed
-        // once for WebhookSubscription itself (see WebhookRetryJob.cs) — both repository
-        // methods behind those jobs (GetDueRetriesAsync, CleanupOldLogsAsync) and the two
-        // system-wide log queries inside GetHealthSummaryAsync have been given
-        // .IgnoreQueryFilters() alongside this change for exactly that reason.
-        modelBuilder.Entity<Core.Domain.Entities.WebhookDeliveryLog>().HasQueryFilter(log =>
-            log.Subscription.TenantId == null || log.Subscription.TenantId == CurrentTenantId);
+        // EventTenantId instead (the SUBJECT tenant an event is about, not the owning tenant),
+        // so the generic reflection-based ApplyTenantFilters sweep above does not pick it up.
+        // Add an explicit exact-match ambient filter through the owning subscription:
+        // - Tenant contexts (CurrentTenantId != null) ONLY see logs for subscriptions owned
+        //   by CurrentTenantId — never platform-global (Subscription.TenantId == null) logs.
+        // - Platform contexts (CurrentTenantId == null) ONLY see platform-global logs unless
+        //   the caller explicitly opts into cross-tenant visibility via .IgnoreQueryFilters()
+        //   (e.g., WebhookRetryJob, WebhookLogCleanupJob, GetHealthSummaryAsync).
+        modelBuilder
+            .Entity<Core.Domain.Entities.WebhookDeliveryLog>()
+            .HasQueryFilter(log =>
+                (CurrentTenantId == null && log.Subscription.TenantId == null)
+                || (CurrentTenantId != null && log.Subscription.TenantId == CurrentTenantId)
+            );
     }
 }

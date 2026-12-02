@@ -5,7 +5,8 @@ namespace CatalogPricing.Application.Commands;
 /// <summary>
 /// Validator for ConfigureResourceRentalPriceCommand.
 /// </summary>
-public sealed class ConfigureResourceRentalPriceCommandValidator : AbstractValidator<ConfigureResourceRentalPriceCommand>
+public sealed class ConfigureResourceRentalPriceCommandValidator
+    : AbstractValidator<ConfigureResourceRentalPriceCommand>
 {
     public ConfigureResourceRentalPriceCommandValidator()
     {

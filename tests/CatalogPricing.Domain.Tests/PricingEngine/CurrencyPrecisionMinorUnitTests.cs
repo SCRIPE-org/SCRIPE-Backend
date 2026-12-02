@@ -1,5 +1,5 @@
+using AstraFlow.Assertions;
 using CatalogPricing.Domain.PricingEngine;
-using AwesomeAssertions;
 
 namespace CatalogPricing.Domain.Tests.PricingEngine;
 
@@ -40,15 +40,25 @@ public sealed class CurrencyPrecisionMinorUnitTests
     /// too — the set is closed, not a sample.
     /// </summary>
     private static readonly string[] ThreeDecimal =
-        ["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"];
+    [
+        "BHD",
+        "IQD",
+        "JOD",
+        "KWD",
+        "LYD",
+        "OMR",
+        "TND",
+    ];
 
     [Fact]
     public void ThreeDecimalCurrencies_AreExactlyTheSevenIsoAssignsThreeMinorUnits()
     {
         foreach (var code in ThreeDecimal)
         {
-            CurrencyPrecision.MinorUnitDigits(code).Should().Be(
-                3, $"ISO 4217 assigns three minor units to {code}");
+            CurrencyPrecision
+                .MinorUnitDigits(code)
+                .Should()
+                .Be(3, $"ISO 4217 assigns three minor units to {code}");
         }
     }
 
@@ -74,7 +84,10 @@ public sealed class CurrencyPrecisionMinorUnitTests
     [InlineData("LYD", 1000.5554, 1000.555)]
     [InlineData("BHD", 1000.5554, 1000.555)]
     public void AThreeDecimalAmount_KeepsItsThirdSubunitDigit(
-        string code, decimal amount, decimal expected)
+        string code,
+        decimal amount,
+        decimal expected
+    )
     {
         CurrencyPrecision.Round(amount, code).Should().Be(expected);
     }

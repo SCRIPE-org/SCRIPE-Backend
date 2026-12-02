@@ -15,16 +15,28 @@ internal static class EffectiveWindow
     public static void Validate(DateTime effectiveFromUtc, DateTime? effectiveToUtc)
     {
         if (effectiveFromUtc.Kind != DateTimeKind.Utc)
-            throw new ArgumentException("EffectiveFromUtc must be DateTimeKind.Utc.", nameof(effectiveFromUtc));
+            throw new ArgumentException(
+                "EffectiveFromUtc must be DateTimeKind.Utc.",
+                nameof(effectiveFromUtc)
+            );
         if (effectiveToUtc is { Kind: not DateTimeKind.Utc })
-            throw new ArgumentException("EffectiveToUtc must be DateTimeKind.Utc.", nameof(effectiveToUtc));
+            throw new ArgumentException(
+                "EffectiveToUtc must be DateTimeKind.Utc.",
+                nameof(effectiveToUtc)
+            );
         if (effectiveToUtc is not null && effectiveToUtc.Value <= effectiveFromUtc)
-            throw new ArgumentException("EffectiveToUtc must be strictly after EffectiveFromUtc.", nameof(effectiveToUtc));
+            throw new ArgumentException(
+                "EffectiveToUtc must be strictly after EffectiveFromUtc.",
+                nameof(effectiveToUtc)
+            );
     }
 
     /// <summary>True when <paramref name="asOfUtc"/> falls within
     /// <c>[effectiveFromUtc, effectiveToUtc)</c>. A null <paramref name="effectiveToUtc"/> means
     /// open-ended (still effective).</summary>
-    public static bool IsEffective(DateTime effectiveFromUtc, DateTime? effectiveToUtc, DateTime asOfUtc) =>
-        effectiveFromUtc <= asOfUtc && (effectiveToUtc is null || asOfUtc < effectiveToUtc.Value);
+    public static bool IsEffective(
+        DateTime effectiveFromUtc,
+        DateTime? effectiveToUtc,
+        DateTime asOfUtc
+    ) => effectiveFromUtc <= asOfUtc && (effectiveToUtc is null || asOfUtc < effectiveToUtc.Value);
 }

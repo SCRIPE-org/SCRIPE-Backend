@@ -17,6 +17,7 @@ namespace CustomFields.Application.Tests.ValueTypes;
 public sealed class DurationValueTypeHandlerTests
 {
     private readonly ILocalizer _localizer = Substitute.For<ILocalizer>();
+
     private DurationValueTypeHandler CreateHandler() => new(_localizer);
 
     [Fact]
@@ -96,8 +97,13 @@ public sealed class DurationValueTypeHandlerTests
     [InlineData(-1000)]
     public void Validate_Rejects_NegativeNumbers(decimal input)
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Duration, Key = "setupBuffer" };
-        _localizer["customFields.values.durationNegative", Arg.Any<object>()].Returns("Must not be negative");
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Duration,
+            Key = "setupBuffer",
+        };
+        _localizer["customFields.values.durationNegative", Arg.Any<object>()]
+            .Returns("Must not be negative");
 
         var result = CreateHandler().Validate(input, definition);
 
@@ -120,8 +126,13 @@ public sealed class DurationValueTypeHandlerTests
     [Fact]
     public void Validate_ShouldFail_ForNonNumericString()
     {
-        var definition = new CustomField { ValueType = CustomFieldValueType.Duration, Key = "setupBuffer" };
-        _localizer["customFields.values.durationExpected", Arg.Any<object>()].Returns("Number expected");
+        var definition = new CustomField
+        {
+            ValueType = CustomFieldValueType.Duration,
+            Key = "setupBuffer",
+        };
+        _localizer["customFields.values.durationExpected", Arg.Any<object>()]
+            .Returns("Number expected");
 
         var result = CreateHandler().Validate("not-a-number", definition);
 
@@ -132,12 +143,31 @@ public sealed class DurationValueTypeHandlerTests
     [Fact]
     public void Write_ShouldSetNumberColumnOnly()
     {
-        string? text = "x"; decimal? number = null; bool? boolean = true; DateTime? date = DateTime.UtcNow;
-        DateOnly? dateOnly = new(2020, 1, 1); string? timeZoneId = "sentinel"; string? longText = "sentinel"; string? currencyCode = "sentinel";
+        string? text = "x";
+        decimal? number = null;
+        bool? boolean = true;
+        DateTime? date = DateTime.UtcNow;
+        DateOnly? dateOnly = new(2020, 1, 1);
+        string? timeZoneId = "sentinel";
+        string? longText = "sentinel";
+        string? currencyCode = "sentinel";
 
-        CreateHandler().Write(90m, new ValueColumnWriter(
-            v => text = v, v => number = v, v => boolean = v, v => date = v,
-            v => dateOnly = v, v => timeZoneId = v, v => longText = v, v => currencyCode = v, _ => { }, _ => { }));
+        CreateHandler()
+            .Write(
+                90m,
+                new ValueColumnWriter(
+                    v => text = v,
+                    v => number = v,
+                    v => boolean = v,
+                    v => date = v,
+                    v => dateOnly = v,
+                    v => timeZoneId = v,
+                    v => longText = v,
+                    v => currencyCode = v,
+                    _ => { },
+                    _ => { }
+                )
+            );
 
         number.Should().Be(90m);
         text.Should().BeNull();
@@ -151,8 +181,12 @@ public sealed class DurationValueTypeHandlerTests
 
     [Fact]
     public void Project_ShouldReturnNumberColumn() =>
-        CreateHandler().Project(new ValueColumnReader(null, 90m, null, null, null, null, null, null, null, null))
-            .Should().Be(90m);
+        CreateHandler()
+            .Project(
+                new ValueColumnReader(null, 90m, null, null, null, null, null, null, null, null)
+            )
+            .Should()
+            .Be(90m);
 
     [Fact]
     public void IsEmpty_ShouldBeTrue_ForNullOrWhitespace()

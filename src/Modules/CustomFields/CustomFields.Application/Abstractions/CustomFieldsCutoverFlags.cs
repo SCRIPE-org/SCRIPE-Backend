@@ -11,5 +11,6 @@ namespace CustomFields.Application.Abstractions;
 /// </summary>
 public static class CustomFieldsCutoverFlags
 {
-    public static string FlagNameFor(string entityTypeKey) => $"CustomFields.Cutover.{entityTypeKey}";
+    public static string FlagNameFor(string entityTypeKey) =>
+        $"CustomFields.Cutover.{entityTypeKey}";
 }

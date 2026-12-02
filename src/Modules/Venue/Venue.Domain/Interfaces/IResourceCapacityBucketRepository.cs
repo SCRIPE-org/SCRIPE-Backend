@@ -21,7 +21,11 @@ public interface IResourceCapacityBucketRepository : IRepository<Entity, Guid>
     /// and make the subsequent negative delta invalid.
     /// </summary>
     Task<Entity?> GetExistingAsync(
-        Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default);
+        Guid tenantId,
+        Guid resourceId,
+        DateTime bucketStartUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Returns the bucket row for <c>(TenantId, ResourceId, BucketStartUtc)</c>, creating it with
@@ -30,7 +34,12 @@ public interface IResourceCapacityBucketRepository : IRepository<Entity, Guid>
     /// so callers always drive further mutation through <see cref="TryApplyDeltaAsync"/>, never
     /// through the change tracker.
     /// </summary>
-    Task<Entity> GetOrCreateAsync(Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default);
+    Task<Entity> GetOrCreateAsync(
+        Guid tenantId,
+        Guid resourceId,
+        DateTime bucketStartUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Applies the D-24 compare-and-swap:
@@ -47,7 +56,8 @@ public interface IResourceCapacityBucketRepository : IRepository<Entity, Guid>
         DateTime bucketStartUtc,
         int newConsumedQuantity,
         int observedVersion,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Background-job counterpart of <see cref="GetOrCreateAsync"/> — reads the bucket row for
@@ -59,7 +69,11 @@ public interface IResourceCapacityBucketRepository : IRepository<Entity, Guid>
     /// an error, never as "nothing to release".
     /// </summary>
     Task<Entity?> GetExistingIgnoreFiltersAsync(
-        Guid tenantId, Guid resourceId, DateTime bucketStartUtc, CancellationToken ct = default);
+        Guid tenantId,
+        Guid resourceId,
+        DateTime bucketStartUtc,
+        CancellationToken ct = default
+    );
 
     /// <summary>
     /// Background-job counterpart of <see cref="TryApplyDeltaAsync"/> — the same D-24
@@ -75,5 +89,6 @@ public interface IResourceCapacityBucketRepository : IRepository<Entity, Guid>
         DateTime bucketStartUtc,
         int newConsumedQuantity,
         int observedVersion,
-        CancellationToken ct = default);
+        CancellationToken ct = default
+    );
 }

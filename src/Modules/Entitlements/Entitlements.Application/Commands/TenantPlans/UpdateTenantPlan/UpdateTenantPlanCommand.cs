@@ -1,9 +1,10 @@
-﻿using Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
+﻿using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
-using Entitlements.Application.DTOs;
 using Core.Application.Common;
+using Core.Application.Idempotency;
+using Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
+using Entitlements.Application.DTOs;
 
 namespace Entitlements.Application.Commands.TenantPlans.UpdateTenantPlan;
 
@@ -50,8 +51,9 @@ public sealed record UpdateTenantPlanCommand(
     int SortOrder,
     IReadOnlyList<UpsertTenantPlanFeatureRequest>? Features,
     IReadOnlyList<UpsertTenantPlanPriceRequest>? Prices
-) : ICommand, IInvalidatesCache, IWebhookEmitter, IBlanketRestrictedWrite
+) : ICommand, IInvalidatesCache, IWebhookEmitter, IBlanketRestrictedWrite, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public byte[]? RowVersion { get; set; }
 
     public string[] CachePrefixesToInvalidate => ["TenantPlans:"];

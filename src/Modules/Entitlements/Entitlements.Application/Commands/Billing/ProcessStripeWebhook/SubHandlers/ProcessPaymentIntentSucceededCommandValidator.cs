@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Billing.ProcessStripeWebhook.SubHand
 /// <summary>
 /// Validator for ProcessPaymentIntentSucceededCommand.
 /// </summary>
-public sealed class ProcessPaymentIntentSucceededCommandValidator : AbstractValidator<ProcessPaymentIntentSucceededCommand>
+public sealed class ProcessPaymentIntentSucceededCommandValidator
+    : AbstractValidator<ProcessPaymentIntentSucceededCommand>
 {
     public ProcessPaymentIntentSucceededCommandValidator()
     {

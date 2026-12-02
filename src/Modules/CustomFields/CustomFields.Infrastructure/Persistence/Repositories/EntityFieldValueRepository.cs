@@ -16,7 +16,10 @@ public class EntityFieldValueRepository : Repository<Entity, Guid>, IEntityField
         : base(context) { }
 
     public async Task<IReadOnlyList<Entity>> GetByOwnerAsync(
-        string entityTypeKey, Guid ownerId, CancellationToken ct = default)
+        string entityTypeKey,
+        Guid ownerId,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
             .Where(v => v.EntityTypeKey == entityTypeKey && v.OwnerEntityId == ownerId)
@@ -24,30 +27,44 @@ public class EntityFieldValueRepository : Repository<Entity, Guid>, IEntityField
     }
 
     public async Task<IReadOnlyList<Entity>> GetByOwnersAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> ownerIds, CancellationToken ct = default)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> ownerIds,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryable()
-            .Where(v => v.EntityTypeKey == entityTypeKey && ownerIds.Contains(v.OwnerEntityId) && !v.IsDeleted)
+            .Where(v =>
+                v.EntityTypeKey == entityTypeKey
+                && ownerIds.Contains(v.OwnerEntityId)
+                && !v.IsDeleted
+            )
             .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Entity>> GetByOwnersIgnoringTenantAsync(
-        string entityTypeKey, IReadOnlyCollection<Guid> ownerIds, CancellationToken ct = default)
+        string entityTypeKey,
+        IReadOnlyCollection<Guid> ownerIds,
+        CancellationToken ct = default
+    )
     {
         return await AsQueryableIgnoreFilters()
             .Where(v => v.EntityTypeKey == entityTypeKey && ownerIds.Contains(v.OwnerEntityId))
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Guid>> GetAllIdsIgnoringTenantAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<Guid>> GetAllIdsIgnoringTenantAsync(
+        CancellationToken ct = default
+    )
     {
-        return await AsNoTrackingIgnoreFilters()
-            .Select(v => v.Id)
-            .ToListAsync(ct);
+        return await AsNoTrackingIgnoreFilters().Select(v => v.Id).ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<Entity>> GetPageByDefinitionIgnoringTenantAsync(
-        Guid fieldDefinitionId, int skip, int take, CancellationToken ct = default)
+        Guid fieldDefinitionId,
+        int skip,
+        int take,
+        CancellationToken ct = default
+    )
     {
         // AsQueryableIgnoreFilters, NOT AsNoTrackingIgnoreFilters: the caller converts these rows in
         // place, so they must be tracked. IgnoreQueryFilters drops the TENANT filter only -- the
@@ -73,27 +90,38 @@ public class EntityFieldValueRepository : Repository<Entity, Guid>, IEntityField
     }
 
     public async Task<int> CountByDefinitionIgnoringTenantAsync(
-        Guid fieldDefinitionId, CancellationToken ct = default)
+        Guid fieldDefinitionId,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTrackingIgnoreFilters()
             .CountAsync(v => v.FieldDefinitionId == fieldDefinitionId, ct);
     }
 
     public Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeForDefinitionAsync(
-        Guid fieldDefinitionId, CancellationToken ct = default) =>
+        Guid fieldDefinitionId,
+        CancellationToken ct = default
+    ) =>
         // AsNoTracking() carries the base helper's !IsDeleted exclusion AND the global tenant
         // filter, which is exactly what a tenant-scoped usage count wants.
         CountByEntityTypeAsync(AsNoTracking(), fieldDefinitionId, ct);
 
-    public Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeForDefinitionIgnoringTenantAsync(
-        Guid fieldDefinitionId, CancellationToken ct = default) =>
+    public Task<
+        IReadOnlyList<FieldUsageByEntityType>
+    > CountByEntityTypeForDefinitionIgnoringTenantAsync(
+        Guid fieldDefinitionId,
+        CancellationToken ct = default
+    ) =>
         // AsNoTrackingIgnoreFilters() drops the tenant filter and keeps !IsDeleted. Correct ONLY
         // for a platform-owned definition, whose values belong to tenants while the definition
         // belongs to none -- see the interface doc for why a tenant-scoped count is wrong there.
         CountByEntityTypeAsync(AsNoTrackingIgnoreFilters(), fieldDefinitionId, ct);
 
     private static async Task<IReadOnlyList<FieldUsageByEntityType>> CountByEntityTypeAsync(
-        IQueryable<Entity> source, Guid fieldDefinitionId, CancellationToken ct)
+        IQueryable<Entity> source,
+        Guid fieldDefinitionId,
+        CancellationToken ct
+    )
     {
         // Grouped into an anonymous type first, then mapped in memory -- the same shape
         // AuditLogRepository's aggregates use, because Oracle's provider translates that and does
@@ -104,15 +132,16 @@ public class EntityFieldValueRepository : Repository<Entity, Guid>, IEntityField
             .Select(g => new { EntityTypeKey = g.Key, Count = g.Count() })
             .ToListAsync(ct);
 
-        return rows
-            .Select(r => new FieldUsageByEntityType(r.EntityTypeKey, r.Count))
+        return rows.Select(r => new FieldUsageByEntityType(r.EntityTypeKey, r.Count))
             .OrderByDescending(r => r.Count)
             .ThenBy(r => r.EntityTypeKey, StringComparer.Ordinal)
             .ToArray();
     }
 
     public async Task<int> CountDistinctTenantsForDefinitionIgnoringTenantAsync(
-        Guid fieldDefinitionId, CancellationToken ct = default)
+        Guid fieldDefinitionId,
+        CancellationToken ct = default
+    )
     {
         // Distinct TENANT IDS counted, never returned. Null tenant ids are excluded rather than
         // counted as a tenant -- a null-tenant value row belongs to the platform, not to an
@@ -123,5 +152,4 @@ public class EntityFieldValueRepository : Repository<Entity, Guid>, IEntityField
             .Distinct()
             .CountAsync(ct);
     }
-
 }

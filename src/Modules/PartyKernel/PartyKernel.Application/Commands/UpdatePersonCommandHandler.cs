@@ -1,13 +1,13 @@
+using System;
+using System.Linq;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using PartyKernel.Application.Abstractions;
 using PartyKernel.Domain.Enums;
 using PartyKernel.Domain.Interfaces;
-using System;
-using System.Linq;
 
 namespace PartyKernel.Application.Commands;
 
@@ -25,7 +25,8 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
         IPartyPersonRepository people,
         IPartyKernelUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _parties = parties;
         _people = people;
@@ -44,8 +45,10 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
 
         if (request.PartyId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId,
-                _localizer["entity.invalidId", new { entity = _localizer.Entity("party") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _localizer["entity.invalidId", new { entity = _localizer.Entity("party") }]
+            );
         }
 
         var party = await _parties.GetByIdAsync(request.PartyId, ct);
@@ -56,7 +59,10 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
 
         if (party.Type != PartyType.Person)
         {
-            return Error.Conflict(ErrorCodes.AlreadyExists, "Only a Person Party can use the Person update route.");
+            return Error.Conflict(
+                ErrorCodes.AlreadyExists,
+                "Only a Person Party can use the Person update route."
+            );
         }
 
         // The typed replacement endpoint requires the version read with the profile. Without it,
@@ -66,17 +72,25 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
         {
             return Error.Validation(
                 ErrorCodes.ValidationFailed,
-                "A 16-byte RowVersion from the current Party profile is required.");
+                "A 16-byte RowVersion from the current Party profile is required."
+            );
         }
 
         if (!MatchesCurrentVersion(party.RowVersion, request.RowVersion))
         {
-            return Error.Conflict(ErrorCodes.ConcurrencyConflict,
-                "The Party was changed after it was read. Reload the profile and retry the update.");
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "The Party was changed after it was read. Reload the profile and retry the update."
+            );
         }
 
         var person = await _people.GetByPartyIdForUpdateAsync(party.Id, ct);
-        if (person is null || person.IsDeleted || person.TenantId != tenantId || person.PartyId != party.Id)
+        if (
+            person is null
+            || person.IsDeleted
+            || person.TenantId != tenantId
+            || person.PartyId != party.Id
+        )
         {
             return Error.NotFound(ErrorCodes.NotFound, _localizer.NotFound("partyProfile"));
         }
@@ -101,8 +115,10 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
         {
             party.DisplayName = request.DisplayName;
         }
-        else if (string.IsNullOrWhiteSpace(party.DisplayName) ||
-                 string.Equals(party.DisplayName, previousFullName, StringComparison.Ordinal))
+        else if (
+            string.IsNullOrWhiteSpace(party.DisplayName)
+            || string.Equals(party.DisplayName, previousFullName, StringComparison.Ordinal)
+        )
         {
             party.DisplayName = request.FullName;
         }
@@ -111,15 +127,19 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
         var outcome = await _unitOfWork.SavePartyUpdateChangesAsync(ct);
         return outcome == PartyUpdateSaveOutcome.Saved
             ? Result.Success()
-            : Error.Conflict(ErrorCodes.ConcurrencyConflict,
-                "The Party was changed by another update. Reload the profile and retry.");
+            : Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                "The Party was changed by another update. Reload the profile and retry."
+            );
     }
 
     private static DateTime? NormalizeUtc(DateTime? value) =>
         value.HasValue
-            ? (value.Value.Kind == DateTimeKind.Unspecified
-                ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc)
-                : value.Value.ToUniversalTime())
+            ? (
+                value.Value.Kind == DateTimeKind.Unspecified
+                    ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc)
+                    : value.Value.ToUniversalTime()
+            )
             : null;
 
     private static bool MatchesCurrentVersion(byte[]? current, byte[]? requested) =>
@@ -128,4 +148,3 @@ public sealed class UpdatePersonCommandHandler : IRequestHandler<UpdatePersonCom
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 }
-

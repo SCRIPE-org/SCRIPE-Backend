@@ -15,12 +15,18 @@ public sealed class PluginInstalledEventHandler(
     ILogger<PluginInstalledEventHandler> logger
 ) : IDomainEventHandler<PluginInstalledEvent>
 {
-    public async Task Handle(DomainEventNotification<PluginInstalledEvent> notification, CancellationToken ct)
+    public async Task Handle(
+        DomainEventNotification<PluginInstalledEvent> notification,
+        CancellationToken ct
+    )
     {
         var ev = notification.Event;
         logger.LogInformation(
             "Plugin {PluginDefinitionId} installed for tenant {TenantId}. InstallationId={InstallationId}",
-            ev.PluginDefinitionId, ev.TenantId, ev.InstallationId);
+            ev.PluginDefinitionId,
+            ev.TenantId,
+            ev.InstallationId
+        );
 
         // Notify any webhooks subscribed to plugin.installed
         var subscriptions = await webhookRepo.GetActiveByEventTypeAsync("plugin.installed", ct);
@@ -42,12 +48,18 @@ public sealed class PluginUninstalledEventHandler(
     ILogger<PluginUninstalledEventHandler> logger
 ) : IDomainEventHandler<PluginUninstalledEvent>
 {
-    public async Task Handle(DomainEventNotification<PluginUninstalledEvent> notification, CancellationToken ct)
+    public async Task Handle(
+        DomainEventNotification<PluginUninstalledEvent> notification,
+        CancellationToken ct
+    )
     {
         var ev = notification.Event;
         logger.LogInformation(
             "Plugin {PluginDefinitionId} uninstalled from tenant {TenantId}. InstallationId={InstallationId}",
-            ev.PluginDefinitionId, ev.TenantId, ev.InstallationId);
+            ev.PluginDefinitionId,
+            ev.TenantId,
+            ev.InstallationId
+        );
 
         // Notify webhooks subscribed to plugin.uninstalled
         var subscriptions = await webhookRepo.GetActiveByEventTypeAsync("plugin.uninstalled", ct);
@@ -59,7 +71,8 @@ public sealed class PluginUninstalledEventHandler(
 
         logger.LogInformation(
             "Plugin data store cleanup will be performed by PluginDataCleanupJob for installation {InstallationId}",
-            ev.InstallationId);
+            ev.InstallationId
+        );
     }
 }
 
@@ -67,16 +80,20 @@ public sealed class PluginUninstalledEventHandler(
 /// Handles <see cref="PluginActivatedEvent"/>: logs the activation and updates
 /// any relevant caches or menu providers.
 /// </summary>
-public sealed class PluginActivatedEventHandler(
-    ILogger<PluginActivatedEventHandler> logger
-) : IDomainEventHandler<PluginActivatedEvent>
+public sealed class PluginActivatedEventHandler(ILogger<PluginActivatedEventHandler> logger)
+    : IDomainEventHandler<PluginActivatedEvent>
 {
-    public Task Handle(DomainEventNotification<PluginActivatedEvent> notification, CancellationToken ct)
+    public Task Handle(
+        DomainEventNotification<PluginActivatedEvent> notification,
+        CancellationToken ct
+    )
     {
         var ev = notification.Event;
         logger.LogInformation(
             "Plugin installation {InstallationId} activated for tenant {TenantId}",
-            ev.InstallationId, ev.TenantId);
+            ev.InstallationId,
+            ev.TenantId
+        );
 
         // Menu cache invalidation is handled by the module menu provider
         // which reads active installations dynamically
@@ -87,16 +104,20 @@ public sealed class PluginActivatedEventHandler(
 /// <summary>
 /// Handles <see cref="PluginDeactivatedEvent"/>: logs the deactivation.
 /// </summary>
-public sealed class PluginDeactivatedEventHandler(
-    ILogger<PluginDeactivatedEventHandler> logger
-) : IDomainEventHandler<PluginDeactivatedEvent>
+public sealed class PluginDeactivatedEventHandler(ILogger<PluginDeactivatedEventHandler> logger)
+    : IDomainEventHandler<PluginDeactivatedEvent>
 {
-    public Task Handle(DomainEventNotification<PluginDeactivatedEvent> notification, CancellationToken ct)
+    public Task Handle(
+        DomainEventNotification<PluginDeactivatedEvent> notification,
+        CancellationToken ct
+    )
     {
         var ev = notification.Event;
         logger.LogInformation(
             "Plugin installation {InstallationId} deactivated for tenant {TenantId}",
-            ev.InstallationId, ev.TenantId);
+            ev.InstallationId,
+            ev.TenantId
+        );
 
         return Task.CompletedTask;
     }
@@ -110,12 +131,19 @@ public sealed class PluginVersionUpgradedEventHandler(
     ILogger<PluginVersionUpgradedEventHandler> logger
 ) : IDomainEventHandler<PluginVersionUpgradedEvent>
 {
-    public Task Handle(DomainEventNotification<PluginVersionUpgradedEvent> notification, CancellationToken ct)
+    public Task Handle(
+        DomainEventNotification<PluginVersionUpgradedEvent> notification,
+        CancellationToken ct
+    )
     {
         var ev = notification.Event;
         logger.LogInformation(
             "Plugin installation {InstallationId} version changed from {OldVersionId} to {NewVersionId} for tenant {TenantId}",
-            ev.InstallationId, ev.OldVersionId, ev.NewVersionId, ev.TenantId);
+            ev.InstallationId,
+            ev.OldVersionId,
+            ev.NewVersionId,
+            ev.TenantId
+        );
 
         return Task.CompletedTask;
     }

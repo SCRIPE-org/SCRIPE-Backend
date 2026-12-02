@@ -1,4 +1,4 @@
-﻿using Core.Application.Abstractions;
+using Core.Application.Abstractions;
 using Core.Application.Abstractions.Seeding;
 using Core.Domain.Abstractions;
 using Core.Infrastructure;
@@ -10,24 +10,33 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Venue.Application;
 using Venue.Application.Abstractions;
+using Venue.Application.Contracts;
 using Venue.Domain.Interfaces;
 using Venue.Infrastructure.BackgroundJobs;
-using Venue.Infrastructure.CrossModule;
 using Venue.Infrastructure.Persistence;
 using Venue.Infrastructure.Persistence.Repositories;
 using Venue.Infrastructure.Persistence.Seeding;
 using Venue.Infrastructure.Providers;
+using Venue.Infrastructure.Services;
 
 namespace Venue.Infrastructure
 {
     /// <summary>
-    /// Represents the DependencyInjection type.
+    /// Dependency injection registration extensions for the sovereign Venue module.
     /// </summary>
     public static class DependencyInjection
     {
+        /// <summary>
+        /// Registers the Venue module's Application services, multi-provider persistence, outbox processing,
+        /// idempotency receipt context, repositories, providers, and background jobs.
+        /// </summary>
+        /// <param name="services">The service collection to configure.</param>
+        /// <param name="configuration">The application configuration root.</param>
+        /// <returns>The updated <see cref="IServiceCollection"/> for chaining.</returns>
         public static IServiceCollection AddVenueModule(
             this IServiceCollection services,
-            IConfiguration configuration)
+            IConfiguration configuration
+        )
         {
             // Register Application layer
             services.AddVenueApplication();
@@ -40,8 +49,9 @@ namespace Venue.Infrastructure
                 PostgreSqlVenueDbContext
             >(configuration, "Venue");
 
-            // Register Venue context in outbox processing
+            // Register Venue context in outbox processing and unified idempotency receipts
             services.AddOutboxProcessing<VenueDbContext>();
+            services.AddModuleReceiptContext<VenueDbContext>("Venue");
 
             // Register Units of Work
             services.AddScoped<VenueUnitOfWork>();
@@ -50,8 +60,16 @@ namespace Venue.Infrastructure
             // Repositories — Physical facilities & venues
             services.AddScoped<IVenueProfileRepository, VenueProfileRepository>();
             services.AddScoped<IFacilityRepository, FacilityRepository>();
-            services.AddScoped<IFacilityResourceProfileRepository, FacilityResourceProfileRepository>();
+            services.AddScoped<
+                IFacilityResourceProfileRepository,
+                FacilityResourceProfileRepository
+            >();
             services.AddScoped<IFacilityResourceProfileReader, FacilityResourceProfileReader>();
+            services.AddScoped<IVenueSportsContract, VenueSportsContract>();
+            services.AddScoped<
+                IOperationalScopeTargetOwnershipVerifier,
+                VenueOperationalScopeOwnershipVerifier
+            >();
 
             // Repositories — Scheduling & resources
             services.AddScoped<ISchedulableResourceRepository, SchedulableResourceRepository>();
@@ -66,24 +84,40 @@ namespace Venue.Infrastructure
             services.AddScoped<IReservationRepository, ReservationRepository>();
             services.AddScoped<IBookingRequestRepository, BookingRequestRepository>();
             services.AddScoped<IBookingHoldRepository, BookingHoldRepository>();
-            services.AddScoped<IResourceCapacityBucketRepository, ResourceCapacityBucketRepository>();
+            services.AddScoped<
+                IResourceCapacityBucketRepository,
+                ResourceCapacityBucketRepository
+            >();
             services.AddScoped<ICapacityLedgerEntryRepository, CapacityLedgerEntryRepository>();
             services.AddScoped<IBookingStatusHistoryRepository, BookingStatusHistoryRepository>();
-            services.AddScoped<IBookingIdempotencyRecordRepository, BookingIdempotencyRecordRepository>();
-            services.AddScoped<IGuestReservationAccessRepository, GuestReservationAccessRepository>();
+            services.AddScoped<
+                IBookingIdempotencyRecordRepository,
+                BookingIdempotencyRecordRepository
+            >();
+            services.AddScoped<
+                Core.Application.Idempotency.IIdempotencyReceiptPurger,
+                Venue.Infrastructure.Services.VenueBookingIdempotencyReceiptPurger
+            >();
+            services.AddScoped<
+                IGuestReservationAccessRepository,
+                GuestReservationAccessRepository
+            >();
 
             // Background jobs
             services.AddScoped<VenueSoftDeleteCleanupJob>();
             services.AddScoped<IAutoRegisteredJob>(sp =>
-                sp.GetRequiredService<VenueSoftDeleteCleanupJob>());
+                sp.GetRequiredService<VenueSoftDeleteCleanupJob>()
+            );
 
             services.AddScoped<BookingHoldExpiryJob>();
             services.AddScoped<IAutoRegisteredJob>(sp =>
-                sp.GetRequiredService<BookingHoldExpiryJob>());
+                sp.GetRequiredService<BookingHoldExpiryJob>()
+            );
 
             services.AddScoped<BookingQuotaReconciliationJob>();
             services.AddScoped<IAutoRegisteredJob>(sp =>
-                sp.GetRequiredService<BookingQuotaReconciliationJob>());
+                sp.GetRequiredService<BookingQuotaReconciliationJob>()
+            );
 
             // Module registration & seeder
             services.AddSingleton<IModuleRegistration>(new VenueModuleRegistration());
@@ -96,14 +130,6 @@ namespace Venue.Infrastructure
             services.AddSingleton<IModuleMenuProvider, VenueMenuProvider>();
 
             return services;
-        }
-    }
-
-    internal class VenueModuleRegistration : IModuleRegistration
-    {
-        public void Register(ModuleRegistry registry)
-        {
-            registry.Register("Venue", "/api/v1/venue-profiles", "1.0");
         }
     }
 }

@@ -59,6 +59,13 @@ public sealed class FieldGroupConfiguration : IEntityTypeConfiguration<FieldGrou
         // against: every pre-existing row still carrying the "" default would collide against this
         // index and the apply would fail. See this migration's own file header for the explicit
         // apply-order warning.
-        builder.HasIndex(g => new { g.TenantId, g.EntityTypeKey, g.StableKey }).IsUnique();
+        builder
+            .HasIndex(g => new
+            {
+                g.TenantId,
+                g.EntityTypeKey,
+                g.StableKey,
+            })
+            .IsUnique();
     }
 }

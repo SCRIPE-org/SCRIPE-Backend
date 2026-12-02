@@ -20,7 +20,8 @@ public sealed class GetPlatformKeyringStatusQueryHandler
     public GetPlatformKeyringStatusQueryHandler(
         IKeyManagementProvider keyProvider,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _keyProvider = keyProvider;
         _currentUser = currentUser;
@@ -29,28 +30,36 @@ public sealed class GetPlatformKeyringStatusQueryHandler
 
     public Task<Result<PlatformKeyStatusDto>> Handle(
         GetPlatformKeyringStatusQuery request,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!_currentUser.IsSuperAdmin)
         {
             return Task.FromResult<Result<PlatformKeyStatusDto>>(
-                Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.platformKeyringSuperAdminOnly", "SuperAdmin access required."]));
+                Error.Forbidden(
+                    ErrorCodes.Forbidden,
+                    _l["customFields.platformKeyringSuperAdminOnly", "SuperAdmin access required."]
+                )
+            );
         }
 
         var activeKeyId = (uint)_keyProvider.GetActiveKeyId();
         var minDecryptionVersion = (uint)_keyProvider.GetMinDecryptionVersion();
         var catalog = _keyProvider.GetKeyCatalog();
 
-        var items = catalog.Select(k => new PlatformKeyItemDto(
-            KeyId: (uint)k.Key,
-            IsActive: (uint)k.Key == activeKeyId,
-            CanDecrypt: (uint)k.Key >= minDecryptionVersion
-        )).ToList();
+        var items = catalog
+            .Select(k => new PlatformKeyItemDto(
+                KeyId: (uint)k.Key,
+                IsActive: (uint)k.Key == activeKeyId,
+                CanDecrypt: (uint)k.Key >= minDecryptionVersion
+            ))
+            .ToList();
 
         var dto = new PlatformKeyStatusDto(
             ActiveKeyId: activeKeyId,
             MinDecryptionVersion: minDecryptionVersion,
-            Keys: items);
+            Keys: items
+        );
 
         return Task.FromResult<Result<PlatformKeyStatusDto>>(dto);
     }

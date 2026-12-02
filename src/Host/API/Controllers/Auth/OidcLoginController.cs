@@ -1,12 +1,19 @@
-
 using System.Security.Claims;
-using Core.Infrastructure.Architecture;
-using global::Identity.Application.Queries.GetOidcIdentity;
+using API.Security;
+using Asp.Versioning;
 using AstraFlow.Mediator;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Mvc;
-
+using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Settings;
+using Core.Infrastructure.Architecture;
+using global::Identity.Application.Options;
+using global::Identity.Application.Queries.GetOidcIdentity;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
+
 namespace API.Controllers;
 
 /// <summary>
@@ -25,16 +32,36 @@ namespace API.Controllers;
 /// 7. Refresh cookie exists → creates OidcSession → back to /connect/authorize
 /// </summary>
 [ApiController]
+[ApiVersion("1.0")]
 [BelongsToModule("Auth")]
-public class OidcLoginController : ControllerBase
+[EnableRateLimiting("Login")]
+public sealed class OidcLoginController : ControllerBase
 {
     private readonly ISender _mediator;
     private readonly IConfiguration _configuration;
+    private readonly IOptions<BrandingSettings>? _brandingOptions;
+    private readonly ITenantUrlResolver? _tenantUrlResolver;
+    private readonly IOptions<CentralFederationOptions>? _federationOptions;
+    private readonly IOptions<TenancySettings>? _tenancyOptions;
 
-    public OidcLoginController(ISender mediator, IConfiguration configuration)
+    /// <summary>
+    /// Initializes a new instance of <see cref="OidcLoginController"/>.
+    /// </summary>
+    public OidcLoginController(
+        ISender mediator,
+        IConfiguration configuration,
+        IOptions<BrandingSettings>? brandingOptions = null,
+        ITenantUrlResolver? tenantUrlResolver = null,
+        IOptions<CentralFederationOptions>? federationOptions = null,
+        IOptions<TenancySettings>? tenancyOptions = null
+    )
     {
         _mediator = mediator;
         _configuration = configuration;
+        _brandingOptions = brandingOptions;
+        _tenantUrlResolver = tenantUrlResolver;
+        _federationOptions = federationOptions;
+        _tenancyOptions = tenancyOptions;
     }
 
     /// <summary>
@@ -43,21 +70,28 @@ public class OidcLoginController : ControllerBase
     /// without requiring a second login (seamless SSO).
     /// </summary>
     [HttpGet("~/oidc/login")]
+    [AllowAnonymous]
     public async Task<IActionResult> Login([FromQuery] string? returnUrl)
     {
-        var frontendUrl = _configuration["OpenIddict:FrontendBaseUrl"] ?? "http://localhost:3000";
+        var frontendUrl = OidcInteractiveUrlResolver.ResolveInteractiveFrontendBaseUrl(
+            _configuration,
+            _tenantUrlResolver,
+            _federationOptions,
+            _tenancyOptions
+        );
 
-        // ─── Step 1: Check for existing refresh token cookie ───
+        // Step 1: Check for existing refresh token cookie
         // (set by the SPA's CookieAuthMiddleware when user logged in)
-        var cookieName = HttpContext.RequestServices
-            .GetService<Microsoft.Extensions.Options.IOptions<Core.Application.Settings.BrandingSettings>>()
-            ?.Value.RefreshTokenCookie ?? "scr_refresh_token";
+        var cookieName = _brandingOptions?.Value?.RefreshTokenCookie ?? "scr_refresh_token";
         var refreshTokenValue = Request.Cookies[cookieName];
 
         if (!string.IsNullOrEmpty(refreshTokenValue))
         {
             // Execute CQRS Query to validate token and fetch claims
-            var result = await _mediator.Send(new GetOidcIdentityQuery(refreshTokenValue));
+            var result = await _mediator.Send(
+                new GetOidcIdentityQuery(refreshTokenValue),
+                HttpContext.RequestAborted
+            );
 
             if (result.IsSuccess && result.Value != null)
             {
@@ -107,8 +141,10 @@ public class OidcLoginController : ControllerBase
         //   /oidc/login → creates OidcSession cookie → /connect/authorize?... (success)
 
         var backendHost = $"{Request.Scheme}://{Request.Host}";
+        var safeReturnUrl =
+            !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/";
         var oidcLoginCallback =
-            $"{backendHost}/oidc/login?returnUrl={Uri.EscapeDataString(returnUrl ?? "/")}";
+            $"{backendHost}/oidc/login?returnUrl={Uri.EscapeDataString(safeReturnUrl)}";
         var spaLoginUrl = $"{frontendUrl}/login?redirect={Uri.EscapeDataString(oidcLoginCallback)}";
 
         return Redirect(spaLoginUrl);
@@ -116,10 +152,26 @@ public class OidcLoginController : ControllerBase
 
     /// <summary>
     /// Sign out the OIDC session (used by "Switch Account" on consent page).
+    /// Guards GET against subresource (&lt;img&gt;/&lt;iframe&gt;) and cross-site untrusted-origin logout CSRF.
     /// </summary>
     [HttpGet("~/oidc/logout")]
+    [HttpPost("~/oidc/logout")]
+    [AllowAnonymous]
     public async Task<IActionResult> Logout([FromQuery] string? returnUrl)
     {
+        if (HttpMethods.IsGet(Request.Method) && !await IsSafeInteractiveOidcLogoutGetAsync())
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new
+                {
+                    statusCode = StatusCodes.Status403Forbidden,
+                    errorCode = "OIDC_LOGOUT_CSRF_BLOCKED",
+                    message = "Cross-site or non-navigation GET logout requests are forbidden.",
+                }
+            );
+        }
+
         await HttpContext.SignOutAsync("OidcSession");
 
         if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
@@ -127,5 +179,96 @@ public class OidcLoginController : ControllerBase
             return Redirect(returnUrl);
         }
         return Redirect("/");
+    }
+
+    private async Task<bool> IsSafeInteractiveOidcLogoutGetAsync()
+    {
+        var secFetchMode = Request.Headers["Sec-Fetch-Mode"].FirstOrDefault();
+        if (
+            !string.IsNullOrEmpty(secFetchMode)
+            && !string.Equals(secFetchMode, "navigate", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return false;
+        }
+
+        var secFetchDest = Request.Headers["Sec-Fetch-Dest"].FirstOrDefault();
+        if (
+            !string.IsNullOrEmpty(secFetchDest)
+            && !string.Equals(secFetchDest, "document", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return false;
+        }
+
+        var sourceOrigin = ResolveRequestSourceOrigin();
+        var secFetchSite = Request.Headers["Sec-Fetch-Site"].FirstOrDefault();
+        var isCrossSite = string.Equals(
+            secFetchSite,
+            "cross-site",
+            StringComparison.OrdinalIgnoreCase
+        );
+
+        if (isCrossSite)
+        {
+            return !string.IsNullOrEmpty(sourceOrigin)
+                && await IsTrustedLogoutOriginAsync(sourceOrigin);
+        }
+
+        if (!string.IsNullOrEmpty(sourceOrigin))
+        {
+            return await IsTrustedLogoutOriginAsync(sourceOrigin);
+        }
+
+        return true;
+    }
+
+    private string? ResolveRequestSourceOrigin()
+    {
+        var origin = Request.Headers.Origin.FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(origin))
+            return origin.Trim();
+
+        var referer = Request.Headers.Referer.FirstOrDefault();
+        if (
+            !string.IsNullOrWhiteSpace(referer)
+            && Uri.TryCreate(referer, UriKind.Absolute, out var refUri)
+        )
+        {
+            return refUri.GetLeftPart(UriPartial.Authority);
+        }
+
+        return null;
+    }
+
+    private Task<bool> IsTrustedLogoutOriginAsync(string sourceOrigin)
+    {
+        if (Request.Host.HasValue)
+        {
+            var sameAuthority = $"{Request.Scheme}://{Request.Host.Value}";
+            if (
+                string.Equals(
+                    sourceOrigin.TrimEnd('/'),
+                    sameAuthority.TrimEnd('/'),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                return Task.FromResult(true);
+            }
+        }
+
+        var allowedOrigins = _configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        var env = HttpContext.RequestServices?.GetService<IWebHostEnvironment>();
+        var allowDevLocalhost =
+            env is not null && (env.IsDevelopment() || env.IsEnvironment("Testing"));
+
+        return CorsOriginValidator.IsOriginOrVerifiedDomainAllowedAsync(
+            sourceOrigin,
+            allowedOrigins,
+            allowDevLocalhost,
+            HttpContext.RequestServices,
+            HttpContext.RequestAborted
+        );
     }
 }

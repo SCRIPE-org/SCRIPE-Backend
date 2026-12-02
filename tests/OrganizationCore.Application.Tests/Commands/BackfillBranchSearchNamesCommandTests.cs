@@ -17,11 +17,13 @@ public sealed class BackfillBranchSearchNamesCommandTests
     {
         _currentUser.IsSuperAdmin.Returns(false);
 
-        var result = await Handler().Handle(new BackfillBranchSearchNamesCommand(100), CancellationToken.None);
+        var result = await Handler()
+            .Handle(new BackfillBranchSearchNamesCommand(100), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorCodes.TenantAccessDenied, result.Error.Code);
-        await _branches.DidNotReceive()
+        await _branches
+            .DidNotReceive()
             .BackfillNormalizedSearchNamesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
@@ -32,11 +34,13 @@ public sealed class BackfillBranchSearchNamesCommandTests
     {
         _currentUser.IsSuperAdmin.Returns(true);
 
-        var result = await Handler().Handle(new BackfillBranchSearchNamesCommand(batchSize), CancellationToken.None);
+        var result = await Handler()
+            .Handle(new BackfillBranchSearchNamesCommand(batchSize), CancellationToken.None);
 
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorCodes.ValidationFailed, result.Error.Code);
-        await _branches.DidNotReceive()
+        await _branches
+            .DidNotReceive()
             .BackfillNormalizedSearchNamesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
@@ -44,14 +48,18 @@ public sealed class BackfillBranchSearchNamesCommandTests
     public async Task Handle_ExecutesOneBoundedBatchForPlatformOperator()
     {
         _currentUser.IsSuperAdmin.Returns(true);
-        _branches.BackfillNormalizedSearchNamesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _branches
+            .BackfillNormalizedSearchNamesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(4);
 
-        var result = await Handler().Handle(new BackfillBranchSearchNamesCommand(200), CancellationToken.None);
+        var result = await Handler()
+            .Handle(new BackfillBranchSearchNamesCommand(200), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(4, result.Value);
-        await _branches.Received(1).BackfillNormalizedSearchNamesAsync(200, Arg.Any<CancellationToken>());
+        await _branches
+            .Received(1)
+            .BackfillNormalizedSearchNamesAsync(200, Arg.Any<CancellationToken>());
     }
 
     private BackfillBranchSearchNamesCommandHandler Handler() => new(_branches, _currentUser);

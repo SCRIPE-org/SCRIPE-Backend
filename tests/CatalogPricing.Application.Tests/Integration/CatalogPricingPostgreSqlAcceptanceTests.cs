@@ -13,9 +13,9 @@ using Core.Application.Localization;
 using Core.Infrastructure.Database;
 using Core.Infrastructure.Outbox;
 using Core.Infrastructure.Persistence;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
@@ -44,53 +44,80 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             await migrationContext.Database.MigrateAsync();
         await EnsureOutboxTablesAsync(connectionString, tenantId);
 
-        var currentUser = FakeCurrentUser.Authenticated()
+        var currentUser = FakeCurrentUser
+            .Authenticated()
             .WithUsername("catalog-pricing-audit-retry-acceptance")
             .ForTenant(tenantId);
         var auditServices = new ServiceCollection();
         auditServices.AddScoped<ICurrentUser>(_ => currentUser);
         using var auditProvider = auditServices.BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(auditProvider.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            auditProvider.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
         var failOnce = new FailOnceCatalogItemSaveInterceptor(catalogItemId);
         var auditEventId = Guid.Empty;
 
         try
         {
-            await using (var context = CreateContext(
-                             connectionString,
-                             tenantId,
-                             auditInterceptor,
-                             transactionInterceptor,
-                             failOnce))
+            await using (
+                var context = CreateContext(
+                    connectionString,
+                    tenantId,
+                    auditInterceptor,
+                    transactionInterceptor,
+                    failOnce
+                )
+            )
             {
-                context.CatalogItems.Add(new CatalogItem
-                {
-                    Id = catalogItemId,
-                    TenantId = tenantId,
-                    Name = failedSnapshot,
-                    Code = $"AUD-{Guid.NewGuid():N}",
-                });
+                context.CatalogItems.Add(
+                    new CatalogItem
+                    {
+                        Id = catalogItemId,
+                        TenantId = tenantId,
+                        Name = failedSnapshot,
+                        Code = $"AUD-{Guid.NewGuid():N}",
+                    }
+                );
 
-                await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
-                var pendingAudit = Assert.Single(context.OutboxMessages.Local, message =>
-                    message.Type == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                    message.Content.Contains(catalogItemId.ToString("D"), StringComparison.Ordinal));
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    context.SaveChangesAsync()
+                );
+                var pendingAudit = Assert.Single(
+                    context.OutboxMessages.Local,
+                    message =>
+                        message.Type
+                            == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                        && message.Content.Contains(
+                            catalogItemId.ToString("D"),
+                            StringComparison.Ordinal
+                        )
+                );
                 auditEventId = pendingAudit.Id;
 
-                var item = Assert.Single(context.CatalogItems.Local, row => row.Id == catalogItemId);
+                var item = Assert.Single(
+                    context.CatalogItems.Local,
+                    row => row.Id == catalogItemId
+                );
                 item.Name = retriedSnapshot;
                 await context.SaveChangesAsync();
             }
 
             await using var verification = CreateContext(connectionString, tenantId);
-            var persistedItem = await verification.CatalogItems.IgnoreQueryFilters().AsNoTracking()
+            var persistedItem = await verification
+                .CatalogItems.IgnoreQueryFilters()
+                .AsNoTracking()
                 .SingleAsync(row => row.TenantId == tenantId && row.Id == catalogItemId);
             Assert.Equal(retriedSnapshot, persistedItem.Name);
 
-            var auditMessages = await verification.OutboxMessages.IgnoreQueryFilters().AsNoTracking()
-                .Where(message => message.Type == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                                  message.Content.Contains(catalogItemId.ToString("D")))
+            var auditMessages = await verification
+                .OutboxMessages.IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(message =>
+                    message.Type
+                        == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                    && message.Content.Contains(catalogItemId.ToString("D"))
+                )
                 .ToListAsync();
             var committedAudit = Assert.Single(auditMessages);
             Assert.Equal(auditEventId, committedAudit.Id);
@@ -100,18 +127,24 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         finally
         {
             await using var cleanup = CreateContext(connectionString, tenantId);
-            await cleanup.CatalogItems.IgnoreQueryFilters()
+            await cleanup
+                .CatalogItems.IgnoreQueryFilters()
                 .Where(row => row.TenantId == tenantId && row.Id == catalogItemId)
                 .ExecuteDeleteAsync();
 
             try
             {
-                await cleanup.OutboxMessages.IgnoreQueryFilters()
-                    .Where(message => message.Type == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName &&
-                                      message.Content.Contains(catalogItemId.ToString("D")))
+                await cleanup
+                    .OutboxMessages.IgnoreQueryFilters()
+                    .Where(message =>
+                        message.Type
+                            == typeof(Core.Domain.Events.EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                        && message.Content.Contains(catalogItemId.ToString("D"))
+                    )
                     .ExecuteDeleteAsync();
             }
-            catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UndefinedTable)
+            catch (PostgresException exception)
+                when (exception.SqlState == PostgresErrorCodes.UndefinedTable)
             {
                 // The CatalogItem must still be removed if outbox provisioning failed.
             }
@@ -133,7 +166,13 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         {
             await using (var seedContext = CreateSqlServerContext(connectionString, seed.TenantId))
             {
-                seedContext.AddRange(seed.CatalogItem, seed.Offering, seed.RentalOffering, seed.Quote, seed.QuoteLine);
+                seedContext.AddRange(
+                    seed.CatalogItem,
+                    seed.Offering,
+                    seed.RentalOffering,
+                    seed.Quote,
+                    seed.QuoteLine
+                );
                 await seedContext.SaveChangesAsync();
             }
 
@@ -142,13 +181,18 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             {
                 var result = await BuildQuoteHandler(context, seed, canAccess: true)
                     .Handle(QuoteCommand(seed, normalKey), CancellationToken.None);
-                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                Assert.True(
+                    result.IsSuccess,
+                    result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null
+                );
                 created = result.Value;
                 Assert.False(created.WasIdempotentReplay);
                 Assert.Equal(25m, created.GrandTotal);
             }
 
-            await using (var replayContext = CreateSqlServerContext(connectionString, seed.TenantId))
+            await using (
+                var replayContext = CreateSqlServerContext(connectionString, seed.TenantId)
+            )
             {
                 var replay = await BuildQuoteHandler(replayContext, seed, canAccess: true)
                     .Handle(QuoteCommand(seed, normalKey), CancellationToken.None);
@@ -158,47 +202,88 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 Assert.Equal(created.GrandTotal, replay.Value.GrandTotal);
             }
 
-            var samePayloadRace = await RaceSqlServerQuoteAsync(connectionString, seed, sameRaceKey, sameQuantity: true);
+            var samePayloadRace = await RaceSqlServerQuoteAsync(
+                connectionString,
+                seed,
+                sameRaceKey,
+                sameQuantity: true
+            );
             Assert.Equal(2, samePayloadRace.Count(result => result.IsSuccess));
-            Assert.Single(samePayloadRace, result => result.IsSuccess && result.Value.WasIdempotentReplay);
+            Assert.Single(
+                samePayloadRace,
+                result => result.IsSuccess && result.Value.WasIdempotentReplay
+            );
             Assert.Single(samePayloadRace.Select(result => result.Value.QuoteNumber).Distinct());
 
-            var changedPayloadRace = await RaceSqlServerQuoteAsync(connectionString, seed, changedRaceKey, sameQuantity: false);
-            Assert.Single(changedPayloadRace, result => result.IsSuccess && !result.Value.WasIdempotentReplay);
-            Assert.Single(changedPayloadRace, result => result.IsFailure &&
-                result.Error.Code == ErrorCodes.OperationConflict);
+            var changedPayloadRace = await RaceSqlServerQuoteAsync(
+                connectionString,
+                seed,
+                changedRaceKey,
+                sameQuantity: false
+            );
+            Assert.Single(
+                changedPayloadRace,
+                result => result.IsSuccess && !result.Value.WasIdempotentReplay
+            );
+            Assert.Single(
+                changedPayloadRace,
+                result => result.IsFailure && result.Error.Code == ErrorCodes.OperationConflict
+            );
 
-            await using var verificationContext = CreateSqlServerContext(connectionString, seed.TenantId);
-            var persistedQuotes = await verificationContext.PriceQuotes.IgnoreQueryFilters()
-                .Where(quote => quote.TenantId == seed.TenantId &&
-                    (quote.CalculationIdempotencyKey == normalKey || quote.CalculationIdempotencyKey == sameRaceKey ||
-                     quote.CalculationIdempotencyKey == changedRaceKey))
+            await using var verificationContext = CreateSqlServerContext(
+                connectionString,
+                seed.TenantId
+            );
+            var persistedQuotes = await verificationContext
+                .PriceQuotes.IgnoreQueryFilters()
+                .Where(quote =>
+                    quote.TenantId == seed.TenantId
+                    && (
+                        quote.CalculationIdempotencyKey == normalKey
+                        || quote.CalculationIdempotencyKey == sameRaceKey
+                        || quote.CalculationIdempotencyKey == changedRaceKey
+                    )
+                )
                 .ToListAsync();
             Assert.Equal(3, persistedQuotes.Count);
             var persistedQuoteIds = persistedQuotes.Select(quote => quote.Id).ToArray();
-            var persistedLines = await verificationContext.PriceQuoteLines.IgnoreQueryFilters()
-                .Where(line => line.TenantId == seed.TenantId && persistedQuoteIds.Contains(line.PriceQuoteId))
+            var persistedLines = await verificationContext
+                .PriceQuoteLines.IgnoreQueryFilters()
+                .Where(line =>
+                    line.TenantId == seed.TenantId && persistedQuoteIds.Contains(line.PriceQuoteId)
+                )
                 .ToListAsync();
             Assert.Equal(3, persistedLines.Count);
         }
         finally
         {
-            await using var cleanupContext = CreateSqlServerContext(connectionString, seed.TenantId);
-            await RemoveCalculatedQuotesAsync(cleanupContext, seed.TenantId,
-                [normalKey, sameRaceKey, changedRaceKey]);
-            await cleanupContext.PriceQuoteLines.IgnoreQueryFilters()
+            await using var cleanupContext = CreateSqlServerContext(
+                connectionString,
+                seed.TenantId
+            );
+            await RemoveCalculatedQuotesAsync(
+                cleanupContext,
+                seed.TenantId,
+                [normalKey, sameRaceKey, changedRaceKey]
+            );
+            await cleanupContext
+                .PriceQuoteLines.IgnoreQueryFilters()
                 .Where(row => row.TenantId == seed.TenantId && row.PriceQuoteId == seed.QuoteId)
                 .ExecuteDeleteAsync();
-            await cleanupContext.PriceQuotes.IgnoreQueryFilters()
+            await cleanupContext
+                .PriceQuotes.IgnoreQueryFilters()
                 .Where(row => row.TenantId == seed.TenantId && row.Id == seed.QuoteId)
                 .ExecuteDeleteAsync();
-            await cleanupContext.ResourceRentalOfferings.IgnoreQueryFilters()
+            await cleanupContext
+                .ResourceRentalOfferings.IgnoreQueryFilters()
                 .Where(row => row.TenantId == seed.TenantId && row.Id == seed.RentalOfferingId)
                 .ExecuteDeleteAsync();
-            await cleanupContext.Offerings.IgnoreQueryFilters()
+            await cleanupContext
+                .Offerings.IgnoreQueryFilters()
                 .Where(row => row.TenantId == seed.TenantId && row.Id == seed.OfferingId)
                 .ExecuteDeleteAsync();
-            await cleanupContext.CatalogItems.IgnoreQueryFilters()
+            await cleanupContext
+                .CatalogItems.IgnoreQueryFilters()
                 .Where(row => row.TenantId == seed.TenantId && row.Id == seed.CatalogItemId)
                 .ExecuteDeleteAsync();
         }
@@ -223,7 +308,10 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             {
                 var result = await BuildQuoteHandler(context, seed, canAccess: true)
                     .Handle(QuoteCommand(seed, normalKey), CancellationToken.None);
-                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                Assert.True(
+                    result.IsSuccess,
+                    result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null
+                );
                 created = result.Value;
                 Assert.False(created.WasIdempotentReplay);
                 Assert.Equal(25m, created.GrandTotal);
@@ -247,33 +335,63 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 Assert.Equal(ErrorCodes.NotFound, revoked.Error.Code);
             }
 
-            var samePayloadRace = await RaceQuoteAsync(connectionString, seed, sameRaceKey, sameQuantity: true);
+            var samePayloadRace = await RaceQuoteAsync(
+                connectionString,
+                seed,
+                sameRaceKey,
+                sameQuantity: true
+            );
             Assert.Equal(2, samePayloadRace.Count(result => result.IsSuccess));
-            Assert.Single(samePayloadRace, result => result.IsSuccess && result.Value.WasIdempotentReplay);
+            Assert.Single(
+                samePayloadRace,
+                result => result.IsSuccess && result.Value.WasIdempotentReplay
+            );
             Assert.Single(samePayloadRace.Select(result => result.Value.QuoteNumber).Distinct());
 
-            var changedPayloadRace = await RaceQuoteAsync(connectionString, seed, changedRaceKey, sameQuantity: false);
-            Assert.Single(changedPayloadRace, result => result.IsSuccess && !result.Value.WasIdempotentReplay);
-            Assert.Single(changedPayloadRace, result => result.IsFailure &&
-                result.Error.Code == ErrorCodes.OperationConflict);
+            var changedPayloadRace = await RaceQuoteAsync(
+                connectionString,
+                seed,
+                changedRaceKey,
+                sameQuantity: false
+            );
+            Assert.Single(
+                changedPayloadRace,
+                result => result.IsSuccess && !result.Value.WasIdempotentReplay
+            );
+            Assert.Single(
+                changedPayloadRace,
+                result => result.IsFailure && result.Error.Code == ErrorCodes.OperationConflict
+            );
 
             await using var verificationContext = CreateContext(connectionString, seed.TenantId);
-            var persistedQuotes = await verificationContext.PriceQuotes.IgnoreQueryFilters()
-                .Where(quote => quote.TenantId == seed.TenantId &&
-                    (quote.CalculationIdempotencyKey == normalKey || quote.CalculationIdempotencyKey == sameRaceKey ||
-                     quote.CalculationIdempotencyKey == changedRaceKey))
+            var persistedQuotes = await verificationContext
+                .PriceQuotes.IgnoreQueryFilters()
+                .Where(quote =>
+                    quote.TenantId == seed.TenantId
+                    && (
+                        quote.CalculationIdempotencyKey == normalKey
+                        || quote.CalculationIdempotencyKey == sameRaceKey
+                        || quote.CalculationIdempotencyKey == changedRaceKey
+                    )
+                )
                 .ToListAsync();
             Assert.Equal(3, persistedQuotes.Count);
             var persistedQuoteIds = persistedQuotes.Select(quote => quote.Id).ToArray();
-            var persistedLines = await verificationContext.PriceQuoteLines.IgnoreQueryFilters()
-                .Where(line => line.TenantId == seed.TenantId && persistedQuoteIds.Contains(line.PriceQuoteId))
+            var persistedLines = await verificationContext
+                .PriceQuoteLines.IgnoreQueryFilters()
+                .Where(line =>
+                    line.TenantId == seed.TenantId && persistedQuoteIds.Contains(line.PriceQuoteId)
+                )
                 .ToListAsync();
             Assert.Equal(3, persistedLines.Count);
         }
         finally
         {
-            await RemoveCalculatedQuotesAsync(connectionString, seed.TenantId,
-                [normalKey, sameRaceKey, changedRaceKey]);
+            await RemoveCalculatedQuotesAsync(
+                connectionString,
+                seed.TenantId,
+                [normalKey, sameRaceKey, changedRaceKey]
+            );
             await RemoveSyntheticGraphAsync(connectionString, seed);
         }
     }
@@ -298,7 +416,10 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             {
                 var result = await BuildQuoteHandler(contextA, tenantA, canAccess: true)
                     .Handle(QuoteCommand(tenantA, sharedKey), CancellationToken.None);
-                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                Assert.True(
+                    result.IsSuccess,
+                    result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null
+                );
                 quoteA = result.Value;
             }
 
@@ -307,7 +428,10 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             {
                 var result = await BuildQuoteHandler(contextB, tenantB, canAccess: true)
                     .Handle(QuoteCommand(tenantB, sharedKey), CancellationToken.None);
-                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                Assert.True(
+                    result.IsSuccess,
+                    result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null
+                );
                 quoteB = result.Value;
             }
 
@@ -332,13 +456,24 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             }
 
             await using var verificationContext = CreateContext(connectionString, Guid.NewGuid());
-            var persistedQuotes = await verificationContext.PriceQuotes.IgnoreQueryFilters()
-                .Where(quote => quote.CalculationIdempotencyKey == sharedKey &&
-                    (quote.TenantId == tenantA.TenantId || quote.TenantId == tenantB.TenantId))
+            var persistedQuotes = await verificationContext
+                .PriceQuotes.IgnoreQueryFilters()
+                .Where(quote =>
+                    quote.CalculationIdempotencyKey == sharedKey
+                    && (quote.TenantId == tenantA.TenantId || quote.TenantId == tenantB.TenantId)
+                )
                 .ToListAsync();
             Assert.Equal(2, persistedQuotes.Count);
-            Assert.Contains(persistedQuotes, quote => quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber);
-            Assert.Contains(persistedQuotes, quote => quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber);
+            Assert.Contains(
+                persistedQuotes,
+                quote =>
+                    quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber
+            );
+            Assert.Contains(
+                persistedQuotes,
+                quote =>
+                    quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber
+            );
         }
         finally
         {
@@ -356,14 +491,20 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         var tenantA = SyntheticGraph.Create();
         var tenantB = SyntheticGraph.Create();
         var sharedKey = $"sf-tenant-key-{Guid.NewGuid():N}";
-        await using (var migrationContext = CreateSqlServerContext(connectionString, tenantA.TenantId))
+        await using (
+            var migrationContext = CreateSqlServerContext(connectionString, tenantA.TenantId)
+        )
             await migrationContext.Database.MigrateAsync();
 
         try
         {
-            await using (var seedContextA = CreateSqlServerContext(connectionString, tenantA.TenantId))
+            await using (
+                var seedContextA = CreateSqlServerContext(connectionString, tenantA.TenantId)
+            )
                 await SeedGraphAsync(seedContextA, tenantA);
-            await using (var seedContextB = CreateSqlServerContext(connectionString, tenantB.TenantId))
+            await using (
+                var seedContextB = CreateSqlServerContext(connectionString, tenantB.TenantId)
+            )
                 await SeedGraphAsync(seedContextB, tenantB);
 
             PriceQuoteResponse quoteA;
@@ -371,7 +512,10 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             {
                 var result = await BuildQuoteHandler(contextA, tenantA, canAccess: true)
                     .Handle(QuoteCommand(tenantA, sharedKey), CancellationToken.None);
-                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                Assert.True(
+                    result.IsSuccess,
+                    result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null
+                );
                 quoteA = result.Value;
             }
 
@@ -380,13 +524,18 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             {
                 var result = await BuildQuoteHandler(contextB, tenantB, canAccess: true)
                     .Handle(QuoteCommand(tenantB, sharedKey), CancellationToken.None);
-                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                Assert.True(
+                    result.IsSuccess,
+                    result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null
+                );
                 quoteB = result.Value;
             }
 
             Assert.NotEqual(quoteA.QuoteNumber, quoteB.QuoteNumber);
 
-            await using (var replayContextA = CreateSqlServerContext(connectionString, tenantA.TenantId))
+            await using (
+                var replayContextA = CreateSqlServerContext(connectionString, tenantA.TenantId)
+            )
             {
                 var replay = await BuildQuoteHandler(replayContextA, tenantA, canAccess: true)
                     .Handle(QuoteCommand(tenantA, sharedKey), CancellationToken.None);
@@ -395,7 +544,9 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 Assert.Equal(quoteA.QuoteNumber, replay.Value.QuoteNumber);
             }
 
-            await using (var replayContextB = CreateSqlServerContext(connectionString, tenantB.TenantId))
+            await using (
+                var replayContextB = CreateSqlServerContext(connectionString, tenantB.TenantId)
+            )
             {
                 var replay = await BuildQuoteHandler(replayContextB, tenantB, canAccess: true)
                     .Handle(QuoteCommand(tenantB, sharedKey), CancellationToken.None);
@@ -404,20 +555,37 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 Assert.Equal(quoteB.QuoteNumber, replay.Value.QuoteNumber);
             }
 
-            await using var verificationContext = CreateSqlServerContext(connectionString, Guid.NewGuid());
-            var persistedQuotes = await verificationContext.PriceQuotes.IgnoreQueryFilters()
-                .Where(quote => quote.CalculationIdempotencyKey == sharedKey &&
-                    (quote.TenantId == tenantA.TenantId || quote.TenantId == tenantB.TenantId))
+            await using var verificationContext = CreateSqlServerContext(
+                connectionString,
+                Guid.NewGuid()
+            );
+            var persistedQuotes = await verificationContext
+                .PriceQuotes.IgnoreQueryFilters()
+                .Where(quote =>
+                    quote.CalculationIdempotencyKey == sharedKey
+                    && (quote.TenantId == tenantA.TenantId || quote.TenantId == tenantB.TenantId)
+                )
                 .ToListAsync();
             Assert.Equal(2, persistedQuotes.Count);
-            Assert.Contains(persistedQuotes, quote => quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber);
-            Assert.Contains(persistedQuotes, quote => quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber);
+            Assert.Contains(
+                persistedQuotes,
+                quote =>
+                    quote.TenantId == tenantA.TenantId && quote.QuoteNumber == quoteA.QuoteNumber
+            );
+            Assert.Contains(
+                persistedQuotes,
+                quote =>
+                    quote.TenantId == tenantB.TenantId && quote.QuoteNumber == quoteB.QuoteNumber
+            );
         }
         finally
         {
             foreach (var graph in new[] { tenantA, tenantB })
             {
-                await using var cleanupContext = CreateSqlServerContext(connectionString, graph.TenantId);
+                await using var cleanupContext = CreateSqlServerContext(
+                    connectionString,
+                    graph.TenantId
+                );
                 await RemoveCalculatedQuotesAsync(cleanupContext, graph.TenantId, [sharedKey]);
                 await RemoveSyntheticGraphAsync(cleanupContext, graph);
             }
@@ -441,9 +609,15 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
 
             await using (var seededContext = CreateContext(connectionString, seed.TenantId))
             {
-                var seededQuote = await new PriceQuoteRepository(seededContext).GetByIdAsync(seed.QuoteId);
-                var seededOffering = await new OfferingRepository(seededContext).GetByIdAsync(seed.OfferingId);
-                var seededRental = await new ResourceRentalOfferingRepository(seededContext).GetByOfferingIdAsync(seed.OfferingId);
+                var seededQuote = await new PriceQuoteRepository(seededContext).GetByIdAsync(
+                    seed.QuoteId
+                );
+                var seededOffering = await new OfferingRepository(seededContext).GetByIdAsync(
+                    seed.OfferingId
+                );
+                var seededRental = await new ResourceRentalOfferingRepository(
+                    seededContext
+                ).GetByOfferingIdAsync(seed.OfferingId);
                 Assert.NotNull(seededQuote);
                 Assert.Equal(seed.PayerPartyId, seededQuote.PartyId);
                 Assert.Equal(1, seededQuote.Quantity);
@@ -463,15 +637,25 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             await using (var context = CreateContext(connectionString, seed.TenantId))
             {
                 var result = await BuildService(context).CapturePendingAsync(firstRequest);
-                Assert.True(result.IsSuccess, result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null);
+                Assert.True(
+                    result.IsSuccess,
+                    result.IsFailure ? $"{result.Error.Code}: {result.Error.Message}" : null
+                );
                 Assert.False(result.Value.WasIdempotentReplay);
                 first = result.Value;
 
-                var persistedSnapshot = await context.PriceSnapshots.IgnoreQueryFilters()
-                    .SingleAsync(row => row.TenantId == seed.TenantId && row.Id == first.PriceSnapshotId);
+                var persistedSnapshot = await context
+                    .PriceSnapshots.IgnoreQueryFilters()
+                    .SingleAsync(row =>
+                        row.TenantId == seed.TenantId && row.Id == first.PriceSnapshotId
+                    );
                 Assert.Equal(normalizedKey, persistedSnapshot.CaptureIdempotencyKey);
-                var persistedLines = await context.PriceSnapshotLines.IgnoreQueryFilters()
-                    .Where(row => row.TenantId == seed.TenantId && row.PriceSnapshotId == first.PriceSnapshotId)
+                var persistedLines = await context
+                    .PriceSnapshotLines.IgnoreQueryFilters()
+                    .Where(row =>
+                        row.TenantId == seed.TenantId
+                        && row.PriceSnapshotId == first.PriceSnapshotId
+                    )
                     .ToListAsync();
                 Assert.Single(persistedLines);
                 Assert.Equal("Synthetic base charge", persistedLines[0].Description);
@@ -486,7 +670,10 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 Assert.True(replay.Value.WasIdempotentReplay);
                 Assert.Equal(first.PriceSnapshotId, replay.Value.PriceSnapshotId);
 
-                var changedIntent = seed.Request(normalizedKey) with { PayerPartyId = Guid.NewGuid() };
+                var changedIntent = seed.Request(normalizedKey) with
+                {
+                    PayerPartyId = Guid.NewGuid(),
+                };
                 var conflict = await BuildService(replayContext).CapturePendingAsync(changedIntent);
                 Assert.True(conflict.IsFailure);
                 Assert.Equal(ErrorCodes.OperationConflict, conflict.Error.Code);
@@ -499,14 +686,23 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             Assert.Single(race.Select(result => result.Value.PriceSnapshotId).Distinct());
 
             await using var verificationContext = CreateContext(connectionString, seed.TenantId);
-            var snapshots = await verificationContext.PriceSnapshots.IgnoreQueryFilters()
-                .Where(row => row.TenantId == seed.TenantId &&
-                              (row.CaptureIdempotencyKey == normalizedKey || row.CaptureIdempotencyKey == raceKey))
+            var snapshots = await verificationContext
+                .PriceSnapshots.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == seed.TenantId
+                    && (
+                        row.CaptureIdempotencyKey == normalizedKey
+                        || row.CaptureIdempotencyKey == raceKey
+                    )
+                )
                 .ToListAsync();
             Assert.Equal(2, snapshots.Count);
             var snapshotIds = snapshots.Select(row => row.Id).ToArray();
-            var lines = await verificationContext.PriceSnapshotLines.IgnoreQueryFilters()
-                .Where(row => row.TenantId == seed.TenantId && snapshotIds.Contains(row.PriceSnapshotId))
+            var lines = await verificationContext
+                .PriceSnapshotLines.IgnoreQueryFilters()
+                .Where(row =>
+                    row.TenantId == seed.TenantId && snapshotIds.Contains(row.PriceSnapshotId)
+                )
                 .ToListAsync();
             Assert.Equal(2, lines.Count);
         }
@@ -524,14 +720,19 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
 
     private static async Task SeedGraphAsync(CatalogPricingDbContext context, SyntheticGraph graph)
     {
-        context.AddRange(graph.CatalogItem, graph.Offering, graph.RentalOffering, graph.Quote, graph.QuoteLine);
+        context.AddRange(
+            graph.CatalogItem,
+            graph.Offering,
+            graph.RentalOffering,
+            graph.Quote,
+            graph.QuoteLine
+        );
         await context.SaveChangesAsync();
     }
 
-    private static async Task<IReadOnlyList<Core.Application.Common.Result<PriceSnapshotCaptureResult>>> RaceCaptureAsync(
-        string connectionString,
-        SyntheticGraph graph,
-        string idempotencyKey)
+    private static async Task<
+        IReadOnlyList<Core.Application.Common.Result<PriceSnapshotCaptureResult>>
+    > RaceCaptureAsync(string connectionString, SyntheticGraph graph, string idempotencyKey)
     {
         var barrier = new BothSavesBarrier(expectedArrivals: 2);
         await using var contextA = CreateContext(connectionString, graph.TenantId, barrier);
@@ -543,42 +744,61 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         return await Task.WhenAll(taskA, taskB);
     }
 
-    private static async Task<IReadOnlyList<Core.Application.Common.Result<PriceQuoteResponse>>> RaceQuoteAsync(
+    private static async Task<
+        IReadOnlyList<Core.Application.Common.Result<PriceQuoteResponse>>
+    > RaceQuoteAsync(
         string connectionString,
         SyntheticGraph graph,
         string idempotencyKey,
-        bool sameQuantity)
+        bool sameQuantity
+    )
     {
         var barrier = new BothSavesBarrier(expectedArrivals: 2);
         await using var contextA = CreateContext(connectionString, graph.TenantId, barrier);
         await using var contextB = CreateContext(connectionString, graph.TenantId, barrier);
         var commandA = QuoteCommand(graph, idempotencyKey, quantity: 2);
         var commandB = QuoteCommand(graph, idempotencyKey, quantity: sameQuantity ? 2 : 3);
-        var taskA = BuildQuoteHandler(contextA, graph, canAccess: true).Handle(commandA, CancellationToken.None);
-        var taskB = BuildQuoteHandler(contextB, graph, canAccess: true).Handle(commandB, CancellationToken.None);
+        var taskA = BuildQuoteHandler(contextA, graph, canAccess: true)
+            .Handle(commandA, CancellationToken.None);
+        var taskB = BuildQuoteHandler(contextB, graph, canAccess: true)
+            .Handle(commandB, CancellationToken.None);
         return await Task.WhenAll(taskA, taskB);
     }
 
-    private static async Task<IReadOnlyList<Core.Application.Common.Result<PriceQuoteResponse>>> RaceSqlServerQuoteAsync(
+    private static async Task<
+        IReadOnlyList<Core.Application.Common.Result<PriceQuoteResponse>>
+    > RaceSqlServerQuoteAsync(
         string connectionString,
         SyntheticGraph graph,
         string idempotencyKey,
-        bool sameQuantity)
+        bool sameQuantity
+    )
     {
         var barrier = new BothSavesBarrier(expectedArrivals: 2);
-        await using var contextA = CreateSqlServerContext(connectionString, graph.TenantId, barrier);
-        await using var contextB = CreateSqlServerContext(connectionString, graph.TenantId, barrier);
+        await using var contextA = CreateSqlServerContext(
+            connectionString,
+            graph.TenantId,
+            barrier
+        );
+        await using var contextB = CreateSqlServerContext(
+            connectionString,
+            graph.TenantId,
+            barrier
+        );
         var commandA = QuoteCommand(graph, idempotencyKey, quantity: 2);
         var commandB = QuoteCommand(graph, idempotencyKey, quantity: sameQuantity ? 2 : 3);
-        var taskA = BuildQuoteHandler(contextA, graph, canAccess: true).Handle(commandA, CancellationToken.None);
-        var taskB = BuildQuoteHandler(contextB, graph, canAccess: true).Handle(commandB, CancellationToken.None);
+        var taskA = BuildQuoteHandler(contextA, graph, canAccess: true)
+            .Handle(commandA, CancellationToken.None);
+        var taskB = BuildQuoteHandler(contextB, graph, canAccess: true)
+            .Handle(commandB, CancellationToken.None);
         return await Task.WhenAll(taskA, taskB);
     }
 
     private static CalculatePriceQuoteCommandHandler BuildQuoteHandler(
         CatalogPricingDbContext context,
         SyntheticGraph graph,
-        bool canAccess)
+        bool canAccess
+    )
     {
         var currentUser = Substitute.For<ICurrentUser>();
         currentUser.EffectiveTenantId.Returns(graph.TenantId);
@@ -589,17 +809,42 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         ids.TryDecrypt("party").Returns(graph.PayerPartyId);
         ids.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString("N"));
         var parties = Substitute.For<IPartyReader>();
-        parties.GetByIdAsync(graph.TenantId, graph.PayerPartyId, Arg.Any<CancellationToken>())
+        parties
+            .GetByIdAsync(graph.TenantId, graph.PayerPartyId, Arg.Any<CancellationToken>())
             .Returns(new PartySummary(graph.PayerPartyId, graph.TenantId, "Synthetic customer"));
         var resources = Substitute.For<ISchedulableResourceReader>();
-        resources.GetByIdAsync(graph.TenantId, graph.ResourceId, Arg.Any<CancellationToken>())
-            .Returns(new SchedulableResourceSummary(graph.ResourceId, graph.TenantId, graph.ProfileId, true));
+        resources
+            .GetByIdAsync(graph.TenantId, graph.ResourceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new SchedulableResourceSummary(
+                    graph.ResourceId,
+                    graph.TenantId,
+                    graph.ProfileId,
+                    true
+                )
+            );
         var profiles = Substitute.For<IFacilityResourceProfileReader>();
-        profiles.GetByIdAsync(graph.TenantId, graph.ProfileId, Arg.Any<CancellationToken>()).Returns(
-            new FacilityResourceProfileSummary(graph.ProfileId, graph.TenantId, "Synthetic profile", true, true, 1,
-                graph.FacilityId, graph.SiteId));
+        profiles
+            .GetByIdAsync(graph.TenantId, graph.ProfileId, Arg.Any<CancellationToken>())
+            .Returns(
+                new FacilityResourceProfileSummary(
+                    graph.ProfileId,
+                    graph.TenantId,
+                    "Synthetic profile",
+                    true,
+                    true,
+                    1,
+                    graph.FacilityId,
+                    graph.SiteId
+                )
+            );
         var scopeResolver = Substitute.For<IOperationalScopeAccessResolver>();
-        scopeResolver.CanAccessAsync(graph.TenantId, Arg.Any<OperationalScopeTarget>(), Arg.Any<CancellationToken>())
+        scopeResolver
+            .CanAccessAsync(
+                graph.TenantId,
+                Arg.Any<OperationalScopeTarget>(),
+                Arg.Any<CancellationToken>()
+            )
             .Returns(canAccess);
         var clock = Substitute.For<IDateTimeProvider>();
         clock.UtcNow.Returns(graph.StartUtc.AddHours(-1));
@@ -625,15 +870,31 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             new CatalogPricingOperationalScopeGuard(currentUser, profiles, scopeResolver),
             clock,
             localizer,
-            NullLogger<CalculatePriceQuoteCommandHandler>.Instance);
+            NullLogger<CalculatePriceQuoteCommandHandler>.Instance
+        );
     }
 
     private static IPriceEntryRepository EffectivePriceEntryRepository(SyntheticGraph graph)
     {
         var repository = Substitute.For<IPriceEntryRepository>();
-        repository.GetEffectiveByOfferingAsync(graph.OfferingId, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
-            .Returns([new EffectivePriceBookEntry(Guid.NewGuid(), Guid.NewGuid(), graph.OfferingId, 10, 25m,
-                "USD", graph.StartUtc.AddDays(-1), null)]);
+        repository
+            .GetEffectiveByOfferingAsync(
+                graph.OfferingId,
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns([
+                new EffectivePriceBookEntry(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    graph.OfferingId,
+                    10,
+                    25m,
+                    "USD",
+                    graph.StartUtc.AddDays(-1),
+                    null
+                ),
+            ]);
         return repository;
     }
 
@@ -651,14 +912,28 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         return repository;
     }
 
-    private static CalculatePriceQuoteCommand QuoteCommand(SyntheticGraph graph, string key, int quantity = 1) => new(
-        "offering", "resource", "party", quantity, graph.StartUtc, graph.EndUtc, "USD",
-        graph.StartUtc.AddMinutes(30), key);
+    private static CalculatePriceQuoteCommand QuoteCommand(
+        SyntheticGraph graph,
+        string key,
+        int quantity = 1
+    ) =>
+        new(
+            "offering",
+            "resource",
+            "party",
+            quantity,
+            graph.StartUtc,
+            graph.EndUtc,
+            "USD",
+            graph.StartUtc.AddMinutes(30),
+            key
+        );
 
     private static async Task RemoveCalculatedQuotesAsync(
         string connectionString,
         Guid tenantId,
-        IReadOnlyCollection<string> keys)
+        IReadOnlyCollection<string> keys
+    )
     {
         await using var context = CreateContext(connectionString, tenantId);
         await RemoveCalculatedQuotesAsync(context, tenantId, keys);
@@ -667,28 +942,42 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
     private static async Task RemoveCalculatedQuotesAsync(
         CatalogPricingDbContext context,
         Guid tenantId,
-        IReadOnlyCollection<string> keys)
+        IReadOnlyCollection<string> keys
+    )
     {
-        var quoteIds = await context.PriceQuotes.IgnoreQueryFilters()
-            .Where(quote => quote.TenantId == tenantId && keys.Contains(quote.CalculationIdempotencyKey!))
+        var quoteIds = await context
+            .PriceQuotes.IgnoreQueryFilters()
+            .Where(quote =>
+                quote.TenantId == tenantId && keys.Contains(quote.CalculationIdempotencyKey!)
+            )
             .Select(quote => quote.Id)
             .ToArrayAsync();
-        await context.PriceQuoteLines.IgnoreQueryFilters()
+        await context
+            .PriceQuoteLines.IgnoreQueryFilters()
             .Where(line => line.TenantId == tenantId && quoteIds.Contains(line.PriceQuoteId))
             .ExecuteDeleteAsync();
-        await context.PriceQuotes.IgnoreQueryFilters()
-            .Where(quote => quote.TenantId == tenantId && keys.Contains(quote.CalculationIdempotencyKey!))
+        await context
+            .PriceQuotes.IgnoreQueryFilters()
+            .Where(quote =>
+                quote.TenantId == tenantId && keys.Contains(quote.CalculationIdempotencyKey!)
+            )
             .ExecuteDeleteAsync();
     }
 
     private static SqlServerCatalogPricingDbContext CreateSqlServerContext(
         string connectionString,
         Guid tenantId,
-        SaveChangesInterceptor? interceptor = null)
+        SaveChangesInterceptor? interceptor = null
+    )
     {
-        var optionsBuilder = new DbContextOptionsBuilder<SqlServerCatalogPricingDbContext>()
-            .UseSqlServer(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(SqlServerCatalogPricingDbContext).Assembly.GetName().Name));
+        var optionsBuilder =
+            new DbContextOptionsBuilder<SqlServerCatalogPricingDbContext>().UseSqlServer(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(SqlServerCatalogPricingDbContext).Assembly.GetName().Name
+                    )
+            );
         if (interceptor is not null)
             optionsBuilder.AddInterceptors(interceptor);
 
@@ -701,10 +990,16 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 ConnectionString = connectionString,
                 EnableRetryOnFailure = false,
             },
-            FakeCurrentUser.Authenticated().WithUsername("catalog-pricing-sqlserver-acceptance").ForTenant(tenantId));
+            FakeCurrentUser
+                .Authenticated()
+                .WithUsername("catalog-pricing-sqlserver-acceptance")
+                .ForTenant(tenantId)
+        );
     }
 
-    private static PriceSnapshotCaptureService BuildService(PostgreSqlCatalogPricingDbContext context)
+    private static PriceSnapshotCaptureService BuildService(
+        PostgreSqlCatalogPricingDbContext context
+    )
     {
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns(call => call.Arg<string>());
@@ -717,17 +1012,24 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
             new OfferingRepository(context),
             new CatalogPricingUnitOfWork(context),
             localizer,
-            NullLogger<PriceSnapshotCaptureService>.Instance);
+            NullLogger<PriceSnapshotCaptureService>.Instance
+        );
     }
 
     private static PostgreSqlCatalogPricingDbContext CreateContext(
         string connectionString,
         Guid tenantId,
-        params IInterceptor[] interceptors)
+        params IInterceptor[] interceptors
+    )
     {
-        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCatalogPricingDbContext>()
-            .UseNpgsql(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(PostgreSqlCatalogPricingDbContext).Assembly.GetName().Name));
+        var optionsBuilder =
+            new DbContextOptionsBuilder<PostgreSqlCatalogPricingDbContext>().UseNpgsql(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(PostgreSqlCatalogPricingDbContext).Assembly.GetName().Name
+                    )
+            );
         if (interceptors.Length > 0)
             optionsBuilder.AddInterceptors(interceptors);
 
@@ -740,59 +1042,90 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
                 ConnectionString = connectionString,
                 EnableRetryOnFailure = false,
             },
-            FakeCurrentUser.Authenticated().WithUsername("catalog-pricing-postgresql-acceptance").ForTenant(tenantId));
+            FakeCurrentUser
+                .Authenticated()
+                .WithUsername("catalog-pricing-postgresql-acceptance")
+                .ForTenant(tenantId)
+        );
     }
 
     private static async Task EnsureOutboxTablesAsync(string connectionString, Guid tenantId)
     {
         var services = new ServiceCollection();
-        services.AddScoped<PostgreSqlCatalogPricingDbContext>(
-            _ => CreateContext(connectionString, tenantId));
+        services.AddScoped<PostgreSqlCatalogPricingDbContext>(_ =>
+            CreateContext(connectionString, tenantId)
+        );
         await using var provider = services.BuildServiceProvider();
         var initializer = new OutboxTableInitializer(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            new OutboxContextRegistry(
-                [new OutboxContextRegistration(typeof(PostgreSqlCatalogPricingDbContext))]),
-            NullLogger<OutboxTableInitializer>.Instance);
+            new OutboxContextRegistry([
+                new OutboxContextRegistration(typeof(PostgreSqlCatalogPricingDbContext)),
+            ]),
+            NullLogger<OutboxTableInitializer>.Instance
+        );
 
         await initializer.EnsureAllTablesAsync();
     }
 
-    private static async Task RemoveSyntheticGraphAsync(string connectionString, SyntheticGraph graph)
+    private static async Task RemoveSyntheticGraphAsync(
+        string connectionString,
+        SyntheticGraph graph
+    )
     {
         await using var context = CreateContext(connectionString, graph.TenantId);
         await RemoveSyntheticGraphAsync(context, graph);
     }
 
-    private static async Task RemoveSyntheticGraphAsync(CatalogPricingDbContext context, SyntheticGraph graph)
+    private static async Task RemoveSyntheticGraphAsync(
+        CatalogPricingDbContext context,
+        SyntheticGraph graph
+    )
     {
-        var snapshotIds = await context.PriceSnapshots.IgnoreQueryFilters()
-            .Where(row => row.TenantId == graph.TenantId &&
-                          (row.CaptureIdempotencyKey.StartsWith("capture-") ||
-                           row.CaptureIdempotencyKey.StartsWith("capture-race-")))
+        var snapshotIds = await context
+            .PriceSnapshots.IgnoreQueryFilters()
+            .Where(row =>
+                row.TenantId == graph.TenantId
+                && (
+                    row.CaptureIdempotencyKey.StartsWith("capture-")
+                    || row.CaptureIdempotencyKey.StartsWith("capture-race-")
+                )
+            )
             .Select(row => row.Id)
             .ToArrayAsync();
-        await context.PriceSnapshotLines.IgnoreQueryFilters()
-            .Where(row => row.TenantId == graph.TenantId && snapshotIds.Contains(row.PriceSnapshotId))
+        await context
+            .PriceSnapshotLines.IgnoreQueryFilters()
+            .Where(row =>
+                row.TenantId == graph.TenantId && snapshotIds.Contains(row.PriceSnapshotId)
+            )
             .ExecuteDeleteAsync();
-        await context.PriceSnapshots.IgnoreQueryFilters()
-            .Where(row => row.TenantId == graph.TenantId &&
-                          (row.CaptureIdempotencyKey.StartsWith("capture-") ||
-                           row.CaptureIdempotencyKey.StartsWith("capture-race-")))
+        await context
+            .PriceSnapshots.IgnoreQueryFilters()
+            .Where(row =>
+                row.TenantId == graph.TenantId
+                && (
+                    row.CaptureIdempotencyKey.StartsWith("capture-")
+                    || row.CaptureIdempotencyKey.StartsWith("capture-race-")
+                )
+            )
             .ExecuteDeleteAsync();
-        await context.PriceQuoteLines.IgnoreQueryFilters()
+        await context
+            .PriceQuoteLines.IgnoreQueryFilters()
             .Where(row => row.TenantId == graph.TenantId && row.PriceQuoteId == graph.QuoteId)
             .ExecuteDeleteAsync();
-        await context.PriceQuotes.IgnoreQueryFilters()
+        await context
+            .PriceQuotes.IgnoreQueryFilters()
             .Where(row => row.TenantId == graph.TenantId && row.Id == graph.QuoteId)
             .ExecuteDeleteAsync();
-        await context.ResourceRentalOfferings.IgnoreQueryFilters()
+        await context
+            .ResourceRentalOfferings.IgnoreQueryFilters()
             .Where(row => row.TenantId == graph.TenantId && row.Id == graph.RentalOfferingId)
             .ExecuteDeleteAsync();
-        await context.Offerings.IgnoreQueryFilters()
+        await context
+            .Offerings.IgnoreQueryFilters()
             .Where(row => row.TenantId == graph.TenantId && row.Id == graph.OfferingId)
             .ExecuteDeleteAsync();
-        await context.CatalogItems.IgnoreQueryFilters()
+        await context
+            .CatalogItems.IgnoreQueryFilters()
             .Where(row => row.TenantId == graph.TenantId && row.Id == graph.CatalogItemId)
             .ExecuteDeleteAsync();
     }
@@ -801,13 +1134,21 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
     {
         var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException($"Set {ConnectionVariable} to the approved disposable PostgreSQL scratch database.");
+            throw new InvalidOperationException(
+                $"Set {ConnectionVariable} to the approved disposable PostgreSQL scratch database."
+            );
 
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
-        var isLoopback = string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase) ||
-                         (IPAddress.TryParse(builder.Host, out var address) && IPAddress.IsLoopback(address));
-        if (!isLoopback || !string.Equals(builder.Database, ApprovedDatabase, StringComparison.Ordinal))
-            throw new InvalidOperationException("CatalogPricing acceptance requires the exact approved loopback scratch database.");
+        var isLoopback =
+            string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || (IPAddress.TryParse(builder.Host, out var address) && IPAddress.IsLoopback(address));
+        if (
+            !isLoopback
+            || !string.Equals(builder.Database, ApprovedDatabase, StringComparison.Ordinal)
+        )
+            throw new InvalidOperationException(
+                "CatalogPricing acceptance requires the exact approved loopback scratch database."
+            );
 
         return connectionString;
     }
@@ -816,32 +1157,52 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
     {
         var connectionString = Environment.GetEnvironmentVariable(SqlServerConnectionVariable);
         if (string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException($"Set {SqlServerConnectionVariable} to the approved disposable SQL Server LocalDB database.");
+            throw new InvalidOperationException(
+                $"Set {SqlServerConnectionVariable} to the approved disposable SQL Server LocalDB database."
+            );
 
         var builder = new SqlConnectionStringBuilder(connectionString);
-        if (!builder.DataSource.Contains("(localdb)\\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase) ||
-            !builder.IntegratedSecurity ||
-            !string.Equals(builder.InitialCatalog, ApprovedSqlServerDatabase, StringComparison.Ordinal))
-            throw new InvalidOperationException("CatalogPricing acceptance requires the exact approved LocalDB scratch database with integrated security.");
+        if (
+            !builder.DataSource.Contains(
+                "(localdb)\\MSSQLLocalDB",
+                StringComparison.OrdinalIgnoreCase
+            )
+            || !builder.IntegratedSecurity
+            || !string.Equals(
+                builder.InitialCatalog,
+                ApprovedSqlServerDatabase,
+                StringComparison.Ordinal
+            )
+        )
+            throw new InvalidOperationException(
+                "CatalogPricing acceptance requires the exact approved LocalDB scratch database with integrated security."
+            );
 
         return connectionString;
     }
 
-    private sealed class FailOnceCatalogItemSaveInterceptor(Guid catalogItemId) : SaveChangesInterceptor
+    private sealed class FailOnceCatalogItemSaveInterceptor(Guid catalogItemId)
+        : SaveChangesInterceptor
     {
         private int _hasFailed;
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
-            var isTargetItemAdded = eventData.Context?.ChangeTracker
-                .Entries<CatalogItem>()
-                .Any(entry => entry.State == EntityState.Added && entry.Entity.Id == catalogItemId) == true;
+            var isTargetItemAdded =
+                eventData
+                    .Context?.ChangeTracker.Entries<CatalogItem>()
+                    .Any(entry =>
+                        entry.State == EntityState.Added && entry.Entity.Id == catalogItemId
+                    ) == true;
 
             if (isTargetItemAdded && Interlocked.Exchange(ref _hasFailed, 1) == 0)
-                throw new InvalidOperationException("Synthetic failed CatalogPricing save before database commit.");
+                throw new InvalidOperationException(
+                    "Synthetic failed CatalogPricing save before database commit."
+                );
 
             return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
@@ -849,13 +1210,16 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
 
     private sealed class BothSavesBarrier(int expectedArrivals) : SaveChangesInterceptor
     {
-        private readonly TaskCompletionSource _bothArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _bothArrived = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private int _arrivals;
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             if (Interlocked.Increment(ref _arrivals) == expectedArrivals)
                 _bothArrived.TrySetResult();
@@ -878,9 +1242,8 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
         public Guid FacilityId { get; } = Guid.NewGuid();
         public Guid SiteId { get; } = Guid.NewGuid();
         public Guid PayerPartyId { get; } = Guid.NewGuid();
-        public DateTime StartUtc { get; } = new(
-            DateTime.UtcNow.AddDays(2).Ticks / 10 * 10,
-            DateTimeKind.Utc);
+        public DateTime StartUtc { get; } =
+            new(DateTime.UtcNow.AddDays(2).Ticks / 10 * 10, DateTimeKind.Utc);
         public DateTime EndUtc => StartUtc.AddHours(1);
 
         public CatalogItem CatalogItem { get; }
@@ -946,17 +1309,19 @@ public sealed class CatalogPricingPostgreSqlAcceptanceTests
 
         public static SyntheticGraph Create() => new();
 
-        public PriceSnapshotCaptureRequest Request(string key) => new(
-            TenantId,
-            QuoteId,
-            ReservationId,
-            ResourceId,
-            PayerPartyId,
-            1,
-            StartUtc,
-            EndUtc,
-            key,
-            null);
+        public PriceSnapshotCaptureRequest Request(string key) =>
+            new(
+                TenantId,
+                QuoteId,
+                ReservationId,
+                ResourceId,
+                PayerPartyId,
+                1,
+                StartUtc,
+                EndUtc,
+                key,
+                null
+            );
     }
 }
 
@@ -964,9 +1329,15 @@ public sealed class CatalogPricingPostgreSqlFactAttribute : FactAttribute
 {
     public CatalogPricingPostgreSqlFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
-                CatalogPricingPostgreSqlAcceptanceTests.ConnectionVariable)))
-            Skip = $"Set {CatalogPricingPostgreSqlAcceptanceTests.ConnectionVariable} to run against the approved disposable PostgreSQL database.";
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable(
+                    CatalogPricingPostgreSqlAcceptanceTests.ConnectionVariable
+                )
+            )
+        )
+            Skip =
+                $"Set {CatalogPricingPostgreSqlAcceptanceTests.ConnectionVariable} to run against the approved disposable PostgreSQL database.";
     }
 }
 
@@ -974,8 +1345,14 @@ public sealed class CatalogPricingSqlServerFactAttribute : FactAttribute
 {
     public CatalogPricingSqlServerFactAttribute()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(
-                CatalogPricingPostgreSqlAcceptanceTests.SqlServerConnectionVariable)))
-            Skip = $"Set {CatalogPricingPostgreSqlAcceptanceTests.SqlServerConnectionVariable} to run against the approved disposable SQL Server LocalDB database.";
+        if (
+            string.IsNullOrWhiteSpace(
+                Environment.GetEnvironmentVariable(
+                    CatalogPricingPostgreSqlAcceptanceTests.SqlServerConnectionVariable
+                )
+            )
+        )
+            Skip =
+                $"Set {CatalogPricingPostgreSqlAcceptanceTests.SqlServerConnectionVariable} to run against the approved disposable SQL Server LocalDB database.";
     }
 }

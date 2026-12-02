@@ -1,7 +1,7 @@
-﻿using Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
 
 namespace Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
 
@@ -9,5 +9,8 @@ namespace Entitlements.Application.Queries.Subscriptions.GetTenantSubscriptions;
 /// <summary>
 /// Represents the GetTenantSubscriptionsQuery type.
 /// </summary>
-public sealed record GetTenantSubscriptionsQuery(string TenantId)
-    : IQuery<Result<List<SubscriptionListResponse>>>;
+public sealed record GetTenantSubscriptionsQuery(
+    string TenantId,
+    string? SortBy = null,
+    string? SortDirection = null
+) : IQuery<Result<List<SubscriptionListResponse>>>;

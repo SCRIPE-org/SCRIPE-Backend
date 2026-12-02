@@ -15,7 +15,8 @@ public sealed class PriceSnapshotLineConfiguration : IEntityTypeConfiguration<Pr
         builder.HasIndex(entity => entity.TenantId);
         builder.HasIndex(entity => new { entity.PriceSnapshotId, entity.SortOrder }).IsUnique();
         builder.Property(entity => entity.PriceSnapshotId).IsRequired();
-        builder.HasOne<PriceSnapshot>()
+        builder
+            .HasOne<PriceSnapshot>()
             .WithMany()
             .HasForeignKey(entity => entity.PriceSnapshotId)
             .OnDelete(DeleteBehavior.Cascade);

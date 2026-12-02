@@ -5,9 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Communication.Infrastructure.Services;
 
 /// <summary>
-/// Development email sender — logs emails instead of sending them.
-/// ForRole() returns self (no actual address differentiation in dev mode,
-/// but the role and From address are logged for traceability).
+/// Development email sender — logs emails instead of sending them with PII masking and credential redaction.
 /// </summary>
 public sealed class DevEmailSender : IEmailSender
 {
@@ -34,10 +32,7 @@ public sealed class DevEmailSender : IEmailSender
         string subject,
         string body,
         CancellationToken cancellationToken = default
-    )
-    {
-        return SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
-    }
+    ) => SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
 
     public Task SendEmailAsync(
         string recipient,
@@ -49,10 +44,12 @@ public sealed class DevEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
+        var maskedRecipient = LogPiiMasker.MaskEmail(recipient);
+        var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
         _logger.LogInformation(
             "[DEV EMAIL] To: {Recipient} | Subject: {Subject} | Role: {Role} | CC: {CcCount}, BCC: {BccCount}, Attachments: {AttCount}",
-            recipient,
-            subject,
+            maskedRecipient,
+            safeSubject,
             _role,
             cc?.Count() ?? 0,
             bcc?.Count() ?? 0,
@@ -68,26 +65,17 @@ public sealed class DevEmailSender : IEmailSender
         CancellationToken cancellationToken = default
     )
     {
-        var code = templateData.TryGetValue("Code", out var c) ? c : null;
-        if (!string.IsNullOrWhiteSpace(code))
-        {
-            _logger.LogInformation(
-                "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role} | Verification Code: {Code}",
-                recipient,
-                templateName,
-                _role,
-                code
-            );
-        }
-        else
-        {
-            _logger.LogInformation(
-                "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role}",
-                recipient,
-                templateName,
-                _role
-            );
-        }
+        var maskedRecipient = LogPiiMasker.MaskEmail(recipient);
+        var safeTemplate = EmailHeaderSanitizer.Sanitize(templateName);
+        var hasCredential = EmailSecurityPolicies.HasSensitiveTemplateData(templateData);
+
+        _logger.LogInformation(
+            "[DEV EMAIL] To: {Recipient} | Template: {Template} | Role: {Role} | Credential: {CredentialState}",
+            maskedRecipient,
+            safeTemplate,
+            _role,
+            hasCredential ? "[REDACTED]" : "none"
+        );
 
         return Task.CompletedTask;
     }

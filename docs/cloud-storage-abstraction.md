@@ -5,7 +5,7 @@
 ---
 
 ## Architecture
-
+  
 ```mermaid
 graph LR
     APP[Application Layer] -->|depends on| IBS[IBlobStorage]

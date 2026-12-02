@@ -1,6 +1,7 @@
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
+using Core.Application.Idempotency;
 
 namespace Hrms.Application.Commands;
 
@@ -26,8 +27,9 @@ public sealed record CreateStaffMemberCommand(
     DateTime? ProbationStartDate = null,
     DateTime? ProbationEndDate = null,
     string? FullName = null
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }
@@ -56,8 +58,10 @@ public sealed record UpdateStaffMemberCommand(
     string? Status = null,
     IReadOnlyList<string>? ClearFields = null,
     IReadOnlySet<string>? ProvidedFields = null
-) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields
+) : ICommand, IInvalidatesCache, IRequireFeature, IHasRestrictableFields, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+
     /// <summary>
     /// Concurrency token for optimistic concurrency control.
     /// </summary>
@@ -66,22 +70,27 @@ public sealed record UpdateStaffMemberCommand(
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 
     /// <summary>
-    /// FLS write-path enforcement resource key -- matches the "staffmembers" key
-    /// <c>RestrictedFieldsAuthorizationFilter</c> derives from the controller name.
+    /// FLS write-path enforcement key; it must match the canonical <c>staff-members</c>
+    /// permission resource used by the server-side restriction map.
     /// Accepted limitation: <see cref="UpdateStaffMemberCommandHandler"/> assigns
     /// <see cref="Email"/> and <see cref="JobTitle"/> unconditionally (no <c>!= null</c>
     /// guard), so a caller restricted from either field can still send <c>null</c> to
     /// silently clear it -- the same patch-safety trade-off <c>UpdateAdminCommand</c>
     /// documents for its own restricted fields.
     /// </summary>
-    public string RestrictableResource => "staffmembers";
+    public string RestrictableResource => "staff-members";
 }
 
 /// <summary>
 /// Delete a staffMember (soft delete)
 /// </summary>
-public sealed record DeleteStaffMemberCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteStaffMemberCommand(string Id)
+    : ICommand,
+        IInvalidatesCache,
+        IRequireFeature,
+        IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }

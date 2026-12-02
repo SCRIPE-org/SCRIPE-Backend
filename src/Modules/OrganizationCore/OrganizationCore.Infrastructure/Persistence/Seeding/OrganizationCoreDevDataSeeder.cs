@@ -1,3 +1,5 @@
+using Core.Application.Abstractions;
+using Core.Domain.ReferenceData;
 using Core.Infrastructure.Architecture;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,18 +11,33 @@ namespace OrganizationCore.Infrastructure.Persistence.Seeding;
 /// <summary>
 /// Development data seeder for OrganizationCore module.
 /// Seeds legal entities, business units, branches, sites, departments, and teams
-/// for each tenant in the system.
+/// for each commercial development tenant and the internal SCRIPE showcase site.
 /// </summary>
 public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
 {
+    /// <summary>Gets the owning module name for this development data seeder.</summary>
     public string ModuleName => "OrganizationCore";
+
+    /// <summary>Gets the deterministic execution order for this development data seeder.</summary>
     public int Order => 30;
 
+    /// <summary>
+    /// Seeds deterministic multi-tenant OrganizationCore hierarchy and SCRIPE HQ showcase site records.
+    /// </summary>
+    /// <param name="serviceProvider">The root application service provider.</param>
+    /// <param name="ct">A cancellation token.</param>
+    /// <returns>A task representing the asynchronous development seeding operation.</returns>
     public async Task SeedDevAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
-        var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("OrganizationCoreDevDataSeeder");
+        var logger = serviceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("OrganizationCoreDevDataSeeder");
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<OrganizationCoreDbContext>();
+        var tenantResolver = scope.ServiceProvider.GetService<ITenantInfoResolver>();
+        var scripeTenant = tenantResolver is not null
+            ? await tenantResolver.GetByCodeAsync(InternalTenantConstants.ScripeTenantCode, ct)
+            : null;
 
         var tenantConfigs = new[]
         {
@@ -40,7 +57,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 DeptCode = "DEPT-FTEA",
                 DeptName = "First Team & Elite Academy",
                 DeptNameAr = "الفريق الأول والأكاديمية النخبوية",
-                TeamName = "Under-19 Youth Football Squad"
+                TeamName = "Under-19 Youth Football Squad",
             },
             new
             {
@@ -58,7 +75,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 DeptCode = "DEPT-YOUTH-DEV",
                 DeptName = "Youth Development Academy",
                 DeptNameAr = "أكاديمية تطوير الشباب",
-                TeamName = "City Elite Development Squad"
+                TeamName = "City Elite Development Squad",
             },
             new
             {
@@ -76,7 +93,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 DeptCode = "DEPT-PADEL-ACAD",
                 DeptName = "Padel Academy & Tournaments",
                 DeptNameAr = "أكاديمية البادل والبطولات",
-                TeamName = "Padel Premier League Team"
+                TeamName = "Padel Premier League Team",
             },
             new
             {
@@ -94,7 +111,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 DeptCode = "DEPT-AQUATICS",
                 DeptName = "Aquatics & Swim Team Operations",
                 DeptNameAr = "عمليات السباحة والرياضات المائية",
-                TeamName = "Junior Olympic Swim Squad"
+                TeamName = "Junior Olympic Swim Squad",
             },
             new
             {
@@ -112,15 +129,58 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                 DeptCode = "DEPT-GRASSROOTS",
                 DeptName = "Grassroots Coaching Unit",
                 DeptNameAr = "وحدة التدريب للناشئين",
-                TeamName = "Alexandria Grassroots Stars"
-            }
-        };
+                TeamName = "Alexandria Grassroots Stars",
+            },
+            new
+            {
+                TenantId = DevSeedConstants.ArabContractorsTenantId,
+                LegalName = "Arab Contractors Sporting Club (El-Mokawloon El-Arab)",
+                Country = "EG",
+                RegNum = "EGY-ACFC-1973",
+                BuName = "Football & Multi-Sport Operations",
+                BranchName = "Nasr City Main Campus",
+                TimeZone = "Africa/Cairo",
+                MainSiteId = DevSeedConstants.ArabContractorsMainSiteId,
+                MainSiteName = "Othman Ahmed Othman Stadium (Nasr City) / ستاد عثمان أحمد عثمان (مدينة نصر)",
+                SecondSiteId = (Guid?)DevSeedConstants.ArabContractorsEastSiteId,
+                SecondSiteName = (string?)
+                    "Arab Contractors 5th Settlement Branch / فرع التجمع الخامس",
+                DeptCode = "DEPT-FOOTBALL",
+                DeptName = "First Team & Youth Football Academy",
+                DeptNameAr = "قطاع كرة القدم وأكاديمية الناشئين",
+                TeamName = "Arab Contractors U-21 Elite Squad",
+            },
+        }.ToList();
+
+        if (scripeTenant is not null)
+        {
+            tenantConfigs.Add(
+                new
+                {
+                    TenantId = scripeTenant.Id,
+                    LegalName = "SCRIPE Sports Technology SAE",
+                    Country = InternalTenantConstants.ScripeCountryCode,
+                    RegNum = "EGY-SCRIPE-2025",
+                    BuName = "Platform Commercial & Demo Operations",
+                    BranchName = "Cairo HQ & Showcase Hub",
+                    TimeZone = InternalTenantConstants.ScripeTimeZone,
+                    MainSiteId = DevSeedConstants.GetScripeDemoSiteId(scripeTenant.Id),
+                    MainSiteName = "SCRIPE Cairo HQ & Demo Arena / مقر سكرايب وساحة العرض",
+                    SecondSiteId = (Guid?)null,
+                    SecondSiteName = (string?)null,
+                    DeptCode = "DEPT-REVENUE",
+                    DeptName = "Enterprise Revenue & Solutions Ops",
+                    DeptNameAr = "عمليات الإيرادات والحلول المؤسسية",
+                    TeamName = "MENA Commercial & Demo Engineering",
+                }
+            );
+        }
 
         foreach (var tc in tenantConfigs)
         {
             // 1. Legal Entity
-            var legalEntity = await context.LegalEntities
-                .IgnoreQueryFilters()
+            var legalEntity = await context
+                .LegalEntities.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(l => l.TenantId == tc.TenantId, ct);
 
             if (legalEntity == null)
@@ -133,15 +193,15 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     Country = tc.Country,
                     RegistrationNumber = tc.RegNum,
                     DefaultTimeZone = tc.TimeZone,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.LegalEntities.AddAsync(legalEntity, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 2. Business Unit
-            var bu = await context.BusinessUnits
-                .IgnoreQueryFilters()
+            var bu = await context
+                .BusinessUnits.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(b => b.TenantId == tc.TenantId, ct);
 
             if (bu == null)
@@ -152,15 +212,15 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     TenantId = tc.TenantId,
                     Name = tc.BuName,
                     LegalEntityId = legalEntity.Id,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.BusinessUnits.AddAsync(bu, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 3. Branch
-            var branch = await context.Branches
-                .IgnoreQueryFilters()
+            var branch = await context
+                .Branches.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(b => b.TenantId == tc.TenantId, ct);
 
             if (branch == null)
@@ -173,14 +233,21 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     BusinessUnitId = bu.Id,
                     TimeZone = tc.TimeZone,
                     NormalizedSearchName = tc.BranchName.ToUpperInvariant(),
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.Branches.AddAsync(branch, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 4. Sites (Deterministic IDs for VenueProfile cross-module linkage)
-            var mainSite = await context.Sites.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == tc.MainSiteId, ct);
+            var mainSite = await context
+                .Sites.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(
+                    s =>
+                        s.Id == tc.MainSiteId
+                        || (s.TenantId == tc.TenantId && s.Name == tc.MainSiteName),
+                    ct
+                );
             if (mainSite == null)
             {
                 mainSite = new Site
@@ -191,15 +258,22 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     BranchId = branch.Id,
                     TimeZone = tc.TimeZone,
                     Address = branch.Name,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-9)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-9),
                 };
                 await context.Sites.AddAsync(mainSite, ct);
-                logger.LogInformation("Seeded OrganizationCore Site: {SiteName} [{SiteId}] for Tenant {TenantId}", tc.MainSiteName, tc.MainSiteId, tc.TenantId);
+                logger.LogInformation(
+                    "Seeded OrganizationCore Site: {SiteName} [{SiteId}] for Tenant {TenantId}",
+                    tc.MainSiteName,
+                    tc.MainSiteId,
+                    tc.TenantId
+                );
             }
 
             if (tc.SecondSiteId.HasValue && tc.SecondSiteName != null)
             {
-                var secondSite = await context.Sites.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == tc.SecondSiteId.Value, ct);
+                var secondSite = await context
+                    .Sites.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(s => s.Id == tc.SecondSiteId.Value, ct);
                 if (secondSite == null)
                 {
                     secondSite = new Site
@@ -210,16 +284,20 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                         BranchId = branch.Id,
                         TimeZone = tc.TimeZone,
                         Address = tc.SecondSiteName,
-                        CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                        CreatedAt = DateTime.UtcNow.AddMonths(-8),
                     };
                     await context.Sites.AddAsync(secondSite, ct);
-                    logger.LogInformation("Seeded Second OrganizationCore Site: {SiteName} [{SiteId}]", tc.SecondSiteName, tc.SecondSiteId.Value);
+                    logger.LogInformation(
+                        "Seeded Second OrganizationCore Site: {SiteName} [{SiteId}]",
+                        tc.SecondSiteName,
+                        tc.SecondSiteId.Value
+                    );
                 }
             }
 
             // 5. Department
-            var dept = await context.Departments
-                .IgnoreQueryFilters()
+            var dept = await context
+                .Departments.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(d => d.TenantId == tc.TenantId, ct);
 
             if (dept == null)
@@ -234,15 +312,15 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     NameAr = tc.DeptNameAr,
                     BranchId = branch.Id,
                     IsActive = true,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-8),
                 };
                 await context.Departments.AddAsync(dept, ct);
                 await context.SaveChangesAsync(ct);
             }
 
             // 6. Team
-            var team = await context.Teams
-                .IgnoreQueryFilters()
+            var team = await context
+                .Teams.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(t => t.TenantId == tc.TenantId, ct);
 
             if (team == null)
@@ -253,7 +331,7 @@ public class OrganizationCoreDevDataSeeder : IModuleDevDataSeeder
                     TenantId = tc.TenantId,
                     Name = tc.TeamName,
                     DepartmentId = dept.Id,
-                    CreatedAt = DateTime.UtcNow.AddMonths(-8)
+                    CreatedAt = DateTime.UtcNow.AddMonths(-8),
                 };
                 await context.Teams.AddAsync(team, ct);
                 await context.SaveChangesAsync(ct);

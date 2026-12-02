@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
@@ -13,7 +14,6 @@ using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,9 +40,8 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
 {
     private const string EntityTypeKey = "party.person";
 
-    public DualWriteIntegrationTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public DualWriteIntegrationTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task Create_ShouldPersistCustomFieldFieldDefinitionFieldVersionAndOptions_InOneTransaction()
@@ -57,8 +56,18 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             var handler = BuildCreateHandler(context, currentUser);
 
             var command = new CreateCustomFieldCommand(
-                EntityTypeKey, "jersey_size", "Jersey Size", null, null, null,
-                CustomFieldValueType.Select, false, "Small\nMedium\nLarge", 0, false);
+                EntityTypeKey,
+                "jersey_size",
+                "Jersey Size",
+                null,
+                null,
+                null,
+                CustomFieldValueType.Select,
+                false,
+                "Small\nMedium\nLarge",
+                0,
+                false
+            );
 
             var result = await handler.Handle(command, CancellationToken.None);
 
@@ -70,21 +79,27 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         // the database, not just the first context's own change tracker.
         await using var verifyContext = CreateCustomFieldsContext(null);
 
-        var customField = await verifyContext.CustomFields.IgnoreQueryFilters().SingleAsync(c => c.Id == fieldId);
+        var customField = await verifyContext
+            .CustomFields.IgnoreQueryFilters()
+            .SingleAsync(c => c.Id == fieldId);
         customField.EntityTypeKey.Should().Be(EntityTypeKey);
         customField.TenantId.Should().Be(tenantId);
 
-        var definition = await verifyContext.FieldDefinitions.IgnoreQueryFilters().SingleAsync(d => d.Id == fieldId);
+        var definition = await verifyContext
+            .FieldDefinitions.IgnoreQueryFilters()
+            .SingleAsync(d => d.Id == fieldId);
         definition.Status.Should().Be(FieldDefinitionStatus.Published);
         definition.StableKey.Should().Be("jersey_size");
 
-        var version = await verifyContext.FieldVersions.IgnoreQueryFilters()
+        var version = await verifyContext
+            .FieldVersions.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId);
         version.Status.Should().Be(FieldVersionStatus.Published);
         version.ValueType.Should().Be(CustomFieldValueType.Select);
         version.PublishedAtUtc.Should().BeCloseTo(beforeUtc, TimeSpan.FromSeconds(30));
 
-        var options = await verifyContext.FieldOptions.IgnoreQueryFilters()
+        var options = await verifyContext
+            .FieldOptions.IgnoreQueryFilters()
             .Where(o => o.FieldVersionId == version.Id)
             .OrderBy(o => o.SortOrder)
             .ToListAsync();
@@ -100,7 +115,12 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "notes", "Notes", CustomFieldValueType.Text);
+            tenantId,
+            currentUser,
+            "notes",
+            "Notes",
+            CustomFieldValueType.Text
+        );
 
         await using (var saveContext = CreateCustomFieldsContext(tenantId))
         {
@@ -108,18 +128,23 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
 
             var result = await saveHandler.Handle(
                 new SaveEntityCustomFieldValuesCommand(
-                    EntityTypeKey, ownerId.ToString(),
-                    new Dictionary<string, object?> { ["notes"] = "hello world" }),
-                CancellationToken.None);
+                    EntityTypeKey,
+                    ownerId.ToString(),
+                    new Dictionary<string, object?> { ["notes"] = "hello world" }
+                ),
+                CancellationToken.None
+            );
 
             result.IsSuccess.Should().BeTrue();
         }
 
         await using var verifyContext = CreateCustomFieldsContext(null);
 
-        var customFieldValue = await verifyContext.CustomFieldValues.IgnoreQueryFilters()
+        var customFieldValue = await verifyContext
+            .CustomFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.CustomFieldId == fieldId && v.OwnerEntityId == ownerId);
-        var entityFieldValue = await verifyContext.EntityFieldValues.IgnoreQueryFilters()
+        var entityFieldValue = await verifyContext
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
 
         entityFieldValue.Id.Should().Be(customFieldValue.Id); // C3: joined by Id
@@ -135,7 +160,13 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "size", "Size", CustomFieldValueType.Select, options: "Small\nMedium");
+            tenantId,
+            currentUser,
+            "size",
+            "Size",
+            CustomFieldValueType.Select,
+            options: "Small\nMedium"
+        );
 
         // D14: the field's Options string is edited AFTER the FieldOption bundle was
         // minted at Create-time, so "Discontinued" is a legal value against
@@ -154,15 +185,19 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
 
             var result = await saveHandler.Handle(
                 new SaveEntityCustomFieldValuesCommand(
-                    EntityTypeKey, ownerId.ToString(),
-                    new Dictionary<string, object?> { ["size"] = "Discontinued" }),
-                CancellationToken.None);
+                    EntityTypeKey,
+                    ownerId.ToString(),
+                    new Dictionary<string, object?> { ["size"] = "Discontinued" }
+                ),
+                CancellationToken.None
+            );
 
             result.IsSuccess.Should().BeTrue();
         }
 
         await using var verifyContext = CreateCustomFieldsContext(null);
-        var entityFieldValue = await verifyContext.EntityFieldValues.IgnoreQueryFilters()
+        var entityFieldValue = await verifyContext
+            .EntityFieldValues.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
 
         entityFieldValue.ValueText.Should().Be("Discontinued");
@@ -177,7 +212,12 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "jersey_number", "Jersey Number", CustomFieldValueType.Number);
+            tenantId,
+            currentUser,
+            "jersey_number",
+            "Jersey Number",
+            CustomFieldValueType.Number
+        );
 
         // Two independently-constructed handler instances, each backed by its own
         // DbContext/connection -- exactly what two concurrent HTTP requests would
@@ -209,8 +249,10 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         var handlerB = BuildSaveHandler(contextB, currentUser);
 
         var command = new SaveEntityCustomFieldValuesCommand(
-            EntityTypeKey, ownerId.ToString(),
-            new Dictionary<string, object?> { ["jersey_number"] = 7 });
+            EntityTypeKey,
+            ownerId.ToString(),
+            new Dictionary<string, object?> { ["jersey_number"] = 7 }
+        );
 
         var taskA = handlerA.Handle(command, CancellationToken.None);
         var taskB = handlerB.Handle(command, CancellationToken.None);
@@ -222,11 +264,13 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         failure.Error.Code.Should().Be(ErrorCodes.AlreadyExists);
 
         await using var verifyContext = CreateCustomFieldsContext(null);
-        var valueCount = await verifyContext.CustomFieldValues.IgnoreQueryFilters()
+        var valueCount = await verifyContext
+            .CustomFieldValues.IgnoreQueryFilters()
             .CountAsync(v => v.CustomFieldId == fieldId && v.OwnerEntityId == ownerId);
         valueCount.Should().Be(1); // the loser never left a row behind
 
-        var entityFieldValueCount = await verifyContext.EntityFieldValues.IgnoreQueryFilters()
+        var entityFieldValueCount = await verifyContext
+            .EntityFieldValues.IgnoreQueryFilters()
             .CountAsync(v => v.FieldDefinitionId == fieldId && v.OwnerEntityId == ownerId);
         entityFieldValueCount.Should().Be(1);
     }
@@ -239,7 +283,12 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "legacy_notes", "Legacy Notes", CustomFieldValueType.Text);
+            tenantId,
+            currentUser,
+            "legacy_notes",
+            "Legacy Notes",
+            CustomFieldValueType.Text
+        );
 
         // Seed a CustomFieldValue directly, bypassing the live Save handler entirely --
         // simulates a value written before Step 1.3's dual-write shipped (old shape
@@ -247,15 +296,17 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         var valueId = Guid.NewGuid();
         await using (var seedContext = CreateCustomFieldsContext(tenantId))
         {
-            seedContext.CustomFieldValues.Add(new CustomFieldValue
-            {
-                Id = valueId,
-                TenantId = tenantId,
-                CustomFieldId = fieldId,
-                EntityTypeKey = EntityTypeKey,
-                OwnerEntityId = ownerId,
-                ValueText = "historical value",
-            });
+            seedContext.CustomFieldValues.Add(
+                new CustomFieldValue
+                {
+                    Id = valueId,
+                    TenantId = tenantId,
+                    CustomFieldId = fieldId,
+                    EntityTypeKey = EntityTypeKey,
+                    OwnerEntityId = ownerId,
+                    ValueText = "historical value",
+                }
+            );
             await seedContext.SaveChangesAsync();
         }
 
@@ -268,7 +319,8 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         secondRun.ValuesSkippedAlreadyMigrated.Should().Be(1);
 
         await using var verifyContext = CreateCustomFieldsContext(null);
-        var entityFieldValueCount = await verifyContext.EntityFieldValues.IgnoreQueryFilters()
+        var entityFieldValueCount = await verifyContext
+            .EntityFieldValues.IgnoreQueryFilters()
             .CountAsync(v => v.Id == valueId);
         entityFieldValueCount.Should().Be(1); // no duplicate row from the second run
     }
@@ -281,20 +333,27 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         var ownerId = Guid.NewGuid();
 
         var fieldId = await CreateFieldAsync(
-            tenantId, currentUser, "legacy_notes", "Legacy Notes", CustomFieldValueType.Text);
+            tenantId,
+            currentUser,
+            "legacy_notes",
+            "Legacy Notes",
+            CustomFieldValueType.Text
+        );
 
         var valueId = Guid.NewGuid();
         await using (var seedContext = CreateCustomFieldsContext(tenantId))
         {
-            seedContext.CustomFieldValues.Add(new CustomFieldValue
-            {
-                Id = valueId,
-                TenantId = tenantId,
-                CustomFieldId = fieldId,
-                EntityTypeKey = EntityTypeKey,
-                OwnerEntityId = ownerId,
-                ValueText = "drift-source",
-            });
+            seedContext.CustomFieldValues.Add(
+                new CustomFieldValue
+                {
+                    Id = valueId,
+                    TenantId = tenantId,
+                    CustomFieldId = fieldId,
+                    EntityTypeKey = EntityTypeKey,
+                    OwnerEntityId = ownerId,
+                    ValueText = "drift-source",
+                }
+            );
             await seedContext.SaveChangesAsync();
         }
 
@@ -306,8 +365,8 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         // side still has.
         await using (var driftContext = CreateCustomFieldsContext(null))
         {
-            var entityFieldValue = await driftContext.EntityFieldValues
-                .IgnoreQueryFilters()
+            var entityFieldValue = await driftContext
+                .EntityFieldValues.IgnoreQueryFilters()
                 .SingleAsync(v => v.Id == valueId);
             driftContext.EntityFieldValues.Remove(entityFieldValue);
             await driftContext.SaveChangesAsync();
@@ -316,7 +375,10 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         await using var reconcileContext = CreateCustomFieldsContext(null);
         var reconcileHandler = BuildReconcileHandler(reconcileContext);
 
-        var report = await reconcileHandler.Handle(new ReconcileEntityFieldValuesQuery(), CancellationToken.None);
+        var report = await reconcileHandler.Handle(
+            new ReconcileEntityFieldValuesQuery(),
+            CancellationToken.None
+        );
 
         report.IsSuccess.Should().BeTrue();
         report.Value.RowSetParity.Should().BeFalse();
@@ -337,15 +399,33 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     /// Save request never share one HTTP-scoped DbContext either.
     /// </summary>
     private async Task<Guid> CreateFieldAsync(
-        Guid tenantId, ICurrentUser currentUser, string key, string labelEn,
-        CustomFieldValueType valueType, string? options = null)
+        Guid tenantId,
+        ICurrentUser currentUser,
+        string key,
+        string labelEn,
+        CustomFieldValueType valueType,
+        string? options = null
+    )
     {
         await using var context = CreateCustomFieldsContext(tenantId);
         var handler = BuildCreateHandler(context, currentUser);
 
         var result = await handler.Handle(
-            new CreateCustomFieldCommand(EntityTypeKey, key, labelEn, null, null, null, valueType, false, options, 0, false),
-            CancellationToken.None);
+            new CreateCustomFieldCommand(
+                EntityTypeKey,
+                key,
+                labelEn,
+                null,
+                null,
+                null,
+                valueType,
+                false,
+                options,
+                0,
+                false
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         return Guid.Parse(result.Value);
@@ -356,7 +436,10 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         await using var context = CreateCustomFieldsContext(null);
         var handler = BuildBackfillHandler(context, currentUser);
 
-        var result = await handler.Handle(new BackfillEntityFieldValuesCommand(), CancellationToken.None);
+        var result = await handler.Handle(
+            new BackfillEntityFieldValuesCommand(),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeTrue();
 
         return result.Value;
@@ -370,7 +453,9 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     // ------------------------------------------------------------------
 
     private static CreateCustomFieldCommandHandler BuildCreateHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         var registry = BuildValueTypeHandlerRegistry();
         return new CreateCustomFieldCommandHandler(
@@ -387,11 +472,14 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             registry,
             new FieldGroupRepository(context),
             new FakeFieldRestrictionQuery(),
-            new NonScopeIntegrationTestPolicy(currentUser));
+            new NonScopeIntegrationTestPolicy(currentUser)
+        );
     }
 
     private static SaveEntityCustomFieldValuesCommandHandler BuildSaveHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new SaveEntityCustomFieldValuesCommandHandler(
             new CustomFieldRepository(context),
@@ -408,10 +496,16 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             new EntityFieldValueOptionRepository(context),
             BuildValueTypeHandlerRegistry(),
             NullLogger<SaveEntityCustomFieldValuesCommandHandler>.Instance,
-            new CustomFieldRestrictionResolver(currentUser, NullLogger<CustomFieldRestrictionResolver>.Instance),
+            new CustomFieldRestrictionResolver(
+                currentUser,
+                NullLogger<CustomFieldRestrictionResolver>.Instance
+            ),
             new FieldVisibilityRuleLoader(
-                new FieldVersionRepository(context), new FieldVisibilityRuleRepository(context)),
-            new FieldVisibilityEvaluator());
+                new FieldVersionRepository(context),
+                new FieldVisibilityRuleRepository(context)
+            ),
+            new FieldVisibilityEvaluator()
+        );
     }
 
     /// <summary>
@@ -423,18 +517,22 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
     {
         var localizer = new PassthroughLocalizer();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(localizer),
-            new BooleanValueTypeHandler(localizer),
-            new DateValueTypeHandler(localizer),
-            new SelectValueTypeHandler(localizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(localizer),
+                new BooleanValueTypeHandler(localizer),
+                new DateValueTypeHandler(localizer),
+                new SelectValueTypeHandler(localizer),
+            }
+        );
     }
 
     private static BackfillEntityFieldValuesCommandHandler BuildBackfillHandler(
-        PostgreSqlCustomFieldsDbContext context, ICurrentUser currentUser)
+        PostgreSqlCustomFieldsDbContext context,
+        ICurrentUser currentUser
+    )
     {
         return new BackfillEntityFieldValuesCommandHandler(
             new CustomFieldValueRepository(context),
@@ -446,11 +544,13 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             currentUser,
             BuildSingleContextScopeFactory(context),
             NullLogger<BackfillEntityFieldValuesCommandHandler>.Instance,
-            new PassthroughLocalizer());
+            new PassthroughLocalizer()
+        );
     }
 
     private static ReconcileEntityFieldValuesQueryHandler BuildReconcileHandler(
-        PostgreSqlCustomFieldsDbContext context)
+        PostgreSqlCustomFieldsDbContext context
+    )
     {
         return new ReconcileEntityFieldValuesQueryHandler(
             new CustomFieldValueRepository(context),
@@ -465,7 +565,8 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
             // reconciliation report rather than the gate. The gate itself is covered by
             // Authorization/CustomFieldsSuperAdminGateTests.
             PlatformMaintenanceUser(null),
-            new PassthroughLocalizer());
+            new PassthroughLocalizer()
+        );
     }
 
     /// <summary>
@@ -477,7 +578,9 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     /// verify here (that's the handler's own structural property, already covered
     /// by its unit tests), just that the DATA lands correctly against real Postgres.
     /// </summary>
-    private static IServiceScopeFactory BuildSingleContextScopeFactory(PostgreSqlCustomFieldsDbContext context)
+    private static IServiceScopeFactory BuildSingleContextScopeFactory(
+        PostgreSqlCustomFieldsDbContext context
+    )
     {
         var services = new ServiceCollection();
         services.AddSingleton<IEntityFieldValueRepository>(new EntityFieldValueRepository(context));
@@ -491,7 +594,8 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     /// CreateCustomFieldCommandHandler needs nothing (IsGlobal is false in every command here).
     /// </summary>
     private static FakeCurrentUser ValuesEditor(Guid? tenantId) =>
-        FakeCurrentUser.Authenticated()
+        FakeCurrentUser
+            .Authenticated()
             .WithUsername("dual-write-integration-test")
             .ForTenant(tenantId)
             .WithPermissions("party-people.update");
@@ -503,15 +607,20 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     /// tests never call Save, so granting it would be authority the scenario does not use.
     /// </summary>
     private static FakeCurrentUser PlatformMaintenanceUser(Guid? tenantId) =>
-        FakeCurrentUser.SuperAdmin()
+        FakeCurrentUser
+            .SuperAdmin()
             .WithUsername("dual-write-integration-test")
             .ForTenant(tenantId);
 
     private PostgreSqlCustomFieldsDbContext CreateCustomFieldsContext(
-        Guid? tenantId, SaveChangesInterceptor? interceptor = null)
+        Guid? tenantId,
+        SaveChangesInterceptor? interceptor = null
+    )
     {
-        var optionsBuilder = new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>()
-            .UseNpgsql(Factory.ConnectionString);
+        var optionsBuilder =
+            new DbContextOptionsBuilder<PostgreSqlCustomFieldsDbContext>().UseNpgsql(
+                Factory.ConnectionString
+            );
         if (interceptor is not null)
         {
             optionsBuilder.AddInterceptors(interceptor);
@@ -521,19 +630,27 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
-            ValuesEditor(tenantId));
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
+            ValuesEditor(tenantId)
+        );
     }
 
     private sealed class ConcurrentSaveChangesBarrier(int expectedArrivals) : SaveChangesInterceptor
     {
-        private readonly TaskCompletionSource _allArrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _allArrived = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private int _arrivals;
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             if (Interlocked.Increment(ref _arrivals) == expectedArrivals)
             {
@@ -556,15 +673,25 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     {
         public string this[string key] => key;
         public string this[string key, object args] => key;
+
         public string Entity(string entityName) => entityName;
+
         public string NotFound(string entityName) => $"{entityName} not found";
+
         public string AlreadyExists(string entityName) => $"{entityName} already exists";
+
         public string Required(string fieldName) => $"{fieldName} is required";
+
         public string InvalidFormat(string fieldName) => $"{fieldName} format is invalid";
+
         public string CreateSuccess(string entityName) => $"{entityName} created successfully";
+
         public string UpdateSuccess(string entityName) => $"{entityName} updated successfully";
+
         public string DeleteSuccess(string entityName) => $"{entityName} deleted successfully";
+
         public string Plural(string key, int count, object? args = null) => key;
+
         public string CurrentLanguage => "en";
     }
 
@@ -574,15 +701,21 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     private sealed class FakeIdEncryptionService : IIdEncryptionService
     {
         public string Encrypt(Guid id) => id.ToString();
+
         public Guid Decrypt(string encryptedId) => Guid.Parse(encryptedId);
-        public Guid? TryDecrypt(string encryptedId) => Guid.TryParse(encryptedId, out var id) ? id : null;
+
+        public Guid? TryDecrypt(string encryptedId) =>
+            Guid.TryParse(encryptedId, out var id) ? id : null;
 
         // Unused by the handlers under test (they only encrypt/decrypt Guid ids), but
         // required by the interface -- trivial round-trips, same "no real encryption"
         // shape as the Guid members above.
         public string EncryptInt(int id) => id.ToString();
+
         public int DecryptInt(string encryptedId) => int.Parse(encryptedId);
+
         public string EncryptString(string plainText) => plainText;
+
         public string DecryptString(string encryptedText) => encryptedText;
     }
 
@@ -591,12 +724,22 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
     /// "party.person"/"party-people" EntityTypeItem fixture.</summary>
     private sealed class FakeEntityTypeRegistry : IEntityTypeRegistry
     {
-        private static readonly EntityTypeItem PartyPerson =
-            new(EntityTypeKey, "PartyKernel", "Party Person", "الشخص", "party-people");
+        private static readonly EntityTypeItem PartyPerson = new(
+            EntityTypeKey,
+            "PartyKernel",
+            "Party Person",
+            "الشخص",
+            "party-people"
+        );
 
         public void Register(
-            string key, string owningModule, string displayNameEn, string displayNameAr,
-            string permissionResource, bool hasFrontendScreen = true)
+            string key,
+            string owningModule,
+            string displayNameEn,
+            string displayNameAr,
+            string permissionResource,
+            bool hasFrontendScreen = true
+        )
         {
             // No-op: this fake's one entry is fixed at construction; nothing under
             // test calls Register.
@@ -617,19 +760,26 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         // construct a command with IsRequired: true -- those must keep succeeding,
         // which "nothing is restricted anywhere" is the correct default for.
         public Task<IReadOnlySet<string>> GetFieldsRestrictedByAnyoneAsync(
-            string permissionResource, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+            string permissionResource,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
     }
 
     /// <summary>Unlimited for every tenant/feature -- matches the unit tests' own
     /// convention for this exact fake (GetLimitAsync returning -1).</summary>
     private sealed class FakeFeatureChecker : IFeatureChecker
     {
-        public Task<bool> IsEnabledAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(true);
+        public Task<bool> IsEnabledAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(true);
 
-        public Task<int> GetLimitAsync(Guid tenantId, string featureName, CancellationToken ct = default) =>
-            Task.FromResult(-1);
+        public Task<int> GetLimitAsync(
+            Guid tenantId,
+            string featureName,
+            CancellationToken ct = default
+        ) => Task.FromResult(-1);
 
         public Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default) =>
             Task.FromResult(0);
@@ -644,11 +794,18 @@ public sealed class DualWriteIntegrationTests : BaseIntegrationTest
         // is never the reason a value-type test fails.
         public bool CanAnswerFor(string entityTypeKey) => true;
 
-        public Task<bool> ExistsAsync(string entityTypeKey, Guid entityId, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult(true);
+        public Task<bool> ExistsAsync(
+            string entityTypeKey,
+            Guid entityId,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult(true);
 
         public Task<IReadOnlySet<Guid>> ExistsBatchAsync(
-            string entityTypeKey, IReadOnlyCollection<Guid> entityIds, Guid? tenantId, CancellationToken ct) =>
-            Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
+            string entityTypeKey,
+            IReadOnlyCollection<Guid> entityIds,
+            Guid? tenantId,
+            CancellationToken ct
+        ) => Task.FromResult<IReadOnlySet<Guid>>(entityIds.ToHashSet());
     }
 }

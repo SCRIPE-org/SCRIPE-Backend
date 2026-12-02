@@ -2,8 +2,10 @@ using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Abstractions.Payment;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Core.Domain.Enums;
 using Entitlements.Application.Abstractions;
+using Entitlements.Application.Services;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -18,6 +20,9 @@ namespace Entitlements.Application.Commands.Subscriptions.CancelPendingSignupChe
 ///
 /// Both fields are optional — pass null when the relevant object was never created.
 /// </summary>
+[NaturallyIdempotent(
+    "Natural idempotency: Cancels pending checkout subscription and expires Stripe session safely"
+)]
 public sealed record CancelPendingSignupCheckoutCommand(
     /// <summary>Encrypted TenantSubscription ID. Null → skip subscription cancellation.</summary>
     string? SubscriptionId,
@@ -39,23 +44,29 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly IEntitlementsUnitOfWork _unitOfWork;
     private readonly ILogger<CancelPendingSignupCheckoutCommandHandler> _logger;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
     public CancelPendingSignupCheckoutCommandHandler(
         ISubscriptionRepository subscriptionRepo,
         IPaymentGatewayResolver gatewayResolver,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILogger<CancelPendingSignupCheckoutCommandHandler> logger)
+        ILogger<CancelPendingSignupCheckoutCommandHandler> logger,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _subscriptionRepo = subscriptionRepo;
         _gatewayResolver = gatewayResolver;
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result> Handle(
-        CancelPendingSignupCheckoutCommand request, CancellationToken ct)
+        CancelPendingSignupCheckoutCommand request,
+        CancellationToken ct
+    )
     {
         // ── 1. Soft-delete the PendingPayment subscription ──
         if (!string.IsNullOrEmpty(request.SubscriptionId))
@@ -64,7 +75,23 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
             if (subId.HasValue)
             {
                 var sub = await _subscriptionRepo.GetByIdAsync(subId.Value, ct);
-                if (sub != null && sub.Status == SubscriptionStatus.PendingPayment && !sub.IsDeleted)
+                if (
+                    sub != null
+                    && await InternalProtectionGuard.IsInternalTenantAsync(
+                        sub.TenantId,
+                        _tenantInfoResolver,
+                        ct
+                    )
+                )
+                {
+                    return InternalProtectionGuard.ForbiddenInternalSubscription();
+                }
+
+                if (
+                    sub != null
+                    && sub.Status == SubscriptionStatus.PendingPayment
+                    && !sub.IsDeleted
+                )
                 {
                     sub.IsDeleted = true;
                     sub.DeletedAt = DateTime.UtcNow;
@@ -72,7 +99,8 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
 
                     _logger.LogInformation(
                         "CancelPendingSignupCheckout: soft-deleted subscription {SubscriptionId}",
-                        subId.Value);
+                        subId.Value
+                    );
                 }
             }
         }
@@ -87,15 +115,18 @@ public sealed class CancelPendingSignupCheckoutCommandHandler
 
                 _logger.LogInformation(
                     "CancelPendingSignupCheckout: expired Stripe session {SessionId}",
-                    request.CheckoutSessionId);
+                    request.CheckoutSessionId
+                );
             }
             catch (Exception ex)
             {
                 // Best-effort — Stripe sessions auto-expire at their TTL
-                _logger.LogWarning(ex,
-                    "CancelPendingSignupCheckout: could not expire Stripe session {SessionId} " +
-                    "(it will auto-expire at its TTL)",
-                    request.CheckoutSessionId);
+                _logger.LogWarning(
+                    ex,
+                    "CancelPendingSignupCheckout: could not expire Stripe session {SessionId} "
+                        + "(it will auto-expire at its TTL)",
+                    request.CheckoutSessionId
+                );
             }
         }
 

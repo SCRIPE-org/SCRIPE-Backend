@@ -38,4 +38,29 @@ public interface IFeatureChecker
     /// <param name="tenantId">The tenant to resolve tier level for</param>
     /// <param name="ct">Cancellation token</param>
     Task<int> GetTenantTierLevelAsync(Guid tenantId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Evaluates multiple boolean feature flags for a tenant in a single pass,
+    /// returning the subset of flag names that are enabled (<c>"true"</c>).
+    /// </summary>
+    /// <param name="tenantId">The tenant to evaluate feature flags for.</param>
+    /// <param name="featureNames">Collection of feature flag names to evaluate.</param>
+    /// <param name="ct">Cancellation token.</param>
+    async Task<IReadOnlySet<string>> GetEnabledFlagsAsync(
+        Guid tenantId,
+        IReadOnlyCollection<string> featureNames,
+        CancellationToken ct = default
+    )
+    {
+        var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var flag in featureNames)
+        {
+            if (!string.IsNullOrWhiteSpace(flag) && await IsEnabledAsync(tenantId, flag, ct))
+            {
+                enabled.Add(flag);
+            }
+        }
+
+        return enabled;
+    }
 }

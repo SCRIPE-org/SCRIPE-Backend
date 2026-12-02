@@ -14,7 +14,8 @@ public sealed class CreatePersonCommandHandlerTests
 {
     private readonly IPartyRepository _parties = Substitute.For<IPartyRepository>();
     private readonly IPartyPersonRepository _people = Substitute.For<IPartyPersonRepository>();
-    private readonly IPartyPersonCreateReceiptRepository _receipts = Substitute.For<IPartyPersonCreateReceiptRepository>();
+    private readonly IPartyPersonCreateReceiptRepository _receipts =
+        Substitute.For<IPartyPersonCreateReceiptRepository>();
     private readonly IPartyTenantUsageStore _partyUsage = Substitute.For<IPartyTenantUsageStore>();
     private readonly IPartyKernelUnitOfWork _unitOfWork = Substitute.For<IPartyKernelUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
@@ -24,18 +25,31 @@ public sealed class CreatePersonCommandHandlerTests
     public CreatePersonCommandHandlerTests()
     {
         _currentUser.TenantId.Returns(Guid.NewGuid());
-        _features.GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(-1);
-        _partyUsage.TryReserveAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(true);
+        _features
+            .GetLimitAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(-1);
+        _partyUsage
+            .TryReserveAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(true);
         _handler = new CreatePersonCommandHandler(
-            _parties, _people, _receipts, _partyUsage, _unitOfWork, _currentUser, _features,
-            Substitute.For<ILocalizer>());
+            _parties,
+            _people,
+            _receipts,
+            _partyUsage,
+            _unitOfWork,
+            _currentUser,
+            _features,
+            Substitute.For<ILocalizer>()
+        );
     }
 
     [Theory]
     [InlineData("أحمد")]
     [InlineData("Ada Lovelace")]
     [InlineData("李小龍")]
-    public async Task Create_PreservesEnteredFullNameWithoutInventingStructuredParts(string fullName)
+    public async Task Create_PreservesEnteredFullNameWithoutInventingStructuredParts(
+        string fullName
+    )
     {
         var tenantId = _currentUser.TenantId!.Value;
 
@@ -44,10 +58,15 @@ public sealed class CreatePersonCommandHandlerTests
         PartyPersonCreateReceipt? receipt = null;
         await _parties.AddAsync(Arg.Do<Party>(x => party = x), Arg.Any<CancellationToken>());
         await _people.AddAsync(Arg.Do<PartyPerson>(x => person = x), Arg.Any<CancellationToken>());
-        await _receipts.AddAsync(Arg.Do<PartyPersonCreateReceipt>(x => receipt = x), Arg.Any<CancellationToken>());
+        await _receipts.AddAsync(
+            Arg.Do<PartyPersonCreateReceipt>(x => receipt = x),
+            Arg.Any<CancellationToken>()
+        );
 
         var result = await _handler.Handle(
-            new CreatePersonCommand(fullName, null, null, null, null, "retry-key"), CancellationToken.None);
+            new CreatePersonCommand(fullName, null, null, null, null, "retry-key"),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.NotEqual(Guid.Empty, result.Value);
@@ -68,7 +87,6 @@ public sealed class CreatePersonCommandHandlerTests
     [Fact]
     public async Task Create_UsesDisplayNameAndOptionalStructuredNamesAsProvided()
     {
-
         Party? party = null;
         PartyPerson? person = null;
         await _parties.AddAsync(Arg.Do<Party>(x => party = x), Arg.Any<CancellationToken>());
@@ -76,7 +94,8 @@ public sealed class CreatePersonCommandHandlerTests
 
         var result = await _handler.Handle(
             new CreatePersonCommand("Nour El Din", "Nour", "Nour", "El", "Din", "id-key"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Nour", party!.DisplayName);
@@ -101,8 +120,12 @@ public sealed class CreatePersonCommandHandlerTests
         Assert.NotEqual(first.Value, second.Value);
         Assert.Equal(2, parties.Count);
         Assert.All(parties, party => Assert.Equal("Same Name", party.DisplayName));
-        await _receipts.DidNotReceive().FindAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _receipts.DidNotReceive().AddAsync(Arg.Any<PartyPersonCreateReceipt>(), Arg.Any<CancellationToken>());
+        await _receipts
+            .DidNotReceive()
+            .FindAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _receipts
+            .DidNotReceive()
+            .AddAsync(Arg.Any<PartyPersonCreateReceipt>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(2).SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -111,9 +134,12 @@ public sealed class CreatePersonCommandHandlerTests
     {
         var validator = new CreatePersonCommandValidator();
 
-        var withoutKey = validator.Validate(new CreatePersonCommand("One Name", null, null, null, null));
-        var tooLongKey = validator.Validate(new CreatePersonCommand(
-            "One Name", null, null, null, null, new string('k', 201)));
+        var withoutKey = validator.Validate(
+            new CreatePersonCommand("One Name", null, null, null, null)
+        );
+        var tooLongKey = validator.Validate(
+            new CreatePersonCommand("One Name", null, null, null, null, new string('k', 201))
+        );
 
         Assert.True(withoutKey.IsValid);
         Assert.False(tooLongKey.IsValid);
@@ -125,12 +151,20 @@ public sealed class CreatePersonCommandHandlerTests
         Party? party = null;
         await _parties.AddAsync(Arg.Do<Party>(x => party = x), Arg.Any<CancellationToken>());
         var handler = new CreatePersonCommandHandler(
-            _parties, _people, _receipts, _partyUsage, _unitOfWork, _currentUser, _features,
-            Substitute.For<ILocalizer>());
+            _parties,
+            _people,
+            _receipts,
+            _partyUsage,
+            _unitOfWork,
+            _currentUser,
+            _features,
+            Substitute.For<ILocalizer>()
+        );
 
         var result = await handler.Handle(
             new CreatePersonCommand("Encrypted ID", null, null, null, null, "encrypted-id-key"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.True(result.IsSuccess);
         Assert.Equal(party!.Id, result.Value);
@@ -142,11 +176,15 @@ public sealed class CreatePersonCommandHandlerTests
         _currentUser.TenantId.Returns((Guid?)null);
 
         var result = await _handler.Handle(
-            new CreatePersonCommand("Name", null, null, null, null, "key"), CancellationToken.None);
+            new CreatePersonCommand("Name", null, null, null, null, "key"),
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.NotAuthenticated, result.Error.Code);
-        await _receipts.DidNotReceive().FindAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _receipts
+            .DidNotReceive()
+            .FindAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -156,23 +194,27 @@ public sealed class CreatePersonCommandHandlerTests
         var command = new CreatePersonCommand("Same Person", null, null, null, null, "key");
         var tenantId = _currentUser.TenantId!.Value;
         var partyId = Guid.NewGuid();
-        _receipts.FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
-            .Returns(new PartyPersonCreateReceipt
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                KeyHash = command.KeyHash!,
-                RequestHash = command.RequestHash,
-                PartyId = partyId
-            });
-
+        _receipts
+            .FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
+            .Returns(
+                new PartyPersonCreateReceipt
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    KeyHash = command.KeyHash!,
+                    RequestHash = command.RequestHash,
+                    PartyId = partyId,
+                }
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(partyId, result.Value);
         await _parties.DidNotReceive().AddAsync(Arg.Any<Party>(), Arg.Any<CancellationToken>());
-        await _people.DidNotReceive().AddAsync(Arg.Any<PartyPerson>(), Arg.Any<CancellationToken>());
+        await _people
+            .DidNotReceive()
+            .AddAsync(Arg.Any<PartyPerson>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SavePartyCreateChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -181,15 +223,18 @@ public sealed class CreatePersonCommandHandlerTests
     {
         var command = new CreatePersonCommand("New Payload", null, null, null, null, "key");
         var tenantId = _currentUser.TenantId!.Value;
-        _receipts.FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
-            .Returns(new PartyPersonCreateReceipt
-            {
-                Id = Guid.NewGuid(),
-                TenantId = tenantId,
-                KeyHash = command.KeyHash!,
-                RequestHash = "different-request-hash",
-                PartyId = Guid.NewGuid()
-            });
+        _receipts
+            .FindAsync(tenantId, command.KeyHash!, Arg.Any<CancellationToken>())
+            .Returns(
+                new PartyPersonCreateReceipt
+                {
+                    Id = Guid.NewGuid(),
+                    TenantId = tenantId,
+                    KeyHash = command.KeyHash!,
+                    RequestHash = "different-request-hash",
+                    PartyId = Guid.NewGuid(),
+                }
+            );
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -202,11 +247,19 @@ public sealed class CreatePersonCommandHandlerTests
     public async Task Create_EnforcesPartyQuotaBeforeWrites()
     {
         var tenantId = _currentUser.TenantId!.Value;
-        _features.GetLimitAsync(tenantId, "PartyKernel.Parties.MaxPerTenant", Arg.Any<CancellationToken>()).Returns(1);
+        _features
+            .GetLimitAsync(
+                tenantId,
+                "PartyKernel.Parties.MaxPerTenant",
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(1);
         _partyUsage.TryReserveAsync(tenantId, 1, Arg.Any<CancellationToken>()).Returns(false);
 
         var result = await _handler.Handle(
-            new CreatePersonCommand("At Limit", null, null, null, null, "key"), CancellationToken.None);
+            new CreatePersonCommand("At Limit", null, null, null, null, "key"),
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.QuotaExceeded, result.Error.Code);
@@ -216,12 +269,14 @@ public sealed class CreatePersonCommandHandlerTests
     [Fact]
     public async Task Create_MapsQuotaConcurrencyToStableBusinessError()
     {
-        _unitOfWork.SavePartyCreateChangesAsync(Arg.Any<CancellationToken>())
+        _unitOfWork
+            .SavePartyCreateChangesAsync(Arg.Any<CancellationToken>())
             .Returns(PartyCreateSaveOutcome.QuotaChangedConcurrently);
 
         var result = await _handler.Handle(
             new CreatePersonCommand("Concurrent Person", null, null, null, null, "quota-race-key"),
-            CancellationToken.None);
+            CancellationToken.None
+        );
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.QuotaExceeded, result.Error.Code);

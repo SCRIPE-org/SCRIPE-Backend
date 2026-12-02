@@ -10,13 +10,17 @@ using Entity = CustomFields.Domain.Entities.EntityFieldValueOption;
 /// <summary>
 /// EntityFieldValueOption repository implementation (Wave 3.1 Task 8).
 /// </summary>
-public class EntityFieldValueOptionRepository : Repository<Entity, Guid>, IEntityFieldValueOptionRepository
+public class EntityFieldValueOptionRepository
+    : Repository<Entity, Guid>,
+        IEntityFieldValueOptionRepository
 {
     public EntityFieldValueOptionRepository(CustomFieldsDbContext context)
         : base(context) { }
 
     public async Task<IReadOnlyList<Entity>> GetByEntityFieldValueIdsAsync(
-        IReadOnlyCollection<Guid> entityFieldValueIds, CancellationToken ct = default)
+        IReadOnlyCollection<Guid> entityFieldValueIds,
+        CancellationToken ct = default
+    )
     {
         if (entityFieldValueIds.Count == 0)
         {
@@ -28,9 +32,12 @@ public class EntityFieldValueOptionRepository : Repository<Entity, Guid>, IEntit
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>>
-        GetOptionIdsByValueIdsIgnoringTenantAsync(
-            IReadOnlyCollection<Guid> entityFieldValueIds, CancellationToken ct = default)
+    public async Task<
+        IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>
+    > GetOptionIdsByValueIdsIgnoringTenantAsync(
+        IReadOnlyCollection<Guid> entityFieldValueIds,
+        CancellationToken ct = default
+    )
     {
         if (entityFieldValueIds.Count == 0)
         {
@@ -44,10 +51,10 @@ public class EntityFieldValueOptionRepository : Repository<Entity, Guid>, IEntit
             .Select(o => new { o.EntityFieldValueId, o.FieldOptionId })
             .ToListAsync(ct);
 
-        return rows
-            .GroupBy(r => r.EntityFieldValueId)
+        return rows.GroupBy(r => r.EntityFieldValueId)
             .ToDictionary(
                 g => g.Key,
-                g => (IReadOnlyList<Guid>)g.Select(r => r.FieldOptionId).ToList());
+                g => (IReadOnlyList<Guid>)g.Select(r => r.FieldOptionId).ToList()
+            );
     }
 }

@@ -18,10 +18,86 @@ namespace Venue.Infrastructure.Migrations.Oracle
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("VENUE")
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.14")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("Core.Domain.Entities.ModuleIdempotencyReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("I_D");
+
+                    b.Property<string>("ActorKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("A_C_T_O_R__K_E_Y");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("C_O_M_P_L_E_T_E_D__A_T__U_T_C");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("C_R_E_A_T_E_D__A_T__U_T_C");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("E_X_P_I_R_E_S__A_T__U_T_C");
+
+                    b.Property<bool>("IsEncrypted")
+                        .HasColumnType("NUMBER(1)")
+                        .HasColumnName("I_S__E_N_C_R_Y_P_T_E_D");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("K_E_Y__H_A_S_H");
+
+                    b.Property<DateTime?>("LeaseExpiresAtUtc")
+                        .HasColumnType("TIMESTAMP")
+                        .HasColumnName("L_E_A_S_E__E_X_P_I_R_E_S__A_T__U_T_C");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("VARCHAR2(128)")
+                        .HasColumnName("O_P_E_R_A_T_I_O_N");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("VARCHAR2(64)")
+                        .HasColumnName("P_A_Y_L_O_A_D__H_A_S_H");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsUnicode(true)
+                        .HasColumnType("CLOB")
+                        .HasColumnName("S_N_A_P_S_H_O_T__J_S_O_N");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("NUMBER(5)")
+                        .HasColumnName("S_T_A_T_U_S");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("RAW(16)")
+                        .HasColumnName("T_E_N_A_N_T__I_D");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc")
+                        .HasDatabaseName("IX_idemp_rcpt_expires_at");
+
+                    b.HasIndex("TenantId", "ActorKey", "Operation", "KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("IX_idemp_rcpt_ten_act_op_key");
+
+                    b.ToTable("I_D_E_M_P_O_T_E_N_C_Y__R_E_C_E_I_P_T_S", "VENUE");
+                });
 
             modelBuilder.Entity("Core.Infrastructure.Outbox.InboxMessage", b =>
                 {
@@ -1186,6 +1262,12 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("VARCHAR2(500)")
                         .HasColumnName("R_E_V_O_K_E_D__R_E_A_S_O_N");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("RAW(2000)")
+                        .HasColumnName("R_O_W__V_E_R_S_I_O_N");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("T_E_N_A_N_T__I_D");
@@ -1209,7 +1291,7 @@ namespace Venue.Infrastructure.Migrations.Oracle
 
                     b.HasIndex("TenantId", "ReservationId");
 
-                    b.ToTable("G_U_E_S_T__R_E_S_E_R_V_A_T_I_O_N__A_C_C_E_S_S_E_S", "VENUE");
+                    b.ToTable("GUEST_RESERVATION_ACCESSES", "VENUE");
                 });
 
             modelBuilder.Entity("Venue.Domain.Entities.MaintenanceBlock", b =>
@@ -1551,6 +1633,11 @@ namespace Venue.Infrastructure.Migrations.Oracle
                         .HasColumnType("RAW(16)")
                         .HasColumnName("F_A_C_I_L_I_T_Y__R_E_S_O_U_R_C_E__P_R_O_F_I_L_E__I_D");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("VARCHAR2(1000)")
+                        .HasColumnName("I_M_A_G_E__U_R_L");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("NUMBER(1)")
                         .HasColumnName("I_S__A_C_T_I_V_E");
@@ -1590,6 +1677,10 @@ namespace Venue.Infrastructure.Migrations.Oracle
                     b.Property<Guid?>("ParentSchedulableResourceId")
                         .HasColumnType("RAW(16)")
                         .HasColumnName("P_A_R_E_N_T__S_C_H_E_D_U_L_A_B_L_E__R_E_S_O_U_R_C_E__I_D");
+
+                    b.Property<string>("PhotoMetadata")
+                        .HasColumnType("CLOB")
+                        .HasColumnName("P_H_O_T_O__M_E_T_A_D_A_T_A");
 
                     b.Property<int>("PublicationStatus")
                         .HasColumnType("NUMBER(10)")
@@ -1870,6 +1961,10 @@ namespace Venue.Infrastructure.Migrations.Oracle
                                 .HasColumnType("RAW(2000)")
                                 .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
+                            b1.Property<Guid?>("SportId")
+                                .HasColumnType("RAW(16)")
+                                .HasColumnName("S_P_O_R_T__I_D");
+
                             b1.HasKey("Id");
 
                             b1.HasIndex("FacilityResourceProfileId", "Code")
@@ -1904,12 +1999,6 @@ namespace Venue.Infrastructure.Migrations.Oracle
                                 .IsRequired()
                                 .HasColumnType("NVARCHAR2(48)")
                                 .HasColumnName("OPERATING_POLICY__OPENS_AT");
-
-                            b1.Property<byte[]>("RowVersion")
-                                .IsConcurrencyToken()
-                                .IsRequired()
-                                .HasColumnType("RAW(2000)")
-                                .HasColumnName("R_O_W__V_E_R_S_I_O_N");
 
                             b1.Property<int>("SetupBufferMinutes")
                                 .HasColumnType("NUMBER(10)")

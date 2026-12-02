@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Communication.Application;
 using Communication.Application.Services;
 using Communication.Infrastructure.Providers;
@@ -11,10 +12,6 @@ using Core.Application.Services;
 using Entitlements.Application;
 using Entitlements.Application.Services;
 using Entitlements.Infrastructure.Providers;
-using Venue.Application;
-using Venue.Application.Services;
-using Venue.Infrastructure.Providers;
-using AwesomeAssertions;
 using Hrms.Application.Services;
 using Hrms.Infrastructure.Providers;
 using Identity.Application;
@@ -37,6 +34,9 @@ using PartyKernel.Infrastructure.Providers;
 using Plugins.Application;
 using Plugins.Application.Services;
 using Plugins.Infrastructure.Providers;
+using Venue.Application;
+using Venue.Application.Services;
+using Venue.Infrastructure.Providers;
 using WorkManagement.Application;
 using WorkManagement.Application.Services;
 using WorkManagement.Infrastructure.Providers;
@@ -100,22 +100,29 @@ public sealed class EntityExistenceRegistryCompletenessTests
     }
 
     private static List<IEntityExistenceChecker> AllCheckers() =>
-    [
-        new OrganizationCoreEntityExistenceChecker(null!, null!, null!, null!, null!, null!),
-        new PartyKernelEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
-        new HrmsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
-        new WorkManagementEntityExistenceChecker(null!),
-        new FacilityOperationsEntityExistenceChecker(null!, null!, null!),
-        new ResourceSchedulingBookingEntityExistenceChecker(null!, null!, null!, null!, null!, null!),
-        new IdentityEntityExistenceChecker(null!, null!, null!, null!),
-        new ComplianceEntityExistenceChecker(null!, null!, null!),
-        new IntegrationsEntityExistenceChecker(null!, null!),
-        new EntitlementsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!, null!),
-        new CommunicationEntityExistenceChecker(null!),
-        new MediaEntityExistenceChecker(null!, null!),
-        new MarketplaceEntityExistenceChecker(null!, null!, null!),
-        new PluginsEntityExistenceChecker(null!, null!),
-    ];
+        [
+            new OrganizationCoreEntityExistenceChecker(null!, null!, null!, null!, null!, null!),
+            new PartyKernelEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
+            new HrmsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
+            new WorkManagementEntityExistenceChecker(null!),
+            new FacilityOperationsEntityExistenceChecker(null!, null!, null!),
+            new ResourceSchedulingBookingEntityExistenceChecker(
+                null!,
+                null!,
+                null!,
+                null!,
+                null!,
+                null!
+            ),
+            new IdentityEntityExistenceChecker(null!, null!, null!, null!),
+            new ComplianceEntityExistenceChecker(null!, null!, null!),
+            new IntegrationsEntityExistenceChecker(null!, null!),
+            new EntitlementsEntityExistenceChecker(null!, null!, null!, null!, null!, null!, null!),
+            new CommunicationEntityExistenceChecker(null!),
+            new MediaEntityExistenceChecker(null!, null!),
+            new MarketplaceEntityExistenceChecker(null!, null!, null!),
+            new PluginsEntityExistenceChecker(null!, null!),
+        ];
 
     /// <summary>
     /// Every <see cref="IEntityLookupProvider"/> composed into this deployment, constructed directly
@@ -135,36 +142,36 @@ public sealed class EntityExistenceRegistryCompletenessTests
     /// </para>
     /// </summary>
     private static List<IEntityLookupProvider> AllLookupProviders() =>
-    [
-        new HrmsStaffLookupProvider(null!, null!),
-        new PartyPersonLookupProvider(null!, null!),
-        new PartyOrganizationLookupProvider(null!, null!),
-        new IdentityUserLookupProvider(null!, null!),
-        new IdentityAdminLookupProvider(null!, null!),
-        new OrganizationTeamLookupProvider(null!, null!),
-        new OrganizationBranchLookupProvider(null!, null!),
-    ];
+        [
+            new HrmsStaffLookupProvider(null!, null!),
+            new PartyPersonLookupProvider(null!, null!),
+            new PartyOrganizationLookupProvider(null!, null!),
+            new IdentityUserLookupProvider(null!, null!),
+            new IdentityAdminLookupProvider(null!, null!),
+            new OrganizationTeamLookupProvider(null!, null!),
+            new OrganizationBranchLookupProvider(null!, null!),
+        ];
 
     // Every IModulePermissionProvider behind a key BuildPopulatedTypeRegistry() can produce
     // (the 11 AddXApplication() modules above, plus OrganizationCore/PartyKernel/Hrms which own
     // CoreEntityTypeCatalog's original 20 keys). All 14 are confirmed parameterless -- static
     // definition lists, same as the checkers above needing null! for their real repo dependencies.
     private static List<IModulePermissionProvider> AllPermissionProviders() =>
-    [
-        new OrganizationCorePermissionProvider(),
-        new PartyKernelPermissionProvider(),
-        new HrmsPermissionProvider(),
-        new WorkManagementPermissionProvider(),
-        new VenuePermissionProvider(),
-        new IdentityPermissionProvider(),
-        new CompliancePermissionProvider(),
-        new IntegrationsPermissionProvider(),
-        new EntitlementsPermissionProvider(),
-        new CommunicationPermissionProvider(),
-        new MediaPermissionProvider(),
-        new MarketplacePermissionProvider(),
-        new PluginsPermissionProvider(),
-    ];
+        [
+            new OrganizationCorePermissionProvider(),
+            new PartyKernelPermissionProvider(),
+            new HrmsPermissionProvider(),
+            new WorkManagementPermissionProvider(),
+            new VenuePermissionProvider(),
+            new IdentityPermissionProvider(),
+            new CompliancePermissionProvider(),
+            new IntegrationsPermissionProvider(),
+            new EntitlementsPermissionProvider(),
+            new CommunicationPermissionProvider(),
+            new MediaPermissionProvider(),
+            new MarketplacePermissionProvider(),
+            new PluginsPermissionProvider(),
+        ];
 
     [Fact]
     [Trait("Category", "RuntimeArchitecture")]
@@ -178,14 +185,25 @@ public sealed class EntityExistenceRegistryCompletenessTests
 
         // Sanity checks on the test's own setup -- if either collection is empty the
         // assertion below would pass vacuously and prove nothing.
-        registeredKeys.Should().NotBeEmpty("CoreEntityTypeCatalog should have registered the foundation/2A entity types");
-        handledKeys.Should().NotBeEmpty("OrganizationCore/PartyKernel/Hrms should each have registered a checker");
+        registeredKeys
+            .Should()
+            .NotBeEmpty(
+                "CoreEntityTypeCatalog should have registered the foundation/2A entity types"
+            );
+        handledKeys
+            .Should()
+            .NotBeEmpty("OrganizationCore/PartyKernel/Hrms should each have registered a checker");
 
-        var uncovered = registeredKeys.Except(handledKeys, StringComparer.OrdinalIgnoreCase).ToList();
-        uncovered.Should().BeEmpty(
-            "every entity-type key registered in IEntityTypeRegistry must have a matching " +
-            "IEntityExistenceChecker, or a polymorphic reference to that type (e.g. WorkManagement's " +
-            "OwnerEntityId) would silently and permanently fail existence validation");
+        var uncovered = registeredKeys
+            .Except(handledKeys, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        uncovered
+            .Should()
+            .BeEmpty(
+                "every entity-type key registered in IEntityTypeRegistry must have a matching "
+                    + "IEntityExistenceChecker, or a polymorphic reference to that type (e.g. WorkManagement's "
+                    + "OwnerEntityId) would silently and permanently fail existence validation"
+            );
     }
 
     [Fact]
@@ -202,7 +220,9 @@ public sealed class EntityExistenceRegistryCompletenessTests
             .Select(g => g.Key)
             .ToList();
 
-        duplicates.Should().BeEmpty("each entity-type key must be claimed by exactly one IEntityExistenceChecker");
+        duplicates
+            .Should()
+            .BeEmpty("each entity-type key must be claimed by exactly one IEntityExistenceChecker");
     }
 
     [Fact]
@@ -223,10 +243,13 @@ public sealed class EntityExistenceRegistryCompletenessTests
             .Select(g => g.Key)
             .ToList();
 
-        duplicates.Should().BeEmpty(
-            "each entity-type key must be claimed by exactly one IEntityLookupProvider, because " +
-            "EntityLookupRegistry dispatches to whichever one DI enumerates first and silently " +
-            "ignores the other");
+        duplicates
+            .Should()
+            .BeEmpty(
+                "each entity-type key must be claimed by exactly one IEntityLookupProvider, because "
+                    + "EntityLookupRegistry dispatches to whichever one DI enumerates first and silently "
+                    + "ignores the other"
+            );
     }
 
     [Fact]
@@ -249,10 +272,15 @@ public sealed class EntityExistenceRegistryCompletenessTests
         registeredKeys.Should().NotBeEmpty();
         providerKeys.Should().NotBeEmpty();
 
-        var unregistered = providerKeys.Except(registeredKeys, StringComparer.OrdinalIgnoreCase).ToList();
-        unregistered.Should().BeEmpty(
-            "every key an IEntityLookupProvider claims must be registered in IEntityTypeRegistry, or " +
-            "the lookup seam refuses the key before it ever reaches the provider");
+        var unregistered = providerKeys
+            .Except(registeredKeys, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        unregistered
+            .Should()
+            .BeEmpty(
+                "every key an IEntityLookupProvider claims must be registered in IEntityTypeRegistry, or "
+                    + "the lookup seam refuses the key before it ever reaches the provider"
+            );
     }
 
     [Fact]
@@ -266,7 +294,11 @@ public sealed class EntityExistenceRegistryCompletenessTests
         var existenceRegistry = new EntityExistenceRegistry(AllCheckers());
 
         var result = await existenceRegistry.ExistsAsync(
-            "not-a-real-entity-type", Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None);
+            "not-a-real-entity-type",
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            CancellationToken.None
+        );
 
         result.Should().BeFalse();
     }
@@ -280,14 +312,18 @@ public sealed class EntityExistenceRegistryCompletenessTests
         // key it registers, not just that the registry *would* reject a bad call.
         var typeRegistry = BuildPopulatedTypeRegistry();
 
-        var withoutResource = typeRegistry.GetAll()
+        var withoutResource = typeRegistry
+            .GetAll()
             .Where(t => string.IsNullOrWhiteSpace(t.PermissionResource))
             .Select(t => t.Key)
             .ToList();
 
-        withoutResource.Should().BeEmpty(
-            "every registered entity type must supply a non-empty PermissionResource, or " +
-            "custom-field value reads/writes for that type have no permission to authorize against");
+        withoutResource
+            .Should()
+            .BeEmpty(
+                "every registered entity type must supply a non-empty PermissionResource, or "
+                    + "custom-field value reads/writes for that type have no permission to authorize against"
+            );
     }
 
     [Fact]
@@ -312,19 +348,27 @@ public sealed class EntityExistenceRegistryCompletenessTests
             .Select(d => $"{d.Resource}.{d.Action}")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        seededKeys.Should().NotBeEmpty("all 14 listed providers together should seed a large permission catalog");
+        seededKeys
+            .Should()
+            .NotBeEmpty("all 14 listed providers together should seed a large permission catalog");
 
-        var missing = typeRegistry.GetAll()
-            .SelectMany(t => new[] { $"{t.PermissionResource}.view", $"{t.PermissionResource}.update" })
+        var missing = typeRegistry
+            .GetAll()
+            .SelectMany(t =>
+                new[] { $"{t.PermissionResource}.view", $"{t.PermissionResource}.update" }
+            )
             .Where(key => !seededKeys.Contains(key))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        missing.Should().BeEmpty(
-            "every registered entity type's PermissionResource must resolve to both a seeded " +
-            "\"{resource}.view\" and \"{resource}.update\" permission across every " +
-            "IModulePermissionProvider, or CustomFields value reads/writes for that entity type " +
-            "403 unconditionally for every role, including SuperAdmin. Missing: " +
-            string.Join(", ", missing));
+        missing
+            .Should()
+            .BeEmpty(
+                "every registered entity type's PermissionResource must resolve to both a seeded "
+                    + "\"{resource}.view\" and \"{resource}.update\" permission across every "
+                    + "IModulePermissionProvider, or CustomFields value reads/writes for that entity type "
+                    + "403 unconditionally for every role, including SuperAdmin. Missing: "
+                    + string.Join(", ", missing)
+            );
     }
 }

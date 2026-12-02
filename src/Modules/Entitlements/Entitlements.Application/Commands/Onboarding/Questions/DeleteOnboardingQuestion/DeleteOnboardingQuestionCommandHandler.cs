@@ -22,7 +22,8 @@ public sealed class DeleteOnboardingQuestionCommandHandler
         IOnboardingQuestionRepository questionRepo,
         IIdEncryptionService idEncryption,
         IEntitlementsUnitOfWork unitOfWork,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _questionRepo = questionRepo;
         _idEncryption = idEncryption;
@@ -36,8 +37,10 @@ public sealed class DeleteOnboardingQuestionCommandHandler
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
-            return Error.NotFound(ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("onboarding question") }]);
+            return Error.NotFound(
+                ErrorCodes.InvalidId,
+                _l["entity.invalidId", new { entity = _l.Entity("onboarding question") }]
+            );
         }
         var id = decryptedId.Value;
 

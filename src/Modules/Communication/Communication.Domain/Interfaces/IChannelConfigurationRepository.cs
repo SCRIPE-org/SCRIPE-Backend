@@ -1,6 +1,6 @@
-﻿using Core.Domain.Abstractions;
-using Communication.Domain.Entities;
+﻿using Communication.Domain.Entities;
 using Communication.Domain.Enums;
+using Core.Domain.Abstractions;
 
 namespace Communication.Domain.Interfaces;
 
@@ -9,5 +9,9 @@ namespace Communication.Domain.Interfaces;
 /// </summary>
 public interface IChannelConfigurationRepository : IRepository<ChannelConfiguration, Guid>
 {
-    Task<ChannelConfiguration?> GetActiveConfigAsync(Guid tenantId, MessageChannel channel, CancellationToken ct = default);
+    Task<ChannelConfiguration?> GetActiveConfigAsync(
+        Guid tenantId,
+        MessageChannel channel,
+        CancellationToken ct = default
+    );
 }

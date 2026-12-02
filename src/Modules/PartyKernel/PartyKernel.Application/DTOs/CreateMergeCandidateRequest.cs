@@ -8,24 +8,17 @@ namespace PartyKernel.Application.DTOs;
 public sealed class CreateMergeCandidateRequest
 {
     [Required]
-
     public string PrimaryPartyId { get; set; } = string.Empty;
 
     [Required]
-
     public string DuplicatePartyId { get; set; } = string.Empty;
 
     [Required]
-
     public MergeCandidateStatus Status { get; set; }
 
     [Required]
-
     public decimal MatchScore { get; set; }
 
-
     [MaxLength(500)]
-
     public string? Reason { get; set; }
-
 }

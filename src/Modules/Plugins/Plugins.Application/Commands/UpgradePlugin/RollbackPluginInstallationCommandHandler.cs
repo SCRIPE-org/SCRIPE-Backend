@@ -1,8 +1,8 @@
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Events;
 using Plugins.Application.Abstractions;
 using Plugins.Domain.Events;
-using AstraFlow.Mediator;
 
 namespace Plugins.Application.Commands.UpgradePlugin;
 
@@ -25,7 +25,10 @@ public sealed class RollbackPluginInstallationCommandHandler(
     IDomainEventPublisher eventPublisher
 ) : IRequestHandler<RollbackPluginInstallationCommand, Result>
 {
-    public async Task<Result> Handle(RollbackPluginInstallationCommand request, CancellationToken ct)
+    public async Task<Result> Handle(
+        RollbackPluginInstallationCommand request,
+        CancellationToken ct
+    )
     {
         var installation = await installationRepo.GetByIdAsync(request.InstallationId, ct);
         if (installation is null)
@@ -35,8 +38,13 @@ public sealed class RollbackPluginInstallationCommandHandler(
             return Result.Failure(Error.Forbidden("Access denied."));
 
         var previousVersion = await versionRepo.GetByIdAsync(request.PreviousVersionId, ct);
-        if (previousVersion is null || previousVersion.PluginDefinitionId != installation.PluginDefinitionId)
-            return Result.Failure(Error.Validation("The specified version does not belong to this plugin."));
+        if (
+            previousVersion is null
+            || previousVersion.PluginDefinitionId != installation.PluginDefinitionId
+        )
+            return Result.Failure(
+                Error.Validation("The specified version does not belong to this plugin.")
+            );
 
         if (installation.PluginVersionId == request.PreviousVersionId)
             return Result.Failure(Error.Validation("Plugin is already on the specified version."));
@@ -49,11 +57,15 @@ public sealed class RollbackPluginInstallationCommandHandler(
 
         // Reuse PluginVersionUpgradedEvent — the "upgrade" is a rollback in this context.
         // old = the version we just left, new = the version we rolled back to.
-        await eventPublisher.PublishAsync(new PluginVersionUpgradedEvent(
-            installation.Id,
-            installation.TenantId,
-            OldVersionId: rolledBackFromVersion,
-            NewVersionId: request.PreviousVersionId), ct);
+        await eventPublisher.PublishAsync(
+            new PluginVersionUpgradedEvent(
+                installation.Id,
+                installation.TenantId,
+                OldVersionId: rolledBackFromVersion,
+                NewVersionId: request.PreviousVersionId
+            ),
+            ct
+        );
 
         return Result.Success();
     }

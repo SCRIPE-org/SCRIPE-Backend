@@ -21,7 +21,8 @@ public static class AvailabilityWindowMatcher
         IReadOnlyList<AvailabilityWindow> windows,
         DayOfWeek localDayOfWeek,
         TimeOnly localStart,
-        TimeOnly localEnd)
+        TimeOnly localEnd
+    )
     {
         foreach (var window in windows)
         {

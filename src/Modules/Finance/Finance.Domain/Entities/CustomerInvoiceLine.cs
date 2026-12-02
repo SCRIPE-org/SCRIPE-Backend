@@ -22,4 +22,3 @@ public class CustomerInvoiceLine : AuditableEntity<Guid>, ITenantAwareEntity
     public int SortOrder { get; set; }
     public Guid? PriceSnapshotLineId { get; set; }
 }
-

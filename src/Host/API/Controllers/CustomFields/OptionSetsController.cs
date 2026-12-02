@@ -1,9 +1,9 @@
 using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using CustomFields.Application.OptionSets;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -32,6 +32,7 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/custom-fields/option-sets")]
 [BelongsToModule("CustomFields")]
+[API.Filters.Resource("custom-field-option-sets")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -75,7 +76,10 @@ public class OptionSetsController : ControllerBase
     [PermissionRequired("custom-field-option-sets.view")]
     [ProducesResponseType(typeof(OptionSetVersionResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetOptionSetVersion(string versionId, CancellationToken ct = default)
+    public async Task<IActionResult> GetOptionSetVersion(
+        string versionId,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new GetOptionSetVersionQuery(versionId), ct);
 
@@ -91,19 +95,24 @@ public class OptionSetsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> CreateOptionSet(
         [FromBody] CreateOptionSetRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateOptionSetCommand(
             request.StableKey,
             request.LabelEn,
             request.LabelAr,
             request.Description,
-            request.IsGlobal);
+            request.IsGlobal
+        );
 
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess
-            ? Created($"/api/v1/custom-fields/option-sets/{result.Value}", new { id = result.Value })
+            ? Created(
+                $"/api/v1/custom-fields/option-sets/{result.Value}",
+                new { id = result.Value }
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -116,10 +125,15 @@ public class OptionSetsController : ControllerBase
     public async Task<IActionResult> UpdateOptionSet(
         string id,
         [FromBody] UpdateOptionSetRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateOptionSetCommand(
-            id, request.LabelEn, request.LabelAr, request.Description);
+            id,
+            request.LabelEn,
+            request.LabelAr,
+            request.Description
+        );
         var result = await _mediator.Send(command, ct);
 
         return result.IsSuccess ? NoContent() : this.ErrorResult(result.Error);
@@ -152,7 +166,8 @@ public class OptionSetsController : ControllerBase
     public async Task<IActionResult> CreateOptionSetVersion(
         string id,
         [FromBody] OptionSetVersionItemsRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new CreateOptionSetVersionCommand(id, MapItems(request));
         var result = await _mediator.Send(command, ct);
@@ -160,7 +175,8 @@ public class OptionSetsController : ControllerBase
         return result.IsSuccess
             ? Created(
                 $"/api/v1/custom-fields/option-sets/versions/{result.Value}",
-                new { id = result.Value })
+                new { id = result.Value }
+            )
             : this.ErrorResult(result.Error);
     }
 
@@ -174,7 +190,8 @@ public class OptionSetsController : ControllerBase
     public async Task<IActionResult> UpdateOptionSetVersion(
         string versionId,
         [FromBody] OptionSetVersionItemsRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new UpdateOptionSetVersionCommand(versionId, MapItems(request));
         var result = await _mediator.Send(command, ct);
@@ -193,7 +210,9 @@ public class OptionSetsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> PublishOptionSetVersion(
-        string versionId, CancellationToken ct = default)
+        string versionId,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new PublishOptionSetVersionCommand(versionId), ct);
 
@@ -217,7 +236,8 @@ public class OptionSetsController : ControllerBase
     public async Task<IActionResult> BindOptionSet(
         string fieldVersionId,
         [FromBody] BindOptionSetRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new BindOptionSetCommand(fieldVersionId, request.OptionSetVersionId);
         var result = await _mediator.Send(command, ct);
@@ -237,7 +257,8 @@ public class OptionSetsController : ControllerBase
     public async Task<IActionResult> RebindOptionSet(
         string fieldVersionId,
         [FromBody] BindOptionSetRequest request,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
         var command = new RebindOptionSetCommand(fieldVersionId, request.OptionSetVersionId);
         var result = await _mediator.Send(command, ct);
@@ -255,7 +276,9 @@ public class OptionSetsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> UnbindOptionSet(
-        string fieldVersionId, CancellationToken ct = default)
+        string fieldVersionId,
+        CancellationToken ct = default
+    )
     {
         var result = await _mediator.Send(new UnbindOptionSetCommand(fieldVersionId), ct);
 
@@ -268,14 +291,15 @@ public class OptionSetsController : ControllerBase
     /// parameter in this module once.
     /// </summary>
     private static List<OptionSetItemInput> MapItems(OptionSetVersionItemsRequest request) =>
-        request.Items
-            .Select(i => new OptionSetItemInput(
+        request
+            .Items.Select(i => new OptionSetItemInput(
                 i.Key,
                 i.LabelEn,
                 i.LabelAr,
                 i.Color,
                 i.IconKey,
                 i.SortOrder,
-                i.Status))
+                i.Status
+            ))
             .ToList();
 }

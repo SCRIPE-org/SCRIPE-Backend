@@ -160,7 +160,10 @@ public static class DatabaseConventions
         }
     }
 
-    private static void ApplyDateOnlyConversion(IMutableProperty property, DatabaseProvider provider)
+    private static void ApplyDateOnlyConversion(
+        IMutableProperty property,
+        DatabaseProvider provider
+    )
     {
         if (provider == DatabaseProvider.Oracle)
         {
@@ -203,9 +206,12 @@ public static class DatabaseConventions
             // real DATE column via this same converter -- arguably a fix, but out of
             // CustomFields' ownership and not applied to the Integrations module's own
             // migrations by this task. Surfaced, not silently taken.
-            property.SetValueConverter(new ValueConverter<DateOnly?, DateTime?>(
-                d => d.HasValue ? d.Value.ToDateTime(TimeOnly.MinValue) : null,
-                dt => dt.HasValue ? DateOnly.FromDateTime(dt.Value) : null));
+            property.SetValueConverter(
+                new ValueConverter<DateOnly?, DateTime?>(
+                    d => d.HasValue ? d.Value.ToDateTime(TimeOnly.MinValue) : null,
+                    dt => dt.HasValue ? DateOnly.FromDateTime(dt.Value) : null
+                )
+            );
             property.SetColumnType("DATE");
         }
     }
@@ -229,7 +235,8 @@ public static class DatabaseConventions
 
     private static string ToSnakeCase(string name)
     {
-        if (string.IsNullOrEmpty(name)) return name;
+        if (string.IsNullOrEmpty(name))
+            return name;
 
         return string.Concat(
             name.Select(
@@ -241,8 +248,10 @@ public static class DatabaseConventions
 
     private static string ToPascalCase(string name)
     {
-        if (string.IsNullOrEmpty(name)) return name;
-        if (!name.Contains('_')) return name;
+        if (string.IsNullOrEmpty(name))
+            return name;
+        if (!name.Contains('_'))
+            return name;
 
         var parts = name.Split('_', StringSplitOptions.RemoveEmptyEntries);
         return string.Concat(parts.Select(p => char.ToUpper(p[0]) + p[1..]));

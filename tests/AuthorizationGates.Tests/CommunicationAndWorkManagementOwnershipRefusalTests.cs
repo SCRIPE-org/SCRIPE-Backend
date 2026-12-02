@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Communication.Application.Abstractions;
 using Communication.Application.Commands.Templates;
 using Communication.Domain.Entities;
@@ -8,7 +9,6 @@ using Core.Application.Features.MessageTemplates.Commands;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
 using Core.Domain.Entities;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using WorkManagement.Application.Abstractions;
@@ -62,11 +62,13 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         currentUser.IsSuperAdmin.Returns(false);
 
         var result = await handler.Handle(
-            new ArchiveMessageTemplateCommand(template.Id.ToString()), CancellationToken.None);
+            new ArchiveMessageTemplateCommand(template.Id.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
-        template.IsActive.Should().BeTrue("a refused caller must not archive the platform-owned template");
+        template.IsActive.Should().BeTrue();
     }
 
     [Fact]
@@ -77,14 +79,20 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         currentUser.IsSuperAdmin.Returns(true);
 
         var result = await handler.Handle(
-            new ArchiveMessageTemplateCommand(template.Id.ToString()), CancellationToken.None);
+            new ArchiveMessageTemplateCommand(template.Id.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         template.IsActive.Should().BeFalse();
     }
 
-    private static (ArchiveMessageTemplateCommandHandler Handler, ICurrentUser CurrentUser,
-        ICommunicationUnitOfWork UnitOfWork, MessageTemplate Template) BuildArchiveHandler()
+    private static (
+        ArchiveMessageTemplateCommandHandler Handler,
+        ICurrentUser CurrentUser,
+        ICommunicationUnitOfWork UnitOfWork,
+        MessageTemplate Template
+    ) BuildArchiveHandler()
     {
         var templateRepo = Substitute.For<IMessageTemplateRepository>();
         var unitOfWork = Substitute.For<ICommunicationUnitOfWork>();
@@ -106,9 +114,16 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
             Version = 1,
         };
         templateRepo.GetByIdAsync(template.Id, Arg.Any<CancellationToken>()).Returns(template);
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt(template.Id.ToString()).Returns(template.Id);
 
         var handler = new ArchiveMessageTemplateCommandHandler(
-            templateRepo, unitOfWork, NullLogger<ArchiveMessageTemplateCommandHandler>.Instance, currentUser);
+            templateRepo,
+            unitOfWork,
+            idEncryption,
+            NullLogger<ArchiveMessageTemplateCommandHandler>.Instance,
+            currentUser
+        );
 
         return (handler, currentUser, unitOfWork, template);
     }
@@ -123,11 +138,18 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         currentUser.IsSuperAdmin.Returns(false);
 
         var result = await handler.Handle(
-            new PublishMessageTemplateCommand(template.Id.ToString()), CancellationToken.None);
+            new PublishMessageTemplateCommand(template.Id.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error!.Type.Should().Be(ErrorType.NotFound);
-        template.Version.Should().Be(1, "a refused caller must not publish a new version of the platform-owned template");
+        template
+            .Version.Should()
+            .Be(
+                1,
+                "a refused caller must not publish a new version of the platform-owned template"
+            );
         await versionRepo.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
@@ -139,15 +161,23 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         currentUser.IsSuperAdmin.Returns(true);
 
         var result = await handler.Handle(
-            new PublishMessageTemplateCommand(template.Id.ToString()), CancellationToken.None);
+            new PublishMessageTemplateCommand(template.Id.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         template.Version.Should().Be(2);
-        await versionRepo.Received(1).AddAsync(Arg.Any<MessageTemplateVersion>(), Arg.Any<CancellationToken>());
+        await versionRepo
+            .Received(1)
+            .AddAsync(Arg.Any<MessageTemplateVersion>(), Arg.Any<CancellationToken>());
     }
 
-    private static (PublishMessageTemplateCommandHandler Handler, ICurrentUser CurrentUser,
-        IMessageTemplateVersionRepository VersionRepo, MessageTemplate Template) BuildPublishHandler()
+    private static (
+        PublishMessageTemplateCommandHandler Handler,
+        ICurrentUser CurrentUser,
+        IMessageTemplateVersionRepository VersionRepo,
+        MessageTemplate Template
+    ) BuildPublishHandler()
     {
         var templateRepo = Substitute.For<IMessageTemplateRepository>();
         var versionRepo = Substitute.For<IMessageTemplateVersionRepository>();
@@ -170,12 +200,27 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         // An existing version 1 is already published, so a successful call through the gate
         // must mint version 2 -- proving the write path actually ran, not just that VersionNumber
         // happened to already equal the handler's floor value for a template with no history.
-        versionRepo.GetLatestVersionAsync(template.Id, Arg.Any<CancellationToken>())
-            .Returns(new MessageTemplateVersion { Id = Guid.NewGuid(), TemplateId = template.Id, VersionNumber = 1 });
+        versionRepo
+            .GetLatestVersionAsync(template.Id, Arg.Any<CancellationToken>())
+            .Returns(
+                new MessageTemplateVersion
+                {
+                    Id = Guid.NewGuid(),
+                    TemplateId = template.Id,
+                    VersionNumber = 1,
+                }
+            );
+        var idEncryption = Substitute.For<IIdEncryptionService>();
+        idEncryption.TryDecrypt(template.Id.ToString()).Returns(template.Id);
 
         var handler = new PublishMessageTemplateCommandHandler(
-            templateRepo, versionRepo, unitOfWork,
-            NullLogger<PublishMessageTemplateCommandHandler>.Instance, currentUser);
+            templateRepo,
+            versionRepo,
+            unitOfWork,
+            idEncryption,
+            NullLogger<PublishMessageTemplateCommandHandler>.Instance,
+            currentUser
+        );
 
         return (handler, currentUser, versionRepo, template);
     }
@@ -189,7 +234,10 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.IsSuperAdmin.Returns(false);
 
-        var result = await handler.Handle(new DeleteWorkItemCommand(entity.Id.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteWorkItemCommand(entity.Id.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
@@ -203,15 +251,23 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         currentUser.TenantId.Returns((Guid?)null);
         currentUser.IsSuperAdmin.Returns(true);
 
-        var result = await handler.Handle(new DeleteWorkItemCommand(entity.Id.ToString()), CancellationToken.None);
+        var result = await handler.Handle(
+            new DeleteWorkItemCommand(entity.Id.ToString()),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         repository.Received(1).Delete(entity);
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
-    private static (DeleteWorkItemCommandHandler Handler, ICurrentUser CurrentUser, IWorkItemRepository Repository,
-        IWorkManagementUnitOfWork UnitOfWork, WorkItem Entity) BuildDeleteHandler()
+    private static (
+        DeleteWorkItemCommandHandler Handler,
+        ICurrentUser CurrentUser,
+        IWorkItemRepository Repository,
+        IWorkManagementUnitOfWork UnitOfWork,
+        WorkItem Entity
+    ) BuildDeleteHandler()
     {
         var repository = Substitute.For<IWorkItemRepository>();
         var idEncryption = new FakeIdEncryptionService();
@@ -221,11 +277,21 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
         // A system-level (TenantId == null) task -- the case this guard exists for. An ordinary
         // tenant-scoped caller hitting a mismatched tenant is the sibling branch, already covered
         // by DeleteWorkItemCommandHandlerTests.Handle_ShouldReturnNotFound_WhenTenantPrincipalDeletesSystemLevelTask.
-        var entity = new WorkItem { Id = Guid.NewGuid(), TenantId = null, Title = "Global task" };
+        var entity = new WorkItem
+        {
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            Title = "Global task",
+        };
         repository.GetByIdAsync(entity.Id, Arg.Any<CancellationToken>()).Returns(entity);
 
         var handler = new DeleteWorkItemCommandHandler(
-            repository, idEncryption, unitOfWork, currentUser, new PassthroughLocalizer());
+            repository,
+            idEncryption,
+            unitOfWork,
+            currentUser,
+            new PassthroughLocalizer()
+        );
 
         return (handler, currentUser, repository, unitOfWork, entity);
     }
@@ -243,7 +309,9 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.NotFound);
-        entity.Title.Should().Be("Global task", "a refused caller must not edit the platform-owned task");
+        entity
+            .Title.Should()
+            .Be("Global task", "a refused caller must not edit the platform-owned task");
         await unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -264,18 +332,24 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
     // AssignedToId is deliberately null: it is orthogonal to the ownership guard under test, and
     // leaving it null skips the IAdminReader/IUserReader resolution branch entirely, so the two
     // reader substitutes below never need to be armed.
-    private static UpdateWorkItemCommand UpdateCommand(Guid id) => new(
-        Id: id.ToString(),
-        Title: "Updated title",
-        Description: null,
-        Status: WorkItemStatus.Todo,
-        Priority: WorkItemPriority.Normal,
-        DueAt: null,
-        AssignedToId: null,
-        IsActive: true);
+    private static UpdateWorkItemCommand UpdateCommand(Guid id) =>
+        new(
+            Id: id.ToString(),
+            Title: "Updated title",
+            Description: null,
+            Status: WorkItemStatus.Todo,
+            Priority: WorkItemPriority.Normal,
+            DueAt: null,
+            AssignedToId: null,
+            IsActive: true
+        );
 
-    private static (UpdateWorkItemCommandHandler Handler, ICurrentUser CurrentUser,
-        IWorkManagementUnitOfWork UnitOfWork, WorkItem Entity) BuildUpdateHandler()
+    private static (
+        UpdateWorkItemCommandHandler Handler,
+        ICurrentUser CurrentUser,
+        IWorkManagementUnitOfWork UnitOfWork,
+        WorkItem Entity
+    ) BuildUpdateHandler()
     {
         var repository = Substitute.For<IWorkItemRepository>();
         var idEncryption = new FakeIdEncryptionService();
@@ -286,11 +360,23 @@ public sealed class CommunicationAndWorkManagementOwnershipRefusalTests
 
         // Same shape as the delete handler above: a system-level task is the case this guard
         // exists for.
-        var entity = new WorkItem { Id = Guid.NewGuid(), TenantId = null, Title = "Global task" };
+        var entity = new WorkItem
+        {
+            Id = Guid.NewGuid(),
+            TenantId = null,
+            Title = "Global task",
+        };
         repository.GetByIdAsync(entity.Id, Arg.Any<CancellationToken>()).Returns(entity);
 
         var handler = new UpdateWorkItemCommandHandler(
-            repository, idEncryption, unitOfWork, adminReader, userReader, currentUser, new PassthroughLocalizer());
+            repository,
+            idEncryption,
+            unitOfWork,
+            adminReader,
+            userReader,
+            currentUser,
+            new PassthroughLocalizer()
+        );
 
         return (handler, currentUser, unitOfWork, entity);
     }

@@ -15,7 +15,8 @@ namespace Compliance.Infrastructure.Persistence.Repositories;
 /// Represents the RetentionPolicyRepository type.
 /// </summary>
 public class RetentionPolicyRepository(ComplianceDbContext context)
-    : Repository<RetentionPolicy, Guid>(context), IRetentionPolicyRepository
+    : Repository<RetentionPolicy, Guid>(context),
+        IRetentionPolicyRepository
 {
     /// <summary>
     /// Retrieves tenant retention policies that have reached or passed their scheduled evaluation timestamp.
@@ -24,9 +25,17 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
     /// <param name="batchSize">Maximum number of policies to retrieve for evaluation.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Batch of retention policies due for enforcement evaluation.</returns>
-    public async Task<List<RetentionPolicy>> GetDueForEvaluationAsync(int batchSize, CancellationToken ct = default)
-        => await AsNoTrackingIgnoreFilters()
-            .Where(p => p.TenantId != null && p.IsActive && !p.IsDeleted && p.NextEvaluationAt <= DateTime.UtcNow)
+    public async Task<List<RetentionPolicy>> GetDueForEvaluationAsync(
+        int batchSize,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTrackingIgnoreFilters()
+            .Where(p =>
+                p.TenantId != null
+                && p.IsActive
+                && !p.IsDeleted
+                && p.NextEvaluationAt <= DateTime.UtcNow
+            )
             .OrderBy(p => p.NextEvaluationAt)
             .Take(batchSize)
             .ToListAsync(ct);
@@ -37,8 +46,11 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
     /// <param name="tenantId">The unique tenant organization identifier.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of applicable retention policies ordered by data category.</returns>
-    public async Task<List<RetentionPolicy>> GetByTenantAsync(Guid tenantId, CancellationToken ct = default)
-        => await AsNoTracking()
+    public async Task<List<RetentionPolicy>> GetByTenantAsync(
+        Guid tenantId,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
             .Where(p => (p.TenantId == null || p.TenantId == tenantId) && !p.IsDeleted)
             .OrderBy(p => p.Category)
             .ToListAsync(ct);
@@ -53,7 +65,8 @@ public class RetentionPolicyRepository(ComplianceDbContext context)
 /// Represents the RetentionExecutionRepository type.
 /// </summary>
 public class RetentionExecutionRepository(ComplianceDbContext context)
-    : Repository<RetentionExecution, Guid>(context), IRetentionExecutionRepository
+    : Repository<RetentionExecution, Guid>(context),
+        IRetentionExecutionRepository
 {
     /// <summary>
     /// Retrieves paginated execution run logs for a specific retention policy.
@@ -63,8 +76,13 @@ public class RetentionExecutionRepository(ComplianceDbContext context)
     /// <param name="pageSize">Number of records per page.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>List of execution records ordered newest first.</returns>
-    public async Task<List<RetentionExecution>> GetByPolicyAsync(Guid policyId, int page, int pageSize, CancellationToken ct = default)
-        => await AsNoTracking()
+    public async Task<List<RetentionExecution>> GetByPolicyAsync(
+        Guid policyId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default
+    ) =>
+        await AsNoTracking()
             .Where(e => e.RetentionPolicyId == policyId)
             .OrderByDescending(e => e.StartedAt)
             .Skip((page - 1) * pageSize)

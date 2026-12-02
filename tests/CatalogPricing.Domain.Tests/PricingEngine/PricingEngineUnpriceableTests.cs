@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+using AstraFlow.Assertions;
 using CatalogPricing.Domain.PricingEngine;
 using static CatalogPricing.Domain.Tests.PricingEngine.PricingEngineTestFixtures;
 
@@ -19,7 +19,13 @@ public sealed class PricingEngineUnpriceableTests
     {
         var request = Request(_offeringId, _partyId);
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, NoPriceBooks, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            NoPriceBooks,
+            NoDiscounts
+        );
 
         result.IsPriced.Should().BeFalse();
         result.Amount.Should().BeNull();
@@ -48,9 +54,23 @@ public sealed class PricingEngineUnpriceableTests
     public void Evaluate_OnlyExpiredCandidates_ReturnsUnpriceable()
     {
         var request = Request(_offeringId, _partyId, asOfUtc: AsOf);
-        var books = new[] { PriceBook(_offeringId, 60m, effectiveFromUtc: FarPast, effectiveToUtc: AsOf.AddYears(-1)) };
+        var books = new[]
+        {
+            PriceBook(
+                _offeringId,
+                60m,
+                effectiveFromUtc: FarPast,
+                effectiveToUtc: AsOf.AddYears(-1)
+            ),
+        };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.IsPriced.Should().BeFalse();
     }
@@ -61,7 +81,13 @@ public sealed class PricingEngineUnpriceableTests
         var request = Request(_offeringId, _partyId, currency: "USD");
         var books = new[] { PriceBook(_offeringId, 60m, currency: "EUR") };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.IsPriced.Should().BeFalse();
     }
@@ -74,7 +100,13 @@ public sealed class PricingEngineUnpriceableTests
         var bookId = Guid.NewGuid();
         var books = new[] { PriceBook(otherOffering, 60m, id: bookId) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, books, NoDiscounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            books,
+            NoDiscounts
+        );
 
         result.Trace.Should().NotBeEmpty();
         var entry = result.Trace.Single(t => t.CandidateId == bookId);
@@ -89,7 +121,13 @@ public sealed class PricingEngineUnpriceableTests
         var discountId = Guid.NewGuid();
         var discounts = new[] { PercentageDiscount(_offeringId, 0.10m, id: discountId) };
 
-        var result = PricingEvaluator.Evaluate(request, NoAgreementRates, NoPricingRules, NoPriceBooks, discounts);
+        var result = PricingEvaluator.Evaluate(
+            request,
+            NoAgreementRates,
+            NoPricingRules,
+            NoPriceBooks,
+            discounts
+        );
 
         result.IsPriced.Should().BeFalse();
         result.Trace.Single(t => t.CandidateId == discountId).Applied.Should().BeFalse();

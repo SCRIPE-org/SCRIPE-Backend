@@ -1,4 +1,3 @@
-
 using Core.Application.Settings;
 
 namespace Entitlements.Application.Constants;
@@ -39,7 +38,8 @@ public static class StripeMetadataKeys
     public static string CheckoutFlow(string prefix) => $"{prefix}_checkout_flow";
 
     /// <summary>Maps to PendingSignupSession.Id for direct pre-registration checkout.</summary>
-    public static string PendingSignupSessionId(string prefix) => $"{prefix}_pending_signup_session_id";
+    public static string PendingSignupSessionId(string prefix) =>
+        $"{prefix}_pending_signup_session_id";
 
     /// <summary>Direct public signup checkout flow marker.</summary>
     public const string DirectSignupFlow = "direct_signup";

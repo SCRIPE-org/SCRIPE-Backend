@@ -56,27 +56,82 @@ public sealed class OverridePriceQuoteCommandHandlerTests
             ExpiresAtUtc = now.AddMinutes(30),
         };
         quotes.GetByIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(quote);
-        overrides.GetByIdempotencyKeyAsync("override-key", Arg.Any<CancellationToken>()).Returns((PriceQuoteOverride?)null);
-        overrides.GetByQuoteIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns((PriceQuoteOverride?)null);
-        quoteLines.GetByQuoteIdAsync(quoteId, Arg.Any<CancellationToken>()).Returns(
-            [new PriceQuoteLine { Id = Guid.NewGuid(), PriceQuoteId = quoteId, SortOrder = 1 }]);
-        resources.GetByIdAsync(tenantId, resourceId, Arg.Any<CancellationToken>()).Returns(
-            new SchedulableResourceSummary(resourceId, tenantId, profileId, IsPublished: true));
-        profiles.GetByIdAsync(tenantId, profileId, Arg.Any<CancellationToken>()).Returns(
-            new FacilityResourceProfileSummary(profileId, tenantId, "Court", true, true, 1, Guid.NewGuid(), Guid.NewGuid()));
-        scopeResolver.CanAccessAsync(tenantId, Arg.Any<OperationalScopeTarget>(), Arg.Any<CancellationToken>()).Returns(true);
+        overrides
+            .GetByIdempotencyKeyAsync("override-key", Arg.Any<CancellationToken>())
+            .Returns((PriceQuoteOverride?)null);
+        overrides
+            .GetByQuoteIdAsync(quoteId, Arg.Any<CancellationToken>())
+            .Returns((PriceQuoteOverride?)null);
+        quoteLines
+            .GetByQuoteIdAsync(quoteId, Arg.Any<CancellationToken>())
+            .Returns([
+                new PriceQuoteLine
+                {
+                    Id = Guid.NewGuid(),
+                    PriceQuoteId = quoteId,
+                    SortOrder = 1,
+                },
+            ]);
+        resources
+            .GetByIdAsync(tenantId, resourceId, Arg.Any<CancellationToken>())
+            .Returns(
+                new SchedulableResourceSummary(resourceId, tenantId, profileId, IsPublished: true)
+            );
+        profiles
+            .GetByIdAsync(tenantId, profileId, Arg.Any<CancellationToken>())
+            .Returns(
+                new FacilityResourceProfileSummary(
+                    profileId,
+                    tenantId,
+                    "Court",
+                    true,
+                    true,
+                    1,
+                    Guid.NewGuid(),
+                    Guid.NewGuid()
+                )
+            );
+        scopeResolver
+            .CanAccessAsync(
+                tenantId,
+                Arg.Any<OperationalScopeTarget>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(true);
 
         PriceQuoteOverride? capturedOverride = null;
         PriceQuoteLine? capturedLine = null;
-        await overrides.AddAsync(Arg.Do<PriceQuoteOverride>(item => capturedOverride = item), Arg.Any<CancellationToken>());
-        await quoteLines.AddAsync(Arg.Do<PriceQuoteLine>(item => capturedLine = item), Arg.Any<CancellationToken>());
+        await overrides.AddAsync(
+            Arg.Do<PriceQuoteOverride>(item => capturedOverride = item),
+            Arg.Any<CancellationToken>()
+        );
+        await quoteLines.AddAsync(
+            Arg.Do<PriceQuoteLine>(item => capturedLine = item),
+            Arg.Any<CancellationToken>()
+        );
         var handler = new OverridePriceQuoteCommandHandler(
-            quotes, quoteLines, overrides, resources,
+            quotes,
+            quoteLines,
+            overrides,
+            resources,
             new CatalogPricingOperationalScopeGuard(currentUser, profiles, scopeResolver),
-            unitOfWork, currentUser, ids, clock, localizer,
-            Substitute.For<ILogger<OverridePriceQuoteCommandHandler>>());
+            unitOfWork,
+            currentUser,
+            ids,
+            clock,
+            localizer,
+            Substitute.For<ILogger<OverridePriceQuoteCommandHandler>>()
+        );
 
-        var result = await handler.Handle(new OverridePriceQuoteCommand("quote", -15m, "Approved service recovery", "override-key"), CancellationToken.None);
+        var result = await handler.Handle(
+            new OverridePriceQuoteCommand(
+                "quote",
+                -15m,
+                "Approved service recovery",
+                "override-key"
+            ),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeTrue();
         quote.GrandTotal.Should().Be(85m);
@@ -101,15 +156,27 @@ public sealed class OverridePriceQuoteCommandHandlerTests
         var localizer = Substitute.For<ILocalizer>();
         localizer[Arg.Any<string>()].Returns("localized");
         var handler = new OverridePriceQuoteCommandHandler(
-            Substitute.For<IPriceQuoteRepository>(), Substitute.For<IPriceQuoteLineRepository>(),
-            Substitute.For<IPriceQuoteOverrideRepository>(), Substitute.For<ISchedulableResourceReader>(),
-            new CatalogPricingOperationalScopeGuard(currentUser, Substitute.For<IFacilityResourceProfileReader>(),
-                Substitute.For<IOperationalScopeAccessResolver>()),
-            Substitute.For<ICatalogPricingUnitOfWork>(), currentUser, ids,
-            Substitute.For<IDateTimeProvider>(), localizer,
-            Substitute.For<ILogger<OverridePriceQuoteCommandHandler>>());
+            Substitute.For<IPriceQuoteRepository>(),
+            Substitute.For<IPriceQuoteLineRepository>(),
+            Substitute.For<IPriceQuoteOverrideRepository>(),
+            Substitute.For<ISchedulableResourceReader>(),
+            new CatalogPricingOperationalScopeGuard(
+                currentUser,
+                Substitute.For<IFacilityResourceProfileReader>(),
+                Substitute.For<IOperationalScopeAccessResolver>()
+            ),
+            Substitute.For<ICatalogPricingUnitOfWork>(),
+            currentUser,
+            ids,
+            Substitute.For<IDateTimeProvider>(),
+            localizer,
+            Substitute.For<ILogger<OverridePriceQuoteCommandHandler>>()
+        );
 
-        var result = await handler.Handle(new OverridePriceQuoteCommand("quote", 1m, "Reason", "key"), CancellationToken.None);
+        var result = await handler.Handle(
+            new OverridePriceQuoteCommand("quote", 1m, "Reason", "key"),
+            CancellationToken.None
+        );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);

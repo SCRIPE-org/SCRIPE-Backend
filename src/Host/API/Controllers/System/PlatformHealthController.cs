@@ -1,21 +1,17 @@
-using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
 using Core.Application.Authorization;
 using Core.Infrastructure.Architecture;
 using Identity.Application.DTOs.PlatformHealth;
 using Identity.Application.Queries.PlatformHealth;
-using AstraFlow.Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace API.Controllers;
 
 /// <summary>
-/// Governed Platform Health and Observability endpoint for the Platform Command Center.
-/// Strictly restricted to global Platform SuperAdmins with observability.view permission.
-/// Returns sanitized runtime vitals, dependency latency pings, and registered module matrix.
-/// Zero raw connection strings, hostnames, internal IPs, or stack traces are leaked.
-/// Follows strict CQRS clean architecture: delegates all query handling to mediator.
+/// Governed Platform Health and Observability endpoint restricted to global Platform SuperAdmins.
 /// </summary>
 [ApiController]
 [ApiVersion("1.0")]
@@ -23,22 +19,29 @@ namespace API.Controllers;
 [Authorize(Policy = "PlatformAdminPolicy")]
 [PermissionRequired("observability.view")]
 [BelongsToModule("System")]
-public class PlatformHealthController : ControllerBase
+[EnableRateLimiting("per-user")]
+public sealed class PlatformHealthController : ControllerBase
 {
     private readonly ISender _mediator;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PlatformHealthController"/> class.
+    /// </summary>
+    /// <param name="mediator">The AstraFlow mediator sender.</param>
     public PlatformHealthController(ISender mediator)
     {
         _mediator = mediator;
     }
 
     /// <summary>
-    /// Get real-time platform health, CLR runtime vitals, and infrastructure latencies.
+    /// Gets real-time platform health, CLR runtime vitals, dependency latency pings, and module status.
     /// </summary>
+    /// <param name="ct">Request cancellation token.</param>
+    /// <returns>The sanitized platform health response.</returns>
     [HttpGet]
     [ProducesResponseType(typeof(PlatformHealthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ResponseCache(Duration = 10, VaryByHeader = "Authorization")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> GetHealth(CancellationToken ct = default)
     {
         var result = await _mediator.Send(new GetPlatformHealthQuery(), ct);
@@ -46,4 +49,3 @@ public class PlatformHealthController : ControllerBase
         return Ok(result);
     }
 }
-

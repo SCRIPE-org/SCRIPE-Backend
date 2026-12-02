@@ -43,7 +43,8 @@ public sealed record Iso4217Currency(
     string? Numeric,
     int DisplayDigits,
     string NameEn,
-    string? NameAr);
+    string? NameAr
+);
 
 /// <summary>
 /// The vendored ISO 4217 catalog, restricted to codes in current use as legal tender. Rows live in
@@ -71,11 +72,13 @@ public sealed record Iso4217Currency(
 /// </summary>
 public static partial class Iso4217
 {
-    private static readonly Lazy<IReadOnlyList<Iso4217Currency>> AllLazy =
-        new(() => new ReadOnlyCollection<Iso4217Currency>(Rows));
+    private static readonly Lazy<IReadOnlyList<Iso4217Currency>> AllLazy = new(() =>
+        new ReadOnlyCollection<Iso4217Currency>(Rows)
+    );
 
-    private static readonly Lazy<FrozenDictionary<string, Iso4217Currency>> ByCodeIndex =
-        new(() => Rows.ToFrozenDictionary(c => c.Code, StringComparer.OrdinalIgnoreCase));
+    private static readonly Lazy<FrozenDictionary<string, Iso4217Currency>> ByCodeIndex = new(() =>
+        Rows.ToFrozenDictionary(c => c.Code, StringComparer.OrdinalIgnoreCase)
+    );
 
     /// <summary>Every currency in current use as legal tender, ordered by code.</summary>
     public static IReadOnlyList<Iso4217Currency> All => AllLazy.Value;

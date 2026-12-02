@@ -21,8 +21,10 @@ public sealed class CreateOptionSetCommandHandlerTests
         _handler = new CreateOptionSetCommandHandler(_sets, _enc, _uow, _currentUser, _l);
     }
 
-    private static CreateOptionSetCommand Command(bool isGlobal = false, string key = "countries") =>
-        new(key, "Countries", "الدول", "ISO 3166 country list", isGlobal);
+    private static CreateOptionSetCommand Command(
+        bool isGlobal = false,
+        string key = "countries"
+    ) => new(key, "Countries", "الدول", "ISO 3166 country list", isGlobal);
 
     [Fact]
     public async Task Handle_StampsTheCallersTenant_AndReturnsTheCreatedRowsEncryptedId()

@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -10,9 +9,9 @@
   <ItemGroup>
     <PackageReference Include="Bogus" Version="35.*" />
     <PackageReference Include="NSubstitute" Version="6.*" />
-    <PackageReference Include="AstraFlow.Testing" Version="1.12.0" />
-    <PackageReference Include="AstraFlow.Contracts" Version="1.12.0" />
-    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="AstraFlow.Testing" />
+    <PackageReference Include="AstraFlow.Contracts" />
+    <PackageReference Include="AstraFlow.Assertions" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,5 +20,4 @@
     <ProjectReference Include="..\..\src\Modules\Identity\Identity.Domain\Identity.Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Entitlements\Entitlements.Domain\Entitlements.Domain.csproj" />
   </ItemGroup>
-
 </Project>

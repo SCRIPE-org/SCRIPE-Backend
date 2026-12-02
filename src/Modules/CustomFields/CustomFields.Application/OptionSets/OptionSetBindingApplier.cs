@@ -58,7 +58,8 @@ public sealed class OptionSetBindingApplier
         IIdEncryptionService idEncryption,
         ICustomFieldsUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _fieldVersions = fieldVersions;
         _fieldOptions = fieldOptions;
@@ -86,14 +87,19 @@ public sealed class OptionSetBindingApplier
         string fieldVersionId,
         string optionSetVersionId,
         bool expectAlreadyBound,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         var fieldVersionKey = _enc.TryDecrypt(fieldVersionId);
         if (fieldVersionKey is null || fieldVersionKey == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.FieldVersionEntity) }]);
+                _l[
+                    "entity.invalidId",
+                    new { entity = _l.Entity(OptionSetRefusals.FieldVersionEntity) }
+                ]
+            );
         }
 
         var setVersionKey = _enc.TryDecrypt(optionSetVersionId);
@@ -101,7 +107,8 @@ public sealed class OptionSetBindingApplier
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.VersionEntity) }]);
+                _l["entity.invalidId", new { entity = _l.Entity(OptionSetRefusals.VersionEntity) }]
+            );
         }
 
         // Tracked read: the binding column and the concurrency stamp are both written below, and a
@@ -111,7 +118,9 @@ public sealed class OptionSetBindingApplier
         if (fieldVersion is null || fieldVersion.IsDeleted)
         {
             return Error.NotFound(
-                ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.FieldVersionEntity)
+            );
         }
 
         // A tenant principal binds only its OWN fields. NotFound, not Forbidden, so existence is not
@@ -121,13 +130,17 @@ public sealed class OptionSetBindingApplier
             if (fieldVersion.TenantId != _currentUser.TenantId)
             {
                 return Error.NotFound(
-                    ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.FieldVersionEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.NotFound(
-                ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.FieldVersionEntity));
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.FieldVersionEntity)
+            );
         }
 
         // Draft lock -- narrower than the one on field/rule edits, because binding a DRAFT field
@@ -137,11 +150,16 @@ public sealed class OptionSetBindingApplier
         // moment the draft publishes, the same failure mode as a plain field edit during an open draft.
         if (fieldVersion.Status == FieldVersionStatus.Published)
         {
-            var siblings = await _fieldVersions.GetByDefinitionIdsAsync([fieldVersion.FieldDefinitionId], ct);
+            var siblings = await _fieldVersions.GetByDefinitionIdsAsync(
+                [fieldVersion.FieldDefinitionId],
+                ct
+            );
             if (siblings.Any(v => v.Status == FieldVersionStatus.Draft))
             {
                 return Error.Conflict(
-                    ErrorCodes.OperationConflict, _l["customFields.versions.editBlockedByOpenDraft"]);
+                    ErrorCodes.OperationConflict,
+                    _l["customFields.versions.editBlockedByOpenDraft"]
+                );
             }
         }
 
@@ -149,19 +167,26 @@ public sealed class OptionSetBindingApplier
         if (!expectAlreadyBound && alreadyBound)
         {
             return Error.Conflict(
-                ErrorCodes.OperationConflict, _l["customFields.optionSets.alreadyBound"]);
+                ErrorCodes.OperationConflict,
+                _l["customFields.optionSets.alreadyBound"]
+            );
         }
 
         if (expectAlreadyBound && !alreadyBound)
         {
             return Error.Conflict(
-                ErrorCodes.OperationConflict, _l["customFields.optionSets.notBound"]);
+                ErrorCodes.OperationConflict,
+                _l["customFields.optionSets.notBound"]
+            );
         }
 
         var setVersion = await _setVersions.GetByIdAsync(setVersionKey.Value, ct);
         if (setVersion is null || setVersion.IsDeleted)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.VersionEntity)
+            );
         }
 
         var set = await _sets.GetByIdAsync(setVersion.OptionSetId, ct);
@@ -177,12 +202,18 @@ public sealed class OptionSetBindingApplier
         {
             if (setVersion.TenantId is not null && setVersion.TenantId != _currentUser.TenantId)
             {
-                return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+                return Error.NotFound(
+                    ErrorCodes.NotFound,
+                    _l.NotFound(OptionSetRefusals.VersionEntity)
+                );
             }
         }
         else if (!_currentUser.IsSuperAdmin)
         {
-            return Error.NotFound(ErrorCodes.NotFound, _l.NotFound(OptionSetRefusals.VersionEntity));
+            return Error.NotFound(
+                ErrorCodes.NotFound,
+                _l.NotFound(OptionSetRefusals.VersionEntity)
+            );
         }
 
         if (setVersion.Status != FieldVersionStatus.Published)
@@ -192,8 +223,11 @@ public sealed class OptionSetBindingApplier
             // are lists something has already moved on from.
             return Error.Conflict(
                 ErrorCodes.OperationConflict,
-                _l["customFields.optionSets.versionNotPublished",
-                    new { status = setVersion.Status.ToString() }]);
+                _l[
+                    "customFields.optionSets.versionNotPublished",
+                    new { status = setVersion.Status.ToString() }
+                ]
+            );
         }
 
         var items = await _items.GetByVersionIdAsync(setVersion.Id, ct);
@@ -202,7 +236,9 @@ public sealed class OptionSetBindingApplier
             // Not a harmless no-op: an empty item list would deactivate every set-owned option this
             // field currently shows.
             return Error.Validation(
-                ErrorCodes.Required, _l["customFields.optionSets.itemsRequired"]);
+                ErrorCodes.Required,
+                _l["customFields.optionSets.itemsRequired"]
+            );
         }
 
         var existing = await _fieldOptions.GetByVersionIdsAsync([fieldVersion.Id], ct);
@@ -220,14 +256,22 @@ public sealed class OptionSetBindingApplier
         {
             return Error.Conflict(
                 ErrorCodes.Unique,
-                _l["customFields.optionSets.localKeyCollision",
-                    new { keys = string.Join(", ", collisions) }]);
+                _l[
+                    "customFields.optionSets.localKeyCollision",
+                    new { keys = string.Join(", ", collisions) }
+                ]
+            );
         }
 
         // Tenant comes from the BINDING FIELD, never from the set. A platform set bound by a tenant's
         // field materialises into that tenant's rows -- which is the whole mechanism by which copying
         // keeps tenants isolated.
-        var plan = OptionSetMaterialiser.Plan(existing, items, fieldVersion.Id, fieldVersion.TenantId);
+        var plan = OptionSetMaterialiser.Plan(
+            existing,
+            items,
+            fieldVersion.Id,
+            fieldVersion.TenantId
+        );
 
         if (plan.ToInsert.Count > 0)
         {
@@ -270,19 +314,27 @@ public sealed class OptionSetBindingApplier
         // becomes the union of untouched hand-authored labels and the (post-materialisation) set-owned
         // labels, in the same newline-delimited, position-paired shape CustomFieldOptionsParser and
         // UpdateCustomFieldCommandHandler already use everywhere else.
-        var definition = await _customFields.GetByIdIgnoringTenantAsync(fieldVersion.FieldDefinitionId, ct);
+        var definition = await _customFields.GetByIdIgnoringTenantAsync(
+            fieldVersion.FieldDefinitionId,
+            ct
+        );
         if (definition is not null)
         {
             var deactivatedIds = plan.ToDeactivate.Select(o => o.Id).ToHashSet();
             var activeAfterBind = existing
-                .Where(o => !deactivatedIds.Contains(o.Id) && o.Status != FieldOptionStatus.Deactivated)
+                .Where(o =>
+                    !deactivatedIds.Contains(o.Id) && o.Status != FieldOptionStatus.Deactivated
+                )
                 .Concat(plan.ToInsert)
                 .OrderBy(o => o.SortOrder)
                 .ThenBy(o => o.Key, StringComparer.Ordinal)
                 .ToList();
 
             definition.Options = string.Join('\n', activeAfterBind.Select(o => o.LabelEn));
-            definition.OptionsAr = string.Join('\n', activeAfterBind.Select(o => o.LabelAr ?? string.Empty));
+            definition.OptionsAr = string.Join(
+                '\n',
+                activeAfterBind.Select(o => o.LabelAr ?? string.Empty)
+            );
             _customFields.Update(definition);
         }
 
@@ -293,6 +345,7 @@ public sealed class OptionSetBindingApplier
             plan.ToUpdate.Count,
             plan.ToDeactivate.Count,
             plan.Untouched.Count,
-            plan.PreservedLocalCount);
+            plan.PreservedLocalCount
+        );
     }
 }

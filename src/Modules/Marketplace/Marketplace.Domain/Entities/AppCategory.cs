@@ -28,5 +28,6 @@ public class AppCategory : AuditableEntity<Guid>
     // ── Navigation Properties ──
 
     /// <summary>Join entities linking this category to its app listings.</summary>
-    public virtual ICollection<AppCategoryMapping> CategoryMappings { get; set; } = new List<AppCategoryMapping>();
+    public virtual ICollection<AppCategoryMapping> CategoryMappings { get; set; } =
+        new List<AppCategoryMapping>();
 }

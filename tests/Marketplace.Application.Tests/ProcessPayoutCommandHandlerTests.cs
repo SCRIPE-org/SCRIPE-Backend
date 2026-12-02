@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AstraFlow.Assertions;
 using Core.Application.Common;
 using Core.Application.Events;
 using Marketplace.Application.Abstractions;
@@ -9,7 +10,6 @@ using Marketplace.Domain.Entities;
 using Marketplace.Domain.Enums;
 using Marketplace.Domain.Events;
 using Marketplace.Domain.Interfaces;
-using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -25,24 +25,29 @@ namespace Marketplace.Application.Tests;
 /// </summary>
 public sealed class ProcessPayoutCommandHandlerTests
 {
-    private readonly IDeveloperPayoutRepository _payoutRepo = Substitute.For<IDeveloperPayoutRepository>();
+    private readonly IDeveloperPayoutRepository _payoutRepo =
+        Substitute.For<IDeveloperPayoutRepository>();
     private readonly IMarketplaceUnitOfWork _uow = Substitute.For<IMarketplaceUnitOfWork>();
-    private readonly IDomainEventPublisher _eventPublisher = Substitute.For<IDomainEventPublisher>();
-    private readonly ILogger<ProcessPayoutCommandHandler> _logger = Substitute.For<ILogger<ProcessPayoutCommandHandler>>();
+    private readonly IDomainEventPublisher _eventPublisher =
+        Substitute.For<IDomainEventPublisher>();
+    private readonly ILogger<ProcessPayoutCommandHandler> _logger = Substitute.For<
+        ILogger<ProcessPayoutCommandHandler>
+    >();
 
     private ProcessPayoutCommandHandler CreateHandler() =>
         new(_payoutRepo, _uow, _eventPublisher, _logger);
 
-    private static DeveloperPayout CreatePendingPayout(Guid? id = null) => new()
-    {
-        Id = id ?? Guid.NewGuid(),
-        DeveloperProfileId = Guid.NewGuid(),
-        Amount = 100m,
-        Currency = "USD",
-        PeriodStart = DateTime.UtcNow.AddMonths(-1),
-        PeriodEnd = DateTime.UtcNow,
-        Status = PayoutStatus.Pending,
-    };
+    private static DeveloperPayout CreatePendingPayout(Guid? id = null) =>
+        new()
+        {
+            Id = id ?? Guid.NewGuid(),
+            DeveloperProfileId = Guid.NewGuid(),
+            Amount = 100m,
+            Currency = "USD",
+            PeriodStart = DateTime.UtcNow.AddMonths(-1),
+            PeriodEnd = DateTime.UtcNow,
+            Status = PayoutStatus.Pending,
+        };
 
     /// <summary>
     /// Stand-in for Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException. The handler
@@ -51,9 +56,7 @@ public sealed class ProcessPayoutCommandHandlerTests
     /// test double the identical simple name exercises that exact matching path without pulling
     /// EF Core into the Application test project.
     /// </summary>
-    private sealed class DbUpdateConcurrencyException : Exception
-    {
-    }
+    private sealed class DbUpdateConcurrencyException : Exception { }
 
     [Fact]
     public async Task Handle_PendingPayout_TransitionsToPaidAndPublishesEvent()
@@ -71,12 +74,16 @@ public sealed class ProcessPayoutCommandHandlerTests
         payout.Status.Should().Be(PayoutStatus.Paid);
         payout.StripeTransferId.Should().Be("tr_external_123");
         await _uow.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.Received(1).PublishAsync(
-            Arg.Is<PayoutProcessedEvent>(e =>
-                e.PayoutId == payout.Id &&
-                e.DeveloperProfileId == payout.DeveloperProfileId &&
-                e.Amount == payout.Amount),
-            Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .Received(1)
+            .PublishAsync(
+                Arg.Is<PayoutProcessedEvent>(e =>
+                    e.PayoutId == payout.Id
+                    && e.DeveloperProfileId == payout.DeveloperProfileId
+                    && e.Amount == payout.Amount
+                ),
+                Arg.Any<CancellationToken>()
+            );
     }
 
     [Theory]
@@ -100,7 +107,9 @@ public sealed class ProcessPayoutCommandHandlerTests
         result.Error.Type.Should().Be(ErrorType.Validation);
         payout.Status.Should().Be(status);
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -108,7 +117,9 @@ public sealed class ProcessPayoutCommandHandlerTests
     {
         // Arrange
         var missingId = Guid.NewGuid();
-        _payoutRepo.GetByIdAsync(missingId, Arg.Any<CancellationToken>()).Returns((DeveloperPayout?)null);
+        _payoutRepo
+            .GetByIdAsync(missingId, Arg.Any<CancellationToken>())
+            .Returns((DeveloperPayout?)null);
         var command = new ProcessPayoutCommand(missingId, null);
 
         // Act
@@ -142,7 +153,9 @@ public sealed class ProcessPayoutCommandHandlerTests
         // Only the losing Pending -> Processing save was attempted; the handler must not
         // proceed to the Paid transition or publish the event after losing the race.
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -172,7 +185,9 @@ public sealed class ProcessPayoutCommandHandlerTests
         result.IsSuccess.Should().BeFalse();
         payout.Status.Should().Be(PayoutStatus.Failed);
         callCount.Should().Be(3);
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -196,7 +211,9 @@ public sealed class ProcessPayoutCommandHandlerTests
                 if (callCount == 2)
                     throw new InvalidOperationException("simulated Stripe/DB failure");
                 if (callCount == 3)
-                    throw new InvalidOperationException("simulated second, unrelated DB failure while persisting Failed");
+                    throw new InvalidOperationException(
+                        "simulated second, unrelated DB failure while persisting Failed"
+                    );
                 return Task.FromResult(1);
             });
         var command = new ProcessPayoutCommand(payout.Id, null);
@@ -214,6 +231,8 @@ public sealed class ProcessPayoutCommandHandlerTests
         // than being silently treated as a normal Failed payout.
         payout.Status.Should().Be(PayoutStatus.Failed);
         callCount.Should().Be(3);
-        await _eventPublisher.DidNotReceive().PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
+        await _eventPublisher
+            .DidNotReceive()
+            .PublishAsync(Arg.Any<PayoutProcessedEvent>(), Arg.Any<CancellationToken>());
     }
 }

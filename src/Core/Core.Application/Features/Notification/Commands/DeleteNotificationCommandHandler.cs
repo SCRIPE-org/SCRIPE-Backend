@@ -1,15 +1,15 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 
 namespace Core.Application.Features.Notification.Commands;
-
 
 /// <summary>
 /// Delete a notification.
 /// </summary>
-public sealed class DeleteNotificationCommandHandler : IRequestHandler<DeleteNotificationCommand, Result>
+public sealed class DeleteNotificationCommandHandler
+    : IRequestHandler<DeleteNotificationCommand, Result>
 {
     private readonly INotificationRepository _repo;
     private readonly IIdEncryptionService _idEncryption;
@@ -26,15 +26,22 @@ public sealed class DeleteNotificationCommandHandler : IRequestHandler<DeleteNot
         _l = localizer;
     }
 
-    public async Task<Result> Handle(DeleteNotificationCommand request, CancellationToken cancellationToken)
+    public async Task<Result> Handle(
+        DeleteNotificationCommand request,
+        CancellationToken cancellationToken
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.NotificationId);
         if (decryptedId is null)
-            return Result.Failure(Error.Validation("Notification.InvalidId", "Invalid notification ID."));
+            return Result.Failure(
+                Error.Validation("Notification.InvalidId", "Invalid notification ID.")
+            );
 
         var deleted = await _repo.DeleteAsync(decryptedId.Value, request.UserId, cancellationToken);
         if (!deleted)
-            return Result.Failure(Error.NotFound("Notification.NotFound", _l.NotFound("notification")));
+            return Result.Failure(
+                Error.NotFound("Notification.NotFound", _l.NotFound("notification"))
+            );
 
         return Result.Success();
     }

@@ -39,9 +39,11 @@ public sealed class UnitOfWorkCancellationTests
         }
 
         await using var verification = database.CreateContext(tenantId);
-        Assert.False(await verification.SchedulableResources
-            .AsNoTracking()
-            .AnyAsync(entity => entity.Id == resource.Id));
+        Assert.False(
+            await verification
+                .SchedulableResources.AsNoTracking()
+                .AnyAsync(entity => entity.Id == resource.Id)
+        );
     }
 
     [Fact]
@@ -64,21 +66,27 @@ public sealed class UnitOfWorkCancellationTests
             using var cancellation = new CancellationTokenSource();
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                unitOfWork.ExecuteInTransactionAsync(async token =>
-                {
-                    context.SchedulableResources.Add(resource);
-                    await unitOfWork.SaveChangesAsync(token);
-                    cancellation.Cancel();
-                    throw new OperationCanceledException(cancellation.Token);
-                }, cancellation.Token));
+                unitOfWork.ExecuteInTransactionAsync(
+                    async token =>
+                    {
+                        context.SchedulableResources.Add(resource);
+                        await unitOfWork.SaveChangesAsync(token);
+                        cancellation.Cancel();
+                        throw new OperationCanceledException(cancellation.Token);
+                    },
+                    cancellation.Token
+                )
+            );
 
             Assert.Equal(1, rollbackObserver.RollbackCount);
         }
 
         await using var verification = database.CreateContext(tenantId);
-        Assert.False(await verification.SchedulableResources
-            .AsNoTracking()
-            .AnyAsync(entity => entity.Id == resource.Id));
+        Assert.False(
+            await verification
+                .SchedulableResources.AsNoTracking()
+                .AnyAsync(entity => entity.Id == resource.Id)
+        );
     }
 
     [Fact]
@@ -96,25 +104,31 @@ public sealed class UnitOfWorkCancellationTests
         var rollbackObserver = new RollbackObserver();
         using var cancellation = new CancellationTokenSource();
 
-        await using (var context = database.CreateContext(
-                         tenantId,
-                         rollbackObserver,
-                         new CancelFirstSaveInterceptor(cancellation)))
+        await using (
+            var context = database.CreateContext(
+                tenantId,
+                rollbackObserver,
+                new CancelFirstSaveInterceptor(cancellation)
+            )
+        )
         {
             using var unitOfWork = new UnitOfWork(context);
             await unitOfWork.BeginTransactionAsync();
             context.SchedulableResources.Add(resource);
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                unitOfWork.CommitTransactionAsync(cancellation.Token));
+                unitOfWork.CommitTransactionAsync(cancellation.Token)
+            );
 
             Assert.Equal(1, rollbackObserver.RollbackCount);
         }
 
         await using var verification = database.CreateContext(tenantId);
-        Assert.False(await verification.SchedulableResources
-            .AsNoTracking()
-            .AnyAsync(entity => entity.Id == resource.Id));
+        Assert.False(
+            await verification
+                .SchedulableResources.AsNoTracking()
+                .AnyAsync(entity => entity.Id == resource.Id)
+        );
     }
 
     private sealed class RollbackObserver : DbTransactionInterceptor
@@ -124,21 +138,24 @@ public sealed class UnitOfWorkCancellationTests
         public override Task TransactionRolledBackAsync(
             DbTransaction transaction,
             TransactionEndEventData eventData,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             RollbackCount++;
             return base.TransactionRolledBackAsync(transaction, eventData, cancellationToken);
         }
     }
 
-    private sealed class CancelFirstSaveInterceptor(CancellationTokenSource cancellation) : SaveChangesInterceptor
+    private sealed class CancelFirstSaveInterceptor(CancellationTokenSource cancellation)
+        : SaveChangesInterceptor
     {
         private int _failed;
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             if (Interlocked.Exchange(ref _failed, 1) == 0)
             {

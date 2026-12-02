@@ -14,7 +14,8 @@ namespace CustomFields.Application.VisibilityRules;
 public sealed record FieldVisibilityCondition(
     string FieldKey,
     FieldVisibilityOperator Operator,
-    JsonElement? Value);
+    JsonElement? Value
+);
 
 /// <summary>
 /// Supported comparison operators for conditional field visibility rules.

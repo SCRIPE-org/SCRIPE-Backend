@@ -7,6 +7,9 @@ namespace Identity.Application.Commands.User;
 /// </summary>
 public sealed class UpdateUserCommandValidator : AbstractValidator<UpdateUserCommand>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateUserCommandValidator"/> class.
+    /// </summary>
     public UpdateUserCommandValidator()
     {
         RuleFor(v => v.Id).NotEmpty();

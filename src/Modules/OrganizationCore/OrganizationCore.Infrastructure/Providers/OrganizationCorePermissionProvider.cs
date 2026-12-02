@@ -31,7 +31,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "View Legal Entities",
                 NameAr: "عرض الكيانات القانونية",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "legal-entities",
@@ -41,7 +42,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Create Legal Entities",
                 NameAr: "إنشاء الكيانات القانونية",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "legal-entities",
@@ -51,7 +53,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Update Legal Entities",
                 NameAr: "تعديل الكيانات القانونية",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "legal-entities",
@@ -61,9 +64,9 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Delete Legal Entities",
                 NameAr: "حذف الكيانات القانونية",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
-
             // ── Business Units ──
             new(
                 Resource: "business-units",
@@ -73,7 +76,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "View Business Units",
                 NameAr: "عرض وحدات الأعمال",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "business-units",
@@ -83,7 +87,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Create Business Units",
                 NameAr: "إنشاء وحدات الأعمال",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "business-units",
@@ -93,7 +98,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Update Business Units",
                 NameAr: "تعديل وحدات الأعمال",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "business-units",
@@ -103,9 +109,9 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Delete Business Units",
                 NameAr: "حذف وحدات الأعمال",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
-
             // ── Branches ──
             new(
                 Resource: "branches",
@@ -115,7 +121,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "View Branches",
                 NameAr: "عرض الفروع",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "branches",
@@ -125,7 +132,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Create Branches",
                 NameAr: "إنشاء الفروع",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "branches",
@@ -135,7 +143,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Update Branches",
                 NameAr: "تعديل الفروع",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "branches",
@@ -145,9 +154,21 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Delete Branches",
                 NameAr: "حذف الفروع",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
-
+            new(
+                Resource: "branches",
+                Action: "scope-override",
+                DescriptionEn: "Bypass branch operational scope filtering and access all branches within the tenant.",
+                DescriptionAr: "تجاوز قيود النطاق التشغيلي للفروع والوصول إلى جميع الفروع داخل المؤسسة.",
+                NameEn: "Override Branch Scope",
+                NameAr: "تجاوز نطاق الفروع",
+                Category: "OrganizationCore Management",
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled",
+                DefaultRoles: ["TENANT_OWNER", "TENANT_ADMIN", "ACADEMY_DIRECTOR"]
+            ),
             // ── Sites ──
             new(
                 Resource: "sites",
@@ -157,7 +178,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "View Sites",
                 NameAr: "عرض المواقع",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "sites",
@@ -167,7 +189,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Create Sites",
                 NameAr: "إنشاء المواقع",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "sites",
@@ -177,7 +200,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Update Sites",
                 NameAr: "تعديل المواقع",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "sites",
@@ -187,9 +211,9 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Delete Sites",
                 NameAr: "حذف المواقع",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
-
             // ── Departments ──
             new(
                 Resource: "departments",
@@ -199,7 +223,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "View Departments",
                 NameAr: "عرض الأقسام",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "departments",
@@ -209,7 +234,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Create Departments",
                 NameAr: "إنشاء الأقسام",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "departments",
@@ -219,7 +245,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Update Departments",
                 NameAr: "تعديل الأقسام",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "departments",
@@ -229,9 +256,9 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Delete Departments",
                 NameAr: "حذف الأقسام",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
-
             // ── Teams ──
             new(
                 Resource: "teams",
@@ -241,7 +268,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "View Teams",
                 NameAr: "عرض الفرق",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "teams",
@@ -251,7 +279,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Create Teams",
                 NameAr: "إنشاء الفرق",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "teams",
@@ -261,7 +290,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Update Teams",
                 NameAr: "تعديل الفرق",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
             ),
             new(
                 Resource: "teams",
@@ -271,7 +301,8 @@ public sealed class OrganizationCorePermissionProvider : IModulePermissionProvid
                 NameEn: "Delete Teams",
                 NameAr: "حذف الفرق",
                 Category: "OrganizationCore Management",
-                RequiredModule: "OrganizationCore"
-            )
+                RequiredModule: "OrganizationCore",
+                RequiredFeature: "OrganizationCore.Enabled"
+            ),
         }.AsReadOnly();
 }

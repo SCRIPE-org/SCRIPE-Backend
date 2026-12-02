@@ -1,5 +1,3 @@
-
-
 namespace Entitlements.Infrastructure.Payment;
 
 /// <summary>
@@ -48,14 +46,13 @@ public class PaymobSettings
 
     /// <summary>Validates all secrets are configured.</summary>
     public bool HasSecrets =>
-        !string.IsNullOrEmpty(ApiKey) &&
-        !string.IsNullOrEmpty(HmacSecret) &&
-        !string.IsNullOrEmpty(IntegrationId);
+        !string.IsNullOrEmpty(ApiKey)
+        && !string.IsNullOrEmpty(HmacSecret)
+        && !string.IsNullOrEmpty(IntegrationId);
 
     /// <summary>Validates production URLs are set.</summary>
     public bool HasProductionUrls =>
-        !SuccessUrl.Contains("localhost") &&
-        !CancelUrl.Contains("localhost");
+        !SuccessUrl.Contains("localhost") && !CancelUrl.Contains("localhost");
 
     /// <summary>Check if a currency is supported by Paymob.</summary>
     public bool IsCurrencySupported(string currency) =>

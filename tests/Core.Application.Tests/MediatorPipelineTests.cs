@@ -1,6 +1,5 @@
-
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
-using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Core.Application.Tests;
@@ -90,6 +89,7 @@ public sealed class MediatorPipelineTests
     }
 
     public sealed record OrderedRequest : IRequest<string>;
+
     public sealed record ParallelTestNotification : INotification;
 
     public sealed class OrderedRequestHandler(PipelineLog log)
@@ -102,8 +102,7 @@ public sealed class MediatorPipelineTests
         }
     }
 
-    public sealed class LoggingPreProcessor(PipelineLog log)
-        : IRequestPreProcessor<OrderedRequest>
+    public sealed class LoggingPreProcessor(PipelineLog log) : IRequestPreProcessor<OrderedRequest>
     {
         public Task Process(OrderedRequest request, CancellationToken ct)
         {

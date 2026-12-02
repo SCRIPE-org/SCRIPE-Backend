@@ -1,4 +1,4 @@
-
+using AstraFlow.Security;
 using Core.Domain.Enums;
 
 namespace Entitlements.Application.DTOs.Billing;
@@ -8,9 +8,10 @@ namespace Entitlements.Application.DTOs.Billing;
 /// </summary>
 public record ConfigureTenantGatewayRequest(
     PaymentGatewayType GatewayType,
-    string ApiKey,
-    string SecretKey,
-    string? WebhookSecret,
+    [property: AstraSensitive] string ApiKey,
+    [property: AstraSensitive] string SecretKey,
+    [property: AstraSensitive] string? WebhookSecret,
     string? MerchantId,
     string? DisplayLabel,
-    bool IsTestMode);
+    bool IsTestMode
+);

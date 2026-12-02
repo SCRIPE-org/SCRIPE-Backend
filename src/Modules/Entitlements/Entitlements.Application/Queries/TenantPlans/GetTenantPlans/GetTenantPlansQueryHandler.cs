@@ -1,9 +1,9 @@
-using Entitlements.Application.Queries.TenantPlans.GetTenantPlans;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.TenantPlans.GetTenantPlans;
 using Entitlements.Domain.Entities;
 using Entitlements.Domain.Interfaces;
 
@@ -49,7 +49,12 @@ public sealed class GetTenantPlansQueryHandler
         var pageSize = Math.Min(request.PageSize, 100);
 
         var (items, total) = await _plans.GetPagedAsync(
-            tenantId, request.Page, pageSize, request.Search, request.IsActive, ct
+            tenantId,
+            request.Page,
+            pageSize,
+            request.Search,
+            request.IsActive,
+            ct
         );
 
         // Resolve active subscriber counts sequentially — DbContext is NOT thread-safe,
@@ -60,26 +65,28 @@ public sealed class GetTenantPlansQueryHandler
             countMap[plan.Id] = await _subs.CountActiveByPlanAsync(plan.Id, ct);
         }
 
-        var responses = items.Select(p => new TenantPlanListResponse(
-            Id: _enc.Encrypt(p.Id),
-            Name: p.Name,
-            DisplayNameEn: p.DisplayNameEn,
-            DisplayNameAr: p.DisplayNameAr,
-            Description: p.Description,
-            Tagline: p.Tagline,
-            Status: p.Status.ToString(),
-            IsActive: p.IsActive,
-            IsPublic: p.IsPublic,
-            IsRetired: p.IsRetired,
-            BadgeText: p.BadgeText,
-            Color: p.Color,
-            MaxSubscribers: p.MaxSubscribers,
-            SortOrder: p.SortOrder,
-            TierLevel: p.TierLevel,
-            CurrentVersion: p.CurrentVersion,
-            ActiveSubscriberCount: countMap.GetValueOrDefault(p.Id, 0),
-            CreatedAt: p.CreatedAt
-        )).ToList();
+        var responses = items
+            .Select(p => new TenantPlanListResponse(
+                Id: _enc.Encrypt(p.Id),
+                Name: p.Name,
+                DisplayNameEn: p.DisplayNameEn,
+                DisplayNameAr: p.DisplayNameAr,
+                Description: p.Description,
+                Tagline: p.Tagline,
+                Status: p.Status.ToString(),
+                IsActive: p.IsActive,
+                IsPublic: p.IsPublic,
+                IsRetired: p.IsRetired,
+                BadgeText: p.BadgeText,
+                Color: p.Color,
+                MaxSubscribers: p.MaxSubscribers,
+                SortOrder: p.SortOrder,
+                TierLevel: p.TierLevel,
+                CurrentVersion: p.CurrentVersion,
+                ActiveSubscriberCount: countMap.GetValueOrDefault(p.Id, 0),
+                CreatedAt: p.CreatedAt
+            ))
+            .ToList();
 
         return new PagedResult<TenantPlanListResponse>(responses, total, request.Page, pageSize);
     }

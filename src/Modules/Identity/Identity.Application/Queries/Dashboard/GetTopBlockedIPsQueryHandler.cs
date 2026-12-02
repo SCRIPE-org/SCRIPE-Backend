@@ -1,11 +1,10 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Core.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Queries.Dashboard;
-
 
 /// <summary>
 /// Handler for GetTopBlockedIPsQuery - returns IPs with most failed login attempts.
@@ -16,6 +15,11 @@ public sealed class GetTopBlockedIPsQueryHandler
     private readonly IAuditLogRepository _auditLogRepository;
     private readonly IDataScopeService _dataScopeService;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetTopBlockedIPsQueryHandler"/>.
+    /// </summary>
+    /// <param name="auditLogRepository">Repository for querying audit log entries.</param>
+    /// <param name="dataScopeService">Service for resolving tenant and hierarchical data scoping boundaries.</param>
     public GetTopBlockedIPsQueryHandler(
         IAuditLogRepository auditLogRepository,
         IDataScopeService dataScopeService
@@ -25,6 +29,12 @@ public sealed class GetTopBlockedIPsQueryHandler
         _dataScopeService = dataScopeService;
     }
 
+    /// <summary>
+    /// Handles <see cref="GetTopBlockedIPsQuery"/> and returns the query output.
+    /// </summary>
+    /// <param name="request">The query request parameters.</param>
+    /// <param name="ct">A token to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="Result{T}"/> containing the query execution result.</returns>
     public async Task<Result<IReadOnlyList<BlockedIPSummary>>> Handle(
         GetTopBlockedIPsQuery request,
         CancellationToken ct

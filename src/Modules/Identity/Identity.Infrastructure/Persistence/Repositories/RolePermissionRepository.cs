@@ -13,11 +13,15 @@ public class RolePermissionRepository : IRolePermissionRepository
 {
     private readonly IdentityDbContext _context;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="RolePermissionRepository"/>.
+    /// </summary>
     public RolePermissionRepository(IdentityDbContext context)
     {
         _context = context;
     }
 
+    /// <inheritdoc />
     public async Task<List<RolePermission>> GetByRoleIdAsync(
         Guid roleId,
         CancellationToken ct = default
@@ -30,6 +34,7 @@ public class RolePermissionRepository : IRolePermissionRepository
             .ToListAsync(ct);
     }
 
+    /// <inheritdoc />
     public async Task<RolePermission?> GetAsync(
         Guid roleId,
         Guid permissionId,
@@ -41,11 +46,13 @@ public class RolePermissionRepository : IRolePermissionRepository
             .FirstOrDefaultAsync(rp => rp.RoleId == roleId && rp.PermissionId == permissionId, ct);
     }
 
+    /// <inheritdoc />
     public async Task AddAsync(RolePermission rolePermission, CancellationToken ct = default)
     {
         await _context.RolePermissions.AddAsync(rolePermission, ct);
     }
 
+    /// <inheritdoc />
     public async Task DeleteAsync(RolePermission rolePermission, CancellationToken ct = default)
     {
         // Entity<T> handles Soft Delete automatically when State = Deleted

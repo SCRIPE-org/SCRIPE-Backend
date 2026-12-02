@@ -8,7 +8,13 @@ namespace Finance.Domain.Interfaces;
 /// </summary>
 public interface IPaymentReceiptRepository : IRepository<PaymentReceipt, Guid>
 {
-    Task<PaymentReceipt?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default);
+    Task<PaymentReceipt?> GetByIdempotencyKeyAsync(
+        string idempotencyKey,
+        CancellationToken ct = default
+    );
     Task<bool> ReceiptNumberExistsAsync(string receiptNumber, CancellationToken ct = default);
-    Task<IReadOnlyList<PaymentReceipt>> GetByRecordedPaymentIdAsync(Guid paymentId, CancellationToken ct = default);
+    Task<IReadOnlyList<PaymentReceipt>> GetByRecordedPaymentIdAsync(
+        Guid paymentId,
+        CancellationToken ct = default
+    );
 }

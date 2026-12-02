@@ -7,8 +7,13 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// <summary>
 /// Configuration for the entity in the database.
 /// </summary>
-public class BookingIdempotencyRecordConfiguration : IEntityTypeConfiguration<BookingIdempotencyRecord>
+public class BookingIdempotencyRecordConfiguration
+    : IEntityTypeConfiguration<BookingIdempotencyRecord>
 {
+    /// <summary>
+    /// Configures the database schema and unique idempotency index for <see cref="BookingIdempotencyRecord"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="BookingIdempotencyRecord"/>.</param>
     public void Configure(EntityTypeBuilder<BookingIdempotencyRecord> builder)
     {
         builder.ToTable("BookingIdempotencyRecords");
@@ -21,7 +26,14 @@ public class BookingIdempotencyRecordConfiguration : IEntityTypeConfiguration<Bo
         builder.Property(e => e.OperationName).IsRequired().HasMaxLength(128);
         builder.Property(e => e.Key).IsRequired().HasMaxLength(128);
         // D-09 / §5.4: unique (TenantId, OperationName, Key) — IdempotencyKey.ToStorageKey()'s triple.
-        builder.HasIndex(e => new { e.TenantId, e.OperationName, e.Key }).IsUnique();
+        builder
+            .HasIndex(e => new
+            {
+                e.TenantId,
+                e.OperationName,
+                e.Key,
+            })
+            .IsUnique();
 
         builder.Property(e => e.IsSuccess).IsRequired();
         builder.Property(e => e.ValueJson);

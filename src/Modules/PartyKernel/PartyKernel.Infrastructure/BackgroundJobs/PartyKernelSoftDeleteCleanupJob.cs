@@ -1,7 +1,7 @@
 using Core.Infrastructure.BackgroundJobs;
-using PartyKernel.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PartyKernel.Infrastructure.Persistence;
 
 namespace PartyKernel.Infrastructure.BackgroundJobs;
 
@@ -22,10 +22,9 @@ public class PartyKernelSoftDeleteCleanupJob : SoftDeleteCleanupJob<PartyKernelD
     public PartyKernelSoftDeleteCleanupJob(
         PartyKernelDbContext context,
         IOptions<SoftDeleteCleanupOptions> options,
-        ILogger<PartyKernelSoftDeleteCleanupJob> logger)
-        : base(context, options, logger)
-    {
-    }
+        ILogger<PartyKernelSoftDeleteCleanupJob> logger
+    )
+        : base(context, options, logger) { }
 
     public override string JobId => "party-kernel-soft-delete-cleanup";
 

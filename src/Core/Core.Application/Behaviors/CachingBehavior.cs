@@ -1,52 +1,77 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
-using AstraFlow.Mediator;
+using Core.Application.Common;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-using Core.Application.Common;
 namespace Core.Application.Behaviors;
 
 /// <summary>
 /// AstraFlow pipeline behavior for automatic caching via ICacheService (Redis or InMemory).
-/// - For ICacheable requests: Returns cached response or executes and caches.
-/// - For IInvalidatesCache requests: Executes and then invalidates specified cache keys/prefixes.
+/// - For ICacheable requests: Returns cached response or executes and caches under full security scope.
+/// - For mutating commands: Coordinates with <see cref="IdempotencyBehavior{TRequest,TResponse}"/>
+///   for universal command deduplication and replay signaling.
+/// - For IInvalidatesCache requests: Executes and invalidates all affected tenant/user variants on
+///   fresh mutations (skipping redundant invalidation on idempotent replay).
 /// </summary>
-public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
+public sealed partial class CachingBehavior<TRequest, TResponse>
+    : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
+    private const string AuthorizedNavigationPrefix = "AuthorizedNavigation:";
+
     private readonly ICacheService _cache;
     private readonly ICurrentUser _currentUser;
     private readonly ILogger<CachingBehavior<TRequest, TResponse>> _logger;
+    private readonly IServiceProvider? _serviceProvider;
     private static readonly TimeSpan DefaultExpiration = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="CachingBehavior{TRequest,TResponse}"/>.
+    /// </summary>
     public CachingBehavior(
         ICacheService cache,
         ICurrentUser currentUser,
-        ILogger<CachingBehavior<TRequest, TResponse>> logger
+        ILogger<CachingBehavior<TRequest, TResponse>> logger,
+        IServiceProvider? serviceProvider = null
     )
     {
         _cache = cache;
         _currentUser = currentUser;
         _logger = logger;
+        _serviceProvider = serviceProvider;
     }
 
+    /// <inheritdoc />
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken
     )
     {
-        // Handle cacheable queries (read operations)
         if (request is ICacheable cacheable)
         {
-            return await HandleCacheable(cacheable, next, cancellationToken);
+            return await HandleCacheable(request, cacheable, next, cancellationToken);
         }
 
-        // Execute the request
-        var result = await next();
+        TResponse result;
+        var idempotencyBehavior = _serviceProvider?.GetService<
+            IdempotencyBehavior<TRequest, TResponse>
+        >();
+        if (idempotencyBehavior is not null)
+        {
+            result = await idempotencyBehavior.Handle(request, next, cancellationToken);
+        }
+        else
+        {
+            result = await next();
+        }
 
-        // Handle cache invalidation (write operations)
-        if (request is IInvalidatesCache invalidator)
+        if (
+            request is IInvalidatesCache invalidator
+            && (result is not Result res || (res.IsSuccess && !res.IsReplay()))
+        )
         {
             await HandleInvalidation(invalidator, cancellationToken);
         }
@@ -55,14 +80,17 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
     }
 
     private async Task<TResponse> HandleCacheable(
+        TRequest request,
         ICacheable cacheable,
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken
     )
     {
-        var cacheKey = BuildScopedCacheKey(cacheable.CacheKey);
+        var cacheKey = await BuildScopedCacheKeyAsync(cacheable.CacheKey, cancellationToken);
+        var postProcessor = _serviceProvider?.GetService<
+            ICachePostProcessor<TRequest, TResponse>
+        >();
 
-        // Try to get from cache (works with both Redis and InMemory)
         try
         {
             var cached = await _cache.GetAsync<CacheWrapper<TResponse>>(
@@ -72,13 +100,13 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
             if (cached is not null)
             {
                 _logger.LogDebug("Cache HIT for key: {CacheKey}", cacheKey);
-                return cached.Value;
+                return postProcessor is not null
+                    ? postProcessor.ApplyPostCache(request, cached.Value)
+                    : cached.Value;
             }
         }
         catch (Exception ex)
         {
-            // Deserialization may fail for types without parameterless constructors
-            // (e.g. Result<T>). Treat as cache miss and remove the stale entry.
             _logger.LogWarning(
                 ex,
                 "Cache deserialization failed for key: {CacheKey}. Treating as cache miss.",
@@ -96,19 +124,41 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
 
         _logger.LogDebug("Cache MISS for key: {CacheKey}", cacheKey);
 
-        var response = await next();
+        TResponse baseResponse;
+        if (
+            postProcessor is not null
+            && postProcessor.TryNormalizeForCache(request, out var baseRequest)
+            && TryResolveDirectHandler(out var handlerType, out var directHandler)
+        )
+        {
+            baseResponse = await InvokeDirectHandlerAsync(
+                handlerType,
+                directHandler,
+                baseRequest,
+                cancellationToken
+            );
+        }
+        else
+        {
+            baseResponse = await next();
+        }
 
-        var expiration = cacheable.Expiration ?? DefaultExpiration;
-        var wrapper = new CacheWrapper<TResponse> { Value = response };
-        await _cache.SetAsync(cacheKey, wrapper, expiration, cancellationToken);
+        if (baseResponse is not Result resultResponse || resultResponse.IsSuccess)
+        {
+            var expiration = cacheable.Expiration ?? DefaultExpiration;
+            var wrapper = new CacheWrapper<TResponse> { Value = baseResponse };
+            await _cache.SetAsync(cacheKey, wrapper, expiration, cancellationToken);
 
-        _logger.LogDebug(
-            "Cached response for key: {CacheKey} with expiration: {Expiration}",
-            cacheKey,
-            expiration
-        );
+            _logger.LogDebug(
+                "Cached response for key: {CacheKey} with expiration: {Expiration}",
+                cacheKey,
+                expiration
+            );
+        }
 
-        return response;
+        return postProcessor is not null
+            ? postProcessor.ApplyPostCache(request, baseResponse)
+            : baseResponse;
     }
 
     private async Task HandleInvalidation(
@@ -116,58 +166,123 @@ public sealed class CachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRe
         CancellationToken cancellationToken
     )
     {
-        // Invalidate by exact keys
+        // Invalidate exact keys across ALL user/role/impersonation/PAT variants in the affected tenant
+        // (never only the mutating actor's userScope).
         if (invalidator.CacheKeysToInvalidate.Length > 0)
         {
+            var tenantScope = _currentUser.EffectiveTenantId?.ToString("N") ?? "platform";
             foreach (var key in invalidator.CacheKeysToInvalidate)
             {
-                var scopedKey = BuildScopedCacheKey(key);
+                var scopedPrefix =
+                    _currentUser.EffectiveTenantId.HasValue && !_currentUser.IncludeChildTenants
+                        ? $"{key}::scope:t={tenantScope};"
+                        : $"{key}::scope:";
+                await _cache.RemoveByPrefixAsync(scopedPrefix, cancellationToken);
+                var scopedKey = await BuildScopedCacheKeyAsync(key, cancellationToken);
                 await _cache.RemoveAsync(scopedKey, cancellationToken);
-                _logger.LogDebug("Invalidated cache key: {CacheKey}", scopedKey);
+                _logger.LogDebug(
+                    "Invalidated cache key prefix '{CachePrefix}*' and key '{CacheKey}'",
+                    scopedPrefix,
+                    scopedKey
+                );
             }
         }
 
-        // Invalidate by prefix (e.g., "Roles:" clears all Roles:* entries)
         if (invalidator.CachePrefixesToInvalidate.Length > 0)
         {
+            var navBumped = false;
+            var staticCatalogInvalidator =
+                _serviceProvider?.GetService<IStaticNavigationCatalogInvalidator>();
+
             foreach (var prefix in invalidator.CachePrefixesToInvalidate)
             {
-                // Cache keys keep the developer-provided prefix first and append security
-                // scope after it, so prefix invalidation clears all tenant/user-scoped
-                // variants affected by a mutation.
+                if (
+                    string.Equals(
+                        prefix,
+                        AuthorizedNavigationPrefix,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                )
+                {
+                    if (!navBumped)
+                    {
+                        await BumpNavigationStampForInvalidatorAsync(
+                            invalidator,
+                            cancellationToken
+                        );
+                        navBumped = true;
+                    }
+
+                    continue;
+                }
+
                 await _cache.RemoveByPrefixAsync(prefix, cancellationToken);
+
+                if (prefix.StartsWith("Workspaces:", StringComparison.OrdinalIgnoreCase))
+                    staticCatalogInvalidator?.InvalidateWorkspaces();
+                else if (prefix.StartsWith("MenuItems:", StringComparison.OrdinalIgnoreCase))
+                    staticCatalogInvalidator?.InvalidateMenuItems();
+                else if (prefix.StartsWith("Tenant:", StringComparison.OrdinalIgnoreCase))
+                    staticCatalogInvalidator?.InvalidateTenantActivity();
+
+                if (
+                    prefix.StartsWith("Features:", StringComparison.OrdinalIgnoreCase)
+                    && _serviceProvider?.GetService<ITenantFeatureCacheInvalidator>()
+                        is { } featureCacheInvalidator
+                )
+                {
+                    featureCacheInvalidator.InvalidateAll();
+                    if (!navBumped)
+                    {
+                        await ResolveNavStampService().BumpGlobalAsync(cancellationToken);
+                        navBumped = true;
+                    }
+                }
+
                 _logger.LogDebug("Invalidated cache prefix: {Prefix}*", prefix);
             }
         }
     }
 
-    private string BuildScopedCacheKey(string cacheKey)
+    private async Task BumpNavigationStampForInvalidatorAsync(
+        IInvalidatesCache invalidator,
+        CancellationToken cancellationToken
+    )
     {
-        if (string.IsNullOrWhiteSpace(cacheKey))
+        var stampService = ResolveNavStampService();
+        if (
+            _currentUser.EffectiveTenantId is Guid effectiveTenantId
+            && !_currentUser.IncludeChildTenants
+            && !IsGlobalNavigationInvalidator(invalidator)
+        )
         {
-            throw new InvalidOperationException(
-                $"Cache key for '{typeof(TRequest).FullName}' cannot be empty.");
+            await stampService.BumpTenantAsync(effectiveTenantId, cancellationToken);
+            return;
         }
 
-        var tenantScope = _currentUser.EffectiveTenantId?.ToString("N") ?? "platform";
-        var userScope = _currentUser.Id?.ToString("N") ?? "anonymous";
-        var actorScope = _currentUser.IsSystemProtectedAdmin
-            ? "system-protected"
-            : _currentUser.IsSuperAdmin
-                ? "super-admin"
-                : _currentUser.IsAdmin
-                    ? "admin"
-                    : "user";
-        var hierarchyScope = _currentUser.IncludeChildTenants ? "hierarchy" : "own";
-
-        return $"{cacheKey}::scope:t={tenantScope};u={userScope};a={actorScope};h={hierarchyScope}";
+        await stampService.BumpGlobalAsync(cancellationToken);
     }
-}
 
-/// <summary>
-/// Wrapper to handle value types and null responses in cache serialization.
-/// </summary>
-internal sealed class CacheWrapper<T>
-{
-    public T Value { get; set; } = default!;
+    private static bool IsGlobalNavigationInvalidator(IInvalidatesCache invalidator)
+    {
+        foreach (var prefix in invalidator.CachePrefixesToInvalidate)
+        {
+            if (
+                prefix.StartsWith("Workspaces:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("MenuItems:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("Editions:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("EditionVersions:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("Features:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("Tenant:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("UserGroup:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("Admin:", StringComparison.OrdinalIgnoreCase)
+                || prefix.StartsWith("Subscriptions:", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

@@ -72,7 +72,8 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
         ICurrentUser currentUser,
         IServiceScopeFactory scopeFactory,
         ILogger<RepairFieldDefinitionTwinsCommandHandler> logger,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _customFields = customFields;
         _fieldDefinitions = fieldDefinitions;
@@ -86,7 +87,9 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
     }
 
     public async Task<Result<RepairSyncResult>> Handle(
-        RepairFieldDefinitionTwinsCommand request, CancellationToken ct)
+        RepairFieldDefinitionTwinsCommand request,
+        CancellationToken ct
+    )
     {
         // Defense in depth: the endpoint is [PermissionRequired] + [AdminOnly],
         // but a dangerous one-shot data operation re-checks server-side
@@ -94,7 +97,10 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
         // command in this module uses.
         if (!_currentUser.IsSuperAdmin)
         {
-            return Error.Forbidden(ErrorCodes.Forbidden, _l["customFields.backfill.forbiddenNotSuperAdmin"]);
+            return Error.Forbidden(
+                ErrorCodes.Forbidden,
+                _l["customFields.backfill.forbiddenNotSuperAdmin"]
+            );
         }
 
         var sourceFields = await _customFields.GetAllLiveIgnoringTenantAsync(ct);
@@ -102,9 +108,12 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
         // Only definitions matching a LIVE source's id -- a twin whose source
         // no longer exists live is an orphan (SweepOrphanedFieldDefinitionTwinsCommand's
         // job, not this one's).
-        var twinsById = (await _fieldDefinitions
-                .GetByIdsIgnoringTenantAsync(sourceFields.Select(f => f.Id).ToList(), ct))
-            .ToDictionary(d => d.Id);
+        var twinsById = (
+            await _fieldDefinitions.GetByIdsIgnoringTenantAsync(
+                sourceFields.Select(f => f.Id).ToList(),
+                ct
+            )
+        ).ToDictionary(d => d.Id);
 
         // GetByDefinitionIdsAsync returns every non-deleted FieldVersion
         // across ALL Status values, not just the current one -- filter to
@@ -112,14 +121,19 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
         // shape UpdateCustomFieldCommandHandler and
         // BackfillEntityFieldValuesCommandHandler both already use for this
         // exact lookup.
-        var versionsByDefinitionId = (await _fieldVersions
-                .GetByDefinitionIdsAsync(twinsById.Keys, ct))
+        var versionsByDefinitionId = (
+            await _fieldVersions.GetByDefinitionIdsAsync(twinsById.Keys, ct)
+        )
             .Where(v => v.Status == FieldVersionStatus.Published)
             .GroupBy(v => v.FieldDefinitionId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.VersionNumber).First());
 
-        var optionsByVersionId = (await _fieldOptions
-                .GetByVersionIdsAsync(versionsByDefinitionId.Values.Select(v => v.Id).ToList(), ct))
+        var optionsByVersionId = (
+            await _fieldOptions.GetByVersionIdsAsync(
+                versionsByDefinitionId.Values.Select(v => v.Id).ToList(),
+                ct
+            )
+        )
             .GroupBy(o => o.FieldVersionId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<FieldOption>)g.ToList());
 
@@ -140,7 +154,8 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
             }
 
             using var scope = _scopeFactory.CreateScope();
-            var definitions = scope.ServiceProvider.GetRequiredService<IFieldDefinitionRepository>();
+            var definitions =
+                scope.ServiceProvider.GetRequiredService<IFieldDefinitionRepository>();
             var versions = scope.ServiceProvider.GetRequiredService<IFieldVersionRepository>();
             var options = scope.ServiceProvider.GetRequiredService<IFieldOptionRepository>();
             var unitOfWork = scope.ServiceProvider.GetRequiredService<ICustomFieldsUnitOfWork>();
@@ -177,7 +192,12 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
                 // Task 9; this one was left out-of-scope for that task's file list). Now
                 // shares the same registry-driven SelectOptionsOwnership.OwnsOptions check.
                 var desiredOptions = _registry.OwnsOptions(source.ValueType)
-                    ? FieldDefinitionBundleBuilder.BuildOptions(source.Options, version.Id, source.TenantId, source.OptionsAr)
+                    ? FieldDefinitionBundleBuilder.BuildOptions(
+                        source.Options,
+                        version.Id,
+                        source.TenantId,
+                        source.OptionsAr
+                    )
                     : (IReadOnlyList<FieldOption>)Array.Empty<FieldOption>();
 
                 var liveByKey = existingOptions.ToDictionary(o => o.Key, StringComparer.Ordinal);
@@ -204,7 +224,9 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
                 // row would still occupy its key and the next repair-sync run
                 // reintroducing that same key would throw a
                 // DbUpdateException. See this command's own doc comment.
-                var desiredKeys = desiredOptions.Select(o => o.Key).ToHashSet(StringComparer.Ordinal);
+                var desiredKeys = desiredOptions
+                    .Select(o => o.Key)
+                    .ToHashSet(StringComparer.Ordinal);
                 var surplus = existingOptions.Where(o => !desiredKeys.Contains(o.Key)).ToList();
                 foreach (var deactivated in surplus)
                 {
@@ -236,7 +258,8 @@ public sealed class RepairFieldDefinitionTwinsCommandHandler
                 _logger.LogWarning(
                     ex,
                     "Twin repair-sync batch of {Count} rows failed to persist -- recording every row in the batch as failed",
-                    pending.Count);
+                    pending.Count
+                );
                 // Every row in the failed batch is recorded as a failure, not
                 // just the one whose iteration happened to trigger the flush
                 // -- same batch-level failure granularity

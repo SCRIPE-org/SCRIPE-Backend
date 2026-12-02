@@ -1,6 +1,6 @@
 using Core.Application.Abstractions;
-using Venue.Application.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Venue.Application.Services;
 using Xunit;
 
 namespace Venue.Application.Tests;

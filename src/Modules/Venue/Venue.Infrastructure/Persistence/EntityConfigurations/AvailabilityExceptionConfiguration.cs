@@ -9,6 +9,10 @@ namespace Venue.Infrastructure.Persistence.EntityConfigurations;
 /// </summary>
 public class AvailabilityExceptionConfiguration : IEntityTypeConfiguration<AvailabilityException>
 {
+    /// <summary>
+    /// Configures the database schema and indexes for <see cref="AvailabilityException"/>.
+    /// </summary>
+    /// <param name="builder">Entity type builder for <see cref="AvailabilityException"/>.</param>
     public void Configure(EntityTypeBuilder<AvailabilityException> builder)
     {
         builder.ToTable("AvailabilityExceptions");

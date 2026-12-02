@@ -12,21 +12,35 @@ public class TenantHierarchyService : ITenantHierarchyService
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly IMemoryCache _cache;
+    private readonly IStaticNavigationCatalogInvalidator? _catalogInvalidator;
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan ActiveCheckCacheDuration = TimeSpan.FromSeconds(30);
 
-    public TenantHierarchyService(ITenantRepository tenantRepository, IMemoryCache cache)
+    /// <summary>
+    /// Initializes a new instance of <see cref="TenantHierarchyService"/>.
+    /// </summary>
+    public TenantHierarchyService(
+        ITenantRepository tenantRepository,
+        IMemoryCache cache,
+        IStaticNavigationCatalogInvalidator? catalogInvalidator = null
+    )
     {
         _tenantRepository = tenantRepository;
         _cache = cache;
+        _catalogInvalidator = catalogInvalidator;
     }
 
+    /// <inheritdoc />
     public async Task<bool> IsDescendantOrSameAsync(
         Guid parentTenantId,
         Guid targetTenantId,
         CancellationToken ct = default
     )
     {
-        // Same tenant = always accessible
+        if (!await IsActiveTenantCachedAsync(targetTenantId, ct))
+            return false;
+
+        // Same active tenant is accessible
         if (parentTenantId == targetTenantId)
             return true;
 
@@ -40,6 +54,18 @@ public class TenantHierarchyService : ITenantHierarchyService
         return targetPath.Contains($"/{parentTenantId}/");
     }
 
+    private async Task<bool> IsActiveTenantCachedAsync(Guid tenantId, CancellationToken ct)
+    {
+        var activeCacheKey = $"tenant_active_{tenantId:N}";
+        if (_cache.TryGetValue(activeCacheKey, out bool cachedActive))
+            return cachedActive;
+
+        var isActive = await _tenantRepository.IsActiveTenantAsync(tenantId, ct);
+        _cache.Set(activeCacheKey, isActive, CreateCacheOptions(ActiveCheckCacheDuration));
+        return isActive;
+    }
+
+    /// <inheritdoc />
     public async Task<string?> GetHierarchyPathAsync(Guid tenantId, CancellationToken ct = default)
     {
         var cacheKey = $"tenant_hierarchy_{tenantId}";
@@ -48,13 +74,14 @@ public class TenantHierarchyService : ITenantHierarchyService
             return cachedPath;
 
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, ct);
-        if (tenant == null)
+        if (tenant == null || tenant.IsDeleted || !tenant.IsActive || tenant.IsSuspended)
             return null;
 
-        _cache.Set(cacheKey, tenant.HierarchyPath, CacheDuration);
+        _cache.Set(cacheKey, tenant.HierarchyPath, CreateCacheOptions(CacheDuration));
         return tenant.HierarchyPath;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> GetDescendantIdsAsync(
         Guid parentTenantId,
         CancellationToken ct = default
@@ -74,10 +101,11 @@ public class TenantHierarchyService : ITenantHierarchyService
         var descendants = await _tenantRepository.GetDescendantsAsync(parentPath, ct);
         var descendantIds = descendants.Select(t => t.Id).ToList();
 
-        _cache.Set(cacheKey, (IReadOnlyList<Guid>)descendantIds, CacheDuration);
+        _cache.Set(cacheKey, (IReadOnlyList<Guid>)descendantIds, CreateCacheOptions(CacheDuration));
         return descendantIds;
     }
 
+    /// <inheritdoc />
     public async Task<Guid?> GetParentTenantIdAsync(Guid tenantId, CancellationToken ct = default)
     {
         var cacheKey = $"tenant_parent_{tenantId}";
@@ -89,7 +117,15 @@ public class TenantHierarchyService : ITenantHierarchyService
         if (tenant == null)
             return null;
 
-        _cache.Set(cacheKey, tenant.ParentTenantId, CacheDuration);
+        _cache.Set(cacheKey, tenant.ParentTenantId, CreateCacheOptions(CacheDuration));
         return tenant.ParentTenantId;
+    }
+
+    private MemoryCacheEntryOptions CreateCacheOptions(TimeSpan duration)
+    {
+        var options = new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = duration };
+        if (_catalogInvalidator is not null)
+            options.AddExpirationToken(_catalogInvalidator.GetTenantActivityChangeToken());
+        return options;
     }
 }

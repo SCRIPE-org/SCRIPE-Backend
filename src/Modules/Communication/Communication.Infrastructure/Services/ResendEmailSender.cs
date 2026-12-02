@@ -1,20 +1,21 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json.Serialization;
+using Communication.Infrastructure.Settings;
 using Core.Application.Abstractions;
 using Core.Application.Emails;
 using Core.Application.Settings;
-using Communication.Infrastructure.Settings;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Communication.Infrastructure.Services;
 
 /// <summary>
-/// Resend HTTPS API email sender implementation.
-/// Communicates over Port 443 (HTTPS), completely bypassing raw SMTP firewall restrictions.
+/// Resend HTTPS API email sender implementation with PII log masking, RFC-5322 display-name
+/// sanitization, environment-strict dev fallback gating, and typed exception classification.
 /// </summary>
-public sealed class ResendEmailSender : IEmailSender
+public sealed partial class ResendEmailSender : IEmailSender
 {
     private readonly HttpClient _httpClient;
     private readonly EmailSettings _settings;
@@ -24,13 +25,15 @@ public sealed class ResendEmailSender : IEmailSender
     private readonly (string Email, string Name)? _fromOverride;
     private readonly EmailSenderRole _role;
     private readonly string? _apiKey;
+    private readonly bool _isDevelopment;
 
     public ResendEmailSender(
         HttpClient httpClient,
         IOptions<EmailSettings> settings,
         IOptions<TenancySettings> tenancySettings,
         IScripeEmailTemplateService templateService,
-        ILogger<ResendEmailSender> logger
+        ILogger<ResendEmailSender> logger,
+        IHostEnvironment? hostEnvironment = null
     )
     {
         _httpClient = httpClient;
@@ -41,18 +44,16 @@ public sealed class ResendEmailSender : IEmailSender
         _fromOverride = null;
         _role = EmailSenderRole.Default;
 
-        _apiKey = !string.IsNullOrWhiteSpace(_settings.Resend.ApiKey)
-            ? _settings.Resend.ApiKey
-            : (_settings.Pass?.StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true ? _settings.Pass : null);
+        _apiKey = ResolveApiKey(_settings);
+        // When hostEnvironment is known, trust only the real host environment (ignore Mode="Dev" in non-Dev).
+        _isDevelopment = hostEnvironment is not null
+            ? hostEnvironment.IsDevelopment()
+            : string.Equals(_settings.Mode, "Dev", StringComparison.OrdinalIgnoreCase);
 
-        // Fail closed at startup if Resend provider is active without an API key
-        if (
-            string.Equals(_settings.Mode, "Prod", StringComparison.OrdinalIgnoreCase)
-            && string.IsNullOrWhiteSpace(_apiKey)
-        )
+        if (!_isDevelopment && IsMissingOrPlaceholderApiKey(_apiKey))
         {
             throw new InvalidOperationException(
-                "Email:Resend:ApiKey is required when Email:Provider is \"Resend\". "
+                "Email:Resend:ApiKey is required when Email:Provider is \"Resend\" outside Development. "
                     + "Set it via the Email__Resend__ApiKey environment variable (fail-closed)."
             );
         }
@@ -66,7 +67,8 @@ public sealed class ResendEmailSender : IEmailSender
         ILogger<ResendEmailSender> logger,
         (string Email, string Name) fromOverride,
         EmailSenderRole role,
-        string? apiKey
+        string? apiKey,
+        bool isDevelopment
     )
     {
         _httpClient = httpClient;
@@ -77,6 +79,37 @@ public sealed class ResendEmailSender : IEmailSender
         _fromOverride = fromOverride;
         _role = role;
         _apiKey = apiKey;
+        _isDevelopment = isDevelopment;
+    }
+
+    public static string? ResolveApiKey(EmailSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (!string.IsNullOrWhiteSpace(settings.Resend.ApiKey))
+            return settings.Resend.ApiKey.Trim();
+
+        if (
+            settings.Pass?.TrimStart().StartsWith("re_", StringComparison.OrdinalIgnoreCase) == true
+        )
+            return settings.Pass.Trim();
+
+        return null;
+    }
+
+    public static bool IsMissingOrPlaceholderApiKey(string? apiKey)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return true;
+
+        var trimmed = apiKey.Trim();
+        return trimmed.Length < 8
+            || trimmed.StartsWith("re_YOUR_", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("change-this", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Contains("placeholder", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Contains("REPLACE_ME", StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals("re_xxx", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <inheritdoc />
@@ -92,21 +125,21 @@ public sealed class ResendEmailSender : IEmailSender
             _logger,
             resolved,
             role,
-            _apiKey
+            _apiKey,
+            _isDevelopment
         );
     }
 
-    public async Task SendEmailAsync(
+    /// <inheritdoc />
+    public Task SendEmailAsync(
         string recipient,
         string subject,
         string body,
         CancellationToken cancellationToken = default
-    )
-    {
-        await SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
-    }
+    ) => SendEmailAsync(recipient, subject, body, null, null, null, cancellationToken);
 
-    public async Task SendEmailAsync(
+    /// <inheritdoc />
+    public Task SendEmailAsync(
         string recipient,
         string subject,
         string body,
@@ -114,9 +147,59 @@ public sealed class ResendEmailSender : IEmailSender
         IEnumerable<string>? bcc,
         IEnumerable<EmailAttachment>? attachments = null,
         CancellationToken cancellationToken = default
+    ) =>
+        SendEmailInternalAsync(
+            recipient,
+            subject,
+            body,
+            cc,
+            bcc,
+            attachments,
+            hasRedactedCredential: false,
+            cancellationToken
+        );
+
+    private async Task SendEmailInternalAsync(
+        string recipient,
+        string subject,
+        string body,
+        IEnumerable<string>? cc,
+        IEnumerable<string>? bcc,
+        IEnumerable<EmailAttachment>? attachments,
+        bool hasRedactedCredential,
+        CancellationToken cancellationToken
     )
     {
-        var (fromEmail, fromName) = _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var safeRecipient = EmailHeaderSanitizer.SanitizeAddress(recipient);
+        var maskedRecipient = LogPiiMasker.MaskEmail(safeRecipient);
+        var safeSubject = EmailHeaderSanitizer.Sanitize(subject);
+
+        if (IsMissingOrPlaceholderApiKey(_apiKey))
+        {
+            RecordEmailTelemetry("unconfigured", HttpStatusCode.Unauthorized, isTransient: false);
+            if (_isDevelopment)
+            {
+                LogDevFallbackUnconfigured(maskedRecipient, safeSubject, hasRedactedCredential);
+                return;
+            }
+
+            _logger.LogError(
+                "Resend API key is missing or uses a placeholder value; email to {Recipient} (Role: {Role}) cannot be dispatched.",
+                maskedRecipient,
+                _role
+            );
+            throw new PermanentEmailDeliveryException(
+                provider: "Resend",
+                message: "Resend API key is missing or contains a placeholder value.",
+                statusCode: HttpStatusCode.Unauthorized,
+                isConfigurationError: true
+            );
+        }
+
+        var (rawFromEmail, rawFromName) =
+            _fromOverride ?? (_settings.FromEmail, _settings.FromName);
+        var fromEmail = EmailHeaderSanitizer.SanitizeAddress(rawFromEmail);
+        var fromName = EmailSecurityPolicies.SanitizeDisplayName(rawFromName);
         var formattedFrom = string.IsNullOrWhiteSpace(fromName)
             ? fromEmail
             : $"{fromName} <{fromEmail}>";
@@ -124,22 +207,26 @@ public sealed class ResendEmailSender : IEmailSender
         var payload = new ResendSendRequestDto
         {
             From = formattedFrom,
-            To = [recipient],
-            Subject = subject,
+            To = [safeRecipient],
+            Subject = safeSubject,
             Html = body,
             Text = _templateService.BuildPlainTextAlternative(body),
         };
 
         if (cc != null)
         {
-            var validCc = cc.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToList();
+            var validCc = cc.Select(EmailHeaderSanitizer.SanitizeAddress)
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .ToList();
             if (validCc.Count > 0)
                 payload.Cc = validCc;
         }
 
         if (bcc != null)
         {
-            var validBcc = bcc.Where(b => !string.IsNullOrWhiteSpace(b)).Select(b => b.Trim()).ToList();
+            var validBcc = bcc.Select(EmailHeaderSanitizer.SanitizeAddress)
+                .Where(b => !string.IsNullOrWhiteSpace(b))
+                .ToList();
             if (validBcc.Count > 0)
                 payload.Bcc = validBcc;
         }
@@ -149,9 +236,9 @@ public sealed class ResendEmailSender : IEmailSender
             var attList = attachments
                 .Select(a => new ResendAttachmentDto
                 {
-                    Filename = a.FileName,
+                    Filename = EmailSecurityPolicies.SanitizeAttachmentFileName(a.FileName),
                     Content = Convert.ToBase64String(a.Content),
-                    ContentType = a.ContentType
+                    ContentType = EmailSecurityPolicies.SanitizeContentType(a.ContentType),
                 })
                 .ToList();
 
@@ -170,41 +257,17 @@ public sealed class ResendEmailSender : IEmailSender
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/emails")
         {
-            Content = JsonContent.Create(payload)
+            Content = JsonContent.Create(payload),
         };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
 
-        request.Headers.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            _apiKey
+        await DispatchResendRequestAsync(
+            request,
+            maskedRecipient,
+            safeSubject,
+            hasRedactedCredential,
+            cancellationToken
         );
-
-        try
-        {
-            var response = await _httpClient.SendAsync(request, cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
-                _logger.LogError(
-                    "Resend API rejected email to {Recipient} with status {StatusCode}: {ErrorDetails}",
-                    recipient,
-                    response.StatusCode,
-                    errorBody
-                );
-                response.EnsureSuccessStatusCode();
-            }
-
-            _logger.LogInformation(
-                "Email dispatched via Resend to {Recipient} (Role: {Role})",
-                recipient,
-                _role
-            );
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError("Failed to send email via Resend to {Recipient}: {Reason}", recipient, ex.Message);
-            throw;
-        }
     }
 
     public async Task SendTemplatedEmailAsync(
@@ -215,58 +278,17 @@ public sealed class ResendEmailSender : IEmailSender
     )
     {
         var (subject, htmlBody, _) = _templateService.Render(templateName, templateData, _logoUrl);
-        await SendEmailAsync(recipient, subject, htmlBody, cancellationToken);
+        var hasRedactedCredential = EmailSecurityPolicies.HasSensitiveTemplateData(templateData);
+
+        await SendEmailInternalAsync(
+            recipient,
+            subject,
+            htmlBody,
+            cc: null,
+            bcc: null,
+            attachments: null,
+            hasRedactedCredential: hasRedactedCredential,
+            cancellationToken: cancellationToken
+        );
     }
-}
-
-/// <summary>
-/// Data Transfer Object for Resend API send email requests.
-/// </summary>
-internal sealed class ResendSendRequestDto
-{
-    [JsonPropertyName("from")]
-    public string From { get; set; } = null!;
-
-    [JsonPropertyName("to")]
-    public List<string> To { get; set; } = new();
-
-    [JsonPropertyName("subject")]
-    public string Subject { get; set; } = null!;
-
-    [JsonPropertyName("html")]
-    public string Html { get; set; } = null!;
-
-    [JsonPropertyName("text")]
-    public string? Text { get; set; }
-
-    [JsonPropertyName("cc")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public List<string>? Cc { get; set; }
-
-    [JsonPropertyName("bcc")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public List<string>? Bcc { get; set; }
-
-    [JsonPropertyName("attachments")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public List<ResendAttachmentDto>? Attachments { get; set; }
-
-    [JsonPropertyName("headers")]
-    public Dictionary<string, string> Headers { get; set; } = new();
-}
-
-/// <summary>
-/// Data Transfer Object for Resend email attachments.
-/// </summary>
-internal sealed class ResendAttachmentDto
-{
-    [JsonPropertyName("filename")]
-    public string Filename { get; set; } = null!;
-
-    [JsonPropertyName("content")]
-    public string Content { get; set; } = null!;
-
-    [JsonPropertyName("content_type")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? ContentType { get; set; }
 }

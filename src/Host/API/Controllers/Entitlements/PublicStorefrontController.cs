@@ -1,15 +1,14 @@
-using Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
-using API.Extensions;
+﻿using API.Extensions;
 using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Common;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.DTOs;
-
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.TenantPlans.GetPublicTenantPlans;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using Core.Application.Common;
 namespace API.Controllers;
 
 /// <summary>
@@ -56,15 +55,14 @@ public class PublicStorefrontController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPublicPlans(
         string tenantCode,
-        CancellationToken ct = default)
+        CancellationToken ct = default
+    )
     {
-        var acceptLang = Request.Headers["Accept-Language"].ToString();
+        var acceptLang = Request.Headers.AcceptLanguage.ToString();
         var lang = acceptLang.StartsWith("ar", StringComparison.OrdinalIgnoreCase) ? "ar" : "en";
         var query = new GetPublicTenantPlansQuery(tenantCode, lang);
         var result = await _mediator.Send(query, ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

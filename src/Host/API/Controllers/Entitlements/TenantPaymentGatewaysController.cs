@@ -1,22 +1,20 @@
+using API.Extensions;
+using Asp.Versioning;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
+using Core.Application.Authorization;
+using Core.Domain.Enums;
+using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.ConfigureTenantGateway;
 using Entitlements.Application.Commands.Billing.RemoveTenantGateway;
 using Entitlements.Application.Commands.Billing.VerifyTenantGateway;
-using Entitlements.Application.Queries.Billing.GetTenantGateways;
-using Core.Application.Abstractions;
-using Core.Domain.Enums;
-using Asp.Versioning;
-
 using Entitlements.Application.DTOs.Billing;
-
-using Core.Application.Authorization;
-using AstraFlow.Mediator;
+using Entitlements.Application.Queries.Billing.GetTenantGateways;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
-using API.Extensions;
-using Core.Infrastructure.Architecture;
-namespace Host.API.Controllers.Entitlements;
+namespace API.Controllers;
 
 /// <summary>
 /// Manages tenant-specific payment gateway configurations.
@@ -32,6 +30,7 @@ namespace Host.API.Controllers.Entitlements;
 [Route("api/v{version:apiVersion}/tenant-gateways")]
 [ApiVersion("1.0")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("tenant_payment_gateways")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
@@ -42,7 +41,10 @@ public class TenantPaymentGatewaysController : ControllerBase
     private readonly IIdEncryptionService _idEncryption;
 
     public TenantPaymentGatewaysController(
-        ISender mediator, ICurrentUser currentUser, IIdEncryptionService idEncryption)
+        ISender mediator,
+        ICurrentUser currentUser,
+        IIdEncryptionService idEncryption
+    )
     {
         _mediator = mediator;
         _currentUser = currentUser;
@@ -54,9 +56,10 @@ public class TenantPaymentGatewaysController : ControllerBase
     /// </summary>
     [HttpGet]
     [PermissionRequired("tenant_payment_gateways.view")]
-    public async Task<IActionResult> GetMyGateways(CancellationToken ct)
+    public async Task<IActionResult> GetCurrentTenantGateways(CancellationToken ct)
     {
-        var tenantId = _currentUser.TenantId
+        var tenantId =
+            _currentUser.TenantId
             ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
         var result = await _mediator.Send(new GetTenantGatewaysQuery(tenantId), ct);
         return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
@@ -69,9 +72,12 @@ public class TenantPaymentGatewaysController : ControllerBase
     [HttpPost]
     [PermissionRequired("tenant_payment_gateways.configure")]
     public async Task<IActionResult> ConfigureGateway(
-        [FromBody] ConfigureTenantGatewayRequest request, CancellationToken ct)
+        [FromBody] ConfigureTenantGatewayRequest request,
+        CancellationToken ct
+    )
     {
-        var tenantId = _currentUser.TenantId
+        var tenantId =
+            _currentUser.TenantId
             ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
         var command = new ConfigureTenantGatewayCommand(
             tenantId,
@@ -81,7 +87,8 @@ public class TenantPaymentGatewaysController : ControllerBase
             request.WebhookSecret,
             request.MerchantId,
             request.DisplayLabel,
-            request.IsTestMode);
+            request.IsTestMode
+        );
 
         var result = await _mediator.Send(command, ct);
         if (result.IsFailure)
@@ -96,9 +103,12 @@ public class TenantPaymentGatewaysController : ControllerBase
     [HttpPost("{gatewayType}/verify")]
     [PermissionRequired("tenant_payment_gateways.verify")]
     public async Task<IActionResult> VerifyGateway(
-        PaymentGatewayType gatewayType, CancellationToken ct)
+        PaymentGatewayType gatewayType,
+        CancellationToken ct
+    )
     {
-        var tenantId = _currentUser.TenantId
+        var tenantId =
+            _currentUser.TenantId
             ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
         var command = new VerifyTenantGatewayCommand(tenantId, gatewayType);
 
@@ -115,9 +125,12 @@ public class TenantPaymentGatewaysController : ControllerBase
     [HttpDelete("{gatewayType}")]
     [PermissionRequired("tenant_payment_gateways.remove")]
     public async Task<IActionResult> RemoveGateway(
-        PaymentGatewayType gatewayType, CancellationToken ct)
+        PaymentGatewayType gatewayType,
+        CancellationToken ct
+    )
     {
-        var tenantId = _currentUser.TenantId
+        var tenantId =
+            _currentUser.TenantId
             ?? throw new UnauthorizedAccessException("User is not associated with a tenant.");
         var command = new RemoveTenantGatewayCommand(tenantId, gatewayType);
 

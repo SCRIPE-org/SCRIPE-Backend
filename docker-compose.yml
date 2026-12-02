@@ -22,8 +22,8 @@ services:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:9.0
     container_name: scripe-aspire-dashboard
     ports:
-      - "18888:18888" # Dashboard UI
-      - "4317:18889" # OTLP gRPC (external access for local dev)
+      - "127.0.0.1:18888:18888" # Dashboard UI
+      - "127.0.0.1:4317:18889" # OTLP gRPC (local host only)
     environment:
       - DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true
       - DASHBOARD__OTLP__PRIMARYAPIKEY=""
@@ -36,7 +36,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5000:8080"
+      - "127.0.0.1:5000:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Gateway
@@ -48,7 +48,7 @@ services:
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
-      - Database__ConnectionString=${GATEWAY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=SCRIPE;Password=SCRIPE;}
+      - Database__ConnectionString=${GATEWAY_DB_CONN:?Set GATEWAY_DB_CONN in .env}
       
       - ServiceDiscovery__Services__Entitlements=http://entitlements:8080
       - ServiceDiscovery__Services__Compliance=http://compliance:8080
@@ -67,6 +67,10 @@ services:
       - ServiceDiscovery__Services__ResourceSchedulingBooking=http://resource-scheduling-booking:8080
       - ServiceDiscovery__Services__CatalogPricing=http://catalog-pricing:8080
       - ServiceDiscovery__Services__Finance=http://finance:8080
+      - ServiceDiscovery__Services__CRM=http://crm:8080
+      - ServiceDiscovery__Services__DataTransfer=http://data-transfer:8080
+      - ServiceDiscovery__Services__Academy=http://academy:8080
+      - ServiceDiscovery__Services__SportsCore=http://academy:8080
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -85,15 +89,19 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5001:8080"
+      - "127.0.0.1:5001:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Identity
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
+      # Optional bootstrap overrides injected from host environment (never hardcoded)
+      - SCRIPE_SUPERADMIN_INITIAL_PASSWORD=${SCRIPE_SUPERADMIN_INITIAL_PASSWORD:-}
+      - SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD=${SCRIPE_TENANT_ADMIN_INITIAL_PASSWORD:-}
+      - SCRIPE_TENANT_ADMIN_EMAIL=${SCRIPE_TENANT_ADMIN_EMAIL:-seif@scripe.org}
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
-      - Database__ConnectionString=${IDENTITY_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=SCRIPE;Password=SCRIPE;}
+      - Database__ConnectionString=${IDENTITY_DB_CONN:?Set IDENTITY_DB_CONN in .env}
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -113,7 +121,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5004:8080"
+      - "127.0.0.1:5004:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Entitlements
@@ -121,7 +129,7 @@ services:
       - EventBus__RabbitMqHost=rabbitmq
       # Oracle: localhost → host.docker.internal
       # ⚠️ Override via .env file for production
-      - Database__ConnectionString=${ENTITLEMENTS_DB_CONN:-Data Source=//host.docker.internal:1521/XEPDB1;User Id=CYSADMIN;Password=15987412;}
+      - Database__ConnectionString=${ENTITLEMENTS_DB_CONN:?Set ENTITLEMENTS_DB_CONN in .env}
     depends_on:
       redis:
         condition: service_started
@@ -137,13 +145,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5005:8080"
+      - "127.0.0.1:5005:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Compliance
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Compliance__ConnectionString=Server=host.docker.internal\SEIF;Database=Compliance;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Compliance__ConnectionString=Server=host.docker.internal\SEIF;Database=Compliance;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -159,13 +167,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5006:8080"
+      - "127.0.0.1:5006:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Plugins
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Plugins__ConnectionString=Server=host.docker.internal\SEIF;Database=SCRIPE_PLUGINS;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Plugins__ConnectionString=Server=host.docker.internal\SEIF;Database=SCRIPE_PLUGINS;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -184,13 +192,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5007:8080"
+      - "127.0.0.1:5007:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Marketplace
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Marketplace__ConnectionString=Server=host.docker.internal\SEIF;Database=Marketplace;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Marketplace__ConnectionString=Server=host.docker.internal\SEIF;Database=Marketplace;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
       # Observability: send telemetry to Aspire Dashboard
       - Observability__OtlpEndpoint=http://aspire-dashboard:18889
     depends_on:
@@ -210,13 +218,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5008:8080"
+      - "127.0.0.1:5008:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Communication
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Communication__ConnectionString=Server=host.docker.internal\SEIF;Database=Communication;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Communication__ConnectionString=Server=host.docker.internal\SEIF;Database=Communication;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -232,13 +240,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5009:8080"
+      - "127.0.0.1:5009:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Integrations
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Integrations__ConnectionString=Server=host.docker.internal\SEIF;Database=Integrations;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Integrations__ConnectionString=Server=host.docker.internal\SEIF;Database=Integrations;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -254,13 +262,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5010:8080"
+      - "127.0.0.1:5010:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Media
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Media__ConnectionString=Server=host.docker.internal\SEIF;Database=Media;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Media__ConnectionString=Server=host.docker.internal\SEIF;Database=Media;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -276,13 +284,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5011:8080"
+      - "127.0.0.1:5011:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=OrganizationCore
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__OrganizationCore__ConnectionString=Server=host.docker.internal\SEIF;Database=OrganizationCore;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__OrganizationCore__ConnectionString=Server=host.docker.internal\SEIF;Database=OrganizationCore;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -298,13 +306,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5012:8080"
+      - "127.0.0.1:5012:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=PartyKernel
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__PartyKernel__ConnectionString=Server=host.docker.internal\SEIF;Database=PartyKernel;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__PartyKernel__ConnectionString=Server=host.docker.internal\SEIF;Database=PartyKernel;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -320,13 +328,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5013:8080"
+      - "127.0.0.1:5013:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Hrms
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Hrms__ConnectionString=Server=host.docker.internal\SEIF;Database=Hrms;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Hrms__ConnectionString=Server=host.docker.internal\SEIF;Database=Hrms;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -342,13 +350,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5014:8080"
+      - "127.0.0.1:5014:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=CustomFields
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__CustomFields__ConnectionString=Server=host.docker.internal\SEIF;Database=CustomFields;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__CustomFields__ConnectionString=Server=host.docker.internal\SEIF;Database=CustomFields;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -364,13 +372,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5015:8080"
+      - "127.0.0.1:5015:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=WorkManagement
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__WorkManagement__ConnectionString=Server=host.docker.internal\SEIF;Database=WorkManagement;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__WorkManagement__ConnectionString=Server=host.docker.internal\SEIF;Database=WorkManagement;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -386,13 +394,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5016:8080"
+      - "127.0.0.1:5016:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Analytics
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Analytics__ConnectionString=Server=host.docker.internal\SEIF;Database=Analytics;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Analytics__ConnectionString=Server=host.docker.internal\SEIF;Database=Analytics;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -408,13 +416,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5017:8080"
+      - "127.0.0.1:5017:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=FacilityOperations
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__FacilityOperations__ConnectionString=Server=host.docker.internal\SEIF;Database=FacilityOperations;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__FacilityOperations__ConnectionString=Server=host.docker.internal\SEIF;Database=FacilityOperations;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -430,13 +438,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5018:8080"
+      - "127.0.0.1:5018:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=ResourceSchedulingBooking
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__ResourceSchedulingBooking__ConnectionString=Server=host.docker.internal\SEIF;Database=ResourceSchedulingBooking;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__ResourceSchedulingBooking__ConnectionString=Server=host.docker.internal\SEIF;Database=ResourceSchedulingBooking;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -452,13 +460,13 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5019:8080"
+      - "127.0.0.1:5019:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=CatalogPricing
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__CatalogPricing__ConnectionString=Server=host.docker.internal\SEIF;Database=CatalogPricing;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__CatalogPricing__ConnectionString=Server=host.docker.internal\SEIF;Database=CatalogPricing;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -474,13 +482,80 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5020:8080"
+      - "127.0.0.1:5020:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - MODULE_NAME=Finance
       - Cache__RedisConnectionString=redis:6379
       - EventBus__RabbitMqHost=rabbitmq
-      - Database__Modules__Finance__ConnectionString=Server=host.docker.internal\SEIF;Database=Finance;User Id=sa;Password=15987412;TrustServerCertificate=True;
+      - Database__Modules__Finance__ConnectionString=Server=host.docker.internal\SEIF;Database=Finance;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── CRM Module -- Port 5021 (uses SQL Server) ──
+  crm:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:5021:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=CRM
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__CRM__ConnectionString=Server=host.docker.internal\SEIF;Database=CRM;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── DataTransfer Module -- Port 5022 (uses SQL Server) ──
+  data-transfer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:5022:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=DataTransfer
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__DataTransfer__ConnectionString=Server=host.docker.internal\SEIF;Database=DataTransfer;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+    depends_on:
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - scripe-network
+
+
+ # ── Academy Module -- Port 5023 (uses SQL Server) ──
+  academy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:5023:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - MODULE_NAME=Academy
+      - Cache__RedisConnectionString=redis:6379
+      - EventBus__RabbitMqHost=rabbitmq
+      - Database__Modules__Academy__ConnectionString=Server=host.docker.internal\SEIF;Database=Academy;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
+      - Database__Modules__SportsCore__ConnectionString=Server=host.docker.internal\SEIF;Database=SportsCore;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env};TrustServerCertificate=True;
     depends_on:
       redis:
         condition: service_started
@@ -493,7 +568,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - scripe-redis-data:/data
     command: redis-server --save 60 1 --loglevel warning
@@ -504,8 +579,8 @@ services:
   rabbitmq:
     image: rabbitmq:3-management-alpine
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     environment:
       # ⚠️ SECURITY: Change default credentials for production!
       # Use Docker secrets or .env file instead of hardcoding here.

@@ -1,4 +1,3 @@
-
 using Core.Infrastructure.BackgroundJobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -28,7 +27,10 @@ public sealed partial class QuartzRecurringJobAdapter : IJob
         _logger = logger;
     }
 
-    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
+    public async ValueTask Execute(
+        IJobExecutionContext context,
+        CancellationToken cancellationToken = default
+    )
     {
         var jobTypeName = context.MergedJobDataMap.GetString(JobTypeKey);
         if (string.IsNullOrEmpty(jobTypeName))
@@ -70,19 +72,34 @@ public sealed partial class QuartzRecurringJobAdapter : IJob
 
     #region LoggerMessages
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "[QuartzAdapter] No job type specified in JobDataMap")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "[QuartzAdapter] No job type specified in JobDataMap"
+    )]
     private static partial void LogNoJobType(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "[QuartzAdapter] Could not resolve type: {TypeName}")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "[QuartzAdapter] Could not resolve type: {TypeName}"
+    )]
     private static partial void LogCannotResolveType(ILogger logger, string typeName);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "[QuartzAdapter] Could not resolve IAutoRegisteredJob for type: {TypeName}")]
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "[QuartzAdapter] Could not resolve IAutoRegisteredJob for type: {TypeName}"
+    )]
     private static partial void LogCannotResolveJob(ILogger logger, string typeName);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[QuartzAdapter] Executing job: {JobId}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[QuartzAdapter] Executing job: {JobId}"
+    )]
     private static partial void LogExecutingJob(ILogger logger, string jobId);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "[QuartzAdapter] Completed job: {JobId}")]
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "[QuartzAdapter] Completed job: {JobId}"
+    )]
     private static partial void LogCompletedJob(ILogger logger, string jobId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "[QuartzAdapter] Job {JobId} failed")]

@@ -1,13 +1,14 @@
+using AstraFlow.Assertions;
+using AstraFlow.Mapper;
+using AstraFlow.Testing;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AwesomeAssertions;
-using NSubstitute;
-using Hrms.Application.Queries;
 using Hrms.Application.DTOs;
+using Hrms.Application.Queries;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Queries;
 
@@ -15,15 +16,18 @@ using Entity = Hrms.Domain.Entities.StaffAvailability;
 
 public sealed class GetStaffAvailabilityByIdQueryHandlerTests
 {
-    private readonly IStaffAvailabilityRepository _repository = Substitute.For<IStaffAvailabilityRepository>();
+    private readonly IStaffAvailabilityRepository _repository =
+        Substitute.For<IStaffAvailabilityRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly GetStaffAvailabilityByIdQueryHandler _handler;
 
     public GetStaffAvailabilityByIdQueryHandlerTests()
     {
-        _handler = new GetStaffAvailabilityByIdQueryHandler(_repository, _idEncryption, _mapper, _l);
+        _ids = new SecureIdMapper(_codec);
+        _handler = new GetStaffAvailabilityByIdQueryHandler(_repository, _idEncryption, _ids, _l);
     }
 
     [Fact]
@@ -31,6 +35,7 @@ public sealed class GetStaffAvailabilityByIdQueryHandlerTests
     {
         // Arrange
         var id = Guid.NewGuid();
+        var createdAt = new DateTime(2024, 2, 10, 0, 0, 0, DateTimeKind.Utc);
         var existing = new Entity
         {
             Id = id,
@@ -39,14 +44,21 @@ public sealed class GetStaffAvailabilityByIdQueryHandlerTests
             StartTime = "16:00",
             EndTime = "20:00",
             IsAvailable = true,
+            CreatedAt = createdAt,
         };
         var response = new StaffAvailabilityResponse(
-            "enc-id", "stf_1", 1, "16:00", "20:00", true, DateTime.UtcNow, null);
+            _ids.Encrypt(id),
+            "stf_1",
+            1,
+            "16:00",
+            "20:00",
+            true,
+            createdAt,
+            null
+        );
 
         _idEncryption.TryDecrypt("enc-id").Returns(id);
         _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(existing);
-        _mapper.Map<StaffAvailabilityResponse>(existing).Returns(response);
-
         var query = new GetStaffAvailabilityByIdQuery("enc-id");
 
         // Act

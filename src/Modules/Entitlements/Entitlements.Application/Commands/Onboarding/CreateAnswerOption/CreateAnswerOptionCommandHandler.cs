@@ -23,7 +23,8 @@ public sealed class CreateAnswerOptionCommandHandler
         IOnboardingQuestionRepository questionRepo,
         IOnboardingAnswerOptionRepository optionRepo,
         IEntitlementsUnitOfWork unitOfWork,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption
+    )
     {
         _questionRepo = questionRepo;
         _optionRepo = optionRepo;
@@ -31,7 +32,10 @@ public sealed class CreateAnswerOptionCommandHandler
         _idEncryption = idEncryption;
     }
 
-    public async Task<Result<string>> Handle(CreateAnswerOptionCommand request, CancellationToken ct)
+    public async Task<Result<string>> Handle(
+        CreateAnswerOptionCommand request,
+        CancellationToken ct
+    )
     {
         var decryptedQuestionId = _idEncryption.TryDecrypt(request.QuestionId);
         if (decryptedQuestionId is null || decryptedQuestionId == Guid.Empty)
@@ -45,8 +49,10 @@ public sealed class CreateAnswerOptionCommandHandler
         var valueTrimmed = request.Value.Trim().ToLowerInvariant();
         var duplicate = await _optionRepo.GetByValueAsync(questionId, valueTrimmed, ct);
         if (duplicate is not null)
-            return Error.Conflict("option_value_exists",
-                $"An option with value '{valueTrimmed}' already exists for this question.");
+            return Error.Conflict(
+                "option_value_exists",
+                $"An option with value '{valueTrimmed}' already exists for this question."
+            );
 
         var existing = await _optionRepo.GetByQuestionAsync(questionId, ct);
         var nextSort = existing.Count == 0 ? 0 : existing.Max(o => o.SortOrder) + 10;

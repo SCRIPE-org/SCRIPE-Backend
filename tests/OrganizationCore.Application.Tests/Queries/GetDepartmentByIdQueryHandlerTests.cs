@@ -2,7 +2,8 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using AstraFlow.Mapper;
-using AwesomeAssertions;
+using AstraFlow.Assertions;
+using AstraFlow.Testing;
 using NSubstitute;
 using OrganizationCore.Application.Queries;
 using OrganizationCore.Application.DTOs;
@@ -17,7 +18,8 @@ public sealed class GetDepartmentByIdQueryHandlerTests
 {
     private readonly IDepartmentRepository _repository = Substitute.For<IDepartmentRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
-    private readonly IMapper _mapper = Substitute.For<IMapper>();
+    private readonly TestSecureIdCodec _codec = new();
+    private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l = Substitute.For<ILocalizer>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly GetDepartmentByIdQueryHandler _handler;
@@ -25,8 +27,9 @@ public sealed class GetDepartmentByIdQueryHandlerTests
 
     public GetDepartmentByIdQueryHandlerTests()
     {
+        _ids = new SecureIdMapper(_codec);
         _currentUser.TenantId.Returns(_ownTenantId);
-        _handler = new GetDepartmentByIdQueryHandler(_repository, _idEncryption, _mapper, _l, _currentUser);
+        _handler = new GetDepartmentByIdQueryHandler(_repository, _idEncryption, _ids, _l, _currentUser);
     }
 
     [Fact]
@@ -35,25 +38,21 @@ public sealed class GetDepartmentByIdQueryHandlerTests
         // Arrange
         var query = new GetDepartmentByIdQuery("encrypted-id");
         var decryptedGuid = Guid.NewGuid();
-        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId };
-        var expectedResponse = new DepartmentResponse(
-            query.Id,
-            "Test Department",
-            "encrypted-branch-id",
-            null,
-            DateTime.UtcNow,
-            null);
+        var branchId = Guid.NewGuid();
+        var createdAt = DateTime.UtcNow;
+        var existingEntity = new Entity { Id = decryptedGuid, TenantId = _ownTenantId, Name = "Test Department", BranchId = branchId, CreatedAt = createdAt };
 
         _idEncryption.TryDecrypt(query.Id).Returns(decryptedGuid);
         _repository.GetDetailedByIdAsync(decryptedGuid, Arg.Any<CancellationToken>()).Returns(existingEntity);
-        _mapper.Map<DepartmentResponse>(existingEntity).Returns(expectedResponse);
 
         // Act
         var result = await _handler.Handle(query, CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedResponse);
+        result.Value.Id.Should().Be(_ids.Encrypt(decryptedGuid));
+        result.Value.Name.Should().Be("Test Department");
+        result.Value.BranchId.Should().Be(_ids.Encrypt(branchId));
     }
 
     [Fact]

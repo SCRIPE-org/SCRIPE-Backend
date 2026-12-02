@@ -46,15 +46,17 @@ public class PlatformOptionSetOwnershipTests
     {
         var enc = Substitute.For<IIdEncryptionService>();
         enc.Encrypt(Arg.Any<Guid>()).Returns(call => call.Arg<Guid>().ToString());
-        enc.TryDecrypt(Arg.Any<string>()).Returns(call =>
-            Guid.TryParse(call.Arg<string>(), out var id) ? id : (Guid?)null);
+        enc.TryDecrypt(Arg.Any<string>())
+            .Returns(call => Guid.TryParse(call.Arg<string>(), out var id) ? id : (Guid?)null);
         return enc;
     }
 
     private static async Task<string> SeedAsync(string db)
     {
-        await using var seedContext =
-            CustomFieldsTestDbContextFactory.Create(tenantId: null, databaseName: db);
+        await using var seedContext = CustomFieldsTestDbContextFactory.Create(
+            tenantId: null,
+            databaseName: db
+        );
         await PlatformOptionSetSeeder.SeedAsync(seedContext, SeededAt);
         return db;
     }
@@ -73,15 +75,20 @@ public class PlatformOptionSetOwnershipTests
         var handler = new GetOptionSetsQueryHandler(
             new OptionSetRepository(context),
             new OptionSetVersionRepository(context),
-            RoundTrippingCipher());
+            RoundTrippingCipher()
+        );
 
         var result = await handler.Handle(new GetOptionSetsQuery(), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value.Select(s => s.StableKey).Should().BeEquivalentTo(
-            PlatformOptionSetCatalog.CountriesStableKey,
-            PlatformOptionSetCatalog.CurrenciesStableKey,
-            PlatformOptionSetCatalog.LanguagesStableKey);
+        result
+            .Value.Select(s => s.StableKey)
+            .Should()
+            .BeEquivalentTo(
+                PlatformOptionSetCatalog.CountriesStableKey,
+                PlatformOptionSetCatalog.CurrenciesStableKey,
+                PlatformOptionSetCatalog.LanguagesStableKey
+            );
 
         // Reported to the client as platform-owned and system-managed, so the admin UI can render the
         // set as read-only rather than offering an edit that the API would refuse.
@@ -104,21 +111,32 @@ public class PlatformOptionSetOwnershipTests
         var items = new OptionSetItemRepository(context);
         var localizer = Substitute.For<ILocalizer>();
 
-        var countries = await context.OptionSets
-            .SingleAsync(s => s.StableKey == PlatformOptionSetCatalog.CountriesStableKey);
+        var countries = await context.OptionSets.SingleAsync(s =>
+            s.StableKey == PlatformOptionSetCatalog.CountriesStableKey
+        );
 
         var detail = await new GetOptionSetByIdQueryHandler(
-                sets, versions, items, cipher, CurrentUser(TenantId), localizer)
-            .Handle(new GetOptionSetByIdQuery(countries.Id.ToString()), CancellationToken.None);
+            sets,
+            versions,
+            items,
+            cipher,
+            CurrentUser(TenantId),
+            localizer
+        ).Handle(new GetOptionSetByIdQuery(countries.Id.ToString()), CancellationToken.None);
 
         detail.IsSuccess.Should().BeTrue();
         detail.Value.Set.StableKey.Should().Be(PlatformOptionSetCatalog.CountriesStableKey);
-        var publishedId = detail.Value.Versions
-            .Single(v => v.Status == FieldVersionStatus.Published).Id;
+        var publishedId = detail
+            .Value.Versions.Single(v => v.Status == FieldVersionStatus.Published)
+            .Id;
 
         var version = await new GetOptionSetVersionQueryHandler(
-                versions, items, cipher, CurrentUser(TenantId), localizer)
-            .Handle(new GetOptionSetVersionQuery(publishedId), CancellationToken.None);
+            versions,
+            items,
+            cipher,
+            CurrentUser(TenantId),
+            localizer
+        ).Handle(new GetOptionSetVersionQuery(publishedId), CancellationToken.None);
 
         version.IsSuccess.Should().BeTrue();
         version.Value.Items.Should().HaveCount(Core.Domain.ReferenceData.Iso3166.All.Count);
@@ -135,9 +153,12 @@ public class PlatformOptionSetOwnershipTests
         // all and IsSystemManaged is the entire defence.
         var fixture = new SuperAdminFixture();
 
-        var result = await fixture.UpdateSet().Handle(
-            new UpdateOptionSetCommand("set", "My own countries", null, null),
-            CancellationToken.None);
+        var result = await fixture
+            .UpdateSet()
+            .Handle(
+                new UpdateOptionSetCommand("set", "My own countries", null, null),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -149,8 +170,9 @@ public class PlatformOptionSetOwnershipTests
     {
         var fixture = new SuperAdminFixture();
 
-        var result = await fixture.DeleteSet().Handle(
-            new DeleteOptionSetCommand("set"), CancellationToken.None);
+        var result = await fixture
+            .DeleteSet()
+            .Handle(new DeleteOptionSetCommand("set"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -165,9 +187,15 @@ public class PlatformOptionSetOwnershipTests
         // seen.
         var fixture = new SuperAdminFixture();
 
-        var result = await fixture.AddVersion().Handle(
-            new CreateOptionSetVersionCommand("set", [new OptionSetItemInput("XX", "Somewhere")]),
-            CancellationToken.None);
+        var result = await fixture
+            .AddVersion()
+            .Handle(
+                new CreateOptionSetVersionCommand(
+                    "set",
+                    [new OptionSetItemInput("XX", "Somewhere")]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -180,9 +208,15 @@ public class PlatformOptionSetOwnershipTests
         var fixture = new SuperAdminFixture();
         fixture.GivenPlatformVersion();
 
-        var result = await fixture.EditDraft().Handle(
-            new UpdateOptionSetVersionCommand("version", [new OptionSetItemInput("XX", "Somewhere")]),
-            CancellationToken.None);
+        var result = await fixture
+            .EditDraft()
+            .Handle(
+                new UpdateOptionSetVersionCommand(
+                    "version",
+                    [new OptionSetItemInput("XX", "Somewhere")]
+                ),
+                CancellationToken.None
+            );
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -195,8 +229,9 @@ public class PlatformOptionSetOwnershipTests
         var fixture = new SuperAdminFixture();
         fixture.GivenPlatformVersion();
 
-        var result = await fixture.Publish().Handle(
-            new PublishOptionSetVersionCommand("version"), CancellationToken.None);
+        var result = await fixture
+            .Publish()
+            .Handle(new PublishOptionSetVersionCommand("version"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Code.Should().Be(ErrorCodes.Forbidden);
@@ -240,30 +275,35 @@ public class PlatformOptionSetOwnershipTests
             _enc.TryDecrypt("version").Returns(VersionId);
             _clock.UtcNow.Returns(SeededAt);
 
-            _sets.GetByIdAsync(SetId, Arg.Any<CancellationToken>()).Returns(
-                new CustomFields.Domain.Entities.OptionSet
-                {
-                    Id = SetId,
-                    TenantId = null,
-                    StableKey = PlatformOptionSetCatalog.CountriesStableKey,
-                    LabelEn = "Countries (ISO 3166-1)",
-                    IsSystemManaged = true,
-                });
+            _sets
+                .GetByIdAsync(SetId, Arg.Any<CancellationToken>())
+                .Returns(
+                    new CustomFields.Domain.Entities.OptionSet
+                    {
+                        Id = SetId,
+                        TenantId = null,
+                        StableKey = PlatformOptionSetCatalog.CountriesStableKey,
+                        LabelEn = "Countries (ISO 3166-1)",
+                        IsSystemManaged = true,
+                    }
+                );
         }
 
         public void GivenPlatformVersion() =>
-            _versions.GetByIdAsync(VersionId, Arg.Any<CancellationToken>()).Returns(
-                new CustomFields.Domain.Entities.OptionSetVersion
-                {
-                    Id = VersionId,
-                    TenantId = null,
-                    OptionSetId = SetId,
-                    VersionNumber = 1,
-                    Status = FieldVersionStatus.Draft,
-                });
+            _versions
+                .GetByIdAsync(VersionId, Arg.Any<CancellationToken>())
+                .Returns(
+                    new CustomFields.Domain.Entities.OptionSetVersion
+                    {
+                        Id = VersionId,
+                        TenantId = null,
+                        OptionSetId = SetId,
+                        VersionNumber = 1,
+                        Status = FieldVersionStatus.Draft,
+                    }
+                );
 
-        public UpdateOptionSetCommandHandler UpdateSet() =>
-            new(_sets, _enc, Uow, _currentUser, _l);
+        public UpdateOptionSetCommandHandler UpdateSet() => new(_sets, _enc, Uow, _currentUser, _l);
 
         public DeleteOptionSetCommandHandler DeleteSet() =>
             new(_sets, _versions, _enc, Uow, _currentUser, _l);

@@ -1,23 +1,27 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Entities;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.Menu;
 
 /// <summary>
-/// Executes the business operations for processing the <see cref="CreateMenuItem"/> command.
+/// Executes the business operations for processing the <see cref="CreateMenuItemCommand"/> command.
 /// Integrates with atomic database tracking changes, and localized response localization codes to validate rules, update records, and persist changes.
 /// </summary>
-public sealed class CreateMenuItemCommandHandler : IRequestHandler<CreateMenuItemCommand, Result<Guid>>
+public sealed class CreateMenuItemCommandHandler
+    : IRequestHandler<CreateMenuItemCommand, Result<Guid>>
 {
     private readonly IMenuItemRepository _menuItemRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateMenuItemCommandHandler"/> class.
+    /// </summary>
     public CreateMenuItemCommandHandler(
         IMenuItemRepository menuItemRepository,
         IIdentityUnitOfWork unitOfWork,
@@ -29,6 +33,9 @@ public sealed class CreateMenuItemCommandHandler : IRequestHandler<CreateMenuIte
         _l = localizer;
     }
 
+    /// <summary>
+    /// Handles the create menu item operation.
+    /// </summary>
     public async Task<Result<Guid>> Handle(CreateMenuItemCommand request, CancellationToken ct)
     {
         // Check slug uniqueness

@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.Promotions.CreateEditionPromotion;
 /// <summary>
 /// Validator for CreateEditionPromotionCommand.
 /// </summary>
-public sealed class CreateEditionPromotionCommandValidator : AbstractValidator<CreateEditionPromotionCommand>
+public sealed class CreateEditionPromotionCommandValidator
+    : AbstractValidator<CreateEditionPromotionCommand>
 {
     public CreateEditionPromotionCommandValidator()
     {

@@ -63,7 +63,8 @@ public static class ValidatorKindOwnership
         CustomFieldValueType valueType,
         ValidatorKind? validatorKind,
         string? validatorParam,
-        ILocalizer l)
+        ILocalizer l
+    )
     {
         if (validatorKind is not { } kind)
         {
@@ -86,7 +87,8 @@ public static class ValidatorKindOwnership
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                l["customFields.unsupportedValidatorKind", new { validatorKind = kind }]);
+                l["customFields.unsupportedValidatorKind", new { validatorKind = kind }]
+            );
         }
 
         // D4: validators are Text-only. Reject a kind attached to
@@ -95,7 +97,8 @@ public static class ValidatorKindOwnership
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                l["customFields.validatorKindNotAllowed", new { valueType }]);
+                l["customFields.validatorKindNotAllowed", new { valueType }]
+            );
         }
 
         // IsNullOrWhiteSpace, never == null or == "": Oracle coerces an
@@ -109,14 +112,16 @@ public static class ValidatorKindOwnership
         {
             return Error.Validation(
                 ErrorCodes.Required,
-                l["customFields.validatorParamRequired", new { validatorKind = kind }]);
+                l["customFields.validatorParamRequired", new { validatorKind = kind }]
+            );
         }
 
         if (!requiresParam && hasParam)
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                l["customFields.validatorParamNotAllowed", new { validatorKind = kind }]);
+                l["customFields.validatorParamNotAllowed", new { validatorKind = kind }]
+            );
         }
 
         // Wave 2 Step 2.5 Task 7 / ruling R9 (CORRECTED post-implementation
@@ -174,22 +179,27 @@ public static class ValidatorKindOwnership
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    l["customFields.postalCodeCountryUaeUnsupported"]);
+                    l["customFields.postalCodeCountryUaeUnsupported"]
+                );
             }
 
             var hasSupportedShape = country.Length == 2 && country.All(char.IsAsciiLetter);
-            var isSupported = hasSupportedShape && ValidatorPresets.TryGetPostalCodePattern(country, out _);
+            var isSupported =
+                hasSupportedShape && ValidatorPresets.TryGetPostalCodePattern(country, out _);
 
             if (!isSupported)
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    l["customFields.postalCodeCountryUnsupported",
+                    l[
+                        "customFields.postalCodeCountryUnsupported",
                         new
                         {
                             country = validatorParam,
                             supportedCountries = ValidatorPresets.SupportedPostalCodeCountriesDisplay,
-                        }]);
+                        }
+                    ]
+                );
             }
         }
 
@@ -220,12 +230,20 @@ public static class ValidatorKindOwnership
 
             if (kind == ValidatorKind.NumericRange)
             {
-                parsed = ValidatorPresets.TryParseNumericRange(validatorParam, out var min, out var max);
+                parsed = ValidatorPresets.TryParseNumericRange(
+                    validatorParam,
+                    out var min,
+                    out var max
+                );
                 hasAnyBound = min is not null || max is not null;
             }
             else
             {
-                parsed = ValidatorPresets.TryParseLengthRange(validatorParam, out var min, out var max);
+                parsed = ValidatorPresets.TryParseLengthRange(
+                    validatorParam,
+                    out var min,
+                    out var max
+                );
                 hasAnyBound = min is not null || max is not null;
             }
 
@@ -233,8 +251,11 @@ public static class ValidatorKindOwnership
             {
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
-                    l["customFields.validatorRangeParamInvalid",
-                        new { validatorKind = kind, validatorParam }]);
+                    l[
+                        "customFields.validatorRangeParamInvalid",
+                        new { validatorKind = kind, validatorParam }
+                    ]
+                );
             }
 
             // A param of "," parses SUCCESSFULLY -- both sides blank is the
@@ -250,7 +271,8 @@ public static class ValidatorKindOwnership
             {
                 return Error.Validation(
                     ErrorCodes.Required,
-                    l["customFields.validatorRangeParamHasNoBound", new { validatorKind = kind }]);
+                    l["customFields.validatorRangeParamHasNoBound", new { validatorKind = kind }]
+                );
             }
         }
 

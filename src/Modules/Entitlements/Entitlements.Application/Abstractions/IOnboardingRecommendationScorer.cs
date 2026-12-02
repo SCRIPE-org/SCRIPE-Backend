@@ -31,11 +31,7 @@ public interface IOnboardingRecommendationScorer
 /// <summary>
 /// Represents the ScoringOption type.
 /// </summary>
-public sealed record ScoringOption(
-    string Value,
-    string Label,
-    int SignalWeight
-);
+public sealed record ScoringOption(string Value, string Label, int SignalWeight);
 
 /// <summary>
 /// Everything the scorer needs, already loaded by the handler. Keeping this a plain
@@ -69,7 +65,4 @@ public sealed record OnboardingRecommendationResult(
 /// <summary>
 /// Represents the ScoredReason type.
 /// </summary>
-public sealed record ScoredReason(
-    string Key,
-    object? Args = null
-);
+public sealed record ScoredReason(string Key, object? Args = null);

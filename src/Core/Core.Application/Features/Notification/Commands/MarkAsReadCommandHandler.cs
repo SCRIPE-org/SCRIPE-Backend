@@ -1,13 +1,12 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Entities;
 using Core.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Application.Features.Notification.Commands;
-
 
 /// <summary>
 /// Mark a single notification as read.
@@ -33,9 +32,15 @@ public sealed class MarkAsReadCommandHandler : IRequestHandler<MarkAsReadCommand
     {
         var decryptedId = _idEncryption.TryDecrypt(request.NotificationId);
         if (decryptedId is null)
-            return Result.Failure(Error.Validation("Notification.InvalidId", "Invalid notification ID."));
+            return Result.Failure(
+                Error.Validation("Notification.InvalidId", "Invalid notification ID.")
+            );
 
-        var success = await _repo.MarkAsReadAsync(decryptedId.Value, request.UserId, cancellationToken);
+        var success = await _repo.MarkAsReadAsync(
+            decryptedId.Value,
+            request.UserId,
+            cancellationToken
+        );
         return success
             ? Result.Success()
             : Result.Failure(Error.NotFound("Notification.NotFound", _l.NotFound("notification")));

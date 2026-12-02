@@ -20,9 +20,10 @@ public class ApiKeyDailyStatsConfiguration : IEntityTypeConfiguration<ApiKeyDail
         // Index for cleanup job
         builder.HasIndex(x => x.Date);
 
-        builder.HasOne(x => x.ApiKey)
-               .WithMany(x => x.DailyStats)
-               .HasForeignKey(x => x.ApiKeyId)
-               .OnDelete(DeleteBehavior.Cascade);
+        builder
+            .HasOne(x => x.ApiKey)
+            .WithMany(x => x.DailyStats)
+            .HasForeignKey(x => x.ApiKeyId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

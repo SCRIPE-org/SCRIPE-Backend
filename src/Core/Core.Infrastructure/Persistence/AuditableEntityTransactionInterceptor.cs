@@ -20,10 +20,16 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
         _auditInterceptor = auditInterceptor;
     }
 
-    public override void TransactionCommitted(DbTransaction transaction, TransactionEndEventData eventData)
+    public override void TransactionCommitted(
+        DbTransaction transaction,
+        TransactionEndEventData eventData
+    )
     {
         if (eventData.Context is not null)
-            _auditInterceptor.FlushCommittedChangesAsync(eventData.Context).GetAwaiter().GetResult();
+            _auditInterceptor
+                .FlushCommittedChangesAsync(eventData.Context)
+                .GetAwaiter()
+                .GetResult();
 
         base.TransactionCommitted(transaction, eventData);
     }
@@ -31,15 +37,22 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
     public override async Task TransactionCommittedAsync(
         DbTransaction transaction,
         TransactionEndEventData eventData,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (eventData.Context is not null)
-            await _auditInterceptor.FlushCommittedChangesAsync(eventData.Context, cancellationToken);
+            await _auditInterceptor.FlushCommittedChangesAsync(
+                eventData.Context,
+                cancellationToken
+            );
 
         await base.TransactionCommittedAsync(transaction, eventData, cancellationToken);
     }
 
-    public override void TransactionRolledBack(DbTransaction transaction, TransactionEndEventData eventData)
+    public override void TransactionRolledBack(
+        DbTransaction transaction,
+        TransactionEndEventData eventData
+    )
     {
         if (eventData.Context is not null)
             _auditInterceptor.DiscardPendingChanges(eventData.Context);
@@ -50,7 +63,8 @@ public sealed class AuditableEntityTransactionInterceptor : DbTransactionInterce
     public override Task TransactionRolledBackAsync(
         DbTransaction transaction,
         TransactionEndEventData eventData,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         if (eventData.Context is not null)
             _auditInterceptor.DiscardPendingChanges(eventData.Context);

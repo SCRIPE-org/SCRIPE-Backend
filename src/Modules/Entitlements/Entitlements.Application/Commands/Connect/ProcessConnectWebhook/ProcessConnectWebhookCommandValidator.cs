@@ -7,7 +7,8 @@ namespace Entitlements.Application.Commands.Connect.ProcessConnectWebhook;
 /// <summary>
 /// Validator for ProcessConnectWebhookCommand.
 /// </summary>
-public sealed class ProcessConnectWebhookCommandValidator : AbstractValidator<ProcessConnectWebhookCommand>
+public sealed class ProcessConnectWebhookCommandValidator
+    : AbstractValidator<ProcessConnectWebhookCommand>
 {
     public ProcessConnectWebhookCommandValidator()
     {

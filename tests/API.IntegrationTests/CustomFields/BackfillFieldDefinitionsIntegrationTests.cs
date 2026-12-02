@@ -1,3 +1,4 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
 using Core.Infrastructure.Database;
@@ -10,7 +11,6 @@ using CustomFields.Domain.Enums;
 using CustomFields.Domain.Interfaces;
 using CustomFields.Infrastructure.Persistence;
 using CustomFields.Infrastructure.Persistence.Repositories;
-using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -21,9 +21,8 @@ namespace API.IntegrationTests.CustomFields;
 [Collection("DatabaseCollection")]
 public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTest
 {
-    public BackfillFieldDefinitionsIntegrationTests(TestWebApplicationFactory factory) : base(factory)
-    {
-    }
+    public BackfillFieldDefinitionsIntegrationTests(TestWebApplicationFactory factory)
+        : base(factory) { }
 
     [Fact]
     public async Task Backfill_ShouldCreateDefinitionVersionAndOptions_ForRealSelectField_AcrossTenants()
@@ -56,7 +55,8 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
                     LabelEn = "Notes",
                     ValueType = CustomFieldValueType.Text,
                     IsActive = true,
-                });
+                }
+            );
             await seedContext.SaveChangesAsync();
         }
 
@@ -69,29 +69,29 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
 
         await using var verifyContext = CreateCustomFieldsContext(null);
 
-        var globalDefinition = await verifyContext.FieldDefinitions
-            .IgnoreQueryFilters()
+        var globalDefinition = await verifyContext
+            .FieldDefinitions.IgnoreQueryFilters()
             .SingleAsync(d => d.Id == globalFieldId);
         globalDefinition.TenantId.Should().BeNull();
         globalDefinition.StableKey.Should().Be("shirt_size");
         globalDefinition.Status.Should().Be(FieldDefinitionStatus.Published);
 
-        var globalVersion = await verifyContext.FieldVersions
-            .IgnoreQueryFilters()
+        var globalVersion = await verifyContext
+            .FieldVersions.IgnoreQueryFilters()
             .SingleAsync(v => v.FieldDefinitionId == globalFieldId);
         globalVersion.ValueType.Should().Be(CustomFieldValueType.Select);
         globalVersion.Status.Should().Be(FieldVersionStatus.Published);
 
-        var globalOptions = await verifyContext.FieldOptions
-            .IgnoreQueryFilters()
+        var globalOptions = await verifyContext
+            .FieldOptions.IgnoreQueryFilters()
             .Where(o => o.FieldVersionId == globalVersion.Id)
             .OrderBy(o => o.SortOrder)
             .ToListAsync();
         globalOptions.Select(o => o.Key).Should().Equal("opt-1", "opt-2", "opt-3", "opt-4");
         globalOptions.Select(o => o.LabelEn).Should().Equal("Small", "Medium", "Medium", "Large");
 
-        var tenantDefinition = await verifyContext.FieldDefinitions
-            .IgnoreQueryFilters()
+        var tenantDefinition = await verifyContext
+            .FieldDefinitions.IgnoreQueryFilters()
             .SingleAsync(d => d.Id == tenantFieldId);
         tenantDefinition.TenantId.Should().Be(tenantA);
     }
@@ -102,16 +102,18 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
         var fieldId = Guid.NewGuid();
         await using (var seedContext = CreateCustomFieldsContext(null))
         {
-            seedContext.CustomFields.Add(new CustomField
-            {
-                Id = fieldId,
-                TenantId = null,
-                EntityTypeKey = "party.person",
-                Key = "shirt_size",
-                LabelEn = "Shirt Size",
-                ValueType = CustomFieldValueType.Text,
-                IsActive = true,
-            });
+            seedContext.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = null,
+                    EntityTypeKey = "party.person",
+                    Key = "shirt_size",
+                    LabelEn = "Shirt Size",
+                    ValueType = CustomFieldValueType.Text,
+                    IsActive = true,
+                }
+            );
             await seedContext.SaveChangesAsync();
         }
 
@@ -123,8 +125,8 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
         secondRun.DefinitionsSkippedAlreadyMigrated.Should().Be(1);
 
         await using var verifyContext = CreateCustomFieldsContext(null);
-        var definitionCount = await verifyContext.FieldDefinitions
-            .IgnoreQueryFilters()
+        var definitionCount = await verifyContext
+            .FieldDefinitions.IgnoreQueryFilters()
             .CountAsync(d => d.Id == fieldId);
         definitionCount.Should().Be(1); // no duplicate row from the second run
     }
@@ -152,16 +154,18 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
         var fieldId = Guid.NewGuid();
         await using (var seedContext = CreateCustomFieldsContext(null))
         {
-            seedContext.CustomFields.Add(new CustomField
-            {
-                Id = fieldId,
-                TenantId = null,
-                EntityTypeKey = "party.person",
-                Key = "retired_field",
-                LabelEn = "Retired Field",
-                ValueType = CustomFieldValueType.Text,
-                IsActive = false, // already deactivated BEFORE backfill runs
-            });
+            seedContext.CustomFields.Add(
+                new CustomField
+                {
+                    Id = fieldId,
+                    TenantId = null,
+                    EntityTypeKey = "party.person",
+                    Key = "retired_field",
+                    LabelEn = "Retired Field",
+                    ValueType = CustomFieldValueType.Text,
+                    IsActive = false, // already deactivated BEFORE backfill runs
+                }
+            );
             await seedContext.SaveChangesAsync();
         }
 
@@ -173,8 +177,8 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
         // uses, so this assertion reads back what actually committed to
         // Postgres rather than the first context's own change tracker.
         await using var verifyContext = CreateCustomFieldsContext(null);
-        var twin = await verifyContext.FieldDefinitions
-            .IgnoreQueryFilters()
+        var twin = await verifyContext
+            .FieldDefinitions.IgnoreQueryFilters()
             .SingleAsync(d => d.Id == fieldId);
         twin.IsActive.Should().BeFalse();
     }
@@ -199,9 +203,13 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
             BuildSingleContextScopeFactory(context),
             NullLogger<BackfillFieldDefinitionsCommandHandler>.Instance,
             new PassthroughLocalizer(),
-            new FieldDefinitionBundleBuilder(BuildValueTypeHandlerRegistry()));
+            new FieldDefinitionBundleBuilder(BuildValueTypeHandlerRegistry())
+        );
 
-        var result = await handler.Handle(new BackfillFieldDefinitionsCommand(), CancellationToken.None);
+        var result = await handler.Handle(
+            new BackfillFieldDefinitionsCommand(),
+            CancellationToken.None
+        );
         result.IsSuccess.Should().BeTrue();
 
         return result.Value;
@@ -216,14 +224,16 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
     private static IValueTypeHandlerRegistry BuildValueTypeHandlerRegistry()
     {
         var localizer = new PassthroughLocalizer();
-        return new ValueTypeHandlerRegistry(new IValueTypeHandler[]
-        {
-            new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
-            new NumberValueTypeHandler(localizer),
-            new BooleanValueTypeHandler(localizer),
-            new DateValueTypeHandler(localizer),
-            new SelectValueTypeHandler(localizer),
-        });
+        return new ValueTypeHandlerRegistry(
+            new IValueTypeHandler[]
+            {
+                new TextValueTypeHandler(localizer, NullLogger<TextValueTypeHandler>.Instance),
+                new NumberValueTypeHandler(localizer),
+                new BooleanValueTypeHandler(localizer),
+                new DateValueTypeHandler(localizer),
+                new SelectValueTypeHandler(localizer),
+            }
+        );
     }
 
     /// <summary>
@@ -235,7 +245,9 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
     /// integration test needs to re-prove); this test's job is proving the
     /// DATA lands correctly against a real Postgres.
     /// </summary>
-    private static IServiceScopeFactory BuildSingleContextScopeFactory(PostgreSqlCustomFieldsDbContext context)
+    private static IServiceScopeFactory BuildSingleContextScopeFactory(
+        PostgreSqlCustomFieldsDbContext context
+    )
     {
         var services = new ServiceCollection();
         services.AddSingleton<IFieldDefinitionRepository>(new FieldDefinitionRepository(context));
@@ -253,27 +265,42 @@ public sealed class BackfillFieldDefinitionsIntegrationTests : BaseIntegrationTe
 
         return new PostgreSqlCustomFieldsDbContext(
             options,
-            new DatabaseOptions { Provider = "PostgreSql", ConnectionString = Factory.ConnectionString },
+            new DatabaseOptions
+            {
+                Provider = "PostgreSql",
+                ConnectionString = Factory.ConnectionString,
+            },
             // BaseDbContext's global tenant filter reads exactly one thing off the caller --
             // TenantId (CurrentTenantId) -- so a Super Admin scoped to this tenant reproduces the
             // previous local double's behaviour here precisely, minus the blanket permission
             // answers it also carried.
-            FakeCurrentUser.SuperAdmin().ForTenant(tenantId));
+            FakeCurrentUser.SuperAdmin().ForTenant(tenantId)
+        );
     }
 
     private sealed class PassthroughLocalizer : ILocalizer
     {
         public string this[string key] => key;
         public string this[string key, object args] => key;
+
         public string Entity(string entityName) => entityName;
+
         public string NotFound(string entityName) => $"{entityName} not found";
+
         public string AlreadyExists(string entityName) => $"{entityName} already exists";
+
         public string Required(string fieldName) => $"{fieldName} is required";
+
         public string InvalidFormat(string fieldName) => $"{fieldName} format is invalid";
+
         public string CreateSuccess(string entityName) => $"{entityName} created successfully";
+
         public string UpdateSuccess(string entityName) => $"{entityName} updated successfully";
+
         public string DeleteSuccess(string entityName) => $"{entityName} deleted successfully";
+
         public string Plural(string key, int count, object? args = null) => key;
+
         public string CurrentLanguage => "en";
     }
 }

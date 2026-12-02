@@ -1,13 +1,13 @@
+using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
-using NSubstitute;
+using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.DTOs;
-using Hrms.Application.Abstractions;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
+using NSubstitute;
 
 namespace Hrms.Application.Tests.Commands;
 
@@ -15,7 +15,8 @@ using Entity = Hrms.Domain.Entities.Certification;
 
 public sealed class CreateCertificationCommandHandlerTests
 {
-    private readonly ICertificationRepository _repository = Substitute.For<ICertificationRepository>();
+    private readonly ICertificationRepository _repository =
+        Substitute.For<ICertificationRepository>();
     private readonly IIdEncryptionService _idEncryption = Substitute.For<IIdEncryptionService>();
     private readonly IHrmsUnitOfWork _unitOfWork = Substitute.For<IHrmsUnitOfWork>();
     private readonly IStaffReader _staffReader = Substitute.For<IStaffReader>();
@@ -25,7 +26,14 @@ public sealed class CreateCertificationCommandHandlerTests
 
     public CreateCertificationCommandHandlerTests()
     {
-        _handler = new CreateCertificationCommandHandler(_repository, _idEncryption, _unitOfWork, _staffReader, _l, _currentUser);
+        _handler = new CreateCertificationCommandHandler(
+            _repository,
+            _idEncryption,
+            _unitOfWork,
+            _staffReader,
+            _l,
+            _currentUser
+        );
     }
 
     [Fact]
@@ -36,14 +44,18 @@ public sealed class CreateCertificationCommandHandlerTests
         var staffMemberId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
-        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
-            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
+        _staffReader
+            .GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
+            );
         var command = new CreateCertificationCommand(
             "stf_1",
             "UEFA B License",
             "UEFA",
             new DateTime(2022, 9, 10),
-            new DateTime(2027, 9, 10));
+            new DateTime(2027, 9, 10)
+        );
         _idEncryption.Encrypt(Arg.Any<Guid>()).Returns("enc-id");
 
         // Act
@@ -65,8 +77,11 @@ public sealed class CreateCertificationCommandHandlerTests
         var staffMemberId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
-        _staffReader.GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
-            .Returns(new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true));
+        _staffReader
+            .GetByIdAsync(tenantId, staffMemberId, Arg.Any<CancellationToken>())
+            .Returns(
+                new StaffSummary(staffMemberId, tenantId, "Test Staff", "test@example.com", true)
+            );
 
         Entity? captured = null;
         await _repository.AddAsync(Arg.Do<Entity>(e => captured = e), Arg.Any<CancellationToken>());
@@ -76,7 +91,8 @@ public sealed class CreateCertificationCommandHandlerTests
             "UEFA B License",
             "UEFA",
             new DateTime(2022, 9, 10),
-            new DateTime(2027, 9, 10));
+            new DateTime(2027, 9, 10)
+        );
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -96,7 +112,12 @@ public sealed class CreateCertificationCommandHandlerTests
         _currentUser.TenantId.Returns(Guid.NewGuid());
         _idEncryption.TryDecrypt("not-a-real-token").Returns((Guid?)null);
         var command = new CreateCertificationCommand(
-            "not-a-real-token", "UEFA B License", "UEFA", new DateTime(2022, 9, 10), null);
+            "not-a-real-token",
+            "UEFA B License",
+            "UEFA",
+            new DateTime(2022, 9, 10),
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -119,12 +140,20 @@ public sealed class CreateCertificationCommandHandlerTests
         var foreignStaffId = Guid.NewGuid();
         _currentUser.TenantId.Returns(tenantId);
         _idEncryption.TryDecrypt("stf_foreign").Returns(foreignStaffId);
-        _staffReader.GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
-            .Returns(Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found."));
+        _staffReader
+            .GetByIdAsync(tenantId, foreignStaffId, Arg.Any<CancellationToken>())
+            .Returns(
+                Error.NotFound(ErrorCodes.NotFound, "The referenced staff member was not found.")
+            );
         _l.NotFound(Arg.Any<string>()).Returns("Not found");
 
         var command = new CreateCertificationCommand(
-            "stf_foreign", "UEFA B License", "UEFA", new DateTime(2022, 9, 10), null);
+            "stf_foreign",
+            "UEFA B License",
+            "UEFA",
+            new DateTime(2022, 9, 10),
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -148,7 +177,12 @@ public sealed class CreateCertificationCommandHandlerTests
         _idEncryption.TryDecrypt("stf_1").Returns(staffMemberId);
 
         var command = new CreateCertificationCommand(
-            "stf_1", "UEFA B License", "UEFA", new DateTime(2022, 9, 10), null);
+            "stf_1",
+            "UEFA B License",
+            "UEFA",
+            new DateTime(2022, 9, 10),
+            null
+        );
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

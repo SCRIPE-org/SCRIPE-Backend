@@ -1,8 +1,8 @@
-﻿using Entitlements.Application.Queries.Billing.GetPlatformStripeDashboard;
+﻿using AstraFlow.Mediator;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.Abstractions;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Billing.GetPlatformStripeDashboard;
 using Entitlements.Domain.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -77,8 +77,10 @@ public sealed class GetPlatformStripeDashboardQueryHandler
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to retrieve platform Stripe dashboard data");
-            return Error.Problem("stripe.unavailable",
-                "Unable to retrieve Stripe account data. Please check your Stripe configuration.");
+            return Error.Problem(
+                "stripe.unavailable",
+                "Unable to retrieve Stripe account data. Please check your Stripe configuration."
+            );
         }
     }
 }

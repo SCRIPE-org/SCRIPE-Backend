@@ -1,6 +1,4 @@
-﻿
-
-namespace Entitlements.Application.DTOs;
+﻿namespace Entitlements.Application.DTOs;
 
 /// <summary>
 /// Billing dashboard response — all KPIs computed server-side.

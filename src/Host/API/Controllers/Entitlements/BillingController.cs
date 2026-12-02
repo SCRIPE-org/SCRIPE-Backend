@@ -1,8 +1,10 @@
 using API.Extensions;
 using Asp.Versioning;
 using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
+using Core.Application.Localization;
 using Core.Domain.Enums;
 using Core.Infrastructure.Architecture;
 using Entitlements.Application.Commands.Billing.CancelStripeSubscription;
@@ -11,6 +13,7 @@ using Entitlements.Application.Commands.Billing.CreateCheckoutSession;
 using Entitlements.Application.Commands.Billing.CreatePaymentLink;
 using Entitlements.Application.DTOs;
 using Entitlements.Application.Queries.Billing.GetBillingDashboard;
+using Entitlements.Application.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -25,14 +28,29 @@ namespace API.Controllers;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/billing")]
 [BelongsToModule("Entitlements")]
+[API.Filters.Resource("billing")]
 [Authorize]
 [AdminOnly]
 [EnableRateLimiting("per-user")]
 public class BillingController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly IIdEncryptionService? _idEncryption;
+    private readonly IPermissionChecker? _permissionChecker;
+    private readonly ICurrentUser? _currentUser;
 
-    public BillingController(ISender mediator) => _mediator = mediator;
+    public BillingController(
+        ISender mediator,
+        IIdEncryptionService? idEncryption = null,
+        IPermissionChecker? permissionChecker = null,
+        ICurrentUser? currentUser = null
+    )
+    {
+        _mediator = mediator;
+        _idEncryption = idEncryption;
+        _permissionChecker = permissionChecker;
+        _currentUser = currentUser;
+    }
 
     /// <summary>
     /// Create a checkout session for a tenant's pending subscription.
@@ -56,11 +74,8 @@ public class BillingController : ControllerBase
         if (!string.IsNullOrWhiteSpace(request.GatewayOverride))
         {
             if (!Enum.TryParse<PaymentGatewayType>(request.GatewayOverride, true, out var parsed))
-                return BadRequest(
-                    new
-                    {
-                        error = $"Unknown gateway: {request.GatewayOverride}. Supported: Stripe, PayPal, Paymob",
-                    }
+                return this.BadRequestError(
+                    $"Unknown gateway: {request.GatewayOverride}. Supported: Stripe, PayPal, Paymob"
                 );
             gatewayOverride = parsed;
         }
@@ -81,10 +96,7 @@ public class BillingController : ControllerBase
 
         var result = await _mediator.Send(command, ct);
 
-        if (result.IsSuccess)
-            return Ok(result.Value);
-
-        return this.ErrorResult(result.Error);
+        return this.ToIdempotentOkResult(result);
     }
 
     /// <summary>
@@ -127,6 +139,27 @@ public class BillingController : ControllerBase
         CancellationToken ct = default
     )
     {
+        if (
+            _idEncryption is not null
+            && (_permissionChecker is not null || _currentUser is not null)
+        )
+        {
+            var decryptedTenantId = _idEncryption.TryDecrypt(tenantId);
+            if (decryptedTenantId is null || decryptedTenantId == Guid.Empty)
+                return this.ErrorResult(
+                    Error.Validation(ErrorCodes.InvalidId, "Invalid tenant ID.")
+                );
+
+            var accessError = await EntitlementsTenantAccessGuard.EnsureCanAccessTenantAsync(
+                decryptedTenantId.Value,
+                _permissionChecker,
+                _currentUser,
+                ct
+            );
+            if (accessError is not null)
+                return this.ErrorResult(accessError);
+        }
+
         var command = new CancelStripeSubscriptionCommand(tenantId, request.Immediately);
         var result = await _mediator.Send(command, ct);
 
@@ -186,6 +219,7 @@ public class BillingController : ControllerBase
     /// All computation is done server-side.
     /// </summary>
     [HttpGet("dashboard")]
+    [PlatformAdminOnly]
     [PermissionRequired("billing.manage")]
     [ProducesResponseType(typeof(BillingDashboardResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboard(
@@ -195,8 +229,6 @@ public class BillingController : ControllerBase
     {
         var result = await _mediator.Send(new GetBillingDashboardQuery(currency), ct);
 
-        return result.IsSuccess
-            ? Ok(result.Value)
-            : this.ErrorResult(result.Error);
+        return result.IsSuccess ? Ok(result.Value) : this.ErrorResult(result.Error);
     }
 }

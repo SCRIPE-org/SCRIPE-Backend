@@ -1,8 +1,8 @@
+using AstraFlow.Mapper;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mapper;
-using AstraFlow.Mediator;
 using CustomFields.Application.DTOs;
 using CustomFields.Domain.Interfaces;
 
@@ -23,7 +23,8 @@ public sealed class GetFieldGroupsQueryHandler
         IFieldGroupRepository repository,
         IMapper mapper,
         IEntityTypeRegistry entityTypes,
-        ILocalizer localizer)
+        ILocalizer localizer
+    )
     {
         _repository = repository;
         _mapper = mapper;
@@ -32,7 +33,9 @@ public sealed class GetFieldGroupsQueryHandler
     }
 
     public async Task<Result<IReadOnlyList<FieldGroupResponse>>> Handle(
-        GetFieldGroupsQuery request, CancellationToken ct)
+        GetFieldGroupsQuery request,
+        CancellationToken ct
+    )
     {
         // Fix round 1 (M-6): same registry check CreateFieldGroupCommandHandler runs, so an
         // omitted or bogus entityTypeKey returns a clear Validation error instead of a
@@ -43,7 +46,8 @@ public sealed class GetFieldGroupsQueryHandler
         {
             return Error.Validation(
                 ErrorCodes.InvalidFormat,
-                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]);
+                _l["customFields.unknownEntityType", new { key = request.EntityTypeKey }]
+            );
         }
 
         var items = await _repository.GetByEntityTypeAsync(request.EntityTypeKey, ct);

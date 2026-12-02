@@ -1,7 +1,7 @@
-using Entitlements.Application.Queries.Billing.GetBillingDashboard;
-using Core.Application.Common;
 using AstraFlow.Mediator;
+using Core.Application.Common;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Billing.GetBillingDashboard;
 
 namespace Entitlements.Application.Queries.Billing.GetBillingDashboard;
 
@@ -9,6 +9,5 @@ namespace Entitlements.Application.Queries.Billing.GetBillingDashboard;
 /// Get billing dashboard KPIs — all computation is done server-side.
 /// Optional currency filter to view dashboard in a specific currency.
 /// </summary>
-public sealed record GetBillingDashboardQuery(
-    string? Currency
-) : IQuery<Result<BillingDashboardResponse>>;
+public sealed record GetBillingDashboardQuery(string? Currency)
+    : IQuery<Result<BillingDashboardResponse>>;

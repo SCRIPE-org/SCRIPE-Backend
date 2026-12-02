@@ -9,6 +9,7 @@ namespace Identity.Infrastructure.Persistence.Configurations;
 /// </summary>
 public class TenantPermissionConfiguration : IEntityTypeConfiguration<TenantPermission>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<TenantPermission> builder)
     {
         builder.HasKey(tp => tp.Id);

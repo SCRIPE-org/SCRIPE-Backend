@@ -5,7 +5,8 @@ namespace Entitlements.Application.Commands.SignupContent.DeleteSignupCustomerLo
 /// <summary>
 /// Validator for DeleteSignupCustomerLogoCommand.
 /// </summary>
-public sealed class DeleteSignupCustomerLogoCommandValidator : AbstractValidator<DeleteSignupCustomerLogoCommand>
+public sealed class DeleteSignupCustomerLogoCommandValidator
+    : AbstractValidator<DeleteSignupCustomerLogoCommand>
 {
     public DeleteSignupCustomerLogoCommandValidator()
     {

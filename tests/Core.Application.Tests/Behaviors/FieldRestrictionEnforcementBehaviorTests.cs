@@ -1,10 +1,9 @@
-
+using AstraFlow.Assertions;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Behaviors;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AwesomeAssertions;
 using NSubstitute;
 using TestCommon.Helpers;
 
@@ -29,14 +28,26 @@ public class FieldRestrictionEnforcementBehaviorTests
     private sealed record PlainCommand(string Name) : IRequest<Result<Guid>>;
 
     private sealed record FieldsCommand(string? Email, string? Name)
-        : IRequest<Result<Guid>>, IHasRestrictableFields
+        : IRequest<Result<Guid>>,
+            IHasRestrictableFields
     {
         public string RestrictableResource => "admins";
     }
 
-    private sealed record BlanketCommand(string Payload) : IRequest<Result<Guid>>, IBlanketRestrictedWrite
+    private sealed record BlanketCommand(string Payload)
+        : IRequest<Result<Guid>>,
+            IBlanketRestrictedWrite
     {
         public string RestrictableResource => "custom-fields";
+    }
+
+    private sealed record AliasAndDeferredCommand(
+        [property: RestrictableFieldAlias("ExpectedCloseDate")] DateTime? CloseDate,
+        [property: DeferRestrictedWriteCheckToHandler] decimal? Amount,
+        [property: RestrictableFieldDictionary] Dictionary<string, string?>? CustomFields
+    ) : IRequest<Result<Guid>>, IHasRestrictableFields
+    {
+        public string RestrictableResource => "crm.opportunities";
     }
 
     // ──────────────────────────────────────────────
@@ -46,11 +57,15 @@ public class FieldRestrictionEnforcementBehaviorTests
     private static ILocalizer BuildLocalizer()
     {
         var localizer = Substitute.For<ILocalizer>();
-        localizer[Arg.Any<string>(), Arg.Any<object>()].Returns("Field is restricted for this resource");
+        localizer[Arg.Any<string>(), Arg.Any<object>()]
+            .Returns("Field is restricted for this resource");
         return localizer;
     }
 
-    private static IRestrictedFieldsResolver BuildResolver(string resource, params string[] restrictedFields)
+    private static IRestrictedFieldsResolver BuildResolver(
+        string resource,
+        params string[] restrictedFields
+    )
     {
         var resolver = Substitute.For<IRestrictedFieldsResolver>();
         var set = new HashSet<string>(restrictedFields, StringComparer.OrdinalIgnoreCase);
@@ -60,11 +75,11 @@ public class FieldRestrictionEnforcementBehaviorTests
         return resolver;
     }
 
-    private static FieldRestrictionEnforcementBehavior<TRequest, Result<Guid>> BuildBehavior<TRequest>(
-        IRestrictedFieldsResolver resolver
-    )
-        where TRequest : notnull =>
-        new(resolver, BuildLocalizer());
+    private static FieldRestrictionEnforcementBehavior<
+        TRequest,
+        Result<Guid>
+    > BuildBehavior<TRequest>(IRestrictedFieldsResolver resolver)
+        where TRequest : notnull => new(resolver, BuildLocalizer());
 
     // ──────────────────────────────────────────────
     // No marker → passthrough
@@ -80,7 +95,11 @@ public class FieldRestrictionEnforcementBehaviorTests
         var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
         next().Returns(Result.Success(expectedId));
 
-        var result = await behavior.Handle(new PlainCommand("irrelevant"), next, CancellationToken.None);
+        var result = await behavior.Handle(
+            new PlainCommand("irrelevant"),
+            next,
+            CancellationToken.None
+        );
 
         result.ShouldBeSuccess().Should().Be(expectedId);
         await next.Received(1)();
@@ -94,7 +113,9 @@ public class FieldRestrictionEnforcementBehaviorTests
     [Fact]
     public async Task Handle_HasRestrictableFields_EmptyRestrictedSet_ShouldCallNext()
     {
-        var resolver = BuildResolver("admins" /* no restricted fields */);
+        var resolver = BuildResolver(
+            "admins" /* no restricted fields */
+        );
         var behavior = BuildBehavior<FieldsCommand>(resolver);
 
         var expectedId = Guid.NewGuid();
@@ -114,14 +135,20 @@ public class FieldRestrictionEnforcementBehaviorTests
     [Fact]
     public async Task Handle_BlanketRestrictedWrite_EmptyRestrictedSet_ShouldCallNext()
     {
-        var resolver = BuildResolver("custom-fields" /* no restricted fields */);
+        var resolver = BuildResolver(
+            "custom-fields" /* no restricted fields */
+        );
         var behavior = BuildBehavior<BlanketCommand>(resolver);
 
         var expectedId = Guid.NewGuid();
         var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
         next().Returns(Result.Success(expectedId));
 
-        var result = await behavior.Handle(new BlanketCommand("payload"), next, CancellationToken.None);
+        var result = await behavior.Handle(
+            new BlanketCommand("payload"),
+            next,
+            CancellationToken.None
+        );
 
         result.ShouldBeSuccess().Should().Be(expectedId);
         await next.Received(1)();
@@ -216,10 +243,99 @@ public class FieldRestrictionEnforcementBehaviorTests
 
         var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
 
-        var result = await behavior.Handle(new BlanketCommand("payload"), next, CancellationToken.None);
+        var result = await behavior.Handle(
+            new BlanketCommand("payload"),
+            next,
+            CancellationToken.None
+        );
 
         var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
         error.Type.Should().Be(ErrorType.Forbidden);
         await next.DidNotReceive()();
+    }
+
+    // ──────────────────────────────────────────────
+    // Attribute semantics: Alias, Dictionary, and Deferred handler check
+    // ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_RestrictableFieldAlias_MapsAliasNameAgainstRestrictedSet()
+    {
+        var resolver = BuildResolver("crm.opportunities", "ExpectedCloseDate");
+        var behavior = BuildBehavior<AliasAndDeferredCommand>(resolver);
+
+        var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+
+        var result = await behavior.Handle(
+            new AliasAndDeferredCommand(
+                CloseDate: DateTime.UtcNow.AddDays(7),
+                Amount: null,
+                CustomFields: null
+            ),
+            next,
+            CancellationToken.None
+        );
+
+        var error = result.ShouldBeFailure(ErrorCodes.FieldRestricted);
+        error.Type.Should().Be(ErrorType.Forbidden);
+        await next.DidNotReceive()();
+    }
+
+    [Fact]
+    public async Task Handle_RestrictableFieldDictionary_BlocksRestrictedKeysAndPermitsSafeKeys()
+    {
+        var resolver = BuildResolver("crm.opportunities", "SecretMargin");
+        var behavior = BuildBehavior<AliasAndDeferredCommand>(resolver);
+
+        var blockedNext = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+        var blocked = await behavior.Handle(
+            new AliasAndDeferredCommand(
+                CloseDate: null,
+                Amount: null,
+                CustomFields: new Dictionary<string, string?> { ["secretMargin"] = "42%" }
+            ),
+            blockedNext,
+            CancellationToken.None
+        );
+
+        blocked.ShouldBeFailure(ErrorCodes.FieldRestricted).Type.Should().Be(ErrorType.Forbidden);
+        await blockedNext.DidNotReceive()();
+
+        var allowedId = Guid.NewGuid();
+        var allowedNext = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+        allowedNext().Returns(Result.Success(allowedId));
+
+        var allowed = await behavior.Handle(
+            new AliasAndDeferredCommand(
+                CloseDate: null,
+                Amount: null,
+                CustomFields: new Dictionary<string, string?> { ["PublicRegion"] = "MENA" }
+            ),
+            allowedNext,
+            CancellationToken.None
+        );
+
+        allowed.ShouldBeSuccess().Should().Be(allowedId);
+        await allowedNext.Received(1)();
+    }
+
+    [Fact]
+    public async Task Handle_DeferRestrictedWriteCheckToHandler_PassesThroughToHandlerDiff()
+    {
+        var resolver = BuildResolver("crm.opportunities", "Amount");
+        var behavior = BuildBehavior<AliasAndDeferredCommand>(resolver);
+
+        var expectedId = Guid.NewGuid();
+        var next = Substitute.For<RequestHandlerDelegate<Result<Guid>>>();
+        next().Returns(Result.Success(expectedId));
+
+        var result = await behavior.Handle(
+            new AliasAndDeferredCommand(CloseDate: null, Amount: 0m, CustomFields: null),
+            next,
+            CancellationToken.None
+        );
+
+        result.ShouldBeSuccess().Should().Be(expectedId);
+        await next.Received(1)();
     }
 }

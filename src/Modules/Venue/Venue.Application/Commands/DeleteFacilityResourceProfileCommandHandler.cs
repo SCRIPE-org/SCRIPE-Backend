@@ -1,7 +1,7 @@
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
 using Venue.Application.Abstractions;
 using Venue.Application.Authorization;
@@ -12,7 +12,8 @@ namespace Venue.Application.Commands;
 /// <summary>
 /// Handler for DeleteFacilityResourceProfileCommand
 /// </summary>
-public sealed class DeleteFacilityResourceProfileCommandHandler : IRequestHandler<DeleteFacilityResourceProfileCommand, Result>
+public sealed class DeleteFacilityResourceProfileCommandHandler
+    : IRequestHandler<DeleteFacilityResourceProfileCommand, Result>
 {
     private readonly IFacilityResourceProfileRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
@@ -20,12 +21,16 @@ public sealed class DeleteFacilityResourceProfileCommandHandler : IRequestHandle
     private readonly ILocalizer _l;
     private readonly FacilityOperationalScopeGuard _scopeGuard;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DeleteFacilityResourceProfileCommandHandler"/>.
+    /// </summary>
     public DeleteFacilityResourceProfileCommandHandler(
         IFacilityResourceProfileRepository repository,
         IIdEncryptionService idEncryption,
         IVenueUnitOfWork unitOfWork,
         ILocalizer localizer,
-        FacilityOperationalScopeGuard scopeGuard)
+        FacilityOperationalScopeGuard scopeGuard
+    )
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -34,14 +39,21 @@ public sealed class DeleteFacilityResourceProfileCommandHandler : IRequestHandle
         _scopeGuard = scopeGuard;
     }
 
-    public async Task<Result> Handle(DeleteFacilityResourceProfileCommand request, CancellationToken ct)
+    /// <summary>
+    /// Soft-deletes the specified facility resource profile after enforcing scope checks.
+    /// </summary>
+    public async Task<Result> Handle(
+        DeleteFacilityResourceProfileCommand request,
+        CancellationToken ct
+    )
     {
         var decryptedId = _idEncryption.TryDecrypt(request.Id);
         if (decryptedId is null || decryptedId == Guid.Empty)
         {
             return Error.NotFound(
                 ErrorCodes.InvalidId,
-                _l["entity.invalidId", new { entity = _l.Entity("facilityResourceProfile") }]);
+                _l["entity.invalidId", new { entity = _l.Entity("facilityResourceProfile") }]
+            );
         }
         var id = decryptedId.Value;
 

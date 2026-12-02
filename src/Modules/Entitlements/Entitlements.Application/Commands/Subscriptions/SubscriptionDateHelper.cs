@@ -1,6 +1,6 @@
-using Entitlements.Application.Commands.Subscriptions;
 using Core.Application.Common;
 using Core.Domain.Enums;
+using Entitlements.Application.Commands.Subscriptions;
 using Entitlements.Domain.Entities;
 
 namespace Entitlements.Application.Commands.Subscriptions;
@@ -64,10 +64,12 @@ public static class SubscriptionDateHelper
         {
             if (type == SubscriptionType.Trial)
             {
-                return edition.AllowTrial ? null : Error.Validation(
-                    "BILLING_TYPE_NOT_ALLOWED",
-                    "Trial subscriptions are not available for this edition."
-                );
+                return edition.AllowTrial
+                    ? null
+                    : Error.Validation(
+                        "BILLING_TYPE_NOT_ALLOWED",
+                        "Trial subscriptions are not available for this edition."
+                    );
             }
             return null;
         }
@@ -104,7 +106,11 @@ public static class SubscriptionDateHelper
     )
     {
         var endDate = originalEndDate ?? sub.EndDate;
-        if (!endDate.HasValue || sub.Type == SubscriptionType.Lifetime || sub.Type == SubscriptionType.Free)
+        if (
+            !endDate.HasValue
+            || sub.Type == SubscriptionType.Lifetime
+            || sub.Type == SubscriptionType.Free
+        )
             return 0;
         var totalDays = (endDate.Value - sub.StartDate).TotalDays;
         if (totalDays <= 0)

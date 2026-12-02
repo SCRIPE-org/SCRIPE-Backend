@@ -107,11 +107,11 @@ public static class AuthorizationSurfaceScanner
     public sealed record SurfaceEntry(
         Type Type,
         IReadOnlyList<string> DecisionMembers,
-        bool ProducesRefusal)
+        bool ProducesRefusal
+    )
     {
         /// <summary>Namespace-qualified name plus the members consulted, for failure output.</summary>
-        public string Describe() =>
-            $"{Type.FullName} [{string.Join(", ", DecisionMembers)}]";
+        public string Describe() => $"{Type.FullName} [{string.Join(", ", DecisionMembers)}]";
     }
 
     /// <summary>
@@ -125,7 +125,8 @@ public static class AuthorizationSurfaceScanner
     /// </param>
     public static IReadOnlyList<SurfaceEntry> Scan(
         IEnumerable<Assembly> assemblies,
-        Func<Type, bool> include)
+        Func<Type, bool> include
+    )
     {
         var entries = new List<SurfaceEntry>();
 
@@ -149,15 +150,24 @@ public static class AuthorizationSurfaceScanner
                         continue;
                     }
 
-                    if ((declaring == typeof(ICurrentUser) && CurrentUserDecisionMembers.Contains(called.Name))
-                        || (declaring == typeof(IPermissionChecker)
-                            && PermissionCheckerDecisionMembers.Contains(called.Name)))
+                    if (
+                        (
+                            declaring == typeof(ICurrentUser)
+                            && CurrentUserDecisionMembers.Contains(called.Name)
+                        )
+                        || (
+                            declaring == typeof(IPermissionChecker)
+                            && PermissionCheckerDecisionMembers.Contains(called.Name)
+                        )
+                    )
                     {
                         decisions.Add(called.Name);
                     }
 
-                    if ((declaring == typeof(Error) && called.Name == nameof(Error.Forbidden))
-                        || (declaring.FullName == ControllerBaseTypeName && called.Name == "Forbid"))
+                    if (
+                        (declaring == typeof(Error) && called.Name == nameof(Error.Forbidden))
+                        || (declaring.FullName == ControllerBaseTypeName && called.Name == "Forbid")
+                    )
                     {
                         refuses = true;
                     }
@@ -206,14 +216,22 @@ public static class AuthorizationSurfaceScanner
 
     private static IEnumerable<MethodBase> DeclaredMethodsIncludingNested(Type type)
     {
-        const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic
-            | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        const BindingFlags Declared =
+            BindingFlags.Public
+            | BindingFlags.NonPublic
+            | BindingFlags.Instance
+            | BindingFlags.Static
+            | BindingFlags.DeclaredOnly;
 
         MethodBase[] own;
         Type[] nested;
         try
         {
-            own = [.. type.GetMethods(Declared).Cast<MethodBase>(), .. type.GetConstructors(Declared)];
+            own =
+            [
+                .. type.GetMethods(Declared).Cast<MethodBase>(),
+                .. type.GetConstructors(Declared),
+            ];
             nested = type.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic);
         }
         catch (TypeLoadException)
@@ -254,9 +272,10 @@ public static class AuthorizationSurfaceScanner
 
             // ResolveMethod needs the enclosing generic context to resolve a token that mentions
             // T. Handlers are rarely generic, but the pipeline behaviors around them always are.
-            typeArguments = method.DeclaringType?.IsGenericType == true
-                ? method.DeclaringType.GetGenericArguments()
-                : null;
+            typeArguments =
+                method.DeclaringType?.IsGenericType == true
+                    ? method.DeclaringType.GetGenericArguments()
+                    : null;
             methodArguments = method is MethodInfo { IsGenericMethodDefinition: true } generic
                 ? generic.GetGenericArguments()
                 : null;

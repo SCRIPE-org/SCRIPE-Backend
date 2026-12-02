@@ -20,6 +20,7 @@ public class PluginInstallation : AuditableEntity<Guid>
     public Guid InstalledByUserId { get; set; }
     public DateTime? LastHealthCheckAt { get; set; }
     public bool HealthCheckPassing { get; set; } = true;
+
     /// <summary>Incremented on each consecutive health-check failure; reset to 0 on recovery.</summary>
     public int ConsecutiveHealthCheckFails { get; set; }
 

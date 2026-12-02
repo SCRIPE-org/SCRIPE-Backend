@@ -41,7 +41,9 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
         using var services = new ServiceCollection()
             .AddSingleton<ICurrentUser>(currentUser)
             .BuildServiceProvider();
-        var auditInterceptor = new AuditableEntityInterceptor(services.GetRequiredService<IServiceScopeFactory>());
+        var auditInterceptor = new AuditableEntityInterceptor(
+            services.GetRequiredService<IServiceScopeFactory>()
+        );
         var transactionInterceptor = new AuditableEntityTransactionInterceptor(auditInterceptor);
         var failureInterceptor = new FailOnceStaffMemberSaveInterceptor(staffMemberId);
         var databaseOptions = new DatabaseOptions
@@ -52,21 +54,34 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
             EnableRetryOnFailure = false,
         };
         var options = new DbContextOptionsBuilder<PostgreSqlHrmsDbContext>()
-            .UseNpgsql(connectionString, provider =>
-                provider.MigrationsAssembly(typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name))
+            .UseNpgsql(
+                connectionString,
+                provider =>
+                    provider.MigrationsAssembly(
+                        typeof(PostgreSqlHrmsDbContext).Assembly.GetName().Name
+                    )
+            )
             .AddInterceptors(auditInterceptor, transactionInterceptor, failureInterceptor)
             .Options;
         var fixtureReady = false;
 
         try
         {
-            await using (var migrationContext = new PostgreSqlHrmsDbContext(options, databaseOptions, currentUser))
+            await using (
+                var migrationContext = new PostgreSqlHrmsDbContext(
+                    options,
+                    databaseOptions,
+                    currentUser
+                )
+            )
             {
                 await migrationContext.Database.MigrateAsync();
                 await migrationContext.Database.OpenConnectionAsync();
                 try
                 {
-                    _output.WriteLine($"postgresql_server_version={migrationContext.Database.GetDbConnection().ServerVersion}");
+                    _output.WriteLine(
+                        $"postgresql_server_version={migrationContext.Database.GetDbConnection().ServerVersion}"
+                    );
                 }
                 finally
                 {
@@ -74,21 +89,30 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
                 }
             }
 
-            using (var initializerServices = new ServiceCollection()
-                       .AddScoped<PostgreSqlHrmsDbContext>(
-                           _ => new PostgreSqlHrmsDbContext(options, databaseOptions, currentUser))
-                       .BuildServiceProvider())
+            using (
+                var initializerServices = new ServiceCollection()
+                    .AddScoped<PostgreSqlHrmsDbContext>(_ => new PostgreSqlHrmsDbContext(
+                        options,
+                        databaseOptions,
+                        currentUser
+                    ))
+                    .BuildServiceProvider()
+            )
             {
                 var initializer = new OutboxTableInitializer(
                     initializerServices.GetRequiredService<IServiceScopeFactory>(),
-                    new OutboxContextRegistry(
-                        [new OutboxContextRegistration(typeof(PostgreSqlHrmsDbContext))]),
-                    NullLogger<OutboxTableInitializer>.Instance);
+                    new OutboxContextRegistry([
+                        new OutboxContextRegistration(typeof(PostgreSqlHrmsDbContext)),
+                    ]),
+                    NullLogger<OutboxTableInitializer>.Instance
+                );
                 await initializer.EnsureAllTablesAsync();
             }
             fixtureReady = true;
 
-            await using (var context = new PostgreSqlHrmsDbContext(options, databaseOptions, currentUser))
+            await using (
+                var context = new PostgreSqlHrmsDbContext(options, databaseOptions, currentUser)
+            )
             {
                 var staffMember = new StaffMember
                 {
@@ -100,21 +124,31 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
                     IsActive = true,
                 };
                 context.StaffMembers.Add(staffMember);
-                await Assert.ThrowsAsync<InvalidOperationException>(() => context.SaveChangesAsync());
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    context.SaveChangesAsync()
+                );
 
                 staffMember.JobTitle = committedJobTitle;
                 await context.SaveChangesAsync();
             }
 
-            await using var verification = new PostgreSqlHrmsDbContext(options, databaseOptions, currentUser);
-            var persistedStaffMember = await verification.StaffMembers.IgnoreQueryFilters()
+            await using var verification = new PostgreSqlHrmsDbContext(
+                options,
+                databaseOptions,
+                currentUser
+            );
+            var persistedStaffMember = await verification
+                .StaffMembers.IgnoreQueryFilters()
                 .AsNoTracking()
                 .SingleAsync(staff => staff.Id == staffMemberId);
             Assert.Equal(committedJobTitle, persistedStaffMember.JobTitle);
 
-            var auditMessages = await verification.OutboxMessages.IgnoreQueryFilters()
+            var auditMessages = await verification
+                .OutboxMessages.IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                .Where(message =>
+                    message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                )
                 .ToListAsync();
             var matching = Assert.Single(
                 auditMessages.Select(message => new
@@ -122,9 +156,14 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
                     Message = message,
                     Event = JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
                         message.Content,
-                        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }),
+                        new JsonSerializerOptions
+                        {
+                            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                        }
+                    ),
                 }),
-                item => item.Event?.AuditLog.EntityId == staffMemberId.ToString("D"));
+                item => item.Event?.AuditLog.EntityId == staffMemberId.ToString("D")
+            );
 
             Assert.Equal(matching.Event!.EventId, matching.Message.Id);
             Assert.Equal("Create", matching.Event.AuditLog.EventType);
@@ -135,24 +174,41 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
         {
             if (fixtureReady)
             {
-                await using var cleanup = new PostgreSqlHrmsDbContext(options, databaseOptions, currentUser);
-                var eventMessages = await cleanup.OutboxMessages.IgnoreQueryFilters()
+                await using var cleanup = new PostgreSqlHrmsDbContext(
+                    options,
+                    databaseOptions,
+                    currentUser
+                );
+                var eventMessages = await cleanup
+                    .OutboxMessages.IgnoreQueryFilters()
                     .AsNoTracking()
-                    .Where(message => message.Type == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName)
+                    .Where(message =>
+                        message.Type
+                        == typeof(EntityChangeAuditCommittedEvent).AssemblyQualifiedName
+                    )
                     .ToListAsync();
                 var eventIds = eventMessages
-                    .Where(message => JsonSerializer.Deserialize<EntityChangeAuditCommittedEvent>(
-                                          message.Content,
-                                          new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })?
-                                      .AuditLog.EntityId == staffMemberId.ToString("D"))
+                    .Where(message =>
+                        JsonSerializer
+                            .Deserialize<EntityChangeAuditCommittedEvent>(
+                                message.Content,
+                                new JsonSerializerOptions
+                                {
+                                    PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                                }
+                            )
+                            ?.AuditLog.EntityId == staffMemberId.ToString("D")
+                    )
                     .Select(message => message.Id)
                     .ToArray();
                 if (eventIds.Length > 0)
-                    await cleanup.OutboxMessages.IgnoreQueryFilters()
+                    await cleanup
+                        .OutboxMessages.IgnoreQueryFilters()
                         .Where(message => eventIds.Contains(message.Id))
                         .ExecuteDeleteAsync();
 
-                await cleanup.StaffMembers.IgnoreQueryFilters()
+                await cleanup
+                    .StaffMembers.IgnoreQueryFilters()
                     .Where(staff => staff.Id == staffMemberId)
                     .ExecuteDeleteAsync();
             }
@@ -163,27 +219,37 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
     {
         var parsed = new NpgsqlConnectionStringBuilder(connectionString);
         var host = parsed.Host;
-        var isLoopback = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
-                         IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address);
+        var isLoopback =
+            string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address);
 
         Assert.True(isLoopback, "The HRMS PostgreSQL acceptance target must be loopback.");
         Assert.Equal(ApprovedDatabase, parsed.Database);
     }
 
-    private sealed class FailOnceStaffMemberSaveInterceptor(Guid staffMemberId) : SaveChangesInterceptor
+    private sealed class FailOnceStaffMemberSaveInterceptor(Guid staffMemberId)
+        : SaveChangesInterceptor
     {
         private int _failed;
 
         public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
-            if (eventData.Context?.ChangeTracker.Entries<StaffMember>()
-                    .Any(entry => entry.Entity.Id == staffMemberId && entry.State == EntityState.Added) == true &&
-                Interlocked.Exchange(ref _failed, 1) == 0)
+            if (
+                eventData
+                    .Context?.ChangeTracker.Entries<StaffMember>()
+                    .Any(entry =>
+                        entry.Entity.Id == staffMemberId && entry.State == EntityState.Added
+                    ) == true
+                && Interlocked.Exchange(ref _failed, 1) == 0
+            )
             {
-                throw new InvalidOperationException("Synthetic pre-write failure for HRMS audit retry acceptance.");
+                throw new InvalidOperationException(
+                    "Synthetic pre-write failure for HRMS audit retry acceptance."
+                );
             }
 
             return base.SavingChangesAsync(eventData, result, cancellationToken);
@@ -195,7 +261,8 @@ public sealed class HrmsPostgreSqlAuditAcceptanceTests
         public PostgreSqlScratchFactAttribute()
         {
             if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ConnectionVariable)))
-                Skip = $"Set {ConnectionVariable} to run against the approved loopback scratch database.";
+                Skip =
+                    $"Set {ConnectionVariable} to run against the approved loopback scratch database.";
         }
     }
 }

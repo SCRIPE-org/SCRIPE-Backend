@@ -15,7 +15,9 @@ public class FieldOptionRepository : Repository<FieldOption, Guid>, IFieldOption
         : base(context) { }
 
     public async Task<IReadOnlyList<FieldOption>> GetByVersionIdsAsync(
-        IReadOnlyCollection<Guid> fieldVersionIds, CancellationToken ct = default)
+        IReadOnlyCollection<Guid> fieldVersionIds,
+        CancellationToken ct = default
+    )
     {
         return await AsNoTrackingIgnoreFilters()
             .Where(o => fieldVersionIds.Contains(o.FieldVersionId))
@@ -23,7 +25,9 @@ public class FieldOptionRepository : Repository<FieldOption, Guid>, IFieldOption
     }
 
     public async Task<IReadOnlyList<Guid>> GetIdsByVersionIdsIncludingDeletedAsync(
-        IReadOnlyCollection<Guid> fieldVersionIds, CancellationToken ct = default)
+        IReadOnlyCollection<Guid> fieldVersionIds,
+        CancellationToken ct = default
+    )
     {
         if (fieldVersionIds.Count == 0)
         {
@@ -32,10 +36,10 @@ public class FieldOptionRepository : Repository<FieldOption, Guid>, IFieldOption
 
         // DbSet directly: every base helper appends !IsDeleted, which is what this skips.
         // IgnoreQueryFilters is NOT called, so the tenant filter still applies.
-        return await DbSet.AsNoTracking()
+        return await DbSet
+            .AsNoTracking()
             .Where(o => fieldVersionIds.Contains(o.FieldVersionId))
             .Select(o => o.Id)
             .ToListAsync(ct);
     }
-
 }

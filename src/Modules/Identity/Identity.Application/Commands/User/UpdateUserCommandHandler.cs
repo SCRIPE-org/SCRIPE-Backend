@@ -1,9 +1,9 @@
-using Identity.Application.Abstractions;
+using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
-using AstraFlow.Mediator;
 using Core.Domain.Abstractions;
+using Identity.Application.Abstractions;
 using Identity.Domain.Interfaces;
 
 namespace Identity.Application.Commands.User;
@@ -19,6 +19,9 @@ public sealed class UpdateUserCommandHandler : IRequestHandler<UpdateUserCommand
     private readonly IDataScopeService _dataScopeService;
     private readonly ILocalizer _l;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="UpdateUserCommandHandler"/>.
+    /// </summary>
     public UpdateUserCommandHandler(
         IUserRepository userRepository,
         IIdEncryptionService idEncryption,
@@ -34,6 +37,9 @@ public sealed class UpdateUserCommandHandler : IRequestHandler<UpdateUserCommand
         _l = localizer;
     }
 
+    /// <summary>
+    /// Updates profile attributes for an existing end user.
+    /// </summary>
     public async Task<Result> Handle(UpdateUserCommand request, CancellationToken ct)
     {
         var idDecrypted = _idEncryption.TryDecrypt(request.Id);
@@ -50,6 +56,22 @@ public sealed class UpdateUserCommandHandler : IRequestHandler<UpdateUserCommand
         if (user == null || user.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, _l.NotFound("user"));
+        }
+
+        if (
+            request.RowVersion is { Length: > 0 }
+            && user.RowVersion is { Length: > 0 }
+            && !user.RowVersion.SequenceEqual(request.RowVersion)
+        )
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
         }
 
         // Validate Data Scope
@@ -83,7 +105,22 @@ public sealed class UpdateUserCommandHandler : IRequestHandler<UpdateUserCommand
         if (request.City != null)
             user.City = request.City;
 
-        await _unitOfWork.SaveChangesAsync(ct);
+        user.AdvanceRowVersion();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            var conflictMsg = _l["entity.concurrencyConflict"];
+            return Error.Conflict(
+                ErrorCodes.ConcurrencyConflict,
+                string.IsNullOrWhiteSpace(conflictMsg)
+                || conflictMsg == "entity.concurrencyConflict"
+                    ? "The user record was modified by another operation. Please refresh and retry."
+                    : conflictMsg
+            );
+        }
         return Result.Success();
     }
 }

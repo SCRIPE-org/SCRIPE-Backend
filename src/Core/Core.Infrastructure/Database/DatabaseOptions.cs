@@ -31,8 +31,7 @@ public class DatabaseOptions
     /// Whether single-database mode is active.
     /// When true, all modules share the physical ConnectionString while strictly enforcing per-module isolated schemas.
     /// </summary>
-    public bool IsSingleDatabase =>
-        Mode.Equals("Single", StringComparison.OrdinalIgnoreCase);
+    public bool IsSingleDatabase => Mode.Equals("Single", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Database provider (SqlServer, Oracle, PostgreSql)
@@ -61,6 +60,46 @@ public class DatabaseOptions
     /// Command timeout in seconds
     /// </summary>
     public int CommandTimeout { get; set; } = 30;
+
+    /// <summary>
+    /// Log real parameter values and entity data in EF Core logs/exceptions (PII, tenant IDs, payloads).
+    /// Defaults to false (secure by default). Enable only in Development via configuration
+    /// (<c>Database:EnableSensitiveDataLogging</c> or env var <c>Database__EnableSensitiveDataLogging</c>).
+    /// Ignored in Production unless <see cref="AllowSensitiveDataLoggingInProduction"/> is also true.
+    /// </summary>
+    public bool EnableSensitiveDataLogging { get; set; } = false;
+
+    /// <summary>
+    /// Break-glass switch permitting <see cref="EnableSensitiveDataLogging"/> in Production
+    /// (e.g. short-lived incident diagnosis). Defaults to false; every use should be audited.
+    /// </summary>
+    public bool AllowSensitiveDataLoggingInProduction { get; set; } = false;
+
+    /// <summary>
+    /// Include detailed EF Core diagnostics (e.g. column/property names) in exception messages.
+    /// Defaults to false; recommended only in non-production environments.
+    /// </summary>
+    public bool EnableDetailedErrors { get; set; } = false;
+
+    /// <summary>
+    /// Effective sensitive-data logging decision after applying the production guard.
+    /// </summary>
+    public bool IsSensitiveDataLoggingEffective
+    {
+        get
+        {
+            if (!EnableSensitiveDataLogging)
+                return false;
+
+            var env =
+                Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+                ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+                ?? "Production";
+
+            return !env.Equals("Production", StringComparison.OrdinalIgnoreCase)
+                || AllowSensitiveDataLoggingInProduction;
+        }
+    }
 
     /// <summary>
     /// Schema name (for multi-schema support)
@@ -158,6 +197,9 @@ public class DatabaseOptions
     /// </summary>
     public DatabaseProvider GetModuleProvider(string? moduleName = null)
     {
+        if (IsSingleDatabase)
+            return GetProvider();
+
         if (
             !string.IsNullOrEmpty(moduleName)
             && Modules.TryGetValue(moduleName, out var moduleOpts)

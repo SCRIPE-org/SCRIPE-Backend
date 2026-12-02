@@ -1,8 +1,9 @@
-using Entitlements.Application.Queries.Analytics.GetCohortAnalysis;
+using AstraFlow.Mediator;
+using Core.Application.Abstractions;
 using Core.Application.Authorization;
 using Core.Application.Common;
-using AstraFlow.Mediator;
 using Entitlements.Application.DTOs;
+using Entitlements.Application.Queries.Analytics.GetCohortAnalysis;
 using Entitlements.Domain.Interfaces;
 
 namespace Entitlements.Application.Queries.Analytics.GetCohortAnalysis;
@@ -17,15 +18,23 @@ public sealed class GetCohortAnalysisQueryHandler
 {
     private readonly IAnalyticsSnapshotRepository _snapshotRepo;
     private readonly IPermissionChecker _permissionChecker;
+    private readonly ITenantInfoResolver? _tenantInfoResolver;
 
-    public GetCohortAnalysisQueryHandler(IAnalyticsSnapshotRepository snapshotRepo, IPermissionChecker permissionChecker)
+    public GetCohortAnalysisQueryHandler(
+        IAnalyticsSnapshotRepository snapshotRepo,
+        IPermissionChecker permissionChecker,
+        ITenantInfoResolver? tenantInfoResolver = null
+    )
     {
         _snapshotRepo = snapshotRepo;
         _permissionChecker = permissionChecker;
+        _tenantInfoResolver = tenantInfoResolver;
     }
 
     public async Task<Result<CohortAnalysisResponse>> Handle(
-        GetCohortAnalysisQuery request, CancellationToken ct)
+        GetCohortAnalysisQuery request,
+        CancellationToken ct
+    )
     {
         // This query has no tenant-scoping option at all — a cross-tenant retention matrix is
         // inherently platform-wide. Platform-admin only. See
@@ -33,14 +42,24 @@ public sealed class GetCohortAnalysisQueryHandler
         if (_permissionChecker.GetCurrentTenantId().HasValue)
         {
             return Result.Failure<CohortAnalysisResponse>(
-                Error.Forbidden("Analytics.PlatformWideForbidden", "Platform-wide analytics require platform admin access."));
+                Error.Forbidden(
+                    "Analytics.PlatformWideForbidden",
+                    "Platform-wide analytics require platform admin access."
+                )
+            );
         }
 
         var now = DateTime.UtcNow;
         var cohortStart = request.CohortStart ?? now.AddMonths(-12);
         var cohortEnd = request.CohortEnd ?? now;
 
-        var allSnapshots = await _snapshotRepo.GetCohortDataAsync(cohortStart, cohortEnd, ct);
+        var internalIds =
+            _tenantInfoResolver != null
+                ? await _tenantInfoResolver.GetInternalTenantIdsAsync(ct)
+                : new HashSet<Guid>();
+        var allSnapshots = (await _snapshotRepo.GetCohortDataAsync(cohortStart, cohortEnd, ct))
+            .Where(s => !internalIds.Contains(s.TenantId))
+            .ToList();
 
         // Group snapshots by tenant, find each tenant's first active month (cohort month)
         var tenantGroups = allSnapshots
@@ -52,9 +71,11 @@ public sealed class GetCohortAnalysisQueryHandler
         var cohortMap = new Dictionary<DateTime, List<Guid>>();
         foreach (var group in tenantGroups)
         {
-            var firstActive = group.OrderBy(s => s.Month)
+            var firstActive = group
+                .OrderBy(s => s.Month)
                 .FirstOrDefault(s => s.ActiveSubscriptions > 0);
-            if (firstActive == null) continue;
+            if (firstActive == null)
+                continue;
 
             var cohortMonth = firstActive.Month;
             if (!cohortMap.ContainsKey(cohortMonth))
@@ -78,13 +99,15 @@ public sealed class GetCohortAnalysisQueryHandler
             {
                 var targetMonth = cohortMonth.AddMonths(i);
                 var activeInMonth = allSnapshots.Count(s =>
-                    tenantIds.Contains(s.TenantId) &&
-                    s.Month == targetMonth &&
-                    s.ActiveSubscriptions > 0);
+                    tenantIds.Contains(s.TenantId)
+                    && s.Month == targetMonth
+                    && s.ActiveSubscriptions > 0
+                );
 
-                var retention = initialCount > 0
-                    ? Math.Round((decimal)activeInMonth / initialCount * 100, 1)
-                    : 0m;
+                var retention =
+                    initialCount > 0
+                        ? Math.Round((decimal)activeInMonth / initialCount * 100, 1)
+                        : 0m;
 
                 cells.Add(new CohortCell(i, activeInMonth, retention));
             }
@@ -92,10 +115,8 @@ public sealed class GetCohortAnalysisQueryHandler
             cohortRows.Add(new CohortRow(cohortMonth, initialCount, cells));
         }
 
-        return Result.Success<CohortAnalysisResponse>(new CohortAnalysisResponse
-        {
-            Cohorts = cohortRows,
-            MaxMonthsTracked = maxMonths,
-        });
+        return Result.Success<CohortAnalysisResponse>(
+            new CohortAnalysisResponse { Cohorts = cohortRows, MaxMonthsTracked = maxMonths }
+        );
     }
 }

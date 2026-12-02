@@ -24,11 +24,7 @@ namespace Core.Domain.ReferenceData;
 /// <summary>
 /// Represents the Bcp47Language type.
 /// </summary>
-public sealed record Bcp47Language(
-    string Subtag,
-    string NameEn,
-    string? NameAr,
-    string? Scope);
+public sealed record Bcp47Language(string Subtag, string NameEn, string? NameAr, string? Scope);
 
 /// <summary>
 /// The vendored BCP 47 language-subtag catalog. Rows live in the generated
@@ -59,11 +55,13 @@ public sealed record Bcp47Language(
 /// </summary>
 public static partial class Bcp47
 {
-    private static readonly Lazy<IReadOnlyList<Bcp47Language>> AllLazy =
-        new(() => new ReadOnlyCollection<Bcp47Language>(Rows));
+    private static readonly Lazy<IReadOnlyList<Bcp47Language>> AllLazy = new(() =>
+        new ReadOnlyCollection<Bcp47Language>(Rows)
+    );
 
-    private static readonly Lazy<FrozenDictionary<string, Bcp47Language>> BySubtagIndex =
-        new(() => Rows.ToFrozenDictionary(l => l.Subtag, StringComparer.OrdinalIgnoreCase));
+    private static readonly Lazy<FrozenDictionary<string, Bcp47Language>> BySubtagIndex = new(() =>
+        Rows.ToFrozenDictionary(l => l.Subtag, StringComparer.OrdinalIgnoreCase)
+    );
 
     /// <summary>Every non-deprecated two-letter language subtag, ordered by subtag.</summary>
     public static IReadOnlyList<Bcp47Language> AllLanguages => AllLazy.Value;
