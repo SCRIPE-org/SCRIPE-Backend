@@ -277,8 +277,11 @@ public class HrmsOverviewTests
             .Returns((rows, 1));
         branchReader.GetByIdAsync(_tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, _tenantId, "Alexandria Hub", "ALX", true));
+        var deptSummary = new DepartmentSummary(deptId, _tenantId, "Product", branchId, true, "PRD", "Product", "المنتج");
         deptReader.GetByIdAsync(_tenantId, deptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(deptId, _tenantId, "Product", branchId, true, "PRD", "Product", "المنتج"));
+            .Returns(deptSummary);
+        deptReader.GetByIdsAsync(_tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, DepartmentSummary> { [deptId] = deptSummary });
 
         var handler = new GetWorkforceCensusReportQueryHandler(
             _overviewRepo, _idEncryption, branchReader, deptReader, _currentUser);

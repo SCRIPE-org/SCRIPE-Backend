@@ -201,6 +201,7 @@ public sealed class ApproveLeaveRequestCommandHandler
     private readonly SecureIdMapper _ids;
     private readonly IAttendanceRecordRepository? _attendanceRepository;
     private readonly IScheduleAwareLeaveCalculator? _scheduleCalculator;
+    private readonly INotificationService? _notificationService;
 
     public ApproveLeaveRequestCommandHandler(
         ILeaveRequestRepository requestRepository,
@@ -213,7 +214,8 @@ public sealed class ApproveLeaveRequestCommandHandler
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
         IAttendanceRecordRepository? attendanceRepository = null,
-        IScheduleAwareLeaveCalculator? scheduleCalculator = null)
+        IScheduleAwareLeaveCalculator? scheduleCalculator = null,
+        INotificationService? notificationService = null)
     {
         _requestRepository = requestRepository;
         _staffRepository = staffRepository;
@@ -226,6 +228,7 @@ public sealed class ApproveLeaveRequestCommandHandler
         _ids = ids;
         _attendanceRepository = attendanceRepository;
         _scheduleCalculator = scheduleCalculator;
+        _notificationService = notificationService;
     }
 
     public async Task<Result<LeaveRequestResponse>> Handle(ApproveLeaveRequestCommand command, CancellationToken ct)
@@ -423,6 +426,25 @@ public sealed class ApproveLeaveRequestCommandHandler
         _requestRepository.Update(leaveRequest);
         await _uow.SaveChangesAsync(ct);
 
+        if (_notificationService is not null && staff.IdentityUserId is Guid targetUserId && targetUserId != Guid.Empty)
+        {
+            await _notificationService.SendAsync(
+                title: "Leave Request Approved",
+                body: $"Your {leaveType.NameEn} request ({leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd}) has been approved.",
+                type: Core.Domain.Enums.NotificationType.Success,
+                target: Core.Domain.Enums.NotificationTarget.User,
+                userId: targetUserId,
+                tenantId: leaveRequest.TenantId,
+                category: Core.Domain.Enums.NotificationCategory.Activity,
+                actionUrl: "/hrms/leaves",
+                ct: ct,
+                idempotencyKey: $"hrms:leave-request:{leaveRequest.Id}:approved",
+                titleEn: "Leave Request Approved",
+                titleAr: "تمت الموافقة على طلب الإجازة",
+                bodyEn: $"Your {leaveType.NameEn} request ({leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd}) has been approved.",
+                bodyAr: $"تمت الموافقة على طلب إجازة {leaveType.NameAr} ({leaveRequest.StartDate:yyyy-MM-dd} إلى {leaveRequest.EndDate:yyyy-MM-dd}).");
+        }
+
         var dto = leaveRequest.ToResponse(_ids);
         return Result.Success(dto with
         {
@@ -457,6 +479,7 @@ public sealed class RejectLeaveRequestCommandHandler
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
+    private readonly INotificationService? _notificationService;
 
     public RejectLeaveRequestCommandHandler(
         ILeaveRequestRepository requestRepository,
@@ -465,7 +488,8 @@ public sealed class RejectLeaveRequestCommandHandler
         IHrmsUnitOfWork uow,
         ICurrentUser currentUser,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids)
+        SecureIdMapper ids,
+        INotificationService? notificationService = null)
     {
         _requestRepository = requestRepository;
         _staffRepository = staffRepository;
@@ -474,6 +498,7 @@ public sealed class RejectLeaveRequestCommandHandler
         _currentUser = currentUser;
         _idEncryption = idEncryption;
         _ids = ids;
+        _notificationService = notificationService;
     }
 
     public async Task<Result<LeaveRequestResponse>> Handle(RejectLeaveRequestCommand command, CancellationToken ct)
@@ -508,6 +533,27 @@ public sealed class RejectLeaveRequestCommandHandler
 
         _requestRepository.Update(leaveRequest);
         await _uow.SaveChangesAsync(ct);
+
+        if (_notificationService is not null && staff?.IdentityUserId is Guid targetUserId && targetUserId != Guid.Empty)
+        {
+            var typeNameEn = leaveType?.NameEn ?? "Leave";
+            var typeNameAr = leaveType?.NameAr ?? "الإجازة";
+            await _notificationService.SendAsync(
+                title: "Leave Request Rejected",
+                body: $"Your {typeNameEn} request ({leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd}) was rejected: {leaveRequest.DecisionReason}",
+                type: Core.Domain.Enums.NotificationType.Warning,
+                target: Core.Domain.Enums.NotificationTarget.User,
+                userId: targetUserId,
+                tenantId: leaveRequest.TenantId,
+                category: Core.Domain.Enums.NotificationCategory.Activity,
+                actionUrl: "/hrms/leaves",
+                ct: ct,
+                idempotencyKey: $"hrms:leave-request:{leaveRequest.Id}:rejected",
+                titleEn: "Leave Request Rejected",
+                titleAr: "تم رفض طلب الإجازة",
+                bodyEn: $"Your {typeNameEn} request ({leaveRequest.StartDate:yyyy-MM-dd} to {leaveRequest.EndDate:yyyy-MM-dd}) was rejected: {leaveRequest.DecisionReason}",
+                bodyAr: $"تم رفض طلب إجازة {typeNameAr} ({leaveRequest.StartDate:yyyy-MM-dd} إلى {leaveRequest.EndDate:yyyy-MM-dd}): {leaveRequest.DecisionReason}");
+        }
 
         var dto = leaveRequest.ToResponse(_ids);
         return Result.Success(dto with

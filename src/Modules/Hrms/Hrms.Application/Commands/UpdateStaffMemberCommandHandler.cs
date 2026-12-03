@@ -416,7 +416,7 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
         }
         else if (request.Phone is not null)
         {
-            entity.Phone = Hrms.Application.Common.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(request.Phone);
+            entity.Phone = Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(request.Phone);
         }
 
         if (ShouldClear(nameof(UpdateStaffMemberCommand.JobTitle)) || request.JobTitle == "" ||

@@ -40,4 +40,35 @@ public sealed class DepartmentReader : IDepartmentReader
             department.NameEn,
             department.NameAr);
     }
+
+    public async Task<IReadOnlyDictionary<Guid, DepartmentSummary>> GetByIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> departmentIds,
+        CancellationToken ct = default)
+    {
+        var map = new Dictionary<Guid, DepartmentSummary>();
+        if (departmentIds is null || tenantId == Guid.Empty)
+        {
+            return map;
+        }
+
+        var departments = await _repository.GetByIdsAsync(tenantId, departmentIds, ct);
+        foreach (var department in departments)
+        {
+            var displayName = !string.IsNullOrWhiteSpace(department.NameEn)
+                ? department.NameEn
+                : department.Name;
+            map[department.Id] = new DepartmentSummary(
+                department.Id,
+                tenantId,
+                displayName,
+                department.BranchId,
+                department.IsActive,
+                department.Code,
+                department.NameEn,
+                department.NameAr);
+        }
+
+        return map;
+    }
 }

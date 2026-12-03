@@ -150,5 +150,5 @@ internal static class CandidateReferenceValidationHelper
         };
 
     public static bool IsValidPhone(string? phone) =>
-        Hrms.Application.Common.EgyptPhoneAndNationalIdValidator.IsValidPhone(phone);
+        Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.IsValidPhone(phone);
 }

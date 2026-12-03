@@ -2,6 +2,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Assertions;
 using Core.Application.Abstractions;
 using Core.Application.Localization;
+using Core.Domain.Utilities;
 using Hrms.Application.Abstractions;
 using Hrms.Application.Commands;
 using Hrms.Application.Commands.PersonalRecords;

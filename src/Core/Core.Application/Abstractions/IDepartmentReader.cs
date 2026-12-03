@@ -21,4 +21,30 @@ public record DepartmentSummary(
 public interface IDepartmentReader
 {
     Task<Result<DepartmentSummary>> GetByIdAsync(Guid tenantId, Guid departmentId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Resolves multiple departments for a single tenant in one batched query.
+    /// </summary>
+    async Task<IReadOnlyDictionary<Guid, DepartmentSummary>> GetByIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> departmentIds,
+        CancellationToken ct = default)
+    {
+        var results = new Dictionary<Guid, DepartmentSummary>();
+        if (departmentIds is null || tenantId == Guid.Empty)
+        {
+            return results;
+        }
+
+        foreach (var departmentId in departmentIds.Distinct())
+        {
+            var res = await GetByIdAsync(tenantId, departmentId, ct);
+            if (res.IsSuccess && res.Value is not null)
+            {
+                results[departmentId] = res.Value;
+            }
+        }
+
+        return results;
+    }
 }

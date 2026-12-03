@@ -209,17 +209,43 @@ public sealed class GetWorkforceCensusReportQueryHandler
         var deptNames = new Dictionary<Guid, string>();
         if (_departmentReader != null && tenantId.HasValue && tenantId.Value != Guid.Empty)
         {
-            foreach (var dId in items.Where(i => i.PrimaryDepartmentId.HasValue).Select(i => i.PrimaryDepartmentId!.Value).Distinct())
+            var deptIds = items
+                .Where(i => i.PrimaryDepartmentId.HasValue)
+                .Select(i => i.PrimaryDepartmentId!.Value)
+                .Distinct()
+                .ToList();
+
+            if (deptIds.Count > 0)
             {
-                var deptRes = await _departmentReader.GetByIdAsync(tenantId.Value, dId, ct);
-                if (deptRes.IsSuccess && deptRes.Value != null)
+                var batched = await _departmentReader.GetByIdsAsync(tenantId.Value, deptIds, ct);
+                if (batched is { Count: > 0 })
                 {
-                    var resolved = !string.IsNullOrWhiteSpace(deptRes.Value.NameEn)
-                        ? deptRes.Value.NameEn
-                        : deptRes.Value.Name;
-                    if (!string.IsNullOrWhiteSpace(resolved))
+                    foreach (var (dId, summary) in batched)
                     {
-                        deptNames[dId] = resolved;
+                        var resolved = !string.IsNullOrWhiteSpace(summary.NameEn)
+                            ? summary.NameEn
+                            : summary.Name;
+                        if (!string.IsNullOrWhiteSpace(resolved))
+                        {
+                            deptNames[dId] = resolved;
+                        }
+                    }
+                }
+                else
+                {
+                    foreach (var dId in deptIds)
+                    {
+                        var deptRes = await _departmentReader.GetByIdAsync(tenantId.Value, dId, ct);
+                        if (deptRes.IsSuccess && deptRes.Value != null)
+                        {
+                            var resolved = !string.IsNullOrWhiteSpace(deptRes.Value.NameEn)
+                                ? deptRes.Value.NameEn
+                                : deptRes.Value.Name;
+                            if (!string.IsNullOrWhiteSpace(resolved))
+                            {
+                                deptNames[dId] = resolved;
+                            }
+                        }
                     }
                 }
             }

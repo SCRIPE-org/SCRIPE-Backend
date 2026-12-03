@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 
-namespace Hrms.Application.Common;
+namespace Core.Domain.Utilities;
 
 /// <summary>
-/// Shared validator and normalizer for Egypt-first and international phone numbers,
+/// Shared validator and normalizer for Egypt-first and international E.164 phone numbers,
 /// as well as official Egyptian 14-digit National ID rules.
 /// </summary>
 public static partial class EgyptPhoneAndNationalIdValidator
@@ -96,7 +96,7 @@ public static partial class EgyptPhoneAndNationalIdValidator
                 return ValidateEgyptSubscriberDigits(rest, allowEgyptianLandline);
             }
 
-            // Other international country codes: E.164 digits validated above (do not apply Egypt 11-digit rule)
+            // Other international country codes: E.164 digits validated above
             return (true, "+" + digits, null);
         }
 

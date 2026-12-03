@@ -143,7 +143,7 @@ public sealed class CreateCandidateCommandHandler : IRequestHandler<CreateCandid
             CandidateCode = candidateCode,
             FullName = request.FullName.Trim(),
             Email = request.Email?.Trim(),
-            Phone = Hrms.Application.Common.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(request.Phone),
+            Phone = Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(request.Phone),
             JobDefinitionId = refs.JobDefinitionId,
             AppliedJobTitle = refs.ResolvedJobTitle,
             JobGradeId = refs.JobGradeId,
@@ -343,7 +343,7 @@ public sealed class UpdateCandidateCommandHandler : IRequestHandler<UpdateCandid
 
         candidate.FullName = request.FullName.Trim();
         candidate.Email = request.Email?.Trim();
-        candidate.Phone = Hrms.Application.Common.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(request.Phone);
+        candidate.Phone = Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(request.Phone);
         candidate.JobDefinitionId = refs.JobDefinitionId;
         candidate.AppliedJobTitle = refs.ResolvedJobTitle;
         candidate.JobGradeId = refs.JobGradeId;

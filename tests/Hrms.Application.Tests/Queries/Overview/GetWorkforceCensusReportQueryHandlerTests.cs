@@ -30,9 +30,11 @@ public sealed class GetWorkforceCensusReportQueryHandlerTests
 
         _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(Result<BranchSummary>.Success(new BranchSummary(branchId, tenantId, "Gezira Main Campus", null, true)));
+        var deptSummary = new DepartmentSummary(deptId, tenantId, "First Team", branchId, true, "DEPT-FTEA", "First Team", "الفريق الأول");
         _deptReader.GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
-            .Returns(Result<DepartmentSummary>.Success(
-                new DepartmentSummary(deptId, tenantId, "First Team", branchId, true, "DEPT-FTEA", "First Team", "الفريق الأول")));
+            .Returns(Result<DepartmentSummary>.Success(deptSummary));
+        _deptReader.GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, DepartmentSummary> { [deptId] = deptSummary });
 
         var row = new WorkforceCensusRow(
             staffId,

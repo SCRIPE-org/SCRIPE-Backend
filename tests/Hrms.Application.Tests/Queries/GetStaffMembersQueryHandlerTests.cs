@@ -67,8 +67,11 @@ public sealed class GetStaffMembersQueryHandlerTests
         _branchReader.GetByIdAsync(tenantId, branchId, Arg.Any<CancellationToken>())
             .Returns(new BranchSummary(branchId, tenantId, "Zamalek HQ", "ZHQ", true));
 
+        var summary = new DepartmentSummary(deptId, tenantId, "Human Resources", branchId, true, "HR", "Human Resources", "الموارد البشرية");
         _departmentReader.GetByIdAsync(tenantId, deptId, Arg.Any<CancellationToken>())
-            .Returns(new DepartmentSummary(deptId, tenantId, "Human Resources", branchId, true, "HR", "Human Resources", "الموارد البشرية"));
+            .Returns(summary);
+        _departmentReader.GetByIdsAsync(tenantId, Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, DepartmentSummary> { [deptId] = summary });
 
         // Act
         var result = await _handler.Handle(new GetStaffMembersQuery(), CancellationToken.None);

@@ -244,4 +244,21 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
             .Set<Team>()
             .AnyAsync(e => e.DepartmentId == departmentId && !e.IsDeleted, ct);
     }
+
+    public async Task<IReadOnlyList<Department>> GetByIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> departmentIds,
+        CancellationToken ct = default)
+    {
+        var ids = departmentIds.Distinct().ToList();
+        if (ids.Count == 0 || tenantId == Guid.Empty)
+        {
+            return Array.Empty<Department>();
+        }
+
+        return await Context.Set<Department>()
+            .AsNoTracking()
+            .Where(d => ids.Contains(d.Id) && d.TenantId == tenantId && !d.IsDeleted)
+            .ToListAsync(ct);
+    }
 }

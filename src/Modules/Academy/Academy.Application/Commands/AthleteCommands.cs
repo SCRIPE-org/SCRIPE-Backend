@@ -395,7 +395,43 @@ public sealed class RegisterChildAthleteCommandHandler
             );
         }
 
+        var guardianPhoneCheck = EgyptPhoneAndNationalIdValidator.ValidateAndNormalizePhone(
+            request.GuardianPhone
+        );
+        if (!guardianPhoneCheck.IsValid || string.IsNullOrWhiteSpace(guardianPhoneCheck.Normalized))
+        {
+            return Result.Failure<AthleteDto>(
+                Error.Validation("GuardianPhone", guardianPhoneCheck.ErrorMessage ?? "Invalid guardian phone number.")
+            );
+        }
+
+        var emergencyPhoneCheck = EgyptPhoneAndNationalIdValidator.ValidateAndNormalizePhone(
+            request.EmergencyContactPhone
+        );
+        if (!emergencyPhoneCheck.IsValid)
+        {
+            return Result.Failure<AthleteDto>(
+                Error.Validation("EmergencyContactPhone", emergencyPhoneCheck.ErrorMessage ?? "Invalid emergency contact phone number.")
+            );
+        }
+
         var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
+        if (
+            string.Equals(tenantInfo?.CountryCode, "EG", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(request.NationalId)
+        )
+        {
+            var nationalIdCheck = EgyptPhoneAndNationalIdValidator.ValidateEgyptianNationalId(
+                request.NationalId
+            );
+            if (!nationalIdCheck.IsValid)
+            {
+                return Result.Failure<AthleteDto>(
+                    Error.Validation("NationalId", nationalIdCheck.ErrorMessage ?? "Invalid Egyptian National ID.")
+                );
+            }
+        }
+
         var fullNameEn = $"{request.FirstNameEn.Trim()} {request.LastNameEn.Trim()}";
         var dupError = await AthleteRegistrationHelpers.CheckDuplicateCandidateAsync(
             tenantId,
@@ -437,8 +473,8 @@ public sealed class RegisterChildAthleteCommandHandler
             familyName: null,
             dateOfBirth: null,
             isMinor: false,
-            phone: request.GuardianPhone.Trim(),
-            idempotencyKey: $"guardian_{request.GuardianPhone.Trim()}",
+            phone: guardianPhoneCheck.Normalized,
+            idempotencyKey: $"guardian_{guardianPhoneCheck.Normalized}",
             ct: ct
         );
 
@@ -509,10 +545,10 @@ public sealed class RegisterChildAthleteCommandHandler
             IsMinor = AgePolicy.IsMinor(request.DateOfBirth, today, 18),
             NationalId = request.NationalId?.Trim(),
             GuardianName = request.GuardianName.Trim(),
-            GuardianPhone = request.GuardianPhone.Trim(),
+            GuardianPhone = guardianPhoneCheck.Normalized,
             GuardianRelationship = request.GuardianRelationship.Trim(),
             EmergencyContactName = request.EmergencyContactName?.Trim(),
-            EmergencyContactPhone = request.EmergencyContactPhone?.Trim(),
+            EmergencyContactPhone = emergencyPhoneCheck.Normalized,
             MedicalClearanceSigned = request.MedicalClearanceSigned,
             MedicalNotes = request.MedicalNotes?.Trim(),
             GuardianConsentSigned = request.GuardianConsentSigned,
@@ -664,13 +700,49 @@ public sealed class RegisterAdultAthleteCommandHandler
             );
         }
 
+        var phoneCheck = EgyptPhoneAndNationalIdValidator.ValidateAndNormalizePhone(
+            request.PhoneNumber
+        );
+        if (!phoneCheck.IsValid || string.IsNullOrWhiteSpace(phoneCheck.Normalized))
+        {
+            return Result.Failure<AthleteDto>(
+                Error.Validation("PhoneNumber", phoneCheck.ErrorMessage ?? "Contact phone number is required and must be valid for adult athletes.")
+            );
+        }
+
+        var emergencyPhoneCheck = EgyptPhoneAndNationalIdValidator.ValidateAndNormalizePhone(
+            request.EmergencyContactPhone
+        );
+        if (!emergencyPhoneCheck.IsValid)
+        {
+            return Result.Failure<AthleteDto>(
+                Error.Validation("EmergencyContactPhone", emergencyPhoneCheck.ErrorMessage ?? "Invalid emergency contact phone number.")
+            );
+        }
+
         var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
+        if (
+            string.Equals(tenantInfo?.CountryCode, "EG", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(request.NationalId)
+        )
+        {
+            var nationalIdCheck = EgyptPhoneAndNationalIdValidator.ValidateEgyptianNationalId(
+                request.NationalId
+            );
+            if (!nationalIdCheck.IsValid)
+            {
+                return Result.Failure<AthleteDto>(
+                    Error.Validation("NationalId", nationalIdCheck.ErrorMessage ?? "Invalid Egyptian National ID.")
+                );
+            }
+        }
+
         var fullNameEn = $"{request.FirstNameEn.Trim()} {request.LastNameEn.Trim()}";
         var dupError = await AthleteRegistrationHelpers.CheckDuplicateCandidateAsync(
             tenantId,
             fullNameEn,
             request.DateOfBirth,
-            request.PhoneNumber.Trim(),
+            phoneCheck.Normalized,
             tenantInfo?.CountryCode,
             _athleteRepository,
             ct
@@ -687,7 +759,7 @@ public sealed class RegisterAdultAthleteCommandHandler
             request.LastNameEn.Trim(),
             request.DateOfBirth,
             isMinor: false,
-            phone: request.PhoneNumber.Trim(),
+            phone: phoneCheck.Normalized,
             idempotencyKey: request.NationalId,
             ct: ct
         );
@@ -741,7 +813,7 @@ public sealed class RegisterAdultAthleteCommandHandler
             GuardianPartyId = null,
             PrimaryBranchId = request.PrimaryBranchId,
             MembershipNumber = membershipNumber,
-            PhoneNumber = request.PhoneNumber.Trim(),
+            PhoneNumber = phoneCheck.Normalized,
             QrCodeToken = qrCodeToken,
             FirstNameEn = request.FirstNameEn.Trim(),
             LastNameEn = request.LastNameEn.Trim(),
@@ -755,7 +827,7 @@ public sealed class RegisterAdultAthleteCommandHandler
             GuardianPhone = null,
             GuardianRelationship = null,
             EmergencyContactName = request.EmergencyContactName?.Trim(),
-            EmergencyContactPhone = request.EmergencyContactPhone?.Trim(),
+            EmergencyContactPhone = emergencyPhoneCheck.Normalized,
             MedicalClearanceSigned = request.MedicalClearanceSigned,
             MedicalNotes = request.MedicalNotes?.Trim(),
             GuardianConsentSigned = false,
@@ -1055,7 +1127,43 @@ public sealed class LinkSiblingAthleteCommandHandler
             );
         }
 
+        var guardianPhoneCheck = EgyptPhoneAndNationalIdValidator.ValidateAndNormalizePhone(
+            request.GuardianPhone
+        );
+        if (!guardianPhoneCheck.IsValid || string.IsNullOrWhiteSpace(guardianPhoneCheck.Normalized))
+        {
+            return Result.Failure<AthleteDto>(
+                Error.Validation("GuardianPhone", guardianPhoneCheck.ErrorMessage ?? "Invalid guardian phone number.")
+            );
+        }
+
+        var emergencyPhoneCheck = EgyptPhoneAndNationalIdValidator.ValidateAndNormalizePhone(
+            request.EmergencyContactPhone
+        );
+        if (!emergencyPhoneCheck.IsValid)
+        {
+            return Result.Failure<AthleteDto>(
+                Error.Validation("EmergencyContactPhone", emergencyPhoneCheck.ErrorMessage ?? "Invalid emergency contact phone number.")
+            );
+        }
+
         var tenantInfo = await _tenantInfoResolver.GetByIdAsync(tenantId, ct);
+        if (
+            string.Equals(tenantInfo?.CountryCode, "EG", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(request.NationalId)
+        )
+        {
+            var nationalIdCheck = EgyptPhoneAndNationalIdValidator.ValidateEgyptianNationalId(
+                request.NationalId
+            );
+            if (!nationalIdCheck.IsValid)
+            {
+                return Result.Failure<AthleteDto>(
+                    Error.Validation("NationalId", nationalIdCheck.ErrorMessage ?? "Invalid Egyptian National ID.")
+                );
+            }
+        }
+
         var fullNameEn = $"{request.FirstNameEn.Trim()} {request.LastNameEn.Trim()}";
         var dupError = await AthleteRegistrationHelpers.CheckDuplicateCandidateAsync(
             tenantId,
@@ -1150,10 +1258,10 @@ public sealed class LinkSiblingAthleteCommandHandler
             IsMinor = AgePolicy.IsMinor(request.DateOfBirth, today, 18),
             NationalId = request.NationalId?.Trim(),
             GuardianName = request.GuardianName.Trim(),
-            GuardianPhone = request.GuardianPhone.Trim(),
+            GuardianPhone = guardianPhoneCheck.Normalized,
             GuardianRelationship = request.GuardianRelationship.Trim(),
             EmergencyContactName = request.EmergencyContactName?.Trim(),
-            EmergencyContactPhone = request.EmergencyContactPhone?.Trim(),
+            EmergencyContactPhone = emergencyPhoneCheck.Normalized,
             MedicalClearanceSigned = request.MedicalClearanceSigned,
             MedicalNotes = request.MedicalNotes?.Trim(),
             GuardianConsentSigned = request.GuardianConsentSigned,

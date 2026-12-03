@@ -1,6 +1,8 @@
 using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
+using Core.Domain.Enums;
+using Core.Domain.Utilities;
 using Hrms.Application.Common;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Interfaces;
@@ -12,6 +14,9 @@ namespace Hrms.Application.Services;
 /// </summary>
 public sealed class StaffMemberCreationService : IStaffMemberCreationService
 {
+    private const string EmployeeSequenceKey = "hrms-employee";
+    private const string EmployeeSequencePattern = "EMP-{000000}";
+
     private readonly IStaffMemberRepository _repository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly IAdminReader _adminReader;
@@ -23,6 +28,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
     private readonly ILocalizer _l;
     private readonly IFeatureChecker _featureChecker;
     private readonly IEmploymentLifecycleChangeRepository? _lifecycleRepository;
+    private readonly ISequenceGenerator? _sequenceGenerator;
 
     public StaffMemberCreationService(
         IStaffMemberRepository repository,
@@ -35,7 +41,8 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         IJobGradeRepository jobGradeRepository,
         ILocalizer localizer,
         IFeatureChecker featureChecker,
-        IEmploymentLifecycleChangeRepository? lifecycleRepository = null)
+        IEmploymentLifecycleChangeRepository? lifecycleRepository = null,
+        ISequenceGenerator? sequenceGenerator = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -48,6 +55,7 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         _l = localizer;
         _featureChecker = featureChecker;
         _lifecycleRepository = lifecycleRepository;
+        _sequenceGenerator = sequenceGenerator;
     }
 
     public async Task<Result<StaffMemberCreationResult>> CreateAsync(
@@ -99,7 +107,46 @@ public sealed class StaffMemberCreationService : IStaffMemberCreationService
         string employeeCode;
         if (string.IsNullOrWhiteSpace(input.EmployeeCode))
         {
-            employeeCode = await _repository.GetNextEmployeeCodeAsync(tenantId, ct);
+            if (_sequenceGenerator is not null)
+            {
+                employeeCode = await _sequenceGenerator.NextAsync(
+                    tenantId,
+                    EmployeeSequenceKey,
+                    EmployeeSequencePattern,
+                    SequenceResetPeriod.None,
+                    ct);
+
+                // Ensure durability if existing tenant records predated SequenceGenerator seeding
+                if (await _repository.GetByCodeAsync(employeeCode, tenantId, ct) is not null)
+                {
+                    var fallbackCode = await _repository.GetNextEmployeeCodeAsync(tenantId, ct);
+                    if (fallbackCode.StartsWith("EMP-", StringComparison.OrdinalIgnoreCase) &&
+                        long.TryParse(fallbackCode.AsSpan(4), out var nextNumeric) &&
+                        nextNumeric > 1)
+                    {
+                        await _sequenceGenerator.EnsureFloorAsync(
+                            tenantId,
+                            EmployeeSequenceKey,
+                            nextNumeric - 1,
+                            SequenceResetPeriod.None,
+                            ct);
+                        employeeCode = await _sequenceGenerator.NextAsync(
+                            tenantId,
+                            EmployeeSequenceKey,
+                            EmployeeSequencePattern,
+                            SequenceResetPeriod.None,
+                            ct);
+                    }
+                    else
+                    {
+                        employeeCode = fallbackCode;
+                    }
+                }
+            }
+            else
+            {
+                employeeCode = await _repository.GetNextEmployeeCodeAsync(tenantId, ct);
+            }
         }
         else
         {

@@ -21,11 +21,11 @@ public sealed class BranchReader : IBranchReader
     {
         var branch = await _repository.GetByIdAsync(branchId, ct);
 
-        if (branch is null || branch.TenantId != tenantId)
+        if (branch is null || branch.IsDeleted || branch.TenantId != tenantId)
         {
             return Error.NotFound(ErrorCodes.NotFound, "The referenced branch was not found.");
         }
 
-        return new BranchSummary(branch.Id, tenantId, branch.Name, null, branch.IsActive);
+        return new BranchSummary(branch.Id, tenantId, branch.Name, null, branch.IsActive, branch.TimeZone);
     }
 }

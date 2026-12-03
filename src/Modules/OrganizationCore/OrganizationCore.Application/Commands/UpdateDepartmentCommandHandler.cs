@@ -3,8 +3,8 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Core.Domain.Abstractions;
+using Core.Application.Validation;
 using OrganizationCore.Application.Abstractions;
-using OrganizationCore.Application.Validation;
 using OrganizationCore.Domain.Interfaces;
 
 namespace OrganizationCore.Application.Commands;

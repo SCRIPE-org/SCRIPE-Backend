@@ -46,10 +46,10 @@ public sealed class UpsertStaffPersonalRecordCommandValidator : AbstractValidato
             });
 
             When(x => !PersonalRecordMaskingHelper.IsMaskedPlaceholder(x.Request.NationalId) &&
-                      Hrms.Application.Common.EgyptPhoneAndNationalIdValidator.IsEgyptianNationality(x.Request.Nationality), () =>
+                      Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.IsEgyptianNationality(x.Request.Nationality), () =>
             {
                 RuleFor(x => x.Request.NationalId!)
-                    .Must(id => Hrms.Application.Common.EgyptPhoneAndNationalIdValidator.IsValidEgyptianNationalId(id))
+                    .Must(id => Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.IsValidEgyptianNationalId(id))
                     .WithMessage("Invalid Egyptian National ID. Must be 14 digits with a valid century (2 or 3), calendar date of birth, and recognized governorate code.");
             });
         });
@@ -86,7 +86,7 @@ public sealed class UpsertStaffPersonalRecordCommandValidator : AbstractValidato
         {
             RuleFor(x => x.Request.EmergencyContactPhone!)
                 .MaximumLength(50)
-                .Must(phone => Hrms.Application.Common.EgyptPhoneAndNationalIdValidator.IsValidPhone(phone))
+                .Must(phone => Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.IsValidPhone(phone))
                 .WithMessage("Invalid emergency contact phone number. Egyptian mobiles must be 11 digits starting with 010, 011, 012, or 015 (or +201...); international numbers must use a valid country code.");
         });
 
@@ -214,7 +214,7 @@ public sealed class UpsertStaffPersonalRecordCommandHandler : IRequestHandler<Up
             return ibanError!;
         }
 
-        var normalizedEmergencyPhone = Hrms.Application.Common.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(req.EmergencyContactPhone);
+        var normalizedEmergencyPhone = Core.Domain.Utilities.EgyptPhoneAndNationalIdValidator.NormalizePhoneOrTrim(req.EmergencyContactPhone);
 
         if (resolvedNationalId != null && staff.TenantId.HasValue)
         {

@@ -227,18 +227,35 @@ public sealed class GetStaffMembersQueryHandler
         var departmentDetails = new Dictionary<Guid, DepartmentSummary>();
         if (_departmentReader != null)
         {
-            var deptGuids = items
-                .Where(x => x.PrimaryDepartmentId.HasValue && x.TenantId.HasValue)
-                .Select(x => (TenantId: x.TenantId!.Value, DepartmentId: x.PrimaryDepartmentId!.Value))
-                .Distinct()
+            var deptGroups = items
+                .Where(x => x.PrimaryDepartmentId.HasValue && x.TenantId.HasValue && x.TenantId.Value != Guid.Empty)
+                .GroupBy(x => x.TenantId!.Value)
                 .ToList();
 
-            foreach (var (tenantId, deptId) in deptGuids)
+            foreach (var group in deptGroups)
             {
-                var deptResult = await _departmentReader.GetByIdAsync(tenantId, deptId, ct);
-                if (deptResult.IsSuccess && deptResult.Value != null)
+                var ids = group.Select(x => x.PrimaryDepartmentId!.Value).Distinct().ToList();
+                var batched = await _departmentReader.GetByIdsAsync(group.Key, ids, ct);
+                if (batched is { Count: > 0 })
                 {
-                    departmentDetails[deptId] = deptResult.Value;
+                    foreach (var kvp in batched)
+                    {
+                        if (kvp.Value != null)
+                        {
+                            departmentDetails[kvp.Key] = kvp.Value;
+                        }
+                    }
+                }
+                else
+                {
+                    foreach (var deptId in ids)
+                    {
+                        var deptResult = await _departmentReader.GetByIdAsync(group.Key, deptId, ct);
+                        if (deptResult.IsSuccess && deptResult.Value != null)
+                        {
+                            departmentDetails[deptId] = deptResult.Value;
+                        }
+                    }
                 }
             }
         }

@@ -33,7 +33,8 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
         ICurrentUser currentUser,
         IFeatureChecker featureChecker,
         IEmploymentLifecycleChangeRepository? lifecycleRepository = null,
-        IStaffMemberCreationService? creationService = null)
+        IStaffMemberCreationService? creationService = null,
+        ISequenceGenerator? sequenceGenerator = null)
     {
         _idEncryption = idEncryption;
         _unitOfWork = unitOfWork;
@@ -49,7 +50,8 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
             jobGradeRepository,
             localizer,
             featureChecker,
-            lifecycleRepository);
+            lifecycleRepository,
+            sequenceGenerator);
     }
 
     public async Task<Result<string>> Handle(CreateStaffMemberCommand request, CancellationToken ct)

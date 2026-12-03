@@ -112,4 +112,24 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
     /// instead.
     /// </summary>
     Task<bool> HasChildrenAsync(Guid departmentId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Fetches non-deleted departments matching <paramref name="departmentIds"/> within <paramref name="tenantId"/> in one batched query.
+    /// </summary>
+    async Task<IReadOnlyList<Department>> GetByIdsAsync(
+        Guid tenantId,
+        IEnumerable<Guid> departmentIds,
+        CancellationToken ct = default)
+    {
+        var list = new List<Department>();
+        foreach (var id in departmentIds.Distinct())
+        {
+            var item = await GetByIdAsync(id, ct);
+            if (item is not null && !item.IsDeleted && item.TenantId == tenantId)
+            {
+                list.Add(item);
+            }
+        }
+        return list;
+    }
 }
