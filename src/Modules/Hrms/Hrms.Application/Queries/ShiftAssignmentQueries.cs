@@ -9,4 +9,7 @@ public record GetStaffShiftAssignmentsQuery(
     string StaffMemberId,
     DateOnly StartDate,
     DateOnly EndDate
-) : IQuery<Result<List<StaffShiftAssignmentResponse>>>;
+) : IQuery<Result<List<StaffShiftAssignmentResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}

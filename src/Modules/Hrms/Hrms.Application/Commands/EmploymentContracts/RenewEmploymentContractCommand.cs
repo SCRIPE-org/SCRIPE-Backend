@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
@@ -13,7 +14,11 @@ namespace Hrms.Application.Commands.EmploymentContracts;
 
 public sealed record RenewEmploymentContractCommand(
     RenewEmploymentContractRequest Request
-) : ICommand<EmploymentContractResponse>;
+) : ICommand<EmploymentContractResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class RenewEmploymentContractCommandValidator : AbstractValidator<RenewEmploymentContractCommand>
 {

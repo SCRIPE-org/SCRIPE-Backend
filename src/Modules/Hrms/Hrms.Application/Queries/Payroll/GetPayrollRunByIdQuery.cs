@@ -10,7 +10,10 @@ namespace Hrms.Application.Queries.Payroll;
 
 public sealed record GetPayrollRunByIdQuery(
     string RunId
-) : IQuery<Result<PayrollRunDetailResponse>>;
+) : IQuery<Result<PayrollRunDetailResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetPayrollRunByIdQueryHandler : IRequestHandler<GetPayrollRunByIdQuery, Result<PayrollRunDetailResponse>>
 {

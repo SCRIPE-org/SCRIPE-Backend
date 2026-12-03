@@ -14,7 +14,10 @@ namespace Hrms.Application.Queries.Compensation;
 public sealed record GetStaffCompensationQuery(
     string StaffMemberId,
     DateOnly? AsOfDate = null
-) : IQuery<Result<StaffCompensationSummaryResponse>>;
+) : IQuery<Result<StaffCompensationSummaryResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetStaffCompensationQueryHandler : IRequestHandler<GetStaffCompensationQuery, Result<StaffCompensationSummaryResponse>>
 {

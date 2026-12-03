@@ -20,19 +20,22 @@ public sealed class GetDepartmentByIdQueryHandler
     private readonly SecureIdMapper _ids;
     private readonly ILocalizer _l;
     private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetDepartmentByIdQueryHandler(
         IDepartmentRepository repository,
         IIdEncryptionService idEncryption,
         SecureIdMapper ids,
         ILocalizer localizer,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
         _ids = ids;
         _l = localizer;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<DepartmentResponse>> Handle(
@@ -68,6 +71,18 @@ public sealed class GetDepartmentByIdQueryHandler
                 }
             }
             else if (!_currentUser.IsSuperAdmin)
+            {
+                return Error.Forbidden(
+                    ErrorCodes.TenantAccessDenied,
+                    _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+            }
+
+            if (_scopeResolver is not null &&
+                !_currentUser.IsSystemProtectedAdmin &&
+                !_currentUser.IsSuperAdmin &&
+                _currentUser.TenantId is { } tid &&
+                tid != Guid.Empty &&
+                !await _scopeResolver.CanAccessBranchAsync(tid, entity.BranchId, "branches.scope-override", ct))
             {
                 return Error.Forbidden(
                     ErrorCodes.TenantAccessDenied,

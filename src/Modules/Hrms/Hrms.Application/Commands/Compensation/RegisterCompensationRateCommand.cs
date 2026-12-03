@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using Hrms.Application.Mapping;
 using AstraFlow.Mediator;
 using AstraFlow.Mapper;
@@ -14,7 +15,11 @@ namespace Hrms.Application.Commands.Compensation;
 
 public sealed record RegisterCompensationRateCommand(
     RegisterCompensationRequest Request
-) : ICommand<CompensationRecordResponse>;
+) : ICommand<CompensationRecordResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class RegisterCompensationRateCommandValidator : AbstractValidator<RegisterCompensationRateCommand>
 {

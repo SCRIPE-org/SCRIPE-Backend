@@ -24,7 +24,7 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         bool? isActive = null,
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
-            page, pageSize, search, branchId, isActive,
+            page, pageSize, search, branchId, allowedBranchIds: null, isActive,
             includeName: true, includeNameEn: true, includeNameAr: true, includeCode: true, ct);
 
     public Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedFilteredAsync(
@@ -39,7 +39,29 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         bool includeCode,
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
-            page, pageSize, search, branchId, isActive,
+            page, pageSize, search, branchId, allowedBranchIds: null, isActive,
+            includeName, includeNameEn, includeNameAr, includeCode, ct);
+
+    public async Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
+        await AsNoTracking()
+            .Where(new NotDeletedSpec<Department>())
+            .Select(d => d.BranchId)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        bool? isActive,
+        bool includeName,
+        bool includeNameEn,
+        bool includeNameAr,
+        bool includeCode,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(
+            page, pageSize, search, branchId: null, allowedBranchIds, isActive,
             includeName, includeNameEn, includeNameAr, includeCode, ct);
 
     private async Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedCoreAsync(
@@ -47,6 +69,7 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         int pageSize,
         string? search,
         Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
         bool? isActive,
         bool includeName,
         bool includeNameEn,
@@ -70,6 +93,15 @@ public class DepartmentRepository : Repository<Department, Guid>, IDepartmentRep
         if (branchId.HasValue)
         {
             query = query.Where(d => d.BranchId == branchId.Value);
+        }
+        else if (allowedBranchIds is not null)
+        {
+            if (allowedBranchIds.Count == 0)
+            {
+                return (Array.Empty<Department>(), 0);
+            }
+
+            query = query.Where(d => allowedBranchIds.Contains(d.BranchId));
         }
 
         if (isActive.HasValue)

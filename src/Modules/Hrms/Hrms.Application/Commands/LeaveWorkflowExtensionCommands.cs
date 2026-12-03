@@ -15,7 +15,11 @@ namespace Hrms.Application.Commands;
 
 public sealed record ExecuteAnnualLeaveCarryoverCommand(
     ExecuteCarryoverRequest Request
-) : ICommand<ExecuteCarryoverResponse>;
+) : ICommand<ExecuteCarryoverResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
     : IRequestHandler<ExecuteAnnualLeaveCarryoverCommand, Result<ExecuteCarryoverResponse>>
@@ -208,8 +212,9 @@ public sealed class ExecuteAnnualLeaveCarryoverCommandHandler
 
 public sealed record RecordLeaveSettlementCommand(
     RecordSettlementRequest Request
-) : ICommand<RecordSettlementResponse>, IIdempotentCommand
+) : ICommand<RecordSettlementResponse>, IIdempotentCommand, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
 }
 

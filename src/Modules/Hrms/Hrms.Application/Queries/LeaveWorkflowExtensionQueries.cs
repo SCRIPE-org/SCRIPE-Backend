@@ -17,25 +17,31 @@ public record CalculateLeaveWorkingDaysQuery(
     DateOnly StartDate,
     DateOnly EndDate,
     string? BranchId = null
-) : IQuery<Result<ScheduleAwareLeaveCalculationResult>>;
+) : IQuery<Result<ScheduleAwareLeaveCalculationResult>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
-public class CalculateLeaveWorkingDaysQueryHandler : IRequestHandler<CalculateLeaveWorkingDaysQuery, Result<ScheduleAwareLeaveCalculationResult>>
+public sealed class CalculateLeaveWorkingDaysQueryHandler : IRequestHandler<CalculateLeaveWorkingDaysQuery, Result<ScheduleAwareLeaveCalculationResult>>
 {
     private readonly IScheduleAwareLeaveCalculator _calculator;
     private readonly IStaffMemberRepository _staffRepo;
     private readonly IIdEncryptionService _idEncryption;
     private readonly ICurrentUser _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public CalculateLeaveWorkingDaysQueryHandler(
         IScheduleAwareLeaveCalculator calculator,
         IStaffMemberRepository staffRepo,
         IIdEncryptionService idEncryption,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _calculator = calculator;
         _staffRepo = staffRepo;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<ScheduleAwareLeaveCalculationResult>> Handle(CalculateLeaveWorkingDaysQuery query, CancellationToken ct)
@@ -66,6 +72,16 @@ public class CalculateLeaveWorkingDaysQueryHandler : IRequestHandler<CalculateLe
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
             }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchId.Value, ct))
+            {
+                return Error.Forbidden("Access to leave calculation in this branch is not authorized.");
+            }
+        }
+        else if (staff.HomeBranchId.HasValue &&
+            !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, staff.HomeBranchId.Value, ct))
+        {
+            return Error.Forbidden("Access to staff member leave calculation in this branch is not authorized.");
         }
 
         var result = await _calculator.CalculateChargeableDaysAsync(
@@ -85,25 +101,31 @@ public record GetLeaveBalancesSummaryReportQuery(
     int LeaveYear,
     string? BranchId = null,
     string? DepartmentId = null
-) : IQuery<Result<LeaveBalancesSummaryReportResponse>>;
+) : IQuery<Result<LeaveBalancesSummaryReportResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
-public class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<GetLeaveBalancesSummaryReportQuery, Result<LeaveBalancesSummaryReportResponse>>
+public sealed class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<GetLeaveBalancesSummaryReportQuery, Result<LeaveBalancesSummaryReportResponse>>
 {
     private readonly ILeaveBalanceRepository _balanceRepo;
     private readonly IStaffMemberRepository _staffRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetLeaveBalancesSummaryReportQueryHandler(
         ILeaveBalanceRepository balanceRepo,
         IStaffMemberRepository staffRepo,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _balanceRepo = balanceRepo;
         _staffRepo = staffRepo;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<LeaveBalancesSummaryReportResponse>> Handle(GetLeaveBalancesSummaryReportQuery query, CancellationToken ct)
@@ -115,6 +137,11 @@ public class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<GetLeav
             if (!branchId.HasValue || branchId.Value == Guid.Empty)
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchId.Value, ct))
+            {
+                return Error.Forbidden("Access to leave balances report in this branch is not authorized.");
             }
         }
 
@@ -132,6 +159,20 @@ public class GetLeaveBalancesSummaryReportQueryHandler : IRequestHandler<GetLeav
         var staffIds = balances.Select(b => b.StaffMemberId).Distinct().ToList();
         var staffDict = (await _staffRepo.GetByIdsAsync(staffIds, ct))
             .ToDictionary(s => s.Id);
+
+        if (!branchId.HasValue)
+        {
+            var candidateBranches = staffDict.Values
+                .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
+                .Select(s => s.HomeBranchId!.Value);
+            var allowedBranches = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowedBranches is not null)
+            {
+                balances = balances
+                    .Where(b => staffDict.TryGetValue(b.StaffMemberId, out var st) && st.HomeBranchId.HasValue && allowedBranches.Contains(st.HomeBranchId.Value))
+                    .ToList();
+            }
+        }
 
         var items = new List<LeaveBalanceReportItemDto>();
 
@@ -201,28 +242,34 @@ public record GetUpcomingApprovedLeavesQuery(
     DateOnly? ToDate = null,
     string? BranchId = null,
     string? DepartmentId = null
-) : IQuery<Result<List<UpcomingApprovedLeaveDto>>>;
+) : IQuery<Result<List<UpcomingApprovedLeaveDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
-public class GetUpcomingApprovedLeavesQueryHandler : IRequestHandler<GetUpcomingApprovedLeavesQuery, Result<List<UpcomingApprovedLeaveDto>>>
+public sealed class GetUpcomingApprovedLeavesQueryHandler : IRequestHandler<GetUpcomingApprovedLeavesQuery, Result<List<UpcomingApprovedLeaveDto>>>
 {
     private readonly ILeaveRequestRepository _requestRepo;
     private readonly ILeaveTypeRepository _leaveTypeRepo;
     private readonly IStaffMemberRepository _staffRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetUpcomingApprovedLeavesQueryHandler(
         ILeaveRequestRepository requestRepo,
         ILeaveTypeRepository leaveTypeRepo,
         IStaffMemberRepository staffRepo,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _requestRepo = requestRepo;
         _leaveTypeRepo = leaveTypeRepo;
         _staffRepo = staffRepo;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<List<UpcomingApprovedLeaveDto>>> Handle(GetUpcomingApprovedLeavesQuery query, CancellationToken ct)
@@ -238,6 +285,11 @@ public class GetUpcomingApprovedLeavesQueryHandler : IRequestHandler<GetUpcoming
             if (!branchId.HasValue || branchId.Value == Guid.Empty)
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchId.Value, ct))
+            {
+                return Error.Forbidden("Access to upcoming leaves in this branch is not authorized.");
             }
         }
 
@@ -262,6 +314,20 @@ public class GetUpcomingApprovedLeavesQueryHandler : IRequestHandler<GetUpcoming
         var staffIds = requests.Select(r => r.StaffMemberId).Distinct().ToList();
         var staffDict = (await _staffRepo.GetByIdsAsync(staffIds, ct))
             .ToDictionary(s => s.Id);
+
+        if (!branchId.HasValue)
+        {
+            var candidateBranches = staffDict.Values
+                .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
+                .Select(s => s.HomeBranchId!.Value);
+            var allowedBranches = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowedBranches is not null)
+            {
+                requests = requests
+                    .Where(r => staffDict.TryGetValue(r.StaffMemberId, out var st) && st.HomeBranchId.HasValue && allowedBranches.Contains(st.HomeBranchId.Value))
+                    .ToList();
+            }
+        }
 
         var leaveTypes = await _leaveTypeRepo.GetAllAsync(ct);
         var typeDict = leaveTypes.ToDictionary(t => t.Id);

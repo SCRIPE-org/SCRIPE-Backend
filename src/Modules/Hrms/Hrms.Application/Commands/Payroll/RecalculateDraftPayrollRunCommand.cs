@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -15,7 +16,11 @@ namespace Hrms.Application.Commands.Payroll;
 public sealed record RecalculateDraftPayrollRunCommand(
     string RunId,
     RecalculateDraftPayrollRunRequest Request
-) : ICommand<PayrollRunListResponse>;
+) : ICommand<PayrollRunListResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class RecalculateDraftPayrollRunCommandValidator : AbstractValidator<RecalculateDraftPayrollRunCommand>
 {

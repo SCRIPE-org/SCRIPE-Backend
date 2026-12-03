@@ -7,7 +7,7 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
 
-public class GetStaffScheduleAssignmentsQueryHandler : IRequestHandler<GetStaffScheduleAssignmentsQuery, Result<List<StaffScheduleAssignmentResponse>>>
+public sealed class GetStaffScheduleAssignmentsQueryHandler : IRequestHandler<GetStaffScheduleAssignmentsQuery, Result<List<StaffScheduleAssignmentResponse>>>
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly ICurrentUser _currentUser;
@@ -57,7 +57,7 @@ public class GetStaffScheduleAssignmentsQueryHandler : IRequestHandler<GetStaffS
     }
 }
 
-public class GetStaffShiftAssignmentsQueryHandler : IRequestHandler<GetStaffShiftAssignmentsQuery, Result<List<StaffShiftAssignmentResponse>>>
+public sealed class GetStaffShiftAssignmentsQueryHandler : IRequestHandler<GetStaffShiftAssignmentsQuery, Result<List<StaffShiftAssignmentResponse>>>
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly ICurrentUser _currentUser;

@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -9,7 +10,11 @@ using Hrms.Domain.Interfaces;
 namespace Hrms.Application.Commands.StaffDocuments;
 
 public sealed record CreateStaffDocumentDownloadSessionCommand(string DocumentId)
-    : ICommand<StaffDocumentDownloadSessionResponse>;
+    : ICommand<StaffDocumentDownloadSessionResponse>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed record StaffDocumentDownloadSessionResponse(
     string SessionId,

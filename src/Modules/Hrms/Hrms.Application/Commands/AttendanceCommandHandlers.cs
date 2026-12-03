@@ -14,7 +14,7 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public class CreateManualAttendancePunchCommandHandler : IRequestHandler<CreateManualAttendancePunchCommand, Result<string>>
+public sealed class CreateManualAttendancePunchCommandHandler : IRequestHandler<CreateManualAttendancePunchCommand, Result<string>>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly IStaffMemberRepository _staffRepo;
@@ -135,7 +135,7 @@ public class CreateManualAttendancePunchCommandHandler : IRequestHandler<CreateM
     }
 }
 
-public class UpdateAttendancePunchCommandHandler : IRequestHandler<UpdateAttendancePunchCommand, Result>
+public sealed class UpdateAttendancePunchCommandHandler : IRequestHandler<UpdateAttendancePunchCommand, Result>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly IShiftTemplateRepository _shiftTemplateRepo;
@@ -216,7 +216,7 @@ public class UpdateAttendancePunchCommandHandler : IRequestHandler<UpdateAttenda
     }
 }
 
-public class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<PreviewAttendanceCsvImportCommand, Result<CsvAttendanceImportPreviewResponse>>
+public sealed class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<PreviewAttendanceCsvImportCommand, Result<CsvAttendanceImportPreviewResponse>>
 {
     private readonly IStaffMemberRepository _staffRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
@@ -484,7 +484,7 @@ public class PreviewAttendanceCsvImportCommandHandler : IRequestHandler<PreviewA
     }
 }
 
-public class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAttendanceCsvCommand, Result<CsvAttendanceImportResultResponse>>
+public sealed class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAttendanceCsvCommand, Result<CsvAttendanceImportResultResponse>>
 {
     private readonly IStaffMemberRepository _staffRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
@@ -613,7 +613,7 @@ public class ImportAttendanceCsvCommandHandler : IRequestHandler<ImportAttendanc
 
 // ── Sprint 3: Handlers ──
 
-public class SubmitAttendanceCorrectionCommandHandler : IRequestHandler<SubmitAttendanceCorrectionCommand, Result>
+public sealed class SubmitAttendanceCorrectionCommandHandler : IRequestHandler<SubmitAttendanceCorrectionCommand, Result>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly IShiftTemplateRepository _shiftTemplateRepo;
@@ -705,7 +705,7 @@ public class SubmitAttendanceCorrectionCommandHandler : IRequestHandler<SubmitAt
     }
 }
 
-public class ApproveOvertimeCommandHandler : IRequestHandler<ApproveOvertimeCommand, Result>
+public sealed class ApproveOvertimeCommandHandler : IRequestHandler<ApproveOvertimeCommand, Result>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly IHrmsUnitOfWork _unitOfWork;
@@ -759,7 +759,7 @@ public class ApproveOvertimeCommandHandler : IRequestHandler<ApproveOvertimeComm
     }
 }
 
-public class ConfirmAbsenceCommandHandler : IRequestHandler<ConfirmAbsenceCommand, Result<string>>
+public sealed class ConfirmAbsenceCommandHandler : IRequestHandler<ConfirmAbsenceCommand, Result<string>>
 {
     private readonly IStaffMemberRepository _staffRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;

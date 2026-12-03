@@ -15,15 +15,19 @@ public sealed record GetStaffAssignmentsQuery(
     string? Search = null,
     string? SortBy = null,
     string? SortDirection = null
-) : IQuery<Result<PagedResult<StaffAssignmentListResponse>>>;
+) : IQuery<Result<PagedResult<StaffAssignmentListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 /// <summary>
 /// Get staffAssignment by ID — cached for 10 minutes
 /// </summary>
 public sealed record GetStaffAssignmentByIdQuery(string Id)
     : IQuery<Result<StaffAssignmentResponse>>,
-        ICacheable
+        ICacheable, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"StaffAssignments:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

@@ -18,7 +18,10 @@ public sealed record GetLeaveBalancesQuery(
     string? Search = null,
     int Page = 1,
     int PageSize = 20
-) : IQuery<Result<PagedResult<LeaveBalanceListResponse>>>;
+) : IQuery<Result<PagedResult<LeaveBalanceListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetLeaveBalancesQueryHandler
     : IRequestHandler<GetLeaveBalancesQuery, Result<PagedResult<LeaveBalanceListResponse>>>
@@ -26,15 +29,21 @@ public sealed class GetLeaveBalancesQueryHandler
     private readonly ILeaveBalanceRepository _balanceRepository;
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetLeaveBalancesQueryHandler(
         ILeaveBalanceRepository balanceRepository,
         IStaffMemberRepository staffRepository,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _balanceRepository = balanceRepository;
         _staffRepository = staffRepository;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<PagedResult<LeaveBalanceListResponse>>> Handle(GetLeaveBalancesQuery request, CancellationToken ct)
@@ -46,6 +55,11 @@ public sealed class GetLeaveBalancesQueryHandler
             if (!branchId.HasValue || branchId.Value == Guid.Empty)
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchId.Value, ct))
+            {
+                return Error.Forbidden("Access to leave balances in this branch is not authorized.");
             }
         }
 
@@ -59,19 +73,55 @@ public sealed class GetLeaveBalancesQueryHandler
             }
         }
 
-        var (items, totalCount) = await _balanceRepository.GetPagedAsync(
-            request.Year,
-            branchId,
-            deptId,
-            request.Search,
-            request.Page,
-            request.PageSize,
-            ct
-        );
+        var (shortCircuitEmpty, allowedBranchIds, postFilterFallback) = branchId.HasValue
+            ? (false, null, false)
+            : await HrmsBranchScopeHelper.ResolveListBranchFilterAsync(
+                _scopeResolver,
+                _currentUser,
+                _balanceRepository.GetDistinctBranchIdsAsync,
+                ct);
+
+        if (shortCircuitEmpty)
+        {
+            return new PagedResult<LeaveBalanceListResponse>(
+                Array.Empty<LeaveBalanceListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
+        var (items, totalCount) = allowedBranchIds is not null
+            ? await _balanceRepository.GetPagedByBranchesAsync(
+                request.Year,
+                allowedBranchIds,
+                deptId,
+                request.Search,
+                request.Page,
+                request.PageSize,
+                ct)
+            : await _balanceRepository.GetPagedAsync(
+                request.Year,
+                branchId,
+                deptId,
+                request.Search,
+                request.Page,
+                request.PageSize,
+                ct);
 
         var staffIds = items.Select(x => x.StaffMemberId).Distinct().ToList();
         var staffList = await _staffRepository.GetByIdsAsync(staffIds, ct);
         var staffDict = staffList.ToDictionary(s => s.Id);
+
+        if (postFilterFallback && items.Count > 0)
+        {
+            var candidateBranches = staffDict.Values.Where(s => s.HomeBranchId.HasValue).Select(s => s.HomeBranchId!.Value);
+            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowed is not null)
+            {
+                items = items.Where(b => staffDict.TryGetValue(b.StaffMemberId, out var st) && st.HomeBranchId.HasValue && allowed.Contains(st.HomeBranchId.Value)).ToList();
+                totalCount = items.Count;
+            }
+        }
 
         var dtos = items.Select(b =>
         {
@@ -98,7 +148,10 @@ public sealed class GetLeaveBalancesQueryHandler
     }
 }
 
-public sealed record GetStaffLeaveBalanceQuery(string StaffMemberId, int Year) : IQuery<Result<LeaveBalanceResponse>>;
+public sealed record GetStaffLeaveBalanceQuery(string StaffMemberId, int Year) : IQuery<Result<LeaveBalanceResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetStaffLeaveBalanceQueryHandler
     : IRequestHandler<GetStaffLeaveBalanceQuery, Result<LeaveBalanceResponse>>
@@ -107,17 +160,23 @@ public sealed class GetStaffLeaveBalanceQueryHandler
     private readonly IStaffMemberRepository _staffRepository;
     private readonly IIdEncryptionService _idEncryption;
     private readonly SecureIdMapper _ids;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetStaffLeaveBalanceQueryHandler(
         ILeaveBalanceRepository balanceRepository,
         IStaffMemberRepository staffRepository,
         IIdEncryptionService idEncryption,
-        SecureIdMapper ids)
+        SecureIdMapper ids,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _balanceRepository = balanceRepository;
         _staffRepository = staffRepository;
         _idEncryption = idEncryption;
         _ids = ids;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<LeaveBalanceResponse>> Handle(GetStaffLeaveBalanceQuery request, CancellationToken ct)
@@ -132,6 +191,12 @@ public sealed class GetStaffLeaveBalanceQueryHandler
         if (staff is null)
         {
             return Error.NotFound("StaffNotFound", "Staff member not found.");
+        }
+
+        if (staff.HomeBranchId.HasValue &&
+            !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, staff.HomeBranchId.Value, ct))
+        {
+            return Error.Forbidden("Access to staff member leave balance in this branch is not authorized.");
         }
 
         var balance = await _balanceRepository.GetByStaffAndYearAsync(staffId.Value, request.Year, ct);
@@ -171,7 +236,10 @@ public sealed class GetStaffLeaveBalanceQueryHandler
 }
 
 public sealed record GetLeaveBalanceMovementsQuery(string StaffMemberId, int Year)
-    : IQuery<Result<IReadOnlyList<LeaveBalanceMovementResponse>>>;
+    : IQuery<Result<IReadOnlyList<LeaveBalanceMovementResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetLeaveBalanceMovementsQueryHandler
     : IRequestHandler<GetLeaveBalanceMovementsQuery, Result<IReadOnlyList<LeaveBalanceMovementResponse>>>
@@ -209,7 +277,10 @@ public sealed record CalculateAnnualEntitlementPreviewQuery(
     string StaffMemberId,
     int Year,
     CalculateEntitlementRequest Request
-) : IQuery<Result<AnnualLeaveCalculationPreviewResponse>>;
+) : IQuery<Result<AnnualLeaveCalculationPreviewResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class CalculateAnnualEntitlementPreviewQueryHandler
     : IRequestHandler<CalculateAnnualEntitlementPreviewQuery, Result<AnnualLeaveCalculationPreviewResponse>>

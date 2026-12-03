@@ -592,6 +592,26 @@ public sealed class IdempotencyGovernanceTests
             "PublishProgramCommand",
             "CreateTrainingGroupCommand",
             "UpdateTrainingGroupCommand",
+            // HRMS: Operational codes, leave/compensation codes, and interview venue metadata (not credentials)
+            "SetOpeningBalanceCommand",
+            "CalculateAnnualEntitlementCommand",
+            "SubmitLeaveRequestCommand",
+            "ApproveLeaveRequestCommand",
+            "RejectLeaveRequestCommand",
+            "CancelLeaveRequestCommand",
+            "CreateLeaveTypeCommand",
+            "UpdateLeaveTypeCommand",
+            "RecordLeaveSettlementCommand",
+            "ChangeCandidateStatusCommand",
+            "ScheduleCandidateInterviewCommand",
+            "RescheduleCandidateInterviewCommand",
+            "CancelCandidateInterviewCommand",
+            "EvaluateCandidateInterviewCommand",
+            "ConvertCandidateToEmployeeCommand",
+            "CancelCompensationComponentCommand",
+            "CreateCompensationComponentCommand",
+            "ReviseCompensationComponentCommand",
+            "UpdateCompensationComponentCommand",
         };
 
         var violations = new List<string>();

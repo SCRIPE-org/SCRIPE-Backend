@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
@@ -10,7 +11,11 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed record CreatePublicHolidayCommand(CreatePublicHolidayRequest Request) : ICommand<PublicHolidayResponse>;
+public sealed record CreatePublicHolidayCommand(CreatePublicHolidayRequest Request) : ICommand<PublicHolidayResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePublicHolidayCommand, Result<PublicHolidayResponse>>
 {
@@ -67,7 +72,11 @@ public sealed class CreatePublicHolidayCommandHandler : IRequestHandler<CreatePu
     }
 }
 
-public sealed record UpdatePublicHolidayCommand(string Id, UpdatePublicHolidayRequest Request) : ICommand<PublicHolidayResponse>;
+public sealed record UpdatePublicHolidayCommand(string Id, UpdatePublicHolidayRequest Request) : ICommand<PublicHolidayResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class UpdatePublicHolidayCommandHandler : IRequestHandler<UpdatePublicHolidayCommand, Result<PublicHolidayResponse>>
 {
@@ -132,7 +141,11 @@ public sealed class UpdatePublicHolidayCommandHandler : IRequestHandler<UpdatePu
     }
 }
 
-public sealed record DeletePublicHolidayCommand(string Id) : ICommand;
+public sealed record DeletePublicHolidayCommand(string Id) : ICommand, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class DeletePublicHolidayCommandHandler : IRequestHandler<DeletePublicHolidayCommand, Result>
 {

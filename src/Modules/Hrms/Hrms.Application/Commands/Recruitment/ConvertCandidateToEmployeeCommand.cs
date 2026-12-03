@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -36,8 +37,9 @@ public sealed record ConvertCandidateToEmployeeCommand(
     DateTime? ProbationStartDate = null,
     DateTime? ProbationEndDate = null,
     bool IsActive = true
-) : ICommand<ConvertCandidateToEmployeeResponse>, IInvalidatesCache, IRequireFeature
+) : ICommand<ConvertCandidateToEmployeeResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Candidates:", "StaffMembers:"];
 }

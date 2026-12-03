@@ -126,21 +126,46 @@ public sealed class GetExpiringContractsQueryHandler : IRequestHandler<GetExpiri
     private readonly IEmploymentContractRepository _contractRepository;
     private readonly SecureIdMapper _ids;
     private readonly ICurrentUser _currentUser;
+    private readonly IStaffMemberRepository? _staffRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetExpiringContractsQueryHandler(
         IEmploymentContractRepository contractRepository,
         SecureIdMapper ids,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IStaffMemberRepository? staffRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _contractRepository = contractRepository;
         _ids = ids;
         _currentUser = currentUser;
+        _staffRepository = staffRepository;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<IReadOnlyList<EmploymentContractResponse>>> Handle(GetExpiringContractsQuery request, CancellationToken ct)
     {
         var withinDays = Math.Clamp(request.WithinDays, 1, 365);
         var contracts = await _contractRepository.GetExpiringContractsAsync(_currentUser.TenantId, withinDays, ct);
+
+        if (_staffRepository is not null &&
+            _scopeResolver is not null &&
+            !Services.HrmsBranchScopeHelper.IsTenantWideBypass(_currentUser) &&
+            !_currentUser.HasPermission(Services.HrmsBranchScopeHelper.BranchOverridePermission))
+        {
+            var staffIds = contracts.Select(c => c.StaffMemberId).Distinct().ToList();
+            var staffList = staffIds.Count > 0 ? await _staffRepository.GetByIdsAsync(staffIds, ct) : Array.Empty<StaffMember>();
+            var branchByStaff = staffList.ToDictionary(s => s.Id, s => s.HomeBranchId);
+            var candidateBranches = branchByStaff.Values.Where(b => b.HasValue && b.Value != Guid.Empty).Select(b => b!.Value);
+            var allowedBranches = await Services.HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowedBranches is not null)
+            {
+                contracts = contracts
+                    .Where(c => branchByStaff.TryGetValue(c.StaffMemberId, out var hb) && hb.HasValue && allowedBranches.Contains(hb.Value))
+                    .ToList();
+            }
+        }
+
         var canViewSalary = _currentUser.IsSuperAdmin || _currentUser.HasPermission("employment-contracts.view-salary");
 
         var dtos = contracts.Select(c =>

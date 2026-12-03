@@ -3,26 +3,30 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Entities;
 using Hrms.Domain.Enums;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
 
-public class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttendanceRecordsQuery, Result<List<AttendanceRecordListResponse>>>
+public sealed class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttendanceRecordsQuery, Result<List<AttendanceRecordListResponse>>>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetAttendanceRecordsQueryHandler(
         IAttendanceRecordRepository attendanceRepo,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _attendanceRepo = attendanceRepo;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<List<AttendanceRecordListResponse>>> Handle(GetAttendanceRecordsQuery query, CancellationToken ct)
@@ -34,6 +38,11 @@ public class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttendanceRec
             if (!branchId.HasValue || branchId.Value == Guid.Empty)
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchId.Value, ct))
+            {
+                return Error.Forbidden("Access to attendance records in this branch is not authorized.");
             }
         }
 
@@ -54,8 +63,22 @@ public class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttendanceRec
             staffMemberId,
             ct);
 
-        var list = records
-            .Where(r => r.TenantId == _currentUser.TenantId)
+        var tenantRecords = records.Where(r => r.TenantId == _currentUser.TenantId).ToList();
+        if (!branchId.HasValue)
+        {
+            var candidateBranches = tenantRecords
+                .Where(r => r.StaffMember?.HomeBranchId is { } hb && hb != Guid.Empty)
+                .Select(r => r.StaffMember!.HomeBranchId!.Value);
+            var allowedBranches = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowedBranches is not null)
+            {
+                tenantRecords = tenantRecords
+                    .Where(r => r.StaffMember?.HomeBranchId is { } hb && allowedBranches.Contains(hb))
+                    .ToList();
+            }
+        }
+
+        var list = tenantRecords
             .Select(r => new AttendanceRecordListResponse(
                 _idEncryption.Encrypt(r.Id),
                 _idEncryption.Encrypt(r.StaffMemberId),
@@ -87,20 +110,23 @@ public class GetAttendanceRecordsQueryHandler : IRequestHandler<GetAttendanceRec
     }
 }
 
-public class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendanceRecordByIdQuery, Result<AttendanceRecordResponse>>
+public sealed class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendanceRecordByIdQuery, Result<AttendanceRecordResponse>>
 {
     private readonly IAttendanceRecordRepository _attendanceRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetAttendanceRecordByIdQueryHandler(
         IAttendanceRecordRepository attendanceRepo,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _attendanceRepo = attendanceRepo;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<AttendanceRecordResponse>> Handle(GetAttendanceRecordByIdQuery query, CancellationToken ct)
@@ -115,6 +141,12 @@ public class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendance
         if (r == null || r.TenantId != _currentUser.TenantId || r.IsDeleted)
         {
             return Error.NotFound(ErrorCodes.NotFound, "Attendance record not found.");
+        }
+
+        if (r.StaffMember?.HomeBranchId is { } hb && hb != Guid.Empty &&
+            !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, hb, ct))
+        {
+            return Error.Forbidden("Access to attendance records in this branch is not authorized.");
         }
 
         var corrections = r.Corrections?
@@ -139,7 +171,7 @@ public class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendance
             _idEncryption.Encrypt(r.StaffMemberId),
             r.StaffMember != null ? $"{r.StaffMember.FirstName} {r.StaffMember.LastName}".Trim() : "—",
             r.StaffMember?.EmployeeCode ?? "—",
-            r.StaffMember?.HomeBranchId is { } hb ? _idEncryption.Encrypt(hb) : null,
+            r.StaffMember?.HomeBranchId is { } staffHomeBranch ? _idEncryption.Encrypt(staffHomeBranch) : null,
             null,
             r.Date,
             r.CheckInTime,
@@ -180,7 +212,7 @@ public class GetAttendanceRecordByIdQueryHandler : IRequestHandler<GetAttendance
     }
 }
 
-public class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAttendanceCorrectionsQuery, Result<List<AttendanceCorrectionHistoryDto>>>
+public sealed class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAttendanceCorrectionsQuery, Result<List<AttendanceCorrectionHistoryDto>>>
 {
     private readonly IAttendanceRecordCorrectionRepository _correctionRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
@@ -237,7 +269,7 @@ public class GetAttendanceCorrectionsQueryHandler : IRequestHandler<GetAttendanc
     }
 }
 
-public class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodAttendanceSummaryQuery, Result<PeriodAttendanceReportResponse>>
+public sealed class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodAttendanceSummaryQuery, Result<PeriodAttendanceReportResponse>>
 {
     private readonly IStaffMemberRepository _staffRepo;
     private readonly IAttendanceRecordRepository _attendanceRepo;
@@ -245,6 +277,7 @@ public class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodA
     private readonly IStaffShiftAssignmentRepository _shiftAssignmentRepo;
     private readonly ICurrentUser _currentUser;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetPeriodAttendanceSummaryQueryHandler(
         IStaffMemberRepository staffRepo,
@@ -252,7 +285,8 @@ public class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodA
         IStaffScheduleAssignmentRepository scheduleAssignmentRepo,
         IStaffShiftAssignmentRepository shiftAssignmentRepo,
         ICurrentUser currentUser,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _staffRepo = staffRepo;
         _attendanceRepo = attendanceRepo;
@@ -260,6 +294,7 @@ public class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodA
         _shiftAssignmentRepo = shiftAssignmentRepo;
         _currentUser = currentUser;
         _idEncryption = idEncryption;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<PeriodAttendanceReportResponse>> Handle(GetPeriodAttendanceSummaryQuery query, CancellationToken ct)
@@ -278,6 +313,11 @@ public class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodA
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
             }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchId.Value, ct))
+            {
+                return Error.Forbidden("Access to attendance summary in this branch is not authorized.");
+            }
         }
 
         Guid? staffMemberId = null;
@@ -295,6 +335,19 @@ public class GetPeriodAttendanceSummaryQueryHandler : IRequestHandler<GetPeriodA
         if (branchId.HasValue)
         {
             allStaff = allStaff.Where(s => s.HomeBranchId == branchId.Value).ToList();
+        }
+        else
+        {
+            var candidateBranches = allStaff
+                .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
+                .Select(s => s.HomeBranchId!.Value);
+            var allowedBranches = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowedBranches is not null)
+            {
+                allStaff = allStaff
+                    .Where(s => s.HomeBranchId.HasValue && allowedBranches.Contains(s.HomeBranchId.Value))
+                    .ToList();
+            }
         }
         if (staffMemberId.HasValue)
         {

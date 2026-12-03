@@ -10,7 +10,10 @@ namespace Hrms.Application.Queries.Payroll;
 
 public sealed record GetPayrollRunsQuery(
     string? PeriodId = null
-) : IQuery<Result<IReadOnlyList<PayrollRunListResponse>>>;
+) : IQuery<Result<IReadOnlyList<PayrollRunListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetPayrollRunsQueryHandler : IRequestHandler<GetPayrollRunsQuery, Result<IReadOnlyList<PayrollRunListResponse>>>
 {
@@ -30,6 +33,11 @@ public sealed class GetPayrollRunsQueryHandler : IRequestHandler<GetPayrollRunsQ
 
     public async Task<Result<IReadOnlyList<PayrollRunListResponse>>> Handle(GetPayrollRunsQuery query, CancellationToken ct)
     {
+        if (!_currentUser.TenantId.HasValue && !_currentUser.IsSuperAdmin)
+        {
+            return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Tenant context is required.");
+        }
+
         Guid? filterPeriodId = null;
         if (!string.IsNullOrWhiteSpace(query.PeriodId))
         {
@@ -43,6 +51,10 @@ public sealed class GetPayrollRunsQueryHandler : IRequestHandler<GetPayrollRunsQ
         }
 
         var runs = await _runRepository.ListRunsAsync(filterPeriodId, ct);
+        if (_currentUser.TenantId.HasValue)
+        {
+            runs = runs.Where(r => r.TenantId == _currentUser.TenantId.Value).ToList();
+        }
 
         bool canViewSensitive = _currentUser.HasPermission("payroll.view-sensitive") ||
                                 _currentUser.HasPermission("compensation.view");

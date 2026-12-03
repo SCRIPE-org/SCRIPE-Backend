@@ -11,10 +11,14 @@ public sealed record GetJobDefinitionsQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<Result<PagedResult<JobDefinitionListResponse>>>;
-
-public sealed record GetJobDefinitionByIdQuery(string Id) : IQuery<Result<JobDefinitionResponse>>, ICacheable
+) : IQuery<Result<PagedResult<JobDefinitionListResponse>>>, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
+
+public sealed record GetJobDefinitionByIdQuery(string Id) : IQuery<Result<JobDefinitionResponse>>, ICacheable, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"JobDefinitions:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

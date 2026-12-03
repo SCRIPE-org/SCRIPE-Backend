@@ -7,12 +7,21 @@ namespace Hrms.Application.Queries;
 
 public sealed record GetEmploymentContractsByStaffMemberQuery(
     string StaffMemberId
-) : IQuery<Result<IReadOnlyList<EmploymentContractResponse>>>;
+) : IQuery<Result<IReadOnlyList<EmploymentContractResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed record GetEmploymentContractByIdQuery(
     string Id
-) : IQuery<Result<EmploymentContractResponse>>;
+) : IQuery<Result<EmploymentContractResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed record GetExpiringContractsQuery(
     int WithinDays = 30
-) : IQuery<Result<IReadOnlyList<EmploymentContractResponse>>>;
+) : IQuery<Result<IReadOnlyList<EmploymentContractResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}

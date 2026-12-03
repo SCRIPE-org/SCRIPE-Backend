@@ -52,6 +52,28 @@ public interface ICandidateRepository : IRepository<Candidate, Guid>
         bool includeAppliedJobTitle,
         CancellationToken ct = default);
 
+    Task<IReadOnlyList<Guid>?> GetDistinctIntendedBranchIdsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Guid>?>(null);
+
+    Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        CandidateStatus? status,
+        IReadOnlyCollection<Guid> allowedIntendedBranchIds,
+        Guid? intendedDepartmentId,
+        Guid? jobDefinitionId,
+        string? source,
+        bool includeFullName,
+        bool includeCandidateCode,
+        bool includeEmail,
+        bool includePhone,
+        bool includeAppliedJobTitle,
+        CancellationToken ct = default) =>
+        GetPagedFilteredAsync(
+            page, pageSize, search, status, null, intendedDepartmentId, jobDefinitionId, source,
+            includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct);
+
     /// <summary>
     /// Atomically marks an Accepted, unconverted candidate as converted to the given staff member.
     /// Returns false if the candidate was already converted or is not eligible.

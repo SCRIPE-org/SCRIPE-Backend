@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -10,8 +11,9 @@ public sealed record CreateJobGradeCommand(
     string? Description = null,
     int SortOrder = 0,
     bool IsActive = true
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["JobGrades:"];
 }
@@ -23,14 +25,16 @@ public sealed record UpdateJobGradeCommand(
     string? Description = null,
     int SortOrder = 0,
     bool IsActive = true
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["JobGrades:"];
 }
 
-public sealed record DeleteJobGradeCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteJobGradeCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["JobGrades:"];
 }

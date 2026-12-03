@@ -9,6 +9,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Overview;
@@ -20,7 +21,10 @@ public sealed record GetWorkforceCensusReportQuery(
     string? BranchId = null,
     string? DepartmentId = null,
     string? Status = null
-) : IQuery<Result<PagedResult<WorkforceCensusReportItemDto>>>;
+) : IQuery<Result<PagedResult<WorkforceCensusReportItemDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetWorkforceCensusReportQueryHandler
     : IRequestHandler<GetWorkforceCensusReportQuery, Result<PagedResult<WorkforceCensusReportItemDto>>>
@@ -31,6 +35,7 @@ public sealed class GetWorkforceCensusReportQueryHandler
     private readonly IDepartmentReader? _departmentReader;
     private readonly ICurrentUser? _currentUser;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetWorkforceCensusReportQueryHandler(
         IHrmsOverviewRepository overviewRepo,
@@ -38,7 +43,8 @@ public sealed class GetWorkforceCensusReportQueryHandler
         IBranchReader? branchReader = null,
         IDepartmentReader? departmentReader = null,
         ICurrentUser? currentUser = null,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _overviewRepo = overviewRepo;
         _idEncryption = idEncryption;
@@ -46,6 +52,7 @@ public sealed class GetWorkforceCensusReportQueryHandler
         _departmentReader = departmentReader;
         _currentUser = currentUser;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<PagedResult<WorkforceCensusReportItemDto>>> Handle(
@@ -59,6 +66,11 @@ public sealed class GetWorkforceCensusReportQueryHandler
             if (!branchGuid.HasValue || branchGuid.Value == Guid.Empty)
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
+            }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchGuid.Value, ct))
+            {
+                return Error.Forbidden("Access to workforce census in this branch is not authorized.");
             }
         }
 
@@ -91,8 +103,35 @@ public sealed class GetWorkforceCensusReportQueryHandler
                 new PagedResult<WorkforceCensusReportItemDto>(Array.Empty<WorkforceCensusReportItemDto>(), 0, page, pageSize));
         }
 
+        var (shortCircuitEmpty, allowedBranchIds, postFilterFallback) = branchGuid.HasValue
+            ? (false, null, false)
+            : await HrmsBranchScopeHelper.ResolveListBranchFilterAsync(
+                _scopeResolver,
+                _currentUser,
+                _overviewRepo.GetDistinctStaffBranchIdsAsync,
+                ct);
+
+        if (shortCircuitEmpty)
+        {
+            return Result<PagedResult<WorkforceCensusReportItemDto>>.Success(
+                new PagedResult<WorkforceCensusReportItemDto>(Array.Empty<WorkforceCensusReportItemDto>(), 0, page, pageSize));
+        }
+
         var hasRestrictedSearch = !includeFullName || !includeFirstName || !includeLastName || !includeEmployeeCode;
-        var (items, totalCount) = (!string.IsNullOrWhiteSpace(query.Search) && hasRestrictedSearch)
+        var (items, totalCount) = allowedBranchIds is not null
+            ? await _overviewRepo.GetWorkforceCensusByBranchesAsync(
+                page,
+                pageSize,
+                query.Search,
+                allowedBranchIds,
+                deptGuid,
+                query.Status,
+                includeFullName,
+                includeFirstName,
+                includeLastName,
+                includeEmployeeCode,
+                ct)
+            : (!string.IsNullOrWhiteSpace(query.Search) && hasRestrictedSearch)
             ? await _overviewRepo.GetWorkforceCensusFilteredAsync(
                 page,
                 pageSize,
@@ -113,6 +152,17 @@ public sealed class GetWorkforceCensusReportQueryHandler
                 deptGuid,
                 query.Status,
                 ct);
+
+        if (postFilterFallback && items.Count > 0)
+        {
+            var candidateBranches = items.Where(i => i.HomeBranchId.HasValue).Select(i => i.HomeBranchId!.Value);
+            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowed is not null)
+            {
+                items = items.Where(i => i.HomeBranchId.HasValue && allowed.Contains(i.HomeBranchId.Value)).ToList();
+                totalCount = items.Count;
+            }
+        }
 
         var tenantId = _currentUser?.TenantId;
 

@@ -22,7 +22,10 @@ public sealed record GetCandidatesQuery(
     string? IntendedDepartmentId = null,
     string? JobDefinitionId = null,
     string? Source = null
-) : IQuery<Result<PagedResult<CandidateListResponse>>>;
+) : IQuery<Result<PagedResult<CandidateListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetCandidatesQueryHandler
     : IRequestHandler<GetCandidatesQuery, Result<PagedResult<CandidateListResponse>>>
@@ -35,6 +38,8 @@ public sealed class GetCandidatesQueryHandler
     private readonly IJobGradeRepository? _jobGradeRepository;
     private readonly IStaffMemberRepository? _staffMemberRepository;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly ICurrentUser? _currentUser;
 
     public GetCandidatesQueryHandler(
         ICandidateRepository candidateRepository,
@@ -44,7 +49,9 @@ public sealed class GetCandidatesQueryHandler
         IJobDefinitionRepository? jobDefinitionRepository = null,
         IJobGradeRepository? jobGradeRepository = null,
         IStaffMemberRepository? staffMemberRepository = null,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null,
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        ICurrentUser? currentUser = null)
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -54,6 +61,8 @@ public sealed class GetCandidatesQueryHandler
         _jobGradeRepository = jobGradeRepository;
         _staffMemberRepository = staffMemberRepository;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _scopeResolver = scopeResolver;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<CandidateListResponse>>> Handle(
@@ -67,6 +76,11 @@ public sealed class GetCandidatesQueryHandler
             if (!branchGuid.HasValue || branchGuid.Value == Guid.Empty)
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid intended branch filter identifier.");
+            }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchGuid.Value, ct))
+            {
+                return Error.Forbidden("Access to candidates in this branch is not authorized.");
             }
         }
 
@@ -124,8 +138,41 @@ public sealed class GetCandidatesQueryHandler
                 pageSize);
         }
 
+        var (shortCircuitEmpty, allowedBranchIds, postFilterFallback) = branchGuid.HasValue
+            ? (false, null, false)
+            : await HrmsBranchScopeHelper.ResolveListBranchFilterAsync(
+                _scopeResolver,
+                _currentUser,
+                _candidateRepository.GetDistinctIntendedBranchIdsAsync,
+                ct);
+
+        if (shortCircuitEmpty)
+        {
+            return new PagedResult<CandidateListResponse>(
+                Array.Empty<CandidateListResponse>(),
+                0,
+                page,
+                pageSize);
+        }
+
         var hasRestrictedSearch = !includeFullName || !includeCandidateCode || !includeEmail || !includePhone || !includeAppliedJobTitle;
-        var (items, totalCount) = (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearch)
+        var (items, totalCount) = allowedBranchIds is not null
+            ? await _candidateRepository.GetPagedByBranchesAsync(
+                page,
+                pageSize,
+                request.Search,
+                request.Status,
+                allowedBranchIds,
+                departmentGuid,
+                jobDefGuid,
+                request.Source,
+                includeFullName,
+                includeCandidateCode,
+                includeEmail,
+                includePhone,
+                includeAppliedJobTitle,
+                ct)
+            : (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearch)
             ? await _candidateRepository.GetPagedFilteredAsync(
                 page,
                 pageSize,
@@ -152,6 +199,17 @@ public sealed class GetCandidatesQueryHandler
                 request.Source,
                 ct);
 
+        if (postFilterFallback && items.Count > 0)
+        {
+            var candidateBranches = items.Where(x => x.IntendedBranchId.HasValue).Select(x => x.IntendedBranchId!.Value);
+            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowed is not null)
+            {
+                items = items.Where(x => x.IntendedBranchId.HasValue && allowed.Contains(x.IntendedBranchId.Value)).ToList();
+                totalCount = items.Count;
+            }
+        }
+
         var projected = await CandidateProjectionHelper.BuildListResponsesAsync(
             items,
             _idEncryption,
@@ -170,7 +228,10 @@ public sealed class GetCandidatesQueryHandler
 //  Get Candidate By ID
 // ═══════════════════════════════════════════════════════════════════════════
 
-public sealed record GetCandidateByIdQuery(string Id) : IQuery<Result<CandidateResponse>>;
+public sealed record GetCandidateByIdQuery(string Id) : IQuery<Result<CandidateResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetCandidateByIdQueryHandler
     : IRequestHandler<GetCandidateByIdQuery, Result<CandidateResponse>>
@@ -184,6 +245,7 @@ public sealed class GetCandidateByIdQueryHandler
     private readonly IJobDefinitionRepository? _jobDefinitionRepository;
     private readonly IJobGradeRepository? _jobGradeRepository;
     private readonly IStaffMemberRepository? _staffMemberRepository;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetCandidateByIdQueryHandler(
         ICandidateRepository candidateRepository,
@@ -194,7 +256,8 @@ public sealed class GetCandidateByIdQueryHandler
         IDepartmentReader? departmentReader = null,
         IJobDefinitionRepository? jobDefinitionRepository = null,
         IJobGradeRepository? jobGradeRepository = null,
-        IStaffMemberRepository? staffMemberRepository = null)
+        IStaffMemberRepository? staffMemberRepository = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _candidateRepository = candidateRepository;
         _idEncryption = idEncryption;
@@ -205,6 +268,7 @@ public sealed class GetCandidateByIdQueryHandler
         _jobDefinitionRepository = jobDefinitionRepository;
         _jobGradeRepository = jobGradeRepository;
         _staffMemberRepository = staffMemberRepository;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<CandidateResponse>> Handle(
@@ -234,6 +298,12 @@ public sealed class GetCandidateByIdQueryHandler
         else if (!_currentUser.IsSuperAdmin)
         {
             return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
+        }
+
+        if (candidate.IntendedBranchId.HasValue &&
+            !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, candidate.IntendedBranchId.Value, ct))
+        {
+            return Error.Forbidden("Access to this candidate's branch is not authorized.");
         }
 
         return await CandidateProjectionHelper.BuildDetailResponseAsync(

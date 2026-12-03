@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
@@ -14,7 +15,11 @@ namespace Hrms.Application.Commands;
 
 public sealed record SubmitLeaveRequestCommand(
     CreateLeaveRequestRequest Request
-) : ICommand<LeaveRequestResponse>;
+) : ICommand<LeaveRequestResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class SubmitLeaveRequestCommandHandler
     : IRequestHandler<SubmitLeaveRequestCommand, Result<LeaveRequestResponse>>
@@ -176,7 +181,11 @@ public sealed class SubmitLeaveRequestCommandHandler
 public sealed record ApproveLeaveRequestCommand(
     string RequestId,
     ApproveLeaveRequestRequest Request
-) : ICommand<LeaveRequestResponse>;
+) : ICommand<LeaveRequestResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class ApproveLeaveRequestCommandHandler
     : IRequestHandler<ApproveLeaveRequestCommand, Result<LeaveRequestResponse>>
@@ -432,7 +441,11 @@ public sealed class ApproveLeaveRequestCommandHandler
 public sealed record RejectLeaveRequestCommand(
     string RequestId,
     RejectLeaveRequestRequest Request
-) : ICommand<LeaveRequestResponse>;
+) : ICommand<LeaveRequestResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class RejectLeaveRequestCommandHandler
     : IRequestHandler<RejectLeaveRequestCommand, Result<LeaveRequestResponse>>
@@ -514,7 +527,11 @@ public sealed class RejectLeaveRequestCommandHandler
 public sealed record CancelLeaveRequestCommand(
     string RequestId,
     CancelLeaveRequestRequest Request
-) : ICommand<LeaveRequestResponse>;
+) : ICommand<LeaveRequestResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class CancelLeaveRequestCommandHandler
     : IRequestHandler<CancelLeaveRequestCommand, Result<LeaveRequestResponse>>

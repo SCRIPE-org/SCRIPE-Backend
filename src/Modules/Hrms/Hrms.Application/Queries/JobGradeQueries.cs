@@ -11,10 +11,14 @@ public sealed record GetJobGradesQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<Result<PagedResult<JobGradeListResponse>>>;
-
-public sealed record GetJobGradeByIdQuery(string Id) : IQuery<Result<JobGradeResponse>>, ICacheable
+) : IQuery<Result<PagedResult<JobGradeListResponse>>>, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
+
+public sealed record GetJobGradeByIdQuery(string Id) : IQuery<Result<JobGradeResponse>>, ICacheable, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"JobGrades:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

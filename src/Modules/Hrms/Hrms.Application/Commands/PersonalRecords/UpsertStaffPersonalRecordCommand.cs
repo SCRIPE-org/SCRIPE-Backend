@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using Hrms.Application.Mapping;
 using System.Text.RegularExpressions;
 using AstraFlow.Mapper;
@@ -18,7 +19,11 @@ namespace Hrms.Application.Commands.PersonalRecords;
 public sealed record UpsertStaffPersonalRecordCommand(
     string StaffMemberId,
     UpsertStaffPersonalRecordRequest Request
-) : ICommand<StaffPersonalRecordResponse>;
+) : ICommand<StaffPersonalRecordResponse>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class UpsertStaffPersonalRecordCommandValidator : AbstractValidator<UpsertStaffPersonalRecordCommand>
 {

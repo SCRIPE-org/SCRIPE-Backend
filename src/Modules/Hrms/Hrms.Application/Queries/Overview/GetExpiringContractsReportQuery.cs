@@ -9,6 +9,7 @@ using Core.Application.Common;
 using Core.Application.Localization;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Overview;
@@ -18,20 +19,29 @@ public sealed record GetExpiringContractsReportQuery(
     int PageSize = 20,
     int DaysAhead = 60,
     string? BranchId = null
-) : IQuery<Result<PagedResult<ExpiringContractReportItemDto>>>;
+) : IQuery<Result<PagedResult<ExpiringContractReportItemDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetExpiringContractsReportQueryHandler
     : IRequestHandler<GetExpiringContractsReportQuery, Result<PagedResult<ExpiringContractReportItemDto>>>
 {
     private readonly IHrmsOverviewRepository _overviewRepo;
     private readonly IIdEncryptionService _idEncryption;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetExpiringContractsReportQueryHandler(
         IHrmsOverviewRepository overviewRepo,
-        IIdEncryptionService idEncryption)
+        IIdEncryptionService idEncryption,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _overviewRepo = overviewRepo;
         _idEncryption = idEncryption;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<PagedResult<ExpiringContractReportItemDto>>> Handle(
@@ -46,18 +56,45 @@ public sealed class GetExpiringContractsReportQueryHandler
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid branch filter identifier.");
             }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchGuid.Value, ct))
+            {
+                return Error.Forbidden("Access to expiring contracts report in this branch is not authorized.");
+            }
         }
 
         var pageSize = Math.Clamp(query.PageSize, 1, 100);
         var page = Math.Max(query.Page, 1);
         var daysAhead = Math.Clamp(query.DaysAhead, 1, 365);
 
-        var (items, totalCount) = await _overviewRepo.GetExpiringContractsAsync(
-            page,
-            pageSize,
-            daysAhead,
-            branchGuid,
-            ct);
+        var (shortCircuitEmpty, allowedBranchIds, postFilterFallback) = branchGuid.HasValue
+            ? (false, null, false)
+            : await HrmsBranchScopeHelper.ResolveListBranchFilterAsync(
+                _scopeResolver,
+                _currentUser,
+                _overviewRepo.GetDistinctStaffBranchIdsAsync,
+                ct);
+
+        if (shortCircuitEmpty)
+        {
+            return Result<PagedResult<ExpiringContractReportItemDto>>.Success(
+                new PagedResult<ExpiringContractReportItemDto>(Array.Empty<ExpiringContractReportItemDto>(), 0, page, pageSize));
+        }
+
+        var (items, totalCount) = allowedBranchIds is not null
+            ? await _overviewRepo.GetExpiringContractsByBranchesAsync(page, pageSize, daysAhead, allowedBranchIds, ct)
+            : await _overviewRepo.GetExpiringContractsAsync(page, pageSize, daysAhead, branchGuid, ct);
+
+        if (postFilterFallback && items.Count > 0)
+        {
+            var candidateBranches = items.Where(i => i.HomeBranchId.HasValue).Select(i => i.HomeBranchId!.Value);
+            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowed is not null)
+            {
+                items = items.Where(i => i.HomeBranchId.HasValue && allowed.Contains(i.HomeBranchId.Value)).ToList();
+                totalCount = items.Count;
+            }
+        }
 
         var dtos = items.Select(i => new ExpiringContractReportItemDto(
             _idEncryption.Encrypt(i.ContractId),

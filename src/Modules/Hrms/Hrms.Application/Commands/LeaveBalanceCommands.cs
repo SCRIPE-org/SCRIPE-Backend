@@ -3,6 +3,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
+using Core.Application.Idempotency;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
 using Hrms.Application.Services;
@@ -16,7 +17,11 @@ public sealed record AdjustLeaveBalanceCommand(
     string StaffMemberId,
     int Year,
     AdjustLeaveBalanceRequest Request
-) : ICommand<LeaveBalanceMovementResponse>;
+) : ICommand<LeaveBalanceMovementResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class AdjustLeaveBalanceCommandHandler
     : IRequestHandler<AdjustLeaveBalanceCommand, Result<LeaveBalanceMovementResponse>>
@@ -61,9 +66,9 @@ public sealed class AdjustLeaveBalanceCommandHandler
         var req = command.Request;
 
         // Idempotency check: prevent duplicate manual balance adjustments
-        if (!string.IsNullOrWhiteSpace(req.IdempotencyKey))
+        if (!string.IsNullOrWhiteSpace(command.IdempotencyKey))
         {
-            var existingMovement = await _movementRepository.GetByIdempotencyKeyAsync(req.IdempotencyKey.Trim(), ct);
+            var existingMovement = await _movementRepository.GetByIdempotencyKeyAsync(command.IdempotencyKey.Trim(), ct);
             if (existingMovement is not null)
             {
                 return Result.Success(existingMovement.ToResponse(_ids));
@@ -95,7 +100,7 @@ public sealed class AdjustLeaveBalanceCommandHandler
             AmountDays = req.AmountDays,
             BalanceAfter = balance.RemainingDays,
             Reason = req.Reason.Trim(),
-            IdempotencyKey = string.IsNullOrWhiteSpace(req.IdempotencyKey) ? null : req.IdempotencyKey.Trim()
+            IdempotencyKey = string.IsNullOrWhiteSpace(command.IdempotencyKey) ? null : command.IdempotencyKey.Trim()
         };
 
         await _movementRepository.AddAsync(movement, ct);
@@ -109,7 +114,11 @@ public sealed record SetOpeningBalanceCommand(
     string StaffMemberId,
     int Year,
     SetOpeningBalanceRequest Request
-) : ICommand<LeaveBalanceResponse>;
+) : ICommand<LeaveBalanceResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class SetOpeningBalanceCommandHandler
     : IRequestHandler<SetOpeningBalanceCommand, Result<LeaveBalanceResponse>>
@@ -195,7 +204,11 @@ public sealed record CalculateAnnualEntitlementCommand(
     string StaffMemberId,
     int Year,
     CalculateEntitlementRequest Request
-) : ICommand<LeaveBalanceResponse>;
+) : ICommand<LeaveBalanceResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class CalculateAnnualEntitlementCommandHandler
     : IRequestHandler<CalculateAnnualEntitlementCommand, Result<LeaveBalanceResponse>>

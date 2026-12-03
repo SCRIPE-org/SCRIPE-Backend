@@ -71,6 +71,28 @@ public interface IStaffMemberRepository : IRepository<StaffMember, Guid>
         bool includeEmail,
         CancellationToken ct = default);
 
+    Task<IReadOnlyList<Guid>?> GetDistinctHomeBranchIdsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Guid>?>(null);
+
+    Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedHomeBranchIds,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct = default) =>
+        GetScopedPagedFilteredAsync(
+            page, pageSize, search, null, primaryDepartmentId, status, sortBy, sortDirection,
+            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, includeEmail, ct);
+
     /// <summary>
     /// Generates or calculates the next sequential employee code for the specified tenant (e.g., EMP-000001).
     /// </summary>

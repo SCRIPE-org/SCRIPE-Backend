@@ -8,7 +8,7 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public class CreateShiftAssignmentCommandHandler : IRequestHandler<CreateShiftAssignmentCommand, Result<string>>
+public sealed class CreateShiftAssignmentCommandHandler : IRequestHandler<CreateShiftAssignmentCommand, Result<string>>
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly IStaffMemberRepository _staffRepo;
@@ -86,7 +86,7 @@ public class CreateShiftAssignmentCommandHandler : IRequestHandler<CreateShiftAs
     }
 }
 
-public class UpdateShiftAssignmentCommandHandler : IRequestHandler<UpdateShiftAssignmentCommand, Result>
+public sealed class UpdateShiftAssignmentCommandHandler : IRequestHandler<UpdateShiftAssignmentCommand, Result>
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly IShiftTemplateRepository _shiftRepo;
@@ -144,7 +144,7 @@ public class UpdateShiftAssignmentCommandHandler : IRequestHandler<UpdateShiftAs
     }
 }
 
-public class DeleteShiftAssignmentCommandHandler : IRequestHandler<DeleteShiftAssignmentCommand, Result>
+public sealed class DeleteShiftAssignmentCommandHandler : IRequestHandler<DeleteShiftAssignmentCommand, Result>
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly IHrmsUnitOfWork _unitOfWork;
@@ -183,7 +183,7 @@ public class DeleteShiftAssignmentCommandHandler : IRequestHandler<DeleteShiftAs
     }
 }
 
-public class BulkAssignShiftCommandHandler : IRequestHandler<BulkAssignShiftCommand, Result<int>>
+public sealed class BulkAssignShiftCommandHandler : IRequestHandler<BulkAssignShiftCommand, Result<int>>
 {
     private readonly IStaffShiftAssignmentRepository _assignmentRepo;
     private readonly IStaffMemberRepository _staffRepo;

@@ -12,7 +12,10 @@ namespace Hrms.Application.Queries.Payroll;
 public sealed record GetEmployeePayslipQuery(
     string PayrollRunId,
     string EmployeeResultId
-) : IQuery<Result<EmployeePayslipResponse>>;
+) : IQuery<Result<EmployeePayslipResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetEmployeePayslipQueryHandler : IRequestHandler<GetEmployeePayslipQuery, Result<EmployeePayslipResponse>>
 {

@@ -8,7 +8,10 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
 
-public sealed record GetLeaveTypesQuery(bool? IsActiveOnly = null) : IQuery<Result<IReadOnlyList<LeaveTypeListResponse>>>;
+public sealed record GetLeaveTypesQuery(bool? IsActiveOnly = null) : IQuery<Result<IReadOnlyList<LeaveTypeListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetLeaveTypesQueryHandler : IRequestHandler<GetLeaveTypesQuery, Result<IReadOnlyList<LeaveTypeListResponse>>>
 {
@@ -29,7 +32,10 @@ public sealed class GetLeaveTypesQueryHandler : IRequestHandler<GetLeaveTypesQue
     }
 }
 
-public sealed record GetLeaveTypeByIdQuery(string Id) : IQuery<Result<LeaveTypeResponse>>;
+public sealed record GetLeaveTypeByIdQuery(string Id) : IQuery<Result<LeaveTypeResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetLeaveTypeByIdQueryHandler : IRequestHandler<GetLeaveTypeByIdQuery, Result<LeaveTypeResponse>>
 {

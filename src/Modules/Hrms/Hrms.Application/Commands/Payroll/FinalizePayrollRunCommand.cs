@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -13,7 +14,11 @@ namespace Hrms.Application.Commands.Payroll;
 public sealed record FinalizePayrollRunCommand(
     string PayrollRunId,
     FinalizePayrollRunRequest Request
-) : ICommand<PayrollRunDetailResponse>;
+) : ICommand<PayrollRunDetailResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class FinalizePayrollRunCommandHandler : IRequestHandler<FinalizePayrollRunCommand, Result<PayrollRunDetailResponse>>
 {

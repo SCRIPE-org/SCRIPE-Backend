@@ -15,15 +15,19 @@ public sealed record GetDepartmentsQuery(
     string? Search = null,
     string? BranchId = null,
     bool? IsActive = null
-) : IQuery<Result<PagedResult<DepartmentListResponse>>>;
+) : IQuery<Result<PagedResult<DepartmentListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
+}
 
 /// <summary>
 /// Get department by ID — cached for 10 minutes
 /// </summary>
 public sealed record GetDepartmentByIdQuery(string Id)
     : IQuery<Result<DepartmentResponse>>,
-        ICacheable
+        ICacheable, IRequireFeature
 {
+    public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string CacheKey => $"Departments:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

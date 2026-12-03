@@ -4,6 +4,7 @@ using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -22,6 +23,8 @@ public sealed class GetStaffMembersQueryHandler
     private readonly IJobDefinitionRepository? _jobDefinitionRepository;
     private readonly IJobGradeRepository? _jobGradeRepository;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
+    private readonly ICurrentUser? _currentUser;
 
     public GetStaffMembersQueryHandler(
         IStaffMemberRepository repository,
@@ -31,7 +34,9 @@ public sealed class GetStaffMembersQueryHandler
         IDepartmentReader? departmentReader = null,
         IJobDefinitionRepository? jobDefinitionRepository = null,
         IJobGradeRepository? jobGradeRepository = null,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null,
+        IOperationalScopeAccessResolver? scopeResolver = null,
+        ICurrentUser? currentUser = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -41,6 +46,8 @@ public sealed class GetStaffMembersQueryHandler
         _jobDefinitionRepository = jobDefinitionRepository;
         _jobGradeRepository = jobGradeRepository;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _scopeResolver = scopeResolver;
+        _currentUser = currentUser;
     }
 
     public async Task<Result<PagedResult<StaffMemberListResponse>>> Handle(
@@ -54,6 +61,11 @@ public sealed class GetStaffMembersQueryHandler
             if (!homeBranchGuid.HasValue || homeBranchGuid.Value == Guid.Empty)
             {
                 return Error.Validation(ErrorCodes.InvalidFormat, "Invalid home branch filter identifier.");
+            }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, homeBranchGuid.Value, ct))
+            {
+                return Error.Forbidden("Access to staff members in this branch is not authorized.");
             }
         }
 
@@ -120,7 +132,40 @@ public sealed class GetStaffMembersQueryHandler
                 request.PageSize);
         }
 
-        var (items, totalCount) = (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearchCol)
+        var (shortCircuitEmpty, allowedBranchIds, postFilterFallback) = homeBranchGuid.HasValue
+            ? (false, null, false)
+            : await HrmsBranchScopeHelper.ResolveListBranchFilterAsync(
+                _scopeResolver,
+                _currentUser,
+                _repository.GetDistinctHomeBranchIdsAsync,
+                ct);
+
+        if (shortCircuitEmpty)
+        {
+            return new PagedResult<StaffMemberListResponse>(
+                Array.Empty<StaffMemberListResponse>(),
+                0,
+                request.Page,
+                request.PageSize);
+        }
+
+        var (items, totalCount) = allowedBranchIds is not null
+            ? await _repository.GetScopedPagedByBranchesAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                allowedBranchIds,
+                primaryDeptGuid,
+                request.Status,
+                effectiveSortBy,
+                effectiveSortDirection,
+                includeFullName,
+                includeFirstName,
+                includeLastName,
+                includeEmployeeCode,
+                includeEmail,
+                ct)
+            : (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearchCol)
             ? await _repository.GetScopedPagedFilteredAsync(
                 request.Page,
                 request.PageSize,
@@ -146,6 +191,17 @@ public sealed class GetStaffMembersQueryHandler
                 effectiveSortBy,
                 effectiveSortDirection,
                 ct);
+
+        if (postFilterFallback && items.Count > 0)
+        {
+            var candidateBranches = items.Where(x => x.HomeBranchId.HasValue).Select(x => x.HomeBranchId!.Value);
+            var allowed = await HrmsBranchScopeHelper.ResolveAccessibleBranchesAsync(_scopeResolver, _currentUser, candidateBranches, ct);
+            if (allowed is not null)
+            {
+                items = items.Where(x => x.HomeBranchId.HasValue && allowed.Contains(x.HomeBranchId.Value)).ToList();
+                totalCount = items.Count;
+            }
+        }
 
         var branchNames = new Dictionary<Guid, string>();
         if (_branchReader != null)

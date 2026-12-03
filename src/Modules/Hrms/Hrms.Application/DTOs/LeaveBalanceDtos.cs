@@ -57,8 +57,7 @@ public sealed record LeaveBalanceMovementResponse(
 
 public sealed record AdjustLeaveBalanceRequest(
     decimal AmountDays,
-    string Reason,
-    string? IdempotencyKey = null
+    string Reason
 );
 
 public sealed record SetOpeningBalanceRequest(

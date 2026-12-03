@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -26,8 +27,9 @@ public sealed record ScheduleCandidateInterviewCommand(
     string? InterviewerName = null,
     string? LocationOrLink = null,
     string? Notes = null
-) : ICommand<CandidateInterviewResponse>, IInvalidatesCache, IRequireFeature
+) : ICommand<CandidateInterviewResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
@@ -218,8 +220,9 @@ public sealed record RescheduleCandidateInterviewCommand(
     string? LocationOrLink = null,
     string? Notes = null,
     string? Reason = null
-) : ICommand<CandidateInterviewResponse>, IInvalidatesCache, IRequireFeature
+) : ICommand<CandidateInterviewResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
@@ -365,8 +368,9 @@ public sealed record CancelCandidateInterviewCommand(
     string CandidateId,
     string InterviewId,
     string? Reason = null
-) : ICommand<CandidateInterviewResponse>, IInvalidatesCache, IRequireFeature
+) : ICommand<CandidateInterviewResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
@@ -486,8 +490,9 @@ public sealed record EvaluateCandidateInterviewCommand(
     InterviewRecommendation Recommendation,
     string? EvaluationSummary = null,
     string? Notes = null
-) : ICommand<CandidateInterviewResponse>, IInvalidatesCache, IRequireFeature
+) : ICommand<CandidateInterviewResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }

@@ -20,19 +20,25 @@ public sealed class GetDepartmentsQueryHandler
     private readonly IIdEncryptionService _idEncryption;
     private readonly ILocalizer _l;
     private readonly IRestrictedFieldsResolver? _restrictedFieldsResolver;
+    private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetDepartmentsQueryHandler(
         IDepartmentRepository repository,
         SecureIdMapper ids,
         IIdEncryptionService idEncryption,
         ILocalizer localizer,
-        IRestrictedFieldsResolver? restrictedFieldsResolver = null)
+        IRestrictedFieldsResolver? restrictedFieldsResolver = null,
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _repository = repository;
         _ids = ids;
         _idEncryption = idEncryption;
         _l = localizer;
         _restrictedFieldsResolver = restrictedFieldsResolver;
+        _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<PagedResult<DepartmentListResponse>>> Handle(
@@ -49,6 +55,20 @@ public sealed class GetDepartmentsQueryHandler
                 return Error.Validation(
                     ErrorCodes.InvalidFormat,
                     _l["entity.invalidId", new { entity = _l.Entity("branch") }]);
+            }
+
+            if (_scopeResolver is not null &&
+                _currentUser is not null &&
+                !_currentUser.IsSystemProtectedAdmin &&
+                !_currentUser.IsSuperAdmin)
+            {
+                if (_currentUser.TenantId is not { } tid || tid == Guid.Empty ||
+                    !await _scopeResolver.CanAccessBranchAsync(tid, branchId.Value, "branches.scope-override", ct))
+                {
+                    return Error.Forbidden(
+                        ErrorCodes.TenantAccessDenied,
+                        _l["entity.accessDenied", new { entity = _l.Entity("department") }]);
+                }
             }
         }
 
@@ -71,8 +91,66 @@ public sealed class GetDepartmentsQueryHandler
                 request.PageSize);
         }
 
+        IReadOnlyCollection<Guid>? allowedBranchIds = null;
+        var postFilterFallback = false;
+        if (!branchId.HasValue &&
+            _scopeResolver is not null &&
+            _currentUser is not null &&
+            !_currentUser.IsSystemProtectedAdmin &&
+            !_currentUser.IsSuperAdmin &&
+            !_currentUser.HasPermission("branches.scope-override"))
+        {
+            if (_currentUser.TenantId is not { } tid || tid == Guid.Empty)
+            {
+                return new PagedResult<DepartmentListResponse>(
+                    Array.Empty<DepartmentListResponse>(),
+                    0,
+                    request.Page,
+                    request.PageSize);
+            }
+
+            var distinctBranches = await _repository.GetDistinctBranchIdsAsync(ct);
+            if (distinctBranches is null)
+            {
+                postFilterFallback = true;
+            }
+            else if (distinctBranches.Count > 0)
+            {
+                var allowed = await _scopeResolver.GetAccessibleBranchIdsAsync(
+                    tid,
+                    distinctBranches,
+                    "branches.scope-override",
+                    ct);
+                if (allowed.Count == 0)
+                {
+                    return new PagedResult<DepartmentListResponse>(
+                        Array.Empty<DepartmentListResponse>(),
+                        0,
+                        request.Page,
+                        request.PageSize);
+                }
+
+                if (allowed.Count < distinctBranches.Count)
+                {
+                    allowedBranchIds = allowed;
+                }
+            }
+        }
+
         var hasRestrictedSearch = !includeName || !includeNameEn || !includeNameAr || !includeCode;
-        var (items, totalCount) = (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearch)
+        var (items, totalCount) = allowedBranchIds is not null
+            ? await _repository.GetPagedByBranchesAsync(
+                request.Page,
+                request.PageSize,
+                request.Search,
+                allowedBranchIds,
+                request.IsActive,
+                includeName,
+                includeNameEn,
+                includeNameAr,
+                includeCode,
+                ct)
+            : (!string.IsNullOrWhiteSpace(request.Search) && hasRestrictedSearch)
             ? await _repository.GetPagedFilteredAsync(
                 request.Page,
                 request.PageSize,
@@ -91,6 +169,18 @@ public sealed class GetDepartmentsQueryHandler
                 branchId,
                 request.IsActive,
                 ct);
+
+        if (postFilterFallback && items.Count > 0 && _scopeResolver is not null && _currentUser?.TenantId is { } fallbackTid)
+        {
+            var candidateBranches = items.Select(i => i.BranchId).Distinct().ToList();
+            var allowed = (await _scopeResolver.GetAccessibleBranchIdsAsync(
+                fallbackTid,
+                candidateBranches,
+                "branches.scope-override",
+                ct)).ToHashSet();
+            items = items.Where(i => allowed.Contains(i.BranchId)).ToList();
+            totalCount = items.Count;
+        }
 
         var dtos = items.Select(item => item.ToListResponse(_ids)).ToList();
         return new PagedResult<DepartmentListResponse>(

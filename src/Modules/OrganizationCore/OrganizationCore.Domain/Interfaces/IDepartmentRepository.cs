@@ -34,6 +34,22 @@ public interface IDepartmentRepository : IRepository<Department, Guid>
         bool includeCode,
         CancellationToken ct = default);
 
+    Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Guid>?>(null);
+
+    Task<(IReadOnlyList<Department> Items, int TotalCount)> GetPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        bool? isActive,
+        bool includeName,
+        bool includeNameEn,
+        bool includeNameAr,
+        bool includeCode,
+        CancellationToken ct = default) =>
+        GetPagedFilteredAsync(page, pageSize, search, null, isActive, includeName, includeNameEn, includeNameAr, includeCode, ct);
+
     /// <summary>
     /// Get a non-deleted department by ID with Branch and ParentDepartment navigation properties loaded (read-only).
     /// </summary>

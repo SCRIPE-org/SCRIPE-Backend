@@ -10,7 +10,10 @@ namespace Hrms.Application.Queries.Payroll;
 
 public sealed record GetEmployeePayrollBreakdownQuery(
     string EmployeeResultId
-) : IQuery<Result<PayrollEmployeeDetailResponse>>;
+) : IQuery<Result<PayrollEmployeeDetailResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetEmployeePayrollBreakdownQueryHandler : IRequestHandler<GetEmployeePayrollBreakdownQuery, Result<PayrollEmployeeDetailResponse>>
 {

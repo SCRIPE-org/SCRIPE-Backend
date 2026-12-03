@@ -12,7 +12,10 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
 
-public sealed record GetStaffPersonalRecordQuery(string StaffMemberId) : IQuery<Result<StaffPersonalRecordResponse?>>;
+public sealed record GetStaffPersonalRecordQuery(string StaffMemberId) : IQuery<Result<StaffPersonalRecordResponse?>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetStaffPersonalRecordQueryHandler : IRequestHandler<GetStaffPersonalRecordQuery, Result<StaffPersonalRecordResponse?>>
 {

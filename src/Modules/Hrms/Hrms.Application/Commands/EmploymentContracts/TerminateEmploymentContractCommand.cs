@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Common;
@@ -12,7 +13,11 @@ namespace Hrms.Application.Commands.EmploymentContracts;
 public sealed record TerminateEmploymentContractCommand(
     string ContractId,
     TerminateEmploymentContractRequest Request
-) : ICommand;
+) : ICommand, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class TerminateEmploymentContractCommandValidator : AbstractValidator<TerminateEmploymentContractCommand>
 {

@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
@@ -11,7 +12,11 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public sealed record CreateLeaveTypeCommand(CreateLeaveTypeRequest Request) : ICommand<LeaveTypeResponse>;
+public sealed record CreateLeaveTypeCommand(CreateLeaveTypeRequest Request) : ICommand<LeaveTypeResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class CreateLeaveTypeCommandHandler : IRequestHandler<CreateLeaveTypeCommand, Result<LeaveTypeResponse>>
 {
@@ -62,7 +67,11 @@ public sealed class CreateLeaveTypeCommandHandler : IRequestHandler<CreateLeaveT
     }
 }
 
-public sealed record UpdateLeaveTypeCommand(string Id, UpdateLeaveTypeRequest Request) : ICommand<LeaveTypeResponse>;
+public sealed record UpdateLeaveTypeCommand(string Id, UpdateLeaveTypeRequest Request) : ICommand<LeaveTypeResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class UpdateLeaveTypeCommandHandler : IRequestHandler<UpdateLeaveTypeCommand, Result<LeaveTypeResponse>>
 {
@@ -124,7 +133,11 @@ public sealed class UpdateLeaveTypeCommandHandler : IRequestHandler<UpdateLeaveT
     }
 }
 
-public sealed record SeedDefaultLeaveTypesCommand : ICommand<int>;
+public sealed record SeedDefaultLeaveTypesCommand : ICommand<int>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class SeedDefaultLeaveTypesCommandHandler : IRequestHandler<SeedDefaultLeaveTypesCommand, Result<int>>
 {

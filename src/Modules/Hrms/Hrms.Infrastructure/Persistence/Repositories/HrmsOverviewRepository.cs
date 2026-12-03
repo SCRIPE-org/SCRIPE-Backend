@@ -19,10 +19,30 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         _context = context;
     }
 
-    public async Task<HrmsOverviewRawData> GetOverviewDataAsync(
+    public async Task<IReadOnlyList<Guid>?> GetDistinctStaffBranchIdsAsync(CancellationToken ct = default) =>
+        await _context.StaffMembers.AsNoTracking()
+            .Where(s => !s.IsDeleted && s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
+            .Select(s => s.HomeBranchId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<HrmsOverviewRawData> GetOverviewDataAsync(
         DateOnly asOfDate,
         Guid? branchId,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GetOverviewDataCoreAsync(asOfDate, branchId, allowedBranchIds: null, ct);
+
+    public Task<HrmsOverviewRawData> GetOverviewDataByBranchesAsync(
+        DateOnly asOfDate,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        CancellationToken ct = default) =>
+        GetOverviewDataCoreAsync(asOfDate, branchId: null, allowedBranchIds, ct);
+
+    private async Task<HrmsOverviewRawData> GetOverviewDataCoreAsync(
+        DateOnly asOfDate,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        CancellationToken ct)
     {
         var today = asOfDate.ToDateTime(TimeOnly.MinValue);
 
@@ -31,6 +51,10 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         if (branchId.HasValue)
         {
             staffQuery = staffQuery.Where(s => s.HomeBranchId == branchId.Value);
+        }
+        else if (allowedBranchIds is not null)
+        {
+            staffQuery = staffQuery.Where(s => s.HomeBranchId.HasValue && allowedBranchIds.Contains(s.HomeBranchId.Value));
         }
 
         var staffList = await staffQuery
@@ -89,6 +113,11 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
             var branchStaffIds = staffList.Where(s => s.HomeBranchId == branchId.Value).Select(s => s.Id).ToList();
             contractsQuery = contractsQuery.Where(c => branchStaffIds.Contains(c.StaffMemberId));
         }
+        else if (allowedBranchIds is not null)
+        {
+            var allowedStaffIds = staffList.Select(s => s.Id).ToList();
+            contractsQuery = contractsQuery.Where(c => allowedStaffIds.Contains(c.StaffMemberId));
+        }
 
         var rawExpiringContracts = await contractsQuery
             .OrderBy(c => c.EndDate)
@@ -135,6 +164,11 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         {
             var branchStaffIds = staffList.Where(s => s.HomeBranchId == branchId.Value).Select(s => s.Id).ToList();
             leaveQuery = leaveQuery.Where(l => branchStaffIds.Contains(l.StaffMemberId));
+        }
+        else if (allowedBranchIds is not null)
+        {
+            var allowedStaffIds = staffList.Select(s => s.Id).ToList();
+            leaveQuery = leaveQuery.Where(l => allowedStaffIds.Contains(l.StaffMemberId));
         }
 
         var rawPendingLeaves = await leaveQuery
@@ -207,6 +241,11 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
             var branchStaffIds = staffList.Where(s => s.HomeBranchId == branchId.Value).Select(s => s.Id).ToList();
             attQuery = attQuery.Where(r => branchStaffIds.Contains(r.StaffMemberId));
         }
+        else if (allowedBranchIds is not null)
+        {
+            var allowedStaffIds = staffList.Select(s => s.Id).ToList();
+            attQuery = attQuery.Where(r => allowedStaffIds.Contains(r.StaffMemberId));
+        }
 
         var attList = await attQuery
             .Select(r => new
@@ -234,12 +273,20 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
             var branchStaffIds = staffList.Where(s => s.HomeBranchId == branchId.Value).Select(s => s.Id).ToList();
             approvedLeaveQuery = approvedLeaveQuery.Where(l => branchStaffIds.Contains(l.StaffMemberId));
         }
+        else if (allowedBranchIds is not null)
+        {
+            var allowedStaffIds = staffList.Select(s => s.Id).ToList();
+            approvedLeaveQuery = approvedLeaveQuery.Where(l => allowedStaffIds.Contains(l.StaffMemberId));
+        }
 
         var approvedLeaveCount = await approvedLeaveQuery.CountAsync(ct);
 
         // Schedule & Holiday Calculation for Target Precision
         var holiday = await _context.PublicHolidays.AsNoTracking()
-            .Where(h => !h.IsDeleted && h.IsActive && h.Date == asOfDate && (!h.BranchId.HasValue || (branchId.HasValue && h.BranchId.Value == branchId.Value)))
+            .Where(h => !h.IsDeleted && h.IsActive && h.Date == asOfDate &&
+                        (!h.BranchId.HasValue ||
+                         (branchId.HasValue && h.BranchId.Value == branchId.Value) ||
+                         (allowedBranchIds != null && allowedBranchIds.Contains(h.BranchId.Value))))
             .FirstOrDefaultAsync(ct);
 
         bool isHoliday = holiday != null;
@@ -315,6 +362,11 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
             var branchStaffIds = staffList.Where(s => s.HomeBranchId == branchId.Value).Select(s => s.Id).ToHashSet();
             activeCompRates = activeCompRates.Where(c => branchStaffIds.Contains(c.StaffMemberId)).ToList();
         }
+        else if (allowedBranchIds is not null)
+        {
+            var allowedStaffIds = staffList.Select(s => s.Id).ToHashSet();
+            activeCompRates = activeCompRates.Where(c => allowedStaffIds.Contains(c.StaffMemberId)).ToList();
+        }
 
         var monthlyRecords = activeCompRates.Where(c => c.WageBasis == WageBasis.Monthly).ToList();
         var dailyRecords = activeCompRates.Where(c => c.WageBasis == WageBasis.Daily).ToList();
@@ -357,7 +409,7 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         string? status,
         CancellationToken ct = default) =>
         GetWorkforceCensusCoreAsync(
-            page, pageSize, search, branchId, departmentId, status,
+            page, pageSize, search, branchId, allowedBranchIds: null, departmentId, status,
             includeFullName: true, includeFirstName: true, includeLastName: true, includeEmployeeCode: true, ct);
 
     public Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusFilteredAsync(
@@ -373,7 +425,23 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         bool includeEmployeeCode,
         CancellationToken ct = default) =>
         GetWorkforceCensusCoreAsync(
-            page, pageSize, search, branchId, departmentId, status,
+            page, pageSize, search, branchId, allowedBranchIds: null, departmentId, status,
+            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct);
+
+    public Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        Guid? departmentId,
+        string? status,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        CancellationToken ct = default) =>
+        GetWorkforceCensusCoreAsync(
+            page, pageSize, search, branchId: null, allowedBranchIds, departmentId, status,
             includeFullName, includeFirstName, includeLastName, includeEmployeeCode, ct);
 
     private async Task<(List<WorkforceCensusRow> Items, int TotalCount)> GetWorkforceCensusCoreAsync(
@@ -381,6 +449,7 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         int pageSize,
         string? search,
         Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
         Guid? departmentId,
         string? status,
         bool includeFullName,
@@ -394,6 +463,15 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         if (branchId.HasValue)
         {
             query = query.Where(s => s.HomeBranchId == branchId.Value);
+        }
+        else if (allowedBranchIds is not null)
+        {
+            if (allowedBranchIds.Count == 0)
+            {
+                return (new List<WorkforceCensusRow>(), 0);
+            }
+
+            query = query.Where(s => s.HomeBranchId.HasValue && allowedBranchIds.Contains(s.HomeBranchId.Value));
         }
 
         if (departmentId.HasValue)
@@ -490,12 +568,29 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         return (items, totalCount);
     }
 
-    public async Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsAsync(
+    public Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsAsync(
         int page,
         int pageSize,
         int daysAhead,
         Guid? branchId,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GetExpiringContractsCoreAsync(page, pageSize, daysAhead, branchId, allowedBranchIds: null, ct);
+
+    public Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsByBranchesAsync(
+        int page,
+        int pageSize,
+        int daysAhead,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        CancellationToken ct = default) =>
+        GetExpiringContractsCoreAsync(page, pageSize, daysAhead, branchId: null, allowedBranchIds, ct);
+
+    private async Task<(List<ExpiringContractRow> Items, int TotalCount)> GetExpiringContractsCoreAsync(
+        int page,
+        int pageSize,
+        int daysAhead,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        CancellationToken ct)
     {
         var today = DateTime.UtcNow.Date;
         var maxEndDate = today.AddDays(daysAhead);
@@ -511,6 +606,17 @@ public class HrmsOverviewRepository : IHrmsOverviewRepository
         if (branchId.HasValue)
         {
             staffLookupQuery = staffLookupQuery.Where(s => s.HomeBranchId == branchId.Value);
+            var validStaffIds = await staffLookupQuery.Select(s => s.Id).ToListAsync(ct);
+            query = query.Where(c => validStaffIds.Contains(c.StaffMemberId));
+        }
+        else if (allowedBranchIds is not null)
+        {
+            if (allowedBranchIds.Count == 0)
+            {
+                return (new List<ExpiringContractRow>(), 0);
+            }
+
+            staffLookupQuery = staffLookupQuery.Where(s => s.HomeBranchId.HasValue && allowedBranchIds.Contains(s.HomeBranchId.Value));
             var validStaffIds = await staffLookupQuery.Select(s => s.Id).ToListAsync(ct);
             query = query.Where(c => validStaffIds.Contains(c.StaffMemberId));
         }

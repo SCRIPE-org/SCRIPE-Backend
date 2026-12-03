@@ -59,7 +59,10 @@ public class LeaveBalanceCommandTests
         var command = new AdjustLeaveBalanceCommand(
             StaffMemberId: $"enc-{_staffId}",
             Year: 2026,
-            Request: new AdjustLeaveBalanceRequest(AmountDays: 3, Reason: "Compensatory time credit", IdempotencyKey: "ADJ-TEST-001"));
+            Request: new AdjustLeaveBalanceRequest(AmountDays: 3, Reason: "Compensatory time credit"))
+        {
+            IdempotencyKey = "ADJ-TEST-001"
+        };
 
         var result = await handler.Handle(command, CancellationToken.None);
 
@@ -100,7 +103,10 @@ public class LeaveBalanceCommandTests
         var command = new AdjustLeaveBalanceCommand(
             StaffMemberId: $"enc-{_staffId}",
             Year: 2026,
-            Request: new AdjustLeaveBalanceRequest(AmountDays: 3, Reason: "Compensatory time credit", IdempotencyKey: "ADJ-TEST-001"));
+            Request: new AdjustLeaveBalanceRequest(AmountDays: 3, Reason: "Compensatory time credit"))
+        {
+            IdempotencyKey = "ADJ-TEST-001"
+        };
 
         var result = await handler.Handle(command, CancellationToken.None);
 

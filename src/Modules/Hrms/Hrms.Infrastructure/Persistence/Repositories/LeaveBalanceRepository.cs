@@ -17,14 +17,44 @@ public class LeaveBalanceRepository : Repository<LeaveBalance, Guid>, ILeaveBala
             .FirstOrDefaultAsync(x => x.StaffMemberId == staffMemberId && x.LeaveYear == year, ct);
     }
 
-    public async Task<(IReadOnlyList<LeaveBalance> Items, int TotalCount)> GetPagedAsync(
+    public async Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
+        await Context.Set<StaffMember>()
+            .AsNoTracking()
+            .Where(new NotDeletedSpec<StaffMember>())
+            .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
+            .Select(s => s.HomeBranchId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<(IReadOnlyList<LeaveBalance> Items, int TotalCount)> GetPagedAsync(
         int year,
         Guid? branchId = null,
         Guid? departmentId = null,
         string? search = null,
         int page = 1,
         int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(year, branchId, allowedBranchIds: null, departmentId, search, page, pageSize, ct);
+
+    public Task<(IReadOnlyList<LeaveBalance> Items, int TotalCount)> GetPagedByBranchesAsync(
+        int year,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        Guid? departmentId,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(year, branchId: null, allowedBranchIds, departmentId, search, page, pageSize, ct);
+
+    private async Task<(IReadOnlyList<LeaveBalance> Items, int TotalCount)> GetPagedCoreAsync(
+        int year,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        Guid? departmentId,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken ct)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
@@ -35,7 +65,7 @@ public class LeaveBalanceRepository : Repository<LeaveBalance, Guid>, ILeaveBala
             .Where(x => x.LeaveYear == year);
 
         // Filter by branch or department through StaffMember join
-        if (branchId.HasValue || departmentId.HasValue || !string.IsNullOrWhiteSpace(search))
+        if (branchId.HasValue || allowedBranchIds is not null || departmentId.HasValue || !string.IsNullOrWhiteSpace(search))
         {
             var staffQuery = Context.Set<StaffMember>()
                 .Where(new NotDeletedSpec<StaffMember>());
@@ -43,6 +73,15 @@ public class LeaveBalanceRepository : Repository<LeaveBalance, Guid>, ILeaveBala
             if (branchId.HasValue)
             {
                 staffQuery = staffQuery.Where(s => s.HomeBranchId == branchId.Value);
+            }
+            else if (allowedBranchIds is not null)
+            {
+                if (allowedBranchIds.Count == 0)
+                {
+                    return (Array.Empty<LeaveBalance>(), 0);
+                }
+
+                staffQuery = staffQuery.Where(s => s.HomeBranchId.HasValue && allowedBranchIds.Contains(s.HomeBranchId.Value));
             }
 
             if (departmentId.HasValue)

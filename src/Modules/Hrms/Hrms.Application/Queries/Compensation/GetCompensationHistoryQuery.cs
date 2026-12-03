@@ -12,7 +12,10 @@ namespace Hrms.Application.Queries.Compensation;
 
 public sealed record GetCompensationHistoryQuery(
     string StaffMemberId
-) : IQuery<Result<IReadOnlyList<CompensationRecordResponse>>>;
+) : IQuery<Result<IReadOnlyList<CompensationRecordResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetCompensationHistoryQueryHandler : IRequestHandler<GetCompensationHistoryQuery, Result<IReadOnlyList<CompensationRecordResponse>>>
 {

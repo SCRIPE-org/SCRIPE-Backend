@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -13,8 +14,9 @@ public sealed record CreateShiftTemplateCommand(
     int BreakMinutes,
     int GraceLateMinutes = 15,
     int GraceEarlyDepartureMinutes = 15
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["ShiftTemplates:"];
 }
@@ -29,14 +31,16 @@ public sealed record UpdateShiftTemplateCommand(
     int GraceLateMinutes,
     int GraceEarlyDepartureMinutes,
     bool IsActive = true
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["ShiftTemplates:"];
 }
 
-public sealed record DeleteShiftTemplateCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteShiftTemplateCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["ShiftTemplates:"];
 }

@@ -10,17 +10,29 @@ public record GetAttendanceRecordsQuery(
     DateOnly EndDate,
     string? BranchId = null,
     string? StaffMemberId = null
-) : IQuery<Result<List<AttendanceRecordListResponse>>>;
+) : IQuery<Result<List<AttendanceRecordListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
-public record GetAttendanceRecordByIdQuery(string Id) : IQuery<Result<AttendanceRecordResponse>>;
+public record GetAttendanceRecordByIdQuery(string Id) : IQuery<Result<AttendanceRecordResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 // ── Sprint 3: Queries ──
 
-public record GetAttendanceCorrectionsQuery(string AttendanceRecordId) : IQuery<Result<List<AttendanceCorrectionHistoryDto>>>;
+public record GetAttendanceCorrectionsQuery(string AttendanceRecordId) : IQuery<Result<List<AttendanceCorrectionHistoryDto>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public record GetPeriodAttendanceSummaryQuery(
     DateOnly StartDate,
     DateOnly EndDate,
     string? BranchId = null,
     string? StaffMemberId = null
-) : IQuery<Result<PeriodAttendanceReportResponse>>;
+) : IQuery<Result<PeriodAttendanceReportResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}

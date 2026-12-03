@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using Hrms.Application.Mapping;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
@@ -14,7 +15,11 @@ namespace Hrms.Application.Commands.StaffDocuments;
 
 public sealed record CreateStaffDocumentCommand(
     CreateStaffDocumentRequest Request
-) : ICommand<StaffDocumentResponse>;
+) : ICommand<StaffDocumentResponse>, IRequireFeature, IIdempotentCommand
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class CreateStaffDocumentCommandValidator : AbstractValidator<CreateStaffDocumentCommand>
 {

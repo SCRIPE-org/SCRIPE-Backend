@@ -18,6 +18,22 @@ public interface ILeaveRequestRepository : IRepository<LeaveRequest, Guid>
         int pageSize,
         CancellationToken ct = default);
 
+    Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Guid>?>(null);
+
+    Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedByBranchesAsync(
+        Guid? tenantId,
+        Guid? staffMemberId,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        Guid? leaveTypeId,
+        LeaveRequestStatus? status,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int page,
+        int pageSize,
+        CancellationToken ct = default) =>
+        GetPagedAsync(tenantId, staffMemberId, null, leaveTypeId, status, fromDate, toDate, page, pageSize, ct);
+
     Task<bool> HasOverlappingRequestAsync(
         Guid tenantId,
         Guid staffMemberId,

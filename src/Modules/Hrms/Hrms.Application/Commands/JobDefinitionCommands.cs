@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -9,8 +10,9 @@ public sealed record CreateJobDefinitionCommand(
     string Title,
     string? Description = null,
     bool IsActive = true
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["JobDefinitions:"];
 }
@@ -21,14 +23,16 @@ public sealed record UpdateJobDefinitionCommand(
     string Title,
     string? Description = null,
     bool IsActive = true
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["JobDefinitions:"];
 }
 
-public sealed record DeleteJobDefinitionCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteJobDefinitionCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["JobDefinitions:"];
 }

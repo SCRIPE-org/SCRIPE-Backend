@@ -18,13 +18,17 @@ public sealed record GetStaffMembersQuery(
     string? Status = null,
     string? SortBy = null,
     string? SortDirection = null
-) : IQuery<Result<PagedResult<StaffMemberListResponse>>>;
+) : IQuery<Result<PagedResult<StaffMemberListResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 /// <summary>
 /// Get staffMember by ID (Employee Profile) — cached for 10 minutes
 /// </summary>
-public sealed record GetStaffMemberByIdQuery(string Id) : IQuery<Result<StaffMemberResponse>>, ICacheable
+public sealed record GetStaffMemberByIdQuery(string Id) : IQuery<Result<StaffMemberResponse>>, ICacheable, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"StaffMembers:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }
@@ -32,4 +36,7 @@ public sealed record GetStaffMemberByIdQuery(string Id) : IQuery<Result<StaffMem
 /// <summary>
 /// Get dated employment lifecycle history for a staff member
 /// </summary>
-public sealed record GetStaffMemberHistoryQuery(string StaffMemberId) : IQuery<Result<IReadOnlyList<EmploymentLifecycleChangeResponse>>>;
+public sealed record GetStaffMemberHistoryQuery(string StaffMemberId) : IQuery<Result<IReadOnlyList<EmploymentLifecycleChangeResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}

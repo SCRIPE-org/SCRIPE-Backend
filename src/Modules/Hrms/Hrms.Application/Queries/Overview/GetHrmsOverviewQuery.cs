@@ -8,6 +8,7 @@ using Core.Application.Abstractions;
 using Core.Application.Common;
 using Hrms.Application.Abstractions;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries.Overview;
@@ -15,7 +16,10 @@ namespace Hrms.Application.Queries.Overview;
 public sealed record GetHrmsOverviewQuery(
     DateOnly? AsOfDate = null,
     string? BranchId = null
-) : IQuery<Result<HrmsOverviewResponse>>;
+) : IQuery<Result<HrmsOverviewResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOverviewQuery, Result<HrmsOverviewResponse>>
 {
@@ -24,19 +28,22 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
     private readonly ICurrentUser _currentUser;
     private readonly IDepartmentReader? _departmentReader;
     private readonly IBranchReader? _branchReader;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetHrmsOverviewQueryHandler(
         IHrmsOverviewRepository overviewRepo,
         IIdEncryptionService idEncryption,
         ICurrentUser currentUser,
         IDepartmentReader? departmentReader = null,
-        IBranchReader? branchReader = null)
+        IBranchReader? branchReader = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _overviewRepo = overviewRepo;
         _idEncryption = idEncryption;
         _currentUser = currentUser;
         _departmentReader = departmentReader;
         _branchReader = branchReader;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<HrmsOverviewResponse>> Handle(GetHrmsOverviewQuery query, CancellationToken ct)
@@ -49,10 +56,37 @@ public sealed class GetHrmsOverviewQueryHandler : IRequestHandler<GetHrmsOvervie
             {
                 return Error.Validation("InvalidBranchId", "Invalid branch identifier.");
             }
+
+            if (!await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, branchGuid.Value, ct))
+            {
+                return Error.Forbidden("Access to HRMS overview in this branch is not authorized.");
+            }
         }
 
         var asOfDate = query.AsOfDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
-        var raw = await _overviewRepo.GetOverviewDataAsync(asOfDate, branchGuid, ct);
+        HrmsOverviewRawData raw;
+        if (!branchGuid.HasValue)
+        {
+            var (shortCircuitEmpty, allowedBranchIds, _) = await HrmsBranchScopeHelper.ResolveListBranchFilterAsync(
+                _scopeResolver,
+                _currentUser,
+                _overviewRepo.GetDistinctStaffBranchIdsAsync,
+                ct);
+
+            raw = shortCircuitEmpty
+                ? new HrmsOverviewRawData(
+                    new WorkforceOverviewCounts(0, 0, 0, 0, 0, new(), new()),
+                    [], 0, 0, [], 0,
+                    new AttendanceOverviewCounts(asOfDate, 0, 0, 0, 0, 0, 0, false, false, null),
+                    new CompensationOverviewCounts(0, 0, 0, 0, 0m, "EGP"))
+                : allowedBranchIds is not null
+                    ? await _overviewRepo.GetOverviewDataByBranchesAsync(asOfDate, allowedBranchIds, ct)
+                    : await _overviewRepo.GetOverviewDataAsync(asOfDate, null, ct);
+        }
+        else
+        {
+            raw = await _overviewRepo.GetOverviewDataAsync(asOfDate, branchGuid, ct);
+        }
 
         // ── 1. Workforce Pulse ────────────────────────────────────────────────
         var tenantId = _currentUser.TenantId;

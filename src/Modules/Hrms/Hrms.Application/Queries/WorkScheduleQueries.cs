@@ -11,10 +11,14 @@ public sealed record GetWorkSchedulesQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<Result<PagedResult<WorkScheduleListResponse>>>;
-
-public sealed record GetWorkScheduleByIdQuery(string Id) : IQuery<Result<WorkScheduleResponse>>, ICacheable
+) : IQuery<Result<PagedResult<WorkScheduleListResponse>>>, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
+
+public sealed record GetWorkScheduleByIdQuery(string Id) : IQuery<Result<WorkScheduleResponse>>, ICacheable, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"WorkSchedules:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

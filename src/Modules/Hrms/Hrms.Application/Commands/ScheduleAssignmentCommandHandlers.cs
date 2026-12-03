@@ -8,7 +8,7 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Commands;
 
-public class CreateScheduleAssignmentCommandHandler : IRequestHandler<CreateScheduleAssignmentCommand, Result<string>>
+public sealed class CreateScheduleAssignmentCommandHandler : IRequestHandler<CreateScheduleAssignmentCommand, Result<string>>
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly IStaffMemberRepository _staffRepo;
@@ -99,7 +99,7 @@ public class CreateScheduleAssignmentCommandHandler : IRequestHandler<CreateSche
     }
 }
 
-public class UpdateScheduleAssignmentCommandHandler : IRequestHandler<UpdateScheduleAssignmentCommand, Result>
+public sealed class UpdateScheduleAssignmentCommandHandler : IRequestHandler<UpdateScheduleAssignmentCommand, Result>
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly IWorkScheduleRepository _scheduleRepo;
@@ -159,7 +159,7 @@ public class UpdateScheduleAssignmentCommandHandler : IRequestHandler<UpdateSche
     }
 }
 
-public class DeleteScheduleAssignmentCommandHandler : IRequestHandler<DeleteScheduleAssignmentCommand, Result>
+public sealed class DeleteScheduleAssignmentCommandHandler : IRequestHandler<DeleteScheduleAssignmentCommand, Result>
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly IHrmsUnitOfWork _unitOfWork;
@@ -198,7 +198,7 @@ public class DeleteScheduleAssignmentCommandHandler : IRequestHandler<DeleteSche
     }
 }
 
-public class BulkAssignScheduleCommandHandler : IRequestHandler<BulkAssignScheduleCommand, Result<int>>
+public sealed class BulkAssignScheduleCommandHandler : IRequestHandler<BulkAssignScheduleCommand, Result<int>>
 {
     private readonly IStaffScheduleAssignmentRepository _assignmentRepo;
     private readonly IStaffMemberRepository _staffRepo;

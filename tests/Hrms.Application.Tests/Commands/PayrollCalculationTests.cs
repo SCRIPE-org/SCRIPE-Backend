@@ -352,10 +352,11 @@ public class PayrollCalculationTests
         _currentUser.HasPermission("payroll.view-sensitive").Returns(false);
         _currentUser.HasPermission("compensation.view").Returns(false);
 
-        var period = new PayrollPeriod { Id = _periodId, Name = "October 2026", Year = 2026, Month = 10 };
+        var period = new PayrollPeriod { Id = _periodId, TenantId = _tenantId, Name = "October 2026", Year = 2026, Month = 10 };
         var run = new PayrollRun
         {
             Id = _runId,
+            TenantId = _tenantId,
             PayrollPeriodId = _periodId,
             PayrollPeriod = period,
             RunNumber = "PR-2026-10-01",

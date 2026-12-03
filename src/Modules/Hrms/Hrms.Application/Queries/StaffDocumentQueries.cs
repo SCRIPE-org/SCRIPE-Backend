@@ -11,7 +11,10 @@ using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
 
-public sealed record GetStaffDocumentsByStaffMemberQuery(string StaffMemberId) : IQuery<Result<IReadOnlyList<StaffDocumentResponse>>>;
+public sealed record GetStaffDocumentsByStaffMemberQuery(string StaffMemberId) : IQuery<Result<IReadOnlyList<StaffDocumentResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetStaffDocumentsByStaffMemberQueryHandler : IRequestHandler<GetStaffDocumentsByStaffMemberQuery, Result<IReadOnlyList<StaffDocumentResponse>>>
 {

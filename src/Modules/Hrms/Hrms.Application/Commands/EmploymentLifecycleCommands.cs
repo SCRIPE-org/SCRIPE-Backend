@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -15,8 +16,9 @@ public sealed record TransferEmployeeCommand(
     DateTime EffectiveDate,
     string? Reason = null,
     string? Notes = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }
@@ -33,8 +35,9 @@ public sealed record ChangeEmployeeJobCommand(
     bool IsPromotion = false,
     string? Reason = null,
     string? Notes = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }
@@ -48,8 +51,9 @@ public sealed record ChangeEmployeeManagerCommand(
     DateTime EffectiveDate,
     string? Reason = null,
     string? Notes = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }
@@ -62,8 +66,9 @@ public sealed record EvaluateProbationCommand(
     string Outcome,
     DateTime? NewProbationEndDate = null,
     string? Notes = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }
@@ -76,8 +81,9 @@ public sealed record TerminateEmploymentCommand(
     DateTime EndDate,
     string TerminationReason,
     string? TerminationNotes = null
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["StaffMembers:"];
 }

@@ -11,10 +11,14 @@ public sealed record GetShiftTemplatesQuery(
     int PageSize = 20,
     string? Search = null,
     bool? IsActive = null
-) : IQuery<Result<PagedResult<ShiftTemplateListResponse>>>;
-
-public sealed record GetShiftTemplateByIdQuery(string Id) : IQuery<Result<ShiftTemplateResponse>>, ICacheable
+) : IQuery<Result<PagedResult<ShiftTemplateListResponse>>>, IRequireFeature
 {
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
+
+public sealed record GetShiftTemplateByIdQuery(string Id) : IQuery<Result<ShiftTemplateResponse>>, ICacheable, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
     public string CacheKey => $"ShiftTemplates:{Id}";
     public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
 }

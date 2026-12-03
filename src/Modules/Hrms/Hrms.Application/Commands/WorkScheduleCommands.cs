@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -12,8 +13,9 @@ public sealed record CreateWorkScheduleCommand(
     int GraceLateMinutes,
     int GraceEarlyDepartureMinutes,
     List<WorkScheduleDayDto> Days
-) : ICommand<string>, IInvalidatesCache, IRequireFeature
+) : ICommand<string>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkSchedules:"];
 }
@@ -26,14 +28,16 @@ public sealed record UpdateWorkScheduleCommand(
     int GraceLateMinutes,
     int GraceEarlyDepartureMinutes,
     List<WorkScheduleDayDto> Days
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkSchedules:"];
 }
 
-public sealed record DeleteWorkScheduleCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature
+public sealed record DeleteWorkScheduleCommand(string Id) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["WorkSchedules:"];
 }

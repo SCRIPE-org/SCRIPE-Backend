@@ -63,8 +63,9 @@ public sealed record UpdateDepartmentCommand(
 public sealed record SetDepartmentStatusCommand(
     string Id,
     bool IsActive
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "OrganizationCore.Enabled";
     public string[] CachePrefixesToInvalidate => ["Departments:"];
 }

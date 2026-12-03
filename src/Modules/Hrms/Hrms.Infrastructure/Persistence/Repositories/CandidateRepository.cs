@@ -70,7 +70,7 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         string? source = null,
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
-            page, pageSize, search, status, intendedBranchId, intendedDepartmentId, jobDefinitionId, source,
+            page, pageSize, search, status, intendedBranchId, allowedIntendedBranchIds: null, intendedDepartmentId, jobDefinitionId, source,
             includeFullName: true, includeCandidateCode: true, includeEmail: true, includePhone: true, includeAppliedJobTitle: true, ct);
 
     public Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedFilteredAsync(
@@ -89,7 +89,34 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         bool includeAppliedJobTitle,
         CancellationToken ct = default) =>
         GetPagedCoreAsync(
-            page, pageSize, search, status, intendedBranchId, intendedDepartmentId, jobDefinitionId, source,
+            page, pageSize, search, status, intendedBranchId, allowedIntendedBranchIds: null, intendedDepartmentId, jobDefinitionId, source,
+            includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct);
+
+    public async Task<IReadOnlyList<Guid>?> GetDistinctIntendedBranchIdsAsync(CancellationToken ct = default) =>
+        await AsNoTracking()
+            .Where(new NotDeletedSpec<Candidate>())
+            .Where(c => c.IntendedBranchId.HasValue && c.IntendedBranchId.Value != Guid.Empty)
+            .Select(c => c.IntendedBranchId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        CandidateStatus? status,
+        IReadOnlyCollection<Guid> allowedIntendedBranchIds,
+        Guid? intendedDepartmentId,
+        Guid? jobDefinitionId,
+        string? source,
+        bool includeFullName,
+        bool includeCandidateCode,
+        bool includeEmail,
+        bool includePhone,
+        bool includeAppliedJobTitle,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(
+            page, pageSize, search, status, intendedBranchId: null, allowedIntendedBranchIds, intendedDepartmentId, jobDefinitionId, source,
             includeFullName, includeCandidateCode, includeEmail, includePhone, includeAppliedJobTitle, ct);
 
     private async Task<(IReadOnlyList<Candidate> Items, int TotalCount)> GetPagedCoreAsync(
@@ -98,6 +125,7 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         string? search,
         CandidateStatus? status,
         Guid? intendedBranchId,
+        IReadOnlyCollection<Guid>? allowedIntendedBranchIds,
         Guid? intendedDepartmentId,
         Guid? jobDefinitionId,
         string? source,
@@ -133,6 +161,15 @@ public class CandidateRepository : Repository<Candidate, Guid>, ICandidateReposi
         if (intendedBranchId.HasValue)
         {
             query = query.Where(c => c.IntendedBranchId == intendedBranchId.Value);
+        }
+        else if (allowedIntendedBranchIds is not null)
+        {
+            if (allowedIntendedBranchIds.Count == 0)
+            {
+                return (Array.Empty<Candidate>(), 0);
+            }
+
+            query = query.Where(c => c.IntendedBranchId.HasValue && allowedIntendedBranchIds.Contains(c.IntendedBranchId.Value));
         }
 
         if (intendedDepartmentId.HasValue)

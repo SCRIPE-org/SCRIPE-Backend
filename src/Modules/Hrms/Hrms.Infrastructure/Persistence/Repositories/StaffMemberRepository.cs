@@ -157,7 +157,7 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         string? sortDirection = null,
         CancellationToken ct = default) =>
         GetScopedPagedCoreAsync(
-            page, pageSize, search, homeBranchId, primaryDepartmentId, status, sortBy, sortDirection,
+            page, pageSize, search, homeBranchId, allowedHomeBranchIds: null, primaryDepartmentId, status, sortBy, sortDirection,
             includeFullName: true, includeFirstName: true, includeLastName: true, includeEmployeeCode: true, includeEmail: true, ct);
 
     public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedFilteredAsync(
@@ -176,7 +176,34 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         bool includeEmail,
         CancellationToken ct = default) =>
         GetScopedPagedCoreAsync(
-            page, pageSize, search, homeBranchId, primaryDepartmentId, status, sortBy, sortDirection,
+            page, pageSize, search, homeBranchId, allowedHomeBranchIds: null, primaryDepartmentId, status, sortBy, sortDirection,
+            includeFullName, includeFirstName, includeLastName, includeEmployeeCode, includeEmail, ct);
+
+    public async Task<IReadOnlyList<Guid>?> GetDistinctHomeBranchIdsAsync(CancellationToken ct = default) =>
+        await AsNoTracking()
+            .Where(new NotDeletedSpec<StaffMember>())
+            .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
+            .Select(s => s.HomeBranchId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedByBranchesAsync(
+        int page,
+        int pageSize,
+        string? search,
+        IReadOnlyCollection<Guid> allowedHomeBranchIds,
+        Guid? primaryDepartmentId,
+        string? status,
+        string? sortBy,
+        string? sortDirection,
+        bool includeFullName,
+        bool includeFirstName,
+        bool includeLastName,
+        bool includeEmployeeCode,
+        bool includeEmail,
+        CancellationToken ct = default) =>
+        GetScopedPagedCoreAsync(
+            page, pageSize, search, homeBranchId: null, allowedHomeBranchIds, primaryDepartmentId, status, sortBy, sortDirection,
             includeFullName, includeFirstName, includeLastName, includeEmployeeCode, includeEmail, ct);
 
     private async Task<(IReadOnlyList<StaffMember> Items, int TotalCount)> GetScopedPagedCoreAsync(
@@ -184,6 +211,7 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         int pageSize,
         string? search,
         Guid? homeBranchId,
+        IReadOnlyCollection<Guid>? allowedHomeBranchIds,
         Guid? primaryDepartmentId,
         string? status,
         string? sortBy,
@@ -204,6 +232,15 @@ public class StaffMemberRepository : Repository<StaffMember, Guid>, IStaffMember
         if (homeBranchId.HasValue && homeBranchId.Value != Guid.Empty)
         {
             query = query.Where(s => s.HomeBranchId == homeBranchId.Value);
+        }
+        else if (allowedHomeBranchIds is not null)
+        {
+            if (allowedHomeBranchIds.Count == 0)
+            {
+                return (Array.Empty<StaffMember>(), 0);
+            }
+
+            query = query.Where(s => s.HomeBranchId.HasValue && allowedHomeBranchIds.Contains(s.HomeBranchId.Value));
         }
 
         if (primaryDepartmentId.HasValue && primaryDepartmentId.Value != Guid.Empty)

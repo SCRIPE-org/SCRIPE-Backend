@@ -1,3 +1,4 @@
+using Core.Application.Idempotency;
 using AstraFlow.Mediator;
 using Core.Application.Abstractions;
 using Core.Application.Caching;
@@ -26,8 +27,9 @@ public sealed record UploadCandidateDocumentCommand(
     CandidateDocumentType DocumentType = CandidateDocumentType.CV,
     string? Title = null,
     string? Notes = null
-) : ICommand<CandidateDocumentResponse>, IInvalidatesCache, IRequireFeature
+) : ICommand<CandidateDocumentResponse>, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
@@ -220,7 +222,11 @@ public sealed class UploadCandidateDocumentCommandHandler
 public sealed record CreateCandidateDocumentDownloadSessionCommand(
     string CandidateId,
     string DocumentId
-) : IRequest<Result<CandidateDocumentDownloadSessionResponse>>;
+) : ICommand<CandidateDocumentDownloadSessionResponse>, IRequireFeature, IIdempotentCommand, IContainsSecretsInResponse
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
+}
 
 public sealed class CreateCandidateDocumentDownloadSessionCommandHandler
     : IRequestHandler<CreateCandidateDocumentDownloadSessionCommand, Result<CandidateDocumentDownloadSessionResponse>>
@@ -304,8 +310,9 @@ public sealed class CreateCandidateDocumentDownloadSessionCommandHandler
 public sealed record DeleteCandidateDocumentCommand(
     string CandidateId,
     string DocumentId
-) : ICommand, IInvalidatesCache, IRequireFeature
+) : ICommand, IInvalidatesCache, IRequireFeature, IIdempotentCommand
 {
+    public string? IdempotencyKey { get; init; } = IdempotencyContext.ResolveAmbientKey();
     public string RequiredFeatureName => "Hrms.Enabled";
     public string[] CachePrefixesToInvalidate => ["Candidates:"];
 }
@@ -406,7 +413,10 @@ public sealed record CandidateDocumentFileResponse(
 public sealed record GetCandidateDocumentFileQuery(
     string CandidateId,
     string DocumentId
-) : IRequest<Result<CandidateDocumentFileResponse>>;
+) : IQuery<Result<CandidateDocumentFileResponse>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetCandidateDocumentFileQueryHandler
     : IRequestHandler<GetCandidateDocumentFileQuery, Result<CandidateDocumentFileResponse>>

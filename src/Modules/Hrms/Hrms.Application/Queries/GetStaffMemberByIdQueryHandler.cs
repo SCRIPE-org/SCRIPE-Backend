@@ -4,6 +4,7 @@ using Core.Application.Localization;
 using AstraFlow.Mapper;
 using AstraFlow.Mediator;
 using Hrms.Application.DTOs;
+using Hrms.Application.Services;
 using Hrms.Domain.Interfaces;
 
 namespace Hrms.Application.Queries;
@@ -23,6 +24,7 @@ public sealed class GetStaffMemberByIdQueryHandler
     private readonly IJobDefinitionRepository? _jobDefinitionRepository;
     private readonly IJobGradeRepository? _jobGradeRepository;
     private readonly ICurrentUser? _currentUser;
+    private readonly IOperationalScopeAccessResolver? _scopeResolver;
 
     public GetStaffMemberByIdQueryHandler(
         IStaffMemberRepository repository,
@@ -33,7 +35,8 @@ public sealed class GetStaffMemberByIdQueryHandler
         IDepartmentReader? departmentReader = null,
         IJobDefinitionRepository? jobDefinitionRepository = null,
         IJobGradeRepository? jobGradeRepository = null,
-        ICurrentUser? currentUser = null)
+        ICurrentUser? currentUser = null,
+        IOperationalScopeAccessResolver? scopeResolver = null)
     {
         _repository = repository;
         _idEncryption = idEncryption;
@@ -44,6 +47,7 @@ public sealed class GetStaffMemberByIdQueryHandler
         _jobDefinitionRepository = jobDefinitionRepository;
         _jobGradeRepository = jobGradeRepository;
         _currentUser = currentUser;
+        _scopeResolver = scopeResolver;
     }
 
     public async Task<Result<StaffMemberResponse>> Handle(
@@ -78,6 +82,12 @@ public sealed class GetStaffMemberByIdQueryHandler
             {
                 return Error.Forbidden(ErrorCodes.TenantAccessDenied, "Cross-tenant access forbidden.");
             }
+        }
+
+        if (entity.HomeBranchId.HasValue &&
+            !await HrmsBranchScopeHelper.CanAccessExplicitBranchAsync(_scopeResolver, _currentUser, entity.HomeBranchId.Value, ct))
+        {
+            return Error.Forbidden("Access to this staff member's branch is not authorized.");
         }
 
         // 1. Resolve Home Branch Name

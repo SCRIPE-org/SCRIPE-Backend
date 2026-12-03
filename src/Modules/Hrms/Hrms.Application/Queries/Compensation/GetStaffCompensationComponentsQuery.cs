@@ -15,7 +15,10 @@ public sealed record GetStaffCompensationComponentsQuery(
     string StaffMemberId,
     CompensationComponentCategory? Category = null,
     bool ActiveOnly = false
-) : IQuery<Result<IReadOnlyList<CompensationComponentResponse>>>;
+) : IQuery<Result<IReadOnlyList<CompensationComponentResponse>>>, IRequireFeature
+{
+    public string RequiredFeatureName => "Hrms.Enabled";
+}
 
 public sealed class GetStaffCompensationComponentsQueryHandler : IRequestHandler<GetStaffCompensationComponentsQuery, Result<IReadOnlyList<CompensationComponentResponse>>>
 {

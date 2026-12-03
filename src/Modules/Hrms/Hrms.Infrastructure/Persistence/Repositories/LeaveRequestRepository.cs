@@ -18,7 +18,16 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
             .FirstOrDefaultAsync(x => x.Id == id, ct);
     }
 
-    public async Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedAsync(
+    public async Task<IReadOnlyList<Guid>?> GetDistinctBranchIdsAsync(CancellationToken ct = default) =>
+        await Context.Set<StaffMember>()
+            .AsNoTracking()
+            .Where(new NotDeletedSpec<StaffMember>())
+            .Where(s => s.HomeBranchId.HasValue && s.HomeBranchId.Value != Guid.Empty)
+            .Select(s => s.HomeBranchId!.Value)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedAsync(
         Guid? tenantId,
         Guid? staffMemberId,
         Guid? branchId,
@@ -28,7 +37,34 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
         DateOnly? toDate,
         int page,
         int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(tenantId, staffMemberId, branchId, allowedBranchIds: null, leaveTypeId, status, fromDate, toDate, page, pageSize, ct);
+
+    public Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedByBranchesAsync(
+        Guid? tenantId,
+        Guid? staffMemberId,
+        IReadOnlyCollection<Guid> allowedBranchIds,
+        Guid? leaveTypeId,
+        LeaveRequestStatus? status,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int page,
+        int pageSize,
+        CancellationToken ct = default) =>
+        GetPagedCoreAsync(tenantId, staffMemberId, branchId: null, allowedBranchIds, leaveTypeId, status, fromDate, toDate, page, pageSize, ct);
+
+    private async Task<(IReadOnlyList<LeaveRequest> Items, int TotalCount)> GetPagedCoreAsync(
+        Guid? tenantId,
+        Guid? staffMemberId,
+        Guid? branchId,
+        IReadOnlyCollection<Guid>? allowedBranchIds,
+        Guid? leaveTypeId,
+        LeaveRequestStatus? status,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int page,
+        int pageSize,
+        CancellationToken ct)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
@@ -72,6 +108,20 @@ public class LeaveRequestRepository : Repository<LeaveRequest, Guid>, ILeaveRequ
             var branchStaffIds = Context.Set<StaffMember>()
                 .Where(new NotDeletedSpec<StaffMember>())
                 .Where(s => s.HomeBranchId == branchId.Value)
+                .Select(s => s.Id);
+
+            query = query.Where(x => branchStaffIds.Contains(x.StaffMemberId));
+        }
+        else if (allowedBranchIds is not null)
+        {
+            if (allowedBranchIds.Count == 0)
+            {
+                return (Array.Empty<LeaveRequest>(), 0);
+            }
+
+            var branchStaffIds = Context.Set<StaffMember>()
+                .Where(new NotDeletedSpec<StaffMember>())
+                .Where(s => s.HomeBranchId.HasValue && allowedBranchIds.Contains(s.HomeBranchId.Value))
                 .Select(s => s.Id);
 
             query = query.Where(x => branchStaffIds.Contains(x.StaffMemberId));
